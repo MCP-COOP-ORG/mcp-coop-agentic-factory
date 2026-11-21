@@ -28,43 +28,26 @@ struct OrchestrationStoreHarnessTests {
         )
 
         let port = OrchestrationActionPort(
-            saveAgentHarnessRoleDefaults: { tag, ids in
-                savedDefaults = (tag, ids)
-            },
-            resetAgentHarnessToRoleDefaults: { _, tag in
-                resetCalledFor = tag
-            },
-            saveMCPRibbonSnapshot: { _, snapshot in
-                pinnedSaved = snapshot
-            },
+            saveAgentHarnessRoleDefaults: { tag, ids in savedDefaults = (tag, ids) },
+            resetAgentHarnessToRoleDefaults: { _, tag in resetCalledFor = tag },
+            saveMCPRibbonSnapshot: { _, snapshot in pinnedSaved = snapshot },
             checkMCPServerHealth: { _, _ in updatedSnapshot },
             authenticateMCPServerOAuth: { _, _ in updatedSnapshot },
-            deleteMCPSecret: { serverID, envKey in
-                deletedSecret = (serverID, envKey)
-            }
+            deleteMCPSecret: { serverID, envKey in deletedSecret = (serverID, envKey) }
         )
 
-        let store = OrchestrationStore(
-            activeSessionID: UUID(),
-            initialSnapshot: .previewSample,
-            port: port
-        )
-
+        let store = OrchestrationStore(activeSessionID: UUID(), initialSnapshot: .previewSample, port: port)
         store.selectHarnessAgent(sa1)
         #expect(store.selectedHarnessAgentTag == sa1)
 
         if let firstRule = store.harnessCatalog?.rules.first {
-            #expect(store.isHarnessEntityEnabled(firstRule.id, for: sa1) == false)
-            await store.setHarnessEntityEnabled(firstRule.id, for: sa1, isEnabled: true)
-            #expect(store.isHarnessEntityEnabled(firstRule.id, for: sa1) == true)
-            #expect(store.harnessSummary(for: sa1).hasSessionOverride == true)
-
-            await store.saveCurrentHarnessAsRoleDefaults(for: sa1)
-            #expect(savedDefaults?.0 == sa1)
-            #expect(store.harnessSummary(for: sa1).hasSessionOverride == false)
-
-            await store.resetHarnessToRoleDefaults(for: sa1)
-            #expect(resetCalledFor == sa1)
+            await verifyRoleDefaultsLifecycle(
+                store: store,
+                ruleID: firstRule.id,
+                agent: sa1,
+                savedDefaults: { savedDefaults?.0 },
+                resetCalledFor: { resetCalledFor }
+            )
         }
 
         await store.togglePinMCPServer(PresentationPreviewSeeds.sampleMCPServerID)
@@ -96,8 +79,27 @@ struct OrchestrationStoreHarnessTests {
         await store.saveMCPSecret(serverID: serverID, envKey: "API_TOKEN", secretValue: "secret")
         #expect(store.configuredMCPSecretKeysByServerID[serverID]?.contains("API_TOKEN") == true)
         await store.deleteMCPSecret(serverID: serverID, envKey: "API_TOKEN")
-        #expect(deletedSecret?.0 == serverID)
-        #expect(deletedSecret?.1 == "API_TOKEN")
+        #expect(deletedSecret?.0 == serverID && deletedSecret?.1 == "API_TOKEN")
         #expect(store.configuredMCPSecretKeysByServerID[serverID]?.contains("API_TOKEN") != true)
+    }
+
+    private func verifyRoleDefaultsLifecycle(
+        store: OrchestrationStore,
+        ruleID: String,
+        agent: AgentActorTag,
+        savedDefaults: () -> AgentActorTag?,
+        resetCalledFor: () -> AgentActorTag?
+    ) async {
+        #expect(store.isHarnessEntityEnabled(ruleID, for: agent) == false)
+        await store.setHarnessEntityEnabled(ruleID, for: agent, isEnabled: true)
+        #expect(store.isHarnessEntityEnabled(ruleID, for: agent) == true)
+        #expect(store.harnessSummary(for: agent).hasSessionOverride == true)
+
+        await store.saveCurrentHarnessAsRoleDefaults(for: agent)
+        #expect(savedDefaults() == agent)
+        #expect(store.harnessSummary(for: agent).hasSessionOverride == false)
+
+        await store.resetHarnessToRoleDefaults(for: agent)
+        #expect(resetCalledFor() == agent)
     }
 }

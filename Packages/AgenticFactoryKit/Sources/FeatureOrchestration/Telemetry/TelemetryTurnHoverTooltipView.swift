@@ -9,6 +9,7 @@ import SwiftUI
 
 /// Данные для компактного ховер-тултипа одного подстолбика-сегмента графика.
 struct TelemetrySegmentHoverPayload: Equatable {
+    // periphery:ignore
     let turnLabel: String
     let segment: TelemetryBarSegment
 }

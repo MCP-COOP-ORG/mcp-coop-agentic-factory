@@ -16,7 +16,6 @@ package enum ContextGraphTokens: Sendable {
         "context"
     ]
     package static let indexFileName = "index.md"
-    package static let schemaFileName = "SCHEMA.md"
     package static let entitiesFolderName = "entities"
     package static let systemsFolderName = "systems"
     package static let modulesFolderName = "modules"
@@ -35,12 +34,8 @@ package enum ContextGraphTokens: Sendable {
     package static let obsidianOpenURLPrefix = "obsidian://open?path="
 
     package static let indexNodeDefaultID = "graph:index"
+    // periphery:ignore
     package static let indexFileStem = "index"
-    package static let systemFilePrefix = "sys-"
-    package static let moduleFilePrefix = "mod-"
-    package static let contractFilePrefix = "con-"
-    package static let workflowFilePrefix = "flow-"
-    package static let decisionFilePrefix = "dec-"
 
     package static let badgeIndex = "INDEX"
     package static let badgeSystem = "SYS"
@@ -100,14 +95,23 @@ package enum ContextArchitectureLayer: String, Codable, Sendable, Equatable, Has
     case composition = "Composition"
     case crossCutting = "CrossCutting"
 
+    private enum SortOrder {
+        static let domain = 0
+        static let infrastructure = 1
+        static let presentation = 2
+        static let features = 3
+        static let composition = 4
+        static let crossCutting = 5
+    }
+
     package var sortOrder: Int {
         switch self {
-        case .domain: 0
-        case .infrastructure: 1
-        case .presentation: 2
-        case .features: 3
-        case .composition: 4
-        case .crossCutting: 5
+        case .domain: SortOrder.domain
+        case .infrastructure: SortOrder.infrastructure
+        case .presentation: SortOrder.presentation
+        case .features: SortOrder.features
+        case .composition: SortOrder.composition
+        case .crossCutting: SortOrder.crossCutting
         }
     }
 }

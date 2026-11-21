@@ -22,6 +22,7 @@ package enum RuntimeCompactionOutcome: Sendable, Equatable {
 /// Результат сохранения предложения `/learn` на диске хоста.
 package struct RuntimeLearnPersistOutcome: Sendable, Equatable {
     package let writeResult: HarnessLearnWriteResult
+    // periphery:ignore
     package let updatedHarnessCatalog: HarnessCatalogSnapshot
 
     package init(
@@ -35,6 +36,7 @@ package struct RuntimeLearnPersistOutcome: Sendable, Equatable {
 
 /// Результат резолвинга `@`-меншенов, прогрева `ToolOutputReadCacheStore` и сборки пользовательского дополнения
 /// контекста.
+// periphery:ignore
 package struct RuntimeMentionPreparationResult: Sendable, Equatable {
     package let resolutionOutcome: AtMentionResolutionOutcome
     package let combinedContextSupplement: String
@@ -60,6 +62,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         package static let compactionTokensSuffix = " tokens)."
         package static let learnSavedPrefix = "[SLASH] /learn saved '"
         package static let learnSavedInfix = "' at "
+        // periphery:ignore
         package static let newline = "\n\n"
     }
 
@@ -126,6 +129,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
     }
 
     /// Вычисляет обновлённый `SessionStickySlashMode` после отправки сообщения пользователем.
+    // periphery:ignore
     package func updatedStickyMode(
         after invocation: ParsedSlashCommandInvocation,
         turnMessageID: UUID,
@@ -200,15 +204,12 @@ package struct RuntimeSlashAndMentionService: Sendable {
         rateLimitMode: AgentAPIRateLimitMode = .unlimited,
         kernel: AgentKernel
     ) async -> RuntimeCompactionOutcome {
-        var activeMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
+        let activeMessages = await loadActiveMessagesForCompaction(
             sessionID: sessionID,
             actorTag: actorTag,
-            artifactStore: kernel.artifactStore
-        )) ?? []
-        if activeMessages.last?.role == .user,
-           activeMessages.last?.content == parsedInvocation.visibleUserPrompt {
-            _ = activeMessages.removeLast()
-        }
+            visibleUserPrompt: parsedInvocation.visibleUserPrompt,
+            kernel: kernel
+        )
 
         guard !activeMessages.isEmpty else {
             try? await kernel.emitRuntimeLog(
@@ -229,14 +230,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
             return .noModelConfigured(diagnostic: diagnostic)
         }
 
-        var apiKeysByModelID: [UUID: String] = [:]
-        for model in candidateModels {
-            if let key = try? keychainStore.loadAPIKey(forModelID: model.id),
-               let trimmed = key.trimmedNonEmpty {
-                apiKeysByModelID[model.id] = trimmed
-            }
-        }
-
+        let apiKeysByModelID = collectCompactionAPIKeys(for: candidateModels, keychainStore: keychainStore)
         let template = systemHarnessProvider.slashCommandTemplate(for: .compact)
         let request = SessionContextCompactionRequest(
             sessionID: sessionID,
@@ -308,6 +302,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
 
     /// Резолвит паспорта `@`-меншенов, прогревает `ToolOutputReadCacheStore` по `SHA-256` и объединяет контекст с
     /// артефактами.
+    // periphery:ignore
     package func resolveMentionsAndWarmReadCache(
         request: AtMentionResolutionRequest,
         readCacheStore: ToolOutputReadCacheStore,
@@ -343,5 +338,37 @@ package struct RuntimeSlashAndMentionService: Sendable {
             combinedContextSupplement: combined,
             warmedReadCacheEntryCount: outcome.preloadedReadCacheEntries.count
         )
+    }
+
+    private func loadActiveMessagesForCompaction(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        visibleUserPrompt: String,
+        kernel: AgentKernel
+    ) async -> [LLMChatMessage] {
+        var activeMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            artifactStore: kernel.artifactStore
+        )) ?? []
+        if activeMessages.last?.role == .user,
+           activeMessages.last?.content == visibleUserPrompt {
+            _ = activeMessages.removeLast()
+        }
+        return activeMessages
+    }
+
+    private func collectCompactionAPIKeys(
+        for candidateModels: [LLMModelDescriptor],
+        keychainStore: any LLMKeychainStoring
+    ) -> [UUID: String] {
+        var apiKeysByModelID: [UUID: String] = [:]
+        for model in candidateModels {
+            if let key = try? keychainStore.loadAPIKey(forModelID: model.id),
+               let trimmed = key.trimmedNonEmpty {
+                apiKeysByModelID[model.id] = trimmed
+            }
+        }
+        return apiKeysByModelID
     }
 }

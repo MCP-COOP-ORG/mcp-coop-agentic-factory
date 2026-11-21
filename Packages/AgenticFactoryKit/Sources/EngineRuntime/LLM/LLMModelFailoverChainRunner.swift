@@ -6,152 +6,6 @@
 package import Domain
 import Foundation
 
-/// Атомарный отчёт телеметрии одного завершённого обращения к LLM (общий контракт между `DecisionsChainExecutor` и
-/// `CognitiveNodeChainExecutor`).
-package struct CognitiveStepTelemetryReport: Sendable, Equatable {
-    package let actorTag: AgentActorTag
-    package let moduleKind: AgentModelModuleKind
-    package let providerKind: String
-    package let modelID: String
-    package let modelDisplayName: String
-    package let usage: LLMTokenUsage
-    package let systemPromptTokens: Int
-    package let declaredToolCount: Int
-    package let toolCallsEmittedCount: Int
-    package let ttftMilliseconds: Int
-    package let durationMilliseconds: Int
-    package let finishStatus: AgentTelemetryStepFinishStatus
-    package let cacheAnalytics: AgentStepCacheAnalytics
-    package let toolExecutionDurationMilliseconds: Int?
-    package let toolFailuresCount: Int?
-    package let wasFailoverAttempt: Bool?
-
-    package init(
-        actorTag: AgentActorTag,
-        moduleKind: AgentModelModuleKind,
-        providerKind: String,
-        modelID: String,
-        modelDisplayName: String,
-        usage: LLMTokenUsage,
-        systemPromptTokens: Int,
-        declaredToolCount: Int,
-        toolCallsEmittedCount: Int,
-        ttftMilliseconds: Int,
-        durationMilliseconds: Int,
-        finishStatus: AgentTelemetryStepFinishStatus,
-        cacheAnalytics: AgentStepCacheAnalytics = .zero,
-        toolExecutionDurationMilliseconds: Int? = nil,
-        toolFailuresCount: Int? = nil,
-        wasFailoverAttempt: Bool? = nil
-    ) {
-        let clamp: (Int) -> Int = { max(0, $0) }
-        self.actorTag = actorTag
-        self.moduleKind = moduleKind
-        self.providerKind = providerKind
-        self.modelID = modelID
-        self.modelDisplayName = modelDisplayName
-        self.usage = usage
-        self.systemPromptTokens = clamp(systemPromptTokens)
-        self.declaredToolCount = clamp(declaredToolCount)
-        self.toolCallsEmittedCount = clamp(toolCallsEmittedCount)
-        self.ttftMilliseconds = clamp(ttftMilliseconds)
-        self.durationMilliseconds = clamp(durationMilliseconds)
-        self.finishStatus = finishStatus
-        self.cacheAnalytics = cacheAnalytics
-        self.toolExecutionDurationMilliseconds = toolExecutionDurationMilliseconds.map(clamp)
-        self.toolFailuresCount = toolFailuresCount.map(clamp)
-        self.wasFailoverAttempt = wasFailoverAttempt
-    }
-}
-
-/// Контекст одной попытки обращения к конкретной модели внутри `LLMModelFailoverChainRunner`.
-package struct LLMChainAttemptContext: Sendable {
-    package let model: LLMModelDescriptor
-    package let modelIndex: Int
-    package let didFallback: Bool
-    package let cooldownRetryAttempt: Int
-    package let stepStartTime: ContinuousClock.Instant
-    private let clock: ContinuousClock
-
-    package init(
-        model: LLMModelDescriptor,
-        modelIndex: Int,
-        cooldownRetryAttempt: Int,
-        stepStartTime: ContinuousClock.Instant,
-        clock: ContinuousClock = ContinuousClock()
-    ) {
-        self.model = model
-        self.modelIndex = modelIndex
-        self.didFallback = modelIndex > 0
-        self.cooldownRetryAttempt = cooldownRetryAttempt
-        self.stepStartTime = stepStartTime
-        self.clock = clock
-    }
-
-    package func elapsedMilliseconds() -> Int {
-        LLMModelFailoverChainRunner.elapsedMilliseconds(from: stepStartTime, using: clock)
-    }
-}
-
-/// Успешный результат одной попытки обращения к модели внутри `LLMModelFailoverChainRunner`.
-package struct LLMChainAttemptSuccess<Value: Sendable>: Sendable {
-    package let value: Value
-    package let usage: LLMTokenUsage
-    package let telemetryReport: CognitiveStepTelemetryReport?
-
-    package init(
-        value: Value,
-        usage: LLMTokenUsage,
-        telemetryReport: CognitiveStepTelemetryReport? = nil
-    ) {
-        self.value = value
-        self.usage = usage
-        self.telemetryReport = telemetryReport
-    }
-}
-
-/// Контекст ошибки попытки обращения к модели (для частичного сброса стрима или финальной телеметрии).
-package struct LLMChainFailureContext: Sendable {
-    package let model: LLMModelDescriptor
-    package let modelIndex: Int
-    package let didFallback: Bool
-    package let durationMilliseconds: Int
-    package let reason: String
-    package let isCancelled: Bool
-    package let willRetryOrFallback: Bool
-
-    package init(
-        model: LLMModelDescriptor,
-        modelIndex: Int,
-        durationMilliseconds: Int,
-        reason: String,
-        isCancelled: Bool,
-        willRetryOrFallback: Bool
-    ) {
-        self.model = model
-        self.modelIndex = modelIndex
-        self.didFallback = modelIndex > 0
-        self.durationMilliseconds = max(0, durationMilliseconds)
-        self.reason = reason
-        self.isCancelled = isCancelled
-        self.willRetryOrFallback = willRetryOrFallback
-    }
-}
-
-/// Обобщённый итог прохождения цепочки моделей `LLMModelFailoverChainRunner`.
-package enum LLMChainExecutionOutcome<Value: Sendable>: Sendable {
-    case success(
-        value: Value,
-        model: LLMModelDescriptor,
-        durationMilliseconds: Int,
-        didFallback: Bool
-    )
-    case failure(
-        errorMessage: String,
-        isCancelled: Bool
-    )
-}
-
 /// Переиспользуемый `Sendable`-движок исполнения запроса по цепочке моделей с умной ротацией квот, межзапросным
 /// пейсингом, ступенчатым 429-кулдауном и фолбэком.
 package struct LLMModelFailoverChainRunner: Sendable {
@@ -176,6 +30,21 @@ package struct LLMModelFailoverChainRunner: Sendable {
         self.sleepProvider = sleepProvider
     }
 
+    private enum FailureAction<Value: Sendable> {
+        case retrySameModel
+        case fallbackToNextModel
+        case finish(LLMChainExecutionOutcome<Value>)
+    }
+
+    private struct ChainCallbacks: Sendable {
+        let actorTag: AgentActorTag
+        let cancelledMessage: String
+        let onLogEmitted: (@Sendable (AgentRuntimeLogRecord) async -> Void)?
+        let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+        let onAttemptFailed: (@Sendable (LLMChainFailureContext) async -> Void)?
+        let makeTerminalFailureTelemetry: (@Sendable (LLMChainFailureContext) -> CognitiveStepTelemetryReport?)?
+    }
+
     /// Выполняет операцию по приоритезированной цепочке `chain` с эмиссией типизированных логов
     /// `RuntimeDiagnosticCode`.
     package func execute<Value: Sendable>(
@@ -194,18 +63,12 @@ package struct LLMModelFailoverChainRunner: Sendable {
         if Task.isCancelled {
             return .failure(errorMessage: resolvedCancelledMessage, isCancelled: true)
         }
-
         guard !chain.isEmpty else {
-            let noModelMessage = RuntimeDiagnosticCode.llmNoModelConfigured.defaultTechnicalMessage
-            if emitNoModelLog {
-                await Self.emitLog(
-                    level: .error,
-                    actorTag: actorTag,
-                    code: .llmNoModelConfigured,
-                    onLogEmitted: onLogEmitted
-                )
-            }
-            return .failure(errorMessage: noModelMessage, isCancelled: false)
+            return await handleEmptyChain(
+                actorTag: actorTag,
+                emitNoModelLog: emitNoModelLog,
+                onLogEmitted: onLogEmitted
+            )
         }
 
         let (prioritizedChain, rotatedFromThrottledModel) = rateLimitCoordinator.prioritizeChainForRateLimit(
@@ -213,7 +76,6 @@ package struct LLMModelFailoverChainRunner: Sendable {
             estimatedInputTokens: estimatedInputTokens,
             mode: rateLimitMode
         )
-
         if let rotatedFromThrottledModel, let readyPrimary = prioritizedChain.first {
             await Self.emitLog(
                 level: .info,
@@ -226,173 +88,277 @@ package struct LLMModelFailoverChainRunner: Sendable {
             )
         }
 
+        let callbacks = ChainCallbacks(
+            actorTag: actorTag,
+            cancelledMessage: resolvedCancelledMessage,
+            onLogEmitted: onLogEmitted,
+            onStepTelemetryEmitted: onStepTelemetryEmitted,
+            onAttemptFailed: onAttemptFailed,
+            makeTerminalFailureTelemetry: makeTerminalFailureTelemetry
+        )
         let stepClock = ContinuousClock()
-
         for (index, model) in prioritizedChain.enumerated() {
-            var cooldownRetryAttempt = 0
-
-            while true {
-                if Task.isCancelled {
-                    return .failure(errorMessage: resolvedCancelledMessage, isCancelled: true)
-                }
-
-                let pacingWait = rateLimitCoordinator.acquireSlotAndReserve(
-                    for: model,
-                    estimatedInputTokens: estimatedInputTokens,
-                    mode: rateLimitMode
-                )
-                if pacingWait > .zero {
-                    let waitSeconds = max(Tokens.minDisplayedWaitSeconds, Int(pacingWait.components.seconds))
-                    if waitSeconds >= LLMRateLimitTokens.minPacingWaitSecondsForLog {
-                        await Self.emitLog(
-                            level: .info,
-                            actorTag: actorTag,
-                            code: .llmRateLimitPacingWait(modelTitle: model.title, seconds: waitSeconds),
-                            onLogEmitted: onLogEmitted
-                        )
-                    }
-                    do {
-                        try await sleepProvider(pacingWait)
-                    } catch {
-                        if Task.isCancelled || Self.isCancellationError(error) {
-                            return .failure(errorMessage: resolvedCancelledMessage, isCancelled: true)
-                        }
-                    }
-                }
-
-                let stepStartTime = stepClock.now
-                let attemptContext = LLMChainAttemptContext(
-                    model: model,
-                    modelIndex: index,
-                    cooldownRetryAttempt: cooldownRetryAttempt,
-                    stepStartTime: stepStartTime,
-                    clock: stepClock
-                )
-
-                do {
-                    let success = try await attemptOperation(attemptContext)
-                    let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
-
-                    rateLimitCoordinator.recordCompletedUsage(
-                        for: model,
-                        actualTotalTokens: success.usage.totalTokens
-                    )
-
-                    if let report = success.telemetryReport {
-                        await onStepTelemetryEmitted?(report)
-                    }
-
-                    return .success(
-                        value: success.value,
-                        model: model,
-                        durationMilliseconds: durationMs,
-                        didFallback: index > 0
-                    )
-                } catch {
-                    let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
-                    let isCancelled = Task.isCancelled || Self.isCancellationError(error)
-                    let reason = Self.describeError(error)
-                    let isRateLimitError = if case .rateLimitedOrQuotaExhausted = error as? LLMRuntimeError {
-                        true
-                    } else {
-                        false
-                    }
-                    let canFallback = !isCancelled && ((error as? LLMRuntimeError)?.shouldTriggerFallback ?? true)
-                    let hasNextModelInChain = (index + 1 < prioritizedChain.count)
-                    let canRetrySameModelOnCooldown = isRateLimitError
-                        && rateLimitMode.isRateLimited
-                        && !hasNextModelInChain
-                        && cooldownRetryAttempt < LLMRateLimitTokens.maxCooldownRetriesPerStep
-                        && !isCancelled
-                    let willFallbackToNext = !canRetrySameModelOnCooldown && canFallback && hasNextModelInChain
-
-                    let failureContext = LLMChainFailureContext(
-                        model: model,
-                        modelIndex: index,
-                        durationMilliseconds: durationMs,
-                        reason: reason,
-                        isCancelled: isCancelled,
-                        willRetryOrFallback: canRetrySameModelOnCooldown || willFallbackToNext
-                    )
-                    await onAttemptFailed?(failureContext)
-
-                    if isRateLimitError, rateLimitMode.isRateLimited {
-                        let cooldownWait = rateLimitCoordinator.recordRateLimitHit(
-                            for: model,
-                            retryAttempt: cooldownRetryAttempt,
-                            mode: rateLimitMode
-                        )
-                        if canRetrySameModelOnCooldown {
-                            cooldownRetryAttempt += 1
-                            let waitSecs = max(Tokens.minDisplayedWaitSeconds, Int(cooldownWait.components.seconds))
-                            await Self.emitLog(
-                                level: .info,
-                                actorTag: actorTag,
-                                code: .llmRateLimitCooldownRetry(
-                                    modelTitle: model.title,
-                                    waitSeconds: waitSecs,
-                                    attempt: cooldownRetryAttempt,
-                                    maxAttempts: LLMRateLimitTokens.maxCooldownRetriesPerStep
-                                ),
-                                category: .llmResilience,
-                                onLogEmitted: onLogEmitted
-                            )
-                            do {
-                                try await sleepProvider(cooldownWait)
-                            } catch {
-                                if Task.isCancelled || Self.isCancellationError(error) {
-                                    return .failure(errorMessage: resolvedCancelledMessage, isCancelled: true)
-                                }
-                            }
-                            rateLimitCoordinator.clearCooldownAfterRetryWait(for: model)
-                            if !Task.isCancelled {
-                                continue
-                            }
-                        }
-                    }
-
-                    if willFallbackToNext {
-                        let nextModel = prioritizedChain[index + 1]
-                        await Self.emitLog(
-                            level: .info,
-                            actorTag: actorTag,
-                            code: .llmFallbackTriggered(
-                                failedModel: model.title,
-                                nextModel: nextModel.title,
-                                reason: reason
-                            ),
-                            category: .llmResilience,
-                            details: reason,
-                            onLogEmitted: onLogEmitted
-                        )
-                        break
-                    }
-
-                    if let terminalReport = makeTerminalFailureTelemetry?(failureContext) {
-                        await onStepTelemetryEmitted?(terminalReport)
-                    }
-
-                    let failedCode = RuntimeDiagnosticCode.llmRequestFailed(modelTitle: model.title, reason: reason)
-                    await Self.emitLog(
-                        level: .error,
-                        actorTag: actorTag,
-                        code: failedCode,
-                        category: .agentError,
-                        details: reason,
-                        onLogEmitted: onLogEmitted
-                    )
-                    return .failure(
-                        errorMessage: failedCode.defaultTechnicalMessage,
-                        isCancelled: isCancelled
-                    )
-                }
+            if let outcome = await executeModelAttempts(
+                model: model,
+                index: index,
+                prioritizedChain: prioritizedChain,
+                estimatedInputTokens: estimatedInputTokens,
+                stepClock: stepClock,
+                callbacks: callbacks,
+                attemptOperation: attemptOperation
+            ) {
+                return outcome
             }
         }
-
         return .failure(
             errorMessage: RuntimeDiagnosticCode.llmNoModelConfigured.defaultTechnicalMessage,
             isCancelled: false
         )
+    }
+
+    private func handleEmptyChain<Value: Sendable>(
+        actorTag: AgentActorTag,
+        emitNoModelLog: Bool,
+        onLogEmitted: (@Sendable (AgentRuntimeLogRecord) async -> Void)?
+    ) async -> LLMChainExecutionOutcome<Value> {
+        let noModelMessage = RuntimeDiagnosticCode.llmNoModelConfigured.defaultTechnicalMessage
+        if emitNoModelLog {
+            await Self.emitLog(
+                level: .error,
+                actorTag: actorTag,
+                code: .llmNoModelConfigured,
+                onLogEmitted: onLogEmitted
+            )
+        }
+        return .failure(errorMessage: noModelMessage, isCancelled: false)
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func executeModelAttempts<Value: Sendable>(
+        model: LLMModelDescriptor,
+        index: Int,
+        prioritizedChain: [LLMModelDescriptor],
+        estimatedInputTokens: Int,
+        stepClock: ContinuousClock,
+        callbacks: ChainCallbacks,
+        attemptOperation: @Sendable (LLMChainAttemptContext) async throws -> LLMChainAttemptSuccess<Value>
+    ) async -> LLMChainExecutionOutcome<Value>? {
+        var cooldownRetryAttempt = 0
+        while true {
+            if Task.isCancelled {
+                return .failure(errorMessage: callbacks.cancelledMessage, isCancelled: true)
+            }
+            if await waitForPacingSlot(
+                model: model,
+                estimatedInputTokens: estimatedInputTokens,
+                callbacks: callbacks
+            ) {
+                return .failure(errorMessage: callbacks.cancelledMessage, isCancelled: true)
+            }
+            let stepStartTime = stepClock.now
+            let attemptContext = LLMChainAttemptContext(
+                model: model,
+                modelIndex: index,
+                cooldownRetryAttempt: cooldownRetryAttempt,
+                stepStartTime: stepStartTime,
+                clock: stepClock
+            )
+            do {
+                let success = try await attemptOperation(attemptContext)
+                let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
+                rateLimitCoordinator.recordCompletedUsage(for: model, actualTotalTokens: success.usage.totalTokens)
+                if let report = success.telemetryReport {
+                    await callbacks.onStepTelemetryEmitted?(report)
+                }
+                return .success(
+                    value: success.value,
+                    model: model,
+                    durationMilliseconds: durationMs,
+                    didFallback: index > 0
+                )
+            } catch {
+                let action: FailureAction<Value> = await handleAttemptError(
+                    error: error,
+                    model: model,
+                    index: index,
+                    prioritizedChain: prioritizedChain,
+                    cooldownRetryAttempt: &cooldownRetryAttempt,
+                    durationMs: Self.elapsedMilliseconds(from: stepStartTime, using: stepClock),
+                    callbacks: callbacks
+                )
+                switch action {
+                case .retrySameModel: continue
+                case .fallbackToNextModel: return nil
+                case let .finish(outcome): return outcome
+                }
+            }
+        }
+    }
+
+    private func waitForPacingSlot(
+        model: LLMModelDescriptor,
+        estimatedInputTokens: Int,
+        callbacks: ChainCallbacks
+    ) async -> Bool {
+        let pacingWait = rateLimitCoordinator.acquireSlotAndReserve(
+            for: model,
+            estimatedInputTokens: estimatedInputTokens,
+            mode: rateLimitMode
+        )
+        guard pacingWait > .zero else { return false }
+        let waitSeconds = max(Tokens.minDisplayedWaitSeconds, Int(pacingWait.components.seconds))
+        if waitSeconds >= LLMRateLimitTokens.minPacingWaitSecondsForLog {
+            await Self.emitLog(
+                level: .info,
+                actorTag: callbacks.actorTag,
+                code: .llmRateLimitPacingWait(modelTitle: model.title, seconds: waitSeconds),
+                onLogEmitted: callbacks.onLogEmitted
+            )
+        }
+        do {
+            try await sleepProvider(pacingWait)
+        } catch {
+            if Task.isCancelled || Self.isCancellationError(error) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func handleAttemptError<Value: Sendable>(
+        error: any Error,
+        model: LLMModelDescriptor,
+        index: Int,
+        prioritizedChain: [LLMModelDescriptor],
+        cooldownRetryAttempt: inout Int,
+        durationMs: Int,
+        callbacks: ChainCallbacks
+    ) async -> FailureAction<Value> {
+        let isCancelled = Task.isCancelled || Self.isCancellationError(error)
+        let reason = Self.describeError(error)
+        let isRateLimitError = if case .rateLimitedOrQuotaExhausted = error as? LLMRuntimeError {
+            true
+        } else {
+            false
+        }
+        let canFallback = !isCancelled && ((error as? LLMRuntimeError)?.shouldTriggerFallback ?? true)
+        let hasNextModelInChain = (index + 1 < prioritizedChain.count)
+        let canRetrySameModelOnCooldown = isRateLimitError && rateLimitMode.isRateLimited
+            && !hasNextModelInChain && cooldownRetryAttempt < LLMRateLimitTokens
+            .maxCooldownRetriesPerStep && !isCancelled
+        let willFallbackToNext = !canRetrySameModelOnCooldown && canFallback && hasNextModelInChain
+
+        let failureContext = LLMChainFailureContext(
+            model: model,
+            modelIndex: index,
+            durationMilliseconds: durationMs,
+            reason: reason,
+            isCancelled: isCancelled,
+            willRetryOrFallback: canRetrySameModelOnCooldown || willFallbackToNext
+        )
+        await callbacks.onAttemptFailed?(failureContext)
+
+        if isRateLimitError, rateLimitMode.isRateLimited {
+            let cooldownWait = rateLimitCoordinator.recordRateLimitHit(
+                for: model,
+                retryAttempt: cooldownRetryAttempt,
+                mode: rateLimitMode
+            )
+            if canRetrySameModelOnCooldown {
+                return await performCooldownRetry(
+                    model: model,
+                    cooldownWait: cooldownWait,
+                    cooldownRetryAttempt: &cooldownRetryAttempt,
+                    callbacks: callbacks
+                )
+            }
+        }
+        if willFallbackToNext {
+            return await triggerFallbackToNextModel(
+                failedModel: model,
+                nextModel: prioritizedChain[index + 1],
+                reason: reason,
+                callbacks: callbacks
+            )
+        }
+        if let terminalReport = callbacks.makeTerminalFailureTelemetry?(failureContext) {
+            await callbacks.onStepTelemetryEmitted?(terminalReport)
+        }
+        return await emitTerminalFailureOutcome(
+            model: model,
+            reason: reason,
+            isCancelled: isCancelled,
+            callbacks: callbacks
+        )
+    }
+
+    private func triggerFallbackToNextModel<Value: Sendable>(
+        failedModel: LLMModelDescriptor,
+        nextModel: LLMModelDescriptor,
+        reason: String,
+        callbacks: ChainCallbacks
+    ) async -> FailureAction<Value> {
+        await Self.emitLog(
+            level: .info,
+            actorTag: callbacks.actorTag,
+            code: .llmFallbackTriggered(failedModel: failedModel.title, nextModel: nextModel.title, reason: reason),
+            category: .llmResilience,
+            details: reason,
+            onLogEmitted: callbacks.onLogEmitted
+        )
+        return .fallbackToNextModel
+    }
+
+    private func emitTerminalFailureOutcome<Value: Sendable>(
+        model: LLMModelDescriptor,
+        reason: String,
+        isCancelled: Bool,
+        callbacks: ChainCallbacks
+    ) async -> FailureAction<Value> {
+        let failedCode = RuntimeDiagnosticCode.llmRequestFailed(modelTitle: model.title, reason: reason)
+        await Self.emitLog(
+            level: .error,
+            actorTag: callbacks.actorTag,
+            code: failedCode,
+            category: .agentError,
+            details: reason,
+            onLogEmitted: callbacks.onLogEmitted
+        )
+        return .finish(.failure(errorMessage: failedCode.defaultTechnicalMessage, isCancelled: isCancelled))
+    }
+
+    private func performCooldownRetry<Value: Sendable>(
+        model: LLMModelDescriptor,
+        cooldownWait: Duration,
+        cooldownRetryAttempt: inout Int,
+        callbacks: ChainCallbacks
+    ) async -> FailureAction<Value> {
+        cooldownRetryAttempt += 1
+        let waitSecs = max(Tokens.minDisplayedWaitSeconds, Int(cooldownWait.components.seconds))
+        await Self.emitLog(
+            level: .info,
+            actorTag: callbacks.actorTag,
+            code: .llmRateLimitCooldownRetry(
+                modelTitle: model.title,
+                waitSeconds: waitSecs,
+                attempt: cooldownRetryAttempt,
+                maxAttempts: LLMRateLimitTokens.maxCooldownRetriesPerStep
+            ),
+            category: .llmResilience,
+            onLogEmitted: callbacks.onLogEmitted
+        )
+        do {
+            try await sleepProvider(cooldownWait)
+        } catch {
+            if Task.isCancelled || Self.isCancellationError(error) {
+                return .finish(.failure(errorMessage: callbacks.cancelledMessage, isCancelled: true))
+            }
+        }
+        rateLimitCoordinator.clearCooldownAfterRetryWait(for: model)
+        return Task.isCancelled
+            ? .finish(.failure(errorMessage: callbacks.cancelledMessage, isCancelled: true))
+            : .retrySameModel
     }
 
     /// Проверяет, вызвана ли ошибка отменой Swift Concurrency `Task` или `URLSession`.
@@ -426,6 +392,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
         return String(describing: error)
     }
 
+    // periphery:ignore:parameters category
     private static func emitLog(
         level: AgentLogLevel,
         actorTag: AgentActorTag,

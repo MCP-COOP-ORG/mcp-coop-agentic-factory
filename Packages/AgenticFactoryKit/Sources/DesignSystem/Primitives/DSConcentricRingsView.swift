@@ -10,6 +10,7 @@ package struct DSConcentricRingsView: View {
     package enum SizeTokens {
         package static let compact: CGFloat = 44
         package static let regular: CGFloat = 54
+        // periphery:ignore
         package static let prominent: CGFloat = 68
     }
 
@@ -68,8 +69,8 @@ package struct DSConcentricRingsView: View {
     }
 
     package var body: some View {
-        let outerColor = customOuterColor ?? theme.foregroundColor(for: outerTone)
-        let innerColor = customInnerColor ?? theme.foregroundColor(for: innerTone)
+        let outerColor = customOuterColor ?? theme.toneColor(for: outerTone)
+        let innerColor = customInnerColor ?? theme.toneColor(for: innerTone)
 
         ZStack {
             // Внешнее кольцо: остаток контекста или live-квоты провайдера

@@ -35,7 +35,6 @@ package enum SystemHarnessPromptNode: Sendable, Equatable, Hashable {
 /// Декларативная политика переходов между когнитивными модулями и лимитов цикла ReAct.
 package struct SystemHarnessCognitiveRoutePolicy: Sendable, Equatable, Hashable {
     package static let initialStepIndex: Int = 1
-    package static let defaultPolicy = SystemHarnessCognitiveRoutePolicy()
 
     package let initialStepModule: AgentModelModuleKind
     package let toolContinuationModule: AgentModelModuleKind
@@ -59,6 +58,7 @@ package struct SystemHarnessCognitiveRoutePolicy: Sendable, Equatable, Hashable 
 
 /// Протокол декларативного графа системного харнеса для роли агента.
 package protocol SystemHarnessBlueprintProtocol: Sendable {
+    // periphery:ignore
     var id: String { get }
     var promptNodes: [SystemHarnessPromptNode] { get }
     var allowedToolKinds: [AgentToolKind] { get }
@@ -75,6 +75,7 @@ package protocol SystemHarnessProviding: Sendable {
     func defaultSystemPrompt(for actorTag: AgentActorTag) -> String
     func toolDefinition(for kind: AgentToolKind) -> AgentToolDefinition
     func commandSummary(for kind: AgentHarnessCommandKind) -> String
+    // periphery:ignore
     func allowedToolDefinitions(for actorTag: AgentActorTag) -> [AgentToolDefinition]
     var skillsCatalogIntroInstruction: String { get }
     var toolUseGuidelinesText: String { get }

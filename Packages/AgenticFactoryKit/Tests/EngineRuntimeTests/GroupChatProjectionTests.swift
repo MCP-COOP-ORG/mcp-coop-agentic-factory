@@ -22,63 +22,15 @@ struct GroupChatProjectionTests {
         let catalog = SessionCatalogService(sessionStore: store)
         let sessionID = UUID()
         let t0 = Date(timeIntervalSince1970: 1_700_001_000)
-        let t1 = t0.addingTimeInterval(2)
-        let t2 = t0.addingTimeInterval(5)
+        let (saStepStart, saStepEnd) = (t0.addingTimeInterval(1), t0.addingTimeInterval(2))
 
-        let userEvent = AgentSessionEvent(
+        try await seedGroupChatEvents(
+            store: store,
+            catalog: catalog,
             sessionID: sessionID,
-            actorTag: .mainAgent,
-            timestamp: t0,
-            payload: .userPromptSubmitted(promptPreview: "Review architecture", blobReference: nil)
-        )
-        let saStepStart = t0.addingTimeInterval(1)
-        let saStepEnd = t1
-        let saStep = ConversationAgentStepItem(
-            kind: .tool(.readFile),
-            title: "Read File",
-            targetLabel: "Chat.swift",
-            filePath: "Sources/Chat.swift",
-            diffStat: AgentDiffLineStat(addedLines: 4, deletedLines: 1),
-            durationMilliseconds: 1000,
-            status: .succeeded,
-            actorTag: .subAgent(index: 1),
-            startedAt: saStepStart,
-            completedAt: saStepEnd
-        )
-        let subagentEvent = AgentSessionEvent(
-            sessionID: sessionID,
-            actorTag: .subAgent(index: 1),
-            timestamp: t1,
-            payload: .agentResponseEmitted(
-                responsePreview: "Subagent findings",
-                blobReference: nil,
-                steps: [saStep],
-                totalDurationMilliseconds: 1000,
-                actorRoleTitle: "Reviewer"
-            )
-        )
-        let mainResponseID = UUID()
-        let mainEvent = AgentSessionEvent(
-            id: mainResponseID,
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            timestamp: t2,
-            payload: .agentResponseEmitted(
-                responsePreview: "Consolidated plan",
-                blobReference: nil,
-                hasActionablePlan: true,
-                actorRoleTitle: "Orchestrator"
-            )
-        )
-
-        try await store.appendEvent(userEvent)
-        try await store.appendEvent(subagentEvent)
-        try await store.appendEvent(mainEvent)
-        try await catalog.recordInteractiveOutcome(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            messageID: mainResponseID,
-            outcome: .planConfirmed
+            t0: t0,
+            saStepStart: saStepStart,
+            saStepEnd: saStepEnd
         )
 
         let unified = try await catalog.loadUnifiedGroupConversationHistory(
@@ -97,5 +49,69 @@ struct GroupChatProjectionTests {
         #expect(unified[1].executionSteps[0].diffStat == AgentDiffLineStat(addedLines: 4, deletedLines: 1))
         #expect(unified[2].actorTag == .mainAgent)
         #expect(unified[2].interactiveOutcome == .planConfirmed)
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func seedGroupChatEvents(
+        store: JSONLSessionEventStore,
+        catalog: SessionCatalogService,
+        sessionID: UUID,
+        t0: Date,
+        saStepStart: Date,
+        saStepEnd: Date
+    ) async throws {
+        let userEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: t0,
+            payload: .userPromptSubmitted(promptPreview: "Review architecture", blobReference: nil)
+        )
+        let saStep = ConversationAgentStepItem(
+            kind: .tool(.readFile),
+            title: "Read File",
+            targetLabel: "Chat.swift",
+            filePath: "Sources/Chat.swift",
+            diffStat: AgentDiffLineStat(addedLines: 4, deletedLines: 1),
+            durationMilliseconds: 1000,
+            status: .succeeded,
+            actorTag: .subAgent(index: 1),
+            startedAt: saStepStart,
+            completedAt: saStepEnd
+        )
+        let subagentEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .subAgent(index: 1),
+            timestamp: saStepEnd,
+            payload: .agentResponseEmitted(
+                responsePreview: "Subagent findings",
+                blobReference: nil,
+                steps: [saStep],
+                totalDurationMilliseconds: 1000,
+                actorRoleTitle: "Reviewer"
+            )
+        )
+        let mainResponseID = UUID()
+        let mainEvent = AgentSessionEvent(
+            id: mainResponseID,
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: t0.addingTimeInterval(5),
+            payload: .agentResponseEmitted(
+                responsePreview: "Consolidated plan",
+                blobReference: nil,
+                hasActionablePlan: true,
+                actorRoleTitle: "Orchestrator"
+            )
+        )
+
+        try await store.appendEvent(userEvent)
+        try await store.appendEvent(subagentEvent)
+        try await store.appendEvent(mainEvent)
+        try await catalog.recordInteractiveOutcome(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            messageID: mainResponseID,
+            outcome: .planConfirmed
+        )
     }
 }

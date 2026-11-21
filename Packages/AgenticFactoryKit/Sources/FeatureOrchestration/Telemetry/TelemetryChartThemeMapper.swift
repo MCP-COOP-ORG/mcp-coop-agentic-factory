@@ -83,6 +83,7 @@ enum TelemetryChartThemeMapper {
     }
 
     /// Семантический `DSTone` для внешнего кольца модели по порогам остатка ресурса.
+    // periphery:ignore
     static func ringTone(for health: TelemetryRingHealthState) -> DSTone {
         switch health {
         case .healthy:
@@ -127,24 +128,29 @@ enum TelemetryChartThemeMapper {
             return Tokens.usdFormatZero
         }
         if usd < Tokens.smallCostThreshold {
-            return String(format: Tokens.usdFormatSmall, usd)
+            // Безопасно: статическая форматная строка без пользовательского ввода.
+            return unsafe String(format: Tokens.usdFormatSmall, usd)
         }
-        return String(format: Tokens.usdFormatStandard, usd)
+        // Безопасно: статическая форматная строка без пользовательского ввода.
+        return unsafe String(format: Tokens.usdFormatStandard, usd)
     }
 
     /// Форматирует стоимость в USD (или честный `N/A` при неизвестном тарифе).
+    // periphery:ignore
     static func formatCost(_ usd: Double?, manager: LanguageManager) -> String {
         formatOptionalCost(usd) ?? AppStrings.Telemetry.tooltipNotAvailable(manager: manager)
     }
 
     /// Форматирует скорость генерации токенов.
     static func formatSpeed(_ tokensPerSecond: Double) -> String {
-        String(format: Tokens.speedFormat, tokensPerSecond)
+        // Безопасно: статическая форматная строка без пользовательского ввода.
+        unsafe String(format: Tokens.speedFormat, tokensPerSecond)
     }
 
     /// Форматирует среднее число шагов на ход.
     static func formatStepsPerTurn(_ value: Double) -> String {
-        String(format: Tokens.stepsPerTurnFormat, value)
+        // Безопасно: статическая форматная строка без пользовательского ввода.
+        unsafe String(format: Tokens.stepsPerTurnFormat, value)
     }
 
     /// Подпись источника измерения внешнего кольца модели.

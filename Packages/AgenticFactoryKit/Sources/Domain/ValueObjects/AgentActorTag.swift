@@ -18,17 +18,18 @@ package enum AgentActorTag: Sendable, Equatable, Hashable, Identifiable, Codable
     package static let defaultMainAgentRoleTitle = "Orchestrator"
     package static let defaultSubAgentFallbackRolePrefix = "Worker"
 
-    /// Стандартный набор агентов рабочей области: 1 главный агент [MA].
-    package static let defaultWorkspaceAgents: [AgentActorTag] = [
-        .mainAgent
-    ]
+    private enum SampleIndex {
+        static let first = 1
+        static let second = 2
+        static let third = 3
+    }
 
     /// Образцовый отряд агентов для тестов и спавна ([MA], [SA-1], [SA-2], [SA-3]).
     package static let sampleMultiAgentSquad: [AgentActorTag] = [
         .mainAgent,
-        .subAgent(index: 1),
-        .subAgent(index: 2),
-        .subAgent(index: 3)
+        .subAgent(index: SampleIndex.first),
+        .subAgent(index: SampleIndex.second),
+        .subAgent(index: SampleIndex.third)
     ]
 
     package var id: String {

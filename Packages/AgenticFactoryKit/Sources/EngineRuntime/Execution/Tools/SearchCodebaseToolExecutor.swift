@@ -15,7 +15,6 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
         static let pathNotFoundPrefix = "Search path not found in workspace: "
         static let matchSeparator = ":"
         static let matchTextSeparator = ": "
-        static let recursiveGlobPrefix = "**/"
         static let lineIndexOffset = 1
     }
 
@@ -70,37 +69,11 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
                 authority: context.workspaceAuthority
             )
 
-            var matches: [String] = []
-            let isGlobMode = (mode == AgentToolTokens.searchModeGlob)
-
-            for file in candidateFiles {
-                if matches.count >= AgentToolTokens.maxSearchMatches {
-                    break
-                }
-
-                if isGlobMode {
-                    if file.relativePath.localizedCaseInsensitiveContains(query)
-                        || file.url.lastPathComponent.localizedCaseInsensitiveContains(query) {
-                        matches.append(file.relativePath)
-                    }
-                } else {
-                    guard let content = try? String(contentsOf: file.url, encoding: .utf8) else { continue }
-                    let lines = content.components(separatedBy: .newlines)
-                    for (idx, line) in lines.enumerated() {
-                        if matches.count >= AgentToolTokens.maxSearchMatches {
-                            break
-                        }
-                        if line.localizedCaseInsensitiveContains(query) {
-                            let preview = String(line.prefix(AgentToolTokens.maxSearchLinePreviewLength))
-                            let lineNum = idx + Tokens.lineIndexOffset
-                            matches
-                                .append(
-                                    "\(file.relativePath)\(Tokens.matchSeparator)\(lineNum)\(Tokens.matchTextSeparator)\(preview)"
-                                )
-                        }
-                    }
-                }
-            }
+            let matches = Self.collectMatches(
+                query: query,
+                isGlobMode: mode == AgentToolTokens.searchModeGlob,
+                candidateFiles: candidateFiles
+            )
 
             if matches.isEmpty {
                 return successResult(callID: callID, content: Tokens.noMatchesFound)
@@ -110,6 +83,41 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
             let output = AgentToolArgumentDecoder.truncateOutputIfNeeded(joined)
             return successResult(callID: callID, content: output)
         }
+    }
+
+    private static func collectMatches(
+        query: String,
+        isGlobMode: Bool,
+        candidateFiles: [(url: URL, relativePath: String)]
+    ) -> [String] {
+        var matches: [String] = []
+        for file in candidateFiles {
+            if matches.count >= AgentToolTokens.maxSearchMatches {
+                break
+            }
+            if isGlobMode {
+                if file.relativePath.localizedCaseInsensitiveContains(query)
+                    || file.url.lastPathComponent.localizedCaseInsensitiveContains(query) {
+                    matches.append(file.relativePath)
+                }
+            } else {
+                guard let content = try? String(contentsOf: file.url, encoding: .utf8) else { continue }
+                let lines = content.components(separatedBy: .newlines)
+                for (idx, line) in lines.enumerated() {
+                    if matches.count >= AgentToolTokens.maxSearchMatches {
+                        break
+                    }
+                    if line.localizedCaseInsensitiveContains(query) {
+                        let preview = String(line.prefix(AgentToolTokens.maxSearchLinePreviewLength))
+                        let lineNum = idx + Tokens.lineIndexOffset
+                        matches.append(
+                            "\(file.relativePath)\(Tokens.matchSeparator)\(lineNum)\(Tokens.matchTextSeparator)\(preview)"
+                        )
+                    }
+                }
+            }
+        }
+        return matches
     }
 
     private func collectCandidateFiles(
@@ -128,14 +136,5 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
             filePattern: filePattern
         )
         return entries.map { ($0.url, $0.relativePath) }
-    }
-
-    package static func normalizeFilePattern(_ rawPattern: String?) -> String? {
-        guard let rawPattern else { return nil }
-        let cleaned = rawPattern
-            .replacingOccurrences(of: Tokens.recursiveGlobPrefix, with: "")
-            .replacingOccurrences(of: AgentToolTokens.globWildcard, with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? nil : cleaned
     }
 }

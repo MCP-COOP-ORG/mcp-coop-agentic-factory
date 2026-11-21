@@ -28,6 +28,7 @@ package struct SessionAgentWorkspaceSnapshot: Sendable, Equatable, Hashable, Cod
     package var columnTilesByTabAndKind: [String: [String: SessionTileListSnapshot]]
     package var promptDraftText: String
 
+    // periphery:ignore
     package init(
         selectedTabRawValue: String,
         columnTilesByTabAndKind: [String: [String: SessionTileListSnapshot]] = [:],
@@ -83,6 +84,7 @@ package struct SessionInspectorSnapshot: Sendable, Equatable, Hashable, Codable 
     package var collapsedChangeDirectories: [String]
     package var collapsedArtifactCategories: [String]
 
+    // periphery:ignore
     package init(
         selectedTabRawValue: String,
         selectedLogCriterionRawValue: String? = nil,
@@ -97,20 +99,6 @@ package struct SessionInspectorSnapshot: Sendable, Equatable, Hashable, Codable 
         self.selectedArtifactCriterionRawValue = selectedArtifactCriterionRawValue
         self.collapsedChangeDirectories = collapsedChangeDirectories
         self.collapsedArtifactCategories = collapsedArtifactCategories
-    }
-}
-
-/// Контейнер дефолтного состояния сцены при отсутствии активной сессии.
-package struct PersistedSceneStateConfiguration: Sendable, Equatable, Hashable, Codable {
-    package var workspaceSnapshot: SessionWorkspaceSnapshot?
-    package var inspectorSnapshot: SessionInspectorSnapshot?
-
-    package init(
-        workspaceSnapshot: SessionWorkspaceSnapshot? = nil,
-        inspectorSnapshot: SessionInspectorSnapshot? = nil
-    ) {
-        self.workspaceSnapshot = workspaceSnapshot
-        self.inspectorSnapshot = inspectorSnapshot
     }
 }
 

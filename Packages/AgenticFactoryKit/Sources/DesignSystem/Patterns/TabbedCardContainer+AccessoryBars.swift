@@ -27,6 +27,7 @@ package nonisolated struct TabbedCardBarVisibility<ID: Hashable & Sendable>: Sen
     }
 
     /// Показывать нижнюю панель только для вкладок, удовлетворяющих предикату.
+    // periphery:ignore
     package static func bottomOnly(_ predicate: @escaping @Sendable (ID) -> Bool) -> Self {
         Self(
             showsTop: { _, _ in false },
@@ -61,6 +62,7 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
     }
 
     /// Управляемый инициализатор с `Binding<ID>` без дополнительных панелей контролов.
+    // periphery:ignore
     init(
         items: [TabbedCardItem<ID>],
         selection: Binding<ID>,
@@ -87,6 +89,7 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
 
 package extension TabbedCardContainer where TopBar == EmptyView, LeadingGutter == EmptyView {
     /// Автономный инициализатор с нижней панелью контролов между внутренней рамкой и внешним бордером.
+    // periphery:ignore
     init(
         items: [TabbedCardItem<ID>],
         initialSelection: ID,

@@ -46,6 +46,7 @@ package nonisolated struct TabbedCardSurfaceConfig: Sendable, Equatable {
     )
 
     /// Чистая поверхность `theme.surfaceContent` без текстуры и радиальной прозрачности.
+    // periphery:ignore
     package static let plain = TabbedCardSurfaceConfig(
         hasSepiaGrain: false,
         centerOpacity: PresetTokens.opaqueOpacity,
@@ -54,7 +55,7 @@ package nonisolated struct TabbedCardSurfaceConfig: Sendable, Equatable {
 }
 
 /// Переиспользуемая эллиптическая маска прозрачности от центра к краям блока.
-package struct TabbedCardRadialFadeMask: View {
+struct TabbedCardRadialFadeMask: View {
     private enum MaskTokens {
         static let maskColorHex: UInt32 = 0xFFFFFF
         static let startFraction: CGFloat = 0.12
@@ -67,12 +68,12 @@ package struct TabbedCardRadialFadeMask: View {
     private let centerOpacity: Double
     private let edgeOpacity: Double
 
-    package init(centerOpacity: Double, edgeOpacity: Double) {
+    init(centerOpacity: Double, edgeOpacity: Double) {
         self.centerOpacity = centerOpacity
         self.edgeOpacity = edgeOpacity
     }
 
-    package var body: some View {
+    var body: some View {
         let midOpacity = centerOpacity + (edgeOpacity - centerOpacity) * MaskTokens.midBlendFactor
         EllipticalGradient(
             stops: [
@@ -97,7 +98,7 @@ package struct TabbedCardRadialFadeMask: View {
 }
 
 /// Переиспользуемый слой сепия-оттенка и процедурного бумажного зерна (DRY для карточек и неактивных вкладок).
-package struct SepiaGrainLayer: View {
+struct SepiaGrainLayer: View {
     private enum GrainTokens {
         static let grainTileScale: CGFloat = 0.5
         static let tileSize: Int = 128
@@ -119,13 +120,13 @@ package struct SepiaGrainLayer: View {
     private let tintOpacity: Double
     private let grainOpacity: Double
 
-    package init(tintHex: UInt32, tintOpacity: Double, grainOpacity: Double) {
+    init(tintHex: UInt32, tintOpacity: Double, grainOpacity: Double) {
         self.tintHex = tintHex
         self.tintOpacity = tintOpacity
         self.grainOpacity = grainOpacity
     }
 
-    package var body: some View {
+    var body: some View {
         ZStack {
             Color(hex: tintHex)
                 .opacity(tintOpacity)
@@ -160,9 +161,11 @@ package struct SepiaGrainLayer: View {
 
         let data = Data(pixels)
         let colorSpace = CGColorSpaceCreateDeviceGray()
+        // Параметр decode передаётся как nil; буфер пикселей и CGDataProvider полностью владеют данными в текущем
+        // скоупе.
         guard
             let provider = CGDataProvider(data: data as CFData),
-            let cgImage = CGImage(
+            let cgImage = unsafe CGImage(
                 width: size,
                 height: size,
                 bitsPerComponent: GrainTokens.bitsPerComponent,
@@ -196,18 +199,18 @@ private enum InactiveTabTokens {
 }
 
 /// Полупрозрачная «белая сепия» с зерном и мягким контуром для неактивных вкладок `TabbedCardContainer`.
-package struct InactiveTabStyledShape<TabShape: Shape>: View {
+struct InactiveTabStyledShape<TabShape: Shape>: View {
     @Environment(\.theme) private var theme
 
     private let shape: TabShape
     private let borderWidth: CGFloat
 
-    package init(shape: TabShape, borderWidth: CGFloat) {
+    init(shape: TabShape, borderWidth: CGFloat) {
         self.shape = shape
         self.borderWidth = borderWidth
     }
 
-    package var body: some View {
+    var body: some View {
         ZStack {
             shape.fill(theme.surfaceContent.opacity(InactiveTabTokens.baseFillOpacity))
             SepiaGrainLayer(
@@ -231,7 +234,7 @@ package struct InactiveTabStyledShape<TabShape: Shape>: View {
 }
 
 /// Внутренняя подложка рабочей области карточки с опциональной сепией, зерном и радиальной прозрачностью.
-package struct TabbedCardInnerSurface: View {
+struct TabbedCardInnerSurface: View {
     private enum SurfaceTokens {
         static let sepiaTintHex: UInt32 = 0xD4B88C
         static let sepiaTintOpacity: Double = 0.035
@@ -246,7 +249,7 @@ package struct TabbedCardInnerSurface: View {
     private let innerShadowOpacity: Double
     private let innerShadowOffsetY: CGFloat
 
-    package init(
+    init(
         config: TabbedCardSurfaceConfig,
         cornerRadius: CGFloat,
         innerShadowRadius: CGFloat,
@@ -260,7 +263,7 @@ package struct TabbedCardInnerSurface: View {
         self.innerShadowOffsetY = innerShadowOffsetY
     }
 
-    package var body: some View {
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
             shape.fill(
@@ -297,18 +300,18 @@ package struct TabbedCardInnerSurface: View {
 }
 
 /// Вырезает скруглённый прямоугольник внутренней области из базовой формы для заполнения по правилу even-odd.
-package struct EvenOddCutoutShape<Base: Shape>: Shape {
+struct EvenOddCutoutShape<Base: Shape>: Shape {
     private let base: Base
     private let cutoutRect: CGRect?
     private let cutoutCornerRadius: CGFloat
 
-    package init(base: Base, cutoutRect: CGRect?, cutoutCornerRadius: CGFloat) {
+    init(base: Base, cutoutRect: CGRect?, cutoutCornerRadius: CGFloat) {
         self.base = base
         self.cutoutRect = cutoutRect
         self.cutoutCornerRadius = cutoutCornerRadius
     }
 
-    package nonisolated func path(in rect: CGRect) -> Path {
+    nonisolated func path(in rect: CGRect) -> Path {
         var path = base.path(in: rect)
         if let cutoutRect, cutoutRect.width > .zero, cutoutRect.height > .zero {
             path.addRoundedRect(

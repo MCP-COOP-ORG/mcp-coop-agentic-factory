@@ -7,55 +7,55 @@ package import Domain
 package import Foundation
 
 /// Общий реестр HTTP-методов, заголовков и лимитов чтения тела ошибок между клиентами LLM.
-package enum LLMHTTPWireTokens: Sendable {
-    package static let httpPostMethod = "POST"
-    package static let contentTypeHeader = "Content-Type"
-    package static let acceptHeader = "Accept"
-    package static let authorizationHeader = "Authorization"
-    package static let googleAPIKeyHeader = "x-goog-api-key"
-    package static let anthropicAPIKeyHeader = "x-api-key"
-    package static let anthropicVersionHeader = "anthropic-version"
-    package static let refererHeader = "HTTP-Referer"
-    package static let titleHeader = "X-Title"
-    package static let retryAfterHeader = "Retry-After"
+enum LLMHTTPWireTokens: Sendable {
+    static let httpPostMethod = "POST"
+    static let contentTypeHeader = "Content-Type"
+    static let acceptHeader = "Accept"
+    static let authorizationHeader = "Authorization"
+    static let googleAPIKeyHeader = "x-goog-api-key"
+    static let anthropicAPIKeyHeader = "x-api-key"
+    static let anthropicVersionHeader = "anthropic-version"
+    static let refererHeader = "HTTP-Referer"
+    static let titleHeader = "X-Title"
+    static let retryAfterHeader = "Retry-After"
 
-    package static let applicationJsonValue = "application/json"
-    package static let textEventStreamValue = "text/event-stream"
-    package static let bearerPrefix = "Bearer "
-    package static let anthropicVersionValue = "2023-06-01"
-    package static let openRouterRefererValue = "https://mcp-coop.org"
-    package static let openRouterTitleValue = "MCP Coop Agentic Factory"
-    package static let openRouterProviderKeyword = "openrouter"
+    static let applicationJsonValue = "application/json"
+    static let textEventStreamValue = "text/event-stream"
+    static let bearerPrefix = "Bearer "
+    static let anthropicVersionValue = "2023-06-01"
+    static let openRouterRefererValue = "https://mcp-coop.org"
+    static let openRouterTitleValue = "MCP Coop Agentic Factory"
+    static let openRouterProviderKeyword = "openrouter"
 
-    package static let nonHTTPResponseErrorMessage = "Invalid non-HTTP response from server."
-    package static let maxErrorLines = 20
-    package static let maxErrorCharacters = 4096
-    package static let defaultServerErrorStatusCode = 500
+    static let nonHTTPResponseErrorMessage = "Invalid non-HTTP response from server."
+    static let maxErrorLines = 20
+    static let maxErrorCharacters = 4096
+    static let defaultServerErrorStatusCode = 500
 }
 
 /// Типизированные HTTP-заголовки квот и лимитов провайдеров (OpenAI, OpenRouter, DeepSeek, Anthropic).
-package enum LLMRateLimitHeaderTokens: Sendable {
-    package static let xRateLimitRequestsLimit = "x-ratelimit-limit-requests"
-    package static let xRateLimitRequestsRemaining = "x-ratelimit-remaining-requests"
-    package static let xRateLimitRequestsReset = "x-ratelimit-reset-requests"
-    package static let xRateLimitTokensLimit = "x-ratelimit-limit-tokens"
-    package static let xRateLimitTokensRemaining = "x-ratelimit-remaining-tokens"
-    package static let xRateLimitTokensReset = "x-ratelimit-reset-tokens"
+enum LLMRateLimitHeaderTokens: Sendable {
+    static let xRateLimitRequestsLimit = "x-ratelimit-limit-requests"
+    static let xRateLimitRequestsRemaining = "x-ratelimit-remaining-requests"
+    static let xRateLimitRequestsReset = "x-ratelimit-reset-requests"
+    static let xRateLimitTokensLimit = "x-ratelimit-limit-tokens"
+    static let xRateLimitTokensRemaining = "x-ratelimit-remaining-tokens"
+    static let xRateLimitTokensReset = "x-ratelimit-reset-tokens"
 
-    package static let anthropicRequestsLimit = "anthropic-ratelimit-requests-limit"
-    package static let anthropicRequestsRemaining = "anthropic-ratelimit-requests-remaining"
-    package static let anthropicRequestsReset = "anthropic-ratelimit-requests-reset"
-    package static let anthropicTokensLimit = "anthropic-ratelimit-tokens-limit"
-    package static let anthropicTokensRemaining = "anthropic-ratelimit-tokens-remaining"
-    package static let anthropicTokensReset = "anthropic-ratelimit-tokens-reset"
+    static let anthropicRequestsLimit = "anthropic-ratelimit-requests-limit"
+    static let anthropicRequestsRemaining = "anthropic-ratelimit-requests-remaining"
+    static let anthropicRequestsReset = "anthropic-ratelimit-requests-reset"
+    static let anthropicTokensLimit = "anthropic-ratelimit-tokens-limit"
+    static let anthropicTokensRemaining = "anthropic-ratelimit-tokens-remaining"
+    static let anthropicTokensReset = "anthropic-ratelimit-tokens-reset"
 
-    package static let millisecondsUnitSuffix = "ms"
-    package static let secondsUnitSuffix = "s"
-    package static let minutesUnitSuffix = "m"
-    package static let hoursUnitSuffix = "h"
-    package static let secondsPerMinute: Double = 60.0
-    package static let secondsPerHour: Double = 3600.0
-    package static let millisecondsPerSecond: Double = 1000.0
+    static let millisecondsUnitSuffix = "ms"
+    static let secondsUnitSuffix = "s"
+    static let minutesUnitSuffix = "m"
+    static let hoursUnitSuffix = "h"
+    static let secondsPerMinute: Double = 60.0
+    static let secondsPerHour: Double = 3600.0
+    static let millisecondsPerSecond: Double = 1000.0
 }
 
 /// Статический сервис валидации HTTP-ответов и извлечения диагностических сообщений провайдеров LLM.

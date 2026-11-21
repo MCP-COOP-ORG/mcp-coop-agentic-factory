@@ -14,6 +14,7 @@ allowed_deps: []
 tags: ["atomic-controls", "plain-styling", "surface-atoms"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSActivityRing.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonPrimitives+IconSlotAndModifiers.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSChatPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSConcentricRingsView.swift"

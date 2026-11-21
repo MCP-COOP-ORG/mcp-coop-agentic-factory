@@ -61,37 +61,7 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
 
             let rawStart = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.startLineParam, in: args)
             let rawEnd = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.endLineParam, in: args)
-
-            let formattedOutput: String
-            if content.isEmpty {
-                formattedOutput = Tokens.emptyFileNotice
-            } else {
-                let allLines = content.components(separatedBy: .newlines)
-                let totalLines = allLines.count
-                let requestedStart = max(Tokens.firstLineIndex, rawStart ?? Tokens.firstLineIndex)
-                let clampedStart = min(requestedStart, totalLines)
-                let defaultEnd = min(totalLines, clampedStart + AgentToolTokens.maxReadLines - Tokens.firstLineIndex)
-                let requestedEnd = rawEnd ?? defaultEnd
-                let clampedEnd = max(
-                    clampedStart,
-                    min(
-                        totalLines,
-                        min(requestedEnd, clampedStart + AgentToolTokens.maxReadLines - Tokens.firstLineIndex)
-                    )
-                )
-
-                var formattedLines = [
-                    "\(Tokens.rangeHeaderPrefix)\(clampedStart)\(Tokens.rangeHeaderInfix)\(clampedEnd)\(Tokens.rangeHeaderTotalPrefix)\(totalLines)"
-                ]
-
-                for lineNumber in clampedStart ... clampedEnd {
-                    let lineText = allLines[lineNumber - Tokens.firstLineIndex]
-                    formattedLines.append("\(lineNumber)\(Tokens.linePrefixSeparator)\(lineText)")
-                }
-
-                let joined = formattedLines.joined(separator: AgentToolTokens.newlineString)
-                formattedOutput = AgentToolArgumentDecoder.truncateOutputIfNeeded(joined)
-            }
+            let formattedOutput = Self.formatReadOutput(content: content, rawStart: rawStart, rawEnd: rawEnd)
 
             if let readCacheStore {
                 let targetPathKey = resolved.relativeWorkspacePath ?? resolved.canonicalURL.path
@@ -116,5 +86,34 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
 
             return successResult(callID: callID, content: formattedOutput)
         }
+    }
+
+    private static func formatReadOutput(content: String, rawStart: Int?, rawEnd: Int?) -> String {
+        guard !content.isEmpty else {
+            return Tokens.emptyFileNotice
+        }
+        let allLines = content.components(separatedBy: .newlines)
+        let totalLines = allLines.count
+        let requestedStart = max(Tokens.firstLineIndex, rawStart ?? Tokens.firstLineIndex)
+        let clampedStart = min(requestedStart, totalLines)
+        let defaultEnd = min(totalLines, clampedStart + AgentToolTokens.maxReadLines - Tokens.firstLineIndex)
+        let requestedEnd = rawEnd ?? defaultEnd
+        let clampedEnd = max(
+            clampedStart,
+            min(
+                totalLines,
+                min(requestedEnd, clampedStart + AgentToolTokens.maxReadLines - Tokens.firstLineIndex)
+            )
+        )
+
+        var formattedLines = [
+            "\(Tokens.rangeHeaderPrefix)\(clampedStart)\(Tokens.rangeHeaderInfix)\(clampedEnd)\(Tokens.rangeHeaderTotalPrefix)\(totalLines)"
+        ]
+        for lineNumber in clampedStart ... clampedEnd {
+            let lineText = allLines[lineNumber - Tokens.firstLineIndex]
+            formattedLines.append("\(lineNumber)\(Tokens.linePrefixSeparator)\(lineText)")
+        }
+        let joined = formattedLines.joined(separator: AgentToolTokens.newlineString)
+        return AgentToolArgumentDecoder.truncateOutputIfNeeded(joined)
     }
 }

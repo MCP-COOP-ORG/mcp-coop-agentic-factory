@@ -30,19 +30,13 @@ package enum SandboxTokens: Sendable {
     package static let sandboxHomeSubfolderName = ".sandbox-home"
     package static let contextDirectoryName = ".context"
     package static let contextIndexFileName = "index.md"
-    package static let configFileName = "config.json"
     package static let mcpConfigFileName = "mcp_config.json"
     package static let dotMCPConfigFileName = ".mcp.json"
     package static let hooksConfigFileName = "hooks.json"
     package static let pluginManifestFileName = "plugin.json"
     package static let modelsConfigFileName = "models.json"
     package static let agentsConfigFileName = "agents.json"
-    package static let defaultSceneStateConfigFileName = "workspace-scene-state.json"
-    package static let keychainLLMServiceName = "com.mcp-coop.agentic-factory.llm-keys"
-    package static let keychainMCPServiceName = "com.mcp-coop.agentic-factory.mcp-secrets"
-    package static let keychainMCPAccountSeparator = "::"
     package static let oauthAccessTokenSecretKey = "__oauth_access_token__"
-    package static let oauthRefreshTokenSecretKey = "__oauth_refresh_token__"
 
     // MARK: - Каталоги и файлы обнаружения харнеса
 
@@ -60,7 +54,6 @@ package enum SandboxTokens: Sendable {
     package static let geminiMarkdownFileName = "GEMINI.md"
     package static let skillMarkdownFileName = "SKILL.md"
     package static let markdownFileExtension = "md"
-    package static let appBundlePathExtension = "app"
 
     // MARK: - Форматы имён файлов сессий, блобов и телеметрии
 
@@ -155,14 +148,6 @@ package enum SandboxTokens: Sendable {
         .homeDirectoryForCurrentUser) -> URL {
         configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
             agentsConfigFileName,
-            isDirectory: false
-        )
-    }
-
-    package static func defaultSceneStateConfigFileURL(homeDirectoryURL: URL = FileManager.default
-        .homeDirectoryForCurrentUser) -> URL {
-        configRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
-            defaultSceneStateConfigFileName,
             isDirectory: false
         )
     }

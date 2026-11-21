@@ -10,29 +10,46 @@ package enum TechStackTokens: Sendable {
     package static let datasetSubdirectoryName = "Dataset"
     package static let signaturesResourceName = "tech-stack-signatures"
     package static let jsonExtension = "json"
-
-    package static let stackChipLabel = "Stack"
-    package static let tooltipStackHeader = "\n\nTech Stack: "
     package static let commaSeparator = ", "
 
     package static let filesEvidenceSuffix = " files"
     package static let singleFileEvidenceSuffix = " file"
     package static let importsEvidencePrefix = "import "
     package static let manifestEvidencePrefix = "manifest: "
+    // periphery:ignore
     package static let packageResolvedName = "Package.resolved"
+    // periphery:ignore
     package static let packageJSONName = "package.json"
-    package static let pinsKey = "pins", objectKey = "object", identityKey = "identity"
-    package static let locationKey = "location", stateKey = "state", versionKey = "version", branchKey = "branch"
-    package static let dependenciesKey = "dependencies", devDependenciesKey = "devDependencies"
-    package static let gitSuffix = ".git", versionPrefix = "v"
+    // periphery:ignore
+    package static let pinsKey = "pins"
+    // periphery:ignore
+    package static let objectKey = "object"
+    // periphery:ignore
+    package static let identityKey = "identity"
+    // periphery:ignore
+    package static let locationKey = "location"
+    // periphery:ignore
+    package static let stateKey = "state"
+    // periphery:ignore
+    package static let versionKey = "version"
+    // periphery:ignore
+    package static let branchKey = "branch"
+    // periphery:ignore
+    package static let dependenciesKey = "dependencies"
+    // periphery:ignore
+    package static let devDependenciesKey = "devDependencies"
+    // periphery:ignore
+    package static let gitSuffix = ".git"
+    // periphery:ignore
+    package static let versionPrefix = "v"
 
     package static let xmlTechStackOpenTag = "  <tech_stack>"
     package static let xmlTechStackCloseTag = "  </tech_stack>"
     package static let xmlTechStackSummaryPrefix = "  <tech_stack items=\""
     package static let xmlTechStackSummarySuffix = "\" />"
     package static let xmlItemPrefix = "    <tech id=\""
-    package static let xmlNameAttr = "\" name=\"", xmlCategoryAttr = "\" category=\""
-    package static let xmlEvidenceAttr = "\" evidence=\"", xmlItemSelfClose = "\" />"
+    package static let xmlNameAttr = "\" name=\""
+    package static let xmlEvidenceAttr = "\" evidence=\""
 
     /// Прямые манифесты проекта для детекции стека.
     package static let directManifestFileNames: Set<String> = [
@@ -62,16 +79,27 @@ package enum TechStackCategory: String, Codable, Sendable, Equatable, Hashable, 
     case infraTool = "infra_tool"
     case agenticRuntime = "agentic_runtime"
 
+    private enum SortOrder {
+        static let language = 0
+        static let uiFramework = 1
+        static let systemFramework = 2
+        static let dependency = 3
+        static let database = 4
+        static let testing = 5
+        static let infraTool = 6
+        static let agenticRuntime = 7
+    }
+
     package var sortOrder: Int {
         switch self {
-        case .language: 0
-        case .uiFramework: 1
-        case .systemFramework: 2
-        case .dependency: 3
-        case .database: 4
-        case .testing: 5
-        case .infraTool: 6
-        case .agenticRuntime: 7
+        case .language: SortOrder.language
+        case .uiFramework: SortOrder.uiFramework
+        case .systemFramework: SortOrder.systemFramework
+        case .dependency: SortOrder.dependency
+        case .database: SortOrder.database
+        case .testing: SortOrder.testing
+        case .infraTool: SortOrder.infraTool
+        case .agenticRuntime: SortOrder.agenticRuntime
         }
     }
 
@@ -97,6 +125,7 @@ package struct TechStackSignatureRule: Codable, Sendable, Equatable, Hashable, I
     package let imports: [String]
     package let packageKeywords: [String]
 
+    // periphery:ignore
     package init(
         id: String,
         name: String,
@@ -123,6 +152,7 @@ package struct TechStackCatalogDTO: Codable, Sendable, Equatable {
     package let version: String
     package let signatures: [TechStackSignatureRule]
 
+    // periphery:ignore
     package init(version: String, signatures: [TechStackSignatureRule]) {
         self.version = version
         self.signatures = signatures

@@ -147,8 +147,14 @@ struct MicroVMPoolAndBackendTests {
         )
         #expect(guestWorkDir == "/mnt/workspace/Sources/App")
 
+        let response = try await exchangeFrameOverSocketPair(encodedReq: encodedReq)
+        #expect(response.exitCode == 0)
+        #expect(Data(base64Encoded: response.stdoutBase64) == Data("guest-ok".utf8))
+    }
+
+    private func exchangeFrameOverSocketPair(encodedReq: Data) async throws -> MicroVMGuestCommandResponse {
         var fds: [Int32] = [-1, -1]
-        #expect(Darwin.socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
+        #expect(unsafe Darwin.socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
         let hostFD = fds[0]
         let guestFD = fds[1]
         defer {
@@ -158,10 +164,10 @@ struct MicroVMPoolAndBackendTests {
 
         let serverTask = Task.detached {
             var header = [UInt8](repeating: 0, count: SandboxTokens.microVMFrameHeaderByteCount)
-            _ = Darwin.read(guestFD, &header, header.count)
+            _ = unsafe Darwin.read(guestFD, &header, header.count)
             let bodyLen = Int(header.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) })
             var body = [UInt8](repeating: 0, count: bodyLen)
-            _ = Darwin.read(guestFD, &body, bodyLen)
+            _ = unsafe Darwin.read(guestFD, &body, bodyLen)
 
             let reply = MicroVMGuestCommandResponse(
                 exitCode: 0,
@@ -170,9 +176,9 @@ struct MicroVMPoolAndBackendTests {
                 wasTimedOut: false
             )
             if let framedReply = try? MicroVMGuestFrameCodec.encodeFrame(reply) {
-                framedReply.withUnsafeBytes { rawPtr in
+                unsafe framedReply.withUnsafeBytes { rawPtr in
                     if let base = rawPtr.baseAddress {
-                        _ = Darwin.write(guestFD, base, rawPtr.count)
+                        _ = unsafe Darwin.write(guestFD, base, rawPtr.count)
                     }
                 }
             }
@@ -184,8 +190,7 @@ struct MicroVMPoolAndBackendTests {
             timeoutMilliseconds: 2000
         )
         await serverTask.value
-        #expect(response.exitCode == 0)
-        #expect(Data(base64Encoded: response.stdoutBase64) == Data("guest-ok".utf8))
+        return response
     }
 
     // MARK: - MicroVMStandbyPool & MicroVMSandboxBackend
@@ -202,7 +207,7 @@ struct MicroVMPoolAndBackendTests {
 
         let installedImage = try makeSyntheticInstalledImage(in: rootURL)
         let authority = makeProjectAuthority(rootURL: workspaceURL)
-        let createdControllers = Mutex<[FakeMicroVMInstanceController]>([])
+        let createdControllers = ControllerListBox()
         let center = NotificationCenter()
 
         let pool = MicroVMStandbyPool(
@@ -212,7 +217,7 @@ struct MicroVMPoolAndBackendTests {
             terminationNotificationName: Fixtures.customTerminationNotification,
             instanceFactory: { spec in
                 let controller = FakeMicroVMInstanceController(spec: spec)
-                createdControllers.withLock { $0.append(controller) }
+                createdControllers.mutex.withLock { $0.append(controller) }
                 return controller
             }
         )
@@ -225,24 +230,14 @@ struct MicroVMPoolAndBackendTests {
         )
 
         // First execution creates 1 warm VM, snapshots upperDir, and scrubs active upperDir
-        let first = try await pool.execute(
-            command: cmd,
+        let firstController = try await verifyPoolInitialWarmExecution(
+            pool: pool,
+            cmd: cmd,
             authority: authority,
             installedImage: installedImage,
-            environment: [:],
-            preserveUpperSnapshot: true
+            createdControllers: createdControllers,
+            workspaceURL: workspaceURL
         )
-        #expect(first.executionResult.exitCode == 0)
-        #expect(await pool.warmInstanceCount() == 1)
-        let snapshotURL = first.upperDirectoryURL
-        defer { _ = try? FileManager.default.removeItem(at: snapshotURL) }
-        #expect(FileManager.default.fileExists(atPath: snapshotURL.appendingPathComponent("guest-delta.txt").path))
-
-        let firstController = try #require(createdControllers.withLock { $0.first })
-        let activeUpperEntries = try FileManager.default
-            .contentsOfDirectory(atPath: firstController.upperDirectoryURL.path)
-        #expect(activeUpperEntries.isEmpty)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: workspaceURL.path).isEmpty)
 
         // Second execution reuses the exact same warm instance without rebooting
         let second = try await pool.execute(
@@ -252,7 +247,7 @@ struct MicroVMPoolAndBackendTests {
             environment: [:]
         )
         #expect(second.executionResult.exitCode == 0)
-        #expect(createdControllers.withLock { $0.count } == 1)
+        #expect(createdControllers.mutex.withLock { $0.count } == 1)
         #expect(firstController.startCount == 1)
 
         // Wait for automatic idle reclamation
@@ -363,127 +358,37 @@ struct MicroVMPoolAndBackendTests {
     }
 }
 
-private struct MockMicroVMImageDownloader: MicroVMImageDownloading {
-    let payloadsByURL: [URL: Data]
-
-    func downloadArtifact(
-        from sourceURL: URL,
-        to destinationURL: URL,
-        onProgress: (@Sendable (Double) -> Void)?
-    ) async throws -> Int64 {
-        guard let data = payloadsByURL[sourceURL] else {
-            throw MicroVMImageStoreError.downloadFailed(
-                artifactName: sourceURL.lastPathComponent,
-                reason: "Missing mock"
-            )
-        }
-        try data.write(to: destinationURL, options: .atomic)
-        onProgress?(1.0)
-        return Int64(data.count)
-    }
+private final class ControllerListBox: Sendable {
+    let mutex = Mutex<[FakeMicroVMInstanceController]>([])
 }
 
-private final class FakeMicroVMInstanceController: MicroVMInstanceControlling, Sendable {
-    private struct State {
-        var running = false
-        var starts = 0
-    }
-
-    let workspaceRootURL: URL
-    let upperDirectoryURL: URL
-    private let state = Mutex(State())
-
-    init(spec: MicroVMInstanceSpec) {
-        self.workspaceRootURL = spec.workspaceRootURL
-        self.upperDirectoryURL = spec.upperDirectoryURL
-    }
-
-    var startCount: Int {
-        state.withLock { $0.starts }
-    }
-
-    func isRunning() async -> Bool {
-        state.withLock { $0.running }
-    }
-
-    func startIfNeeded() async throws(SandboxExecutionError) {
-        state.withLock {
-            if !$0.running {
-                $0.running = true
-                $0.starts += 1
-            }
-        }
-    }
-
-    func executeGuestCommand(
-        command: SandboxCommandSpec,
-        environment: [String: String]
-    ) async throws(SandboxExecutionError) -> MicroVMCommandResult {
-        let deltaFile = upperDirectoryURL.appendingPathComponent("guest-delta.txt")
-        try? Data("cow-mutation".utf8).write(to: deltaFile)
-        return MicroVMCommandResult(
-            executionResult: SandboxExecutionResult(exitCode: 0, stdout: Data("vm-ok".utf8)),
-            upperDirectoryURL: upperDirectoryURL
-        )
-    }
-
-    func shutdown() async {
-        state.withLock { $0.running = false }
-    }
-}
-
-private actor RecordingMicroVMStandbyPool: MicroVMStandbyPooling {
-    private var recordedEnv: [String: String]?
-
-    func lastEnvironment() -> [String: String]? {
-        recordedEnv
-    }
-
-    func execute(
-        command: SandboxCommandSpec,
+extension MicroVMPoolAndBackendTests {
+    private func verifyPoolInitialWarmExecution(
+        pool: MicroVMStandbyPool,
+        cmd: SandboxCommandSpec,
         authority: WorkspaceAuthority,
         installedImage: MicroVMInstalledImage,
-        environment: [String: String],
-        preserveUpperSnapshot: Bool
-    ) async throws(SandboxExecutionError) -> MicroVMCommandResult {
-        recordedEnv = environment
-        return MicroVMCommandResult(
-            executionResult: SandboxExecutionResult(exitCode: 0, stdout: Data("recorded".utf8)),
-            upperDirectoryURL: command.workingDirectoryURL
+        createdControllers: ControllerListBox,
+        workspaceURL: URL
+    ) async throws -> FakeMicroVMInstanceController {
+        let first = try await pool.execute(
+            command: cmd,
+            authority: authority,
+            installedImage: installedImage,
+            environment: [:],
+            preserveUpperSnapshot: true
         )
+        #expect(first.executionResult.exitCode == 0)
+        #expect(await pool.warmInstanceCount() == 1)
+        let snapshotURL = first.upperDirectoryURL
+        defer { _ = try? FileManager.default.removeItem(at: snapshotURL) }
+        #expect(FileManager.default.fileExists(atPath: snapshotURL.appendingPathComponent("guest-delta.txt").path))
+
+        let firstController = try #require(createdControllers.mutex.withLock { $0.first })
+        let activeUpperEntries = try FileManager.default
+            .contentsOfDirectory(atPath: firstController.upperDirectoryURL.path)
+        #expect(activeUpperEntries.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: workspaceURL.path).isEmpty)
+        return firstController
     }
-
-    func warmInstanceCount() async -> Int {
-        0
-    }
-
-    func shutdownAll() async {}
-}
-
-private struct PreinstalledMicroVMImageStore: MicroVMImageStoring {
-    let image: MicroVMInstalledImage
-
-    func currentStatus() async -> MicroVMRuntimeStatus {
-        .ready(totalBytes: image.manifest.totalBytes)
-    }
-
-    func installedImage() async -> MicroVMInstalledImage? {
-        image
-    }
-
-    func observeStatus() async -> AsyncStream<MicroVMRuntimeStatus> {
-        AsyncStream { continuation in
-            continuation.yield(.ready(totalBytes: image.manifest.totalBytes))
-            continuation.finish()
-        }
-    }
-
-    func installImage(
-        descriptor: MicroVMImageDescriptor,
-        onProgress: (@Sendable (Double) -> Void)?
-    ) async throws -> MicroVMInstalledImage {
-        image
-    }
-
-    func removeInstalledImage() async throws {}
 }

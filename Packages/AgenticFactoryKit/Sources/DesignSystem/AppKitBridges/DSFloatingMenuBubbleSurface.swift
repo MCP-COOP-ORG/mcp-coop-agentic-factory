@@ -25,6 +25,12 @@ nonisolated enum FloatingMenuPanelTokens {
     static let tailLeadingInset: CGFloat = 24
     static let tailCurveControlRatio: CGFloat = 0.35
     static let tailTipCurveRatio: CGFloat = 0.14
+    static let halfFactor: CGFloat = 0.5
+    static let arcTopDegrees: Double = -90
+    static let arcRightDegrees: Double = 0
+    static let arcBottomDegrees: Double = 90
+    static let arcLeftDegrees: Double = 180
+    static let arcTopEndDegrees: Double = 270
 }
 
 /// Органическая форма пузыря Liquid Glass с плавно скруглённым нижним хвостиком-указателем в стиле macOS 26.
@@ -47,8 +53,6 @@ struct FloatingMenuBubbleShape: Shape {
             max(body.minX + tailLeadingInset + halfTail, body.minX + r + halfTail),
             body.maxX - r - halfTail
         )
-        let baseCurveOffset = tailWidth * FloatingMenuPanelTokens.tailCurveControlRatio
-        let tipCurveOffset = tailWidth * FloatingMenuPanelTokens.tailTipCurveRatio
 
         var path = Path()
         path.move(to: CGPoint(x: body.minX + r, y: body.minY))
@@ -56,49 +60,59 @@ struct FloatingMenuBubbleShape: Shape {
         path.addArc(
             center: CGPoint(x: body.maxX - r, y: body.minY + r),
             radius: r,
-            startAngle: .degrees(-90),
-            endAngle: .degrees(0),
+            startAngle: .degrees(FloatingMenuPanelTokens.arcTopDegrees),
+            endAngle: .degrees(FloatingMenuPanelTokens.arcRightDegrees),
             clockwise: false
         )
         path.addLine(to: CGPoint(x: body.maxX, y: body.maxY - r))
         path.addArc(
             center: CGPoint(x: body.maxX - r, y: body.maxY - r),
             radius: r,
-            startAngle: .degrees(0),
-            endAngle: .degrees(90),
+            startAngle: .degrees(FloatingMenuPanelTokens.arcRightDegrees),
+            endAngle: .degrees(FloatingMenuPanelTokens.arcBottomDegrees),
             clockwise: false
         )
-        if tailHeight > 0 {
-            path.addLine(to: CGPoint(x: tailMidX + halfTail, y: body.maxY))
-            path.addCurve(
-                to: CGPoint(x: tailMidX, y: body.maxY + tailHeight),
-                control1: CGPoint(x: tailMidX + baseCurveOffset, y: body.maxY),
-                control2: CGPoint(x: tailMidX + tipCurveOffset, y: body.maxY + tailHeight)
-            )
-            path.addCurve(
-                to: CGPoint(x: tailMidX - halfTail, y: body.maxY),
-                control1: CGPoint(x: tailMidX - tipCurveOffset, y: body.maxY + tailHeight),
-                control2: CGPoint(x: tailMidX - baseCurveOffset, y: body.maxY)
-            )
-        }
+        appendBottomTail(to: &path, bodyMaxY: body.maxY, tailMidX: tailMidX, halfTail: halfTail)
         path.addLine(to: CGPoint(x: body.minX + r, y: body.maxY))
         path.addArc(
             center: CGPoint(x: body.minX + r, y: body.maxY - r),
             radius: r,
-            startAngle: .degrees(90),
-            endAngle: .degrees(180),
+            startAngle: .degrees(FloatingMenuPanelTokens.arcBottomDegrees),
+            endAngle: .degrees(FloatingMenuPanelTokens.arcLeftDegrees),
             clockwise: false
         )
         path.addLine(to: CGPoint(x: body.minX, y: body.minY + r))
         path.addArc(
             center: CGPoint(x: body.minX + r, y: body.minY + r),
             radius: r,
-            startAngle: .degrees(180),
-            endAngle: .degrees(270),
+            startAngle: .degrees(FloatingMenuPanelTokens.arcLeftDegrees),
+            endAngle: .degrees(FloatingMenuPanelTokens.arcTopEndDegrees),
             clockwise: false
         )
         path.closeSubpath()
         return path
+    }
+
+    private nonisolated func appendBottomTail(
+        to path: inout Path,
+        bodyMaxY: CGFloat,
+        tailMidX: CGFloat,
+        halfTail: CGFloat
+    ) {
+        guard tailHeight > 0 else { return }
+        let baseCurveOffset = tailWidth * FloatingMenuPanelTokens.tailCurveControlRatio
+        let tipCurveOffset = tailWidth * FloatingMenuPanelTokens.tailTipCurveRatio
+        path.addLine(to: CGPoint(x: tailMidX + halfTail, y: bodyMaxY))
+        path.addCurve(
+            to: CGPoint(x: tailMidX, y: bodyMaxY + tailHeight),
+            control1: CGPoint(x: tailMidX + baseCurveOffset, y: bodyMaxY),
+            control2: CGPoint(x: tailMidX + tipCurveOffset, y: bodyMaxY + tailHeight)
+        )
+        path.addCurve(
+            to: CGPoint(x: tailMidX - halfTail, y: bodyMaxY),
+            control1: CGPoint(x: tailMidX - tipCurveOffset, y: bodyMaxY + tailHeight),
+            control2: CGPoint(x: tailMidX - baseCurveOffset, y: bodyMaxY)
+        )
     }
 }
 
@@ -152,7 +166,7 @@ package struct DSBubbleTooltipSurface<Content: View>: View {
 
     package var body: some View {
         let tailHeight = FloatingMenuPanelTokens.tailHeight
-        let centeredTailInset = max(0, (width - FloatingMenuPanelTokens.tailWidth) * 0.5)
+        let centeredTailInset = max(0, (width - FloatingMenuPanelTokens.tailWidth) * FloatingMenuPanelTokens.halfFactor)
         let shape = FloatingMenuBubbleShape(
             cornerRadius: FloatingMenuPanelTokens.cornerRadius,
             tailWidth: FloatingMenuPanelTokens.tailWidth,

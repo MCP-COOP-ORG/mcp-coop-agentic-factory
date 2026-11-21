@@ -128,43 +128,41 @@ struct AgentSessionEventSerializationTests {
 
     @Test
     func `Выполняет полный round-trip для ключевых типов событий сессии`() throws {
-        let sessionID = UUID()
+        let events = makeSampleSessionEvents(sessionID: UUID())
+        for original in events {
+            let data = try encoder.encode(original)
+            let decoded = try decoder.decode(AgentSessionEvent.self, from: data)
 
-        let events: [AgentSessionEvent] = [
+            #expect(decoded.id == original.id)
+            #expect(decoded.sessionID == original.sessionID)
+            #expect(decoded.actorTag == original.actorTag)
+            #expect(decoded.payload == original.payload)
+        }
+    }
+
+    private func makeSampleSessionEvents(sessionID: UUID) -> [AgentSessionEvent] {
+        let authority = WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: .scratch(sessionID: sessionID),
+            rootDirectoryURL: URL(fileURLWithPath: "/workspace")
+        )
+        let blob = SessionBlobReference(sha256Hex: "abcdef123456", byteCount: 21, previewText: "Refactor architecture")
+        let hookDecision = AgentHookDecision(hookID: "test.hook", eventKind: .sessionStart, verdict: .allow)
+        return [
             AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: .mainAgent,
-                payload: .sessionStarted(
-                    authority: WorkspaceAuthority(
-                        sessionID: sessionID,
-                        mode: .scratch(sessionID: sessionID),
-                        rootDirectoryURL: URL(fileURLWithPath: "/workspace")
-                    )
-                )
+                payload: .sessionStarted(authority: authority)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: .mainAgent,
-                payload: .hookExecuted(
-                    decision: AgentHookDecision(
-                        hookID: "test.hook",
-                        eventKind: .sessionStart,
-                        verdict: .allow
-                    ),
-                    durationMilliseconds: 42
-                )
+                payload: .hookExecuted(decision: hookDecision, durationMilliseconds: 42)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: .mainAgent,
-                payload: .userPromptSubmitted(
-                    promptPreview: "Refactor architecture",
-                    blobReference: SessionBlobReference(
-                        sha256Hex: "abcdef123456",
-                        byteCount: 21,
-                        previewText: "Refactor architecture"
-                    )
-                )
+                payload: .userPromptSubmitted(promptPreview: "Refactor architecture", blobReference: blob)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
@@ -190,22 +188,9 @@ struct AgentSessionEventSerializationTests {
             AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: .subAgent(index: 1),
-                payload: .subagentStateChanged(
-                    state: .working,
-                    resetMemory: false
-                )
+                payload: .subagentStateChanged(state: .working, resetMemory: false)
             )
         ]
-
-        for original in events {
-            let data = try encoder.encode(original)
-            let decoded = try decoder.decode(AgentSessionEvent.self, from: data)
-
-            #expect(decoded.id == original.id)
-            #expect(decoded.sessionID == original.sessionID)
-            #expect(decoded.actorTag == original.actorTag)
-            #expect(decoded.payload == original.payload)
-        }
     }
 }
 

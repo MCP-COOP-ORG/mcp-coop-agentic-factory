@@ -23,6 +23,7 @@ package protocol ShellCommandRiskAnalyzing: Sendable {
 }
 
 package extension ShellCommandRiskAnalyzing {
+    // periphery:ignore
     func analyze(
         commandLine: String,
         workspaceRootURL: URL
@@ -35,6 +36,7 @@ package extension ShellCommandRiskAnalyzing {
         )
     }
 
+    // periphery:ignore
     func analyze(
         commandLine: String,
         workspaceRootURL: URL,

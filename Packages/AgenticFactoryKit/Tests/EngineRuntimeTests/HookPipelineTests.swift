@@ -24,6 +24,7 @@ private final class RecordingSandboxExecutorStub: SandboxExecuting, Sendable {
     func execute(
         command: SandboxCommandSpec,
         authority: WorkspaceAuthority
+        // swiftlint:disable:next async_without_await
     ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
         state.withLock { box in
             box.calls.append(command)
@@ -123,10 +124,7 @@ struct HookPipelineTests {
         try Data(Tokens.scriptBody.utf8).write(to: scriptURL)
 
         let expectedHex = SHA256Digest.hex(for: Tokens.scriptBody)
-        let computedHex = try ExternalScriptHookRunner.computeSHA256Hex(of: scriptURL)
-        #expect(computedHex == expectedHex)
-
-        // Passing directory or missing file throws .executableNotFound
+        #expect(try ExternalScriptHookRunner.computeSHA256Hex(of: scriptURL) == expectedHex)
         #expect(throws: SandboxExecutionError.self) {
             _ = try ExternalScriptHookRunner.computeSHA256Hex(of: projectDir)
         }
@@ -149,7 +147,6 @@ struct HookPipelineTests {
             source: .externalScript(scriptPath: scriptURL.path, expectedSHA256: expectedHex.uppercased())
         )
 
-        // 1. Untrusted digest -> .block with RuntimeDiagnosticCode.externalHookBlockedDigest (and zero sandbox calls!)
         let allowStub = RecordingSandboxExecutorStub(
             nextResult: SandboxExecutionResult(
                 exitCode: AgentHookTokens.exitCodeAllow,
@@ -157,14 +154,9 @@ struct HookPipelineTests {
                 durationMilliseconds: 5
             )
         )
-        let untrustedRunner = ExternalScriptHookRunner(
-            sandboxExecutor: allowStub,
-            trustedDigests: []
-        )
+        let untrustedRunner = ExternalScriptHookRunner(sandboxExecutor: allowStub, trustedDigests: [])
         let blockedByDigest = try await untrustedRunner.execute(
-            descriptor: descriptor,
-            payload: payload,
-            authority: authority
+            descriptor: descriptor, payload: payload, authority: authority
         )
         #expect(!blockedByDigest.isAllowed)
         #expect(blockedByDigest.isExternalScript)
@@ -173,17 +165,27 @@ struct HookPipelineTests {
             .defaultTechnicalMessage)
         #expect(allowStub.recordedCalls.isEmpty)
 
-        // throwOnUntrustedDigest == true throws SandboxExecutionError.untrustedHookScriptDigest
         await #expect(throws: SandboxExecutionError.self) {
             _ = try await untrustedRunner.execute(
-                descriptor: descriptor,
-                payload: payload,
-                authority: authority,
-                throwOnUntrustedDigest: true
+                descriptor: descriptor, payload: payload, authority: authority, throwOnUntrustedDigest: true
             )
         }
 
-        // Mismatched expectedSHA256 in descriptor even when actual digest is in trusted store -> blocks
+        try await assertTrustedAndFailingScriptRuns(
+            scriptURL: scriptURL, expectedHex: expectedHex, allowStub: allowStub,
+            descriptor: descriptor, payload: payload, authority: authority
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func assertTrustedAndFailingScriptRuns(
+        scriptURL: URL,
+        expectedHex: String,
+        allowStub: RecordingSandboxExecutorStub,
+        descriptor: AgentHookDescriptor,
+        payload: AgentHookPayload,
+        authority: WorkspaceAuthority
+    ) async throws {
         let mismatchDescriptor = AgentHookDescriptor(
             id: Tokens.hookIDFirst,
             eventKind: .preToolUse,
@@ -202,7 +204,6 @@ struct HookPipelineTests {
         #expect(!mismatchDecision.isAllowed)
         #expect(allowStub.recordedCalls.isEmpty)
 
-        // 2. Trusted digest + matching expectedSHA256 -> executes in sandbox with JSON stdin payload
         let allowedDecision = try await trustedRunner.execute(
             descriptor: descriptor,
             payload: payload,
@@ -217,7 +218,6 @@ struct HookPipelineTests {
         )
         #expect(decodedStdinPayload == payload)
 
-        // 3. Non-zero exit code -> .block with stderr reason
         let failStub = RecordingSandboxExecutorStub(
             nextResult: SandboxExecutionResult(
                 exitCode: AgentHookTokens.exitCodeBlock,
@@ -225,10 +225,7 @@ struct HookPipelineTests {
                 durationMilliseconds: 4
             )
         )
-        let failingRunner = ExternalScriptHookRunner(
-            sandboxExecutor: failStub,
-            trustedDigests: [expectedHex]
-        )
+        let failingRunner = ExternalScriptHookRunner(sandboxExecutor: failStub, trustedDigests: [expectedHex])
         let scriptBlockDecision = try await failingRunner.execute(
             descriptor: descriptor,
             payload: payload,
@@ -245,12 +242,7 @@ struct HookPipelineTests {
         let projectDir = try Self.makeTempDir()
         defer { try? fm.removeItem(at: projectDir) }
 
-        let firstScriptURL = projectDir.appendingPathComponent(Tokens.scriptFileName)
-        let secondScriptURL = projectDir.appendingPathComponent(Tokens.secondScriptFileName)
-        try Data(Tokens.scriptBody.utf8).write(to: firstScriptURL)
-        try Data("#!/bin/sh\necho second\n".utf8).write(to: secondScriptURL)
-
-        let secondDigest = try ExternalScriptHookRunner.computeSHA256Hex(of: secondScriptURL)
+        let (firstScriptURL, secondScriptURL, secondDigest) = try prepareDispatcherScripts(in: projectDir)
         let stub = RecordingSandboxExecutorStub(
             nextResult: SandboxExecutionResult(
                 exitCode: AgentHookTokens.exitCodeAllow,
@@ -258,18 +250,49 @@ struct HookPipelineTests {
                 durationMilliseconds: 2
             )
         )
-        // Trust ONLY secondScriptURL; firstScriptURL is untrusted and will return .block!
-        let externalRunner = ExternalScriptHookRunner(
-            sandboxExecutor: stub,
-            trustedDigests: [secondDigest]
+        let dispatcher = HookPipelineDispatcher(
+            externalScriptRunner: ExternalScriptHookRunner(sandboxExecutor: stub, trustedDigests: [secondDigest])
         )
-        let dispatcher = HookPipelineDispatcher(externalScriptRunner: externalRunner)
-
         let authority = WorkspaceAuthority(
             mode: .projectFolder(bookmarkData: nil, displayPath: projectDir.path),
             rootDirectoryURL: projectDir
         )
-        let customHooks = [
+        let customHooks = makeDispatcherTestHooks(
+            firstScriptURL: firstScriptURL,
+            secondScriptURL: secondScriptURL,
+            secondDigest: secondDigest
+        )
+        let payload = AgentHookPayload(
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent,
+            eventKind: .userPromptSubmit,
+            workspaceAuthority: authority,
+            userPrompt: "Refactor parser"
+        )
+
+        let decisions = try await dispatcher.dispatch(payload: payload, authority: authority, customHooks: customHooks)
+
+        #expect(decisions.map(\.hookID) == [AgentHookTokens.builtInUserPromptSubmitID, Tokens.hookIDFirst])
+        #expect(decisions.first?.isAllowed == true)
+        #expect(decisions.last?.isAllowed == false)
+        #expect(stub.recordedCalls.isEmpty)
+    }
+
+    private func prepareDispatcherScripts(in projectDir: URL) throws -> (URL, URL, String) {
+        let firstScriptURL = projectDir.appendingPathComponent(Tokens.scriptFileName)
+        let secondScriptURL = projectDir.appendingPathComponent(Tokens.secondScriptFileName)
+        try Data(Tokens.scriptBody.utf8).write(to: firstScriptURL)
+        try Data("#!/bin/sh\necho second\n".utf8).write(to: secondScriptURL)
+        let secondDigest = try ExternalScriptHookRunner.computeSHA256Hex(of: secondScriptURL)
+        return (firstScriptURL, secondScriptURL, secondDigest)
+    }
+
+    private func makeDispatcherTestHooks(
+        firstScriptURL: URL,
+        secondScriptURL: URL,
+        secondDigest: String
+    ) -> [AgentHookDescriptor] {
+        [
             AgentHookDescriptor(
                 id: Tokens.hookIDDisabled,
                 eventKind: .userPromptSubmit,
@@ -292,28 +315,5 @@ struct HookPipelineTests {
                 isEnabled: true
             )
         ]
-
-        let payload = AgentHookPayload(
-            sessionID: authority.sessionID,
-            actorTag: .mainAgent,
-            eventKind: .userPromptSubmit,
-            workspaceAuthority: authority,
-            userPrompt: "Refactor parser"
-        )
-
-        let decisions = try await dispatcher.dispatch(
-            payload: payload,
-            authority: authority,
-            customHooks: customHooks
-        )
-
-        // Built-in UserPromptSubmit runs first (.allow), then hookIDFirst blocks, and hookIDSecond NEVER runs!
-        #expect(decisions.map(\.hookID) == [
-            AgentHookTokens.builtInUserPromptSubmitID,
-            Tokens.hookIDFirst
-        ])
-        #expect(decisions.first?.isAllowed == true)
-        #expect(decisions.last?.isAllowed == false)
-        #expect(stub.recordedCalls.isEmpty)
     }
 }

@@ -6,11 +6,13 @@
 import Domain
 import Foundation
 
+// periphery:ignore
 private enum ManifestDependencyTokens {
     static let urlPathSeparator: Character = "/"
 }
 
 /// Дескриптор пакета, извлечённого напрямую из lock/manifest файла (`Package.resolved`, `package.json`).
+// periphery:ignore
 package struct DiscoveredManifestPackage: Sendable, Equatable, Hashable {
     package let id: String
     package let displayName: String
@@ -38,6 +40,7 @@ package struct DiscoveredManifestPackage: Sendable, Equatable, Hashable {
 }
 
 /// Извлекает полный список установленных пакетов напрямую из `Package.resolved` (v1/v2/v3) и `package.json`.
+// periphery:ignore
 package enum TechStackManifestDependencyExtractor: Sendable {
     package static func extractPackages(from manifestContentsByPath: [String: String]) -> [DiscoveredManifestPackage] {
         var byLowerID: [String: DiscoveredManifestPackage] = [:]

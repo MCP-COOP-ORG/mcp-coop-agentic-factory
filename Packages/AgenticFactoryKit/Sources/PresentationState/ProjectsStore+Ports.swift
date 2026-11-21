@@ -11,6 +11,7 @@ private enum ProjectsPortTokens {
     static let defaultProjectSessionTitlePrefix = "Session "
     static let defaultCustomProjectName = "Selected Project"
     static let defaultCustomProjectPath = "/Users/preview/Projects/selected-project"
+    static let shortSessionIDPrefixLength = 6
 }
 
 /// Консистентный срез зарегистрированных проектов и всех манифестов сессий.
@@ -153,7 +154,10 @@ package struct ProjectsActionPort {
     ) -> AgentSessionManifest {
         AgentSessionManifest(
             sessionID: sessionID,
-            title: title ?? (ProjectsPortTokens.defaultScratchTitlePrefix + String(sessionID.uuidString.prefix(6))),
+            title: title ?? (
+                ProjectsPortTokens.defaultScratchTitlePrefix
+                    + String(sessionID.uuidString.prefix(ProjectsPortTokens.shortSessionIDPrefixLength))
+            ),
             authority: PresentationPreviewSeeds.makeScratchAuthority(sessionID: sessionID),
             isPinned: isPinned,
             isArchived: isArchived,
@@ -166,7 +170,8 @@ package struct ProjectsActionPort {
         let project = makeStubProject(id: projectID)
         return AgentSessionManifest(
             sessionID: sessionID,
-            title: ProjectsPortTokens.defaultProjectSessionTitlePrefix + String(sessionID.uuidString.prefix(6)),
+            title: ProjectsPortTokens.defaultProjectSessionTitlePrefix
+                + String(sessionID.uuidString.prefix(ProjectsPortTokens.shortSessionIDPrefixLength)),
             authority: PresentationPreviewSeeds.makeProjectAuthority(sessionID: sessionID, project: project),
             projectID: projectID
         )

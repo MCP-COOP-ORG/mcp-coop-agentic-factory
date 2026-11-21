@@ -70,75 +70,7 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    guard let cleanKey = request.apiKey.trimmedNonEmpty else {
-                        throw LLMRuntimeError.missingAPIKey(modelTitle: request.model.title)
-                    }
-
-                    let resolved = try LLMProviderEndpointResolver.resolve(provider: request.model.provider)
-                    let urlRequest = try buildURLRequest(
-                        request: request,
-                        apiKey: cleanKey,
-                        resolved: resolved
-                    )
-
-                    let (bytes, response) = try await session.bytes(for: urlRequest)
-
-                    guard let httpResponse = response as? HTTPURLResponse else {
-                        throw LLMRuntimeError.networkFailure(message: LLMHTTPWireTokens.nonHTTPResponseErrorMessage)
-                    }
-
-                    let modelKey = LLMModelCapabilitiesTokens.makeModelKey(
-                        provider: request.model.provider,
-                        modelID: request.model.modelIdentifier
-                    )
-                    if let rateLimitSnapshot = LLMHTTPErrorMapper.extractRateLimitSnapshot(
-                        from: httpResponse,
-                        modelKey: modelKey
-                    ) {
-                        onRateLimitSnapshot?(rateLimitSnapshot)
-                    }
-
-                    guard LLMHTTPErrorMapper.isSuccessStatusCode(httpResponse.statusCode) else {
-                        throw await LLMHTTPErrorMapper.parseStreamingHTTPError(
-                            httpResponse: httpResponse,
-                            bytes: bytes,
-                            modelTitle: request.model.title
-                        )
-                    }
-
-                    var openAIAccumulator = OpenAIToolWireCodec.StreamAccumulator()
-                    var anthropicAccumulator = AnthropicToolWireCodec.StreamAccumulator()
-
-                    for try await line in bytes.lines {
-                        try Task.checkCancellation()
-
-                        guard let json = try Self.extractValidatedSSEJSON(line) else {
-                            continue
-                        }
-
-                        let events: [LLMStreamEvent] = switch resolved.wireProtocol {
-                        case .openAICompatible:
-                            openAIAccumulator.consume(json: json)
-                        case .anthropicMessages:
-                            anthropicAccumulator.consume(json: json)
-                        }
-
-                        for event in events {
-                            continuation.yield(event)
-                        }
-                    }
-
-                    let trailingEvents: [LLMStreamEvent] = switch resolved.wireProtocol {
-                    case .openAICompatible:
-                        openAIAccumulator.flushFinishedToolCalls()
-                    case .anthropicMessages:
-                        anthropicAccumulator.flushFinishedToolCalls()
-                    }
-
-                    for event in trailingEvents {
-                        continuation.yield(event)
-                    }
-
+                    try await self.performStreamingRequest(request: request, continuation: continuation)
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -151,7 +83,80 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
         }
     }
 
+    private func performStreamingRequest(
+        request: LLMChatRequest,
+        continuation: AsyncThrowingStream<LLMStreamEvent, any Error>.Continuation
+    ) async throws {
+        guard let cleanKey = request.apiKey.trimmedNonEmpty else {
+            throw LLMRuntimeError.missingAPIKey(modelTitle: request.model.title)
+        }
+
+        let resolved = try LLMProviderEndpointResolver.resolve(provider: request.model.provider)
+        let urlRequest = try buildURLRequest(request: request, apiKey: cleanKey, resolved: resolved)
+        let (bytes, response) = try await session.bytes(for: urlRequest)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw LLMRuntimeError.networkFailure(message: LLMHTTPWireTokens.nonHTTPResponseErrorMessage)
+        }
+
+        let modelKey = LLMModelCapabilitiesTokens.makeModelKey(
+            provider: request.model.provider,
+            modelID: request.model.modelIdentifier
+        )
+        if let rateLimitSnapshot = LLMHTTPErrorMapper.extractRateLimitSnapshot(
+            from: httpResponse,
+            modelKey: modelKey
+        ) {
+            onRateLimitSnapshot?(rateLimitSnapshot)
+        }
+
+        guard LLMHTTPErrorMapper.isSuccessStatusCode(httpResponse.statusCode) else {
+            throw await LLMHTTPErrorMapper.parseStreamingHTTPError(
+                httpResponse: httpResponse,
+                bytes: bytes,
+                modelTitle: request.model.title
+            )
+        }
+
+        try await streamSSEBytes(bytes, wireProtocol: resolved.wireProtocol, continuation: continuation)
+    }
+
+    private func streamSSEBytes(
+        _ bytes: URLSession.AsyncBytes,
+        wireProtocol: LLMWireProtocolKind,
+        continuation: AsyncThrowingStream<LLMStreamEvent, any Error>.Continuation
+    ) async throws {
+        var openAIAccumulator = OpenAIToolWireCodec.StreamAccumulator()
+        var anthropicAccumulator = AnthropicToolWireCodec.StreamAccumulator()
+
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            guard let json = try Self.extractValidatedSSEJSON(line) else { continue }
+
+            let events: [LLMStreamEvent] = switch wireProtocol {
+            case .openAICompatible:
+                openAIAccumulator.consume(json: json)
+            case .anthropicMessages:
+                anthropicAccumulator.consume(json: json)
+            }
+            for event in events {
+                continuation.yield(event)
+            }
+        }
+
+        let trailingEvents: [LLMStreamEvent] = switch wireProtocol {
+        case .openAICompatible:
+            openAIAccumulator.flushFinishedToolCalls()
+        case .anthropicMessages:
+            anthropicAccumulator.flushFinishedToolCalls()
+        }
+        for event in trailingEvents {
+            continuation.yield(event)
+        }
+    }
+
     /// Разбирает одну входящую строку протокола SSE (`data: ...`), извлекая текстовый дельта-фрагмент.
+    // periphery:ignore
     package static func parseSSEDataLine(
         _ line: String,
         wireProtocol: LLMWireProtocolKind

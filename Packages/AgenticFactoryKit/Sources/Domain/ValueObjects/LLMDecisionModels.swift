@@ -49,7 +49,8 @@ package enum DecisionsAPITokens: Sendable {
 
     /// Детерминированное POSIX-форматирование вероятностей (0.00 .. 1.00).
     package static func formatProbability(_ value: Double) -> String {
-        String(format: probabilityDecimalFormat, locale: Locale(identifier: posixLocaleIdentifier), value)
+        // Статичный формат "%.2f" с одним Double-аргументом безопасен для String(format:).
+        unsafe String(format: probabilityDecimalFormat, locale: Locale(identifier: posixLocaleIdentifier), value)
     }
 }
 

@@ -7,24 +7,21 @@ import Foundation
 
 /// Непереводимые канонические константы, ключи JSON Schema, лимиты и XML-маркеры контура инструментов.
 package enum AgentToolTokens: Sendable {
-    // Имена базовых инструментов и команд делегирования
+    /// Имена базовых инструментов и команд делегирования
     package static let readFileToolName = "read_file"
+    // periphery:ignore
     package static let writeFileToolName = "write_file"
+    // periphery:ignore
     package static let editFileToolName = "edit_file"
-    package static let searchCodebaseToolName = "search_codebase"
     package static let runCommandToolName = "run_command"
     package static let queryContextToolName = "query_context"
     package static let delegateSubagentToolName = "delegate_subagent"
 
-    // Имена инструментов изолированного браузера [SA-4] Browser
-    package static let browserNavigateToolName = "browser_navigate"
-    package static let browserSnapshotToolName = "browser_snapshot"
+    /// Имена инструментов изолированного браузера [SA-4] Browser
     package static let browserActToolName = "browser_act"
-    package static let browserScreenshotToolName = "browser_screenshot"
 
-    // Имена когнитивных инструментов маршрутизации графа
+    /// Имена когнитивных инструментов маршрутизации графа
     package static let consultDecisionToolName = "consult_decision"
-    package static let delegateExecutionToolName = "delegate_execution"
 
     // Ключи параметров JSON Schema делегирования саб-агентам
     package static let agentParam = "agent"
@@ -41,30 +38,12 @@ package enum AgentToolTokens: Sendable {
     package static let refParam = "ref"
     package static let valueParam = "value"
     package static let scrollDeltaYParam = "scroll_delta_y"
-    package static let annotationsKey = "annotations"
 
     // Маркеры протокола ответов узлов
-    package static let decisionResolvedPrefix = "RESOLVED:"
-    package static let decisionEscalateToUserPrefix = "ESCALATE_TO_USER:"
     package static let executionArchitecturalBlockerPrefix = "ARCHITECTURAL_BLOCKER:"
     package static let browserHumanHandoffRequiredPrefix = "HUMAN_HANDOFF_REQUIRED:"
 
     // Ключи параметров JSON Schema когнитивных переходов
-    package static let questionParam = "question"
-    package static let questionsParam = "questions"
-    package static let optionsParam = "options"
-    package static let contextSummaryParam = "context_summary"
-    package static let contextSummaryCamelParam = "contextSummary"
-    package static let escalationQuestionParam = "escalation_question"
-    package static let escalationQuestionCamelParam = "escalationQuestion"
-    package static let idParam = "id"
-    package static let instructionsParam = "instructions"
-    package static let criteriaParam = "criteria"
-    package static let rubricLevelsParam = "rubric_levels"
-    package static let rubricLevelsCamelParam = "rubricLevels"
-    package static let trueDescriptionParam = "true_description"
-    package static let falseDescriptionParam = "false_description"
-    package static let keyParam = "key"
     package static let taskSpecificationParam = "task_specification"
     package static let targetFilesParam = "target_files"
     package static let verificationCommandParam = "verification_command"
@@ -89,10 +68,7 @@ package enum AgentToolTokens: Sendable {
 
     // Типы JSON Schema
     package static let objectSchemaType = "object"
-    package static let arraySchemaType = "array"
     package static let stringSchemaType = "string"
-    package static let integerSchemaType = "integer"
-    package static let booleanSchemaType = "boolean"
     package static let schemaTypeKey = "type"
     package static let schemaDescriptionKey = "description"
     package static let schemaPropertiesKey = "properties"
@@ -100,7 +76,6 @@ package enum AgentToolTokens: Sendable {
     package static let schemaItemsKey = "items"
     package static let schemaEnumKey = "enum"
     package static let currentDirectoryDot = "."
-    package static let globWildcard = "*"
     package static let newlineString = "\n"
     package static let singleSpaceString = " "
     package static let emptyJSONObject = "{}"
@@ -193,15 +168,6 @@ package enum AgentToolTokens: Sendable {
     package static let subagentFootprintNoneValue = "none"
     package static let subagentFootprintReadSuffix = " (read)"
     package static let subagentFootprintModifiedSuffix = " (modified)"
-
-    /// Форматирует инлайн-строку статуса вызова инструмента для потока чата.
-    package static func formatInlineChatStatus(toolName: String, argumentSummary: String) -> String {
-        let cleanSummary = argumentSummary.trimmingCharacters(in: .whitespacesAndNewlines)
-        if cleanSummary.isEmpty {
-            return "\n\(inlineChatToolPrefix) \(toolName)\n"
-        }
-        return "\n\(inlineChatToolPrefix) \(toolName)(\(cleanSummary))\n"
-    }
 }
 
 /// Канонический тип встроенного кодинг-инструмента агента.

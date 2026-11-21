@@ -12,12 +12,12 @@ package enum DSIconSource: Equatable, Sendable {
 }
 
 /// Отрисовывает иконку из `DSIconSource` с единым размером и поддержкой `foregroundStyle`.
-package struct DSIconView: View {
+struct DSIconView: View {
     private let source: DSIconSource
     private let size: CGFloat
     private let weight: Font.Weight
 
-    package init(
+    init(
         source: DSIconSource,
         size: CGFloat,
         weight: Font.Weight = .medium
@@ -27,7 +27,7 @@ package struct DSIconView: View {
         self.weight = weight
     }
 
-    package var body: some View {
+    var body: some View {
         switch source {
         case let .symbol(name):
             Image(systemName: name)
@@ -41,7 +41,7 @@ package struct DSIconView: View {
 
 /// Векторная иконка Git-ветки (вертикальный ствол с тремя полыми кружками-узлами и изогнутым ответвлением
 /// вправо-вверх).
-package struct DSGitBranchIcon: View {
+struct DSGitBranchIcon: View {
     private enum GeometryTokens {
         static let nodeRadiusRatio: CGFloat = 0.128
         static let leftXRatio: CGFloat = 0.30
@@ -56,9 +56,9 @@ package struct DSGitBranchIcon: View {
         static let diameterMultiplier: CGFloat = 2
     }
 
-    package init() {}
+    init() {}
 
-    package var body: some View {
+    var body: some View {
         Canvas { context, size in
             let side = min(size.width, size.height)
             let originX = (size.width - side) * GeometryTokens.centerDivisorRatio

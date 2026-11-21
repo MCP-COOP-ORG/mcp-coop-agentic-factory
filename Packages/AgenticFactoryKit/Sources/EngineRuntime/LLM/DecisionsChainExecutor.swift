@@ -41,10 +41,12 @@ package struct DecisionsChainExecutor: Sendable {
     package let failoverRunner: LLMModelFailoverChainRunner
     private let timeoutSleepProvider: @Sendable (Duration) async throws -> Void
 
+    // periphery:ignore
     package var rateLimitCoordinator: LLMRateLimitThrottleCoordinator {
         failoverRunner.rateLimitCoordinator
     }
 
+    // periphery:ignore
     package var rateLimitMode: AgentAPIRateLimitMode {
         failoverRunner.rateLimitMode
     }
@@ -106,26 +108,24 @@ package struct DecisionsChainExecutor: Sendable {
         onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> DecisionsChainEvaluationOutcome {
         let _ = sessionID
-        if Task.isCancelled {
-            return .failure(errorMessage: Tokens.cancelledMessage)
-        }
-
-        guard !chain.isEmpty else {
-            return .failure(errorMessage: RuntimeDiagnosticCode.llmNoModelConfigured.defaultTechnicalMessage)
-        }
-
-        do {
-            try DecisionsWireCodec.validateQuestions(questions)
-        } catch {
-            let validationReason = error.errorDescription ?? String(describing: error)
-            if let onLogEmitted {
-                await onLogEmitted(AgentRuntimeLogRecord(level: .error, actorTag: actorTag, message: validationReason))
-            }
-            return .failure(errorMessage: validationReason)
+        if let earlyFailure = await validateEvaluationPreconditions(
+            chain: chain,
+            questions: questions,
+            actorTag: actorTag,
+            onLogEmitted: onLogEmitted
+        ) {
+            return earlyFailure
         }
 
         let estimatedInputTokens = Self.estimateInputTokens(inputBlocks: inputBlocks, questions: questions)
-        let keychain = keychainStore
+        let context = EvaluationContext(
+            actorTag: actorTag,
+            moduleKind: moduleKind,
+            inputBlocks: inputBlocks,
+            questions: questions,
+            timeoutMilliseconds: timeoutMilliseconds,
+            estimatedInputTokens: estimatedInputTokens
+        )
 
         let outcome = await failoverRunner.execute(
             actorTag: actorTag,
@@ -136,77 +136,119 @@ package struct DecisionsChainExecutor: Sendable {
             onLogEmitted: onLogEmitted,
             onStepTelemetryEmitted: onStepTelemetryEmitted,
             makeTerminalFailureTelemetry: { failure in
-                let fallbackUsage = LLMTokenUsage(inputTokens: estimatedInputTokens, outputTokens: 0)
-                return Self.makeTelemetryReport(
-                    actorTag: actorTag,
-                    moduleKind: moduleKind,
-                    model: failure.model,
-                    usage: fallbackUsage,
-                    durationMilliseconds: failure.durationMilliseconds,
-                    finishStatus: failure.isCancelled ? .cancelled : .failed,
-                    didFallback: failure.didFallback
+                Self.makeTelemetryReport(
+                    TelemetryInput(
+                        actorTag: actorTag,
+                        moduleKind: moduleKind,
+                        model: failure.model,
+                        usage: LLMTokenUsage(inputTokens: estimatedInputTokens, outputTokens: 0),
+                        durationMilliseconds: failure.durationMilliseconds,
+                        finishStatus: failure.isCancelled ? .cancelled : .failed,
+                        didFallback: failure.didFallback
+                    )
                 )
             },
             attemptOperation: { attempt in
-                guard let rawKey = try keychain.loadAPIKey(forModelID: attempt.model.id),
-                      let apiKey = rawKey.trimmedNonEmpty else {
-                    throw LLMRuntimeError.missingAPIKey(modelTitle: attempt.model.title)
-                }
-
-                let request = LLMDecisionsRequest(
-                    model: attempt.model,
-                    apiKey: apiKey,
-                    inputBlocks: inputBlocks,
-                    questions: questions
-                )
-
-                let rawResponse = try await performEvaluation(
-                    request: request,
-                    timeoutMilliseconds: timeoutMilliseconds
-                )
-                let durationMs = attempt.elapsedMilliseconds()
-
-                let resolvedInputTokens = rawResponse.usage.inputTokens > 0
-                    ? rawResponse.usage.inputTokens
-                    : estimatedInputTokens
-                let resolvedUsage = LLMTokenUsage(
-                    inputTokens: resolvedInputTokens,
-                    outputTokens: 0,
-                    cacheReadInputTokens: rawResponse.usage.cacheReadInputTokens,
-                    cacheCreationInputTokens: rawResponse.usage.cacheCreationInputTokens,
-                    reasoningOutputTokens: 0
-                )
-                let normalizedResponse = LLMDecisionsResponse(
-                    answers: rawResponse.answers,
-                    usage: resolvedUsage
-                )
-                let report = Self.makeTelemetryReport(
-                    actorTag: actorTag,
-                    moduleKind: moduleKind,
-                    model: attempt.model,
-                    usage: resolvedUsage,
-                    durationMilliseconds: durationMs,
-                    finishStatus: .completed,
-                    didFallback: attempt.didFallback
-                )
-                return LLMChainAttemptSuccess(
-                    value: normalizedResponse,
-                    usage: resolvedUsage,
-                    telemetryReport: report
-                )
+                try await self.executeAttempt(attempt: attempt, context: context)
             }
         )
 
         switch outcome {
         case let .success(response, model, durationMilliseconds, _):
-            return .success(
-                response: response,
-                model: model,
-                durationMilliseconds: durationMilliseconds
-            )
+            return .success(response: response, model: model, durationMilliseconds: durationMilliseconds)
         case let .failure(errorMessage, _):
             return .failure(errorMessage: errorMessage)
         }
+    }
+
+    private func validateEvaluationPreconditions(
+        chain: [LLMModelDescriptor],
+        questions: [String: LLMDecisionQuestionPayload],
+        actorTag: AgentActorTag,
+        onLogEmitted: (@Sendable (AgentRuntimeLogRecord) async -> Void)?
+    ) async -> DecisionsChainEvaluationOutcome? {
+        if Task.isCancelled {
+            return .failure(errorMessage: Tokens.cancelledMessage)
+        }
+        guard !chain.isEmpty else {
+            return .failure(errorMessage: RuntimeDiagnosticCode.llmNoModelConfigured.defaultTechnicalMessage)
+        }
+        do {
+            try DecisionsWireCodec.validateQuestions(questions)
+            return nil
+        } catch {
+            let validationReason = error.errorDescription ?? String(describing: error)
+            if let onLogEmitted {
+                await onLogEmitted(AgentRuntimeLogRecord(level: .error, actorTag: actorTag, message: validationReason))
+            }
+            return .failure(errorMessage: validationReason)
+        }
+    }
+
+    private struct EvaluationContext: Sendable {
+        let actorTag: AgentActorTag
+        let moduleKind: AgentModelModuleKind
+        let inputBlocks: [LLMDecisionInputBlock]
+        let questions: [String: LLMDecisionQuestionPayload]
+        let timeoutMilliseconds: Int?
+        let estimatedInputTokens: Int
+    }
+
+    private struct TelemetryInput {
+        let actorTag: AgentActorTag
+        let moduleKind: AgentModelModuleKind
+        let model: LLMModelDescriptor
+        let usage: LLMTokenUsage
+        let durationMilliseconds: Int
+        let finishStatus: AgentTelemetryStepFinishStatus
+        let didFallback: Bool
+    }
+
+    private func executeAttempt(
+        attempt: LLMChainAttemptContext,
+        context: EvaluationContext
+    ) async throws -> LLMChainAttemptSuccess<LLMDecisionsResponse> {
+        guard let rawKey = try keychainStore.loadAPIKey(forModelID: attempt.model.id),
+              let apiKey = rawKey.trimmedNonEmpty else {
+            throw LLMRuntimeError.missingAPIKey(modelTitle: attempt.model.title)
+        }
+
+        let request = LLMDecisionsRequest(
+            model: attempt.model,
+            apiKey: apiKey,
+            inputBlocks: context.inputBlocks,
+            questions: context.questions
+        )
+
+        let rawResponse = try await performEvaluation(
+            request: request,
+            timeoutMilliseconds: context.timeoutMilliseconds
+        )
+        let durationMs = attempt.elapsedMilliseconds()
+
+        let resolvedInputTokens = rawResponse.usage.inputTokens > 0
+            ? rawResponse.usage.inputTokens
+            : context.estimatedInputTokens
+        let resolvedUsage = LLMTokenUsage(
+            inputTokens: resolvedInputTokens,
+            outputTokens: 0,
+            cacheReadInputTokens: rawResponse.usage.cacheReadInputTokens,
+            cacheCreationInputTokens: rawResponse.usage.cacheCreationInputTokens,
+            reasoningOutputTokens: 0
+        )
+        let normalizedResponse = LLMDecisionsResponse(answers: rawResponse.answers, usage: resolvedUsage)
+        let report = Self.makeTelemetryReport(
+            TelemetryInput(
+                actorTag: context.actorTag,
+                moduleKind: context.moduleKind,
+                model: attempt.model,
+                usage: resolvedUsage,
+                durationMilliseconds: durationMs,
+                finishStatus: .completed,
+                didFallback: attempt.didFallback
+            )
+        )
+        return LLMChainAttemptSuccess(value: normalizedResponse, usage: resolvedUsage, telemetryReport: report)
     }
 
     /// Оценивает суммарный входной объём токенов запроса `Decisions API` по входным блокам и вопросам.
@@ -278,32 +320,24 @@ package struct DecisionsChainExecutor: Sendable {
         }
     }
 
-    private static func makeTelemetryReport(
-        actorTag: AgentActorTag,
-        moduleKind: AgentModelModuleKind,
-        model: LLMModelDescriptor,
-        usage: LLMTokenUsage,
-        durationMilliseconds: Int,
-        finishStatus: AgentTelemetryStepFinishStatus,
-        didFallback: Bool
-    ) -> CognitiveStepTelemetryReport {
+    private static func makeTelemetryReport(_ input: TelemetryInput) -> CognitiveStepTelemetryReport {
         let cacheAnalytics = AgentStepCacheAnalytics(
-            windowState: usage.cacheReadInputTokens > 0 ? .hot : .coldExpired,
-            cacheBustReason: didFallback ? .modelFallback : .none
+            windowState: input.usage.cacheReadInputTokens > 0 ? .hot : .coldExpired,
+            cacheBustReason: input.didFallback ? .modelFallback : .none
         )
         return CognitiveStepTelemetryReport(
-            actorTag: actorTag,
-            moduleKind: moduleKind,
-            providerKind: model.provider,
-            modelID: model.modelIdentifier,
-            modelDisplayName: model.title,
-            usage: usage,
+            actorTag: input.actorTag,
+            moduleKind: input.moduleKind,
+            providerKind: input.model.provider,
+            modelID: input.model.modelIdentifier,
+            modelDisplayName: input.model.title,
+            usage: input.usage,
             systemPromptTokens: 0,
             declaredToolCount: 0,
             toolCallsEmittedCount: 0,
-            ttftMilliseconds: durationMilliseconds,
-            durationMilliseconds: durationMilliseconds,
-            finishStatus: finishStatus,
+            ttftMilliseconds: input.durationMilliseconds,
+            durationMilliseconds: input.durationMilliseconds,
+            finishStatus: input.finishStatus,
             cacheAnalytics: cacheAnalytics
         )
     }

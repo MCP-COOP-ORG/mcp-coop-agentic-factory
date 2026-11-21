@@ -11,7 +11,7 @@ import Testing
 @Suite("DiagnosticsStore & WorkbenchStateContainer")
 struct DiagnosticsAndWorkbenchContainerTests {
     private enum TestTokens {
-        static let sessionID = UUID(uuidString: "CCCCCCCC-CCCC-4CCC-8CCC-CCCCCCCCCCCC")!
+        static let sessionID = UUID(uuidString: "CCCCCCCC-CCCC-4CCC-8CCC-CCCCCCCCCCCC") ?? UUID()
         static let baseTimestamp = Date(timeIntervalSince1970: 1_763_210_000)
         static let maxLogCap = 3
         static let logOldest = "Oldest bootstrap record"
@@ -113,47 +113,12 @@ struct DiagnosticsAndWorkbenchContainerTests {
         var deletedFileNames: [String] = []
 
         let port = DiagnosticsActionPort(
-            revealArtifactInFinder: { _, item in
-                revealedFileNames.append(item.fileName)
-            },
-            deleteArtifact: { _, item in
-                deletedFileNames.append(item.fileName)
-            }
+            revealArtifactInFinder: { _, item in revealedFileNames.append(item.fileName) },
+            deleteArtifact: { _, item in deletedFileNames.append(item.fileName) }
         )
 
         let store = DiagnosticsStore(activeSessionID: TestTokens.sessionID, port: port)
-
-        let initialPlan = AgentArtifactItem(
-            fileName: TestTokens.planFileName,
-            kind: .plan,
-            timestamp: TestTokens.baseTimestamp,
-            byteCount: 512,
-            sha256Hex: TestTokens.shaInitial
-        )
-        let updatedPlan = AgentArtifactItem(
-            fileName: TestTokens.planFileName,
-            kind: .plan,
-            timestamp: TestTokens.baseTimestamp.addingTimeInterval(15),
-            byteCount: 1024,
-            sha256Hex: TestTokens.shaUpdated
-        )
-        let walkthrough = AgentArtifactItem(
-            fileName: TestTokens.walkthroughFileName,
-            kind: .walkthrough,
-            timestamp: TestTokens.baseTimestamp.addingTimeInterval(20),
-            byteCount: 768
-        )
-        let screenshot = AgentArtifactItem(
-            fileName: TestTokens.screenshotFileName,
-            kind: .image,
-            timestamp: TestTokens.baseTimestamp.addingTimeInterval(25),
-            byteCount: 4096
-        )
-
-        store.upsertArtifact(initialPlan)
-        store.upsertArtifact(updatedPlan)
-        store.upsertArtifact(walkthrough)
-        store.upsertArtifact(screenshot)
+        let (walkthrough, screenshot) = seedArtifacts(into: store)
 
         #expect(store.artifacts.count == 3)
         let mergedPlan = store.artifacts.first { $0.kind == .plan }
@@ -189,6 +154,41 @@ struct DiagnosticsAndWorkbenchContainerTests {
 
         store.removeArtifact(fileName: TestTokens.screenshotFileName, kind: .image)
         #expect(store.artifacts.count == 1)
+    }
+
+    private func seedArtifacts(into store: DiagnosticsStore) -> (AgentArtifactItem, AgentArtifactItem) {
+        let initialPlan = AgentArtifactItem(
+            fileName: TestTokens.planFileName,
+            kind: .plan,
+            timestamp: TestTokens.baseTimestamp,
+            byteCount: 512,
+            sha256Hex: TestTokens.shaInitial
+        )
+        let updatedPlan = AgentArtifactItem(
+            fileName: TestTokens.planFileName,
+            kind: .plan,
+            timestamp: TestTokens.baseTimestamp.addingTimeInterval(15),
+            byteCount: 1024,
+            sha256Hex: TestTokens.shaUpdated
+        )
+        let walkthrough = AgentArtifactItem(
+            fileName: TestTokens.walkthroughFileName,
+            kind: .walkthrough,
+            timestamp: TestTokens.baseTimestamp.addingTimeInterval(20),
+            byteCount: 768
+        )
+        let screenshot = AgentArtifactItem(
+            fileName: TestTokens.screenshotFileName,
+            kind: .image,
+            timestamp: TestTokens.baseTimestamp.addingTimeInterval(25),
+            byteCount: 4096
+        )
+
+        store.upsertArtifact(initialPlan)
+        store.upsertArtifact(updatedPlan)
+        store.upsertArtifact(walkthrough)
+        store.upsertArtifact(screenshot)
+        return (walkthrough, screenshot)
     }
 
     @Test

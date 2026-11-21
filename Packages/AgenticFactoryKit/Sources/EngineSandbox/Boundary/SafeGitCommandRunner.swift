@@ -349,6 +349,22 @@ package struct SafeGitCommandRunner: Sendable {
             return CommandOutput(exitCode: SafeGitCommandTokens.failedLaunchExitCode)
         }
 
+        return awaitProcessAndReadPipes(
+            process: process,
+            stdoutPipe: stdoutPipe,
+            stderrPipe: stderrPipe,
+            terminationSemaphore: terminationSemaphore,
+            timeoutMilliseconds: timeoutMilliseconds
+        )
+    }
+
+    private func awaitProcessAndReadPipes(
+        process: Process,
+        stdoutPipe: Pipe,
+        stderrPipe: Pipe,
+        terminationSemaphore: DispatchSemaphore,
+        timeoutMilliseconds: Int
+    ) -> CommandOutput {
         let stdoutBox = MutexBox(Data())
         let stderrBox = MutexBox(Data())
         let readGroup = DispatchGroup()
@@ -363,15 +379,13 @@ package struct SafeGitCommandRunner: Sendable {
 
         readGroup.enter()
         readerQueue.async {
-            let data = stdoutHandle.readDataToEndOfFile()
-            stdoutBox.value = data
+            stdoutBox.value = stdoutHandle.readDataToEndOfFile()
             readGroup.leave()
         }
 
         readGroup.enter()
         readerQueue.async {
-            let data = stderrHandle.readDataToEndOfFile()
-            stderrBox.value = data
+            stderrBox.value = stderrHandle.readDataToEndOfFile()
             readGroup.leave()
         }
 

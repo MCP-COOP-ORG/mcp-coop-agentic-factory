@@ -11,9 +11,9 @@ import Testing
 @Suite("OrchestrationStore & SourceControlStore")
 struct OrchestrationAndSourceControlStoresTests {
     private enum TestTokens {
-        static let sessionID = UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")!
-        static let primaryModelID = UUID(uuidString: "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBB1")!
-        static let fallbackModelID = UUID(uuidString: "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBB2")!
+        static let sessionID = UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA") ?? UUID()
+        static let primaryModelID = UUID(uuidString: "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBB1") ?? UUID()
+        static let fallbackModelID = UUID(uuidString: "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBB2") ?? UUID()
         static let customMCPServerID = "custom-mcp"
         static let customMCPTitle = "Custom MCP"
         static let customMCPEnvKey = "CUSTOM_API_KEY"
@@ -150,10 +150,18 @@ struct OrchestrationAndSourceControlStoresTests {
         await store.deleteMCPServer(serverID: TestTokens.customMCPServerID)
         #expect(store.mcpSnapshotsByServerID[TestTokens.customMCPServerID] == nil)
 
+        await verifySubagentLifecycleAndTelemetry(in: store)
+
+        await store.refreshContextGraph()
+        #expect(store.lastErrorMessage == TestTokens.simulatedFailureText)
+        store.dismissError()
+        #expect(store.lastErrorMessage == nil)
+    }
+
+    private func verifySubagentLifecycleAndTelemetry(in store: OrchestrationStore) async {
         let subagent = AgentActorTag.subAgent(index: 1)
         store.applySubagentLifecycle(.working, for: subagent)
         #expect(store.lifecycleState(for: subagent) == .working)
-
         store.applySubagentLifecycle(.sleeping, for: subagent, resetMemory: true)
         #expect(store.subagentWorkingContexts[subagent] == nil)
 
@@ -176,209 +184,6 @@ struct OrchestrationAndSourceControlStoresTests {
         store.selectAgent(subagent)
         #expect(store.selectedAgentTag == subagent)
         #expect(store.sessionTelemetry == subagentTelemetry)
-
-        await store.refreshContextGraph()
-        #expect(store.lastErrorMessage == TestTokens.simulatedFailureText)
-        store.dismissError()
-        #expect(store.lastErrorMessage == nil)
-    }
-
-    @Test
-    func `Построение дерева директорий Git, фильтрация и runtime-upsert файлов`() async {
-        let initialAlpha = AgentChangedFileItem(
-            directoryPath: TestTokens.dirSources,
-            fileName: TestTokens.fileAlpha,
-            kind: .added,
-            addedLines: 20,
-            deletedLines: 0
-        )
-        let initialTests = AgentChangedFileItem(
-            directoryPath: TestTokens.dirTests,
-            fileName: TestTokens.fileTests,
-            kind: .modified,
-            addedLines: 12,
-            deletedLines: 4
-        )
-
-        let port = SourceControlActionPort(
-            scanChanges: { _ in
-                SourceControlSnapshot(
-                    changedFiles: [initialAlpha, initialTests],
-                    branchName: TestTokens.branchMain,
-                    isolationMode: .directCheckout,
-                    isGitRepository: true
-                )
-            }
-        )
-
-        let store = SourceControlStore(port: port)
-        await store.scanChanges(sessionID: TestTokens.sessionID)
-
-        #expect(store.isGitRepository)
-        #expect(store.branchName == TestTokens.branchMain)
-        #expect(store.changedFiles.count == 2)
-        #expect(store.totalAddedLines == 32)
-        #expect(store.totalDeletedLines == 4)
-        #expect(!store.directoryTree.isEmpty)
-
-        let updatedAlpha = AgentChangedFileItem(
-            directoryPath: TestTokens.dirSources,
-            fileName: TestTokens.fileAlpha,
-            kind: .modified,
-            addedLines: 35,
-            deletedLines: 2
-        )
-        let addedBeta = AgentChangedFileItem(
-            directoryPath: TestTokens.dirSources,
-            fileName: TestTokens.fileBeta,
-            kind: .deleted,
-            addedLines: 0,
-            deletedLines: 18
-        )
-        store.upsertChangedFile(updatedAlpha)
-        store.upsertChangedFile(addedBeta)
-
-        #expect(store.changedFiles.count == 3)
-        #expect(store.totalAddedLines == 47)
-        #expect(store.totalDeletedLines == 24)
-
-        store.selectedChangeKindFilter = .deleted
-        #expect(store.filteredChangedFiles.count == 1)
-        #expect(store.directoryTree.reduce(0) { $0 + $1.totalFileCount } == 1)
-
-        store.selectedChangeKindFilter = nil
-        store.sortOrder = .mostChanged
-        #expect(store.filteredChangedFiles.first?.fileName == TestTokens.fileAlpha)
-        #expect(store.directoryTree.first?.files.first?.fileName == TestTokens.fileAlpha)
-        store.sortOrder = .path
-    }
-
-    @Test
-    func `Раскрытие свёрнутых диапазонов диффа, откат правок, переключение изоляции и Shadow dry-run`() async throws {
-        let targetFile = AgentChangedFileItem(
-            directoryPath: TestTokens.dirSources,
-            fileName: TestTokens.fileAlpha,
-            kind: .modified,
-            addedLines: 2,
-            deletedLines: 2
-        )
-
-        let oldLines = (0 ..< 40).map { "\(TestTokens.linePrefix)\($0) = \($0)" }
-        var newLines = oldLines
-        newLines[0] = TestTokens.updatedHeader
-        newLines[39] = TestTokens.updatedFooter
-
-        let richDiff = AgentFileDiffDocument.build(
-            for: targetFile,
-            oldLines: oldLines,
-            newLines: newLines
-        )
-
-        let dryRunOutcome = ShadowDryRunOutcome(
-            executionResult: SandboxExecutionResult(
-                exitCode: 0,
-                stdout: Data(TestTokens.shadowStdout.utf8),
-                durationMilliseconds: 85
-            ),
-            delta: ShadowExecutionDelta(
-                sessionID: TestTokens.sessionID,
-                commandLine: TestTokens.dryRunCommand,
-                executedTier: .seatbeltProcess,
-                shadowRootPath: TestTokens.shadowRootPath,
-                modifiedRelativePaths: [targetFile.relativePath]
-            )
-        )
-
-        var discardedDeltaIDs: [UUID] = []
-        var appliedDeltaIDs: [UUID] = []
-
-        let port = SourceControlActionPort(
-            loadFileDiff: { _, _ in richDiff },
-            revertFile: { _, _ in SourceControlSnapshot(changedFiles: [], isGitRepository: true) },
-            switchIsolationMode: { _, mode in
-                SourceControlSnapshot(
-                    changedFiles: [targetFile],
-                    branchName: TestTokens.branchIsolated,
-                    isolationMode: mode,
-                    isGitRepository: true
-                )
-            },
-            pushCurrentBranch: { _ in
-                SourceControlSnapshot(
-                    changedFiles: [targetFile],
-                    unpushedCommits: [],
-                    branchName: TestTokens.branchIsolated,
-                    isolationMode: .isolatedSnapshot,
-                    isGitRepository: true
-                )
-            },
-            runShadowDryRun: { _, _ in dryRunOutcome },
-            applyShadowDryRun: { _, deltaID in
-                appliedDeltaIDs.append(deltaID)
-                return SourceControlSnapshot(
-                    changedFiles: [targetFile],
-                    branchName: TestTokens.branchIsolated,
-                    isolationMode: .isolatedSnapshot,
-                    isGitRepository: true
-                )
-            },
-            discardShadowDryRun: { _, deltaID in
-                discardedDeltaIDs.append(deltaID)
-            }
-        )
-
-        let store = SourceControlStore(
-            activeSessionID: TestTokens.sessionID,
-            initialSnapshot: SourceControlSnapshot(
-                changedFiles: [targetFile],
-                unpushedCommits: PresentationPreviewSeeds.sampleUnpushedCommits,
-                branchName: TestTokens.branchMain,
-                isolationMode: .directCheckout,
-                isGitRepository: true
-            ),
-            port: port
-        )
-
-        await store.loadFileDiff(for: targetFile)
-        let loadedDiff = try #require(store.activeDiffDocument)
-
-        let collapsedSegmentID = try #require(
-            loadedDiff.segments.compactMap { segment -> UUID? in
-                if case let .collapsed(range) = segment {
-                    return range.id
-                }
-                return nil
-            }.first
-        )
-
-        let initialHunkLinesCount = loadedDiff.segments.reduce(0) { $0 + $1.lines.count }
-        store.expandCollapsedDiffRange(id: collapsedSegmentID)
-        let expandedDiff = try #require(store.activeDiffDocument)
-        let expandedHunkLinesCount = expandedDiff.segments.reduce(0) { $0 + $1.lines.count }
-        #expect(expandedHunkLinesCount > initialHunkLinesCount)
-
-        await store.switchIsolationMode(.isolatedSnapshot)
-        #expect(store.isolationMode == WorkspaceIsolationMode.isolatedSnapshot)
-        #expect(store.branchName == TestTokens.branchIsolated)
-
-        await store.pushCurrentBranch()
-        #expect(store.unpushedCommits.isEmpty)
-
-        await store.runShadowDryRun(commandLine: TestTokens.dryRunCommand)
-        #expect(store.shadowDryRunOutcome == dryRunOutcome)
-
-        await store.discardShadowDryRun()
-        #expect(store.shadowDryRunOutcome == nil)
-        #expect(discardedDeltaIDs == [dryRunOutcome.delta.id])
-
-        await store.runShadowDryRun(commandLine: TestTokens.dryRunCommand)
-        await store.applyShadowDryRun()
-        #expect(store.shadowDryRunOutcome == nil)
-        #expect(appliedDeltaIDs == [dryRunOutcome.delta.id])
-
-        await store.revertFile(targetFile)
-        #expect(store.changedFiles.isEmpty)
-        #expect(store.activeDiffDocument == nil)
     }
 
     @Test

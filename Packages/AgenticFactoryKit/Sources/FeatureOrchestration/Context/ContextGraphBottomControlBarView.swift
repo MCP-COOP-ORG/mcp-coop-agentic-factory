@@ -41,35 +41,7 @@ struct ContextGraphBottomControlBarView: View {
             DSDivider(axis: .vertical)
                 .frame(height: Tokens.dividerHeight)
 
-            DSIconButton(
-                systemImage: AppSymbols.zoomOut,
-                tooltip: AppStrings.ContextGraph.zoomOut(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomOutButton
-            ) {
-                onCameraAction(.zoomOut)
-            }
-
-            DSIconButton(
-                systemImage: AppSymbols.fitToScreen,
-                tooltip: AppStrings.ContextGraph.fitToScreen(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphFitButton
-            ) {
-                onCameraAction(.fitToScreen)
-            }
-
-            DSIconButton(
-                systemImage: AppSymbols.zoomIn,
-                tooltip: AppStrings.ContextGraph.zoomIn(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomInButton
-            ) {
-                onCameraAction(.zoomIn)
-            }
+            cameraControlButtons
 
             DSDivider(axis: .vertical)
                 .frame(height: Tokens.dividerHeight)
@@ -105,6 +77,39 @@ struct ContextGraphBottomControlBarView: View {
             y: DSSpacing.xxs
         )
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphBottomBar)
+    }
+
+    @ViewBuilder
+    private var cameraControlButtons: some View {
+        DSIconButton(
+            systemImage: AppSymbols.zoomOut,
+            tooltip: AppStrings.ContextGraph.zoomOut(manager: languageManager),
+            variant: .chromeless,
+            size: .compact,
+            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomOutButton
+        ) {
+            onCameraAction(.zoomOut)
+        }
+
+        DSIconButton(
+            systemImage: AppSymbols.fitToScreen,
+            tooltip: AppStrings.ContextGraph.fitToScreen(manager: languageManager),
+            variant: .chromeless,
+            size: .compact,
+            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphFitButton
+        ) {
+            onCameraAction(.fitToScreen)
+        }
+
+        DSIconButton(
+            systemImage: AppSymbols.zoomIn,
+            tooltip: AppStrings.ContextGraph.zoomIn(manager: languageManager),
+            variant: .chromeless,
+            size: .compact,
+            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomInButton
+        ) {
+            onCameraAction(.zoomIn)
+        }
     }
 
     private var lensMenu: some View {

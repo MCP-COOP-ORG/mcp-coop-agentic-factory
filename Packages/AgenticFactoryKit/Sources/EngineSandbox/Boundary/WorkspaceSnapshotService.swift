@@ -41,10 +41,12 @@ package struct WorkspaceSnapshotService: WorkspaceSnapshotting, Sendable {
     }
 
     /// Создаёт изолированный снапшот рабочей области для указанного `actorTag` от базового корня проекта.
+    // swiftlint:disable async_without_await
     package func createSnapshot(
         for actorTag: AgentActorTag,
         authority: WorkspaceAuthority
     ) async throws(SandboxExecutionError) -> IsolatedWorkspaceSnapshot {
+        // swiftlint:enable async_without_await
         guard authority.capabilities.contains(.createWorktree) else {
             throw .capabilityDenied(required: .createWorktree)
         }
@@ -89,6 +91,7 @@ package struct WorkspaceSnapshotService: WorkspaceSnapshotting, Sendable {
     }
 
     /// Удаляет изолированный снапшот с диска по завершении его задачи.
+    // swiftlint:disable:next async_without_await
     package func removeSnapshot(_ snapshot: IsolatedWorkspaceSnapshot) async throws(SandboxExecutionError) {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: snapshot.snapshotDirectoryURL.path) else {
@@ -128,7 +131,8 @@ package struct WorkspaceSnapshotService: WorkspaceSnapshotting, Sendable {
         destinationURL: URL,
         using fileManager: FileManager
     ) throws(SandboxExecutionError) {
-        let cloneResult = Darwin.clonefile(
+        // Пути C-строк передаются синхронно на время вызова Darwin.clonefile без удержания указателей.
+        let cloneResult = unsafe Darwin.clonefile(
             sourceRootURL.path,
             destinationURL.path,
             WorkspaceSnapshotTokens.clonefileNoFlags

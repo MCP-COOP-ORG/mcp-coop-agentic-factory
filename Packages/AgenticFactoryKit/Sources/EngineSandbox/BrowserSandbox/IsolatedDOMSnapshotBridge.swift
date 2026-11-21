@@ -12,7 +12,7 @@ import Foundation
 /// Хранит ссылки на живые DOM-элементы в `globalThis.__mcpCoopElementRefs` изолированного мира, оставаясь невидимым для
 /// `WKContentWorld.page`.
 @MainActor
-package final class IsolatedDOMSnapshotBridge: Sendable {
+package final class IsolatedDOMSnapshotBridge {
     private enum BridgeTokens {
         static let minimumInteractiveElements = 1
         static let minimumLabelCharacters = 16
@@ -54,6 +54,7 @@ package final class IsolatedDOMSnapshotBridge: Sendable {
 
     private nonisolated struct RawActionOutcomeDTO: Decodable, Sendable {
         let ok: Bool
+        // swiftlint:disable:next discouraged_optional_boolean
         let invalidRef: Bool?
         let reason: String?
         let summary: String?

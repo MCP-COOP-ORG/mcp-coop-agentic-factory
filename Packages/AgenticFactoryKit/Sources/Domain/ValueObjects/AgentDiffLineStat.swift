@@ -22,26 +22,18 @@ package enum AgentDiffLineStatKind: String, Sendable, Equatable, Hashable, Codab
 package enum AgentChangeSyntaxTokens: Sendable {
     package static let addedLinesPrefix = "+"
     package static let deletedLinesPrefix = "-"
-    package static let diffCountSeparator = "/"
     package static let commitShortHashMaxLength: Int = 7
     package static let commitTooltipSeparator = " — "
+    // periphery:ignore
     package static let singleChildCompactionCount: Int = 1
 }
 
 /// Единый доменный контракт сущности со счётчиками строк диффа.
 package protocol AgentDiffLineMetricsItem: Sendable {
+    // periphery:ignore
     var addedLines: Int { get }
+    // periphery:ignore
     var deletedLines: Int { get }
-}
-
-package extension AgentDiffLineMetricsItem {
-    var addedStat: AgentDiffLineStat {
-        .added(addedLines)
-    }
-
-    var deletedStat: AgentDiffLineStat {
-        .deleted(deletedLines)
-    }
 }
 
 /// Модель счётчика строк диффа (+N или -M) либо пары (+N / -M).
@@ -51,6 +43,7 @@ package struct AgentDiffLineStat: AgentDiffLineMetricsItem, Sendable, Equatable,
     package let addedLines: Int
     package let deletedLines: Int
 
+    // periphery:ignore
     package init(kind: AgentDiffLineStatKind, count: Int) {
         self.kind = kind
         let clamped = max(0, count)
@@ -73,15 +66,18 @@ package struct AgentDiffLineStat: AgentDiffLineMetricsItem, Sendable, Equatable,
         }
     }
 
+    // periphery:ignore
     package static func added(_ count: Int) -> AgentDiffLineStat {
         AgentDiffLineStat(kind: .added, count: count)
     }
 
+    // periphery:ignore
     package static func deleted(_ count: Int) -> AgentDiffLineStat {
         AgentDiffLineStat(kind: .deleted, count: count)
     }
 
     package var isVisible: Bool {
+        // swiftlint:disable:next empty_count
         count > 0
     }
 

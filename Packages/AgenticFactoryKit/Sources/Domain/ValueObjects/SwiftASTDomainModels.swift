@@ -13,7 +13,6 @@ package enum SwiftASTSyntaxTokens: Sendable {
     package static let locationOpenParen = " ("
     package static let locationCloseParen = ")"
     package static let idComponentSeparator = ":"
-    package static let swiftFileExtension = "swift"
     package static let importKeyword = "import"
     package static let dotSeparator = "."
 }

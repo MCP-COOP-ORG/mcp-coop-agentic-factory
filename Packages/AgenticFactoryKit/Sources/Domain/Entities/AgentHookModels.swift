@@ -11,9 +11,8 @@ package extension AgentHookTokens {
     static let builtInHookIDPrefix = "builtin.hook."
     static let builtInSessionStartID = "builtin.hook.session_start"
     static let builtInUserPromptSubmitID = "builtin.hook.user_prompt_submit"
-    static let contextSyncTileIDSuffix = "_hook_context_sync"
-    static let preToolTileIDSuffix = "_hook_pre_tool"
     static let exitCodeAllow: Int32 = 0
+    // periphery:ignore
     static let exitCodeBlock: Int32 = 2
 }
 
@@ -44,6 +43,7 @@ package struct AgentHookDescriptor: Identifiable, Sendable, Equatable, Hashable,
     package let source: AgentHookExecutionSource
     package let isEnabled: Bool
 
+    // periphery:ignore
     package init(
         id: String,
         eventKind: AgentHookEventKind,

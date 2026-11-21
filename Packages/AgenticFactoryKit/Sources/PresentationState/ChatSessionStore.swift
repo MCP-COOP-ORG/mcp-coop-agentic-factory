@@ -86,6 +86,7 @@ package struct ChatSessionActionPort {
     package var submitGrillAnswers: GrillSubmitHandler
     package var acceptLearnProposal: @MainActor (_ sessionID: UUID, _ proposal: HarnessLearnProposal) async throws
         -> URL?
+    // periphery:ignore
     package var compactSession: CompactHandler
     package var dismissStickyMode: @MainActor (_ sessionID: UUID) async -> Void
     package var revealInFinder: @MainActor (_ filePath: String) -> Void
@@ -165,8 +166,8 @@ package final class ChatSessionStore {
     package internal(set) var messages: [ConversationMessage]
     package private(set) var events: [AgentSessionEvent]
     package private(set) var activeStickyMode: SessionStickySlashMode?
-    package private(set) var isTurnInFlight: Bool = false
-    package private(set) var turnStartedAt: Date?
+    package internal(set) var isTurnInFlight: Bool = false
+    package internal(set) var turnStartedAt: Date?
     package private(set) var streamingAssistantText: String = ""
     package private(set) var streamingReasoningText: String = ""
     package private(set) var activeModuleSlot: AgentModelModuleKind?
@@ -297,119 +298,6 @@ package final class ChatSessionStore {
         resetStreamingState()
     }
 
-    package func prepareUndoConfirmation(for messageID: UUID) {
-        guard let index = messages.firstIndex(where: { $0.id == messageID && $0.role == .user }) else {
-            return
-        }
-        let targetMessage = messages[index]
-        let hasChangesOnward = messages[index...].contains { $0.hasFileChangesInTurn }
-        pendingUndoConfirmation = ConversationUndoConfirmationState(
-            messageID: targetMessage.id,
-            promptText: targetMessage.text,
-            attachments: targetMessage.attachments,
-            mentions: targetMessage.mentions,
-            hasFileChangesFromTurnOnward: hasChangesOnward
-        )
-    }
-
-    package func cancelUndoConfirmation() {
-        pendingUndoConfirmation = nil
-    }
-
-    @discardableResult
-    package func confirmPendingUndo() async -> ConversationUndoConfirmationState? {
-        guard let confirmation = pendingUndoConfirmation else { return nil }
-        let succeeded = await rollbackToUserPrompt(
-            userEventID: confirmation.messageID,
-            revertFileChanges: confirmation.revertFileChanges
-        )
-        guard succeeded else { return nil }
-        pendingUndoConfirmation = nil
-        return confirmation
-    }
-
-    @discardableResult
-    package func rollbackToUserPrompt(
-        userEventID: UUID,
-        revertFileChanges: Bool
-    ) async -> Bool {
-        guard let sessionID = activeManifest?.sessionID else { return false }
-        lastErrorMessage = nil
-        do {
-            let snapshot = try await port.rollbackToUserPrompt(
-                sessionID,
-                userEventID,
-                selectedActorTag,
-                revertFileChanges
-            )
-            applyTimelineSnapshot(snapshot)
-            pendingUndoConfirmation = nil
-            resetStreamingState()
-            return true
-        } catch {
-            lastErrorMessage = formatError(error)
-            return false
-        }
-    }
-
-    package func submitGrillAnswers(
-        selectedOptionID: String,
-        customAnswer: String? = nil
-    ) async {
-        guard let sessionID = activeManifest?.sessionID else { return }
-        isTurnInFlight = true
-        turnStartedAt = Date()
-        lastErrorMessage = nil
-        do {
-            let snapshot = try await port.submitGrillAnswers(
-                sessionID,
-                selectedActorTag,
-                selectedOptionID,
-                customAnswer
-            )
-            applyTimelineSnapshot(snapshot)
-            resetStreamingState()
-        } catch {
-            resetStreamingState()
-            lastErrorMessage = formatError(error)
-        }
-    }
-
-    @discardableResult
-    package func acceptLearnProposal(_ proposal: HarnessLearnProposal? = nil) async -> URL? {
-        guard let sessionID = activeManifest?.sessionID,
-              let resolvedProposal = proposal ?? pendingLearnProposal else {
-            return nil
-        }
-        lastErrorMessage = nil
-        do {
-            let savedURL = try await port.acceptLearnProposal(sessionID, resolvedProposal)
-            if pendingLearnProposal?.id == resolvedProposal.id {
-                pendingLearnProposal = nil
-                isInteractiveOverlayMinimized = false
-            }
-            await recordInteractiveOutcome(
-                .learnDecision(kind: resolvedProposal.kind, slug: resolvedProposal.suggestedSlug, accepted: true),
-                for: messages.last(where: { $0.role == .agent })?.id
-            )
-            return savedURL
-        } catch {
-            lastErrorMessage = formatError(error)
-            return nil
-        }
-    }
-
-    package func compactSession(focusInstruction: String? = nil) async {
-        guard let sessionID = activeManifest?.sessionID else { return }
-        lastErrorMessage = nil
-        do {
-            let snapshot = try await port.compactSession(sessionID, selectedActorTag, focusInstruction)
-            applyTimelineSnapshot(snapshot)
-        } catch {
-            lastErrorMessage = formatError(error)
-        }
-    }
-
     // MARK: - Чистые приёмники потоковых дельт и событий шины (Event Sinks)
 
     package func applySessionEvent(_ event: AgentSessionEvent) {
@@ -439,27 +327,17 @@ package final class ChatSessionStore {
             hasActionablePlan,
             actorRoleTitle, interactiveOutcome
         ):
-            messages.append(
-                ConversationMessage(
-                    id: event.id,
-                    role: .agent,
-                    text: responsePreview,
-                    timestamp: event.timestamp,
-                    executionSteps: steps,
-                    totalWorkedDurationMilliseconds: totalDurationMilliseconds,
-                    hasFileChangesInTurn: hasFileChangesInTurn,
-                    grillQuestionPayload: grillQuestion,
-                    hasActionablePlanArtifact: hasActionablePlan,
-                    actorTag: event.actorTag,
-                    actorRoleTitle: actorRoleTitle ?? event.actorTag.defaultRoleTitle,
-                    interactiveOutcome: interactiveOutcome
-                )
+            appendAgentResponseEvent(
+                event,
+                responsePreview: responsePreview,
+                steps: steps,
+                totalDurationMilliseconds: totalDurationMilliseconds,
+                hasFileChangesInTurn: hasFileChangesInTurn,
+                grillQuestion: grillQuestion,
+                hasActionablePlan: hasActionablePlan,
+                actorRoleTitle: actorRoleTitle,
+                interactiveOutcome: interactiveOutcome
             )
-            pendingGrillPayload = grillQuestion
-            if hasActionablePlan, interactiveOutcome == nil, activeStickyMode?.commandKind == .plan {
-                pendingPlanConfirmationMessageID = event.id
-            }
-            resetStreamingState()
         case let .contextCompacted(summary):
             messages.append(
                 ConversationMessage(
@@ -474,6 +352,41 @@ package final class ChatSessionStore {
         default:
             break
         }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func appendAgentResponseEvent(
+        _ event: AgentSessionEvent,
+        responsePreview: String,
+        steps: [ConversationAgentStepItem],
+        totalDurationMilliseconds: Int?,
+        hasFileChangesInTurn: Bool,
+        grillQuestion: InteractiveGrillQuestionPayload?,
+        hasActionablePlan: Bool,
+        actorRoleTitle: String?,
+        interactiveOutcome: ConversationInteractiveOutcome?
+    ) {
+        messages.append(
+            ConversationMessage(
+                id: event.id,
+                role: .agent,
+                text: responsePreview,
+                timestamp: event.timestamp,
+                executionSteps: steps,
+                totalWorkedDurationMilliseconds: totalDurationMilliseconds,
+                hasFileChangesInTurn: hasFileChangesInTurn,
+                grillQuestionPayload: grillQuestion,
+                hasActionablePlanArtifact: hasActionablePlan,
+                actorTag: event.actorTag,
+                actorRoleTitle: actorRoleTitle ?? event.actorTag.defaultRoleTitle,
+                interactiveOutcome: interactiveOutcome
+            )
+        )
+        pendingGrillPayload = grillQuestion
+        if hasActionablePlan, interactiveOutcome == nil, activeStickyMode?.commandKind == .plan {
+            pendingPlanConfirmationMessageID = event.id
+        }
+        resetStreamingState()
     }
 
     package func appendStreamingChunk(_ chunk: String, isReasoning: Bool = false) {

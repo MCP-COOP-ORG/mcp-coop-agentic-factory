@@ -123,7 +123,7 @@ struct ChangeKindStatusIcon: View {
     let kind: AgentChangeKind
 
     var body: some View {
-        let color = theme.foregroundColor(for: changeKindTone(kind))
+        let color = theme.toneColor(for: changeKindTone(kind))
         if kind != .modified {
             Image(systemName: changeKindSymbol(kind))
                 .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))

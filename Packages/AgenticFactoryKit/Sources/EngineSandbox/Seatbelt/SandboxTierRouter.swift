@@ -236,15 +236,7 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
         let binary = (first as NSString).lastPathComponent.lowercased()
         let args = Array(words.dropFirst())
 
-        if binary == Catalog.envBinary {
-            let unwrapped = Self.unwrapEnv(args)
-            if !unwrapped.isEmpty {
-                inspectWords(unwrapped, into: &summary, depth: depth + 1)
-            }
-            return
-        }
-        if binary == Catalog.commandBinary || binary == Catalog.nohupBinary || binary == Catalog.xargsBinary {
-            let unwrapped = Array(args.drop { $0.hasPrefix(Catalog.optionPrefix) })
+        if let unwrapped = Self.unwrapWrapperArguments(binary: binary, args: args) {
             if !unwrapped.isEmpty {
                 inspectWords(unwrapped, into: &summary, depth: depth + 1)
             }
@@ -270,6 +262,16 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
             summary.hasNetworkFetcher = true
         }
         summary.executables.append(binary)
+    }
+
+    private static func unwrapWrapperArguments(binary: String, args: [String]) -> [String]? {
+        if binary == Catalog.envBinary {
+            return unwrapEnv(args)
+        }
+        if binary == Catalog.commandBinary || binary == Catalog.nohupBinary || binary == Catalog.xargsBinary {
+            return Array(args.drop { $0.hasPrefix(Catalog.optionPrefix) })
+        }
+        return nil
     }
 
     private func isDirectToolchainOrGitMetadataCommand(_ commandLine: String) -> Bool {

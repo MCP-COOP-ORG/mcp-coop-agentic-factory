@@ -44,11 +44,17 @@ package nonisolated enum DSControlSize: String, CaseIterable, Sendable {
         }
     }
 
+    private enum IconPointSizeTokens {
+        static let compact: CGFloat = 11
+        static let regular: CGFloat = 12
+        static let large: CGFloat = 13
+    }
+
     var iconPointSize: CGFloat {
         switch self {
-        case .compact: 11
-        case .regular: 12
-        case .large: 13
+        case .compact: IconPointSizeTokens.compact
+        case .regular: IconPointSizeTokens.regular
+        case .large: IconPointSizeTokens.large
         }
     }
 
@@ -202,7 +208,7 @@ package struct DSButton: View {
             .fill(theme.subtleFillColor(for: tone))
             .overlay(
                 shape.fill(
-                    theme.foregroundColor(for: tone)
+                    theme.toneColor(for: tone)
                         .opacity(isHovered && isInteractive ? DSOpacity.tintSubtle : 0)
                 )
             )
@@ -233,6 +239,7 @@ package struct DSButton: View {
 
 /// Компактная квадратная кнопка-иконка с поддержкой тултипа, поворота и активного состояния.
 package struct DSIconButton: View {
+    // periphery:ignore
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
@@ -398,104 +405,5 @@ package struct DSMenuOptionButton: View {
             }
         }
         .optionalAccessibilityIdentifier(accessibilityID)
-    }
-}
-
-private struct DSIconControlSlot: View {
-    @Environment(\.theme) private var theme
-
-    let systemImage: String
-    let size: DSControlSize
-    let customIconSize: CGFloat?
-    let variant: DSIconButtonVariant
-    var tone: DSTone?
-    let isHovered: Bool
-    let isActive: Bool
-    let rotationDegrees: Double
-
-    var body: some View {
-        DSIconView(source: .symbol(systemImage), size: customIconSize ?? size.iconPointSize)
-            .rotationEffect(.degrees(rotationDegrees))
-            .foregroundStyle(foregroundColor)
-            .frame(width: size.iconSlotSize, height: size.iconSlotSize)
-            .background(
-                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                    .fill(backgroundColor)
-            )
-            .overlay(borderOverlay)
-    }
-
-    private var foregroundColor: Color {
-        if let tone {
-            let baseColor = theme.foregroundColor(for: tone)
-            return (isActive || isHovered) ? baseColor : baseColor.opacity(DSOpacity.inactiveIcon)
-        }
-        if variant == .chromeless {
-            if isHovered {
-                return theme.textPrimary
-            }
-            return isActive ? theme.tabActiveIcon : theme.textSecondary
-        }
-        if isActive {
-            return theme.accentPrimary
-        }
-        return isHovered ? theme.textPrimary : theme.textSecondary
-    }
-
-    private var backgroundColor: Color {
-        if variant == .chromeless {
-            return .clear
-        }
-        if isActive {
-            return theme.surfaceSelected
-        }
-        if isHovered {
-            return theme.surfaceHover
-        }
-        return variant == .outlined ? theme.surfaceElevated : .clear
-    }
-
-    @ViewBuilder
-    private var borderOverlay: some View {
-        let shape = RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-        if variant != .chromeless, variant == .outlined || isActive {
-            shape.strokeBorder(
-                isActive ? theme.accentPrimary
-                    .opacity(DSOpacity.borderTint) : (isHovered ? theme.borderHover : theme.borderSubtle),
-                lineWidth: DSStroke.subtle
-            )
-        }
-    }
-}
-
-package extension View {
-    /// Применяет `.accessibilityIdentifier`, только если передан непустой идентификатор.
-    @ViewBuilder
-    func optionalAccessibilityIdentifier(_ id: String?) -> some View {
-        if let id, !id.isEmpty {
-            accessibilityIdentifier(id)
-        } else {
-            self
-        }
-    }
-
-    /// Применяет `.help(...)`, только если передана непустая подсказка.
-    @ViewBuilder
-    func optionalHelp(_ tooltip: String) -> some View {
-        if tooltip.isEmpty {
-            self
-        } else {
-            help(tooltip)
-        }
-    }
-
-    /// Включает курсор руки при наведении, когда контрол интерактивен.
-    @ViewBuilder
-    func pointingHandCursor(enabled: Bool) -> some View {
-        if enabled {
-            pointingHandCursor()
-        } else {
-            self
-        }
     }
 }

@@ -58,67 +58,87 @@ struct TelemetrySessionAnalyticsDeckView: View {
                     systemImage: AppSymbols.telemetryChart
                 )
 
-                HStack(spacing: DSSpacing.sm) {
-                    keyMetric(
-                        label: AppStrings.Telemetry.tooltipTotalTokens(manager: languageManager),
-                        value: AgentTelemetryTokens.formatCompactTokens(econ.totalUsage.totalTokens),
-                        valueColor: theme.textPrimary
-                    )
-                    keyMetric(
-                        label: AppStrings.Telemetry.economicsCostLabel(manager: languageManager),
-                        value: costText ?? dash,
-                        valueColor: costText != nil ? theme.textPrimary : theme.textMuted
-                    )
-                    keyMetric(
-                        label: AppStrings.Telemetry.economicsSavingsLabel(manager: languageManager),
-                        value: savingsText ?? dash,
-                        valueColor: savingsText != nil ? palette.savingsAccent : theme.textMuted
-                    )
-                    keyMetric(
-                        label: AppStrings.Telemetry.economicsBurnRateLabel(manager: languageManager),
-                        value: AgentTelemetryTokens.formatCompactTokens(econ.averageTokensPerTurn),
-                        valueColor: theme.textSecondary
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    metricLine(
-                        label: AppStrings.Telemetry.economicsSystemPromptLabel(manager: languageManager),
-                        value: "\(AgentTelemetryTokens.formatCompactTokens(econ.averageSystemPromptTokens)) (\(econ.systemPromptSharePercentage)%)"
-                    )
-                    metricLine(
-                        label: AppStrings.Telemetry.economicsToolsUtilLabel(manager: languageManager),
-                        value: "\(econ.totalEmittedTools) / \(econ.totalDeclaredTools)"
-                    )
-                }
-
+                economicsMetricsRow(
+                    econ: econ,
+                    costText: costText,
+                    savingsText: savingsText,
+                    dash: dash,
+                    palette: palette
+                )
+                economicsPromptLines(econ: econ)
                 DSDivider()
-
                 moduleShareBar(econ.moduleBreakdown)
-
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    ForEach(econ.moduleBreakdown) { item in
-                        let itemCost = TelemetryChartThemeMapper.formatOptionalCost(item.estimatedCostUSD)
-                        HStack(spacing: DSSpacing.xs) {
-                            DSBadge(
-                                text: item.moduleKind.bracketedBadge,
-                                tone: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind),
-                                isMonospaced: true
-                            )
-                            Text(AgentTelemetryTokens.formatCompactTokens(item.tokens))
-                                .font(DSTypography.monoCaption)
-                                .foregroundStyle(theme.textPrimary)
-                            Spacer(minLength: DSSpacing.xs)
-                            Text(itemCost ?? dash)
-                                .font(DSTypography.monoCaption)
-                                .foregroundStyle(itemCost != nil ? theme.textSecondary : theme.textMuted)
-                        }
-                    }
-                }
+                economicsModuleBreakdownList(econ.moduleBreakdown, dash: dash)
 
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func economicsMetricsRow(
+        econ: TelemetryEconomicsProjection,
+        costText: String?,
+        savingsText: String?,
+        dash: String,
+        palette: DSTelemetryPalette
+    ) -> some View {
+        HStack(spacing: DSSpacing.sm) {
+            keyMetric(
+                label: AppStrings.Telemetry.tooltipTotalTokens(manager: languageManager),
+                value: AgentTelemetryTokens.formatCompactTokens(econ.totalUsage.totalTokens),
+                valueColor: theme.textPrimary
+            )
+            keyMetric(
+                label: AppStrings.Telemetry.economicsCostLabel(manager: languageManager),
+                value: costText ?? dash,
+                valueColor: costText != nil ? theme.textPrimary : theme.textMuted
+            )
+            keyMetric(
+                label: AppStrings.Telemetry.economicsSavingsLabel(manager: languageManager),
+                value: savingsText ?? dash,
+                valueColor: savingsText != nil ? palette.savingsAccent : theme.textMuted
+            )
+            keyMetric(
+                label: AppStrings.Telemetry.economicsBurnRateLabel(manager: languageManager),
+                value: AgentTelemetryTokens.formatCompactTokens(econ.averageTokensPerTurn),
+                valueColor: theme.textSecondary
+            )
+        }
+    }
+
+    private func economicsPromptLines(econ: TelemetryEconomicsProjection) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            metricLine(
+                label: AppStrings.Telemetry.economicsSystemPromptLabel(manager: languageManager),
+                value: "\(AgentTelemetryTokens.formatCompactTokens(econ.averageSystemPromptTokens)) (\(econ.systemPromptSharePercentage)%)"
+            )
+            metricLine(
+                label: AppStrings.Telemetry.economicsToolsUtilLabel(manager: languageManager),
+                value: "\(econ.totalEmittedTools) / \(econ.totalDeclaredTools)"
+            )
+        }
+    }
+
+    private func economicsModuleBreakdownList(_ breakdown: [TelemetryModuleShare], dash: String) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            ForEach(breakdown) { item in
+                let itemCost = TelemetryChartThemeMapper.formatOptionalCost(item.estimatedCostUSD)
+                HStack(spacing: DSSpacing.xs) {
+                    DSBadge(
+                        text: item.moduleKind.bracketedBadge,
+                        tone: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind),
+                        isMonospaced: true
+                    )
+                    Text(AgentTelemetryTokens.formatCompactTokens(item.tokens))
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(theme.textPrimary)
+                    Spacer(minLength: DSSpacing.xs)
+                    Text(itemCost ?? dash)
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(itemCost != nil ? theme.textSecondary : theme.textMuted)
+                }
+            }
         }
     }
 
@@ -135,7 +155,7 @@ struct TelemetrySessionAnalyticsDeckView: View {
                         if width > 0 {
                             RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous)
                                 .fill(theme
-                                    .foregroundColor(for: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind)))
+                                    .toneColor(for: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind)))
                                 .frame(width: width)
                         }
                     }
@@ -165,69 +185,78 @@ struct TelemetrySessionAnalyticsDeckView: View {
                     )
                 }
 
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    contourRow(
-                        label: AppStrings.Orchestration.telemetryContourPinnedPrompt(manager: languageManager),
-                        value: "\(cache.pinnedStepsCount)/\(cache.totalStepsCount)",
-                        ratio: cache
-                            .totalStepsCount > 0 ? Double(cache.pinnedStepsCount) / Double(cache.totalStepsCount) : 0,
-                        barColor: contourBarColor(.pinnedPrompt, in: palette)
-                    )
-                    contourRow(
-                        label: AppStrings.Orchestration.telemetryContourBranch(manager: languageManager),
-                        value: AgentTelemetryTokens.formatCompactTokens(cache.branchIsolatedSavedTokens),
-                        ratio: cacheRatio(cache.branchIsolatedSavedTokens, total: cache.totalSavedTokens),
-                        barColor: contourBarColor(.branchIsolation, in: palette)
-                    )
-                    contourRow(
-                        label: AppStrings.Orchestration.telemetryContourProgressive(manager: languageManager),
-                        value: AgentTelemetryTokens.formatCompactTokens(cache.progressiveDisclosureSavedTokens),
-                        ratio: cacheRatio(cache.progressiveDisclosureSavedTokens, total: cache.totalSavedTokens),
-                        barColor: contourBarColor(.progressiveDisclosure, in: palette)
-                    )
-                    contourRow(
-                        label: AppStrings.Orchestration.telemetryContourReadCache(manager: languageManager),
-                        value: "\(AgentTelemetryTokens.formatCompactTokens(cache.readCacheSavedTokens)) (\(cache.readCacheHitsCount))",
-                        ratio: cacheRatio(cache.readCacheSavedTokens, total: cache.totalSavedTokens),
-                        barColor: contourBarColor(.readCache, in: palette)
-                    )
-                    contourRow(
-                        label: AppStrings.Orchestration.telemetryContourCompaction(manager: languageManager),
-                        value: "\(AgentTelemetryTokens.formatCompactTokens(cache.compactionSavedTokens)) (\(cache.compactedMessagesCount))",
-                        ratio: cacheRatio(cache.compactionSavedTokens, total: cache.totalSavedTokens),
-                        barColor: contourBarColor(.compaction, in: palette)
-                    )
-                }
-
+                cachingContourRows(cache: cache, palette: palette)
                 DSDivider()
-
-                HStack {
-                    Text(AppStrings.Telemetry.cacheHotCold(
-                        hot: cache.hotWindowStepsCount,
-                        cold: cache.coldWindowStepsCount,
-                        manager: languageManager
-                    ))
-                    .font(DSTypography.monoCaption)
-                    .foregroundStyle(theme.textSecondary)
-
-                    Spacer(minLength: DSSpacing.xs)
-
-                    if cache.bustReasonCounts.isEmpty {
-                        Text(AppStrings.Telemetry.cacheNoBusts(manager: languageManager))
-                            .font(DSTypography.microBadge)
-                            .foregroundStyle(theme.textMuted)
-                    } else if let topBust = cache.bustReasonCounts.sorted(by: { $0.value > $1.value }).first {
-                        DSBadge(
-                            text: "\(topBust.key.rawValue) (\(topBust.value))",
-                            tone: .warning,
-                            isMonospaced: true
-                        )
-                    }
-                }
+                cachingHotColdFooter(cache: cache)
 
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func cachingContourRows(
+        cache: TelemetryFiveContourCacheProjection,
+        palette: DSTelemetryPalette
+    ) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            contourRow(
+                label: AppStrings.Orchestration.telemetryContourPinnedPrompt(manager: languageManager),
+                value: "\(cache.pinnedStepsCount)/\(cache.totalStepsCount)",
+                ratio: cache
+                    .totalStepsCount > 0 ? Double(cache.pinnedStepsCount) / Double(cache.totalStepsCount) : 0,
+                barColor: contourBarColor(.pinnedPrompt, in: palette)
+            )
+            contourRow(
+                label: AppStrings.Orchestration.telemetryContourBranch(manager: languageManager),
+                value: AgentTelemetryTokens.formatCompactTokens(cache.branchIsolatedSavedTokens),
+                ratio: cacheRatio(cache.branchIsolatedSavedTokens, total: cache.totalSavedTokens),
+                barColor: contourBarColor(.branchIsolation, in: palette)
+            )
+            contourRow(
+                label: AppStrings.Orchestration.telemetryContourProgressive(manager: languageManager),
+                value: AgentTelemetryTokens.formatCompactTokens(cache.progressiveDisclosureSavedTokens),
+                ratio: cacheRatio(cache.progressiveDisclosureSavedTokens, total: cache.totalSavedTokens),
+                barColor: contourBarColor(.progressiveDisclosure, in: palette)
+            )
+            contourRow(
+                label: AppStrings.Orchestration.telemetryContourReadCache(manager: languageManager),
+                value: "\(AgentTelemetryTokens.formatCompactTokens(cache.readCacheSavedTokens)) (\(cache.readCacheHitsCount))",
+                ratio: cacheRatio(cache.readCacheSavedTokens, total: cache.totalSavedTokens),
+                barColor: contourBarColor(.readCache, in: palette)
+            )
+            contourRow(
+                label: AppStrings.Orchestration.telemetryContourCompaction(manager: languageManager),
+                value: "\(AgentTelemetryTokens.formatCompactTokens(cache.compactionSavedTokens)) (\(cache.compactedMessagesCount))",
+                ratio: cacheRatio(cache.compactionSavedTokens, total: cache.totalSavedTokens),
+                barColor: contourBarColor(.compaction, in: palette)
+            )
+        }
+    }
+
+    private func cachingHotColdFooter(cache: TelemetryFiveContourCacheProjection) -> some View {
+        HStack {
+            Text(AppStrings.Telemetry.cacheHotCold(
+                hot: cache.hotWindowStepsCount,
+                cold: cache.coldWindowStepsCount,
+                manager: languageManager
+            ))
+            .font(DSTypography.monoCaption)
+            .foregroundStyle(theme.textSecondary)
+
+            Spacer(minLength: DSSpacing.xs)
+
+            if cache.bustReasonCounts.isEmpty {
+                Text(AppStrings.Telemetry.cacheNoBusts(manager: languageManager))
+                    .font(DSTypography.microBadge)
+                    .foregroundStyle(theme.textMuted)
+            } else if let topBust = cache.bustReasonCounts.sorted(by: { $0.value > $1.value }).first {
+                DSBadge(
+                    text: "\(topBust.key.rawValue) (\(topBust.value))",
+                    tone: .warning,
+                    isMonospaced: true
+                )
+            }
         }
     }
 

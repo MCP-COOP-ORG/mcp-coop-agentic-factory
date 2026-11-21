@@ -71,10 +71,12 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
     private func copy(
         contextGraphSnapshot: ContextGraphSnapshot? = nil,
         activeModuleKind: AgentModelModuleKind?? = nil,
+        // swiftlint:disable:next discouraged_optional_boolean
         isExecutionModuleActive: Bool? = nil,
         scopedContextNodeIDs: Set<String>?? = nil,
         maxScopedContextDepth: Int?? = nil,
         localPermissionMode: AgentLocalPermissionMode? = nil,
+        // swiftlint:disable:next discouraged_optional_boolean
         blocksMutatingTools: Bool? = nil,
         userGoalSummary: String? = nil
     ) -> AgentToolExecutionContext {
@@ -98,6 +100,7 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
     }
 
     /// Создаёт копию контекста с параметрами локального гейта разрешений и цели пользователя.
+    // periphery:ignore
     package func withLocalPermissions(
         mode: AgentLocalPermissionMode,
         blocksMutatingTools: Bool,
@@ -122,6 +125,7 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
     }
 
     /// Создаёт копию контекста с ограниченной областью видимости узлов `.context/` и глубиной обхода.
+    // periphery:ignore
     package func withSubagentContextScope(
         nodeIDs: Set<String>?,
         maxDepth: Int?
@@ -222,6 +226,7 @@ package extension AgentToolExecuting {
 /// Результат диспетчеризации вызова инструмента вместе с диагностическими логами.
 package struct AgentToolDispatchOutcome: Sendable, Equatable {
     package let result: AgentToolResult
+    // periphery:ignore
     package let argumentSummary: String
     package let emittedLogs: [AgentRuntimeLogRecord]
 

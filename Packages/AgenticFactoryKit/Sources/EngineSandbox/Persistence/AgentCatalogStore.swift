@@ -60,10 +60,6 @@ package struct AgentCatalogStore: AgentCatalogStoring, Sendable {
         SandboxTokens.agentsConfigFileURL(homeDirectoryURL: homeDirectoryURL)
     }
 
-    package var configRootURL: URL {
-        SandboxTokens.configRootURL(homeDirectoryURL: homeDirectoryURL)
-    }
-
     package func loadCatalogConfiguration() throws -> AgentCatalogConfiguration {
         var config = try SandboxTokens.loadJSONConfig(
             from: configFileURL,

@@ -61,7 +61,7 @@ package struct DSInfoTileModel: Identifiable, Sendable, Equatable {
 }
 
 /// Двухрядная плитка оркестрации с левой рейкой закрепления, кодовым бейджем, спиннером и тегами.
-package struct DSInfoTile: View {
+struct DSInfoTile: View {
     private enum Tokens {
         static let railWidth: CGFloat = 24
         static let pinRotationDegrees: Double = 45
@@ -78,7 +78,7 @@ package struct DSInfoTile: View {
     private let onTogglePin: (() -> Void)?
     private let onAccessoryTap: (() -> Void)?
 
-    package init(
+    init(
         model: DSInfoTileModel,
         isSelected: Bool = false,
         accessibilityID: String? = nil,
@@ -95,7 +95,7 @@ package struct DSInfoTile: View {
     }
 
     private var accentColor: Color {
-        model.tone == .neutral ? theme.accentPrimary : theme.foregroundColor(for: model.tone)
+        model.tone == .neutral ? theme.accentPrimary : theme.toneColor(for: model.tone)
     }
 
     private var borderColor: Color {
@@ -105,7 +105,7 @@ package struct DSInfoTile: View {
         return isHovered ? theme.borderHover : theme.borderSubtle
     }
 
-    package var body: some View {
+    var body: some View {
         HStack(spacing: .zero) {
             leftRail
             DSDivider(axis: .vertical)

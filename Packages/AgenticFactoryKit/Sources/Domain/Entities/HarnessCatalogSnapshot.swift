@@ -40,12 +40,20 @@ package struct HarnessCatalogSnapshot: Codable, Sendable, Equatable, Hashable {
         items.filter { $0.kind == .mcpServer }
     }
 
+    /// Результат разрешения активных имён привязанных сущностей харнеса.
+    package struct BoundNames: Sendable, Equatable {
+        package let skills: [String]
+        package let rules: [String]
+        package let hooks: [String]
+        package let mcpServers: [String]
+    }
+
     /// Вычисляет активные списки имён по 4 категориям харнеса с учётом отключённых ID.
     package func resolvedBoundNames(
         excluding disabledIDs: Set<String>
-    ) -> (skills: [String], rules: [String], hooks: [String], mcpServers: [String]) {
+    ) -> BoundNames {
         let activeItems = items.filter { !disabledIDs.contains($0.id) }
-        return (
+        return BoundNames(
             skills: activeItems.filter { $0.kind == .skill }.map(\.agentBadgeDisplayName),
             rules: activeItems.filter { $0.kind == .rule }.map(\.agentBadgeDisplayName),
             hooks: activeItems.filter { $0.kind == .hookEvent }.map(\.agentBadgeDisplayName),
@@ -71,20 +79,5 @@ package extension AgentCatalogConfiguration {
         updatedManifest.boundMCPServers = resolved.mcpServers
         updatedManifest.disabledHarnessIDs = disabledHarnessIDs.sorted()
         upsertAgent(updatedManifest)
-    }
-
-    /// Возвращает копию каталога агентов с синхронизированными привязками харнеса для агента.
-    func updatingHarnessBindings(
-        from harnessCatalog: HarnessCatalogSnapshot,
-        disabledHarnessIDs: Set<String>,
-        for actorTag: AgentActorTag = .mainAgent
-    ) -> AgentCatalogConfiguration {
-        var copy = self
-        copy.applyHarnessBindings(
-            from: harnessCatalog,
-            disabledHarnessIDs: disabledHarnessIDs,
-            for: actorTag
-        )
-        return copy
     }
 }

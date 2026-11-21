@@ -75,7 +75,7 @@ struct HarnessMCPServerPopoverView: View {
         HStack(spacing: DSSpacing.xs) {
             Image(systemName: AppSymbols.serverRack)
                 .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.foregroundColor(for: theme.tone(for: snapshot.status)))
+                .foregroundStyle(theme.toneColor(for: theme.tone(for: snapshot.status)))
             Text(snapshot.serverTitle)
                 .font(DSTypography.cardTitle)
                 .foregroundStyle(theme.textPrimary)
@@ -205,35 +205,40 @@ struct HarnessMCPServerPopoverView: View {
                     }
                 }
             } else {
-                SecureField(
-                    AppStrings.HarnessDeck.mcpSecretValuePlaceholder(manager: languageManager),
-                    text: Binding(
-                        get: { secretDraftByKey[envKey] ?? "" },
-                        set: { secretDraftByKey[envKey] = $0 }
-                    )
-                )
-                .textFieldStyle(.plain)
-                .font(DSTypography.monoCaption)
-                .padding(.horizontal, DSSpacing.xs)
-                .padding(.vertical, DSSpacing.xxs)
-                .background(theme.surfaceElevated, in: RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
+                secretDraftControls(envKey: envKey)
+            }
+        }
+    }
 
-                DSButton(
-                    title: AppStrings.HarnessDeck.mcpSaveSecret(manager: languageManager),
-                    variant: .secondary,
-                    size: .compact
-                ) {
-                    let value = (secretDraftByKey[envKey] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !value.isEmpty else { return }
-                    Task {
-                        await orchestrationStore.saveMCPSecret(
-                            serverID: snapshot.serverID,
-                            envKey: envKey,
-                            secretValue: value
-                        )
-                        secretDraftByKey[envKey] = ""
-                    }
-                }
+    @ViewBuilder
+    private func secretDraftControls(envKey: String) -> some View {
+        SecureField(
+            AppStrings.HarnessDeck.mcpSecretValuePlaceholder(manager: languageManager),
+            text: Binding(
+                get: { secretDraftByKey[envKey] ?? "" },
+                set: { secretDraftByKey[envKey] = $0 }
+            )
+        )
+        .textFieldStyle(.plain)
+        .font(DSTypography.monoCaption)
+        .padding(.horizontal, DSSpacing.xs)
+        .padding(.vertical, DSSpacing.xxs)
+        .background(theme.surfaceElevated, in: RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
+
+        DSButton(
+            title: AppStrings.HarnessDeck.mcpSaveSecret(manager: languageManager),
+            variant: .secondary,
+            size: .compact
+        ) {
+            let value = (secretDraftByKey[envKey] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { return }
+            Task {
+                await orchestrationStore.saveMCPSecret(
+                    serverID: snapshot.serverID,
+                    envKey: envKey,
+                    secretValue: value
+                )
+                secretDraftByKey[envKey] = ""
             }
         }
     }

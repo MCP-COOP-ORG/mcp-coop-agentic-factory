@@ -69,6 +69,7 @@ package enum PipelineSlotDegradationKind: String, Sendable, Equatable, Hashable 
 
 /// Чистая проекция разрешённого состояния когнитивного модуля `[THK]`, `[DEC]` или `[EXC]`.
 package struct PipelineSlotResolutionSummary: Sendable, Equatable, Hashable {
+    // periphery:ignore
     package let slot: AgentModelModuleKind
     package let resolvedModelIDs: [UUID]
     package let isSessionOverride: Bool

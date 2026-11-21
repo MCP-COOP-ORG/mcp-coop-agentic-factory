@@ -216,28 +216,7 @@ package extension PromptComposerStore {
             triggerCharacter: SlashCommandTokens.leadingSlashCharacter,
             isValidQueryCharacter: SlashCommandTokens.isValidAutocompleteQueryCharacter
         ) {
-            let signature = makeTriggerSignature(
-                prefix: AutocompleteNavigationTokens.slashSignaturePrefix,
-                location: slashTrigger.triggerUTF16Location,
-                query: slashTrigger.query
-            )
-            if dismissedTriggerSignature == signature {
-                clearAutocompleteState()
-                return
-            }
-            dismissedTriggerSignature = nil
-            let match = ActiveSlashAutocompleteMatch(
-                tokenRange: slashTrigger.tokenRange,
-                query: slashTrigger.query,
-                slashUTF16Location: slashTrigger.triggerUTF16Location
-            )
-            activeSlashMatch = match
-            activeAtMentionMatch = nil
-            filteredSlashCommands = filterSlashCatalog(query: match.query)
-            filteredAtMentions = []
-            openSubmenuCategory = nil
-            highlightedSubmenuIndex = 0
-            clampHighlightedPrimaryIndex()
+            applySlashAutocompleteMatch(slashTrigger)
             return
         }
 
@@ -247,38 +226,67 @@ package extension PromptComposerStore {
             triggerCharacter: AtMentionTokens.leadingAtCharacter,
             isValidQueryCharacter: AtMentionTokens.isValidAutocompleteQueryCharacter
         ) {
-            let signature = makeTriggerSignature(
-                prefix: AutocompleteNavigationTokens.atSignaturePrefix,
-                location: mentionTrigger.triggerUTF16Location,
-                query: mentionTrigger.query
-            )
-            if dismissedTriggerSignature == signature {
-                clearAutocompleteState()
-                return
-            }
-            dismissedTriggerSignature = nil
-            let match = ActiveAtMentionAutocompleteMatch(
-                tokenRange: mentionTrigger.tokenRange,
-                query: mentionTrigger.query,
-                atUTF16Location: mentionTrigger.triggerUTF16Location
-            )
-            activeAtMentionMatch = match
-            activeSlashMatch = nil
-            filteredSlashCommands = []
-            filteredAtMentions = filterAtMentionCatalog(query: match.query)
-            if match.query.trimmedNonEmpty != nil {
-                openSubmenuCategory = nil
-                highlightedSubmenuIndex = 0
-            } else if let open = openSubmenuCategory, !availableAtMentionCategories.contains(open) {
-                openSubmenuCategory = nil
-                highlightedSubmenuIndex = 0
-            }
-            clampHighlightedPrimaryIndex()
+            applyAtMentionAutocompleteMatch(mentionTrigger)
             return
         }
 
         dismissedTriggerSignature = nil
         clearAutocompleteState()
+    }
+
+    private func applySlashAutocompleteMatch(_ slashTrigger: ActiveComposerTriggerMatch) {
+        let signature = makeTriggerSignature(
+            prefix: AutocompleteNavigationTokens.slashSignaturePrefix,
+            location: slashTrigger.triggerUTF16Location,
+            query: slashTrigger.query
+        )
+        if dismissedTriggerSignature == signature {
+            clearAutocompleteState()
+            return
+        }
+        dismissedTriggerSignature = nil
+        let match = ActiveSlashAutocompleteMatch(
+            tokenRange: slashTrigger.tokenRange,
+            query: slashTrigger.query,
+            slashUTF16Location: slashTrigger.triggerUTF16Location
+        )
+        activeSlashMatch = match
+        activeAtMentionMatch = nil
+        filteredSlashCommands = filterSlashCatalog(query: match.query)
+        filteredAtMentions = []
+        openSubmenuCategory = nil
+        highlightedSubmenuIndex = 0
+        clampHighlightedPrimaryIndex()
+    }
+
+    private func applyAtMentionAutocompleteMatch(_ mentionTrigger: ActiveComposerTriggerMatch) {
+        let signature = makeTriggerSignature(
+            prefix: AutocompleteNavigationTokens.atSignaturePrefix,
+            location: mentionTrigger.triggerUTF16Location,
+            query: mentionTrigger.query
+        )
+        if dismissedTriggerSignature == signature {
+            clearAutocompleteState()
+            return
+        }
+        dismissedTriggerSignature = nil
+        let match = ActiveAtMentionAutocompleteMatch(
+            tokenRange: mentionTrigger.tokenRange,
+            query: mentionTrigger.query,
+            atUTF16Location: mentionTrigger.triggerUTF16Location
+        )
+        activeAtMentionMatch = match
+        activeSlashMatch = nil
+        filteredSlashCommands = []
+        filteredAtMentions = filterAtMentionCatalog(query: match.query)
+        if match.query.trimmedNonEmpty != nil {
+            openSubmenuCategory = nil
+            highlightedSubmenuIndex = 0
+        } else if let open = openSubmenuCategory, !availableAtMentionCategories.contains(open) {
+            openSubmenuCategory = nil
+            highlightedSubmenuIndex = 0
+        }
+        clampHighlightedPrimaryIndex()
     }
 
     internal func clearAutocompleteState() {

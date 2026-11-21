@@ -23,6 +23,7 @@ package struct ConversationUndoConfirmationState: Sendable, Equatable {
     package let promptText: String
     package let attachments: [AgentArtifactItem]
     package let mentions: [AtMentionAttachment]
+    // periphery:ignore
     package let hasFileChangesFromTurnOnward: Bool
     package var revertFileChanges: Bool
 
@@ -32,6 +33,7 @@ package struct ConversationUndoConfirmationState: Sendable, Equatable {
         attachments: [AgentArtifactItem] = [],
         mentions: [AtMentionAttachment] = [],
         hasFileChangesFromTurnOnward: Bool,
+        // swiftlint:disable:next discouraged_optional_boolean
         revertFileChanges: Bool? = nil
     ) {
         self.messageID = messageID

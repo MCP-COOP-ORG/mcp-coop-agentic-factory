@@ -410,6 +410,7 @@ struct AppCompositionIntegrationTests {
                 durationMilliseconds: 25
             )
         )
+        _ = await waitUntil { container.workbench.diagnostics.logs.count == 1 }
         await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
         #expect(container.workbench.diagnostics.logs.count == 1)
 

@@ -16,8 +16,10 @@ package extension SandboxTokens {
     static let microVMOverlaysFolderName = "overlays"
     static let microVMOverlayUpperFolderName = "upper"
     static let microVMOverlaySnapshotPrefix = "snapshot-"
+    // periphery:ignore
     static let microVMStagingFolderPrefix = ".staging-"
     static let microVMDownloadChunkBytes: Int = 65536
+    // periphery:ignore
     static let microVMStatusStreamBufferCapacity: Int = 32
     static let microVMDefaultCPUCount: Int = 2
     static let microVMDefaultMemoryBytes: UInt64 = 536_870_912
@@ -26,7 +28,6 @@ package extension SandboxTokens {
     static let microVMWorkspaceMountTag = "coop_workspace"
     static let microVMOverlayUpperMountTag = "coop_overlay_upper"
     static let microVMGuestWorkspaceMountPath = "/mnt/workspace"
-    static let microVMGuestOverlayUpperMountPath = "/mnt/overlay-upper"
     static let microVMKernelCommandLine = "console=hvc0 root=/dev/vda ro quiet panic=-1"
     static let microVMDispatchQueueLabelPrefix = "com.mcp-coop.sandbox.microvm."
     static let microVMFrameHeaderByteCount: Int = 4
@@ -48,14 +49,6 @@ package extension SandboxTokens {
             .appendingPathComponent(vmDirectoryName, isDirectory: true)
     }
 
-    /// Возвращает путь к манифесту установленного образа `~/.mcp-coop/sandbox/vm/runtime-manifest.json`.
-    static func microVMManifestFileURL(
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
-    ) -> URL {
-        microVMRootURL(homeDirectoryURL: homeDirectoryURL)
-            .appendingPathComponent(microVMManifestFileName, isDirectory: false)
-    }
-
     /// Возвращает директорию эфемерных `OverlayFS`-слоёв тёплого пула `~/.mcp-coop/sandbox/vm/overlays`.
     static func microVMOverlaysRootURL(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -69,12 +62,11 @@ package extension SandboxTokens {
     static let browserAgentContentWorldName = "com.mcp-coop.agentic-factory.browser-agent-world"
     static let browserSchemeHTTPS = "https"
     static let browserSchemeHTTP = "http"
-    static let browserSchemeAbout = "about"
     static let browserAboutBlankURLString = "about:blank"
     static let browserAllowedNetworkSchemes: Set<String> = [browserSchemeHTTPS, browserSchemeHTTP]
     static let browserDefaultHTTPSPort: UInt16 = 443
     static let browserDefaultHTTPPort: UInt16 = 80
-    static let maxBrowserDownloadBytes: Int64 = 10 * 1024 * 1024
+    static let maxBrowserDownloadBytes: Int64 = 10_485_760
 
     static let browserDOMMaxInteractiveElements: Int = 120
     static let browserDOMMaxLabelCharacters: Int = 160

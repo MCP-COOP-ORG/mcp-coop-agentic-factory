@@ -143,76 +143,13 @@ struct HarnessMCPRibbonView: View {
         let isEnabled = orchestrationStore.isHarnessEntityEnabled(snapshot.serverID, for: selectedAgentTag)
         let statusTone = theme.tone(for: snapshot.status)
 
-        return DSSurfaceCard(padding: .zero) {
-            HStack(spacing: .zero) {
-                DSCardDragPinRail(
-                    isPinned: isPinned,
-                    isHovered: isHovered,
-                    pinTooltip: AppStrings.HarnessDeck.agentPinTooltip(manager: languageManager),
-                    pinAccessibilityID: AppAccessibilityIDs.HarnessDeck.mcpPin(snapshot.serverID)
-                ) {
-                    Task {
-                        await orchestrationStore.togglePinMCPServer(snapshot.serverID)
-                    }
-                }
-
-                DSDivider(axis: .vertical)
-
-                VStack(alignment: .leading, spacing: .zero) {
-                    HStack(spacing: DSSpacing.xs) {
-                        Image(systemName: AppSymbols.serverRack)
-                            .font(DSTypography.captionMedium)
-                            .foregroundStyle(theme.foregroundColor(for: statusTone))
-
-                        Text(snapshot.serverTitle)
-                            .font(DSTypography.bodyMedium)
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(1)
-                    }
-
-                    Spacer(minLength: .zero)
-
-                    HStack(spacing: DSSpacing.xs) {
-                        DSBadge(
-                            text: AppStrings.mcpStatusBadge(snapshot.status, manager: languageManager),
-                            tone: statusTone
-                        )
-                        DSBadge(text: snapshot.transport.shortLabel, tone: .neutral, isMonospaced: true)
-                        Text(AppStrings.HarnessDeck.toolsCount(
-                            snapshot.discoveredTools.count,
-                            manager: languageManager
-                        ))
-                        .font(DSTypography.microBadge)
-                        .foregroundStyle(theme.textMuted)
-                        .lineLimit(1)
-
-                        Spacer(minLength: DSSpacing.xs)
-
-                        DSToggle(
-                            title: "",
-                            isOn: Binding(
-                                get: { isEnabled },
-                                set: { newValue in
-                                    Task {
-                                        await orchestrationStore.setHarnessEntityEnabled(
-                                            snapshot.serverID,
-                                            for: selectedAgentTag,
-                                            isEnabled: newValue
-                                        )
-                                    }
-                                }
-                            ),
-                            accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpToggle(snapshot.serverID)
-                        )
-                    }
-                }
-                .padding(.horizontal, DSSpacing.sm)
-                .padding(.vertical, DSSpacing.xs)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            }
-            .frame(width: LayoutTokens.cardWidth, height: cardHeight, alignment: .leading)
-            .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
-        }
+        return mcpCardSurface(
+            snapshot,
+            isHovered: isHovered,
+            isPinned: isPinned,
+            statusTone: statusTone,
+            isEnabled: isEnabled
+        )
         .harnessInteractiveRibbonCard(
             itemID: snapshot.serverID,
             isHovered: isHovered,
@@ -238,14 +175,7 @@ struct HarnessMCPRibbonView: View {
             }
         )
         .popover(
-            isPresented: Binding(
-                get: { popoverServerID == snapshot.serverID },
-                set: { presented in
-                    if !presented, popoverServerID == snapshot.serverID {
-                        popoverServerID = nil
-                    }
-                }
-            ),
+            isPresented: mcpPopoverBinding(for: snapshot.serverID),
             arrowEdge: .top
         ) {
             HarnessMCPServerPopoverView(
@@ -255,5 +185,116 @@ struct HarnessMCPRibbonView: View {
             )
         }
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpCard(snapshot.serverID))
+    }
+
+    private func mcpCardSurface(
+        _ snapshot: MCPServerSessionSnapshot,
+        isHovered: Bool,
+        isPinned: Bool,
+        statusTone: DSTone,
+        isEnabled: Bool
+    ) -> some View {
+        DSSurfaceCard(padding: .zero) {
+            HStack(spacing: .zero) {
+                DSCardDragPinRail(
+                    isPinned: isPinned,
+                    isHovered: isHovered,
+                    pinTooltip: AppStrings.HarnessDeck.agentPinTooltip(manager: languageManager),
+                    pinAccessibilityID: AppAccessibilityIDs.HarnessDeck.mcpPin(snapshot.serverID)
+                ) {
+                    Task {
+                        await orchestrationStore.togglePinMCPServer(snapshot.serverID)
+                    }
+                }
+
+                DSDivider(axis: .vertical)
+
+                mcpCardDetails(snapshot, statusTone: statusTone, isEnabled: isEnabled)
+            }
+            .frame(width: LayoutTokens.cardWidth, height: cardHeight, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
+        }
+    }
+
+    private func mcpPopoverBinding(for serverID: String) -> Binding<Bool> {
+        Binding(
+            get: { popoverServerID == serverID },
+            set: { presented in
+                if !presented, popoverServerID == serverID {
+                    popoverServerID = nil
+                }
+            }
+        )
+    }
+
+    private func mcpCardDetails(
+        _ snapshot: MCPServerSessionSnapshot,
+        statusTone: DSTone,
+        isEnabled: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: .zero) {
+            HStack(spacing: DSSpacing.xs) {
+                Image(systemName: AppSymbols.serverRack)
+                    .font(DSTypography.captionMedium)
+                    .foregroundStyle(statusIconColor(for: statusTone))
+
+                Text(snapshot.serverTitle)
+                    .font(DSTypography.bodyMedium)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: .zero)
+
+            HStack(spacing: DSSpacing.xs) {
+                DSBadge(
+                    text: AppStrings.mcpStatusBadge(snapshot.status, manager: languageManager),
+                    tone: statusTone
+                )
+                DSBadge(text: snapshot.transport.shortLabel, tone: .neutral, isMonospaced: true)
+                Text(AppStrings.HarnessDeck.toolsCount(
+                    snapshot.discoveredTools.count,
+                    manager: languageManager
+                ))
+                .font(DSTypography.microBadge)
+                .foregroundStyle(theme.textMuted)
+                .lineLimit(1)
+
+                Spacer(minLength: DSSpacing.xs)
+
+                DSToggle(
+                    title: "",
+                    isOn: Binding(
+                        get: { isEnabled },
+                        set: { newValue in
+                            Task {
+                                await orchestrationStore.setHarnessEntityEnabled(
+                                    snapshot.serverID,
+                                    for: selectedAgentTag,
+                                    isEnabled: newValue
+                                )
+                            }
+                        }
+                    ),
+                    accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpToggle(snapshot.serverID)
+                )
+            }
+        }
+        .padding(.horizontal, DSSpacing.sm)
+        .padding(.vertical, DSSpacing.xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func statusIconColor(for tone: DSTone) -> Color {
+        switch tone {
+        case .neutral: theme.textSecondary
+        case .accent: theme.accentPrimary
+        case .info: theme.statusInfo
+        case .success: theme.statusSuccess
+        case .warning: theme.statusWarning
+        case .danger: theme.statusError
+        case .violet: theme.accentViolet
+        case .teal: theme.accentTeal
+        }
     }
 }

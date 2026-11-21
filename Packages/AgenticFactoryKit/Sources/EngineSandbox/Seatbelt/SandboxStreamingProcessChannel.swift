@@ -19,11 +19,11 @@ package final class SandboxStreamingProcessChannel: Sendable {
         static let executableNotFoundPrefix = "Executable for MCP server not found at path: "
     }
 
-    package enum ChannelError: Error, LocalizedError, Sendable {
+    enum ChannelError: Error, LocalizedError, Sendable {
         case launchFailed(reason: String)
         case executableNotFound(path: String)
 
-        package var errorDescription: String? {
+        var errorDescription: String? {
             switch self {
             case let .launchFailed(reason):
                 "\(ChannelTokens.launchFailedPrefix)\(reason)"
@@ -84,35 +84,66 @@ package final class SandboxStreamingProcessChannel: Sendable {
             throw ChannelError.executableNotFound(path: executablePath)
         }
 
-        let sessionTempURL = (try? CleanEnvironmentBuilder.prepareSessionTempDirectory(for: authority))
+        let launchSpec = LaunchProcessSpec(
+            executablePath: executablePath,
+            arguments: arguments,
+            workingDirectoryURL: workingDirectoryURL,
+            authority: authority,
+            allowedRoots: allowedRoots,
+            scopedServerSecrets: scopedServerSecrets,
+            egressProxyEndpoint: egressProxyEndpoint,
+            profileBuilder: profileBuilder,
+            environmentBuilder: environmentBuilder
+        )
+        let process = buildConfiguredProcess(launchSpec)
+        return try startProcessAndAttachPipes(process)
+    }
+
+    private struct LaunchProcessSpec {
+        let executablePath: String
+        let arguments: [String]
+        let workingDirectoryURL: URL
+        let authority: WorkspaceAuthority
+        let allowedRoots: [URL]
+        let scopedServerSecrets: [String: String]
+        let egressProxyEndpoint: SandboxEgressProxyEndpoint?
+        let profileBuilder: SeatbeltProfileBuilder
+        let environmentBuilder: CleanEnvironmentBuilder
+    }
+
+    private static func buildConfiguredProcess(_ spec: LaunchProcessSpec) -> Process {
+        let sessionTempURL = (try? CleanEnvironmentBuilder.prepareSessionTempDirectory(for: spec.authority))
             ?? FileManager.default.temporaryDirectory.appendingPathComponent(
-                "\(SandboxTokens.tempDirectoryPrefix)\(authority.sessionID.uuidString)",
+                "\(SandboxTokens.tempDirectoryPrefix)\(spec.authority.sessionID.uuidString)",
                 isDirectory: true
             )
 
-        let profile = profileBuilder.buildProfile(
-            for: authority,
+        let profile = spec.profileBuilder.buildProfile(
+            for: spec.authority,
             sessionTempDirectoryURL: sessionTempURL,
             policy: .mcpStdioServer(
-                allowedRoots: allowedRoots,
+                allowedRoots: spec.allowedRoots,
                 workspaceReadOnly: false,
                 allowedOutboundHostnames: [SandboxTokens.wildcardHostname]
             ),
-            egressProxyEndpoint: egressProxyEndpoint
+            egressProxyEndpoint: spec.egressProxyEndpoint
         )
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: SandboxTokens.sandboxExecBinaryPath)
-        process.arguments = [SandboxTokens.seatbeltProfileFlag, profile, executablePath] + arguments
-        process.currentDirectoryURL = workingDirectoryURL
-        process.environment = environmentBuilder.buildEnvironment(
-            for: authority,
+        process.arguments = [SandboxTokens.seatbeltProfileFlag, profile, spec.executablePath] + spec.arguments
+        process.currentDirectoryURL = spec.workingDirectoryURL
+        process.environment = spec.environmentBuilder.buildEnvironment(
+            for: spec.authority,
             sessionTempDirectoryURL: sessionTempURL,
             additionalEnvironment: [:],
-            scopedServerSecrets: scopedServerSecrets,
-            egressProxyEndpoint: egressProxyEndpoint
+            scopedServerSecrets: spec.scopedServerSecrets,
+            egressProxyEndpoint: spec.egressProxyEndpoint
         )
+        return process
+    }
 
+    private static func startProcessAndAttachPipes(_ process: Process) throws -> SandboxStreamingProcessChannel {
         let inPipe = Pipe()
         let outPipe = Pipe()
         let errPipe = Pipe()
@@ -154,7 +185,8 @@ package final class SandboxStreamingProcessChannel: Sendable {
         var chunkBuffer = [UInt8](repeating: 0, count: ChannelTokens.stderrReadChunkBytes)
         var collected = Data()
         while true {
-            let bytesRead = Darwin.read(stderrReadDescriptor.rawValue, &chunkBuffer, chunkBuffer.count)
+            // Буфер chunkBuffer фиксированного размера передаётся синхронно на время вызова Darwin.read.
+            let bytesRead = unsafe Darwin.read(stderrReadDescriptor.rawValue, &chunkBuffer, chunkBuffer.count)
             if bytesRead > 0 {
                 collected.append(contentsOf: chunkBuffer[..<bytesRead])
             } else {
@@ -183,6 +215,7 @@ package final class SandboxStreamingProcessChannel: Sendable {
         return stderrState.withLock { Array($0.lines) }
     }
 
+    // periphery:ignore
     package var isRunning: Bool {
         process.isRunning
     }

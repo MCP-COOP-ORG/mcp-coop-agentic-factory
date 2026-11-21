@@ -34,14 +34,14 @@ struct DesignSystemVisualKitTests {
     func `ThemePalette resolves DSTone foreground, fill, and border colors`() {
         let palette = ThemePalette.warmGraphite
 
-        #expect(palette.foregroundColor(for: .neutral) == palette.textSecondary)
-        #expect(palette.foregroundColor(for: .accent) == palette.accentPrimary)
-        #expect(palette.foregroundColor(for: .success) == palette.statusSuccess)
-        #expect(palette.foregroundColor(for: .info) == palette.statusInfo)
-        #expect(palette.foregroundColor(for: .warning) == palette.statusWarning)
-        #expect(palette.foregroundColor(for: .danger) == palette.statusError)
-        #expect(palette.foregroundColor(for: .violet) == palette.accentViolet)
-        #expect(palette.foregroundColor(for: .teal) == palette.accentTeal)
+        #expect(palette.toneColor(for: .neutral) == palette.textSecondary)
+        #expect(palette.toneColor(for: .accent) == palette.accentPrimary)
+        #expect(palette.toneColor(for: .success) == palette.statusSuccess)
+        #expect(palette.toneColor(for: .info) == palette.statusInfo)
+        #expect(palette.toneColor(for: .warning) == palette.statusWarning)
+        #expect(palette.toneColor(for: .danger) == palette.statusError)
+        #expect(palette.toneColor(for: .violet) == palette.accentViolet)
+        #expect(palette.toneColor(for: .teal) == palette.accentTeal)
 
         #expect(palette.subtleFillColor(for: .neutral) == palette.surfaceElevated)
         #expect(palette.subtleBorderColor(for: .neutral) == palette.borderSubtle)

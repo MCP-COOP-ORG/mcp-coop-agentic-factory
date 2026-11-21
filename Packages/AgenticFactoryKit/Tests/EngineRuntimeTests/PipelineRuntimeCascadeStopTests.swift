@@ -143,50 +143,9 @@ struct PipelineRuntimeCascadeStopTests {
     @Test
     func `OpenAIToolWireCodec разделяет параллельные Gemini SSE tool_calls без index или с одинаковым index 0`() {
         var decoder = OpenAIToolWireCodec.StreamAccumulator()
-        let firstChunk: [String: Any] = [
-            "choices": [[
-                "delta": [
-                    "tool_calls": [[
-                        "id": "call_1",
-                        "function": [
-                            "name": "delegate_subagent",
-                            "arguments": #"{"agent":"explorer","objective":"find grid"}"#
-                        ]
-                    ]]
-                ]
-            ]]
-        ]
-        let secondChunk: [String: Any] = [
-            "choices": [[
-                "delta": [
-                    "tool_calls": [[
-                        "id": "call_2",
-                        "function": [
-                            "name": "delegate_subagent",
-                            "arguments": #"{"agent":"browser","objective":"open swift.org"}"#
-                        ]
-                    ]]
-                ]
-            ]]
-        ]
-        let thirdChunkSameIndex: [String: Any] = [
-            "choices": [[
-                "delta": [
-                    "tool_calls": [[
-                        "index": 0,
-                        "id": "call_3",
-                        "function": [
-                            "name": "consult_decision",
-                            "arguments": #"{"context_summary":"ok"}"#
-                        ]
-                    ]]
-                ]
-            ]]
-        ]
-
-        _ = decoder.consume(json: firstChunk)
-        _ = decoder.consume(json: secondChunk)
-        _ = decoder.consume(json: thirdChunkSameIndex)
+        for chunk in makeParallelGeminiSSEChunks() {
+            _ = decoder.consume(json: chunk)
+        }
 
         let events = decoder.flushFinishedToolCalls()
         let calls = events.compactMap { event -> AgentToolCall? in
@@ -203,6 +162,33 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(calls[1].toolName == "delegate_subagent")
         #expect(calls[2].id == "call_3")
         #expect(calls[2].toolName == "consult_decision")
+    }
+
+    private func makeParallelGeminiSSEChunks() -> [[String: Any]] {
+        [
+            ["choices": [["delta": ["tool_calls": [[
+                "id": "call_1",
+                "function": [
+                    "name": "delegate_subagent",
+                    "arguments": #"{"agent":"explorer","objective":"find grid"}"#
+                ]
+            ]]]]]],
+            ["choices": [["delta": ["tool_calls": [[
+                "id": "call_2",
+                "function": [
+                    "name": "delegate_subagent",
+                    "arguments": #"{"agent":"browser","objective":"open swift.org"}"#
+                ]
+            ]]]]]],
+            ["choices": [["delta": ["tool_calls": [[
+                "index": 0,
+                "id": "call_3",
+                "function": [
+                    "name": "consult_decision",
+                    "arguments": #"{"context_summary":"ok"}"#
+                ]
+            ]]]]]]
+        ]
     }
 
     @Test
@@ -266,6 +252,43 @@ struct PipelineRuntimeCascadeStopTests {
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
+        let (sessionStore, catalog) = makeGroupHistoryCatalog(tempRoot: tempRoot)
+        let sessionID = UUID()
+        let baseDate = Date()
+        try await sessionStore.appendEvent(AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: baseDate,
+            payload: .userPromptSubmitted(promptPreview: "User prompt", blobReference: nil)
+        ))
+        try await sessionStore.appendEvent(AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .subAgent(index: 4),
+            timestamp: baseDate.addingTimeInterval(1),
+            payload: .userPromptSubmitted(promptPreview: "Internal brief for SA-4", blobReference: nil)
+        ))
+        try await sessionStore.appendEvent(AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .subAgent(index: 4),
+            timestamp: baseDate.addingTimeInterval(2),
+            payload: .agentResponseEmitted(responsePreview: "SA-4 result", blobReference: nil)
+        ))
+
+        let groupMessages = try await catalog.loadUnifiedGroupConversationHistory(
+            sessionID: sessionID,
+            agents: [.mainAgent, .subAgent(index: 4)]
+        )
+        #expect(groupMessages.count == 2)
+        #expect(groupMessages.map(\.text) == ["User prompt", "SA-4 result"])
+
+        let perAgentHistory = try await catalog.loadConversationHistory(
+            sessionID: sessionID,
+            agents: [.subAgent(index: 4)]
+        )
+        #expect(perAgentHistory[.subAgent(index: 4)]?.count == 2)
+    }
+
+    private func makeGroupHistoryCatalog(tempRoot: URL) -> (JSONLSessionEventStore, SessionCatalogService) {
         let sessionStore = JSONLSessionEventStore(sessionsRootURL: tempRoot.appendingPathComponent(
             "sessions",
             isDirectory: true
@@ -286,45 +309,6 @@ struct PipelineRuntimeCascadeStopTests {
                 isDirectory: true
             ))
         )
-
-        let sessionID = UUID()
-        let baseDate = Date()
-        try await sessionStore.appendEvent(
-            AgentSessionEvent(
-                sessionID: sessionID,
-                actorTag: .mainAgent,
-                timestamp: baseDate,
-                payload: .userPromptSubmitted(promptPreview: "User prompt", blobReference: nil)
-            )
-        )
-        try await sessionStore.appendEvent(
-            AgentSessionEvent(
-                sessionID: sessionID,
-                actorTag: .subAgent(index: 4),
-                timestamp: baseDate.addingTimeInterval(1),
-                payload: .userPromptSubmitted(promptPreview: "Internal brief for SA-4", blobReference: nil)
-            )
-        )
-        try await sessionStore.appendEvent(
-            AgentSessionEvent(
-                sessionID: sessionID,
-                actorTag: .subAgent(index: 4),
-                timestamp: baseDate.addingTimeInterval(2),
-                payload: .agentResponseEmitted(responsePreview: "SA-4 result", blobReference: nil)
-            )
-        )
-
-        let groupMessages = try await catalog.loadUnifiedGroupConversationHistory(
-            sessionID: sessionID,
-            agents: [.mainAgent, .subAgent(index: 4)]
-        )
-        #expect(groupMessages.count == 2)
-        #expect(groupMessages.map(\.text) == ["User prompt", "SA-4 result"])
-
-        let perAgentHistory = try await catalog.loadConversationHistory(
-            sessionID: sessionID,
-            agents: [.subAgent(index: 4)]
-        )
-        #expect(perAgentHistory[.subAgent(index: 4)]?.count == 2)
+        return (sessionStore, catalog)
     }
 }

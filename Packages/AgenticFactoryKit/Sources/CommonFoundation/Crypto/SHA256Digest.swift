@@ -9,6 +9,7 @@ import CryptoKit
 /// Канонические синтаксические токены и константы алгоритма SHA-256.
 package enum SHA256DigestTokens: Sendable {
     package static let hexCharactersPerByte: Int = 2
+    // periphery:ignore
     package static let fullDigestLength: Int = 64
     package static let shortDigestLength: Int = 12
     package static let highNibbleShift: UInt8 = 4
@@ -32,8 +33,9 @@ package enum SHA256Digest: Sendable {
 
     /// Вычисляет полный 64-символьный шестнадцатеричный `SHA-256` хеш для массива байтов `[UInt8]`.
     package static func hex(for bytes: [UInt8]) -> String {
+        // Валидный сырой буфер существует только внутри синхронного замыкания `withUnsafeBytes`.
         bytes.withUnsafeBytes { rawBuffer in
-            formatDigest(SHA256.hash(data: rawBuffer))
+            formatDigest(unsafe SHA256.hash(data: rawBuffer))
         }
     }
 
@@ -60,6 +62,7 @@ package enum SHA256Digest: Sendable {
     }
 
     /// Возвращает короткий префикс `SHA-256` хеша (по умолчанию 12 символов) для бинарных данных.
+    // periphery:ignore
     package static func shortHex(
         for data: Data,
         length: Int = SHA256DigestTokens.shortDigestLength
@@ -76,12 +79,14 @@ package enum SHA256Digest: Sendable {
     }
 
     /// Проверяет совпадение фактического хеша данных с ожидаемым шестнадцатеричным дайджестом без учёта регистра.
+    // periphery:ignore
     package static func verify(data: Data, expectedHex: String) -> Bool {
         let actual = hex(for: data)
         return actual.caseInsensitiveCompare(expectedHex) == .orderedSame
     }
 
     /// Проверяет совпадение фактического хеша файла с ожидаемым дайджестом.
+    // periphery:ignore
     package static func verify(fileAt fileURL: URL, expectedHex: String) throws -> Bool {
         let actual = try hex(forFileAt: fileURL)
         return actual.caseInsensitiveCompare(expectedHex) == .orderedSame

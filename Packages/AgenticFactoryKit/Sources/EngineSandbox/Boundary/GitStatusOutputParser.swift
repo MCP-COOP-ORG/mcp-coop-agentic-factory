@@ -11,10 +11,14 @@ enum GitStatusParserTokens: Sendable {
     static let dsStoreFileName = ".DS_Store"
     static let tabSeparatorCharacter: Character = "\t"
     static let newlineCharacter: Character = "\n"
+    static let renameNewPathOffset = 2
+    static let renameTokenStride = 3
+    static let commitSubjectFieldIndex = 3
 }
 
 /// Разобранная запись одного файла из вывода `git status --porcelain=v1 -z`.
 package struct GitPorcelainStatusEntry: Sendable, Equatable {
+    // periphery:ignore
     package let statusCode: String
     package let relativePath: String
     package let kind: AgentChangeKind
@@ -109,11 +113,11 @@ package enum GitStatusOutputParser: Sendable {
 
             let resolvedPath: String
             if inlinePath.isEmpty {
-                guard index + 2 < tokens.count else {
+                guard index + GitStatusParserTokens.renameNewPathOffset < tokens.count else {
                     break
                 }
-                resolvedPath = tokens[index + 2]
-                index += 3
+                resolvedPath = tokens[index + GitStatusParserTokens.renameNewPathOffset]
+                index += GitStatusParserTokens.renameTokenStride
             } else {
                 resolvedPath = inlinePath
                 index += 1
@@ -150,65 +154,60 @@ package enum GitStatusOutputParser: Sendable {
             separator: SandboxTokens.gitLogRecordSeparator,
             omittingEmptySubsequences: true
         )
-        var commits: [AgentUnpushedCommitItem] = []
-        commits.reserveCapacity(records.count)
+        return records.compactMap(parseUnpushedCommitRecord)
+    }
 
-        for record in records {
-            let lines = record.split(
-                separator: GitStatusParserTokens.newlineCharacter,
-                omittingEmptySubsequences: true
-            )
-            guard let headerLine = lines.first else {
-                continue
-            }
-
-            let headerFields = headerLine.split(
-                separator: SandboxTokens.gitLogFieldSeparator,
-                maxSplits: SandboxTokens.gitLogHeaderFieldsCount - 1,
-                omittingEmptySubsequences: false
-            )
-            guard headerFields.count == SandboxTokens.gitLogHeaderFieldsCount else {
-                continue
-            }
-
-            let commitHash = String(headerFields[0])
-            let shortHash = String(headerFields[1])
-            let unixSeconds = TimeInterval(headerFields[2]) ?? 0
-            let subject = String(headerFields[3])
-            guard !commitHash.isEmpty else {
-                continue
-            }
-
-            var totalAdded = 0
-            var totalDeleted = 0
-
-            for line in lines.dropFirst() {
-                let columns = line.split(
-                    separator: GitStatusParserTokens.tabSeparatorCharacter,
-                    maxSplits: SandboxTokens.gitNumstatColumnsCount - 1,
-                    omittingEmptySubsequences: false
-                )
-                guard columns.count == SandboxTokens.gitNumstatColumnsCount else {
-                    continue
-                }
-                let counts = parseNumstatLineCounts(addedText: columns[0], deletedText: columns[1])
-                totalAdded += counts.added
-                totalDeleted += counts.deleted
-            }
-
-            commits.append(
-                AgentUnpushedCommitItem(
-                    commitHash: commitHash,
-                    shortHash: shortHash,
-                    subject: subject,
-                    addedLines: totalAdded,
-                    deletedLines: totalDeleted,
-                    timestamp: Date(timeIntervalSince1970: unixSeconds)
-                )
-            )
+    private static func parseUnpushedCommitRecord(_ record: Substring) -> AgentUnpushedCommitItem? {
+        let lines = record.split(
+            separator: GitStatusParserTokens.newlineCharacter,
+            omittingEmptySubsequences: true
+        )
+        guard let headerLine = lines.first else {
+            return nil
         }
 
-        return commits
+        let headerFields = headerLine.split(
+            separator: SandboxTokens.gitLogFieldSeparator,
+            maxSplits: SandboxTokens.gitLogHeaderFieldsCount - 1,
+            omittingEmptySubsequences: false
+        )
+        guard headerFields.count == SandboxTokens.gitLogHeaderFieldsCount else {
+            return nil
+        }
+
+        let commitHash = String(headerFields[0])
+        let shortHash = String(headerFields[1])
+        let unixSeconds = TimeInterval(headerFields[2]) ?? 0
+        let subject = String(headerFields[GitStatusParserTokens.commitSubjectFieldIndex])
+        guard !commitHash.isEmpty else {
+            return nil
+        }
+
+        var totalAdded = 0
+        var totalDeleted = 0
+
+        for line in lines.dropFirst() {
+            let columns = line.split(
+                separator: GitStatusParserTokens.tabSeparatorCharacter,
+                maxSplits: SandboxTokens.gitNumstatColumnsCount - 1,
+                omittingEmptySubsequences: false
+            )
+            guard columns.count == SandboxTokens.gitNumstatColumnsCount else {
+                continue
+            }
+            let counts = parseNumstatLineCounts(addedText: columns[0], deletedText: columns[1])
+            totalAdded += counts.added
+            totalDeleted += counts.deleted
+        }
+
+        return AgentUnpushedCommitItem(
+            commitHash: commitHash,
+            shortHash: shortHash,
+            subject: subject,
+            addedLines: totalAdded,
+            deletedLines: totalDeleted,
+            timestamp: Date(timeIntervalSince1970: unixSeconds)
+        )
     }
 
     /// Классифицирует двухбуквенный код статуса `porcelain=v1` в доменный тип изменения.

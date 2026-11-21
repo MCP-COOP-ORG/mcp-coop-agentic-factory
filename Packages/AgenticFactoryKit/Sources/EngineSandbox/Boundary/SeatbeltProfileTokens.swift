@@ -90,15 +90,14 @@ package extension SandboxTokens {
     static let envKeyNoProxyLowercase = "no_proxy"
     static let emptyEnvironmentValue = ""
     static let loopbackIPv4Address = SandboxEgressProxyEndpoint.defaultLoopbackHost
-    static let proxyAuthDefaultUsername = SandboxEgressProxyEndpoint.defaultAuthUsername
 
     static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
+    // periphery:ignore
     static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
+    // periphery:ignore
     static let envKeyTestPickContextFiles = "MCP_COOP_TEST_PICK_CONTEXT_FILES"
+    // periphery:ignore
     static let envKeyTestPickExternalIDEPath = "MCP_COOP_TEST_PICK_EXTERNAL_IDE_PATH"
-    static let envKeyTestSlashMockMode = "MCP_COOP_TEST_SLASH_MOCK_MODE"
-    static let envFlagEnabled = "1"
-    static let testPickFilesSeparator: Character = ","
     static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
     static let envKeyXCTestBundlePath = "XCTestBundlePath"
     static let unitTestDefaultProfileFolderPrefix = "mcp-coop-unittest-profile-"
@@ -120,14 +119,7 @@ package extension SandboxTokens {
     static let wildcardHostname = "*"
 
     static let millisecondsPerSecondCount: Int = 1000
-    static let millisecondsPerMinuteCount: Int = 60000
-    static let fractionalDurationThresholdMilliseconds: Int = 10000
-    static let millisecondsPerTenthOfSecond: Int = 100
     static let minimumDurationMilliseconds: Int = 1
-    static let secondsPerMinute: Int = 60
-    static let minutesPerHour: Int = 60
-    static let hoursPerDay: Int = 24
-    static let daysPerWeek: Int = 7
 
     private static let millisecondsPerSecondInt64: Int64 = 1000
     private static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
@@ -142,19 +134,6 @@ package extension SandboxTokens {
             return true
         }
         return false
-    }
-
-    /// Показывает, выполняется ли приложение в изолированном тестовом окружении.
-    static var isRunningInIsolatedTestEnvironment: Bool {
-        if let overridePath = ProcessInfo.processInfo.environment[envKeyProfileRootOverride], !overridePath.isEmpty {
-            return true
-        }
-        return isRunningInUnitTestProcess
-    }
-
-    /// Показывает, активирован ли детерминированный офлайн mock-режим Slash-команд для UI-тестов.
-    static var isTestSlashMockModeEnabled: Bool {
-        ProcessInfo.processInfo.environment[envKeyTestSlashMockMode] == envFlagEnabled
     }
 
     /// Вычисляет длительность между двумя моментами `ContinuousClock.Instant` в миллисекундах.

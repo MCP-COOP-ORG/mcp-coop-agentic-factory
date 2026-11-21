@@ -226,49 +226,15 @@ struct HarnessControlDeckTests {
 
     @Test
     func `Rules and Skills keep position when toggled (Pinned -> Unpinned only), while Hooks follow lifecycle order`() {
-        let ruleA = HarnessEntityDescriptor(
-            id: "local:rule:a",
-            kind: .rule,
-            scope: .local,
-            title: "Alpha.md",
-            sourceDisplayPath: "Alpha.md",
-            canonicalFilePath: "/tmp/Alpha.md",
-            payload: .rule(sectionCount: 1, estimatedTokens: 100, sectionHeadings: [])
-        )
-        let ruleB = HarnessEntityDescriptor(
-            id: "local:rule:b",
-            kind: .rule,
-            scope: .local,
-            title: "Beta.md",
-            sourceDisplayPath: "Beta.md",
-            canonicalFilePath: "/tmp/Beta.md",
-            payload: .rule(sectionCount: 1, estimatedTokens: 100, sectionHeadings: [])
-        )
-        let ruleC = HarnessEntityDescriptor(
-            id: "local:rule:c",
-            kind: .rule,
-            scope: .local,
-            title: "Gamma.md",
-            sourceDisplayPath: "Gamma.md",
-            canonicalFilePath: "/tmp/Gamma.md",
-            payload: .rule(sectionCount: 1, estimatedTokens: 100, sectionHeadings: [])
-        )
-
+        let ruleA = makeRule(id: "local:rule:a", title: "Alpha.md")
+        let ruleB = makeRule(id: "local:rule:b", title: "Beta.md")
+        let ruleC = makeRule(id: "local:rule:c", title: "Gamma.md")
         let rules = [ruleA, ruleB, ruleC]
-        let orderWithNoneEnabled = HarnessEntityOrderEngine.orderedEntities(
-            from: rules,
-            enabledIDs: [],
-            ribbonSnapshot: nil
-        )
-        let orderWithOnlyCEnabled = HarnessEntityOrderEngine.orderedEntities(
-            from: rules,
-            enabledIDs: [ruleC.id],
-            ribbonSnapshot: nil
-        )
-        #expect(orderWithNoneEnabled.map(\.id) == [ruleA.id, ruleB.id, ruleC.id])
-        #expect(orderWithOnlyCEnabled.map(\.id) == [ruleA.id, ruleB.id, ruleC.id])
+        #expect(HarnessEntityOrderEngine.orderedEntities(from: rules, enabledIDs: [], ribbonSnapshot: nil)
+            .map(\.id) == [ruleA.id, ruleB.id, ruleC.id])
+        #expect(HarnessEntityOrderEngine.orderedEntities(from: rules, enabledIDs: [ruleC.id], ribbonSnapshot: nil)
+            .map(\.id) == [ruleA.id, ruleB.id, ruleC.id])
 
-        // Pinning ruleC moves it to Pinned group
         let pinnedC = HarnessEntityOrderEngine.togglePin(entityID: ruleC.id, in: nil, entities: rules)
         let orderAfterPin = HarnessEntityOrderEngine.orderedEntities(
             from: rules,
@@ -277,7 +243,6 @@ struct HarnessControlDeckTests {
         )
         #expect(orderAfterPin.map(\.id) == [ruleC.id, ruleA.id, ruleB.id])
 
-        // Reordering ruleB before ruleA (both Unpinned) succeeds; cross-group (Unpinned before Pinned) is ignored
         let reorderedUnpinned = HarnessEntityOrderEngine.reorder(
             sourceID: ruleB.id,
             before: ruleA.id,
@@ -294,30 +259,37 @@ struct HarnessControlDeckTests {
         )
         #expect(crossGroupAttempt.orderedTileIDs == [ruleC.id, ruleB.id, ruleA.id])
 
-        // Hooks always sort by lifecycleSortOrder
-        let stopHook = HarnessEntityDescriptor(
-            id: "hook:stop",
-            kind: .hookEvent,
-            scope: .local,
-            title: "Stop",
-            sourceDisplayPath: "hooks.json",
-            canonicalFilePath: "/tmp/hooks.json",
-            payload: .hookEvent(event: .stop, groupName: "", commands: [], matchers: [], timeouts: [])
-        )
-        let startHook = HarnessEntityDescriptor(
-            id: "hook:start",
-            kind: .hookEvent,
-            scope: .local,
-            title: "SessionStart",
-            sourceDisplayPath: "hooks.json",
-            canonicalFilePath: "/tmp/hooks.json",
-            payload: .hookEvent(event: .sessionStart, groupName: "", commands: [], matchers: [], timeouts: [])
-        )
+        let stopHook = makeHook(id: "hook:stop", title: "Stop", event: .stop)
+        let startHook = makeHook(id: "hook:start", title: "SessionStart", event: .sessionStart)
         let orderedHooks = HarnessEntityOrderEngine.orderedEntities(
             from: [stopHook, startHook],
             enabledIDs: [],
             ribbonSnapshot: nil
         )
         #expect(orderedHooks.map(\.id) == [startHook.id, stopHook.id])
+    }
+
+    private func makeRule(id: String, title: String) -> HarnessEntityDescriptor {
+        HarnessEntityDescriptor(
+            id: id,
+            kind: .rule,
+            scope: .local,
+            title: title,
+            sourceDisplayPath: title,
+            canonicalFilePath: "/tmp/\(title)",
+            payload: .rule(sectionCount: 1, estimatedTokens: 100, sectionHeadings: [])
+        )
+    }
+
+    private func makeHook(id: String, title: String, event: HarnessHookLifecycleEvent) -> HarnessEntityDescriptor {
+        HarnessEntityDescriptor(
+            id: id,
+            kind: .hookEvent,
+            scope: .local,
+            title: title,
+            sourceDisplayPath: "hooks.json",
+            canonicalFilePath: "/tmp/hooks.json",
+            payload: .hookEvent(event: event, groupName: "", commands: [], matchers: [], timeouts: [])
+        )
     }
 }

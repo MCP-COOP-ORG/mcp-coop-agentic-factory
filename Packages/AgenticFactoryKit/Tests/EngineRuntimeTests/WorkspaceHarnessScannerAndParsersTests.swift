@@ -73,6 +73,42 @@ struct WorkspaceHarnessScannerAndParsersTests {
         let projectURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: projectURL) }
 
+        try seedGlobalHarnessFiles(fm: fm, homeURL: homeURL)
+        let localAgentsURL = try seedLocalHarnessFiles(fm: fm, projectURL: projectURL)
+        let scanner = WorkspaceHarnessScanner()
+
+        let scratchAuth = WorkspaceAuthority(mode: .scratch(sessionID: UUID()), rootDirectoryURL: projectURL)
+        let scratchSnap = scanner.scanHarness(workspaceAuthority: scratchAuth, homeDirectoryURL: homeURL)
+        #expect(!scratchSnap.items.isEmpty)
+        #expect(scratchSnap.items.allSatisfy { $0.scope == .global })
+
+        let projectAuth = WorkspaceAuthority(
+            mode: .projectFolder(bookmarkData: nil, displayPath: projectURL.path),
+            rootDirectoryURL: projectURL
+        )
+        let projectSnap = scanner.scanHarness(workspaceAuthority: projectAuth, homeDirectoryURL: homeURL)
+        let firstGlobalIndex = try #require(projectSnap.items.firstIndex { $0.scope == .global })
+        #expect(projectSnap.items[..<firstGlobalIndex].allSatisfy { $0.scope == .local })
+        #expect(projectSnap.items[firstGlobalIndex...].allSatisfy { $0.scope == .global })
+
+        let canonicalLocalAgents = localAgentsURL.resolvingSymlinksInPath().standardizedFileURL.path
+        #expect(projectSnap.rules.filter { $0.canonicalFilePath == canonicalLocalAgents }.count == 1)
+        #expect(projectSnap.items.contains { $0.pluginName == Tokens.activePluginName })
+        #expect(!projectSnap.items.contains { $0.pluginName == Tokens.disabledPluginName })
+
+        let parsedLocalSkill = try #require(projectSnap.skills.first { $0.title == Tokens.localSkillName })
+        if case let .skill(desc, scripts, refs, compat, tools) = parsedLocalSkill.payload {
+            #expect(desc == Tokens.localSkillDescription)
+            #expect(scripts == [Tokens.localScriptName])
+            #expect(refs == [Tokens.localReferenceName])
+            #expect(compat == Tokens.localSkillCompatibility)
+            #expect(tools == Tokens.localSkillAllowedTools)
+        } else {
+            Issue.record("Expected skill payload")
+        }
+    }
+
+    private func seedGlobalHarnessFiles(fm: FileManager, homeURL: URL) throws {
         try SandboxTokens.bootstrapUserProfileHierarchy(homeDirectoryURL: homeURL)
         let globalRootURL = SandboxTokens.userProfileRootURL(homeDirectoryURL: homeURL)
 
@@ -101,8 +137,9 @@ struct WorkspaceHarnessScannerAndParsersTests {
         {"mcpServers":{"\(Tokens.globalMCPTitle)":{"command":"\(Tokens.globalMCPCommand)","args":["\(Tokens.globalMCPArg)"]}}}
         """
         try Data(globalMCPJSON.utf8).write(to: SandboxTokens.mcpConfigFileURL(homeDirectoryURL: homeURL))
+    }
 
-        // Local project files + CLAUDE.md symlink to AGENTS.md
+    private func seedLocalHarnessFiles(fm: FileManager, projectURL: URL) throws -> URL {
         let localAgentsURL = projectURL.appendingPathComponent(SandboxTokens.agentsMarkdownFileName)
         try Data("# \(Tokens.localRuleH1)\n## \(Tokens.localRuleH2)\nLocal rule.".utf8).write(to: localAgentsURL)
         try fm.createSymbolicLink(
@@ -132,62 +169,21 @@ struct WorkspaceHarnessScannerAndParsersTests {
         try Data("echo ok".utf8).write(to: scriptsDir.appendingPathComponent(Tokens.localScriptName))
         try Data("# Ref".utf8).write(to: refsDir.appendingPathComponent(Tokens.localReferenceName))
 
-        let activePluginDir = projectURL
-            .appendingPathComponent(SandboxTokens.agentsHiddenFolderName, isDirectory: true)
-            .appendingPathComponent(SandboxTokens.pluginsFolderName, isDirectory: true)
-            .appendingPathComponent(Tokens.activePluginName, isDirectory: true)
-        try fm.createDirectory(at: activePluginDir, withIntermediateDirectories: true)
-        try Data("{\"name\":\"\(Tokens.activePluginName)\",\"disabled\":false}".utf8)
-            .write(to: activePluginDir.appendingPathComponent(SandboxTokens.pluginManifestFileName))
-        try Data("# \(Tokens.activePluginRuleH1)\nBody".utf8)
-            .write(to: activePluginDir.appendingPathComponent(SandboxTokens.agentsMarkdownFileName))
-
-        let disabledPluginDir = projectURL
-            .appendingPathComponent(SandboxTokens.agentsHiddenFolderName, isDirectory: true)
-            .appendingPathComponent(SandboxTokens.pluginsFolderName, isDirectory: true)
-            .appendingPathComponent(Tokens.disabledPluginName, isDirectory: true)
-        try fm.createDirectory(at: disabledPluginDir, withIntermediateDirectories: true)
-        try Data("{\"name\":\"\(Tokens.disabledPluginName)\",\"disabled\":true}".utf8)
-            .write(to: disabledPluginDir.appendingPathComponent(SandboxTokens.pluginManifestFileName))
-        try Data("# \(Tokens.disabledPluginRuleH1)\nBody".utf8)
-            .write(to: disabledPluginDir.appendingPathComponent(SandboxTokens.agentsMarkdownFileName))
-
-        let scanner = WorkspaceHarnessScanner()
-
-        // 1. Scratch session sees ONLY global profile items
-        let scratchAuth = WorkspaceAuthority(
-            mode: .scratch(sessionID: UUID()),
-            rootDirectoryURL: projectURL
-        )
-        let scratchSnap = scanner.scanHarness(workspaceAuthority: scratchAuth, homeDirectoryURL: homeURL)
-        #expect(!scratchSnap.items.isEmpty)
-        #expect(scratchSnap.items.allSatisfy { $0.scope == .global })
-
-        // 2. Trusted project session sees Local before Global, deduplicates symlink, skips disabled plugin
-        let projectAuth = WorkspaceAuthority(
-            mode: .projectFolder(bookmarkData: nil, displayPath: projectURL.path),
-            rootDirectoryURL: projectURL
-        )
-        let projectSnap = scanner.scanHarness(workspaceAuthority: projectAuth, homeDirectoryURL: homeURL)
-        let firstGlobalIndex = try #require(projectSnap.items.firstIndex { $0.scope == .global })
-        #expect(projectSnap.items[..<firstGlobalIndex].allSatisfy { $0.scope == .local })
-        #expect(projectSnap.items[firstGlobalIndex...].allSatisfy { $0.scope == .global })
-
-        let canonicalLocalAgents = localAgentsURL.resolvingSymlinksInPath().standardizedFileURL.path
-        #expect(projectSnap.rules.filter { $0.canonicalFilePath == canonicalLocalAgents }.count == 1)
-        #expect(projectSnap.items.contains { $0.pluginName == Tokens.activePluginName })
-        #expect(!projectSnap.items.contains { $0.pluginName == Tokens.disabledPluginName })
-
-        let parsedLocalSkill = try #require(projectSnap.skills.first { $0.title == Tokens.localSkillName })
-        if case let .skill(desc, scripts, refs, compat, tools) = parsedLocalSkill.payload {
-            #expect(desc == Tokens.localSkillDescription)
-            #expect(scripts == [Tokens.localScriptName])
-            #expect(refs == [Tokens.localReferenceName])
-            #expect(compat == Tokens.localSkillCompatibility)
-            #expect(tools == Tokens.localSkillAllowedTools)
-        } else {
-            Issue.record("Expected skill payload")
+        for (name, disabled, h1) in [
+            (Tokens.activePluginName, false, Tokens.activePluginRuleH1),
+            (Tokens.disabledPluginName, true, Tokens.disabledPluginRuleH1)
+        ] {
+            let pluginDir = projectURL
+                .appendingPathComponent(SandboxTokens.agentsHiddenFolderName, isDirectory: true)
+                .appendingPathComponent(SandboxTokens.pluginsFolderName, isDirectory: true)
+                .appendingPathComponent(name, isDirectory: true)
+            try fm.createDirectory(at: pluginDir, withIntermediateDirectories: true)
+            try Data("{\"name\":\"\(name)\",\"disabled\":\(disabled)}".utf8)
+                .write(to: pluginDir.appendingPathComponent(SandboxTokens.pluginManifestFileName))
+            try Data("# \(h1)\nBody".utf8)
+                .write(to: pluginDir.appendingPathComponent(SandboxTokens.agentsMarkdownFileName))
         }
+        return localAgentsURL
     }
 
     @Test
@@ -268,6 +264,10 @@ struct WorkspaceHarnessScannerAndParsersTests {
         #expect(skillParsed.argumentHint == "[module]")
         #expect(skillParsed.firstBodyParagraph == "Fallback paragraph.")
 
+        try assertMultiFormatHooksFiltering(rootURL: rootURL)
+    }
+
+    private func assertMultiFormatHooksFiltering(rootURL: URL) throws {
         let hooksURL = rootURL.appendingPathComponent(SandboxTokens.hooksConfigFileName)
         let hooksJSON = """
         {

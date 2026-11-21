@@ -27,6 +27,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Accessibility/AppAccessibilityIDs.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Accessibility/AppShortcutsAndFocus.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/AppAccessibilityIDsIntegrityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/StringCatalogParityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/FeatureLocalizationAndAccessibilityTests.swift"
 relations: []

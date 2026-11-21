@@ -178,7 +178,7 @@ package struct DSPopoverOptionRow: View {
                         .foregroundStyle(
                             isAccentHighlighted
                                 ? theme.textOnAccent
-                                : (tone == .neutral ? theme.textSecondary : theme.foregroundColor(for: tone))
+                                : (tone == .neutral ? theme.textSecondary : theme.toneColor(for: tone))
                         )
                 }
 
@@ -282,7 +282,7 @@ package struct DSModalFrame<Content: View, FooterContent: View>: View {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.system(size: ModalFrameTokens.headerIconSize, weight: .semibold))
-                        .foregroundStyle(tone == .neutral ? theme.accentPrimary : theme.foregroundColor(for: tone))
+                        .foregroundStyle(tone == .neutral ? theme.accentPrimary : theme.toneColor(for: tone))
                 }
 
                 Text(title)

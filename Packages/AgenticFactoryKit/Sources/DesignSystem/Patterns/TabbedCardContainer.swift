@@ -46,11 +46,14 @@ package nonisolated enum TabbedCardMetrics {
     package static let tabIconSize: CGFloat = 13
     package static let tabSlantWidth: CGFloat = 6
     package static let tabHorizontalPadding: CGFloat = 20
+    // periphery:ignore
     package static let tabVerticalPadding: CGFloat = 6
     package static let tabSpacing: CGFloat = -10
     package static let tabContentSpacing: CGFloat = 6
+    // periphery:ignore
     package static let tabRowEdgeInset: CGFloat = 0
     package static let inactiveTabUnderlap: CGFloat = 6
+    // periphery:ignore
     package static let opaqueAlpha: Double = 1.0
 }
 
@@ -237,29 +240,7 @@ package struct TabbedCardContainer<
                     topBar(currentTab)
                 }
 
-                content(currentTab)
-                    .padding(.horizontal, innerHorizontalPadding)
-                    .padding(.vertical, innerVerticalPadding)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(
-                        TabbedCardInnerSurface(
-                            config: surfaceConfig,
-                            cornerRadius: TabbedCardMetrics.innerCornerRadius,
-                            innerShadowRadius: TabbedCardMetrics.innerShadowRadius,
-                            innerShadowOpacity: TabbedCardMetrics.innerShadowOpacity,
-                            innerShadowOffsetY: TabbedCardMetrics.innerShadowOffsetY
-                        )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: TabbedCardMetrics.innerCornerRadius, style: .continuous)
-                            .strokeBorder(
-                                theme.borderStrong.opacity(TabbedCardMetrics.innerBorderOpacity),
-                                lineWidth: TabbedCardMetrics.innerBorderWidth
-                            )
-                    )
-                    .anchorPreference(key: TabbedCardBoundsPreferenceKey<ID>.self, value: .bounds) {
-                        TabbedCardBoundsValue(innerFrameAnchor: $0)
-                    }
+                innerContentSurface(currentTab: currentTab)
 
                 if showsBottomBar {
                     bottomBar(currentTab)
@@ -339,6 +320,32 @@ package struct TabbedCardContainer<
             y: TabbedCardMetrics.shadowOffsetY
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func innerContentSurface(currentTab: ID) -> some View {
+        content(currentTab)
+            .padding(.horizontal, innerHorizontalPadding)
+            .padding(.vertical, innerVerticalPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(
+                TabbedCardInnerSurface(
+                    config: surfaceConfig,
+                    cornerRadius: TabbedCardMetrics.innerCornerRadius,
+                    innerShadowRadius: TabbedCardMetrics.innerShadowRadius,
+                    innerShadowOpacity: TabbedCardMetrics.innerShadowOpacity,
+                    innerShadowOffsetY: TabbedCardMetrics.innerShadowOffsetY
+                )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: TabbedCardMetrics.innerCornerRadius, style: .continuous)
+                    .strokeBorder(
+                        theme.borderStrong.opacity(TabbedCardMetrics.innerBorderOpacity),
+                        lineWidth: TabbedCardMetrics.innerBorderWidth
+                    )
+            )
+            .anchorPreference(key: TabbedCardBoundsPreferenceKey<ID>.self, value: .bounds) {
+                TabbedCardBoundsValue(innerFrameAnchor: $0)
+            }
     }
 
     private func selectTab(_ id: ID) {

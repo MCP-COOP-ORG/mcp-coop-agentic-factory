@@ -52,7 +52,9 @@ package extension View {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
-            guard let window else { return }
+            // NSView.window объявлен в AppKit как unowned(unsafe); доступ на MainActor безопасен в коллбэках жизненного
+            // цикла view.
+            guard let window = unsafe self.window else { return }
             window.initialFirstResponder = self
             claimInitialResponderIfNeeded(in: window)
             NotificationCenter.default.addObserver(
@@ -65,7 +67,9 @@ package extension View {
 
         @objc
         private func windowDidBecomeKey(_ notification: Notification) {
-            guard let window else { return }
+            // NSView.window объявлен в AppKit как unowned(unsafe); доступ на MainActor безопасен при получении
+            // уведомления окна.
+            guard let window = unsafe self.window else { return }
             claimInitialResponderIfNeeded(in: window)
         }
 

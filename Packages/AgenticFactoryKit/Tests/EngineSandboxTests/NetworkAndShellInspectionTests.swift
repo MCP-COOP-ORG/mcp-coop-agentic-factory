@@ -94,7 +94,26 @@ struct NetworkAndShellInspectionTests {
         for ip in blockedIPs {
             #expect(!PrivateIPRangeGuard.isAddressAllowed(ip, port: Fixtures.httpsPort))
         }
+        verifyAllowedLoopbackPorts()
 
+        #expect(PrivateIPRangeGuard.isAddressAllowed(Fixtures.publicIPv4, port: Fixtures.httpsPort))
+        #expect(PrivateIPRangeGuard.isAddressAllowed(Fixtures.publicIPv6, port: Fixtures.httpsPort))
+
+        let resolvedPublic = try PrivateIPRangeGuard.resolveAndValidateHost(
+            Fixtures.publicIPv4,
+            port: Fixtures.httpsPort
+        )
+        #expect(resolvedPublic == Fixtures.publicIPv4)
+
+        #expect(throws: PrivateIPRangeGuardError.invalidPort(0)) {
+            _ = try PrivateIPRangeGuard.resolveAndValidateHost(Fixtures.publicIPv4, port: 0)
+        }
+        #expect(throws: PrivateIPRangeGuardError.emptyHost) {
+            _ = try PrivateIPRangeGuard.resolveAndValidateHost("   ", port: Fixtures.httpsPort)
+        }
+    }
+
+    private func verifyAllowedLoopbackPorts() {
         let allowedPorts: Set<UInt16> = [Fixtures.previewLoopbackPort]
         #expect(PrivateIPRangeGuard.isAddressAllowed(
             "127.0.0.1",
@@ -121,22 +140,6 @@ struct NetworkAndShellInspectionTests {
             port: Fixtures.previewLoopbackPort,
             allowedLoopbackPorts: allowedPorts
         ))
-
-        #expect(PrivateIPRangeGuard.isAddressAllowed(Fixtures.publicIPv4, port: Fixtures.httpsPort))
-        #expect(PrivateIPRangeGuard.isAddressAllowed(Fixtures.publicIPv6, port: Fixtures.httpsPort))
-
-        let resolvedPublic = try PrivateIPRangeGuard.resolveAndValidateHost(
-            Fixtures.publicIPv4,
-            port: Fixtures.httpsPort
-        )
-        #expect(resolvedPublic == Fixtures.publicIPv4)
-
-        #expect(throws: PrivateIPRangeGuardError.invalidPort(0)) {
-            _ = try PrivateIPRangeGuard.resolveAndValidateHost(Fixtures.publicIPv4, port: 0)
-        }
-        #expect(throws: PrivateIPRangeGuardError.emptyHost) {
-            _ = try PrivateIPRangeGuard.resolveAndValidateHost("   ", port: Fixtures.httpsPort)
-        }
     }
 
     // MARK: - 3. SandboxEgressProxyService
@@ -275,6 +278,10 @@ struct NetworkAndShellInspectionTests {
             }
         }
 
+        verifyCriticalDestructiveCommands(evaluate: evaluate)
+    }
+
+    private func verifyCriticalDestructiveCommands(evaluate: (String) -> ShellCommandRiskAssessment) {
         let criticalCommands = [
             "rm -rf /",
             "rm -rf .",

@@ -101,31 +101,13 @@ struct AgentToolArgumentDecoderTests {
     func `Resolves Smart Subpaths for read and new-file write when unambiguous, and avoids guessing on ambiguity`(
     ) throws {
         let fm = FileManager.default
-        let workspaceRoot = try Self.makeTempDir()
+        let (workspaceRoot, targetDomainDir, existingFile) = try makeSmartSubpathFiles(fm: fm)
         defer { try? fm.removeItem(at: workspaceRoot) }
-
-        let targetDomainDir = workspaceRoot
-            .appendingPathComponent(Tokens.targetDirName, isDirectory: true)
-            .appendingPathComponent(Tokens.domainSubdir, isDirectory: true)
-        try fm.createDirectory(at: targetDomainDir, withIntermediateDirectories: true)
-
-        let existingFile = targetDomainDir.appendingPathComponent(Tokens.existingFileName)
-        try Data("struct Model {}".utf8).write(to: existingFile)
-
-        // Ignored search directories (e.g. .build) must NOT interfere with visible top-level directory resolution
-        let ignoredBuildDir = workspaceRoot
-            .appendingPathComponent(".build", isDirectory: true)
-            .appendingPathComponent(Tokens.domainSubdir, isDirectory: true)
-        try fm.createDirectory(at: ignoredBuildDir, withIntermediateDirectories: true)
-        try Data("// build artifact".utf8).write(to: ignoredBuildDir.appendingPathComponent(Tokens.existingFileName))
-
-        let authority = WorkspaceAuthority(
+        let context = AgentToolExecutionContext(workspaceAuthority: WorkspaceAuthority(
             mode: .projectFolder(bookmarkData: nil, displayPath: workspaceRoot.path),
             rootDirectoryURL: workspaceRoot
-        )
-        let context = AgentToolExecutionContext(workspaceAuthority: authority)
+        ))
 
-        // 1. Model omits top-level folder "MyAppTarget/" on read -> Smart Subpath resolves uniquely!
         let readResolved = try AgentToolArgumentDecoder.resolveValidatedURL(
             rawPath: "\(Tokens.domainSubdir)/\(Tokens.existingFileName)",
             intent: .read,
@@ -135,8 +117,6 @@ struct AgentToolArgumentDecoderTests {
         #expect(readResolved
             .relativeWorkspacePath == "\(Tokens.targetDirName)/\(Tokens.domainSubdir)/\(Tokens.existingFileName)")
 
-        // 2. Model omits top-level folder on write of a NEW file inside existing "Domain/Entities" -> Parent Fallback
-        // resolves uniquely!
         let writeResolved = try AgentToolArgumentDecoder.resolveValidatedURL(
             rawPath: "\(Tokens.domainSubdir)/\(Tokens.newFileName)",
             intent: .write,
@@ -148,7 +128,6 @@ struct AgentToolArgumentDecoderTests {
         #expect(writeResolved
             .relativeWorkspacePath == "\(Tokens.targetDirName)/\(Tokens.domainSubdir)/\(Tokens.newFileName)")
 
-        // 3. When two visible top-level targets have the same subpath, Smart Subpath refuses to guess
         let secondDomainDir = workspaceRoot
             .appendingPathComponent(Tokens.secondTargetDirName, isDirectory: true)
             .appendingPathComponent(Tokens.domainSubdir, isDirectory: true)
@@ -162,7 +141,6 @@ struct AgentToolArgumentDecoderTests {
         )
         #expect(ambiguousResolved.relativeWorkspacePath == "\(Tokens.domainSubdir)/\(Tokens.existingFileName)")
 
-        // Hint lists both visible top-level directories sorted alphabetically
         let hint = AgentToolArgumentDecoder.formatMissingPathError(
             prefix: "File not found: ",
             rawPath: "Missing.swift",
@@ -173,13 +151,82 @@ struct AgentToolArgumentDecoderTests {
         #expect(!hint.contains(".build"))
     }
 
+    private func makeSmartSubpathFiles(fm: FileManager) throws -> (URL, URL, URL) {
+        let workspaceRoot = try Self.makeTempDir()
+        let targetDomainDir = workspaceRoot
+            .appendingPathComponent(Tokens.targetDirName, isDirectory: true)
+            .appendingPathComponent(Tokens.domainSubdir, isDirectory: true)
+        try fm.createDirectory(at: targetDomainDir, withIntermediateDirectories: true)
+
+        let existingFile = targetDomainDir.appendingPathComponent(Tokens.existingFileName)
+        try Data("struct Model {}".utf8).write(to: existingFile)
+
+        let ignoredBuildDir = workspaceRoot
+            .appendingPathComponent(".build", isDirectory: true)
+            .appendingPathComponent(Tokens.domainSubdir, isDirectory: true)
+        try fm.createDirectory(at: ignoredBuildDir, withIntermediateDirectories: true)
+        try Data("// build artifact".utf8).write(to: ignoredBuildDir.appendingPathComponent(Tokens.existingFileName))
+
+        return (workspaceRoot, targetDomainDir, existingFile)
+    }
+
     @Test
     func `Enforces read-only Progressive Skill Disclosure directories and blocks boundary escapes & protected paths`(
     ) throws {
         let fm = FileManager.default
-        let containerDir = try Self.makeTempDir()
+        let (containerDir, skillDocURL, context) = try makeSkillBoundaryWorkspace(fm: fm)
         defer { try? fm.removeItem(at: containerDir) }
 
+        let skillRead = try AgentToolArgumentDecoder.resolveValidatedURL(
+            rawPath: skillDocURL.path,
+            intent: .read,
+            context: context
+        )
+        #expect(skillRead.canonicalURL.path == skillDocURL.resolvingSymlinksInPath().standardizedFileURL.path)
+        #expect(skillRead.relativeWorkspacePath == nil)
+
+        #expect(throws: AgentToolValidationError.self) {
+            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
+                rawPath: skillDocURL.path,
+                intent: .write,
+                context: context
+            )
+        }
+
+        do {
+            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
+                rawPath: Tokens.envProtectedFile,
+                intent: .write,
+                context: context
+            )
+            Issue.record("Expected protected path mutation error for .env")
+        } catch {
+            #expect(error.message.contains("protected path"))
+        }
+
+        #expect(throws: AgentToolValidationError.self) {
+            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
+                rawPath: "../\(Tokens.outsideFileName)",
+                intent: .read,
+                context: context
+            )
+        }
+        #expect(throws: AgentToolValidationError.self) {
+            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
+                rawPath: Tokens.escapeSymlinkName,
+                intent: .read,
+                context: context
+            )
+        }
+
+        let truncated = AgentToolArgumentDecoder.truncateOutputIfNeeded(Tokens.cyrillicSample, maxBytes: 7)
+        #expect(!truncated.contains("\u{FFFD}"))
+        #expect(truncated.hasPrefix("При"))
+        #expect(truncated.hasSuffix(AgentToolTokens.truncationNoticeSuffix))
+    }
+
+    private func makeSkillBoundaryWorkspace(fm: FileManager) throws -> (URL, URL, AgentToolExecutionContext) {
+        let containerDir = try Self.makeTempDir()
         let workspaceRoot = containerDir.appendingPathComponent("workspace", isDirectory: true)
         let externalSkillDir = containerDir.appendingPathComponent("external-skill", isDirectory: true)
         try fm.createDirectory(at: workspaceRoot, withIntermediateDirectories: true)
@@ -202,57 +249,6 @@ struct AgentToolArgumentDecoderTests {
             workspaceAuthority: authority,
             allowedReadOnlySkillDirectoryPaths: [externalSkillDir.path]
         )
-
-        // 1. Reading inside allowedReadOnlySkillDirectoryPaths succeeds with nil relativeWorkspacePath
-        let skillRead = try AgentToolArgumentDecoder.resolveValidatedURL(
-            rawPath: skillDocURL.path,
-            intent: .read,
-            context: context
-        )
-        #expect(skillRead.canonicalURL.path == skillDocURL.resolvingSymlinksInPath().standardizedFileURL.path)
-        #expect(skillRead.relativeWorkspacePath == nil)
-
-        // 2. Writing to allowedReadOnlySkillDirectoryPaths is strictly denied!
-        #expect(throws: AgentToolValidationError.self) {
-            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: skillDocURL.path,
-                intent: .write,
-                context: context
-            )
-        }
-
-        // 3. Protected path mutation (.env) throws clear protected-path error
-        do {
-            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: Tokens.envProtectedFile,
-                intent: .write,
-                context: context
-            )
-            Issue.record("Expected protected path mutation error for .env")
-        } catch {
-            #expect(error.message.contains("protected path"))
-        }
-
-        // 4. Path traversal (../outside_secret.txt) and symlink escape are blocked
-        #expect(throws: AgentToolValidationError.self) {
-            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: "../\(Tokens.outsideFileName)",
-                intent: .read,
-                context: context
-            )
-        }
-        #expect(throws: AgentToolValidationError.self) {
-            _ = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: Tokens.escapeSymlinkName,
-                intent: .read,
-                context: context
-            )
-        }
-
-        // 5. Multi-byte UTF-8 truncation respects scalar boundaries without replacement character U+FFFD
-        let truncated = AgentToolArgumentDecoder.truncateOutputIfNeeded(Tokens.cyrillicSample, maxBytes: 7)
-        #expect(!truncated.contains("\u{FFFD}"))
-        #expect(truncated.hasPrefix("При"))
-        #expect(truncated.hasSuffix(AgentToolTokens.truncationNoticeSuffix))
+        return (containerDir, skillDocURL, context)
     }
 }

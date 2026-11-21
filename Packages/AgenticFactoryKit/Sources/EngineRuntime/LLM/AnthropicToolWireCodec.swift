@@ -51,75 +51,7 @@ package enum AnthropicToolWireCodec: Sendable {
         for request: LLMChatRequest,
         maxTokens: Int
     ) throws -> Data {
-        var messagesArray: [[String: Any]] = []
-
-        for msg in request.messages {
-            if let toolCallID = msg.toolCallID {
-                let resultBlock: [String: Any] = [
-                    AgentToolTokens.schemaTypeKey: Keys.toolResultType,
-                    Keys.toolUseID: toolCallID,
-                    AgentToolTokens.wireContentKey: msg.content,
-                    Keys.isError: msg.isToolError
-                ]
-                messagesArray.append([
-                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireUserRole,
-                    AgentToolTokens.wireContentKey: [resultBlock]
-                ])
-            } else if !msg.toolCalls.isEmpty {
-                var blocks: [[String: Any]] = []
-                if let text = msg.content.trimmedNonEmpty {
-                    blocks.append([
-                        AgentToolTokens.schemaTypeKey: Keys.textType,
-                        Keys.text: text
-                    ])
-                }
-                for call in msg.toolCalls {
-                    let parsedInput = (call.argumentsJSON.data(using: .utf8))
-                        .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-                    blocks.append([
-                        AgentToolTokens.schemaTypeKey: Keys.toolUseType,
-                        AgentToolTokens.wireIDKey: call.id,
-                        AgentToolTokens.wireNameKey: call.toolName,
-                        Keys.input: parsedInput
-                    ])
-                }
-                messagesArray.append([
-                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireAssistantRole,
-                    AgentToolTokens.wireContentKey: blocks
-                ])
-            } else {
-                let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
-                if msg.imageAttachments.isEmpty {
-                    messagesArray.append([
-                        AgentToolTokens.wireRoleKey: wireRole,
-                        AgentToolTokens.wireContentKey: msg.content
-                    ])
-                } else {
-                    var contentBlocks: [[String: Any]] = []
-                    for image in msg.imageAttachments {
-                        contentBlocks.append([
-                            AgentToolTokens.schemaTypeKey: Keys.imageType,
-                            Keys.source: [
-                                AgentToolTokens.schemaTypeKey: Keys.base64SourceType,
-                                Keys.mediaType: image.mimeType,
-                                Keys.data: image.base64Data
-                            ]
-                        ])
-                    }
-                    if !msg.content.isEmpty {
-                        contentBlocks.append([
-                            AgentToolTokens.schemaTypeKey: Keys.textType,
-                            Keys.text: msg.content
-                        ])
-                    }
-                    messagesArray.append([
-                        AgentToolTokens.wireRoleKey: wireRole,
-                        AgentToolTokens.wireContentKey: contentBlocks
-                    ])
-                }
-            }
-        }
-
+        var messagesArray = request.messages.map { encodeMessage($0) }
         let isExplicitBreakpointEnabled = request.cacheHints?.isExplicitBreakpointEnabled ?? true
 
         if isExplicitBreakpointEnabled {
@@ -139,19 +71,86 @@ package enum AnthropicToolWireCodec: Sendable {
                 : trimmedSystem
         }
 
-        let sortedTools = LLMPromptCacheWirePolicy.canonicalSortedTools(request.tools)
-        if !sortedTools.isEmpty {
-            var toolsPayload = sortedTools.map { encodeToolDefinition($0) }
-            if isExplicitBreakpointEnabled, !toolsPayload.isEmpty {
-                let lastToolIndex = toolsPayload.count - 1
-                var lastTool = toolsPayload[lastToolIndex]
-                lastTool[AgentCacheTokens.cacheControlKey] = LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
-                toolsPayload[lastToolIndex] = lastTool
-            }
+        if let toolsPayload = encodeToolsPayload(
+            request.tools,
+            isExplicitBreakpointEnabled: isExplicitBreakpointEnabled
+        ) {
             body[AgentToolTokens.wireToolsKey] = toolsPayload
         }
 
         return try LLMPromptCacheWirePolicy.serializeCanonicalJSON(body)
+    }
+
+    private static func encodeMessage(_ msg: LLMChatMessage) -> [String: Any] {
+        if let toolCallID = msg.toolCallID {
+            let resultBlock: [String: Any] = [
+                AgentToolTokens.schemaTypeKey: Keys.toolResultType,
+                Keys.toolUseID: toolCallID,
+                AgentToolTokens.wireContentKey: msg.content,
+                Keys.isError: msg.isToolError
+            ]
+            return [
+                AgentToolTokens.wireRoleKey: AgentToolTokens.wireUserRole,
+                AgentToolTokens.wireContentKey: [resultBlock]
+            ]
+        }
+
+        if !msg.toolCalls.isEmpty {
+            var blocks: [[String: Any]] = []
+            if let text = msg.content.trimmedNonEmpty {
+                blocks.append([AgentToolTokens.schemaTypeKey: Keys.textType, Keys.text: text])
+            }
+            for call in msg.toolCalls {
+                let parsedInput = (call.argumentsJSON.data(using: .utf8))
+                    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+                blocks.append([
+                    AgentToolTokens.schemaTypeKey: Keys.toolUseType,
+                    AgentToolTokens.wireIDKey: call.id,
+                    AgentToolTokens.wireNameKey: call.toolName,
+                    Keys.input: parsedInput
+                ])
+            }
+            return [
+                AgentToolTokens.wireRoleKey: AgentToolTokens.wireAssistantRole,
+                AgentToolTokens.wireContentKey: blocks
+            ]
+        }
+
+        let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
+        if msg.imageAttachments.isEmpty {
+            return [AgentToolTokens.wireRoleKey: wireRole, AgentToolTokens.wireContentKey: msg.content]
+        }
+
+        var contentBlocks: [[String: Any]] = msg.imageAttachments.map { image in
+            [
+                AgentToolTokens.schemaTypeKey: Keys.imageType,
+                Keys.source: [
+                    AgentToolTokens.schemaTypeKey: Keys.base64SourceType,
+                    Keys.mediaType: image.mimeType,
+                    Keys.data: image.base64Data
+                ]
+            ]
+        }
+        if !msg.content.isEmpty {
+            contentBlocks.append([AgentToolTokens.schemaTypeKey: Keys.textType, Keys.text: msg.content])
+        }
+        return [AgentToolTokens.wireRoleKey: wireRole, AgentToolTokens.wireContentKey: contentBlocks]
+    }
+
+    private static func encodeToolsPayload(
+        _ tools: [AgentToolDefinition],
+        isExplicitBreakpointEnabled: Bool
+    ) -> [[String: Any]]? {
+        let sortedTools = LLMPromptCacheWirePolicy.canonicalSortedTools(tools)
+        guard !sortedTools.isEmpty else { return nil }
+        var toolsPayload = sortedTools.map { encodeToolDefinition($0) }
+        if isExplicitBreakpointEnabled, !toolsPayload.isEmpty {
+            let lastToolIndex = toolsPayload.count - 1
+            var lastTool = toolsPayload[lastToolIndex]
+            lastTool[AgentCacheTokens.cacheControlKey] = LLMPromptCacheWirePolicy.ephemeralCacheControlBlock
+            toolsPayload[lastToolIndex] = lastTool
+        }
+        return toolsPayload
     }
 
     private static func encodeToolDefinition(_ definition: AgentToolDefinition) -> [String: Any] {
@@ -188,8 +187,8 @@ package enum AnthropicToolWireCodec: Sendable {
             switch eventType {
             case Tokens.eventMessageStart:
                 let messageDict = json[Tokens.messageKey] as? [String: Any]
-                if let usageDict = (messageDict?[Tokens.usageKey] as? [String: Any]) ??
-                    (json[Tokens.usageKey] as? [String: Any]) {
+                if let usageDict = (messageDict?[Tokens.usageKey] as? [String: Any])
+                    ?? (json[Tokens.usageKey] as? [String: Any]) {
                     absorbUsageDictionary(usageDict)
                 }
                 return []
@@ -201,51 +200,22 @@ package enum AnthropicToolWireCodec: Sendable {
                 return []
 
             case Tokens.eventMessageStop:
-                if let usageEvent = takePendingUsageEventIfNeeded() {
-                    return [usageEvent]
-                }
-                return []
+                return takePendingUsageEventIfNeeded().map { [$0] } ?? []
 
             case Keys.contentBlockStartEvent:
-                if let block = json[Keys.contentBlock] as? [String: Any],
-                   let blockType = block[AgentToolTokens.schemaTypeKey] as? String,
-                   blockType == Keys.toolUseType,
-                   let name = block[AgentToolTokens.wireNameKey] as? String {
-                    let id = (block[
-                        AgentToolTokens.wireIDKey
-                    ] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(blockIndex)"
-                    var initialJSON = ""
-                    if let inputDict = block[Keys.input] as? [String: Any], !inputDict.isEmpty,
-                       let data = try? LLMPromptCacheWirePolicy.serializeCanonicalJSON(inputDict),
-                       let str = String(data: data, encoding: .utf8) {
-                        initialJSON = str
-                    }
-                    activeToolBlocksByIndex[blockIndex] = PartialToolUse(
-                        id: id,
-                        name: name,
-                        argumentsJSON: initialJSON
-                    )
-                }
+                consumeContentBlockStart(json: json, blockIndex: blockIndex)
                 return []
 
             case Keys.contentBlockDeltaEvent:
-                guard let delta = json[AgentToolTokens.wireDeltaKey] as? [String: Any] else { return [] }
-                if let text = delta[Keys.text] as? String, !text.isEmpty {
-                    return [.textDelta(text)]
-                }
-                if let deltaType = delta[AgentToolTokens.schemaTypeKey] as? String,
-                   deltaType == Keys.inputJSONDeltaType,
-                   let partial = delta[Keys.partialJSON] as? String {
-                    activeToolBlocksByIndex[blockIndex]?.argumentsJSON += partial
-                }
-                return []
+                return consumeContentBlockDelta(json: json, blockIndex: blockIndex)
 
             case Keys.contentBlockStopEvent:
                 guard let finished = activeToolBlocksByIndex.removeValue(forKey: blockIndex) else {
                     return []
                 }
-                let resolvedArgs = finished.argumentsJSON.isEmpty ? AgentToolTokens.emptyJSONObject : finished
-                    .argumentsJSON
+                let resolvedArgs = finished.argumentsJSON.isEmpty
+                    ? AgentToolTokens.emptyJSONObject
+                    : finished.argumentsJSON
                 return [.toolCall(AgentToolCall(id: finished.id, toolName: finished.name, argumentsJSON: resolvedArgs))]
 
             default:
@@ -255,6 +225,36 @@ package enum AnthropicToolWireCodec: Sendable {
                 }
                 return []
             }
+        }
+
+        private mutating func consumeContentBlockStart(json: [String: Any], blockIndex: Int) {
+            guard let block = json[Keys.contentBlock] as? [String: Any],
+                  let blockType = block[AgentToolTokens.schemaTypeKey] as? String,
+                  blockType == Keys.toolUseType,
+                  let name = block[AgentToolTokens.wireNameKey] as? String else {
+                return
+            }
+            let id = (block[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(blockIndex)"
+            var initialJSON = ""
+            if let inputDict = block[Keys.input] as? [String: Any], !inputDict.isEmpty,
+               let data = try? LLMPromptCacheWirePolicy.serializeCanonicalJSON(inputDict),
+               let str = String(data: data, encoding: .utf8) {
+                initialJSON = str
+            }
+            activeToolBlocksByIndex[blockIndex] = PartialToolUse(id: id, name: name, argumentsJSON: initialJSON)
+        }
+
+        private mutating func consumeContentBlockDelta(json: [String: Any], blockIndex: Int) -> [LLMStreamEvent] {
+            guard let delta = json[AgentToolTokens.wireDeltaKey] as? [String: Any] else { return [] }
+            if let text = delta[Keys.text] as? String, !text.isEmpty {
+                return [.textDelta(text)]
+            }
+            if let deltaType = delta[AgentToolTokens.schemaTypeKey] as? String,
+               deltaType == Keys.inputJSONDeltaType,
+               let partial = delta[Keys.partialJSON] as? String {
+                activeToolBlocksByIndex[blockIndex]?.argumentsJSON += partial
+            }
+            return []
         }
 
         /// Финализирует незакрытые блоки `tool_use` и метрики расхода при завершении SSE-потока.

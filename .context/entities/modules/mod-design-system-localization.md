@@ -14,11 +14,13 @@ allowed_deps: []
 tags: ["bilingual-catalog", "live-localization", "error-mapping"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ActivityLogs.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+BrowserHorizon.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Chat.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ContextGraph.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DesignSystem.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Diagnostics.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DomainErrors.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DomainErrorsSystemFallbacks.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Harness.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ModelsAndMCP.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Orchestration.swift"

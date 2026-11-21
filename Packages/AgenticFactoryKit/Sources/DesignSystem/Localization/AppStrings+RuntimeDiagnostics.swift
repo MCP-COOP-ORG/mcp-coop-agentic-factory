@@ -69,13 +69,69 @@ package extension AppStrings {
     /// Преобразует структурный код `RuntimeDiagnosticCode` в локализованное диагностическое сообщение для UI и
     /// телеметрии.
     static func diagnosticMessage(_ code: RuntimeDiagnosticCode, manager: LanguageManager? = nil) -> String {
+        if let llmMessage = llmDiagnosticMessage(code, manager: manager) {
+            return llmMessage
+        }
+        if let workspaceMessage = workspaceDiagnosticMessage(code, manager: manager) {
+            return workspaceMessage
+        }
+        return activityLogTitle(for: code, manager: manager)
+    }
+
+    private static func llmDiagnosticMessage(_ code: RuntimeDiagnosticCode, manager: LanguageManager?) -> String? {
+        if let rateLimitMessage = llmRateLimitDiagnosticMessage(code, manager: manager) {
+            return rateLimitMessage
+        }
         switch code {
         case .llmNoModelConfigured:
-            tr(
+            return tr(
                 DiagnosticTokens.noModelConfiguredKey,
                 default: DiagnosticTokens.noModelConfiguredDefault,
                 manager: manager
             )
+        case let .llmRequestStarted(modelTitle, provider, modelID):
+            return trFormat(
+                DiagnosticTokens.requestStartedKey,
+                default: DiagnosticTokens.requestStartedDefault,
+                manager: manager,
+                modelTitle,
+                provider,
+                modelID
+            )
+        case let .llmRequestSucceeded(modelTitle):
+            return trFormat(
+                DiagnosticTokens.requestSucceededKey,
+                default: DiagnosticTokens.requestSucceededDefault,
+                manager: manager,
+                modelTitle
+            )
+        case let .llmRequestFailed(modelTitle, reason):
+            return trFormat(
+                DiagnosticTokens.requestFailedKey,
+                default: DiagnosticTokens.requestFailedDefault,
+                manager: manager,
+                modelTitle,
+                reason
+            )
+        case let .llmFallbackTriggered(failedModel, nextModel, reason):
+            return trFormat(
+                DiagnosticTokens.fallbackTriggeredKey,
+                default: DiagnosticTokens.fallbackTriggeredDefault,
+                manager: manager,
+                failedModel,
+                reason,
+                nextModel
+            )
+        default:
+            return nil
+        }
+    }
+
+    private static func llmRateLimitDiagnosticMessage(
+        _ code: RuntimeDiagnosticCode,
+        manager: LanguageManager?
+    ) -> String? {
+        switch code {
         case let .llmRateLimitChainRotated(throttledModel, readyModel):
             trFormat(
                 DiagnosticTokens.rateLimitRotatedKey,
@@ -92,30 +148,6 @@ package extension AppStrings {
                 modelTitle,
                 seconds
             )
-        case let .llmRequestStarted(modelTitle, provider, modelID):
-            trFormat(
-                DiagnosticTokens.requestStartedKey,
-                default: DiagnosticTokens.requestStartedDefault,
-                manager: manager,
-                modelTitle,
-                provider,
-                modelID
-            )
-        case let .llmRequestSucceeded(modelTitle):
-            trFormat(
-                DiagnosticTokens.requestSucceededKey,
-                default: DiagnosticTokens.requestSucceededDefault,
-                manager: manager,
-                modelTitle
-            )
-        case let .llmRequestFailed(modelTitle, reason):
-            trFormat(
-                DiagnosticTokens.requestFailedKey,
-                default: DiagnosticTokens.requestFailedDefault,
-                manager: manager,
-                modelTitle,
-                reason
-            )
         case let .llmRateLimitCooldownRetry(modelTitle, waitSeconds, attempt, maxAttempts):
             trFormat(
                 DiagnosticTokens.rateLimitCooldownKey,
@@ -126,55 +158,73 @@ package extension AppStrings {
                 attempt,
                 maxAttempts
             )
-        case let .llmFallbackTriggered(failedModel, nextModel, reason):
-            trFormat(
-                DiagnosticTokens.fallbackTriggeredKey,
-                default: DiagnosticTokens.fallbackTriggeredDefault,
-                manager: manager,
-                failedModel,
-                reason,
-                nextModel
-            )
+        default:
+            nil
+        }
+    }
+
+    private static func workspaceDiagnosticMessage(
+        _ code: RuntimeDiagnosticCode,
+        manager: LanguageManager?
+    ) -> String? {
+        if let gitMessage = gitAndChangesDiagnosticMessage(code, manager: manager) {
+            return gitMessage
+        }
+        switch code {
         case .externalHookBlockedDigest:
-            tr(
+            return tr(
                 DiagnosticTokens.externalHookBlockedKey,
                 default: DiagnosticTokens.externalHookBlockedDefault,
                 manager: manager
             )
         case .sessionStartScratchVerified:
-            tr(
+            return tr(
                 DiagnosticTokens.sessionStartScratchKey,
                 default: DiagnosticTokens.sessionStartScratchDefault,
                 manager: manager
             )
         case .sessionStartProjectVerified:
-            tr(
+            return tr(
                 DiagnosticTokens.sessionStartProjectKey,
                 default: DiagnosticTokens.sessionStartProjectDefault,
                 manager: manager
             )
         case let .worktreeIsolationActivated(path):
-            trFormat(
+            return trFormat(
                 DiagnosticTokens.worktreeActivatedKey,
                 default: DiagnosticTokens.worktreeActivatedDefault,
                 manager: manager,
                 path
             )
         case let .directCheckoutRestored(path):
-            trFormat(
+            return trFormat(
                 DiagnosticTokens.directRestoredKey,
                 default: DiagnosticTokens.directRestoredDefault,
                 manager: manager,
                 path
             )
         case .offlinePromptAcknowledged:
-            tr(DiagnosticTokens.offlinePromptKey, default: DiagnosticTokens.offlinePromptDefault, manager: manager)
+            return tr(
+                DiagnosticTokens.offlinePromptKey,
+                default: DiagnosticTokens.offlinePromptDefault,
+                manager: manager
+            )
         case .defaultUntitledSessionTitle:
-            tr(
+            return tr(
                 DiagnosticTokens.defaultUntitledTitleKey,
                 default: DiagnosticTokens.defaultUntitledTitleDefault,
                 manager: manager
             )
+        default:
+            return nil
+        }
+    }
+
+    private static func gitAndChangesDiagnosticMessage(
+        _ code: RuntimeDiagnosticCode,
+        manager: LanguageManager?
+    ) -> String? {
+        switch code {
         case let .gitPushSucceeded(branch):
             trFormat(
                 DiagnosticTokens.gitPushSucceededKey,
@@ -203,18 +253,8 @@ package extension AppStrings {
                 manager: manager,
                 Int64(count)
             )
-        case .toolExecuted,
-             .toolFailed,
-             .userHookExecuted,
-             .userHookBlocked,
-             .subagentDelegated,
-             .subagentCompleted,
-             .approvalRequired,
-             .approvalDenied,
-             .browserTakeoverRequired,
-             .turnCompleted,
-             .turnFailed:
-            activityLogTitle(for: code, manager: manager)
+        default:
+            nil
         }
     }
 }

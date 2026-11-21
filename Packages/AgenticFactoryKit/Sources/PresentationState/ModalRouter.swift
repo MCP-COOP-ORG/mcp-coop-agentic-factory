@@ -55,21 +55,6 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
             return ModalRouterTokens.shadowDryRunPrefix + sessionID.uuidString
         }
     }
-
-    /// Создаёт маршрут редактирования MCP-коннектора из обнаруженной сущности `HarnessEntityDescriptor`.
-    package static func mcpConnectorEditor(entity: HarnessEntityDescriptor) -> Self {
-        guard case let .mcpServer(transport, envKeys) = entity.payload else {
-            return .mcpConnectorEditor(nil)
-        }
-        return .mcpConnectorEditor(
-            HarnessMCPServerDescriptor(
-                serverKey: entity.title,
-                scope: entity.scope,
-                transport: transport,
-                envKeyNames: envKeys
-            )
-        )
-    }
 }
 
 /// Доменная причина запроса интерактивного подтверждения от пользователя.
@@ -83,6 +68,7 @@ package enum WorkbenchEscalationKind: Equatable {
 package struct WorkbenchEscalationRequest: Identifiable, Equatable {
     package let id: UUID
     package let kind: WorkbenchEscalationKind
+    // periphery:ignore
     package let createdAt: Date
 
     package init(
@@ -95,6 +81,7 @@ package struct WorkbenchEscalationRequest: Identifiable, Equatable {
         self.createdAt = createdAt
     }
 
+    // periphery:ignore
     package static func commandPermission(
         id: UUID = UUID(),
         sessionID: UUID,
@@ -109,6 +96,7 @@ package struct WorkbenchEscalationRequest: Identifiable, Equatable {
         )
     }
 
+    // periphery:ignore
     package static func untrustedHook(
         id: UUID = UUID(),
         sessionID: UUID,
@@ -147,6 +135,7 @@ package struct WorkbenchAlertBanner: Identifiable, Equatable {
     package let title: String
     package let message: String
 
+    // periphery:ignore
     package init(
         id: UUID = UUID(),
         severity: WorkbenchAlertSeverity,
@@ -218,6 +207,7 @@ package final class ModalRouter {
     }
 
     /// Отменяет все ожидающие эскалации с переданным вердиктом по умолчанию (например, при закрытии сессии).
+    // periphery:ignore
     package func cancelAllEscalations(defaultResolution: AgentEscalationResolution = .deny) {
         guard !escalationQueue.isEmpty else { return }
         let drained = escalationQueue
@@ -235,6 +225,7 @@ package final class ModalRouter {
 
     // MARK: - Баннеры уведомлений
 
+    // periphery:ignore
     package func showBanner(_ banner: WorkbenchAlertBanner) {
         activeBanner = banner
     }

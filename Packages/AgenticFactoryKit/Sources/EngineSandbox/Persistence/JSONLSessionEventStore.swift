@@ -44,6 +44,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
 
     // MARK: - Манифест сессии (manifest.json)
 
+    // swiftlint:disable:next async_without_await
     package func saveManifest(_ manifest: AgentSessionManifest) async throws {
         let directoryURL = try ensureSessionDirectory(for: manifest.sessionID)
         let targetURL = directoryURL.appendingPathComponent(SandboxTokens.sessionManifestFileName, isDirectory: false)
@@ -51,6 +52,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
         try encodedData.write(to: targetURL, options: .atomic)
     }
 
+    // swiftlint:disable:next async_without_await
     package func loadManifest(sessionID: UUID) async throws -> AgentSessionManifest? {
         let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
         let targetURL = directoryURL.appendingPathComponent(SandboxTokens.sessionManifestFileName, isDirectory: false)
@@ -61,6 +63,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
         return try decoder.decode(AgentSessionManifest.self, from: data)
     }
 
+    // swiftlint:disable:next async_without_await
     package func loadAllManifests() async throws -> [AgentSessionManifest] {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: sessionsRootURL.path) else {
@@ -92,6 +95,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
         }
     }
 
+    // swiftlint:disable:next async_without_await
     package func deleteSession(sessionID: UUID) async throws {
         let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
         guard FileManager.default.fileExists(atPath: directoryURL.path) else {
@@ -102,6 +106,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
 
     // MARK: - Append-Only журнал событий по каждому агенту
 
+    // swiftlint:disable:next async_without_await
     package func appendEvent(_ event: AgentSessionEvent) async throws {
         let directoryURL = try ensureSessionDirectory(for: event.sessionID)
         let fileURL = directoryURL.appendingPathComponent(
@@ -143,6 +148,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
         try writeEventsAtomically(events, to: fileURL)
     }
 
+    // swiftlint:disable:next async_without_await
     package func loadEvents(sessionID: UUID, actorTag: AgentActorTag) async throws -> [AgentSessionEvent] {
         let fileURL = eventsFileURL(for: sessionID, actorTag: actorTag)
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
@@ -176,11 +182,13 @@ package actor JSONLSessionEventStore: SessionEventStoring {
 
     // MARK: - Вынос крупных блобов (> 64 KB)
 
+    // swiftlint:disable:next async_without_await
     package func offloadBlobIfNeeded(text: String, sessionID: UUID) async throws -> SessionBlobReference? {
         let directoryURL = try ensureSessionDirectory(for: sessionID)
         return try blobStore.offloadIfNeeded(text: text, sessionDirectoryURL: directoryURL)
     }
 
+    // swiftlint:disable:next async_without_await
     package func loadBlobText(reference: SessionBlobReference, sessionID: UUID) async throws -> String? {
         let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
         let blobURL = blobStore.blobFileURL(for: reference.sha256Hex, sessionDirectoryURL: directoryURL)

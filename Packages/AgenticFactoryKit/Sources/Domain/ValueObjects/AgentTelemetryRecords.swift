@@ -41,6 +41,7 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
     package let cacheAnalytics: AgentStepCacheAnalytics
     package let toolExecutionDurationMilliseconds: Int?
     package let toolFailuresCount: Int?
+    // swiftlint:disable:next discouraged_optional_boolean
     package let wasFailoverAttempt: Bool?
 
     private enum CodingKeys: String, CodingKey {
@@ -100,6 +101,7 @@ package struct AgentTelemetryStepRecord: Identifiable, Codable, Sendable, Equata
         cacheAnalytics: AgentStepCacheAnalytics = .zero,
         toolExecutionDurationMilliseconds: Int? = nil,
         toolFailuresCount: Int? = nil,
+        // swiftlint:disable:next discouraged_optional_boolean
         wasFailoverAttempt: Bool? = nil
     ) {
         self.schemaVersion = schemaVersion

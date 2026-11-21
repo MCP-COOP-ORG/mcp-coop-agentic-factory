@@ -1,0 +1,292 @@
+// ABOUTME: EngineSandbox/NetworkGuard/SandboxEgressProxyService+NetworkIO.swift
+// ROLE: Парсинг HTTP/CONNECT заголовков, проверка Proxy-Authorization, генерация токена и примитивы Network.framework для SandboxEgressProxyService.
+// BOUNDARIES: Запрещены хранение состояния актора, импорт CryptoKit и прыжки на @MainActor.
+// CONTEXT: Модуль EngineSandbox (NetworkGuard) пакета AgenticFactoryKit.
+
+import CommonFoundation
+import Darwin
+import Dispatch
+import Domain
+import Foundation
+import Network
+
+extension SandboxEgressProxyService {
+    private enum RequestParseTokens {
+        static let requestLineMaxSplits = 2
+        static let requestLinePartsCount = 3
+    }
+
+    private struct ParsedHeaders {
+        let proxyAuth: String?
+        let hostHeader: String?
+        let cleanHeaders: [String]
+    }
+
+    // MARK: - Парсинг HTTP/CONNECT заголовков и I/O примитивы Network.framework
+
+    nonisolated static func parseProxyRequest(headerBytes: Data, bodyRemainder: Data) -> ParsedProxyRequest? {
+        guard let rawText = String(data: headerBytes, encoding: .utf8) else { return nil }
+        let lines = rawText.components(separatedBy: Wire.crlf)
+        guard let requestLine = lines.first else { return nil }
+        let parts = requestLine.split(
+            separator: SandboxTokens.spaceCharacter,
+            maxSplits: RequestParseTokens.requestLineMaxSplits,
+            omittingEmptySubsequences: true
+        )
+        guard parts.count == RequestParseTokens.requestLinePartsCount else { return nil }
+        let method = String(parts[0])
+        let rawTarget = String(parts[1])
+        let httpVersion = String(parts[2])
+        let parsedHeaders = parseHTTPHeaders(from: lines.dropFirst())
+
+        if method.uppercased() == Wire.connectMethod {
+            guard let (host, port) = splitHostPort(rawTarget, defaultPort: Wire.defaultHTTPSPort) else { return nil }
+            return ParsedProxyRequest(
+                isConnectTunnel: true,
+                targetHost: host,
+                targetPort: port,
+                proxyAuthHeader: parsedHeaders.proxyAuth,
+                forwardedHTTPHeaderData: nil,
+                initialBodyRemainder: bodyRemainder
+            )
+        }
+        guard let (host, port, originPath) = extractHTTPTarget(
+            rawTarget: rawTarget,
+            fallbackHostHeader: parsedHeaders.hostHeader
+        ) else {
+            return nil
+        }
+        let rebuilt = Data((["\(method) \(originPath) \(httpVersion)"] + parsedHeaders.cleanHeaders + ["", ""])
+            .joined(separator: Wire.crlf).utf8)
+        return ParsedProxyRequest(
+            isConnectTunnel: false,
+            targetHost: host,
+            targetPort: port,
+            proxyAuthHeader: parsedHeaders.proxyAuth,
+            forwardedHTTPHeaderData: rebuilt,
+            initialBodyRemainder: bodyRemainder
+        )
+    }
+
+    private nonisolated static func parseHTTPHeaders(from lines: ArraySlice<String>) -> ParsedHeaders {
+        var proxyAuth: String?
+        var hostHeader: String?
+        var cleanHeaders: [String] = []
+        for line in lines where !line.isEmpty {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+            let val = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            if key == Wire.proxyAuthHeaderLower {
+                proxyAuth = val
+                continue
+            }
+            if key == Wire.proxyConnectionHeaderLower {
+                continue
+            }
+            if key == Wire.hostHeaderLower {
+                hostHeader = val
+            }
+            cleanHeaders.append(line)
+        }
+        return ParsedHeaders(proxyAuth: proxyAuth, hostHeader: hostHeader, cleanHeaders: cleanHeaders)
+    }
+
+    private nonisolated static func extractHTTPTarget(
+        rawTarget: String,
+        fallbackHostHeader: String?
+    ) -> (String, UInt16, String)? {
+        if let comps = URLComponents(string: rawTarget),
+           comps.scheme?.lowercased() == Wire.httpSchemeLower,
+           let host = comps.host,
+           !host.isEmpty {
+            let port = comps.port.flatMap(UInt16.init(exactly:)) ?? Wire.defaultHTTPPort
+            let path = comps.percentEncodedPath.isEmpty ? SandboxTokens.pathSeparator : comps.percentEncodedPath
+            return (host, port, comps.percentEncodedQuery.map { "\(path)?\($0)" } ?? path)
+        }
+        if rawTarget.hasPrefix(SandboxTokens.pathSeparator),
+           let fallbackHostHeader,
+           let (host, port) = splitHostPort(fallbackHostHeader, defaultPort: Wire.defaultHTTPPort) {
+            return (host, port, rawTarget)
+        }
+        return nil
+    }
+
+    private nonisolated static func splitHostPort(_ authority: String, defaultPort: UInt16) -> (String, UInt16)? {
+        let trimmed = authority.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix("["), let close = trimmed.firstIndex(of: "]") {
+            let host = String(trimmed[trimmed.index(after: trimmed.startIndex) ..< close])
+            let rest = trimmed[trimmed.index(after: close)...]
+            if rest.isEmpty {
+                return (host, defaultPort)
+            }
+            guard rest.first == ":", let port = UInt16(rest.dropFirst()), port > 0 else { return nil }
+            return (host, port)
+        }
+        if let colon = trimmed.lastIndex(of: ":"),
+           !trimmed[..<colon].contains(":"),
+           let port = UInt16(trimmed[trimmed.index(after: colon)...]),
+           port > 0 {
+            return (String(trimmed[..<colon]), port)
+        }
+        return (trimmed, defaultPort)
+    }
+
+    nonisolated static func verifyProxyAuthorization(
+        headerValue: String?,
+        endpoint: SandboxEgressProxyEndpoint
+    ) -> Bool {
+        guard let headerValue, headerValue.lowercased().hasPrefix(Wire.basicPrefixLower) else { return false }
+        let encoded = String(headerValue.dropFirst(Wire.basicPrefixLower.count)).trimmingCharacters(in: .whitespaces)
+        guard let decoded = Data(base64Encoded: encoded) else { return false }
+        let expected = Array("\(endpoint.authUsername):\(endpoint.authToken)".utf8)
+        let actual = Array(decoded)
+        guard expected.count == actual.count else { return false }
+        return zip(expected, actual).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
+    nonisolated static func matchesAllowedDomains(_ domain: String, in allowedSet: Set<String>) -> Bool {
+        if allowedSet.contains(domain) {
+            return true
+        }
+        return allowedSet.contains { pattern in
+            guard pattern.hasPrefix(Wire.wildcardDomainPrefix) else { return false }
+            let suffix = String(pattern.dropFirst(1))
+            return domain.hasSuffix(suffix) && domain.count > suffix.count
+        }
+    }
+
+    nonisolated static func generateCryptographicAuthToken() -> String {
+        var entropy = [UInt8](repeating: 0, count: Wire.authTokenEntropyBytes)
+        // Буфер entropy фиксированного размера заполняется синхронно в пределах вызова arc4random_buf.
+        unsafe Darwin.arc4random_buf(&entropy, entropy.count)
+        return String(SHA256Digest.hex(for: entropy).prefix(Wire.authTokenHexLength))
+    }
+
+    nonisolated static func waitUntilListenerReady(
+        _ listener: NWListener,
+        on queue: DispatchQueue
+    ) async throws -> UInt16 {
+        try await withCheckedThrowingContinuation { continuation in
+            let box = MutexBox<CheckedContinuation<UInt16, any Error>?>(continuation)
+            listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    if let cont = box.swap(nil) {
+                        if let rawPort = listener.port?.rawValue, rawPort > 0 {
+                            cont.resume(returning: rawPort)
+                        } else {
+                            cont.resume(throwing: SandboxEgressProxyError.missingAssignedPort)
+                        }
+                    }
+                case let .failed(err):
+                    box.swap(nil)?.resume(
+                        throwing: SandboxEgressProxyError.listenerSetupFailed(reason: err.localizedDescription)
+                    )
+                case .cancelled:
+                    box.swap(nil)?.resume(throwing: CancellationError())
+                default:
+                    break
+                }
+            }
+            listener.start(queue: queue)
+        }
+    }
+
+    nonisolated static func startConnection(
+        _ connection: NWConnection,
+        on queue: DispatchQueue
+    ) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            let box = MutexBox<CheckedContinuation<Void, any Error>?>(continuation)
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    box.swap(nil)?.resume()
+                case let .failed(err):
+                    box.swap(nil)?.resume(throwing: err)
+                case .cancelled:
+                    box.swap(nil)?.resume(throwing: CancellationError())
+                default:
+                    break
+                }
+            }
+            connection.start(queue: queue)
+        }
+    }
+
+    nonisolated static func readUntilHeaderEnd(from connection: NWConnection) async throws -> (Data, Data)? {
+        var acc = Data()
+        while acc.count < Wire.maxHeaderBytes {
+            let (chunk, isComplete) = try await receiveOnce(from: connection)
+            if let chunk, !chunk.isEmpty {
+                acc.append(chunk)
+                if let range = acc.range(of: Wire.headerTerminator) {
+                    return (acc.subdata(in: 0 ..< range.lowerBound), acc.subdata(in: range.upperBound ..< acc.count))
+                }
+            }
+            if isComplete {
+                return nil
+            }
+        }
+        return nil
+    }
+
+    nonisolated static func pumpBytes(from source: NWConnection, to destination: NWConnection) async {
+        while !Task.isCancelled {
+            do {
+                let (chunk, isComplete) = try await receiveOnce(from: source)
+                if let chunk, !chunk.isEmpty {
+                    try await sendAll(chunk, on: destination)
+                }
+                if isComplete {
+                    try? await sendFinalEOF(on: destination)
+                    break
+                }
+            } catch {
+                break
+            }
+        }
+    }
+
+    private nonisolated static func receiveOnce(from connection: NWConnection) async throws -> (Data?, Bool) {
+        try await withCheckedThrowingContinuation { cont in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: Wire.relayChunkBytes) { data, _, done, err in
+                if let err {
+                    cont.resume(throwing: err)
+                } else {
+                    cont.resume(returning: (data, done))
+                }
+            }
+        }
+    }
+
+    nonisolated static func sendAll(_ data: Data, on connection: NWConnection) async throws {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
+            connection.send(content: data, completion: .contentProcessed { err in
+                if let err {
+                    cont.resume(throwing: err)
+                } else {
+                    cont.resume()
+                }
+            })
+        }
+    }
+
+    private nonisolated static func sendFinalEOF(on connection: NWConnection) async throws {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
+            connection.send(
+                content: nil,
+                contentContext: .finalMessage,
+                isComplete: true,
+                completion: .contentProcessed { err in
+                    if let err {
+                        cont.resume(throwing: err)
+                    } else {
+                        cont.resume()
+                    }
+                }
+            )
+        }
+    }
+}

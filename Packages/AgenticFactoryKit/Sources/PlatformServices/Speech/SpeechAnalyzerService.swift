@@ -10,6 +10,7 @@ import AVFoundation
 import CoreMedia
 import Speech
 
+// periphery:ignore
 private enum SpeechAnalyzerTokens {
     static let microphonePrivacySettingsURLString =
         "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
@@ -19,17 +20,21 @@ private enum SpeechAnalyzerTokens {
 /// слиянием.
 @MainActor
 package final class SpeechAnalyzerService: SpeechTranscribing {
+    // periphery:ignore
     package static let shared = SpeechAnalyzerService()
 
     private var activeSessionTask: Task<Void, Never>?
     private var activeSecondaryTask: Task<Void, Never>?
     private var activeAnalyzer: SpeechAnalyzer?
     private var activeCaptureSession: AVCaptureSession?
+    // Удерживает провайдер входного аудиопотока на время жизни активной сессии SpeechAnalyzer.
+    // periphery:ignore
     private var activeInputProvider: Any?
     private var secondaryFinalizedRuns: [TimedTranscriptionRun] = []
 
     package init() {}
 
+    // periphery:ignore
     package var hasActiveSession: Bool {
         activeSessionTask != nil || activeAnalyzer != nil || activeCaptureSession != nil
     }
@@ -46,122 +51,11 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
                     continuation.finish()
                     return
                 }
-
-                do {
-                    try await self.verifyMicrophoneAuthorization()
-                    try Task.checkCancellation()
-
-                    let resolvedLocales = try await Self.resolveActiveDictationLocales(
-                        preferredLocale: preferredLocale
-                    )
-                    try Task.checkCancellation()
-
-                    let transcribers = resolvedLocales.map { Self.makeDictationTranscriber(locale: $0) }
-                    guard let primaryTranscriber = transcribers.first else {
-                        throw VoiceInputFailureReason.speechModelUnavailable
-                    }
-                    let secondaryTranscriber = transcribers.dropFirst().first
-
-                    if let installationRequest = try await AssetInventory.assetInstallationRequest(
-                        supporting: transcribers
-                    ) {
-                        try await installationRequest.downloadAndInstall()
-                    }
-                    try Task.checkCancellation()
-
-                    let analysisContext = AnalysisContext()
-                    if !contextualStrings.isEmpty {
-                        analysisContext.contextualStrings[.general] = contextualStrings
-                    }
-
-                    guard let audioDevice = AVCaptureDevice.default(for: .audio) else {
-                        throw VoiceInputFailureReason.audioCaptureFailed
-                    }
-
-                    guard #available(macOS 27.0, *) else {
-                        throw VoiceInputFailureReason.speechModelUnavailable
-                    }
-
-                    let inputProvider = try await CaptureInputSequenceProvider.providerWithSession(
-                        from: audioDevice,
-                        compatibleWith: transcribers
-                    )
-                    try Task.checkCancellation()
-
-                    let analyzer = SpeechAnalyzer(
-                        inputSequence: inputProvider.analyzerInputs,
-                        modules: transcribers,
-                        analysisContext: analysisContext
-                    )
-
-                    let captureSession = inputProvider.captureSession
-                    self.activeInputProvider = inputProvider
-                    self.activeCaptureSession = captureSession
-                    self.activeAnalyzer = analyzer
-                    self.secondaryFinalizedRuns.removeAll()
-
-                    if let secondaryTranscriber {
-                        self.activeSecondaryTask = Task { @MainActor [weak self] in
-                            do {
-                                for try await secondaryResult in secondaryTranscriber.results
-                                    where secondaryResult.isFinal {
-                                    if Task.isCancelled {
-                                        break
-                                    }
-                                    guard let self else { break }
-                                    let runs = Self.extractTimedRuns(
-                                        from: secondaryResult.text,
-                                        fallbackRange: secondaryResult.range
-                                    )
-                                    self.secondaryFinalizedRuns.append(contentsOf: runs)
-                                }
-                            } catch {
-                                // Ошибки вторичного языкового потока не прерывают основной поток диктовки.
-                            }
-                        }
-                    }
-
-                    captureSession.startRunning()
-
-                    for try await result in primaryTranscriber.results {
-                        if Task.isCancelled {
-                            break
-                        }
-
-                        let resolvedText: String
-                        if result.isFinal, !self.secondaryFinalizedRuns.isEmpty {
-                            let primaryRuns = Self.extractTimedRuns(
-                                from: result.text,
-                                fallbackRange: result.range
-                            )
-                            resolvedText = BilingualTranscriptMerger.merge(
-                                primary: primaryRuns,
-                                secondary: self.secondaryFinalizedRuns
-                            )
-                            let segmentEndSeconds = result.range.end.seconds
-                            if segmentEndSeconds.isFinite {
-                                self.secondaryFinalizedRuns.removeAll { $0.endTimeSeconds <= segmentEndSeconds }
-                            }
-                        } else {
-                            resolvedText = String(result.text.characters)
-                        }
-
-                        continuation.yield(
-                            SpeechTranscriptionSegment(
-                                text: resolvedText,
-                                isFinal: result.isFinal
-                            )
-                        )
-                    }
-
-                    continuation.finish()
-                } catch is CancellationError {
-                    continuation.finish()
-                } catch let failure as VoiceInputFailureReason {
-                    continuation.finish(throwing: failure)
-                } catch {
-                    continuation.finish(throwing: VoiceInputFailureReason.audioCaptureFailed)
-                }
+                await self.runTranscriptionSession(
+                    preferredLocale: preferredLocale,
+                    contextualStrings: contextualStrings,
+                    continuation: continuation
+                )
             }
 
             self?.activeSessionTask = sessionTask
@@ -182,6 +76,7 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         }
     }
 
+    // periphery:ignore
     package func openMicrophonePrivacySettings() {
         guard let url = URL(string: SpeechAnalyzerTokens.microphonePrivacySettingsURLString) else { return }
         NSWorkspace.shared.open(url)
@@ -236,6 +131,134 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
     }
 
     // MARK: - Вспомогательные методы жизненного цикла
+
+    private func runTranscriptionSession(
+        preferredLocale: Locale,
+        contextualStrings: [String],
+        continuation: AsyncThrowingStream<SpeechTranscriptionSegment, any Error>.Continuation
+    ) async {
+        do {
+            let (primaryTranscriber, secondaryTranscriber, captureSession) = try await prepareSpeechPipeline(
+                preferredLocale: preferredLocale,
+                contextualStrings: contextualStrings
+            )
+            if let secondaryTranscriber {
+                activeSecondaryTask = startSecondaryTranscriptionTask(transcriber: secondaryTranscriber)
+            }
+            captureSession.startRunning()
+            try await streamPrimaryResults(from: primaryTranscriber, continuation: continuation)
+            continuation.finish()
+        } catch is CancellationError {
+            continuation.finish()
+        } catch let failure as VoiceInputFailureReason {
+            continuation.finish(throwing: failure)
+        } catch {
+            continuation.finish(throwing: VoiceInputFailureReason.audioCaptureFailed)
+        }
+    }
+
+    private func prepareSpeechPipeline(
+        preferredLocale: Locale,
+        contextualStrings: [String]
+    ) async throws -> (
+        primary: DictationTranscriber,
+        secondary: DictationTranscriber?,
+        captureSession: AVCaptureSession
+    ) {
+        try await verifyMicrophoneAuthorization()
+        try Task.checkCancellation()
+
+        let resolvedLocales = try await Self.resolveActiveDictationLocales(preferredLocale: preferredLocale)
+        try Task.checkCancellation()
+
+        let transcribers = resolvedLocales.map { Self.makeDictationTranscriber(locale: $0) }
+        guard let primaryTranscriber = transcribers.first else {
+            throw VoiceInputFailureReason.speechModelUnavailable
+        }
+
+        if let installationRequest = try await AssetInventory.assetInstallationRequest(supporting: transcribers) {
+            try await installationRequest.downloadAndInstall()
+        }
+        try Task.checkCancellation()
+
+        let analysisContext = AnalysisContext()
+        if !contextualStrings.isEmpty {
+            analysisContext.contextualStrings[.general] = contextualStrings
+        }
+
+        guard let audioDevice = AVCaptureDevice.default(for: .audio) else {
+            throw VoiceInputFailureReason.audioCaptureFailed
+        }
+        guard #available(macOS 27.0, *) else {
+            throw VoiceInputFailureReason.speechModelUnavailable
+        }
+
+        let inputProvider = try await CaptureInputSequenceProvider.providerWithSession(
+            from: audioDevice,
+            compatibleWith: transcribers
+        )
+        try Task.checkCancellation()
+
+        let analyzer = SpeechAnalyzer(
+            inputSequence: inputProvider.analyzerInputs,
+            modules: transcribers,
+            analysisContext: analysisContext
+        )
+        activeInputProvider = inputProvider
+        activeCaptureSession = inputProvider.captureSession
+        activeAnalyzer = analyzer
+        secondaryFinalizedRuns.removeAll()
+
+        return (primaryTranscriber, transcribers.dropFirst().first, inputProvider.captureSession)
+    }
+
+    private func startSecondaryTranscriptionTask(transcriber: DictationTranscriber) -> Task<Void, Never> {
+        Task { @MainActor [weak self] in
+            do {
+                for try await secondaryResult in transcriber.results where secondaryResult.isFinal {
+                    if Task.isCancelled {
+                        break
+                    }
+                    guard let self else { break }
+                    let runs = Self.extractTimedRuns(
+                        from: secondaryResult.text,
+                        fallbackRange: secondaryResult.range
+                    )
+                    self.secondaryFinalizedRuns.append(contentsOf: runs)
+                }
+            } catch {
+                // Ошибки вторичного языкового потока не прерывают основной поток диктовки.
+            }
+        }
+    }
+
+    private func streamPrimaryResults(
+        from primaryTranscriber: DictationTranscriber,
+        continuation: AsyncThrowingStream<SpeechTranscriptionSegment, any Error>.Continuation
+    ) async throws {
+        for try await result in primaryTranscriber.results {
+            if Task.isCancelled {
+                break
+            }
+
+            let resolvedText: String
+            if result.isFinal, !secondaryFinalizedRuns.isEmpty {
+                let primaryRuns = Self.extractTimedRuns(from: result.text, fallbackRange: result.range)
+                resolvedText = BilingualTranscriptMerger.merge(
+                    primary: primaryRuns,
+                    secondary: secondaryFinalizedRuns
+                )
+                let segmentEndSeconds = result.range.end.seconds
+                if segmentEndSeconds.isFinite {
+                    secondaryFinalizedRuns.removeAll { $0.endTimeSeconds <= segmentEndSeconds }
+                }
+            } else {
+                resolvedText = String(result.text.characters)
+            }
+
+            continuation.yield(SpeechTranscriptionSegment(text: resolvedText, isFinal: result.isFinal))
+        }
+    }
 
     private func cleanupCurrentSessionSynchronously() {
         activeSessionTask?.cancel()

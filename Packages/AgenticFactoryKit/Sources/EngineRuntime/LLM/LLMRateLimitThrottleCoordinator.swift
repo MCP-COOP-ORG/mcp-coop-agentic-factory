@@ -15,7 +15,14 @@ package enum LLMRateLimitTokens: Sendable {
     package static let minimumInterRequestPacingMilliseconds = 1500
     package static let minPacingWaitSecondsForLog = 2
     package static let maxCooldownRetriesPerStep = 3
-    package static let retryCooldownScheduleSeconds: [Int] = [15, 30, 60]
+    private static let firstCooldownSeconds = 15
+    private static let secondCooldownSeconds = 30
+    private static let thirdCooldownSeconds = 60
+    package static let retryCooldownScheduleSeconds: [Int] = [
+        firstCooldownSeconds,
+        secondCooldownSeconds,
+        thirdCooldownSeconds
+    ]
     package static let modelKeySeparator = "::"
 
     package static let rateLimitedCompactionTokenThreshold = 8000
@@ -213,25 +220,14 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         }
     }
 
-    package func resetAll() {
-        state.withLock { states in
-            states.removeAll()
-        }
-    }
-
-    package func activeCooldownDeadline(for model: LLMModelDescriptor) -> ContinuousClock.Instant? {
-        let key = modelKey(for: model)
-        return state.withLock { states in
-            states[key]?.cooldownUntil
-        }
-    }
-
+    // periphery:ignore
     package func recordedEntriesCount(for model: LLMModelDescriptor) -> Int {
         withPrunedModelState(for: model) { states, key, _ in
             states[key]?.entries.count ?? 0
         }
     }
 
+    // periphery:ignore
     package func recordedWindowTokens(for model: LLMModelDescriptor) -> Int {
         withPrunedModelState(for: model) { states, key, _ in
             states[key]?.entries.reduce(0) { $0 + $1.tokens } ?? 0

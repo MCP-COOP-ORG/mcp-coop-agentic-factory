@@ -7,6 +7,7 @@ package import Domain
 package import Foundation
 
 /// Фасад разбора одиночного конфигурационного файла `.mcp.json` или `mcp_config.json`.
+// periphery:ignore
 package enum HarnessMCPConfigParser: Sendable {
     /// Парсит конфигурационный файл MCP и возвращает список обнаруженных дескрипторов серверов.
     package static func parseConfigFile(

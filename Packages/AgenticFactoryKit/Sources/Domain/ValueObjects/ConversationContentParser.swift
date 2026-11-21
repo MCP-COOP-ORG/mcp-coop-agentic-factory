@@ -29,56 +29,36 @@ package enum ConversationContentParser: Sendable {
             return []
         }
 
+        var state = MarkdownParseState()
+        for line in cleanText.components(separatedBy: ConversationParserTokens.newlineString) {
+            state.processLine(line)
+        }
+        return state.finalize()
+    }
+
+    private struct MarkdownParseState {
         var blocks: [ConversationMarkdownBlock] = []
         var nextBlockID = 0
-
         var currentTextLines: [String] = []
         var inCodeBlock = false
-        var currentCodeLanguage: String? = nil
+        var currentCodeLanguage: String?
         var currentCodeLines: [String] = []
 
-        func flushTextParagraph() {
-            let joined = currentTextLines.joined(separator: ConversationParserTokens.newlineString)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !joined.isEmpty {
-                blocks.append(.textParagraph(id: nextBlockID, text: joined))
-                nextBlockID += 1
-            }
-            currentTextLines.removeAll()
-        }
-
-        let lines = cleanText.components(separatedBy: ConversationParserTokens.newlineString)
-        for line in lines {
+        mutating func processLine(_ line: String) {
             let trimmedLeading = line.trimmingCharacters(in: .whitespaces)
-
             if inCodeBlock {
                 if trimmedLeading.hasPrefix(ConversationParserTokens.codeFenceDelimiter) {
-                    let code = currentCodeLines.joined(separator: ConversationParserTokens.newlineString)
-                        .trimmingCharacters(in: .newlines)
-                    blocks.append(.codeBlock(id: nextBlockID, language: currentCodeLanguage, code: code))
-                    nextBlockID += 1
-                    inCodeBlock = false
-                    currentCodeLanguage = nil
-                    currentCodeLines.removeAll()
+                    flushCodeBlock()
                 } else {
                     currentCodeLines.append(line)
                 }
-            } else if trimmedLeading.hasPrefix(ConversationParserTokens.codeFenceDelimiter) {
+                return
+            }
+
+            if trimmedLeading.hasPrefix(ConversationParserTokens.codeFenceDelimiter) {
                 let afterFirstFence = trimmedLeading.dropFirst(ConversationParserTokens.codeFenceDelimiter.count)
-
                 if let closingRange = afterFirstFence.range(of: ConversationParserTokens.codeFenceDelimiter) {
-                    flushTextParagraph()
-                    let inside = String(afterFirstFence[..<closingRange.lowerBound])
-                        .trimmingCharacters(in: .whitespaces)
-                    let (lang, code) = parseInlineFenceLanguageAndCode(inside)
-                    blocks.append(.codeBlock(id: nextBlockID, language: lang, code: code))
-                    nextBlockID += 1
-
-                    let afterClosing = String(afterFirstFence[closingRange.upperBound...])
-                        .trimmingCharacters(in: .whitespaces)
-                    if !afterClosing.isEmpty {
-                        currentTextLines.append(afterClosing)
-                    }
+                    processInlineFence(afterFirstFence: afterFirstFence, closingRange: closingRange)
                 } else {
                     flushTextParagraph()
                     inCodeBlock = true
@@ -92,16 +72,52 @@ package enum ConversationContentParser: Sendable {
             }
         }
 
-        if inCodeBlock {
+        mutating func finalize() -> [ConversationMarkdownBlock] {
+            if inCodeBlock {
+                flushCodeBlock()
+            } else {
+                flushTextParagraph()
+            }
+            return blocks
+        }
+
+        private mutating func flushTextParagraph() {
+            let joined = currentTextLines.joined(separator: ConversationParserTokens.newlineString)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !joined.isEmpty {
+                blocks.append(.textParagraph(id: nextBlockID, text: joined))
+                nextBlockID += 1
+            }
+            currentTextLines.removeAll()
+        }
+
+        private mutating func flushCodeBlock() {
             let code = currentCodeLines.joined(separator: ConversationParserTokens.newlineString)
                 .trimmingCharacters(in: .newlines)
             blocks.append(.codeBlock(id: nextBlockID, language: currentCodeLanguage, code: code))
             nextBlockID += 1
-        } else {
-            flushTextParagraph()
+            inCodeBlock = false
+            currentCodeLanguage = nil
+            currentCodeLines.removeAll()
         }
 
-        return blocks
+        private mutating func processInlineFence(
+            afterFirstFence: Substring,
+            closingRange: Range<Substring.Index>
+        ) {
+            flushTextParagraph()
+            let inside = String(afterFirstFence[..<closingRange.lowerBound])
+                .trimmingCharacters(in: .whitespaces)
+            let (lang, code) = ConversationContentParser.parseInlineFenceLanguageAndCode(inside)
+            blocks.append(.codeBlock(id: nextBlockID, language: lang, code: code))
+            nextBlockID += 1
+
+            let afterClosing = String(afterFirstFence[closingRange.upperBound...])
+                .trimmingCharacters(in: .whitespaces)
+            if !afterClosing.isEmpty {
+                currentTextLines.append(afterClosing)
+            }
+        }
     }
 
     /// Извлекает строки статуса вызова инструментов из старых сессий в структурированные шаги.

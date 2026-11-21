@@ -6,79 +6,75 @@
 package import Foundation
 
 /// Числовые пороги и канонические суффиксы для форматирования метрик.
-package enum MetricFormattersTokens: Sendable {
-    package static let thousandThreshold = 1000
-    package static let millionThreshold = 1_000_000
-    package static let billionThreshold = 1_000_000_000
+enum MetricFormattersTokens: Sendable {
+    static let thousandThreshold = 1000
+    static let millionThreshold = 1_000_000
 
-    package static let byteUnitKibi: Int64 = 1024
-    package static let byteUnitMebi: Int64 = 1024 * 1024
-    package static let byteUnitGibi: Int64 = 1024 * 1024 * 1024
+    // periphery:ignore
+    static let byteUnitKibi: Int64 = 1024
+    // periphery:ignore
+    static let byteUnitMebi: Int64 = byteUnitKibi * byteUnitKibi
+    // periphery:ignore
+    static let byteUnitGibi: Int64 = byteUnitMebi * byteUnitKibi
 
-    package static let millisecondsPerSecond = 1000.0
-    package static let subSecondThresholdMilliseconds = 1000
-    package static let decimalScaleFactor = 10.0
-    package static let percentageScaleFactor = 100.0
-    package static let maxPercentage = 100
+    static let millisecondsPerSecond = 1000.0
+    static let subSecondThresholdMilliseconds = 1000
+    static let decimalScaleFactor = 10.0
+    // periphery:ignore
+    static let percentageScaleFactor = 100.0
+    // periphery:ignore
+    static let maxPercentage = 100
 
-    package static let millionsFormat = "%.1fM"
-    package static let thousandsFormat = "%.1fK"
-    package static let zeroSecondsLabel = "0s"
-    package static let millisecondsSuffix = "ms"
-    package static let secondsFormat = "%.1fs"
-    package static let zeroTokensPerSecondLabel = "0 tok/s"
-    package static let tokensPerSecondFormat = "%.1f tok/s"
-    package static let percentSuffix = "%"
+    static let millionsFormat = "%.1fM"
+    static let thousandsFormat = "%.1fK"
+    static let zeroSecondsLabel = "0s"
+    static let millisecondsSuffix = "ms"
+    static let secondsFormat = "%.1fs"
+    // periphery:ignore
+    static let zeroTokensPerSecondLabel = "0 tok/s"
+    // periphery:ignore
+    static let tokensPerSecondFormat = "%.1f tok/s"
+    // periphery:ignore
+    static let percentSuffix = "%"
 
-    package static let byteUnitB = "B"
-    package static let byteUnitKB = "KB"
-    package static let byteUnitMB = "MB"
-    package static let byteUnitGB = "GB"
-    package static let byteDecimalFormat = "%.1f %@"
-    package static let byteIntegerFormat = "%lld %@"
-    package static let posixLocaleIdentifier = "en_US_POSIX"
+    // periphery:ignore
+    static let byteUnitB = "B"
+    // periphery:ignore
+    static let byteUnitKB = "KB"
+    // periphery:ignore
+    static let byteUnitMB = "MB"
+    // periphery:ignore
+    static let byteUnitGB = "GB"
+    // periphery:ignore
+    static let byteDecimalFormat = "%.1f %@"
+    static let posixLocaleIdentifier = "en_US_POSIX"
 }
 
 /// Платформо-независимые чистые форматтеры телеметрии и технических метрик.
 package enum MetricFormatters: Sendable {
     private static let posixLocale = Locale(identifier: MetricFormattersTokens.posixLocaleIdentifier)
 
+    private static func formatDecimal(_ value: Double, format: String) -> String {
+        // Форматная строка и аргумент фиксированы внутри модуля и не зависят от пользовательского ввода.
+        unsafe String(format: format, locale: posixLocale, value)
+    }
+
     /// Форматирует размер в байтах в человекочитаемую строку (B, KB, MB, GB).
+    // periphery:ignore
     package static func formatByteCount(_ bytes: Int64) -> String {
         let safeBytes = max(0, bytes)
         if safeBytes < MetricFormattersTokens.byteUnitKibi {
-            return String(
-                format: MetricFormattersTokens.byteIntegerFormat,
-                locale: posixLocale,
-                safeBytes,
-                MetricFormattersTokens.byteUnitB
-            )
+            return "\(safeBytes) \(MetricFormattersTokens.byteUnitB)"
         }
-        if safeBytes < MetricFormattersTokens.byteUnitMebi {
-            let kb = Double(safeBytes) / Double(MetricFormattersTokens.byteUnitKibi)
-            return String(
-                format: MetricFormattersTokens.byteDecimalFormat,
-                locale: posixLocale,
-                kb,
-                MetricFormattersTokens.byteUnitKB
-            )
+        let (value, unit): (Double, String) = if safeBytes < MetricFormattersTokens.byteUnitMebi {
+            (Double(safeBytes) / Double(MetricFormattersTokens.byteUnitKibi), MetricFormattersTokens.byteUnitKB)
+        } else if safeBytes < MetricFormattersTokens.byteUnitGibi {
+            (Double(safeBytes) / Double(MetricFormattersTokens.byteUnitMebi), MetricFormattersTokens.byteUnitMB)
+        } else {
+            (Double(safeBytes) / Double(MetricFormattersTokens.byteUnitGibi), MetricFormattersTokens.byteUnitGB)
         }
-        if safeBytes < MetricFormattersTokens.byteUnitGibi {
-            let mb = Double(safeBytes) / Double(MetricFormattersTokens.byteUnitMebi)
-            return String(
-                format: MetricFormattersTokens.byteDecimalFormat,
-                locale: posixLocale,
-                mb,
-                MetricFormattersTokens.byteUnitMB
-            )
-        }
-        let gb = Double(safeBytes) / Double(MetricFormattersTokens.byteUnitGibi)
-        return String(
-            format: MetricFormattersTokens.byteDecimalFormat,
-            locale: posixLocale,
-            gb,
-            MetricFormattersTokens.byteUnitGB
-        )
+        // Форматная строка и аргументы фиксированы внутри модуля и не зависят от пользовательского ввода.
+        return unsafe String(format: MetricFormattersTokens.byteDecimalFormat, locale: posixLocale, value, unit)
     }
 
     /// Компактно форматирует количество токенов (например: `420`, `1.4K`, `24K`, `1.2M`).
@@ -89,19 +85,20 @@ package enum MetricFormatters: Sendable {
                 (Double(safeCount) /
                     (Double(MetricFormattersTokens.millionThreshold) / MetricFormattersTokens.decimalScaleFactor))
                 .rounded() / MetricFormattersTokens.decimalScaleFactor
-            return String(format: MetricFormattersTokens.millionsFormat, locale: posixLocale, millions)
+            return formatDecimal(millions, format: MetricFormattersTokens.millionsFormat)
         }
         if safeCount >= MetricFormattersTokens.thousandThreshold {
             let thousands =
                 (Double(safeCount) /
                     (Double(MetricFormattersTokens.thousandThreshold) / MetricFormattersTokens.decimalScaleFactor))
                 .rounded() / MetricFormattersTokens.decimalScaleFactor
-            return String(format: MetricFormattersTokens.thousandsFormat, locale: posixLocale, thousands)
+            return formatDecimal(thousands, format: MetricFormattersTokens.thousandsFormat)
         }
         return "\(safeCount)"
     }
 
     /// Форматирует счётчик кэшированных токенов с процентом попадания: `"10.8K (76%)"` или `"0 (0%)"`.
+    // periphery:ignore
     package static func formatCachedTokens(cached: Int, totalInput: Int) -> String {
         let safeCached = max(0, cached)
         let safeTotal = max(0, totalInput)
@@ -124,10 +121,11 @@ package enum MetricFormatters: Sendable {
             return "\(safeMs)\(MetricFormattersTokens.millisecondsSuffix)"
         }
         let seconds = Double(safeMs) / MetricFormattersTokens.millisecondsPerSecond
-        return String(format: MetricFormattersTokens.secondsFormat, locale: posixLocale, seconds)
+        return formatDecimal(seconds, format: MetricFormattersTokens.secondsFormat)
     }
 
     /// Вычисляет и форматирует скорость генерации токенов (`"48.2 tok/s"`).
+    // periphery:ignore
     package static func formatTokensPerSecond(outputTokens: Int, durationMilliseconds: Int) -> String {
         guard outputTokens > 0, durationMilliseconds > 0 else {
             return MetricFormattersTokens.zeroTokensPerSecondLabel
@@ -135,15 +133,17 @@ package enum MetricFormatters: Sendable {
         let seconds = Double(durationMilliseconds) / MetricFormattersTokens.millisecondsPerSecond
         guard seconds > 0 else { return MetricFormattersTokens.zeroTokensPerSecondLabel }
         let rate = Double(outputTokens) / seconds
-        return String(format: MetricFormattersTokens.tokensPerSecondFormat, locale: posixLocale, rate)
+        return formatDecimal(rate, format: MetricFormattersTokens.tokensPerSecondFormat)
     }
 
     /// Форматирует дату в стандартную строку ISO-8601 (UTC).
+    // periphery:ignore
     package static func formatISO8601Date(_ date: Date) -> String {
         ISO8601DateFormatter().string(from: date)
     }
 
     /// Разбирает дату из строки ISO-8601.
+    // periphery:ignore
     package static func parseISO8601Date(_ string: String) -> Date? {
         ISO8601DateFormatter().date(from: string)
     }

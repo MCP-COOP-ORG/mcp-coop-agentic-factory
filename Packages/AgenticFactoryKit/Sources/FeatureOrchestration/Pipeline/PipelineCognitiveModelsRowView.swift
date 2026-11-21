@@ -54,76 +54,14 @@ struct PipelineCognitiveModelsRowView: View {
         return Button {
             activePopoverSlot = isSelected ? nil : slot
         } label: {
-            VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                HStack(spacing: DSSpacing.xs) {
-                    DSBadge(
-                        text: slot.bracketedBadge,
-                        tone: isSlotActive ? .accent : (summary.resolvedModelIDs.isEmpty ? .warning : .neutral),
-                        isMonospaced: true
-                    )
-                    Text(AppStrings.cognitiveNodeTitle(slot, manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: DSSpacing.xxs)
-                    if summary.isSessionOverride {
-                        DSBadge(
-                            text: AppStrings.Orchestration.pipelineSlotSessionOverride(manager: languageManager),
-                            tone: .info
-                        )
-                    }
-                    DSActivityRing(isActive: isSlotActive, tone: .accent)
-                }
-
-                HStack(spacing: DSSpacing.xs) {
-                    if let primaryModel {
-                        Text(primaryModel.title)
-                            .font(DSTypography.bodyMedium)
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(1)
-                        if summary.resolvedModelIDs.count > 1 {
-                            DSBadge(
-                                text: "\(Tokens.fallbackPrefix)\(summary.resolvedModelIDs.count - 1)",
-                                tone: .info,
-                                isMonospaced: true
-                            )
-                        }
-                    } else if let degradation = summary.degradationHint {
-                        Text(degradationLabel(for: degradation))
-                            .font(DSTypography.caption)
-                            .foregroundStyle(theme.statusWarning)
-                            .lineLimit(1)
-                    } else {
-                        Text(AppStrings.Orchestration.modelsNotConnected(manager: languageManager))
-                            .font(DSTypography.caption)
-                            .foregroundStyle(theme.textMuted)
-                            .lineLimit(1)
-                    }
-
-                    Spacer(minLength: .zero)
-
-                    Image(systemName: AppSymbols.chevronDown)
-                        .font(DSTypography.microBadge)
-                        .foregroundStyle(theme.textMuted)
-                }
-            }
-            .padding(.horizontal, DSSpacing.sm)
-            .padding(.vertical, DSSpacing.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                    .fill(isSelected ? theme.surfaceSelected : theme.surfaceElevated)
+            slotCardLabel(
+                for: slot,
+                summary: summary,
+                isSlotActive: isSlotActive,
+                isSelected: isSelected,
+                isHovered: isHovered,
+                primaryModel: primaryModel
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                    .strokeBorder(
-                        isSelected || isSlotActive
-                            ? theme.accentPrimary
-                            : (isHovered ? theme.borderHover : theme.borderSubtle),
-                        lineWidth: (isSelected || isSlotActive) ? DSStroke.focused : DSStroke.subtle
-                    )
-            )
-            .contentShape(.rect(cornerRadius: DSRadius.md))
         }
         .buttonStyle(.plain)
         .pointingHandCursor()
@@ -157,25 +95,11 @@ struct PipelineCognitiveModelsRowView: View {
 
         return DSPopoverContainer(width: Tokens.popoverWidth) {
             VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                HStack(spacing: DSSpacing.xs) {
-                    DSBadge(text: slot.bracketedBadge, tone: .accent, isMonospaced: true)
-                    Text(AppStrings.Orchestration.pipelineSlotModelsCount(activeChain.count, manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: .zero)
-                    if summary.isSessionOverride {
-                        DSButton(
-                            title: AppStrings.Orchestration.pipelineSlotResetToGlobal(manager: languageManager),
-                            leadingSymbol: AppSymbols.resetOverride,
-                            variant: .ghost,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Orchestration.pipelineSlotResetButton(slot.rawValue)
-                        ) {
-                            Task { await orchestrationStore.resetSlotToGlobalDefault(slot: slot) }
-                        }
-                    }
-                }
+                slotPopoverHeader(
+                    for: slot,
+                    activeCount: activeChain.count,
+                    isSessionOverride: summary.isSessionOverride
+                )
 
                 Text(AppStrings.Orchestration.modelsPopoverSubtitle(manager: languageManager))
                     .font(DSTypography.caption)
@@ -183,21 +107,7 @@ struct PipelineCognitiveModelsRowView: View {
 
                 DSDivider()
 
-                if sortedModels.isEmpty {
-                    Text(AppStrings.Orchestration.modelsNotConnected(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textMuted)
-                } else {
-                    DSScrollablePopoverList(
-                        itemCount: sortedModels.count,
-                        maxVisibleItems: Tokens.maxVisibleModels,
-                        rowEstimatedHeight: Tokens.rowEstimatedHeight
-                    ) {
-                        ForEach(sortedModels) { model in
-                            popoverModelRow(model: model, slot: slot, summary: summary)
-                        }
-                    }
-                }
+                slotPopoverModelsContent(sortedModels: sortedModels, slot: slot, summary: summary)
 
                 DSDivider()
 
@@ -214,6 +124,149 @@ struct PipelineCognitiveModelsRowView: View {
             }
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineSlotPopover(slot.rawValue))
+    }
+
+    private func slotPopoverHeader(
+        for slot: AgentModelModuleKind,
+        activeCount: Int,
+        isSessionOverride: Bool
+    ) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            DSBadge(text: slot.bracketedBadge, tone: .accent, isMonospaced: true)
+            Text(AppStrings.Orchestration.pipelineSlotModelsCount(activeCount, manager: languageManager))
+                .font(DSTypography.cardTitle)
+                .foregroundStyle(theme.textPrimary)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: .zero)
+            if isSessionOverride {
+                DSButton(
+                    title: AppStrings.Orchestration.pipelineSlotResetToGlobal(manager: languageManager),
+                    leadingSymbol: AppSymbols.resetOverride,
+                    variant: .ghost,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.Orchestration.pipelineSlotResetButton(slot.rawValue)
+                ) {
+                    Task { await orchestrationStore.resetSlotToGlobalDefault(slot: slot) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func slotPopoverModelsContent(
+        sortedModels: [LLMModelDescriptor],
+        slot: AgentModelModuleKind,
+        summary: PipelineSlotResolutionSummary
+    ) -> some View {
+        if sortedModels.isEmpty {
+            Text(AppStrings.Orchestration.modelsNotConnected(manager: languageManager))
+                .font(DSTypography.caption)
+                .foregroundStyle(theme.textMuted)
+        } else {
+            DSScrollablePopoverList(
+                itemCount: sortedModels.count,
+                maxVisibleItems: Tokens.maxVisibleModels,
+                rowEstimatedHeight: Tokens.rowEstimatedHeight
+            ) {
+                ForEach(sortedModels) { model in
+                    popoverModelRow(model: model, slot: slot, summary: summary)
+                }
+            }
+        }
+    }
+
+    private func slotCardLabel(
+        for slot: AgentModelModuleKind,
+        summary: PipelineSlotResolutionSummary,
+        isSlotActive: Bool,
+        isSelected: Bool,
+        isHovered: Bool,
+        primaryModel: LLMModelDescriptor?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            slotCardHeaderRow(for: slot, summary: summary, isSlotActive: isSlotActive)
+            slotCardFooterRow(summary: summary, primaryModel: primaryModel)
+        }
+        .padding(.horizontal, DSSpacing.sm)
+        .padding(.vertical, DSSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                .fill(isSelected ? theme.surfaceSelected : theme.surfaceElevated)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                .strokeBorder(
+                    isSelected || isSlotActive
+                        ? theme.accentPrimary
+                        : (isHovered ? theme.borderHover : theme.borderSubtle),
+                    lineWidth: (isSelected || isSlotActive) ? DSStroke.focused : DSStroke.subtle
+                )
+        )
+        .contentShape(.rect(cornerRadius: DSRadius.md))
+    }
+
+    private func slotCardHeaderRow(
+        for slot: AgentModelModuleKind,
+        summary: PipelineSlotResolutionSummary,
+        isSlotActive: Bool
+    ) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            DSBadge(
+                text: slot.bracketedBadge,
+                tone: isSlotActive ? .accent : (summary.resolvedModelIDs.isEmpty ? .warning : .neutral),
+                isMonospaced: true
+            )
+            Text(AppStrings.cognitiveNodeTitle(slot, manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: DSSpacing.xxs)
+            if summary.isSessionOverride {
+                DSBadge(
+                    text: AppStrings.Orchestration.pipelineSlotSessionOverride(manager: languageManager),
+                    tone: .info
+                )
+            }
+            DSActivityRing(isActive: isSlotActive, tone: .accent)
+        }
+    }
+
+    private func slotCardFooterRow(
+        summary: PipelineSlotResolutionSummary,
+        primaryModel: LLMModelDescriptor?
+    ) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            if let primaryModel {
+                Text(primaryModel.title)
+                    .font(DSTypography.bodyMedium)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                if summary.resolvedModelIDs.count > 1 {
+                    DSBadge(
+                        text: "\(Tokens.fallbackPrefix)\(summary.resolvedModelIDs.count - 1)",
+                        tone: .info,
+                        isMonospaced: true
+                    )
+                }
+            } else if let degradation = summary.degradationHint {
+                Text(degradationLabel(for: degradation))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.statusWarning)
+                    .lineLimit(1)
+            } else {
+                Text(AppStrings.Orchestration.modelsNotConnected(manager: languageManager))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: .zero)
+
+            Image(systemName: AppSymbols.chevronDown)
+                .font(DSTypography.microBadge)
+                .foregroundStyle(theme.textMuted)
+        }
     }
 
     private func popoverModelRow(
@@ -247,48 +300,62 @@ struct PipelineCognitiveModelsRowView: View {
             }
 
             if let index = chainIndex, summary.resolvedModelIDs.count > 1 {
-                HStack(spacing: DSSpacing.xxs) {
-                    if index > 0 {
-                        DSIconButton(
-                            systemImage: AppSymbols.arrowUp,
-                            variant: .ghost,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Orchestration
-                                .pipelineModelMoveUpButton(model.id.uuidString)
-                        ) {
-                            Task {
-                                await orchestrationStore.moveModelInSlot(
-                                    slot: slot,
-                                    fromIndex: index,
-                                    toIndex: index - 1,
-                                    catalogModels: settingsStore.models,
-                                    engineeringMode: settingsStore.engineeringMode
-                                )
-                            }
-                        }
-                        .help(AppStrings.Orchestration.pipelineSlotMoveUp(manager: languageManager))
-                    }
-                    if index < summary.resolvedModelIDs.count - 1 {
-                        DSIconButton(
-                            systemImage: AppSymbols.arrowDown,
-                            variant: .ghost,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Orchestration
-                                .pipelineModelMoveDownButton(model.id.uuidString)
-                        ) {
-                            Task {
-                                await orchestrationStore.moveModelInSlot(
-                                    slot: slot,
-                                    fromIndex: index,
-                                    toIndex: index + 1,
-                                    catalogModels: settingsStore.models,
-                                    engineeringMode: settingsStore.engineeringMode
-                                )
-                            }
-                        }
-                        .help(AppStrings.Orchestration.pipelineSlotMoveDown(manager: languageManager))
+                popoverModelReorderButtons(
+                    modelID: model.id,
+                    index: index,
+                    totalCount: summary.resolvedModelIDs.count,
+                    slot: slot
+                )
+            }
+        }
+    }
+
+    private func popoverModelReorderButtons(
+        modelID: UUID,
+        index: Int,
+        totalCount: Int,
+        slot: AgentModelModuleKind
+    ) -> some View {
+        HStack(spacing: DSSpacing.xxs) {
+            if index > 0 {
+                DSIconButton(
+                    systemImage: AppSymbols.arrowUp,
+                    variant: .ghost,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.Orchestration
+                        .pipelineModelMoveUpButton(modelID.uuidString)
+                ) {
+                    Task {
+                        await orchestrationStore.moveModelInSlot(
+                            slot: slot,
+                            fromIndex: index,
+                            toIndex: index - 1,
+                            catalogModels: settingsStore.models,
+                            engineeringMode: settingsStore.engineeringMode
+                        )
                     }
                 }
+                .help(AppStrings.Orchestration.pipelineSlotMoveUp(manager: languageManager))
+            }
+            if index < totalCount - 1 {
+                DSIconButton(
+                    systemImage: AppSymbols.arrowDown,
+                    variant: .ghost,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.Orchestration
+                        .pipelineModelMoveDownButton(modelID.uuidString)
+                ) {
+                    Task {
+                        await orchestrationStore.moveModelInSlot(
+                            slot: slot,
+                            fromIndex: index,
+                            toIndex: index + 1,
+                            catalogModels: settingsStore.models,
+                            engineeringMode: settingsStore.engineeringMode
+                        )
+                    }
+                }
+                .help(AppStrings.Orchestration.pipelineSlotMoveDown(manager: languageManager))
             }
         }
     }

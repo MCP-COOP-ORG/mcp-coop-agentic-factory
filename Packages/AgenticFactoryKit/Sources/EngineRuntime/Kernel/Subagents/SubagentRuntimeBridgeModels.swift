@@ -95,6 +95,7 @@ package struct SubagentRuntimeUIBridge: Sendable {
     }
 
     /// Создаёт headless-мост с детерминированным провайдером снимка сессии и пустыми обработчиками событий.
+    // periphery:ignore
     package static func headless(
         snapshotProvider: @escaping @Sendable (AgentActorTag) async -> SubagentRuntimeSessionSnapshot
     ) -> Self {

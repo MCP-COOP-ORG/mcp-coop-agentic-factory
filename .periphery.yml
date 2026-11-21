@@ -1,4 +1,4 @@
-# Конфигурация Periphery для поиска мёртвого кода и лишних импортов/видимости в MCP COOP
+# Конфигурация Periphery для поиска мёртвого кода и лишних импортов в MCP COOP
 project: agentic-factory.xcodeproj
 schemes:
   - AgenticFactoryApp
@@ -6,6 +6,10 @@ strict: true
 relative_results: true
 retain_swift_ui_previews: true
 retain_codable_properties: true
+retain_files:
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/**"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Accessibility/**"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/**"
 index_exclude:
   - "agentic-factory/**"
   - "agentic-factoryTests/**"
@@ -18,3 +22,4 @@ report_exclude:
   - "agentic-factoryTests/**"
   - "agentic-factoryUITests/**"
   - "con-old/**"
+  - "**/BuildToolPluginIntermediates/**"

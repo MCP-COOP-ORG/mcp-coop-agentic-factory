@@ -14,7 +14,6 @@ package enum ProtectedPathPolicy: Sendable {
     package static let gitConfigSubpath = ".git/config"
     package static let agentsDirectorySubpath = ".agents"
     package static let dotenvFilePrefix = ".env"
-    package static let contextIndexSubpath = ".context/index.md"
     package static let sshDirectoryName = ".ssh"
     package static let awsDirectoryName = ".aws"
     package static let gnupgDirectoryName = ".gnupg"

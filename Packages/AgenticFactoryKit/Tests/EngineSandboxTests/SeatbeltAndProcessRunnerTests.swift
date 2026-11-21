@@ -33,51 +33,8 @@ struct SeatbeltAndProcessRunnerTests {
         let rootURL = try makeTempDir()
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
-        let fakeUserHomeURL = rootURL.appendingPathComponent("host-home", isDirectory: true)
-        try FileManager.default.createDirectory(at: fakeUserHomeURL, withIntermediateDirectories: true)
-        let gitConfigText = """
-        [core]
-            autocrlf = input
-        [user]
-            name = " Vitali Dev " # inline comment
-            email = vitali@example.org ; trailing comment
-        """
-        try Data(gitConfigText.utf8).write(to: fakeUserHomeURL.appendingPathComponent(".gitconfig"))
-
         let workspaceURL = rootURL.appendingPathComponent("workspace", isDirectory: true)
-        let sessionTempURL = rootURL.appendingPathComponent("session-tmp", isDirectory: true)
-        try FileManager.default.createDirectory(at: workspaceURL, withIntermediateDirectories: true)
-
-        let authority = makeProjectAuthority(rootURL: workspaceURL)
-        let builder = CleanEnvironmentBuilder(userHomeDirectoryURL: fakeUserHomeURL)
-        let endpoint = SandboxEgressProxyEndpoint(
-            host: Fixtures.loopbackHost,
-            port: Fixtures.testProxyPort,
-            authToken: Fixtures.testProxyToken
-        )
-
-        let env = builder.buildEnvironment(
-            for: authority,
-            sessionTempDirectoryURL: sessionTempURL,
-            additionalEnvironment: [
-                "AWS_SECRET_ACCESS_KEY": "leaked-aws",
-                "GITHUB_TOKEN": "ghp_leaked",
-                "OPENAI_API_KEY": "sk-leaked",
-                "SSH_AUTH_SOCK": "/tmp/agent.sock",
-                "DYLD_INSERT_LIBRARIES": "/tmp/evil.dylib",
-                "LD_PRELOAD": "/tmp/evil.so",
-                "PATH": "/tmp/hijack",
-                "HOME": "/Users/realuser",
-                "GIT_AUTHOR_NAME": "Spoofed",
-                "RUST_BACKTRACE": "1"
-            ],
-            scopedServerSecrets: [
-                "MCP_API_TOKEN": "scoped-mcp-token",
-                "DYLD_FRAMEWORK_PATH": "/tmp/rejected",
-                "HOME": "/Users/rejected"
-            ],
-            egressProxyEndpoint: endpoint
-        )
+        let env = try makeCleanEnvironmentForTest(rootURL: rootURL, workspaceURL: workspaceURL)
 
         #expect(env["AWS_SECRET_ACCESS_KEY"] == nil)
         #expect(env["GITHUB_TOKEN"] == nil)
@@ -87,15 +44,20 @@ struct SeatbeltAndProcessRunnerTests {
         #expect(env["LD_PRELOAD"] == nil)
         #expect(env["DYLD_FRAMEWORK_PATH"] == nil)
 
-        #expect(env["HOME"] == "\(authority.rootDirectoryPath)/\(SandboxTokens.sandboxHomeSubfolderName)")
-        #expect(env["TMPDIR"] == sessionTempURL.path)
+        #expect(env["HOME"] == "\(workspaceURL.path)/\(SandboxTokens.sandboxHomeSubfolderName)")
+        #expect(env["TMPDIR"] == rootURL.appendingPathComponent("session-tmp", isDirectory: true).path)
         #expect(env["PATH"] == SandboxTokens.defaultSafePathValue)
         #expect(env["GIT_AUTHOR_NAME"] == "Vitali Dev")
         #expect(env["GIT_COMMITTER_EMAIL"] == "vitali@example.org")
         #expect(env["RUST_BACKTRACE"] == "1")
         #expect(env["MCP_API_TOKEN"] == "scoped-mcp-token")
-        #expect(env["HTTP_PROXY"] == endpoint.proxyURLString)
-        #expect(env["HTTPS_PROXY"] == endpoint.proxyURLString)
+        let expectedProxyURL = SandboxEgressProxyEndpoint(
+            host: Fixtures.loopbackHost,
+            port: Fixtures.testProxyPort,
+            authToken: Fixtures.testProxyToken
+        ).proxyURLString
+        #expect(env["HTTP_PROXY"] == expectedProxyURL)
+        #expect(env["HTTPS_PROXY"] == expectedProxyURL)
         #expect(env["NO_PROXY"] == SandboxTokens.emptyEnvironmentValue)
 
         let resolved = CleanEnvironmentBuilder.resolvePlaceholders(
@@ -236,6 +198,100 @@ struct SeatbeltAndProcessRunnerTests {
         )
 
         // 1. Stdin/Stdout/Stderr + sterile ENV inside Seatbelt
+        // 2. Timeout escalation (throwOnTimeout: true and false)
+        try await verifyRunnerEchoAndTimeouts(runner: runner, authority: authority, workspaceURL: workspaceURL)
+
+        // 3. Error guards: outside boundary, missing binary, unconfigured MicroVM
+        await verifyRunnerErrorGuards(
+            runner: runner,
+            authority: authority,
+            rootURL: rootURL,
+            workspaceURL: workspaceURL
+        )
+
+        // 4. Kernel write lock on .git/hooks, .git/config, .agents, .env vs normal source & git commit
+        try await verifyProtectedWriteLocks(
+            runner: runner,
+            authority: authority,
+            workspaceURL: workspaceURL
+        )
+
+        let writeAndCommit = try await runner.execute(
+            command: SandboxCommandSpec(
+                executablePath: Fixtures.shellPath,
+                arguments: [
+                    Fixtures.shellDashC,
+                    "echo 'struct Feature {}' > Feature.swift && /usr/bin/git add Feature.swift && /usr/bin/git -c user.name=Bot -c user.email=bot@local commit -m 'Add Feature'"
+                ],
+                workingDirectoryURL: workspaceURL
+            ),
+            authority: authority
+        )
+        #expect(writeAndCommit.exitCode == 0)
+
+        // 5. Clipboard Mach IPC blocked while git status succeeds
+        if FileManager.default.isExecutableFile(atPath: Fixtures.pbpastePath) {
+            let pbpasteAttempt = try await runner.execute(
+                command: SandboxCommandSpec(executablePath: Fixtures.pbpastePath, workingDirectoryURL: workspaceURL),
+                authority: authority
+            )
+            let combined = (String(decoding: pbpasteAttempt.stdout, as: UTF8.self) +
+                String(decoding: pbpasteAttempt.stderr, as: UTF8.self)).lowercased()
+            #expect(pbpasteAttempt.exitCode != 0 || combined.isEmpty || combined.contains("denied"))
+        }
+    }
+
+    private func makeCleanEnvironmentForTest(rootURL: URL, workspaceURL: URL) throws -> [String: String] {
+        let fakeUserHomeURL = rootURL.appendingPathComponent("host-home", isDirectory: true)
+        try FileManager.default.createDirectory(at: fakeUserHomeURL, withIntermediateDirectories: true)
+        let gitConfigText = """
+        [core]
+            autocrlf = input
+        [user]
+            name = " Vitali Dev " # inline comment
+            email = vitali@example.org ; trailing comment
+        """
+        try Data(gitConfigText.utf8).write(to: fakeUserHomeURL.appendingPathComponent(".gitconfig"))
+
+        let sessionTempURL = rootURL.appendingPathComponent("session-tmp", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspaceURL, withIntermediateDirectories: true)
+
+        let authority = makeProjectAuthority(rootURL: workspaceURL)
+        let builder = CleanEnvironmentBuilder(userHomeDirectoryURL: fakeUserHomeURL)
+        let endpoint = SandboxEgressProxyEndpoint(
+            host: Fixtures.loopbackHost,
+            port: Fixtures.testProxyPort,
+            authToken: Fixtures.testProxyToken
+        )
+        return builder.buildEnvironment(
+            for: authority,
+            sessionTempDirectoryURL: sessionTempURL,
+            additionalEnvironment: [
+                "AWS_SECRET_ACCESS_KEY": "leaked-aws",
+                "GITHUB_TOKEN": "ghp_leaked",
+                "OPENAI_API_KEY": "sk-leaked",
+                "SSH_AUTH_SOCK": "/tmp/agent.sock",
+                "DYLD_INSERT_LIBRARIES": "/tmp/evil.dylib",
+                "LD_PRELOAD": "/tmp/evil.so",
+                "PATH": "/tmp/hijack",
+                "HOME": "/Users/realuser",
+                "GIT_AUTHOR_NAME": "Spoofed",
+                "RUST_BACKTRACE": "1"
+            ],
+            scopedServerSecrets: [
+                "MCP_API_TOKEN": "scoped-mcp-token",
+                "DYLD_FRAMEWORK_PATH": "/tmp/rejected",
+                "HOME": "/Users/rejected"
+            ],
+            egressProxyEndpoint: endpoint
+        )
+    }
+
+    private func verifyRunnerEchoAndTimeouts(
+        runner: SandboxProcessRunner,
+        authority: WorkspaceAuthority,
+        workspaceURL: URL
+    ) async throws {
         let echoSpec = SandboxCommandSpec(
             executablePath: Fixtures.shellPath,
             arguments: [
@@ -256,7 +312,6 @@ struct SeatbeltAndProcessRunnerTests {
         #expect(!stdoutText.contains(FileManager.default.homeDirectoryForCurrentUser.path))
         #expect(String(decoding: echoResult.stderr, as: UTF8.self) == "warn-line")
 
-        // 2. Timeout escalation (throwOnTimeout: true and false)
         let sleepSpec = SandboxCommandSpec(
             executablePath: Fixtures.sleepPath,
             arguments: ["10"],
@@ -270,8 +325,14 @@ struct SeatbeltAndProcessRunnerTests {
         let nonThrowingRunner = SandboxProcessRunner(throwOnTimeout: false)
         let nonThrowingTimeout = try await nonThrowingRunner.execute(command: sleepSpec, authority: authority)
         #expect(nonThrowingTimeout.wasTimedOut)
+    }
 
-        // 3. Error guards: outside boundary, missing binary, unconfigured MicroVM
+    private func verifyRunnerErrorGuards(
+        runner: SandboxProcessRunner,
+        authority: WorkspaceAuthority,
+        rootURL: URL,
+        workspaceURL: URL
+    ) async {
         await #expect(throws: SandboxExecutionError.self) {
             _ = try await runner.execute(
                 command: SandboxCommandSpec(
@@ -302,8 +363,13 @@ struct SeatbeltAndProcessRunnerTests {
                 authority: authority
             )
         }
+    }
 
-        // 4. Kernel write lock on .git/hooks, .git/config, .agents, .env vs normal source & git commit
+    private func verifyProtectedWriteLocks(
+        runner: SandboxProcessRunner,
+        authority: WorkspaceAuthority,
+        workspaceURL: URL
+    ) async throws {
         try FileManager.default.createDirectory(
             at: workspaceURL.appendingPathComponent(".agents", isDirectory: true),
             withIntermediateDirectories: true
@@ -318,30 +384,6 @@ struct SeatbeltAndProcessRunnerTests {
                 authority: authority
             )
             #expect(attempt.exitCode != 0, "Expected Seatbelt write block for \(protectedTarget)")
-        }
-
-        let writeAndCommit = try await runner.execute(
-            command: SandboxCommandSpec(
-                executablePath: Fixtures.shellPath,
-                arguments: [
-                    Fixtures.shellDashC,
-                    "echo 'struct Feature {}' > Feature.swift && /usr/bin/git add Feature.swift && /usr/bin/git -c user.name=Bot -c user.email=bot@local commit -m 'Add Feature'"
-                ],
-                workingDirectoryURL: workspaceURL
-            ),
-            authority: authority
-        )
-        #expect(writeAndCommit.exitCode == 0)
-
-        // 5. Clipboard Mach IPC blocked while git status succeeds
-        if FileManager.default.isExecutableFile(atPath: Fixtures.pbpastePath) {
-            let pbpasteAttempt = try await runner.execute(
-                command: SandboxCommandSpec(executablePath: Fixtures.pbpastePath, workingDirectoryURL: workspaceURL),
-                authority: authority
-            )
-            let combined = (String(decoding: pbpasteAttempt.stdout, as: UTF8.self) +
-                String(decoding: pbpasteAttempt.stderr, as: UTF8.self)).lowercased()
-            #expect(pbpasteAttempt.exitCode != 0 || combined.isEmpty || combined.contains("denied"))
         }
     }
 
@@ -368,7 +410,7 @@ struct SeatbeltAndProcessRunnerTests {
 
         var readBuffer = [UInt8](repeating: 0, count: 128)
         let bytesRead = try readBuffer.withUnsafeMutableBytes { rawBuffer in
-            try channel.stdoutReadDescriptor.read(into: rawBuffer)
+            unsafe try channel.stdoutReadDescriptor.read(into: rawBuffer)
         }
         let echoed = String(decoding: readBuffer.prefix(bytesRead), as: UTF8.self)
         #expect(echoed == "{\"jsonrpc\":\"2.0\",\"id\":1}\n")

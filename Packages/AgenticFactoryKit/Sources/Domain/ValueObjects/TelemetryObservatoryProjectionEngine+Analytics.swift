@@ -7,46 +7,24 @@ import CommonFoundation
 import Foundation
 
 extension TelemetryObservatoryProjectionEngine {
+    struct OuterRingMetrics {
+        let ratio: Double
+        let health: TelemetryRingHealthState
+        let source: LLMQuotaMeasurementSource
+        let primaryLabel: String
+        let detailLabel: String
+    }
+
     static func resolveOuterRingMetrics(
         metadata: LLMModelTelemetryMetadata?,
         steps: [AgentTelemetryStepRecord],
         modelTokens: Int,
         totalSessionTokens: Int,
         rateLimit: LLMProviderRateLimitSnapshot?
-    )
-        -> (ratio: Double, health: TelemetryRingHealthState, source: LLMQuotaMeasurementSource, primaryLabel: String,
-            detailLabel: String) {
+    ) -> OuterRingMetrics {
         // Приоритет 1: живые HTTP-заголовки или локальное окно троттлера
-        if let rateLimit,
-           rateLimit.source == .providerHTTPHeaders || rateLimit.source == .localThrottleWindow,
-           let limit = rateLimit.requestsLimit,
-           let remaining = rateLimit.requestsRemaining {
-            let ratio = min(1.0, max(0.0, Double(remaining) / Double(limit)))
-            let percent = Int((ratio * TelemetryObservatoryTokens.percentageScale).rounded())
-            return (
-                ratio,
-                TelemetryRingHealthState.from(remainingRatio: ratio),
-                rateLimit.source,
-                "\(percent)\(FormatTokens.percentSuffix)",
-                "\(remaining)\(FormatTokens.slashSeparator)\(limit) \(FormatTokens.rpmUnit)"
-            )
-        }
-
-        if let rateLimit,
-           rateLimit.source == .providerHTTPHeaders || rateLimit.source == .localThrottleWindow,
-           let limit = rateLimit.tokensLimit,
-           let remaining = rateLimit.tokensRemaining {
-            let ratio = min(1.0, max(0.0, Double(remaining) / Double(limit)))
-            let percent = Int((ratio * TelemetryObservatoryTokens.percentageScale).rounded())
-            let remStr = MetricFormatters.formatCompactTokens(remaining)
-            let limStr = MetricFormatters.formatCompactTokens(limit)
-            return (
-                ratio,
-                TelemetryRingHealthState.from(remainingRatio: ratio),
-                rateLimit.source,
-                "\(percent)\(FormatTokens.percentSuffix)",
-                "\(remStr)\(FormatTokens.slashSeparator)\(limStr) \(FormatTokens.tpmUnit)"
-            )
+        if let rateLimitMetrics = resolveRateLimitOuterRingMetrics(rateLimit: rateLimit) {
+            return rateLimitMetrics
         }
 
         // Приоритет 2: явно заданный размер контекстного окна в метаданных модели
@@ -57,12 +35,12 @@ extension TelemetryObservatoryProjectionEngine {
             let percent = Int((ratio * TelemetryObservatoryTokens.percentageScale).rounded())
             let remStr = MetricFormatters.formatCompactTokens(remainingContext)
             let maxStr = MetricFormatters.formatCompactTokens(maxContext)
-            return (
-                ratio,
-                TelemetryRingHealthState.from(remainingRatio: ratio),
-                .contextWindowMetadata,
-                "\(percent)\(FormatTokens.percentSuffix)",
-                "\(remStr)\(FormatTokens.slashSeparator)\(maxStr) \(FormatTokens.contextUnit)"
+            return OuterRingMetrics(
+                ratio: ratio,
+                health: TelemetryRingHealthState.from(remainingRatio: ratio),
+                source: .contextWindowMetadata,
+                primaryLabel: "\(percent)\(FormatTokens.percentSuffix)",
+                detailLabel: "\(remStr)\(FormatTokens.slashSeparator)\(maxStr) \(FormatTokens.contextUnit)"
             )
         }
 
@@ -72,13 +50,52 @@ extension TelemetryObservatoryProjectionEngine {
             : 0.0
         let percent = Int((ratio * TelemetryObservatoryTokens.percentageScale).rounded())
         let usedStr = MetricFormatters.formatCompactTokens(modelTokens)
-        return (
-            ratio,
-            .healthy,
-            .sessionShareFallback,
-            "\(percent)\(FormatTokens.percentSuffix)",
-            "\(usedStr) \(FormatTokens.tokensUnit)"
+        return OuterRingMetrics(
+            ratio: ratio,
+            health: .healthy,
+            source: .sessionShareFallback,
+            primaryLabel: "\(percent)\(FormatTokens.percentSuffix)",
+            detailLabel: "\(usedStr) \(FormatTokens.tokensUnit)"
         )
+    }
+
+    private static func resolveRateLimitOuterRingMetrics(
+        rateLimit: LLMProviderRateLimitSnapshot?
+    ) -> OuterRingMetrics? {
+        guard let rateLimit,
+              rateLimit.source == .providerHTTPHeaders || rateLimit.source == .localThrottleWindow else {
+            return nil
+        }
+
+        if let limit = rateLimit.requestsLimit,
+           let remaining = rateLimit.requestsRemaining {
+            let ratio = min(1.0, max(0.0, Double(remaining) / Double(limit)))
+            let percent = Int((ratio * TelemetryObservatoryTokens.percentageScale).rounded())
+            return OuterRingMetrics(
+                ratio: ratio,
+                health: TelemetryRingHealthState.from(remainingRatio: ratio),
+                source: rateLimit.source,
+                primaryLabel: "\(percent)\(FormatTokens.percentSuffix)",
+                detailLabel: "\(remaining)\(FormatTokens.slashSeparator)\(limit) \(FormatTokens.rpmUnit)"
+            )
+        }
+
+        if let limit = rateLimit.tokensLimit,
+           let remaining = rateLimit.tokensRemaining {
+            let ratio = min(1.0, max(0.0, Double(remaining) / Double(limit)))
+            let percent = Int((ratio * TelemetryObservatoryTokens.percentageScale).rounded())
+            let remStr = MetricFormatters.formatCompactTokens(remaining)
+            let limStr = MetricFormatters.formatCompactTokens(limit)
+            return OuterRingMetrics(
+                ratio: ratio,
+                health: TelemetryRingHealthState.from(remainingRatio: ratio),
+                source: rateLimit.source,
+                primaryLabel: "\(percent)\(FormatTokens.percentSuffix)",
+                detailLabel: "\(remStr)\(FormatTokens.slashSeparator)\(limStr) \(FormatTokens.tpmUnit)"
+            )
+        }
+
+        return nil
     }
 
     static func buildEconomics(
@@ -328,5 +345,99 @@ extension TelemetryObservatoryProjectionEngine {
         let seconds = Double(max(TelemetryObservatoryTokens.minimumGenerationDurationMilliseconds, generationMs))
             / TelemetryObservatoryTokens.millisecondsPerSecond
         return Double(totalOutput) / seconds
+    }
+
+    // MARK: - Zone 2: Model Rings
+
+    static func buildModelRings(
+        allSteps: [AgentTelemetryStepRecord],
+        boundModelsBySlot: [AgentModelModuleKind: LLMModelDescriptor],
+        metadataByModelKey: [String: LLMModelTelemetryMetadata],
+        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot],
+        layout: ModelRingLayoutOptions
+    ) -> [TelemetryModelRingCardProjection] {
+        let (modelsByKey, stepsByModelKey) = collectModelsAndSteps(
+            allSteps: allSteps,
+            boundModelsBySlot: boundModelsBySlot
+        )
+
+        let totalSessionTokens = allSteps.reduce(0) { $0 + $1.usage.totalTokens }
+        let pinnedSet = Set(layout.pinnedModelKeys)
+
+        let defaultSorted = modelsByKey.values.map { acc in
+            buildModelRingCard(
+                acc: acc,
+                steps: stepsByModelKey[acc.modelKey] ?? [],
+                totalSessionTokens: totalSessionTokens,
+                metadataByModelKey: metadataByModelKey,
+                rateLimitsByModelKey: rateLimitsByModelKey,
+                isPinned: pinnedSet.contains(acc.modelKey),
+                referenceDate: layout.referenceDate
+            )
+        }
+        .sorted { lhs, rhs in
+            if lhs.isActiveInSession != rhs.isActiveInSession {
+                return lhs.isActiveInSession && !rhs.isActiveInSession
+            }
+            if lhs.boundSlots.isEmpty != rhs.boundSlots.isEmpty {
+                return !lhs.boundSlots.isEmpty && rhs.boundSlots.isEmpty
+            }
+            return lhs.modelDisplayName.localizedCaseInsensitiveCompare(rhs.modelDisplayName) == .orderedAscending
+        }
+
+        let catalogKeys = defaultSorted.map(\.modelKey)
+        let resolvedOrder = TelemetryModelOrderEngine.orderedKeys(
+            catalogKeys: catalogKeys,
+            orderedKeys: layout.orderedModelKeys,
+            pinnedKeys: layout.pinnedModelKeys
+        )
+        let byKey = Dictionary(uniqueKeysWithValues: defaultSorted.map { ($0.modelKey, $0) })
+        return resolvedOrder.compactMap { byKey[$0] }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func buildModelRingCard(
+        acc: ModelSlotAccumulator,
+        steps: [AgentTelemetryStepRecord],
+        totalSessionTokens: Int,
+        metadataByModelKey: [String: LLMModelTelemetryMetadata],
+        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot],
+        isPinned: Bool,
+        referenceDate: Date
+    ) -> TelemetryModelRingCardProjection {
+        let metadata = metadataByModelKey[acc.modelKey]
+        let usage = aggregateUsage(steps)
+        let rateLimit = rateLimitsByModelKey[acc.modelKey]
+        let outer = resolveOuterRingMetrics(
+            metadata: metadata,
+            steps: steps,
+            modelTokens: usage.totalTokens,
+            totalSessionTokens: totalSessionTokens,
+            rateLimit: rateLimit
+        )
+        let failoverFromSteps = steps.filter { $0.wasFailoverAttempt == true }.count
+        let totalFailover = max(rateLimit?.failoverCount ?? 0, failoverFromSteps)
+
+        return TelemetryModelRingCardProjection(
+            modelKey: acc.modelKey,
+            modelID: acc.modelID,
+            modelDisplayName: acc.modelDisplayName,
+            providerKind: acc.providerKind,
+            boundSlots: acc.boundSlots,
+            outerRingRatio: outer.ratio,
+            outerRingHealth: outer.health,
+            outerRingSource: outer.source,
+            outerRingPrimaryLabel: outer.primaryLabel,
+            outerRingDetailLabel: outer.detailLabel,
+            cacheHitRatio: usage.cacheHitRate,
+            cacheHitPercentage: usage.cacheHitPercentage,
+            totalTokensUsed: usage.totalTokens,
+            estimatedCostUSD: estimateTotalCost(for: steps, metadataByModelKey: metadataByModelKey),
+            averageTTFTMilliseconds: averageTTFT(for: steps),
+            cooldownRemainingSeconds: rateLimit?.cooldownRemainingSeconds(at: referenceDate),
+            failoverCount: totalFailover,
+            isActiveInSession: !steps.isEmpty,
+            isPinned: isPinned
+        )
     }
 }

@@ -74,7 +74,7 @@ PROTECTED_PREFIXES = (
     "con-old/",
 )
 
-ENCAPSULATED_SDKS = {"MCP", "SwiftTerm", "STTextView", "Charts", "WebKit"}
+ENCAPSULATED_SDKS = {"MCP", "SwiftTerm", "STTextView", "Charts"}
 
 CONTEXT_NOISE_RE = re.compile(
     r"spec/phase-|\b(?:Phase|Фаза|Slice|Слайс|Раздел)\b", re.IGNORECASE
@@ -106,7 +106,9 @@ RAW_SYMBOL_CALL_RE = re.compile(
 BORDERED_STYLE_RE = re.compile(r"\.buttonStyle\(\s*\.(?:bordered|borderedProminent)\b")
 RAW_BW_COLOR_RE = re.compile(r"\bColor\.(?:black|white)\b")
 RAW_CUSTOM_COLOR_RE = re.compile(
-    r"(?:\bColor\s*\(\s*(?:hex|red|\.sRGB)\b|\bNSColor\s*\(|\#colorLiteral\s*\()"
+    r"(?:\bColor\s*\(\s*(?:hex|red|\.sRGB)\b"
+    r"|\bNSColor\s*\(\s*(?:red|calibratedRed|srgbRed|deviceRed|white|calibratedWhite|deviceWhite|hue|calibratedHue|colorLiteralRed)\b"
+    r"|\#colorLiteral\s*\()"
 )
 
 CPD_WHITELIST_PAIR = {
@@ -374,21 +376,67 @@ def run_pmd_cpd(cpd_tokens=100):
 
 
 def _check_cross_target_package_visibility(issues):
-    """Flag top-level 'package' types in Sources/ never referenced outside their declaring target."""
+    """Flag top-level 'package' types in Sources/ never referenced outside their declaring target or its package API."""
     target_texts = {}
+    target_api_sig_texts = {}
     decls = []
+    pkg_sig_re = re.compile(r"^\s*(?:@[A-Za-z0-9_()\s]+\s+)*(?:nonisolated\s+|mutating\s+|override\s+)*(?:package|public)\b")
     for t in ALL_SOURCE_TARGETS:
         tdir = os.path.join(SOURCES_DIR, t)
         chunks = []
+        sig_chunks = []
         for f in sorted(glob.glob(os.path.join(tdir, "**/*.swift"), recursive=True)):
             rel = os.path.relpath(f, ROOT)
             lines = [re.sub(r"//.*", "", ln) for ln in open(f, encoding="utf-8").read().splitlines()]
             chunks.append("\n".join(lines))
-            for idx, ln in enumerate(lines, 1):
+            i = 0
+            ext_depth = 0
+            in_pkg_ext = False
+            while i < len(lines):
+                ln = lines[i]
+                if not in_pkg_ext and re.match(r"^\s*(?:@[A-Za-z0-9_()\s]+\s+)*(?:package|public)\s+extension\b", ln):
+                    in_pkg_ext = True
+                    ext_depth = ln.count("{") - ln.count("}")
+                    i += 1
+                    continue
                 m = PACKAGE_TYPE_DECL_RE.match(ln)
+                is_pkg_ext_member = in_pkg_ext and ext_depth == 1 and re.match(
+                    r"^\s*(?:@[A-Za-z0-9_()\s]+\s+)*(?:nonisolated\s+|mutating\s+)*(?!private\b|fileprivate\b|internal\b)(?:static\s+)?(?:func|var|let|subscript|case)\b",
+                    ln,
+                )
+                is_enum_case = re.match(r"^\s*case\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", ln)
                 if m:
-                    decls.append((t, rel, idx, m.group(1)))
+                    decls.append((t, rel, i + 1, m.group(1)))
+                    hdr = ln.split(m.group(1), 1)[1]
+                    while "{" not in hdr and i + 1 < len(lines):
+                        i += 1
+                        hdr += " " + lines[i]
+                        if in_pkg_ext:
+                            ext_depth += lines[i].count("{") - lines[i].count("}")
+                    sig_chunks.append(hdr.split("{", 1)[0])
+                elif pkg_sig_re.match(ln) or is_pkg_ext_member or is_enum_case:
+                    buf = ln
+                    paren = ln.count("(") - ln.count(")")
+                    if in_pkg_ext:
+                        ext_depth += ln.count("{") - ln.count("}")
+                    while (paren > 0 or ("func " in buf and "{" not in buf)) and i + 1 < len(lines):
+                        i += 1
+                        buf += " " + lines[i]
+                        paren += lines[i].count("(") - lines[i].count(")")
+                        if in_pkg_ext:
+                            ext_depth += lines[i].count("{") - lines[i].count("}")
+                    sig_chunks.append(buf.split("{", 1)[0])
+                    if in_pkg_ext and ext_depth <= 0:
+                        in_pkg_ext = False
+                    i += 1
+                    continue
+                if in_pkg_ext:
+                    ext_depth += ln.count("{") - ln.count("}")
+                    if ext_depth <= 0:
+                        in_pkg_ext = False
+                i += 1
         target_texts[t] = "\n".join(chunks)
+        target_api_sig_texts[t] = "\n".join(sig_chunks)
 
     external_chunks = []
     for f in sorted(
@@ -405,6 +453,8 @@ def _check_cross_target_package_visibility(issues):
         if pat.search(app_and_tests_text):
             continue
         if any(pat.search(txt) for t, txt in target_texts.items() if t != decl_target):
+            continue
+        if pat.search(target_api_sig_texts[decl_target]):
             continue
         _issue(issues, rel, idx, "REDUNDANT_PACKAGE_VISIBILITY", f"{type_name} only used inside {decl_target}")
 

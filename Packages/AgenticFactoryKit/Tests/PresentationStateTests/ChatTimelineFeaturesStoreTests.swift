@@ -311,21 +311,15 @@ struct ChatTimelineFeaturesStoreTests {
             ChatLiveActorActivity(actorCode: "SA-4", statusText: "Open swift.org", isWarning: false)
         ])
 
-        let fallback = AgentSessionEvent(
+        let fallback = makeLiveLogEvent(
             sessionID: sessionID,
             actorTag: .subAgent(index: 4),
-            payload: .logEmitted(
-                record: AgentRuntimeLogRecord(
-                    level: .info,
-                    actorTag: .subAgent(index: 4),
-                    message: "Fallback",
-                    category: .llmResilience,
-                    diagnosticCode: .llmFallbackTriggered(
-                        failedModel: "Gemini 3.1 Flash-Lite",
-                        nextModel: "Gemma 4",
-                        reason: "503"
-                    )
-                )
+            message: "Fallback",
+            category: .llmResilience,
+            diagnosticCode: .llmFallbackTriggered(
+                failedModel: "Gemini 3.1 Flash-Lite",
+                nextModel: "Gemma 4",
+                reason: "503"
             )
         )
         store.applyLiveActivitySignal(from: fallback)
@@ -333,18 +327,12 @@ struct ChatTimelineFeaturesStoreTests {
             ChatLiveActorActivity(actorCode: "SA-4", statusText: "Gemini 3.1 Flash-Lite → Gemma 4", isWarning: true)
         ])
 
-        let toolEvent = AgentSessionEvent(
+        let toolEvent = makeLiveLogEvent(
             sessionID: sessionID,
             actorTag: .subAgent(index: 1),
-            payload: .logEmitted(
-                record: AgentRuntimeLogRecord(
-                    level: .info,
-                    actorTag: .subAgent(index: 1),
-                    message: "read_file · PipelineSubagentsGridView.swift",
-                    category: .toolExecution,
-                    diagnosticCode: .toolExecuted(toolName: "read_file", target: "PipelineSubagentsGridView.swift")
-                )
-            )
+            message: "read_file · PipelineSubagentsGridView.swift",
+            category: .toolExecution,
+            diagnosticCode: .toolExecuted(toolName: "read_file", target: "PipelineSubagentsGridView.swift")
         )
         store.applyLiveActivitySignal(from: toolEvent)
         #expect(store.liveActorActivities.count == 2)
@@ -359,6 +347,28 @@ struct ChatTimelineFeaturesStoreTests {
 
         store.resetStreamingState()
         #expect(store.liveActorActivities.isEmpty)
+    }
+
+    private func makeLiveLogEvent(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        message: String,
+        category: AgentLogCategory,
+        diagnosticCode: RuntimeDiagnosticCode
+    ) -> AgentSessionEvent {
+        AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: actorTag,
+            payload: .logEmitted(
+                record: AgentRuntimeLogRecord(
+                    level: .info,
+                    actorTag: actorTag,
+                    message: message,
+                    category: category,
+                    diagnosticCode: diagnosticCode
+                )
+            )
+        )
     }
 
     @Test

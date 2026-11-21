@@ -6,16 +6,16 @@
 package import SwiftUI
 
 /// Корневая подложка окна приложения (`surfaceWindow` + повторяющийся векторный SVG-паттерн активной темы).
-package struct AppBackgroundPatternView: View {
+struct AppBackgroundPatternView: View {
     private enum PatternMetrics {
         static let tileScale: CGFloat = 1.0
     }
 
     @Environment(\.theme) private var theme
 
-    package init() {}
+    init() {}
 
-    package var body: some View {
+    var body: some View {
         ZStack {
             theme.surfaceWindow
             Rectangle()

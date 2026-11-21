@@ -209,6 +209,7 @@ package final class DiagnosticsStore {
         }
     }
 
+    // periphery:ignore
     package func clearLogs() {
         logs.removeAll()
     }

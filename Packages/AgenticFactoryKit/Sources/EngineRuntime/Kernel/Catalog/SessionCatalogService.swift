@@ -39,125 +39,167 @@ package struct SessionCatalogService: Sendable {
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
     ) async throws -> [AgentActorTag: [ConversationMessage]] {
         var messagesByAgent: [AgentActorTag: [ConversationMessage]] = [:]
-
         for agent in agents {
-            let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
-            let events = Self.sliceEventsAfterSubagentReset(allEvents, actorTag: agent)
-            var agentMessages: [ConversationMessage] = []
-            var pendingExternalHookSteps: [ConversationAgentStepItem] = []
+            messagesByAgent[agent] = try await buildConversationMessages(for: agent, sessionID: sessionID)
+        }
+        return messagesByAgent
+    }
 
-            for event in events {
-                switch event.payload {
-                case let .hookExecuted(decision, durationMs) where decision.shouldDisplayInChatTimeline:
-                    pendingExternalHookSteps.append(
-                        ConversationAgentStepItem(
-                            id: event.id,
-                            kind: .externalHook(decision.eventKind),
-                            title: decision.hookID,
-                            durationMilliseconds: durationMs,
-                            status: decision.isAllowed ? .succeeded : .failed,
-                            detailContent: decision.contextSummary ?? decision.reason,
-                            actorTag: event.actorTag,
-                            startedAt: event.timestamp,
-                            completedAt: event.timestamp
-                        )
-                    )
+    private func buildConversationMessages(
+        for agent: AgentActorTag,
+        sessionID: UUID
+    ) async throws -> [ConversationMessage] {
+        let allEvents = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
+        let events = Self.sliceEventsAfterSubagentReset(allEvents, actorTag: agent)
+        var agentMessages: [ConversationMessage] = []
+        var pendingExternalHookSteps: [ConversationAgentStepItem] = []
 
-                case let .userPromptSubmitted(preview, blobRef, attachments, slashCommandSlug, mentions):
-                    let resolvedText = await resolvePayloadText(
-                        preview: preview,
-                        blobReference: blobRef,
-                        sessionID: sessionID
-                    )
-                    agentMessages.append(
-                        ConversationMessage(
-                            id: event.id,
-                            role: .user,
-                            text: resolvedText,
-                            timestamp: event.timestamp,
-                            attachments: attachments,
-                            mentions: mentions,
-                            invokedSlashCommandSlug: slashCommandSlug,
-                            actorTag: event.actorTag
-                        )
-                    )
-
-                case let .agentResponseEmitted(
-                    preview,
-                    blobRef,
-                    steps,
-                    totalDuration,
-                    hasChanges,
-                    grill,
-                    hasPlan,
-                    roleTitle,
-                    outcome
-                ):
-                    let resolvedText = await resolvePayloadText(
-                        preview: preview,
-                        blobReference: blobRef,
-                        sessionID: sessionID
-                    )
-                    let resolvedSteps = await resolveStepBlobs(steps, sessionID: sessionID)
-                    let (messageText, executionSteps): (String, [ConversationAgentStepItem]) =
-                        if resolvedSteps.isEmpty, resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
-                            ConversationContentParser.extractLegacyInlineToolSteps(from: resolvedText)
-                        } else {
-                            (resolvedText, resolvedSteps)
-                        }
-
-                    agentMessages.append(
-                        ConversationMessage(
-                            id: event.id,
-                            role: .agent,
-                            text: messageText,
-                            timestamp: event.timestamp,
-                            externalHookSteps: pendingExternalHookSteps,
-                            executionSteps: executionSteps,
-                            totalWorkedDurationMilliseconds: totalDuration,
-                            hasFileChangesInTurn: hasChanges,
-                            grillQuestionPayload: grill,
-                            hasActionablePlanArtifact: hasPlan,
-                            actorTag: event.actorTag,
-                            actorRoleTitle: roleTitle ?? agent.defaultRoleTitle,
-                            interactiveOutcome: outcome
-                        )
-                    )
-                    pendingExternalHookSteps.removeAll()
-
-                case let .contextCompacted(summary):
-                    agentMessages.append(
-                        ConversationMessage(
-                            id: event.id,
-                            role: .agent,
-                            text: "",
-                            timestamp: event.timestamp,
-                            compactionSummary: summary,
-                            actorTag: event.actorTag
-                        )
-                    )
-
-                case let .agentTurnRated(targetMessageID, rating):
-                    if let targetIndex = agentMessages.lastIndex(where: { $0.id == targetMessageID }) {
-                        agentMessages[targetIndex].taskRating = rating
-                    }
-
-                default:
-                    break
-                }
-            }
-
-            if !pendingExternalHookSteps.isEmpty, !agentMessages.isEmpty {
-                agentMessages.append(ConversationMessage(
-                    role: .agent,
-                    text: "",
-                    externalHookSteps: pendingExternalHookSteps
-                ))
-            }
-            messagesByAgent[agent] = agentMessages
+        for event in events {
+            await applyConversationEvent(
+                event,
+                agent: agent,
+                sessionID: sessionID,
+                messages: &agentMessages,
+                pendingHookSteps: &pendingExternalHookSteps
+            )
         }
 
-        return messagesByAgent
+        if !pendingExternalHookSteps.isEmpty, !agentMessages.isEmpty {
+            agentMessages.append(ConversationMessage(
+                role: .agent,
+                text: "",
+                externalHookSteps: pendingExternalHookSteps
+            ))
+        }
+        return agentMessages
+    }
+
+    private func applyConversationEvent(
+        _ event: AgentSessionEvent,
+        agent: AgentActorTag,
+        sessionID: UUID,
+        messages: inout [ConversationMessage],
+        pendingHookSteps: inout [ConversationAgentStepItem]
+    ) async {
+        switch event.payload {
+        case let .hookExecuted(decision, durationMs) where decision.shouldDisplayInChatTimeline:
+            pendingHookSteps.append(makeHookTimelineStep(event: event, decision: decision, durationMs: durationMs))
+
+        case let .userPromptSubmitted(preview, blobRef, attachments, slashCommandSlug, mentions):
+            let resolvedText = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
+            messages.append(ConversationMessage(
+                id: event.id, role: .user, text: resolvedText, timestamp: event.timestamp,
+                attachments: attachments, mentions: mentions,
+                invokedSlashCommandSlug: slashCommandSlug, actorTag: event.actorTag
+            ))
+
+        case let .agentResponseEmitted(
+            preview, blobRef, steps, totalDuration, hasChanges, grill, hasPlan, roleTitle, outcome
+        ):
+            let message = await makeAgentResponseMessage(
+                event: event,
+                agent: agent,
+                sessionID: sessionID,
+                pendingHookSteps: pendingHookSteps,
+                payload: AgentResponsePayload(
+                    preview: preview,
+                    blobRef: blobRef,
+                    steps: steps,
+                    totalDuration: totalDuration,
+                    hasChanges: hasChanges,
+                    grill: grill,
+                    hasPlan: hasPlan,
+                    roleTitle: roleTitle,
+                    outcome: outcome
+                )
+            )
+            messages.append(message)
+            pendingHookSteps.removeAll()
+
+        case let .contextCompacted(summary):
+            messages.append(ConversationMessage(
+                id: event.id,
+                role: .agent,
+                text: "",
+                timestamp: event.timestamp,
+                compactionSummary: summary,
+                actorTag: event.actorTag
+            ))
+
+        case let .agentTurnRated(targetMessageID, rating):
+            if let targetIndex = messages.lastIndex(where: { $0.id == targetMessageID }) {
+                messages[targetIndex].taskRating = rating
+            }
+
+        default:
+            break
+        }
+    }
+
+    private func makeHookTimelineStep(
+        event: AgentSessionEvent,
+        decision: AgentHookDecision,
+        durationMs: Int
+    ) -> ConversationAgentStepItem {
+        ConversationAgentStepItem(
+            id: event.id,
+            kind: .externalHook(decision.eventKind),
+            title: decision.hookID,
+            durationMilliseconds: durationMs,
+            status: decision.isAllowed ? .succeeded : .failed,
+            detailContent: decision.contextSummary ?? decision.reason,
+            actorTag: event.actorTag,
+            startedAt: event.timestamp,
+            completedAt: event.timestamp
+        )
+    }
+
+    private struct AgentResponsePayload {
+        let preview: String
+        let blobRef: SessionBlobReference?
+        let steps: [ConversationAgentStepItem]
+        let totalDuration: Int?
+        let hasChanges: Bool
+        let grill: InteractiveGrillQuestionPayload?
+        let hasPlan: Bool
+        let roleTitle: String?
+        let outcome: ConversationInteractiveOutcome?
+    }
+
+    private func makeAgentResponseMessage(
+        event: AgentSessionEvent,
+        agent: AgentActorTag,
+        sessionID: UUID,
+        pendingHookSteps: [ConversationAgentStepItem],
+        payload: AgentResponsePayload
+    ) async -> ConversationMessage {
+        let resolvedText = await resolvePayloadText(
+            preview: payload.preview,
+            blobReference: payload.blobRef,
+            sessionID: sessionID
+        )
+        let resolvedSteps = await resolveStepBlobs(payload.steps, sessionID: sessionID)
+        let (messageText, executionSteps): (String, [ConversationAgentStepItem]) =
+            if resolvedSteps.isEmpty, resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
+                ConversationContentParser.extractLegacyInlineToolSteps(from: resolvedText)
+            } else {
+                (resolvedText, resolvedSteps)
+            }
+        return ConversationMessage(
+            id: event.id,
+            role: .agent,
+            text: messageText,
+            timestamp: event.timestamp,
+            externalHookSteps: pendingHookSteps,
+            executionSteps: executionSteps,
+            totalWorkedDurationMilliseconds: payload.totalDuration,
+            hasFileChangesInTurn: payload.hasChanges,
+            grillQuestionPayload: payload.grill,
+            hasActionablePlanArtifact: payload.hasPlan,
+            actorTag: event.actorTag,
+            actorRoleTitle: payload.roleTitle ?? agent.defaultRoleTitle,
+            interactiveOutcome: payload.outcome
+        )
     }
 
     /// Собирает единую хронологическую ленту группового чата для всех активных агентов сессии (`[MA]` + `[SA-1..N]`).
@@ -215,6 +257,7 @@ package struct SessionCatalogService: Sendable {
     }
 
     /// Реконструирует детерминированный список изменённых файлов сессии из событий `.fileChanged`.
+    // periphery:ignore
     package func loadSessionChangedFiles(
         sessionID: UUID,
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,

@@ -13,6 +13,14 @@ package struct DesignSystemGalleryView: View {
         static let tileDemoID = "demo-agent"
         static let treeRootID = "src"
         static let treeChildID = "palette"
+        static let filterWarningID = 3
+        static let filterErrorID = 4
+        static let ringHealthyOuter: Double = 0.78
+        static let ringHealthyInner: Double = 0.64
+        static let ringWarningOuter: Double = 0.22
+        static let ringWarningInner: Double = 0.45
+        static let ringCriticalOuter: Double = 0.08
+        static let ringCriticalInner: Double = 0.12
     }
 
     private enum GallerySectionKind: String, CaseIterable {
@@ -31,6 +39,7 @@ package struct DesignSystemGalleryView: View {
     private let onTriggerModal: (() -> Void)?
 
     @State private var searchQuery = ""
+    // periphery:ignore
     @State private var toggleValue = true
     @State private var selectedSegment = 0
     @State private var isPopoverPresented = false
@@ -129,90 +138,105 @@ package struct DesignSystemGalleryView: View {
 
     private var buttonsAndOverlaysSection: some View {
         sectionContainer(title: AppStrings.DesignSystem.sectionButtons(manager: manager)) {
-            HStack(spacing: DSSpacing.sm) {
-                DSButton(title: "Primary", leadingSymbol: AppSymbols.sparkles, variant: .primary) {}
-                DSButton(title: "Secondary", variant: .secondary) {}
-                DSButton(title: "Ghost", variant: .ghost) {}
-                DSButton(title: "Destructive", variant: .destructive) {}
-                DSButton(title: "Loading", variant: .secondary, isLoading: true) {}
+            buttonVariantsRow
+            buttonSizesAndPopoverRow
+            overlayTriggersRow
+        }
+    }
+
+    private var buttonVariantsRow: some View {
+        HStack(spacing: DSSpacing.sm) {
+            DSButton(title: "Primary", leadingSymbol: AppSymbols.sparkles, variant: .primary) {}
+            DSButton(title: "Secondary", variant: .secondary) {}
+            DSButton(title: "Ghost", variant: .ghost) {}
+            DSButton(title: "Destructive", variant: .destructive) {}
+            DSButton(title: "Loading", variant: .secondary, isLoading: true) {}
+        }
+    }
+
+    private var buttonSizesAndPopoverRow: some View {
+        HStack(spacing: DSSpacing.sm) {
+            DSButton(title: "Compact", variant: .secondary, size: .compact) {}
+            DSButton(title: "Regular", variant: .secondary, size: .regular) {}
+            DSButton(title: "Large", variant: .secondary, size: .large) {}
+
+            DSIconButton(systemImage: AppSymbols.settings, tooltip: "Settings", variant: .outlined) {}
+            DSIconButton(systemImage: AppSymbols.pinFilled, tooltip: "Pinned", variant: .ghost, isActive: true) {}
+
+            DSButton(
+                title: AppStrings.DesignSystem.demoPopoverButton(manager: manager),
+                leadingSymbol: AppSymbols.chevronDown,
+                variant: .secondary,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.DesignSystem.demoPopoverButton
+            ) {
+                isPopoverPresented.toggle()
             }
-
-            HStack(spacing: DSSpacing.sm) {
-                DSButton(title: "Compact", variant: .secondary, size: .compact) {}
-                DSButton(title: "Regular", variant: .secondary, size: .regular) {}
-                DSButton(title: "Large", variant: .secondary, size: .large) {}
-
-                DSIconButton(systemImage: AppSymbols.settings, tooltip: "Settings", variant: .outlined) {}
-                DSIconButton(systemImage: AppSymbols.pinFilled, tooltip: "Pinned", variant: .ghost, isActive: true) {}
-
-                DSButton(
-                    title: AppStrings.DesignSystem.demoPopoverButton(manager: manager),
-                    leadingSymbol: AppSymbols.chevronDown,
-                    variant: .secondary,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.DesignSystem.demoPopoverButton
-                ) {
-                    isPopoverPresented.toggle()
-                }
-                .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
-                    DSPopoverContainer {
-                        DSPopoverOptionRow(
-                            title: "Default Policy",
-                            subtitle: "Balanced sandbox",
-                            systemImage: AppSymbols.securityShield,
-                            isSelected: popoverSelection == "default",
-                            tone: .accent
-                        ) {
-                            popoverSelection = "default"
-                            isPopoverPresented = false
-                        }
-                        DSPopoverOptionRow(
-                            title: "Strict Isolation",
-                            subtitle: "Read-only workspace",
-                            systemImage: AppSymbols.bolt,
-                            isSelected: popoverSelection == "strict",
-                            tone: .warning
-                        ) {
-                            popoverSelection = "strict"
-                            isPopoverPresented = false
-                        }
-                    }
-                    .padding(DSSpacing.xs)
-                }
+            .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
+                popoverDemoContent
             }
+        }
+    }
 
-            if onTriggerBanner != nil || onTriggerEscalation != nil || onTriggerModal != nil {
-                HStack(spacing: DSSpacing.sm) {
-                    if let onTriggerBanner {
-                        DSButton(
-                            title: AppStrings.DesignSystem.demoBannerButton(manager: manager),
-                            leadingSymbol: AppSymbols.statusInfo,
-                            variant: .secondary,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.DesignSystem.demoBannerButton,
-                            action: onTriggerBanner
-                        )
-                    }
-                    if let onTriggerEscalation {
-                        DSButton(
-                            title: AppStrings.DesignSystem.demoEscalationButton(manager: manager),
-                            leadingSymbol: AppSymbols.securityShield,
-                            variant: .destructive,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.DesignSystem.demoEscalationButton,
-                            action: onTriggerEscalation
-                        )
-                    }
-                    if let onTriggerModal {
-                        DSButton(
-                            title: AppStrings.DesignSystem.demoModalButton(manager: manager),
-                            leadingSymbol: AppSymbols.openExternalApp,
-                            variant: .primary,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.DesignSystem.demoModalButton,
-                            action: onTriggerModal
-                        )
-                    }
+    private var popoverDemoContent: some View {
+        DSPopoverContainer {
+            DSPopoverOptionRow(
+                title: "Default Policy",
+                subtitle: "Balanced sandbox",
+                systemImage: AppSymbols.securityShield,
+                isSelected: popoverSelection == "default",
+                tone: .accent
+            ) {
+                popoverSelection = "default"
+                isPopoverPresented = false
+            }
+            DSPopoverOptionRow(
+                title: "Strict Isolation",
+                subtitle: "Read-only workspace",
+                systemImage: AppSymbols.bolt,
+                isSelected: popoverSelection == "strict",
+                tone: .warning
+            ) {
+                popoverSelection = "strict"
+                isPopoverPresented = false
+            }
+        }
+        .padding(DSSpacing.xs)
+    }
+
+    @ViewBuilder
+    private var overlayTriggersRow: some View {
+        if onTriggerBanner != nil || onTriggerEscalation != nil || onTriggerModal != nil {
+            HStack(spacing: DSSpacing.sm) {
+                if let onTriggerBanner {
+                    DSButton(
+                        title: AppStrings.DesignSystem.demoBannerButton(manager: manager),
+                        leadingSymbol: AppSymbols.statusInfo,
+                        variant: .secondary,
+                        size: .compact,
+                        accessibilityID: AppAccessibilityIDs.DesignSystem.demoBannerButton,
+                        action: onTriggerBanner
+                    )
+                }
+                if let onTriggerEscalation {
+                    DSButton(
+                        title: AppStrings.DesignSystem.demoEscalationButton(manager: manager),
+                        leadingSymbol: AppSymbols.securityShield,
+                        variant: .destructive,
+                        size: .compact,
+                        accessibilityID: AppAccessibilityIDs.DesignSystem.demoEscalationButton,
+                        action: onTriggerEscalation
+                    )
+                }
+                if let onTriggerModal {
+                    DSButton(
+                        title: AppStrings.DesignSystem.demoModalButton(manager: manager),
+                        leadingSymbol: AppSymbols.openExternalApp,
+                        variant: .primary,
+                        size: .compact,
+                        accessibilityID: AppAccessibilityIDs.DesignSystem.demoModalButton,
+                        action: onTriggerModal
+                    )
                 }
             }
         }
@@ -235,8 +259,18 @@ package struct DesignSystemGalleryView: View {
                 items: [
                     DSIconFilterItem(id: 1, systemImage: AppSymbols.statusSuccess, tooltip: "Success", tone: .success),
                     DSIconFilterItem(id: 2, systemImage: AppSymbols.statusInfo, tooltip: "Info", tone: .info),
-                    DSIconFilterItem(id: 3, systemImage: AppSymbols.statusWarning, tooltip: "Warning", tone: .warning),
-                    DSIconFilterItem(id: 4, systemImage: AppSymbols.statusError, tooltip: "Error", tone: .danger)
+                    DSIconFilterItem(
+                        id: Tokens.filterWarningID,
+                        systemImage: AppSymbols.statusWarning,
+                        tooltip: "Warning",
+                        tone: .warning
+                    ),
+                    DSIconFilterItem(
+                        id: Tokens.filterErrorID,
+                        systemImage: AppSymbols.statusError,
+                        tooltip: "Error",
+                        tone: .danger
+                    )
                 ],
                 selection: Binding(
                     get: { selectedSegment == 0 ? nil : selectedSegment },
@@ -256,52 +290,10 @@ package struct DesignSystemGalleryView: View {
         sectionContainer(title: AppStrings.DesignSystem.sectionBadges(manager: manager)) {
             DSSurfaceCard {
                 VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                    HStack(spacing: DSSpacing.sm) {
-                        ForEach(visibleChips, id: \.self) { chip in
-                            DSChip(
-                                text: chip,
-                                codePrefix: "TAG",
-                                tone: .info,
-                                onRemove: {
-                                    visibleChips.removeAll { $0 == chip }
-                                }
-                            )
-                        }
-                        if visibleChips.isEmpty {
-                            DSButton(title: "Reset Chips", variant: .ghost, size: .compact) {
-                                visibleChips = ["Swift 6.2", "MainActor", "Liquid Glass"]
-                            }
-                        }
-                    }
-
+                    chipsDemoRow
                     DSDivider()
-
-                    HStack(spacing: DSSpacing.md) {
-                        DSConcentricRingsView(
-                            outerProgress: 0.78,
-                            innerProgress: 0.64,
-                            outerTone: .success,
-                            innerTone: .teal,
-                            centerLabel: "78%"
-                        )
-                        DSConcentricRingsView(
-                            outerProgress: 0.22,
-                            innerProgress: 0.45,
-                            outerTone: .warning,
-                            innerTone: .teal,
-                            centerLabel: "22%"
-                        )
-                        DSConcentricRingsView(
-                            outerProgress: 0.08,
-                            innerProgress: 0.12,
-                            outerTone: .danger,
-                            innerTone: .teal,
-                            centerLabel: "8%"
-                        )
-                    }
-
+                    concentricRingsDemoRow
                     DSDivider()
-
                     DSEmptyState(
                         systemImage: AppSymbols.sparkles,
                         title: "No Active Artifacts",
@@ -309,6 +301,52 @@ package struct DesignSystemGalleryView: View {
                     )
                 }
             }
+        }
+    }
+
+    private var chipsDemoRow: some View {
+        HStack(spacing: DSSpacing.sm) {
+            ForEach(visibleChips, id: \.self) { chip in
+                DSChip(
+                    text: chip,
+                    codePrefix: "TAG",
+                    tone: .info,
+                    onRemove: {
+                        visibleChips.removeAll { $0 == chip }
+                    }
+                )
+            }
+            if visibleChips.isEmpty {
+                DSButton(title: "Reset Chips", variant: .ghost, size: .compact) {
+                    visibleChips = ["Swift 6.2", "MainActor", "Liquid Glass"]
+                }
+            }
+        }
+    }
+
+    private var concentricRingsDemoRow: some View {
+        HStack(spacing: DSSpacing.md) {
+            DSConcentricRingsView(
+                outerProgress: Tokens.ringHealthyOuter,
+                innerProgress: Tokens.ringHealthyInner,
+                outerTone: .success,
+                innerTone: .teal,
+                centerLabel: "78%"
+            )
+            DSConcentricRingsView(
+                outerProgress: Tokens.ringWarningOuter,
+                innerProgress: Tokens.ringWarningInner,
+                outerTone: .warning,
+                innerTone: .teal,
+                centerLabel: "22%"
+            )
+            DSConcentricRingsView(
+                outerProgress: Tokens.ringCriticalOuter,
+                innerProgress: Tokens.ringCriticalInner,
+                outerTone: .danger,
+                innerTone: .teal,
+                centerLabel: "8%"
+            )
         }
     }
 
@@ -334,34 +372,7 @@ package struct DesignSystemGalleryView: View {
                 onAccessoryTap: {}
             )
 
-            DSSurfaceCard(padding: DSSpacing.sm) {
-                VStack(spacing: DSSpacing.xxs) {
-                    DSTreeRow(
-                        title: "Sources/DesignSystem",
-                        systemImage: AppSymbols.folder,
-                        indentLevel: 0,
-                        isExpandable: true,
-                        isExpanded: isTreeExpanded,
-                        isSelected: selectedTreeNode == Tokens.treeRootID,
-                        badgeText: "DIR",
-                        tone: .info,
-                        onToggleExpand: { isTreeExpanded.toggle() },
-                        onSelect: { selectedTreeNode = Tokens.treeRootID }
-                    )
-                    if isTreeExpanded {
-                        DSTreeRow(
-                            title: "ThemePalette.swift",
-                            subtitle: "22 semantic slots",
-                            systemImage: AppSymbols.document,
-                            indentLevel: 1,
-                            isSelected: selectedTreeNode == Tokens.treeChildID,
-                            badgeText: "FILE",
-                            tone: .success,
-                            onSelect: { selectedTreeNode = Tokens.treeChildID }
-                        )
-                    }
-                }
-            }
+            treeDemoCard
 
             DSBanner(
                 tone: .warning,
@@ -369,6 +380,37 @@ package struct DesignSystemGalleryView: View {
                 title: "Untrusted Workspace Hook",
                 message: "Review SHA-256 digest before executing external pre-tool script."
             )
+        }
+    }
+
+    private var treeDemoCard: some View {
+        DSSurfaceCard(padding: DSSpacing.sm) {
+            VStack(spacing: DSSpacing.xxs) {
+                DSTreeRow(
+                    title: "Sources/DesignSystem",
+                    systemImage: AppSymbols.folder,
+                    indentLevel: 0,
+                    isExpandable: true,
+                    isExpanded: isTreeExpanded,
+                    isSelected: selectedTreeNode == Tokens.treeRootID,
+                    badgeText: "DIR",
+                    tone: .info,
+                    onToggleExpand: { isTreeExpanded.toggle() },
+                    onSelect: { selectedTreeNode = Tokens.treeRootID }
+                )
+                if isTreeExpanded {
+                    DSTreeRow(
+                        title: "ThemePalette.swift",
+                        subtitle: "22 semantic slots",
+                        systemImage: AppSymbols.document,
+                        indentLevel: 1,
+                        isSelected: selectedTreeNode == Tokens.treeChildID,
+                        badgeText: "FILE",
+                        tone: .success,
+                        onSelect: { selectedTreeNode = Tokens.treeChildID }
+                    )
+                }
+            }
         }
     }
 

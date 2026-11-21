@@ -8,6 +8,7 @@ internal import MCP
 import EngineSandbox
 import Foundation
 
+// periphery:ignore
 package enum MCPKeychainTokenTokens: Sendable {
     package static let defaultTokenType = "Bearer"
     package static let accessTokenCodingKey = "access_token"
@@ -18,6 +19,7 @@ package enum MCPKeychainTokenTokens: Sendable {
 }
 
 /// Доменное представление сохранённого OAuth 2.1 токена (RFC 6749 JSON) без утечки типов SDK `MCP`.
+// periphery:ignore
 package struct StoredOAuthTokenRecord: Codable, Sendable, Equatable, Hashable {
     package let accessToken: String
     package let tokenType: String
@@ -60,6 +62,7 @@ package final class MCPKeychainTokenStorage: Sendable {
         self.keychain = keychain
     }
 
+    // periphery:ignore
     package func saveTokenRecord(_ record: StoredOAuthTokenRecord) {
         guard let data = try? encoder.encode(record),
               let json = String(data: data, encoding: .utf8) else { return }
@@ -70,6 +73,7 @@ package final class MCPKeychainTokenStorage: Sendable {
         )
     }
 
+    // periphery:ignore
     package func loadTokenRecord() -> StoredOAuthTokenRecord? {
         guard let json = try? keychain.loadServerSecret(
                   serverID: serverID,
@@ -81,6 +85,7 @@ package final class MCPKeychainTokenStorage: Sendable {
         return try? decoder.decode(StoredOAuthTokenRecord.self, from: data)
     }
 
+    // periphery:ignore
     package var hasStoredToken: Bool {
         loadTokenRecord() != nil
     }

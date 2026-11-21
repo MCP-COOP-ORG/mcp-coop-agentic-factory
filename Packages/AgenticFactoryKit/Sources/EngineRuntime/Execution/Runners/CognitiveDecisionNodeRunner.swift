@@ -4,10 +4,10 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
-package import Foundation
+import Foundation
 
 /// Результат работы негенеративного узла `[DEC]` при обработке `consult_decision`.
-package enum CognitiveDecisionNodeOutcome: Sendable, Equatable {
+enum CognitiveDecisionNodeOutcome: Sendable, Equatable {
     case succeeded(
         verdict: ConsultDecisionVerdict,
         completedStep: ConversationAgentStepItem
@@ -16,22 +16,23 @@ package enum CognitiveDecisionNodeOutcome: Sendable, Equatable {
 }
 
 /// Типизированные промпт-инструкции системных вопросов `CognitiveDecisionNodeRunner` (`Zero-Hardcode`).
-package enum CognitiveDecisionNodeTokens: Sendable {
-    package static let systemCanResolveInstructions = "The provided context and project rules contain enough unambiguous information to resolve all requested questions without asking the human user."
+enum CognitiveDecisionNodeTokens: Sendable {
+    static let systemCanResolveInstructions = "The provided context and project rules contain enough unambiguous information to resolve all requested questions without asking the human user."
 }
 
 /// Специализированный раннер когнитивного узла `[DEC]` поверх `DecisionsChainExecutor`.
 /// Выполняет `100%` безконтекстную оценку вопросов (`0` истории чата, `0` выходных токенов), автоматически добавляя
 /// системный `noul`-индикатор `can_resolve_without_user`, и возвращает либо `RESOLVED`, либо `ESCALATE_TO_USER`.
-package struct CognitiveDecisionNodeRunner: Sendable {
+struct CognitiveDecisionNodeRunner: Sendable {
     private let decisionsExecutor: DecisionsChainExecutor
 
-    package init(decisionsExecutor: DecisionsChainExecutor) {
+    init(decisionsExecutor: DecisionsChainExecutor) {
         self.decisionsExecutor = decisionsExecutor
     }
 
     /// Выполняет безконтекстную консультацию в узле `[DEC]` с публикацией шага `.cognitiveNode(.decision)` в таймлайне.
-    package func runDecisionNode(
+    // swiftlint:disable:next function_parameter_count
+    func runDecisionNode(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
         arguments: ConsultDecisionToolArguments,
@@ -82,7 +83,27 @@ package struct CognitiveDecisionNodeRunner: Sendable {
         )
 
         let fallbackDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: nodeClock)
+        return await finalizeDecisionOutcome(
+            evaluationOutcome,
+            stepID: stepID,
+            stepTarget: stepTarget,
+            detailPrompt: detailPrompt,
+            fallbackDurationMs: fallbackDurationMs,
+            arguments: arguments,
+            onStepCompleted: onStepCompleted
+        )
+    }
 
+    // swiftlint:disable:next function_parameter_count
+    private func finalizeDecisionOutcome(
+        _ evaluationOutcome: DecisionsChainEvaluationOutcome,
+        stepID: UUID,
+        stepTarget: String,
+        detailPrompt: String,
+        fallbackDurationMs: Int,
+        arguments: ConsultDecisionToolArguments,
+        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+    ) async -> CognitiveDecisionNodeOutcome {
         switch evaluationOutcome {
         case let .failure(errorMessage):
             let failedStep = ConversationAgentStepItem.makeCognitiveNodeStep(

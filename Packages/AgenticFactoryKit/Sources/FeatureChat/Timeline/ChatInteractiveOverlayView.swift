@@ -103,52 +103,59 @@ struct ChatInteractiveOverlayView: View {
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            ForEach(payload.options) { option in
-                Button {
-                    Task {
-                        await chatSession.submitGrillAnswers(selectedOptionID: option.id)
-                    }
-                } label: {
-                    HStack(spacing: DSSpacing.xs) {
-                        Text(verbatim: option.title)
-                            .font(DSTypography.bodyMedium)
-                            .foregroundStyle(theme.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if option.isRecommended {
-                            DSBadge(
-                                text: AppStrings.Chat.grillRecommended(manager: languageManager),
-                                tone: .accent
-                            )
-                        }
-                    }
-                    .dsElevatedInteractiveRow()
-                }
-                .buttonStyle(.plain)
-                .pointingHandCursor()
-                .accessibilityIdentifier(AppAccessibilityIDs.Chat.grillOption(option.id))
-            }
+            grillOptionsList(for: payload)
+            grillCustomAnswerRow
+        }
+    }
 
-            HStack(spacing: DSSpacing.xs) {
-                DSTextField(
-                    placeholder: AppStrings.Chat.grillHeader(manager: languageManager),
-                    text: $customGrillAnswer,
-                    accessibilityID: AppAccessibilityIDs.Chat.grillCustomAnswerField
-                )
-                DSButton(
-                    title: AppStrings.Chat.undoConfirm(manager: languageManager),
-                    variant: .primary,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Chat.grillSubmitButton
-                ) {
-                    let answer = customGrillAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !answer.isEmpty else { return }
-                    customGrillAnswer = ""
-                    Task {
-                        await chatSession.submitGrillAnswers(
-                            selectedOptionID: Tokens.customOptionID,
-                            customAnswer: answer
+    private func grillOptionsList(for payload: InteractiveGrillQuestionPayload) -> some View {
+        ForEach(payload.options) { option in
+            Button {
+                Task {
+                    await chatSession.submitGrillAnswers(selectedOptionID: option.id)
+                }
+            } label: {
+                HStack(spacing: DSSpacing.xs) {
+                    Text(verbatim: option.title)
+                        .font(DSTypography.bodyMedium)
+                        .foregroundStyle(theme.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if option.isRecommended {
+                        DSBadge(
+                            text: AppStrings.Chat.grillRecommended(manager: languageManager),
+                            tone: .accent
                         )
                     }
+                }
+                .dsElevatedInteractiveRow()
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .accessibilityIdentifier(AppAccessibilityIDs.Chat.grillOption(option.id))
+        }
+    }
+
+    private var grillCustomAnswerRow: some View {
+        HStack(spacing: DSSpacing.xs) {
+            DSTextField(
+                placeholder: AppStrings.Chat.grillHeader(manager: languageManager),
+                text: $customGrillAnswer,
+                accessibilityID: AppAccessibilityIDs.Chat.grillCustomAnswerField
+            )
+            DSButton(
+                title: AppStrings.Chat.undoConfirm(manager: languageManager),
+                variant: .primary,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.Chat.grillSubmitButton
+            ) {
+                let answer = customGrillAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !answer.isEmpty else { return }
+                customGrillAnswer = ""
+                Task {
+                    await chatSession.submitGrillAnswers(
+                        selectedOptionID: Tokens.customOptionID,
+                        customAnswer: answer
+                    )
                 }
             }
         }

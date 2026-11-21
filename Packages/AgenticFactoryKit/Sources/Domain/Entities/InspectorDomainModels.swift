@@ -7,7 +7,9 @@ package import Foundation
 
 /// Общий контракт элемента инспектора, привязанного к критерию сортировки и фильтрации.
 package protocol InspectorCriterionAssociable: Identifiable, Equatable {
+    // periphery:ignore
     associatedtype Criterion: Equatable
+    // periphery:ignore
     var criterion: Criterion { get }
 }
 
@@ -17,15 +19,6 @@ package protocol InspectorFileNamedItem: Sendable {
 }
 
 package extension InspectorFileNamedItem {
-    /// Расширение файла вместе с точкой (например, `.swift`, `.md`) или `nil`, если расширение отсутствует.
-    var fileExtensionWithDot: String? {
-        let ext = (fileName as NSString).pathExtension
-        guard !ext.isEmpty else {
-            return nil
-        }
-        return "\(InspectorFileSyntaxTokens.extensionDotCharacter)\(ext)"
-    }
-
     /// Полное имя файла для тултипа при усечении текста.
     var fullTooltipText: String {
         fileName
@@ -61,7 +54,6 @@ package enum InspectorFileSyntaxTokens: Sendable {
     package static let extensionDotCharacter = "."
     package static let rootDirectoryFallback = "."
     package static let parentTraversalToken = ".."
-    package static let nulCharacter: Character = "\0"
     package static let nulScalar: UnicodeScalar = "\0"
     package static let fallbackSanitizedFileName = "artifact.txt"
 

@@ -6,14 +6,26 @@
 internal import Charts
 import DesignSystem
 import Domain
-import PresentationState
 import SwiftUI
 
 extension TelemetryTurnsSplitChartView {
     func pinnedSummaryChart(colorMap: [String: Color]) -> some View {
         let summaryLabel = AppStrings.Telemetry.summaryLabel(manager: languageManager)
         let summaryYMax = Int(ceil(Double(max(1, snapshot.summary.totalTokens)) * Tokens.yScaleHeadroomMultiplier))
-        return Chart {
+        return summaryBarChart(summaryLabel: summaryLabel, colorMap: colorMap)
+            .padding(.top, Tokens.chartTopPadding)
+            .chartYScale(domain: 0 ... summaryYMax)
+            .chartYAxis { summaryYAxis }
+            .chartXAxis { summaryXAxis(label: summaryLabel) }
+            .frame(width: Tokens.summaryChartWidth, height: Tokens.chartHeight)
+            .chartOverlay { proxy in
+                summaryChartOverlay(proxy: proxy, summaryLabel: summaryLabel)
+            }
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetrySummaryBar)
+    }
+
+    private func summaryBarChart(summaryLabel: String, colorMap: [String: Color]) -> some View {
+        Chart {
             if snapshot.summary.segments.isEmpty {
                 BarMark(
                     x: .value(Tokens.summaryAxisKey, summaryLabel),
@@ -36,69 +48,70 @@ extension TelemetryTurnsSplitChartView {
                             in: theme
                         ).opacity(opacity)
                     )
-                    .cornerRadius(Tokens.barCornerRadius)
+                    .clipShape(.rect(cornerRadius: Tokens.barCornerRadius))
                 }
             }
         }
-        .padding(.top, Tokens.chartTopPadding)
-        .chartYScale(domain: 0 ... summaryYMax)
-        .chartYAxis {
-            AxisMarks(position: .trailing) { value in
-                if let intVal = value.as(Int.self) {
-                    AxisValueLabel {
-                        Text(AgentTelemetryTokens.formatCompactTokens(intVal))
-                            .font(DSTypography.monoMicro)
-                            .foregroundStyle(theme.textMuted)
-                            .frame(minWidth: Tokens.yAxisLabelMinWidth, alignment: .trailing)
-                    }
-                }
-            }
-        }
-        .chartXAxis {
-            AxisMarks { _ in
+    }
+
+    @AxisContentBuilder
+    private var summaryYAxis: some AxisContent {
+        AxisMarks(position: .trailing) { value in
+            if let intVal = value.as(Int.self) {
                 AxisValueLabel {
-                    Text(summaryLabel)
-                        .font(DSTypography.monoCaption)
-                        .foregroundStyle(theme.textPrimary)
+                    Text(AgentTelemetryTokens.formatCompactTokens(intVal))
+                        .font(DSTypography.monoMicro)
+                        .foregroundStyle(theme.textMuted)
+                        .frame(minWidth: Tokens.yAxisLabelMinWidth, alignment: .trailing)
                 }
             }
         }
-        .frame(width: Tokens.summaryChartWidth, height: Tokens.chartHeight)
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                Rectangle()
-                    .fill(Color.clear)
-                    .contentShape(Rectangle())
-                    .pointingHandCursor()
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case let .active(location):
-                            guard let plotFrame = proxy.plotFrame else {
-                                clearHover()
-                                return
-                            }
-                            let plotOrigin = geometry[plotFrame].origin
-                            let localY = location.y - plotOrigin.y
-                            guard let yVal = proxy.value(atY: localY, as: Double.self),
-                                  let segment = segmentAt(yValue: yVal, in: snapshot.summary.segments) else {
-                                clearHover()
-                                return
-                            }
-                            let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
-                            hoveredAnchorX = spaceFrame.minX + location.x
-                            hoveredAnchorTopY = spaceFrame.minY + location.y
-                            hoveredSegment = TelemetrySegmentHoverPayload(turnLabel: summaryLabel, segment: segment)
-                        case .ended:
-                            clearHover()
-                        }
-                    }
-                    .onTapGesture {
-                        summaryAnchorRect = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
-                        isSummaryPopoverPresented = true
-                    }
+    }
+
+    @AxisContentBuilder
+    private func summaryXAxis(label: String) -> some AxisContent {
+        AxisMarks { _ in
+            AxisValueLabel {
+                Text(label)
+                    .font(DSTypography.monoCaption)
+                    .foregroundStyle(theme.textPrimary)
             }
         }
-        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetrySummaryBar)
+    }
+
+    private func summaryChartOverlay(proxy: ChartProxy, summaryLabel: String) -> some View {
+        GeometryReader { geometry in
+            Rectangle()
+                .fill(Color.clear)
+                .contentShape(Rectangle())
+                .pointingHandCursor()
+                .onContinuousHover { phase in
+                    switch phase {
+                    case let .active(location):
+                        guard let plotFrame = proxy.plotFrame else {
+                            clearHover()
+                            return
+                        }
+                        let plotOrigin = geometry[plotFrame].origin
+                        let localY = location.y - plotOrigin.y
+                        guard let yVal = proxy.value(atY: localY, as: Double.self),
+                              let segment = segmentAt(yValue: yVal, in: snapshot.summary.segments) else {
+                            clearHover()
+                            return
+                        }
+                        let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
+                        hoveredAnchorX = spaceFrame.minX + location.x
+                        hoveredAnchorTopY = spaceFrame.minY + location.y
+                        hoveredSegment = TelemetrySegmentHoverPayload(turnLabel: summaryLabel, segment: segment)
+                    case .ended:
+                        clearHover()
+                    }
+                }
+                .onTapGesture {
+                    summaryAnchorRect = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
+                    isSummaryPopoverPresented = true
+                }
+        }
     }
 
     @ViewBuilder

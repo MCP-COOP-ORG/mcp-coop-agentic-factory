@@ -69,26 +69,7 @@ struct HarnessEntityTileAndPopoverView: View {
 
                     Spacer(minLength: .zero)
 
-                    HStack(spacing: DSSpacing.xs) {
-                        scopeBadge
-                        Spacer(minLength: DSSpacing.xs)
-                        DSToggle(
-                            title: "",
-                            isOn: Binding(
-                                get: { isEnabled },
-                                set: { newValue in
-                                    Task {
-                                        await orchestrationStore.setHarnessEntityEnabled(
-                                            entity.id,
-                                            for: selectedAgentTag,
-                                            isEnabled: newValue
-                                        )
-                                    }
-                                }
-                            ),
-                            accessibilityID: AppAccessibilityIDs.HarnessDeck.entityToggle(entity.id)
-                        )
-                    }
+                    entityFooterRow
                 }
                 .padding(.horizontal, DSSpacing.sm)
                 .padding(.vertical, DSSpacing.xs)
@@ -130,6 +111,29 @@ struct HarnessEntityTileAndPopoverView: View {
             ? AppStrings.HarnessDeck.scopeLocal(manager: languageManager)
             : AppStrings.HarnessDeck.scopeGlobal(manager: languageManager)
         return DSBadge(text: scopeText, tone: entity.scope == .local ? .accent : .neutral)
+    }
+
+    private var entityFooterRow: some View {
+        HStack(spacing: DSSpacing.xs) {
+            scopeBadge
+            Spacer(minLength: DSSpacing.xs)
+            DSToggle(
+                title: "",
+                isOn: Binding(
+                    get: { isEnabled },
+                    set: { newValue in
+                        Task {
+                            await orchestrationStore.setHarnessEntityEnabled(
+                                entity.id,
+                                for: selectedAgentTag,
+                                isEnabled: newValue
+                            )
+                        }
+                    }
+                ),
+                accessibilityID: AppAccessibilityIDs.HarnessDeck.entityToggle(entity.id)
+            )
+        }
     }
 
     @ViewBuilder

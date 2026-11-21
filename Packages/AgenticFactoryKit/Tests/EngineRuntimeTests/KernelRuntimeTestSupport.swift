@@ -109,13 +109,23 @@ final class ScriptedTestLLMClient: LLMStreamingClientProtocol, LLMDecisionsClien
         }
     }
 
+    private enum SupportMetrics {
+        static let defaultInputTokens = 10
+        static let defaultOutputTokens = 5
+        static let decisionInputTokens = 12
+        static let decisionOutputTokens = 6
+    }
+
     func streamChatEvents(request: LLMChatRequest) -> AsyncThrowingStream<LLMStreamEvent, any Error> {
         let events: [LLMStreamEvent] = scriptedStreams.withLock { queue in
             recordedRequests.withLock { $0.append(request) }
             guard !queue.isEmpty else {
                 return [
                     .textDelta("Default scripted response"),
-                    .usage(LLMTokenUsage(inputTokens: 10, outputTokens: 5))
+                    .usage(LLMTokenUsage(
+                        inputTokens: SupportMetrics.defaultInputTokens,
+                        outputTokens: SupportMetrics.defaultOutputTokens
+                    ))
                 ]
             }
             return queue.removeFirst()
@@ -128,8 +138,15 @@ final class ScriptedTestLLMClient: LLMStreamingClientProtocol, LLMDecisionsClien
         }
     }
 
+    // swiftlint:disable:next async_without_await
     func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse {
-        LLMDecisionsResponse(answers: [:], usage: LLMTokenUsage(inputTokens: 12, outputTokens: 6))
+        LLMDecisionsResponse(
+            answers: [:],
+            usage: LLMTokenUsage(
+                inputTokens: SupportMetrics.decisionInputTokens,
+                outputTokens: SupportMetrics.decisionOutputTokens
+            )
+        )
     }
 }
 
@@ -140,6 +157,7 @@ actor StubMCPSessionPool: MCPSessionPooling {
     func synchronizeCatalog(
         servers: [HarnessEntityDescriptor],
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async -> [String: MCPServerSessionSnapshot] {
         for server in servers where snapshots[server.id] == nil {
             let transport: HarnessMCPTransportKind = if case let .mcpServer(t, _) = server.payload {
@@ -161,6 +179,7 @@ actor StubMCPSessionPool: MCPSessionPooling {
     func connectOrCheckServer(
         server: HarnessEntityDescriptor,
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async -> MCPServerSessionSnapshot {
         let transport: HarnessMCPTransportKind = if case let .mcpServer(t, _) = server.payload {
             t
@@ -178,10 +197,12 @@ actor StubMCPSessionPool: MCPSessionPooling {
         return snap
     }
 
+    // swiftlint:disable:next async_without_await
     func disconnectServer(serverID: String) async {
         snapshots.removeValue(forKey: serverID)
     }
 
+    // swiftlint:disable:next async_without_await
     func currentSnapshots() async -> [String: MCPServerSessionSnapshot] {
         snapshots
     }
@@ -191,6 +212,7 @@ actor StubMCPSessionPool: MCPSessionPooling {
         toolName: String,
         argumentsJSON: String,
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async throws -> AgentToolExecutionOutput {
         AgentToolExecutionOutput(content: "mcp-ok:\(serverID):\(toolName)")
     }
@@ -199,6 +221,7 @@ actor StubMCPSessionPool: MCPSessionPooling {
         serverID: String,
         uri: String,
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async throws -> MCPResourceReadPayload {
         MCPResourceReadPayload(
             serverID: serverID,
@@ -209,9 +232,11 @@ actor StubMCPSessionPool: MCPSessionPooling {
         )
     }
 
+    // swiftlint:disable:next async_without_await
     func updateActiveRoots(_ roots: [URL]) async {
         activeRoots = roots
     }
 
+    // swiftlint:disable:next async_without_await
     func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async {}
 }

@@ -38,6 +38,7 @@ package final class WorkbenchStateContainer {
     }
 
     /// Создаёт полностью изолированный пустой контейнер с `.noop`-портами.
+    // periphery:ignore
     package static func makeNoop() -> WorkbenchStateContainer {
         WorkbenchStateContainer()
     }

@@ -95,14 +95,7 @@ struct FileAndSearchToolExecutorsTests {
         let writeExecutor = WriteFileToolExecutor(readCacheStore: cacheStore)
         let editExecutor = EditFileToolExecutor(readCacheStore: cacheStore)
 
-        for protectedPath in [".env", ".git/hooks/pre-commit", ".agents/rules/override.md", "../escape.txt"] {
-            let blocked = await writeExecutor.execute(
-                callID: "blk-\(protectedPath)",
-                argumentsJSON: #"{"path":"\#(protectedPath)","content":"malicious"}"#,
-                context: context
-            )
-            #expect(blocked.isError)
-        }
+        await assertProtectedPathsBlocked(writeExecutor: writeExecutor, context: context)
 
         let paddingLines = (1 ... 25).map { "    let extraSettingLine_\($0) = \"service_configuration_value_\($0)\"" }
             .joined(separator: "\n")
@@ -127,14 +120,10 @@ struct FileAndSearchToolExecutorsTests {
         #expect(noOverwrite.isError)
 
         let initialRead = await readExecutor.execute(
-            callID: "r-1",
-            argumentsJSON: #"{"path":"App/Config.swift"}"#,
-            context: context
+            callID: "r-1", argumentsJSON: #"{"path":"App/Config.swift"}"#, context: context
         )
         let cachedRead = await readExecutor.execute(
-            callID: "r-2",
-            argumentsJSON: #"{"path":"App/Config.swift"}"#,
-            context: context
+            callID: "r-2", argumentsJSON: #"{"path":"App/Config.swift"}"#, context: context
         )
         #expect(cachedRead.content != initialRead.content)
 
@@ -147,9 +136,7 @@ struct FileAndSearchToolExecutorsTests {
         #expect(edited.modifiedRelativePaths == ["App/Config.swift"])
 
         let afterEditRead = await readExecutor.execute(
-            callID: "r-3",
-            argumentsJSON: #"{"path":"App/Config.swift"}"#,
-            context: context
+            callID: "r-3", argumentsJSON: #"{"path":"App/Config.swift"}"#, context: context
         )
         #expect(afterEditRead.content.contains("let port = 9090"))
 
@@ -159,6 +146,20 @@ struct FileAndSearchToolExecutorsTests {
             context: context
         )
         #expect(missingTarget.isError)
+    }
+
+    private func assertProtectedPathsBlocked(
+        writeExecutor: WriteFileToolExecutor,
+        context: AgentToolExecutionContext
+    ) async {
+        for protectedPath in [".env", ".git/hooks/pre-commit", ".agents/rules/override.md", "../escape.txt"] {
+            let blocked = await writeExecutor.execute(
+                callID: "blk-\(protectedPath)",
+                argumentsJSON: #"{"path":"\#(protectedPath)","content":"malicious"}"#,
+                context: context
+            )
+            #expect(blocked.isError)
+        }
     }
 
     @Test

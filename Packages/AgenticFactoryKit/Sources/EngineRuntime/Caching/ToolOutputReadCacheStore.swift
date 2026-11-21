@@ -18,6 +18,7 @@ package final class ToolOutputReadCacheStore: Sendable {
     private struct CacheEntryValue: Sendable {
         let stepIndex: Int
         let contentSHA256: String
+        // periphery:ignore
         let shortHash: String
     }
 
@@ -35,6 +36,7 @@ package final class ToolOutputReadCacheStore: Sendable {
     }
 
     /// Проверяет возможность замены вывода неизменного инструмента чтения на компактную заглушку Контура #4.
+    // swiftlint:disable:next function_parameter_count
     package func deduplicateIfUnchanged(
         sessionID: UUID,
         actorTag: AgentActorTag,
@@ -82,6 +84,7 @@ package final class ToolOutputReadCacheStore: Sendable {
     }
 
     /// Прогревает `SHA-256` кэш чтения для инжектированных `@`-меншенов без инкремента `pendingHitsCount`.
+    // periphery:ignore
     package func seedPreloadedRead(
         sessionID: UUID,
         actorTag: AgentActorTag,
@@ -163,6 +166,7 @@ package final class ToolOutputReadCacheStore: Sendable {
         }
     }
 
+    // periphery:ignore
     package func invalidateAll() {
         state.withLock { branches in
             branches.removeAll()
@@ -222,6 +226,7 @@ package final class ToolOutputReadCacheStore: Sendable {
     package static func makeQueryContextTargetKey(
         query: String,
         depth: Int? = nil,
+        // swiftlint:disable:next discouraged_optional_boolean
         includeAST: Bool? = nil
     ) -> String {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)

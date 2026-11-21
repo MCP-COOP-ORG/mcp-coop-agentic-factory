@@ -11,10 +11,17 @@ import EngineSandbox
 
 /// Координирует подписку на `AgentEventBus`, обратные вызовы браузера/песочницы и смену выбранной сессии.
 package final class RuntimeEventStreamBinder {
+    private enum TimingNumbers {
+        static let hookPulseMilliseconds: Int = 1200
+        static let contextQueryPulseMilliseconds: Int = 1500
+        static let contextGraphRefreshDebounceMilliseconds: Int = 600
+    }
+
     private enum Tokens {
-        static let hookPulseDuration: Duration = .milliseconds(1200)
-        static let contextQueryPulseDuration: Duration = .milliseconds(1500)
-        static let contextGraphRefreshDebounce: Duration = .milliseconds(600)
+        static let hookPulseDuration: Duration = .milliseconds(TimingNumbers.hookPulseMilliseconds)
+        static let contextQueryPulseDuration: Duration = .milliseconds(TimingNumbers.contextQueryPulseMilliseconds)
+        static let contextGraphRefreshDebounce: Duration = .milliseconds(TimingNumbers
+            .contextGraphRefreshDebounceMilliseconds)
     }
 
     private let services: RuntimeServiceGraph
@@ -38,7 +45,11 @@ package final class RuntimeEventStreamBinder {
     /// Активирует подписку на шину событий `AgentEventBus`, эскалации безопасности и выбор сессии.
     package func start() {
         stop()
+        bindCallbacks()
+        startStreams()
+    }
 
+    private func bindCallbacks() {
         workbench.projects.onSessionSelected = { [weak self] sessionID in
             self?.handleSessionSelectionChanged(sessionID)
         }
@@ -80,7 +91,9 @@ package final class RuntimeEventStreamBinder {
                 self.workbench.modalRouter.present(.shadowDryRunReview(sessionID: delta.sessionID))
             }
         }
+    }
 
+    private func startStreams() {
         let stream = services.eventBus.subscribe()
         eventStreamTask = Task { [weak self] in
             for await event in stream {
@@ -231,46 +244,73 @@ package final class RuntimeEventStreamBinder {
         case let .artifactRemoved(fileName, kind):
             workbench.diagnostics.removeArtifact(fileName: fileName, kind: kind)
         case let .fileChanged(directoryPath, fileName, kind, addedLines, deletedLines):
-            let rootPath = workbench.projects.selectedSession?.authority.rootDirectoryURL.path ?? ""
-            workbench.sourceControl.upsertChangedFile(
-                AgentChangedFileItem(
-                    id: event.id,
-                    directoryPath: directoryPath,
-                    fileName: fileName,
-                    kind: kind,
-                    addedLines: addedLines,
-                    deletedLines: deletedLines,
-                    timestamp: event.timestamp,
-                    actorTag: event.actorTag,
-                    workspaceRootPath: rootPath
-                )
+            handleFileChangedEvent(
+                event,
+                directoryPath: directoryPath,
+                fileName: fileName,
+                kind: kind,
+                addedLines: addedLines,
+                deletedLines: deletedLines
             )
-            scheduleDebouncedContextGraphRefresh(for: event.sessionID)
         case let .hookExecuted(decision, _) where decision.shouldDisplayInChatTimeline:
             var activity = workbench.orchestration.liveActivity
             activity.activeHarnessCategories.insert(.hooks)
             workbench.orchestration.applyLiveActivity(activity)
             scheduleHookPulseReset()
         case let .subagentStateChanged(state, resetMemory):
-            workbench.orchestration.applySubagentLifecycle(
-                state,
-                for: event.actorTag,
-                resetMemory: resetMemory
-            )
-            if state != .working {
-                var activity = workbench.orchestration.liveActivity
-                activity.clearActiveModule(for: event.actorTag)
-                workbench.orchestration.applyLiveActivity(activity)
-            }
-            if state == .working,
-               let workingContext = services.turnOrchestrator.subagentContextTracker.snapshotsBySubagent(
-                   sessionID: event.sessionID,
-                   declaredAgents: [event.actorTag]
-               )[event.actorTag] {
-                workbench.orchestration.applySubagentContext(workingContext, for: event.actorTag)
-            }
+            handleSubagentStateChanged(event, state: state, resetMemory: resetMemory)
         default:
             break
+        }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func handleFileChangedEvent(
+        _ event: AgentSessionEvent,
+        directoryPath: String,
+        fileName: String,
+        kind: AgentChangeKind,
+        addedLines: Int,
+        deletedLines: Int
+    ) {
+        let rootPath = workbench.projects.selectedSession?.authority.rootDirectoryURL.path ?? ""
+        workbench.sourceControl.upsertChangedFile(
+            AgentChangedFileItem(
+                id: event.id,
+                directoryPath: directoryPath,
+                fileName: fileName,
+                kind: kind,
+                addedLines: addedLines,
+                deletedLines: deletedLines,
+                timestamp: event.timestamp,
+                actorTag: event.actorTag,
+                workspaceRootPath: rootPath
+            )
+        )
+        scheduleDebouncedContextGraphRefresh(for: event.sessionID)
+    }
+
+    private func handleSubagentStateChanged(
+        _ event: AgentSessionEvent,
+        state: SubagentLifecycleState,
+        resetMemory: Bool
+    ) {
+        workbench.orchestration.applySubagentLifecycle(
+            state,
+            for: event.actorTag,
+            resetMemory: resetMemory
+        )
+        if state != .working {
+            var activity = workbench.orchestration.liveActivity
+            activity.clearActiveModule(for: event.actorTag)
+            workbench.orchestration.applyLiveActivity(activity)
+        }
+        if state == .working,
+           let workingContext = services.turnOrchestrator.subagentContextTracker.snapshotsBySubagent(
+               sessionID: event.sessionID,
+               declaredAgents: [event.actorTag]
+           )[event.actorTag] {
+            workbench.orchestration.applySubagentContext(workingContext, for: event.actorTag)
         }
     }
 

@@ -36,7 +36,9 @@ struct ContextGraphCanvasRenderer {
         static let highlightedEdgeWidth: CGFloat = 2.2
         static let tierBEdgeOpacity: Double = 0.45
         static let tierAEdgeOpacity: Double = 0.72
-        static let tierBDashPattern: [CGFloat] = [4, 4]
+        static let tierBDashLength: CGFloat = 4
+        static let tierBDashPattern: [CGFloat] = [tierBDashLength, tierBDashLength]
+        static let centerFraction: CGFloat = 0.5
     }
 
     let scene: ContextGraphProjectedScene
@@ -84,8 +86,8 @@ struct ContextGraphCanvasRenderer {
         panOffset: CGSize
     ) -> CGPoint {
         CGPoint(
-            x: size.width * 0.5 + panOffset.width + world.x * zoom,
-            y: size.height * 0.5 + panOffset.height + world.y * zoom
+            x: size.width * Metrics.centerFraction + panOffset.width + world.x * zoom,
+            y: size.height * Metrics.centerFraction + panOffset.height + world.y * zoom
         )
     }
 
@@ -268,7 +270,7 @@ struct ContextGraphCanvasRenderer {
         let displayTitle = truncatedTitle(title)
         let labelText = Text(displayTitle)
             .font(DSTypography.caption)
-            .foregroundColor(theme.textPrimary.opacity(effectiveOpacity))
+            .foregroundStyle(theme.textPrimary.opacity(effectiveOpacity))
         let resolved = context.resolve(labelText)
         let textSize = resolved.measure(
             in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
@@ -287,7 +289,7 @@ struct ContextGraphCanvasRenderer {
         let pillWidth = textSize.width + Metrics.labelPillHorizontalPadding * 2
         let pillHeight = textSize.height + Metrics.labelPillVerticalPadding * 2
         let pillRect = CGRect(
-            x: screenPos.x - pillWidth * 0.5,
+            x: screenPos.x - pillWidth * Metrics.centerFraction,
             y: pillTop,
             width: pillWidth,
             height: pillHeight

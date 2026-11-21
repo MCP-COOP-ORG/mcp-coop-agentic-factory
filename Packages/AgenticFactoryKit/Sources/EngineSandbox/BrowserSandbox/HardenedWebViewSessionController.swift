@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/HardenedWebViewSessionController.swift
 // ROLE: Эфемерный контроллер защищённого WKWebView с nonPersistent-хранилищем, Split-Horizon, PNG-скриншотами и реестром <browser_host_facts>.
 // BOUNDARIES: Единственный файл EngineSandbox с локальным internal import AppKit для кодирования снимка PNG; запрещены SwiftUI и утечка NSImage в API.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Изолированный браузерный контур EngineSandbox с разделением сетевых горизонтов и защитой артефактов.
 
 package import Domain
 package import Foundation
@@ -9,7 +9,8 @@ package import WebKit
 internal import AppKit
 import Darwin
 
-/// Расширение доменного контракта для хост-вьюера браузера без утечки `import WebKit` в `Domain`.
+/// Расширение доменного контракта для хост-вьюера браузера без утечки `internal @preconcurrency import WebKit` в
+/// `Domain`.
 @MainActor
 package protocol HardenedWebViewProviding: HardenedWebViewSessionControlling {
     var webView: WKWebView { get }
@@ -21,7 +22,6 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     private enum SessionTokens {
         static let syntheticWebDataScheme = "applewebdata"
         static let schemeSuffix = "://"
-        static let stagingNameSeparator = "-"
         static let dotSeparator = "."
         static let sessionClosedMessage = "Browser session closed."
         static let snapshotCaptureFailurePrefix = "Failed to capture WKWebView snapshot: "
@@ -30,9 +30,11 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         static let uploadProtectedBlockedPrefix = "Protected or secret file blocked from upload staging: '"
         static let uploadProtectedBlockedSuffix = "'."
         static let uploadNonRegularMessage = "Upload staging accepts only regular non-symlink files."
+        static let stagingNameSeparator = "-"
         static let supersededNavigationMessage = "Superseded by a newer browser navigation."
     }
 
+    // periphery:ignore
     package let sessionID: UUID
     package let actorTag: AgentActorTag
     package let webView: WKWebView
@@ -60,7 +62,6 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     private var stagedUploadFileURLs: [URL] = []
 
     package private(set) var isInteractiveTakeoverEnabled: Bool = false
-    package private(set) var lastDownloadError: BrowserSandboxError?
     package var onArtifactProduced: ((AgentArtifactItem) -> Void)?
 
     package var hostFacts: BrowserHostFactsSnapshot {
@@ -124,8 +125,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
                 weakOwner?
                     .validateAndRecordURLPolicy(url) ?? .failure(.navigationFailed(SessionTokens.sessionClosedMessage))
             },
-            onArtifactQuarantined: { item in weakOwner?.recordQuarantinedDownload(item) },
-            onDownloadRejected: { error in weakOwner?.lastDownloadError = error }
+            onArtifactQuarantined: { item in weakOwner?.recordQuarantinedDownload(item) }
         )
 
         super.init()
@@ -155,6 +155,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         isInteractiveTakeoverEnabled = isEnabled
     }
 
+    // periphery:ignore
     package func clearPendingHandoff() {
         pendingHandoffState = nil
         isInteractiveTakeoverEnabled = false
@@ -198,6 +199,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         return snapshot
     }
 
+    // periphery:ignore
     package func loadHTMLString(_ html: String, baseURL: URL? = nil) async throws -> BrowserDOMSnapshot {
         try await ensureHorizonPolicyApplied()
         if let baseURL {
@@ -230,7 +232,8 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
 
     package func captureScreenshotToArtifacts(sessionID targetSessionID: UUID) async throws -> AgentArtifactItem {
         var temporaryOffscreenWindow: NSWindow?
-        if webView.window == nil && webView.superview == nil {
+        // Чтение unowned-свойства NSView.window безопасно на @MainActor при живом экземпляре WKWebView.
+        if (unsafe webView.window) == nil && (unsafe webView.superview) == nil {
             let offscreen = NSWindow(
                 contentRect: CGRect(origin: .zero, size: viewportSize),
                 styleMask: [.borderless],
@@ -282,6 +285,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     }
 
     @discardableResult
+    // periphery:ignore
     package func stageUploadFiles(_ fileURLs: [URL]) throws -> [URL] {
         try SandboxTokens.ensureOwnerOnlyDirectory(at: uploadStagingDirectoryURL)
         var staged: [URL] = []
@@ -293,7 +297,8 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
                 )
             }
             var statBuf = Darwin.stat()
-            guard Darwin.lstat(candidateURL.path, &statBuf) == 0, (statBuf.st_mode & S_IFMT) == S_IFREG else {
+            // Передача локального буфера stat по адресу валидна на время синхронного вызова Darwin.lstat.
+            guard unsafe Darwin.lstat(candidateURL.path, &statBuf) == 0, (statBuf.st_mode & S_IFMT) == S_IFREG else {
                 throw BrowserSandboxError.navigationFailed(SessionTokens.uploadNonRegularMessage)
             }
             let fileBytes = Int64(max(0, statBuf.st_size))
@@ -350,13 +355,13 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         }
     }
 
-    fileprivate func completeInFlightNavigation(with result: Result<Void, any Error>) {
+    func completeInFlightNavigation(with result: Result<Void, any Error>) {
         guard let continuation = inFlightContinuation else { return }
         inFlightContinuation = nil
         continuation.resume(with: result)
     }
 
-    fileprivate func validateAndRecordURLPolicy(_ url: URL) -> Result<URL, BrowserSandboxError> {
+    func validateAndRecordURLPolicy(_ url: URL) -> Result<URL, BrowserSandboxError> {
         let validation = BrowserSplitHorizonPolicy.validateNavigationURL(url, horizonMode: activeHorizonMode)
         if case let .failure(error) = validation {
             switch error {
@@ -371,7 +376,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         return validation
     }
 
-    fileprivate func recordVisitedURL(_ url: URL) {
+    func recordVisitedURL(_ url: URL) {
         currentURLString = url.absoluteString
         currentOriginString = BrowserSplitHorizonPolicy.canonicalOrigin(for: url)
         if let origin = currentOriginString {
@@ -403,126 +408,11 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         array.append(value)
     }
 
-    fileprivate var isSyntheticHTMLLoadActive: Bool {
+    var isSyntheticHTMLLoadActive: Bool {
         isLoadingSyntheticHTML
     }
 
-    fileprivate static var syntheticWebDataSchemeToken: String {
+    static var syntheticWebDataSchemeToken: String {
         SessionTokens.syntheticWebDataScheme
-    }
-}
-
-// MARK: - Соответствие WKNavigationDelegate и WKUIDelegate
-
-extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
-    package func webView(
-        _ webView: WKWebView,
-        decidePolicyFor navigationAction: WKNavigationAction,
-        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
-    ) {
-        guard let targetURL = navigationAction.request.url else { decisionHandler(.cancel); return }
-        if isSyntheticHTMLLoadActive, targetURL.scheme?.lowercased() == Self.syntheticWebDataSchemeToken {
-            decisionHandler(.allow)
-            return
-        }
-        let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
-        switch validateAndRecordURLPolicy(targetURL) {
-        case .success:
-            decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
-        case let .failure(policyError):
-            if isMainFrame {
-                completeInFlightNavigation(with: .failure(policyError))
-            }
-            decisionHandler(.cancel)
-        }
-    }
-
-    package func webView(
-        _ webView: WKWebView,
-        decidePolicyFor navigationResponse: WKNavigationResponse,
-        decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
-    ) {
-        if let responseURL = navigationResponse.response.url {
-            if case let .failure(policyError) = validateAndRecordURLPolicy(responseURL) {
-                if navigationResponse.isForMainFrame {
-                    completeInFlightNavigation(with: .failure(policyError))
-                }
-                decisionHandler(.cancel)
-                return
-            }
-            if navigationResponse.isForMainFrame {
-                recordVisitedURL(responseURL)
-            }
-        }
-        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
-    }
-
-    package func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.delegate = downloadHandler
-        completeInFlightNavigation(with: .success(()))
-    }
-
-    package func webView(
-        _ webView: WKWebView,
-        navigationResponse: WKNavigationResponse,
-        didBecome download: WKDownload
-    ) {
-        download.delegate = downloadHandler
-        completeInFlightNavigation(with: .success(()))
-    }
-
-    package func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if let activeURL = webView.url {
-            recordVisitedURL(activeURL)
-        }
-        completeInFlightNavigation(with: .success(()))
-    }
-
-    package func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
-        completeInFlightNavigation(with: .failure(BrowserSandboxError.navigationFailed(error.localizedDescription)))
-    }
-
-    package func webView(
-        _ webView: WKWebView,
-        didFailProvisionalNavigation navigation: WKNavigation!,
-        withError error: any Error
-    ) {
-        completeInFlightNavigation(with: .failure(BrowserSandboxError.navigationFailed(error.localizedDescription)))
-    }
-
-    package func webView(
-        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-        for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
-    ) -> WKWebView? {
-        nil
-    }
-
-    package func webView(
-        _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void
-    ) {
-        completionHandler()
-    }
-
-    package func webView(
-        _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void
-    ) {
-        completionHandler(false)
-    }
-
-    package func webView(
-        _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
-        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void
-    ) {
-        completionHandler(nil)
-    }
-
-    package func webView(
-        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
-        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void
-    ) {
-        completionHandler(consumeStagedUploadFilesForOpenPanel(allowsMultipleSelection: parameters
-                .allowsMultipleSelection))
     }
 }

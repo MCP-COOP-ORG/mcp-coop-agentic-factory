@@ -11,32 +11,19 @@ package enum HarnessTokens: Sendable {
     package static let skillCodeBadge = "SKILL"
     package static let localScopeBadgeText = "Local"
     package static let globalScopeBadgeText = "Global"
-    package static let scopeTagLabel = "Scope"
-    package static let skillsTagLabel = "Skills"
-    package static let rulesTagLabel = "Rules"
-    package static let hooksTagLabel = "Hooks"
-    package static let mcpTagLabel = "MCP"
-    package static let scriptsTagLabel = "Scripts"
-    package static let eventsTagLabel = "Events"
-    package static let commandsTagLabel = "Commands"
-    package static let resourcesTagLabel = "Resources"
-    package static let filesTagLabel = "Files"
-    package static let tokensTagLabel = "Tokens"
 
     package static let stdioTransportLabel = "Stdio"
     package static let httpTransportLabel = "HTTP"
     package static let idComponentSeparator = ":"
-    package static let pluginTitleSeparator = " · "
     package static let spaceSeparator = " "
     package static let commaSeparator = ", "
 
     package static let charsPerTokenEstimate: Int = 4
     package static let minEstimatedTokens: Int = 1
-    package static let tokenThousandDivisor: Int = 1000
-    package static let subThousandTokensText = "<1K"
-    package static let tokenThousandSuffix = "K"
 
+    // periphery:ignore
     package static let tooltipSourcePrefix = "Source: "
+    // periphery:ignore
     package static let tooltipPluginPrefix = "Plugin: "
     package static let tooltipCompatibilityPrefix = "Compatibility: "
     package static let tooltipAllowedToolsPrefix = "Allowed Tools: "
@@ -78,16 +65,6 @@ package enum HarnessTokens: Sendable {
             .replacingOccurrences(of: xmlDoubleQuoteRaw, with: xmlDoubleQuoteEscaped)
             .replacingOccurrences(of: xmlSingleQuoteRaw, with: xmlSingleQuoteEscaped)
     }
-
-    /// Форматирует оценку токенов в компактную строку (<1K, 2K, 18K).
-    package static func formatTokenEstimate(_ tokenCount: Int) -> String {
-        let clamped = max(minEstimatedTokens, tokenCount)
-        if clamped < tokenThousandDivisor {
-            return subThousandTokensText
-        }
-        let thousands = max(1, (clamped + (tokenThousandDivisor / 2)) / tokenThousandDivisor)
-        return "\(thousands)\(tokenThousandSuffix)"
-    }
 }
 
 /// Источник обнаружения сущности харнеса: локальная папка проекта или глобальный профиль.
@@ -125,26 +102,6 @@ package enum HarnessScope: String, Codable, Sendable, Equatable, Hashable, CaseI
             1
         }
     }
-
-    /// Создаёт ведущий чип-тег источника с тултипом пути.
-    package func makeScopeTagItem(
-        sourceDisplayPath: String,
-        pluginName: String? = nil
-    ) -> InfoTileTagItem {
-        var details: [String] = []
-        if let pluginName, !pluginName.isEmpty {
-            details.append("\(HarnessTokens.tooltipPluginPrefix)\(pluginName)")
-        }
-        if !sourceDisplayPath.isEmpty {
-            details.append(sourceDisplayPath)
-        }
-        return InfoTileTagItem(
-            category: tagCategory,
-            label: HarnessTokens.scopeTagLabel,
-            valueText: displayBadgeText,
-            detailItems: details
-        )
-    }
 }
 
 /// Канонический тип сущности харнеса.
@@ -180,16 +137,23 @@ package enum HarnessEntityKind: String, Codable, Sendable, Equatable, Hashable, 
         }
     }
 
+    private enum SortPriority {
+        static let rule = 0
+        static let skill = 1
+        static let hookEvent = 2
+        static let mcpServer = 3
+    }
+
     package var sortPriority: Int {
         switch self {
         case .rule:
-            0
+            SortPriority.rule
         case .skill:
-            1
+            SortPriority.skill
         case .hookEvent:
-            2
+            SortPriority.hookEvent
         case .mcpServer:
-            3
+            SortPriority.mcpServer
         }
     }
 }
@@ -208,22 +172,32 @@ package enum HarnessHookLifecycleEvent: String, Codable, Sendable, Equatable, Ha
         rawValue
     }
 
+    private enum SortOrder {
+        static let sessionStart = 0
+        static let userPromptSubmit = 1
+        static let preInvocation = 2
+        static let preToolUse = 3
+        static let postToolUse = 4
+        static let postInvocation = 5
+        static let stop = 6
+    }
+
     package var lifecycleSortOrder: Int {
         switch self {
         case .sessionStart:
-            0
+            SortOrder.sessionStart
         case .userPromptSubmit:
-            1
+            SortOrder.userPromptSubmit
         case .preInvocation:
-            2
+            SortOrder.preInvocation
         case .preToolUse:
-            3
+            SortOrder.preToolUse
         case .postToolUse:
-            4
+            SortOrder.postToolUse
         case .postInvocation:
-            5
+            SortOrder.postInvocation
         case .stop:
-            6
+            SortOrder.stop
         }
     }
 }

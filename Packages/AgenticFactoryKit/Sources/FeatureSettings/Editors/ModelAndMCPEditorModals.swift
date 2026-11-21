@@ -18,6 +18,7 @@ package struct ModelEditorModalWidget: View {
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
+    // periphery:ignore
     @Environment(\.theme) private var theme
 
     @State private var title: String
@@ -73,71 +74,7 @@ package struct ModelEditorModalWidget: View {
                 modalRouter.dismissSheet()
             },
             content: {
-                VStack(alignment: .leading, spacing: DSSpacing.md) {
-                    fieldRow(label: AppStrings.Settings.modelFieldTitle(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.modelFieldTitlePlaceholder(manager: languageManager),
-                            text: $title,
-                            accessibilityID: AppAccessibilityIDs.Settings.modelTitleField
-                        )
-                    }
-
-                    fieldRow(label: AppStrings.Settings.modelFieldProvider(manager: languageManager)) {
-                        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: DSSpacing.xs) {
-                                    ForEach(LLMProviderPreset.allCases) { preset in
-                                        DSChip(
-                                            text: preset.rawValue,
-                                            tone: provider == preset.rawValue ? .accent : .neutral,
-                                            onTap: {
-                                                provider = preset.rawValue
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            DSTextField(
-                                placeholder: AppStrings.Settings
-                                    .modelFieldProviderPlaceholder(manager: languageManager),
-                                text: $provider,
-                                accessibilityID: AppAccessibilityIDs.Settings.modelProviderField
-                            )
-                        }
-                    }
-
-                    fieldRow(label: AppStrings.Settings.modelFieldModelID(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.modelFieldModelIDPlaceholder(manager: languageManager),
-                            text: $modelIdentifier,
-                            accessibilityID: AppAccessibilityIDs.Settings.modelIdentifierField
-                        )
-                    }
-
-                    fieldRow(label: AppStrings.Settings.modelFieldTag(manager: languageManager)) {
-                        DSSegmentedControl(
-                            items: tagItems,
-                            selection: $recommendedTag,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Settings.modelTagControl
-                        )
-                    }
-
-                    fieldRow(label: AppStrings.Settings.modelFieldAPIKey(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.modelFieldAPIKeyPlaceholder(manager: languageManager),
-                            text: $apiKey,
-                            isSecure: true,
-                            accessibilityID: AppAccessibilityIDs.Settings.modelAPIKeyField
-                        )
-                    }
-
-                    DSToggle(
-                        title: AppStrings.Settings.modelFieldDefault(manager: languageManager),
-                        isOn: $isDefault,
-                        accessibilityID: AppAccessibilityIDs.Settings.modelDefaultToggle
-                    )
-                }
+                modalContent
             },
             footer: {
                 EditorModalFooter(
@@ -161,6 +98,78 @@ package struct ModelEditorModalWidget: View {
                 }
             }
         )
+    }
+
+    private var modalContent: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            fieldRow(label: AppStrings.Settings.modelFieldTitle(manager: languageManager)) {
+                DSTextField(
+                    placeholder: AppStrings.Settings.modelFieldTitlePlaceholder(manager: languageManager),
+                    text: $title,
+                    accessibilityID: AppAccessibilityIDs.Settings.modelTitleField
+                )
+            }
+
+            providerFieldRow
+
+            fieldRow(label: AppStrings.Settings.modelFieldModelID(manager: languageManager)) {
+                DSTextField(
+                    placeholder: AppStrings.Settings.modelFieldModelIDPlaceholder(manager: languageManager),
+                    text: $modelIdentifier,
+                    accessibilityID: AppAccessibilityIDs.Settings.modelIdentifierField
+                )
+            }
+
+            fieldRow(label: AppStrings.Settings.modelFieldTag(manager: languageManager)) {
+                DSSegmentedControl(
+                    items: tagItems,
+                    selection: $recommendedTag,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.Settings.modelTagControl
+                )
+            }
+
+            fieldRow(label: AppStrings.Settings.modelFieldAPIKey(manager: languageManager)) {
+                DSTextField(
+                    placeholder: AppStrings.Settings.modelFieldAPIKeyPlaceholder(manager: languageManager),
+                    text: $apiKey,
+                    isSecure: true,
+                    accessibilityID: AppAccessibilityIDs.Settings.modelAPIKeyField
+                )
+            }
+
+            DSToggle(
+                title: AppStrings.Settings.modelFieldDefault(manager: languageManager),
+                isOn: $isDefault,
+                accessibilityID: AppAccessibilityIDs.Settings.modelDefaultToggle
+            )
+        }
+    }
+
+    private var providerFieldRow: some View {
+        fieldRow(label: AppStrings.Settings.modelFieldProvider(manager: languageManager)) {
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: DSSpacing.xs) {
+                        ForEach(LLMProviderPreset.allCases) { preset in
+                            DSChip(
+                                text: preset.rawValue,
+                                tone: provider == preset.rawValue ? .accent : .neutral,
+                                onTap: {
+                                    provider = preset.rawValue
+                                }
+                            )
+                        }
+                    }
+                }
+                DSTextField(
+                    placeholder: AppStrings.Settings
+                        .modelFieldProviderPlaceholder(manager: languageManager),
+                    text: $provider,
+                    accessibilityID: AppAccessibilityIDs.Settings.modelProviderField
+                )
+            }
+        }
     }
 
     private func fieldRow(label: String, @ViewBuilder field: () -> some View) -> some View {

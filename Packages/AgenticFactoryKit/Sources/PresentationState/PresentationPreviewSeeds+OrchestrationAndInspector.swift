@@ -38,18 +38,11 @@ package extension PresentationPreviewSeeds {
         static let mcpCommand = "npx"
         static let mcpArg = "@mcp-coop/harness-server"
         static let mcpEnvKey = "COOP_API_TOKEN"
-        static let telemetryTurnID = UUID(uuidString: "55555555-5555-4555-8555-555555555501")!
-        static let telemetryStepID = UUID(uuidString: "55555555-5555-4555-8555-555555555502")!
-        static let telemetryProjectName = "agentic-factory"
-        static let telemetryPromptPreview = "Design isolated @Observable stores for Phase 3A."
-        static let telemetryModelID = "anthropic/claude-opus-4.5"
-        static let telemetryModelTitle = "Claude Opus 4.5"
-        static let telemetryPrefixHash = "sha256:9f86d081884c7d65"
         static let changedDirPresentation = "Packages/AgenticFactoryKit/Sources/PresentationState"
         static let changedFileOrchestration = "OrchestrationStore.swift"
         static let changedFileDiagnostics = "DiagnosticsStore.swift"
-        static let changedFileOneID = UUID(uuidString: "66666666-6666-4666-8666-666666666601")!
-        static let changedFileTwoID = UUID(uuidString: "66666666-6666-4666-8666-666666666602")!
+        static let changedFileOneID = UUID(uuidString: "66666666-6666-4666-8666-666666666601") ?? UUID()
+        static let changedFileTwoID = UUID(uuidString: "66666666-6666-4666-8666-666666666602") ?? UUID()
         static let workspaceRootPath = "/Users/preview/Projects/agentic-factory"
         static let branchName = "feat/phase-3a-stores"
         static let commitHash = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
@@ -60,20 +53,43 @@ package extension PresentationPreviewSeeds {
         static let diffNewLineOne = "package import Domain"
         static let diffNewLineTwo = "import Observation"
         static let diffNewLineThree = "@Observable package final class OrchestrationStore {}"
-        static let logEntryOneID = UUID(uuidString: "77777777-7777-4777-8777-777777777701")!
-        static let logEntryTwoID = UUID(uuidString: "77777777-7777-4777-8777-777777777702")!
+        static let logEntryOneID = UUID(uuidString: "77777777-7777-4777-8777-777777777701") ?? UUID()
+        static let logEntryTwoID = UUID(uuidString: "77777777-7777-4777-8777-777777777702") ?? UUID()
         static let logMessageBootstrap = "Loaded workspace authority and model chains."
         static let logMessageSubagent = "Subagent [SA-1] indexed 12 Swift symbols."
-        static let artifactPlanID = UUID(uuidString: "88888888-8888-4888-8888-888888888801")!
+        static let artifactPlanID = UUID(uuidString: "88888888-8888-4888-8888-888888888801") ?? UUID()
         static let artifactPlanFileName = "implementation_plan.md"
         static let artifactPlanPath = "/Users/preview/.mcp-coop/artifacts/implementation_plan.md"
         static let artifactPlanSHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         static let browserURL = "https://developer.apple.com/documentation/observation"
         static let browserOrigin = "https://developer.apple.com"
-        static let dryRunDeltaID = UUID(uuidString: "99999999-9999-4999-8999-999999999901")!
+        static let dryRunDeltaID = UUID(uuidString: "99999999-9999-4999-8999-999999999901") ?? UUID()
         static let dryRunCommand = "swift test --filter PresentationStateTests"
         static let dryRunShadowRoot = "/Users/preview/.mcp-coop/shadow/22222222-2222-4222-8222-222222222201"
         static let dryRunStdout = "Test run with 12 tests passed."
+    }
+
+    private enum PreviewMetrics {
+        static let ruleSectionCount = 4
+        static let ruleEstimatedTokens = 320
+        static let subagentThreeIndex = 3
+        static let subagentFourIndex = 4
+        static let explorerTouchedTokens = 480
+        static let explorerWindowTokens = 1920
+        static let reviewerTouchedTokens = 640
+        static let reviewerWindowTokens = 2450
+        static let contextMarkdownTokens = 180
+        static let contextQuerySliceTokens = 120
+        static let mcpToolsCount = 4
+        static let addedLinesOne = 92
+        static let addedLinesTwo = 48
+        static let deletedLinesTwo = 6
+        static let commitAddedLines = 140
+        static let dryRunDurationMilliseconds = 140
+        static let artifactByteCount = 2048
+        static let thirtySecondsAgoOffset: TimeInterval = -30
+        static let ninetySecondsAgoOffset: TimeInterval = -90
+        static let twoMinutesAgoOffset: TimeInterval = -120
     }
 
     // MARK: - Оркестрация, Harness, Context Graph, MCP и Телеметрия
@@ -96,8 +112,8 @@ package extension PresentationPreviewSeeds {
                 sourceDisplayPath: Slice3BPreviewTokens.ruleDisplayPath,
                 canonicalFilePath: Slice3BPreviewTokens.ruleCanonicalPath,
                 payload: .rule(
-                    sectionCount: 4,
-                    estimatedTokens: 320,
+                    sectionCount: PreviewMetrics.ruleSectionCount,
+                    estimatedTokens: PreviewMetrics.ruleEstimatedTokens,
                     sectionHeadings: [Slice3BPreviewTokens.ruleHeadingQuality]
                 )
             ),
@@ -163,8 +179,8 @@ package extension PresentationPreviewSeeds {
     static let sampleSubagentLifecycleStates: [AgentActorTag: SubagentLifecycleState] = [
         .subAgent(index: 1): .standby,
         .subAgent(index: 2): .sleeping,
-        .subAgent(index: 3): .working,
-        .subAgent(index: 4): .sleeping
+        .subAgent(index: PreviewMetrics.subagentThreeIndex): .working,
+        .subAgent(index: PreviewMetrics.subagentFourIndex): .sleeping
     ]
 
     static let sampleSubagentGridSnapshot = SessionTileListSnapshot(
@@ -200,9 +216,9 @@ package extension PresentationPreviewSeeds {
             includesContextGraphIndex: true,
             maxContextGraphDepth: 2
         ),
-        .subAgent(index: 3): SystemHarnessAgentRoleSpec(
+        .subAgent(index: PreviewMetrics.subagentThreeIndex): SystemHarnessAgentRoleSpec(
             id: "system.harness.role.reviewer",
-            actorTag: .subAgent(index: 3),
+            actorTag: .subAgent(index: PreviewMetrics.subagentThreeIndex),
             roleSlug: "reviewer",
             displayName: "Reviewer",
             description: "Verifies diffs, tests, and invariants.",
@@ -213,9 +229,9 @@ package extension PresentationPreviewSeeds {
             includesContextGraphIndex: false,
             maxContextGraphDepth: 1
         ),
-        .subAgent(index: 4): SystemHarnessAgentRoleSpec(
+        .subAgent(index: PreviewMetrics.subagentFourIndex): SystemHarnessAgentRoleSpec(
             id: "system.harness.role.browser",
-            actorTag: .subAgent(index: 4),
+            actorTag: .subAgent(index: PreviewMetrics.subagentFourIndex),
             roleSlug: "browser",
             displayName: "Browser",
             description: "Inspects web docs in sandboxed browser.",
@@ -237,12 +253,12 @@ package extension PresentationPreviewSeeds {
                 SubagentTouchedFileEntry(
                     relativePath: Slice3BPreviewTokens.touchedFilePath,
                     wasModified: false,
-                    estimatedTokens: 480
+                    estimatedTokens: PreviewMetrics.explorerTouchedTokens
                 )
             ],
-            estimatedWindowTokens: 1920
+            estimatedWindowTokens: PreviewMetrics.explorerWindowTokens
         ),
-        .subAgent(index: 3): SubagentWorkingContextSnapshot(
+        .subAgent(index: PreviewMetrics.subagentThreeIndex): SubagentWorkingContextSnapshot(
             activeBrief: "Verify Pipeline Mission Control state projections.",
             recommendedNodeIDs: [Slice3BPreviewTokens.contextRootNodeID],
             queriedNodeIDs: [],
@@ -250,10 +266,10 @@ package extension PresentationPreviewSeeds {
                 SubagentTouchedFileEntry(
                     relativePath: Slice3BPreviewTokens.touchedFilePath,
                     wasModified: true,
-                    estimatedTokens: 640
+                    estimatedTokens: PreviewMetrics.reviewerTouchedTokens
                 )
             ],
-            estimatedWindowTokens: 2450
+            estimatedWindowTokens: PreviewMetrics.reviewerWindowTokens
         )
     ]
 
@@ -274,17 +290,17 @@ package extension PresentationPreviewSeeds {
         validationIssues: [],
         canonicalFilePath: Slice3BPreviewTokens.contextRootCanonicalPath,
         relativeDisplayPath: Slice3BPreviewTokens.contextRootRelativePath,
-        markdownTokens: 180,
-        querySliceTokens: 120
+        markdownTokens: PreviewMetrics.contextMarkdownTokens,
+        querySliceTokens: PreviewMetrics.contextQuerySliceTokens
     )
 
     static let sampleContextGraph = ContextGraphSnapshot(
         rootIndexNode: sampleContextRootNode,
         nodesByID: [sampleContextRootNode.id: sampleContextRootNode],
         orderedNodes: [sampleContextRootNode],
-        systemPromptIndexTokens: 120,
-        indexMarkdownTokens: 180,
-        totalMarkdownTokens: 180
+        systemPromptIndexTokens: PreviewMetrics.contextQuerySliceTokens,
+        indexMarkdownTokens: PreviewMetrics.contextMarkdownTokens,
+        totalMarkdownTokens: PreviewMetrics.contextMarkdownTokens
     )
 
     static let sampleMCPServerSnapshot = MCPServerSessionSnapshot(
@@ -296,7 +312,7 @@ package extension PresentationPreviewSeeds {
             args: [Slice3BPreviewTokens.mcpArg]
         ),
         requiredEnvKeys: [Slice3BPreviewTokens.mcpEnvKey],
-        status: .connected(toolsCount: 4, resourcesCount: 2, promptsCount: 1)
+        status: .connected(toolsCount: PreviewMetrics.mcpToolsCount, resourcesCount: 2, promptsCount: 1)
     )
 
     static let sampleMCPSnapshotsByServerID: [String: MCPServerSessionSnapshot] = [
@@ -322,144 +338,6 @@ package extension PresentationPreviewSeeds {
         )
     ]
 
-    static let sampleSessionTelemetry: AgentSessionTelemetrySnapshot = sampleTelemetryByAgent[.mainAgent] ?? .empty(
-        sessionID: projectSessionID,
-        agentActor: .mainAgent
-    )
-
-    static let sampleTelemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = {
-        let t1ID = Slice3BPreviewTokens.telemetryTurnID
-        let t2ID = UUID(uuidString: "55555555-5555-4555-8555-555555555511")!
-        let t3ID = UUID(uuidString: "55555555-5555-4555-8555-555555555512")!
-        let maSteps = [
-            makeTelemetryStep(
-                id: Slice3BPreviewTokens.telemetryStepID,
-                turnID: t1ID,
-                turnIndex: 1,
-                stepIndex: 1,
-                prompt: Slice3BPreviewTokens.telemetryPromptPreview,
-                actor: .mainAgent,
-                module: .thinking,
-                modelID: Slice3BPreviewTokens.telemetryModelID,
-                modelName: Slice3BPreviewTokens.telemetryModelTitle,
-                input: 2400,
-                output: 640,
-                cached: 1800,
-                reasoning: 220,
-                ttft: 310,
-                duration: 1420,
-                toolDuration: 0,
-                toolFailures: 0,
-                bust: .coldStart
-            ),
-            makeTelemetryStep(
-                id: UUID(uuidString: "55555555-5555-4555-8555-555555555503")!,
-                turnID: t2ID,
-                turnIndex: 2,
-                stepIndex: 1,
-                prompt: "Add Swift Charts stacked bars and model rings",
-                actor: .mainAgent,
-                module: .decision,
-                modelID: "openai/gpt-4.1",
-                modelName: "GPT-4.1",
-                input: 4800,
-                output: 920,
-                cached: 3600,
-                reasoning: 180,
-                ttft: 240,
-                duration: 1850,
-                toolDuration: 340,
-                toolFailures: 0,
-                bust: .none
-            ),
-            makeTelemetryStep(
-                id: UUID(uuidString: "55555555-5555-4555-8555-555555555504")!,
-                turnID: t3ID,
-                turnIndex: 3,
-                stepIndex: 1,
-                prompt: "Verify unit tests and audit DAG",
-                actor: .mainAgent,
-                module: .execution,
-                modelID: "deepseek/deepseek-chat",
-                modelName: "DeepSeek V3",
-                input: 6200,
-                output: 1150,
-                cached: 5100,
-                reasoning: 0,
-                ttft: 190,
-                duration: 1640,
-                toolDuration: 420,
-                toolFailures: 1,
-                bust: .none
-            )
-        ]
-        let saSteps = [
-            makeTelemetryStep(
-                id: UUID(uuidString: "55555555-5555-4555-8555-555555555505")!,
-                turnID: t2ID,
-                turnIndex: 2,
-                stepIndex: 1,
-                prompt: "Add Swift Charts stacked bars and model rings",
-                actor: .subAgent(index: 1),
-                module: .execution,
-                modelID: "deepseek/deepseek-chat",
-                modelName: "DeepSeek V3",
-                input: 3100,
-                output: 780,
-                cached: 2400,
-                reasoning: 0,
-                ttft: 210,
-                duration: 1180,
-                toolDuration: 260,
-                toolFailures: 0,
-                bust: .none
-            )
-        ]
-        return [
-            .mainAgent: AgentSessionTelemetrySnapshot.rebuilding(
-                sessionID: projectSessionID,
-                agentActor: .mainAgent,
-                from: maSteps
-            ),
-            .subAgent(index: 1): AgentSessionTelemetrySnapshot.rebuilding(
-                sessionID: projectSessionID,
-                agentActor: .subAgent(index: 1),
-                from: saSteps
-            )
-        ]
-    }()
-
-    private static func makeTelemetryStep(
-        id: UUID, turnID: UUID, turnIndex: Int, stepIndex: Int, prompt: String, actor: AgentActorTag,
-        module: AgentModelModuleKind, modelID: String, modelName: String,
-        input: Int, output: Int, cached: Int, reasoning: Int, ttft: Int, duration: Int,
-        toolDuration: Int, toolFailures: Int, bust: AgentCacheBustReason
-    ) -> AgentTelemetryStepRecord {
-        AgentTelemetryStepRecord(
-            id: id, timestamp: referenceTimestamp, projectID: primaryProjectID,
-            projectName: Slice3BPreviewTokens.telemetryProjectName, sessionID: projectSessionID,
-            turnID: turnID, turnIndex: turnIndex, promptPreview: prompt, stepIndex: stepIndex,
-            agentActor: actor, engineeringMode: .graph, moduleKind: module,
-            providerKind: LLMProviderPreset.openRouter.rawValue, modelID: modelID, modelDisplayName: modelName,
-            usage: LLMTokenUsage(
-                inputTokens: input,
-                outputTokens: output,
-                cacheReadInputTokens: cached,
-                reasoningOutputTokens: reasoning
-            ),
-            systemPromptTokens: 520, declaredToolCount: 8, toolCallsEmittedCount: toolDuration > 0 ? 2 : 0,
-            ttftMilliseconds: ttft, durationMilliseconds: duration, finishStatus: .completed,
-            cacheAnalytics: AgentStepCacheAnalytics(
-                windowState: bust == .coldStart ? .coldExpired : .hot, cacheBustReason: bust,
-                prefixHash: Slice3BPreviewTokens.telemetryPrefixHash, isSystemPromptPinned: true,
-                branchIsolatedSavedTokens: 420, progressiveDisclosureSavedTokens: 960,
-                readCacheHitsCount: 2, readCacheSavedTokens: 310, compactionApplied: turnIndex >= 3,
-                compactedMessagesCount: turnIndex >= 3 ? 4 : 0, compactionSavedTokens: turnIndex >= 3 ? 540 : 0
-            ),
-            toolExecutionDurationMilliseconds: toolDuration, toolFailuresCount: toolFailures, wasFailoverAttempt: false
-        )
-    }
-
     // MARK: - Контроль версий Git, Диффы и Диагностика
 
     static let sampleBranchName = Slice3BPreviewTokens.branchName
@@ -470,7 +348,7 @@ package extension PresentationPreviewSeeds {
             directoryPath: Slice3BPreviewTokens.changedDirPresentation,
             fileName: Slice3BPreviewTokens.changedFileOrchestration,
             kind: .added,
-            addedLines: 92,
+            addedLines: PreviewMetrics.addedLinesOne,
             deletedLines: 0,
             timestamp: referenceTimestamp,
             actorTag: .mainAgent,
@@ -481,9 +359,9 @@ package extension PresentationPreviewSeeds {
             directoryPath: Slice3BPreviewTokens.changedDirPresentation,
             fileName: Slice3BPreviewTokens.changedFileDiagnostics,
             kind: .modified,
-            addedLines: 48,
-            deletedLines: 6,
-            timestamp: referenceTimestamp.addingTimeInterval(-30),
+            addedLines: PreviewMetrics.addedLinesTwo,
+            deletedLines: PreviewMetrics.deletedLinesTwo,
+            timestamp: referenceTimestamp.addingTimeInterval(PreviewMetrics.thirtySecondsAgoOffset),
             actorTag: .subAgent(index: 1),
             workspaceRootPath: Slice3BPreviewTokens.workspaceRootPath
         )
@@ -494,9 +372,9 @@ package extension PresentationPreviewSeeds {
             commitHash: Slice3BPreviewTokens.commitHash,
             shortHash: Slice3BPreviewTokens.commitShortHash,
             subject: Slice3BPreviewTokens.commitSubject,
-            addedLines: 140,
-            deletedLines: 6,
-            timestamp: referenceTimestamp.addingTimeInterval(-120)
+            addedLines: PreviewMetrics.commitAddedLines,
+            deletedLines: PreviewMetrics.deletedLinesTwo,
+            timestamp: referenceTimestamp.addingTimeInterval(PreviewMetrics.twoMinutesAgoOffset)
         )
     ]
 
@@ -518,7 +396,7 @@ package extension PresentationPreviewSeeds {
         executionResult: SandboxExecutionResult(
             exitCode: 0,
             stdout: Data(Slice3BPreviewTokens.dryRunStdout.utf8),
-            durationMilliseconds: 140
+            durationMilliseconds: PreviewMetrics.dryRunDurationMilliseconds
         ),
         delta: ShadowExecutionDelta(
             id: Slice3BPreviewTokens.dryRunDeltaID,
@@ -536,7 +414,7 @@ package extension PresentationPreviewSeeds {
             level: .info,
             actorTag: .mainAgent,
             message: Slice3BPreviewTokens.logMessageBootstrap,
-            timestamp: referenceTimestamp.addingTimeInterval(-90)
+            timestamp: referenceTimestamp.addingTimeInterval(PreviewMetrics.ninetySecondsAgoOffset)
         ),
         AgentRuntimeLogRecord(
             id: Slice3BPreviewTokens.logEntryTwoID,
@@ -555,7 +433,7 @@ package extension PresentationPreviewSeeds {
             timestamp: referenceTimestamp,
             actorTag: .mainAgent,
             artifactFilePath: Slice3BPreviewTokens.artifactPlanPath,
-            byteCount: 2048,
+            byteCount: PreviewMetrics.artifactByteCount,
             sha256Hex: Slice3BPreviewTokens.artifactPlanSHA
         )
     ]

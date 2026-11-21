@@ -85,12 +85,12 @@ package enum KeychainError: Error, LocalizedError, DomainErrorDescribable, Senda
 // MARK: - Модель данных единого JSON-сейфа
 
 /// Единая сериализуемая таблица всех API-ключей моделей и секретов MCP-серверов внутри одной записи Keychain.
-package struct KeychainSecretsVaultPayload: Codable, Sendable, Equatable {
-    package var version: Int
-    package var llmAPIKeys: [String: String]
-    package var mcpServerSecrets: [String: String]
+struct KeychainSecretsVaultPayload: Codable, Sendable, Equatable {
+    var version: Int
+    var llmAPIKeys: [String: String]
+    var mcpServerSecrets: [String: String]
 
-    package init(
+    init(
         version: Int = 1,
         llmAPIKeys: [String: String] = [:],
         mcpServerSecrets: [String: String] = [:]
@@ -100,7 +100,7 @@ package struct KeychainSecretsVaultPayload: Codable, Sendable, Equatable {
         self.mcpServerSecrets = mcpServerSecrets
     }
 
-    package var isEmpty: Bool {
+    var isEmpty: Bool {
         llmAPIKeys.isEmpty && mcpServerSecrets.isEmpty
     }
 }
@@ -138,7 +138,8 @@ package struct KeychainSecItemBackend: Sendable {
             query[kSecReturnData as String] = false
             query[kSecMatchLimit as String] = kSecMatchLimitOne
             var result: AnyObject?
-            return SecItemCopyMatching(query as CFDictionary, &result)
+            // Указатель на локальную переменную `result` валиден на время синхронного вызова Security API.
+            return unsafe SecItemCopyMatching(query as CFDictionary, &result)
         },
         update: { baseQuery, data in
             var cfQuery: [String: Any] = baseQuery
@@ -159,7 +160,8 @@ package struct KeychainSecItemBackend: Sendable {
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne
             var result: AnyObject?
-            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            // Указатель на локальную переменную `result` валиден на время синхронного вызова Security API.
+            let status = unsafe SecItemCopyMatching(query as CFDictionary, &result)
             return (status, result as? Data)
         },
         delete: { baseQuery in
@@ -212,6 +214,7 @@ package final class InMemoryKeychainStore: LLMKeychainStoring, MCPKeychainStorin
         "\(serverID)\(KeychainServiceTokens.mcpAccountSeparator)\(keyName)"
     }
 
+    // periphery:ignore
     package func reset() {
         llmStorage.withLock { $0.removeAll() }
         mcpStorage.withLock { $0.removeAll() }
@@ -223,7 +226,7 @@ package final class InMemoryKeychainStore: LLMKeychainStoring, MCPKeychainStorin
 /// Хранилище всех API-ключей моделей и секретов MCP-серверов в единой JSON-записи связки ключей macOS с локальным
 /// read-through кэшем.
 package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sendable {
-    private static let coordinatorLock = NSLock()
+    private static let coordinatorLock = Mutex<Void>(())
     private static let unlockedVaultCache = Mutex<[String: KeychainSecretsVaultPayload]>([:])
 
     package let serviceName: String
@@ -308,8 +311,9 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
         }
     }
 
+    // periphery:ignore
     package static func clearRuntimeCache() {
-        coordinatorLock.withLock {
+        coordinatorLock.withLock { _ in
             unlockedVaultCache.withLock { $0.removeAll() }
         }
     }
@@ -317,13 +321,13 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
     // MARK: Внутренние синхронизированные операции над JSON-сейфом
 
     private func readVault() throws -> KeychainSecretsVaultPayload {
-        try Self.coordinatorLock.withLock {
+        try Self.coordinatorLock.withLock { _ in
             try loadVaultLocked()
         }
     }
 
     private func mutateVault(_ transform: (inout KeychainSecretsVaultPayload) -> Void) throws {
-        try Self.coordinatorLock.withLock {
+        try Self.coordinatorLock.withLock { _ in
             var vault = try loadVaultLocked()
             transform(&vault)
             try persistVaultLocked(vault)

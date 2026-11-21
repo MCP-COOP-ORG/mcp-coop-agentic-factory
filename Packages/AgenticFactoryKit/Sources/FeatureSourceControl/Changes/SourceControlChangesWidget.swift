@@ -97,56 +97,8 @@ package struct SourceControlChangesWidget: View {
 
             Spacer(minLength: 0)
 
-            DSIconMenuButton(
-                systemImage: AppSymbols.actorFilter,
-                tooltip: AppStrings.SourceControl.filterMenuTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                isActive: sourceControlStore.sortOrder != .path,
-                accessibilityID: AppAccessibilityIDs.SourceControl.filterMenuButton
-            ) {
-                DSMenuOptionButton(
-                    title: AppStrings.SourceControl.sortByPath(manager: languageManager),
-                    isSelected: sourceControlStore.sortOrder == .path
-                ) {
-                    sourceControlStore.sortOrder = .path
-                }
-
-                DSMenuOptionButton(
-                    title: AppStrings.SourceControl.sortByMostChanged(manager: languageManager),
-                    isSelected: sourceControlStore.sortOrder == .mostChanged
-                ) {
-                    sourceControlStore.sortOrder = .mostChanged
-                }
-
-                if !isScratchSession {
-                    Divider()
-
-                    ForEach(WorkspaceIsolationMode.allCases, id: \.rawValue) { mode in
-                        DSMenuOptionButton(
-                            title: AppStrings.isolationModeTitle(mode, manager: languageManager),
-                            isSelected: sourceControlStore.isolationMode == mode,
-                            accessibilityID: AppAccessibilityIDs.SourceControl.checkoutOption(mode.rawValue)
-                        ) {
-                            Task {
-                                await sourceControlStore.switchIsolationMode(mode)
-                            }
-                        }
-                    }
-                }
-            }
-
-            DSIconButton(
-                systemImage: AppSymbols.refresh,
-                tooltip: AppStrings.SourceControl.refreshTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.SourceControl.refreshButton
-            ) {
-                Task {
-                    await sourceControlStore.scanChanges()
-                }
-            }
+            sortAndIsolationMenu
+            refreshChangesButton
 
             if !sourceControlStore.changedFiles.isEmpty {
                 RevertConfirmButton(
@@ -157,6 +109,61 @@ package struct SourceControlChangesWidget: View {
                         await sourceControlStore.revertAllChanges()
                     }
                 }
+            }
+        }
+    }
+
+    private var sortAndIsolationMenu: some View {
+        DSIconMenuButton(
+            systemImage: AppSymbols.actorFilter,
+            tooltip: AppStrings.SourceControl.filterMenuTooltip(manager: languageManager),
+            variant: .chromeless,
+            iconSize: DSControlMetrics.barIconSize,
+            isActive: sourceControlStore.sortOrder != .path,
+            accessibilityID: AppAccessibilityIDs.SourceControl.filterMenuButton
+        ) {
+            DSMenuOptionButton(
+                title: AppStrings.SourceControl.sortByPath(manager: languageManager),
+                isSelected: sourceControlStore.sortOrder == .path
+            ) {
+                sourceControlStore.sortOrder = .path
+            }
+
+            DSMenuOptionButton(
+                title: AppStrings.SourceControl.sortByMostChanged(manager: languageManager),
+                isSelected: sourceControlStore.sortOrder == .mostChanged
+            ) {
+                sourceControlStore.sortOrder = .mostChanged
+            }
+
+            if !isScratchSession {
+                Divider()
+
+                ForEach(WorkspaceIsolationMode.allCases, id: \.rawValue) { mode in
+                    DSMenuOptionButton(
+                        title: AppStrings.isolationModeTitle(mode, manager: languageManager),
+                        isSelected: sourceControlStore.isolationMode == mode,
+                        accessibilityID: AppAccessibilityIDs.SourceControl.checkoutOption(mode.rawValue)
+                    ) {
+                        Task {
+                            await sourceControlStore.switchIsolationMode(mode)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var refreshChangesButton: some View {
+        DSIconButton(
+            systemImage: AppSymbols.refresh,
+            tooltip: AppStrings.SourceControl.refreshTooltip(manager: languageManager),
+            variant: .chromeless,
+            iconSize: DSControlMetrics.barIconSize,
+            accessibilityID: AppAccessibilityIDs.SourceControl.refreshButton
+        ) {
+            Task {
+                await sourceControlStore.scanChanges()
             }
         }
     }
@@ -174,58 +181,65 @@ package struct SourceControlChangesWidget: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                HStack(spacing: DSSpacing.xs) {
-                    Text(AppStrings.SourceControl.uncommittedHeader(files.count, manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textSecondary)
-                        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.uncommittedHeader)
-
-                    Spacer(minLength: 0)
-
-                    DSButton(
-                        title: AppStrings.SourceControl.commitButtonTitle(manager: languageManager),
-                        leadingSymbol: AppSymbols.checkmark,
-                        variant: .success,
-                        size: .compact,
-                        isLoading: sourceControlStore.isBusy,
-                        accessibilityID: AppAccessibilityIDs.SourceControl.commitButton
-                    ) {
-                        isCommitPopoverPresented.toggle()
-                    }
-                    .optionalHelp(AppStrings.SourceControl.commitButtonTooltip(manager: languageManager))
-                    .popover(isPresented: $isCommitPopoverPresented, arrowEdge: .bottom) {
-                        commitConfirmPopover
-                    }
-                }
-
-                ScrollView(.vertical) {
-                    LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                        ForEach(files) { file in
-                            ChangedFileRowView(
-                                file: file,
-                                languageManager: languageManager,
-                                onSelect: {
-                                    if let sessionID = sourceControlStore.activeSessionID {
-                                        modalRouter.present(
-                                            .diffViewer(sessionID: sessionID, initialFilePath: file.relativePath)
-                                        )
-                                    }
-                                },
-                                onRevert: {
-                                    Task {
-                                        await sourceControlStore.revertFile(file)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                    .padding(.trailing, DSSpacing.xxs)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .compositingGroup()
-                .clipShape(Rectangle())
+                uncommittedFilesHeader(count: files.count)
+                uncommittedFilesScrollList(files: files)
             }
         }
+    }
+
+    private func uncommittedFilesHeader(count: Int) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            Text(AppStrings.SourceControl.uncommittedHeader(count, manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+                .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.uncommittedHeader)
+
+            Spacer(minLength: 0)
+
+            DSButton(
+                title: AppStrings.SourceControl.commitButtonTitle(manager: languageManager),
+                leadingSymbol: AppSymbols.checkmark,
+                variant: .success,
+                size: .compact,
+                isLoading: sourceControlStore.isBusy,
+                accessibilityID: AppAccessibilityIDs.SourceControl.commitButton
+            ) {
+                isCommitPopoverPresented.toggle()
+            }
+            .optionalHelp(AppStrings.SourceControl.commitButtonTooltip(manager: languageManager))
+            .popover(isPresented: $isCommitPopoverPresented, arrowEdge: .bottom) {
+                commitConfirmPopover
+            }
+        }
+    }
+
+    private func uncommittedFilesScrollList(files: [AgentChangedFileItem]) -> some View {
+        ScrollView(.vertical) {
+            LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                ForEach(files) { file in
+                    ChangedFileRowView(
+                        file: file,
+                        languageManager: languageManager,
+                        onSelect: {
+                            if let sessionID = sourceControlStore.activeSessionID {
+                                modalRouter.present(
+                                    .diffViewer(sessionID: sessionID, initialFilePath: file.relativePath)
+                                )
+                            }
+                        },
+                        onRevert: {
+                            Task {
+                                await sourceControlStore.revertFile(file)
+                            }
+                        }
+                    )
+                }
+            }
+            .padding(.trailing, DSSpacing.xxs)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .compositingGroup()
+        .clipShape(Rectangle())
     }
 
     // MARK: - Незапушенные коммиты (прижаты к низу, 200pt)

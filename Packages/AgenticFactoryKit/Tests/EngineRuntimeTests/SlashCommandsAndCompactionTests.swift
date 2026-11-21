@@ -105,28 +105,8 @@ struct SlashCommandsAndCompactionTests {
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
-        let skillFileURL = tempDir.appendingPathComponent("SKILL.md")
-        let skillContent = """
-        ---
-        name: migrate-slice
-        description: Migrate module slice
-        ---
-        Execute slice migration for: $ARGUMENTS
-        """
-        try skillContent.write(to: skillFileURL, atomically: true, encoding: .utf8)
-
-        let skillEntity = makeSkillDescriptor(
-            id: "skill:local:migrate-slice",
-            title: "migrate-slice",
-            canonicalFilePath: skillFileURL.path,
-            description: "Migrate module slice"
-        )
-
         let provider = DefaultSystemHarnessProvider.shared
-        let catalog = SlashCommandCatalogService(harnessProvider: provider).availableCommands(
-            harnessCatalog: HarnessCatalogSnapshot(items: [skillEntity]),
-            disabledHarnessIDs: []
-        )
+        let catalog = try makeMigrateSliceCatalog(in: tempDir, provider: provider)
 
         let planParsed = SlashCommandInputParser.parse(
             prompt: "/plan Refactor catalog service",
@@ -158,39 +138,55 @@ struct SlashCommandsAndCompactionTests {
         #expect(backtickFollowUp.renderedDirectiveXML != nil)
 
         let skillParsed = SlashCommandInputParser.parse(
-            prompt: "/migrate-slice EngineRuntime",
-            catalog: catalog,
-            harnessProvider: provider,
-            activeStickyMode: nil
+            prompt: "/migrate-slice EngineRuntime", catalog: catalog,
+            harnessProvider: provider, activeStickyMode: nil
         )
         let xml = try #require(skillParsed.renderedDirectiveXML)
         #expect(xml.contains("Execute slice migration for: EngineRuntime"))
         #expect(!xml.contains("description: Migrate module slice"))
 
         let goalParsed = SlashCommandInputParser.parse(
-            prompt: "/goal Ship tested slice",
-            catalog: catalog,
-            harnessProvider: provider,
-            activeStickyMode: stickyAfterPlan
+            prompt: "/goal Ship tested slice", catalog: catalog,
+            harnessProvider: provider, activeStickyMode: stickyAfterPlan
         )
         #expect(goalParsed.blocksMutatingToolsInTurn == false)
         #expect(goalParsed.effectiveIterationMultiplier >= SlashCommandTokens.defaultGoalIterationMultiplier)
-        #expect(
-            SlashCommandInputParser.nextStickyModeAfterTurn(
-                currentStickyMode: stickyAfterPlan,
-                parsedInvocation: goalParsed,
-                turnMessageID: UUID()
-            ) == nil
-        )
+        #expect(SlashCommandInputParser.nextStickyModeAfterTurn(
+            currentStickyMode: stickyAfterPlan, parsedInvocation: goalParsed, turnMessageID: UUID()
+        ) == nil)
 
         let compactParsed = SlashCommandInputParser.parse(
-            prompt: "/compact focus on API contracts",
-            catalog: catalog,
-            harnessProvider: provider,
-            activeStickyMode: stickyAfterPlan
+            prompt: "/compact focus on API contracts", catalog: catalog,
+            harnessProvider: provider, activeStickyMode: stickyAfterPlan
         )
         #expect(compactParsed.explicitDescriptor?.executionStyle == .kernelAction)
         #expect(compactParsed.renderedDirectiveXML == nil)
+    }
+
+    private func makeMigrateSliceCatalog(
+        in tempDir: URL,
+        provider: DefaultSystemHarnessProvider
+    ) throws -> [SlashCommandDescriptor] {
+        let skillFileURL = tempDir.appendingPathComponent("SKILL.md")
+        let skillContent = """
+        ---
+        name: migrate-slice
+        description: Migrate module slice
+        ---
+        Execute slice migration for: $ARGUMENTS
+        """
+        try skillContent.write(to: skillFileURL, atomically: true, encoding: .utf8)
+
+        let skillEntity = makeSkillDescriptor(
+            id: "skill:local:migrate-slice",
+            title: "migrate-slice",
+            canonicalFilePath: skillFileURL.path,
+            description: "Migrate module slice"
+        )
+        return SlashCommandCatalogService(harnessProvider: provider).availableCommands(
+            harnessCatalog: HarnessCatalogSnapshot(items: [skillEntity]),
+            disabledHarnessIDs: []
+        )
     }
 
     @Test
@@ -392,5 +388,60 @@ private struct StubCompactionStreamingClient: LLMStreamingClientProtocol {
                 continuation.finish(throwing: error)
             }
         }
+    }
+}
+
+private struct UITestSlashMockLLMStreamingClient: LLMStreamingClientProtocol, Sendable {
+    func streamChat(request: LLMChatRequest) -> AsyncThrowingStream<String, any Error> {
+        let responseBody = Self.resolveDeterministicResponse(for: request)
+        return AsyncThrowingStream { continuation in
+            continuation.yield(responseBody)
+            continuation.finish()
+        }
+    }
+
+    private static func resolveDeterministicResponse(for request: LLMChatRequest) -> String {
+        let hasPriorAssistantTurn = request.messages.contains { $0.role == .agent }
+        let lastUserText = request.messages.last(where: { $0.role == .user })?.content ?? ""
+        let grillMarker =
+            "\(UITestSlashMockTokens.directiveNameAttributePrefix)\(BuiltInSlashCommandKind.grillMe.rawValue)\(UITestSlashMockTokens.directiveNameAttributeSuffix)"
+
+        if !hasPriorAssistantTurn, lastUserText.contains(grillMarker) {
+            let payload = InteractiveGrillQuestionPayload(
+                question: UITestSlashMockTokens.grillQuestionPrompt,
+                options: [
+                    InteractiveGrillOption(
+                        id: UITestSlashMockTokens.grillOptionRecommendedID,
+                        title: UITestSlashMockTokens.grillOptionRecommendedTitle,
+                        description: UITestSlashMockTokens.grillOptionRecommendedDescription,
+                        isRecommended: true
+                    ),
+                    InteractiveGrillOption(
+                        id: UITestSlashMockTokens.grillOptionAlternativeID,
+                        title: UITestSlashMockTokens.grillOptionAlternativeTitle,
+                        description: UITestSlashMockTokens.grillOptionAlternativeDescription,
+                        isRecommended: false
+                    )
+                ]
+            )
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let jsonText = (try? encoder.encode(payload))
+                .flatMap { String(data: $0, encoding: .utf8) }
+                ?? AgentToolTokens.emptyJSONObject
+            return """
+            \(UITestSlashMockTokens.grillInitialExplanation)
+
+            \(SlashCommandTokens.grillQuestionOpenTag)
+            \(jsonText)
+            \(SlashCommandTokens.grillQuestionCloseTag)
+            """
+        }
+
+        if hasPriorAssistantTurn, lastUserText.contains(grillMarker) {
+            return UITestSlashMockTokens.grillFollowUpAlignmentSummary
+        }
+
+        return UITestSlashMockTokens.defaultMockEchoResponse
     }
 }

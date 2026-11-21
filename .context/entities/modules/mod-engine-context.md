@@ -5,7 +5,7 @@ title: "Engine Context"
 summary: "Headless .context/ v3.0 graph scanner, 7-contour integrity validator, AST symbol extractor, TechStack detector, and token estimator."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-21"
 unit: "EngineContext"
 execution: "nonisolated"
 visibility: "package"
@@ -13,6 +13,7 @@ constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
 tags: ["context-graph", "ast-scanner", "token-budget"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/EngineContext/GraphScanner/ContextGraphIntegrityValidator+Validation.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineContext/GraphScanner/ContextGraphIntegrityValidator.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineContext/GraphScanner/ContextGraphNodeParser.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineContext/GraphScanner/ContextGraphTokenEstimator.swift"

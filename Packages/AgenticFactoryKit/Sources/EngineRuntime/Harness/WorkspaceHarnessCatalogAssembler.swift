@@ -217,7 +217,9 @@ package struct WorkspaceHarnessCatalogAssembler: Sendable {
         fileManager: FileManager = .default
     ) -> Bool {
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: fileURL.path, isDirectory: &isDirectory),
+        // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+        let exists = unsafe fileManager.fileExists(atPath: fileURL.path, isDirectory: &isDirectory)
+        guard exists,
               !isDirectory.boolValue else {
             return false
         }
@@ -229,7 +231,9 @@ package struct WorkspaceHarnessCatalogAssembler: Sendable {
         fileManager: FileManager = .default
     ) -> [URL] {
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory),
+        // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+        let exists = unsafe fileManager.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory)
+        guard exists,
               isDirectory.boolValue,
               let contents = try? fileManager.contentsOfDirectory(
                   at: directoryURL,
@@ -242,7 +246,9 @@ package struct WorkspaceHarnessCatalogAssembler: Sendable {
         return contents
             .filter { url in
                 var childIsDir: ObjCBool = false
-                return fileManager.fileExists(atPath: url.path, isDirectory: &childIsDir) && childIsDir.boolValue
+                // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+                return unsafe fileManager.fileExists(atPath: url.path, isDirectory: &childIsDir)
+                    && childIsDir.boolValue
             }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
@@ -253,7 +259,9 @@ package struct WorkspaceHarnessCatalogAssembler: Sendable {
         fileManager: FileManager = .default
     ) -> [URL] {
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory),
+        // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+        let exists = unsafe fileManager.fileExists(atPath: directoryURL.path, isDirectory: &isDirectory)
+        guard exists,
               isDirectory.boolValue,
               let contents = try? fileManager.contentsOfDirectory(
                   at: directoryURL,

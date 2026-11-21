@@ -8,6 +8,7 @@ package import Foundation
 import CommonFoundation
 
 /// Реестр идентификаторов и фикстур детерминированного UI-тестового сценария Slash-команд.
+// periphery:ignore
 package enum UITestSlashMockTokens: Sendable {
     package static let mockModelUUIDString = "00000000-0000-4000-8000-0000000051A5"
     package static let mockModelTitle = "UI Test Mock Model"
@@ -55,66 +56,8 @@ package final class UITestInMemoryLLMKeychainStore: LLMKeychainStoring, Sendable
     }
 }
 
-/// Офлайн реализация `LLMStreamingClientProtocol`, возвращающая валидный `<grill_me_question>` на первый ход
-/// `/grill-me`.
-package struct UITestSlashMockLLMStreamingClient: LLMStreamingClientProtocol, Sendable {
-    package init() {}
-
-    package func streamChat(request: LLMChatRequest) -> AsyncThrowingStream<String, any Error> {
-        let responseBody = Self.resolveDeterministicResponse(for: request)
-        return AsyncThrowingStream { continuation in
-            continuation.yield(responseBody)
-            continuation.finish()
-        }
-    }
-
-    private static func resolveDeterministicResponse(for request: LLMChatRequest) -> String {
-        let hasPriorAssistantTurn = request.messages.contains { $0.role == .agent }
-        let lastUserText = request.messages.last(where: { $0.role == .user })?.content ?? ""
-        let grillMarker =
-            "\(UITestSlashMockTokens.directiveNameAttributePrefix)\(BuiltInSlashCommandKind.grillMe.rawValue)\(UITestSlashMockTokens.directiveNameAttributeSuffix)"
-
-        if !hasPriorAssistantTurn, lastUserText.contains(grillMarker) {
-            let payload = InteractiveGrillQuestionPayload(
-                question: UITestSlashMockTokens.grillQuestionPrompt,
-                options: [
-                    InteractiveGrillOption(
-                        id: UITestSlashMockTokens.grillOptionRecommendedID,
-                        title: UITestSlashMockTokens.grillOptionRecommendedTitle,
-                        description: UITestSlashMockTokens.grillOptionRecommendedDescription,
-                        isRecommended: true
-                    ),
-                    InteractiveGrillOption(
-                        id: UITestSlashMockTokens.grillOptionAlternativeID,
-                        title: UITestSlashMockTokens.grillOptionAlternativeTitle,
-                        description: UITestSlashMockTokens.grillOptionAlternativeDescription,
-                        isRecommended: false
-                    )
-                ]
-            )
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            let jsonText = (try? encoder.encode(payload))
-                .flatMap { String(data: $0, encoding: .utf8) }
-                ?? AgentToolTokens.emptyJSONObject
-            return """
-            \(UITestSlashMockTokens.grillInitialExplanation)
-
-            \(SlashCommandTokens.grillQuestionOpenTag)
-            \(jsonText)
-            \(SlashCommandTokens.grillQuestionCloseTag)
-            """
-        }
-
-        if hasPriorAssistantTurn, lastUserText.contains(grillMarker) {
-            return UITestSlashMockTokens.grillFollowUpAlignmentSummary
-        }
-
-        return UITestSlashMockTokens.defaultMockEchoResponse
-    }
-}
-
 /// Фабрика предзаполнения каталога моделей и ключей для чистого тестового профиля.
+// periphery:ignore
 package enum UITestSlashMockBootstrap: Sendable {
     package static var mockModelID: UUID {
         UUID(uuidString: UITestSlashMockTokens.mockModelUUIDString) ?? UUID()

@@ -4,11 +4,10 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
-package import Foundation
-import CommonFoundation
+import Foundation
 
 /// Типизированный исход выполнения инструмента `consult_decision` в `DecisionConsultationCoordinator`.
-package enum DecisionConsultationOutcome: Sendable, Equatable {
+enum DecisionConsultationOutcome: Sendable, Equatable {
     /// Калиброванные вероятности `[DEC]` требуют немедленной остановки хода и вывода вопроса пользователю без лишней
     /// итерации `[THK]`/`[MA]`.
     case shortCircuitEscalateToUser(
@@ -24,28 +23,29 @@ package enum DecisionConsultationOutcome: Sendable, Equatable {
 }
 
 /// Типизированные сообщения валидации `DecisionConsultationCoordinator` (`Zero-Hardcode`).
-package enum DecisionConsultationTokens: Sendable {
-    package static let malformedArgumentsMessagePrefix = "Invalid consult_decision JSON arguments: "
-    package static let emptyQuestionsMessage = "Invalid consult_decision call: 'questions' array must contain at least one atomic question (noul, choice, or score)."
-    package static let emptyGateStepTitle = ""
+enum DecisionConsultationTokens: Sendable {
+    static let malformedArgumentsMessagePrefix = "Invalid consult_decision JSON arguments: "
+    static let emptyQuestionsMessage = "Invalid consult_decision call: 'questions' array must contain at least one atomic question (noul, choice, or score)."
+    static let emptyGateStepTitle = ""
 }
 
 /// Единый `Sendable`-координатор вызова `consult_decision`, разделяемый между `AgentCognitiveGraphRunner` и
 /// `AgentReActLoopRunner` (`100% DRY`).
-package struct DecisionConsultationCoordinator: Sendable {
+struct DecisionConsultationCoordinator: Sendable {
     private let decisionRunner: CognitiveDecisionNodeRunner
 
-    package init(decisionRunner: CognitiveDecisionNodeRunner) {
+    init(decisionRunner: CognitiveDecisionNodeRunner) {
         self.decisionRunner = decisionRunner
     }
 
-    package init(decisionsExecutor: DecisionsChainExecutor) {
+    init(decisionsExecutor: DecisionsChainExecutor) {
         self.decisionRunner = CognitiveDecisionNodeRunner(decisionsExecutor: decisionsExecutor)
     }
 
     /// Декодирует вызов `consult_decision`, выполняет оценку в `[DEC]` и возвращает либо сигнал `Short-Circuit`
     /// эскалации, либо `AgentToolResult`.
-    package func consult(
+    // swiftlint:disable:next function_parameter_count
+    func consult(
         sessionID: UUID,
         actorTag: AgentActorTag,
         returnModule: AgentModelModuleKind,
@@ -60,33 +60,13 @@ package struct DecisionConsultationCoordinator: Sendable {
         onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> DecisionConsultationOutcome {
         let decodedArguments: ConsultDecisionToolArguments
-        do {
-            guard let jsonData = toolCall.argumentsJSON.data(using: .utf8) else {
-                return await emitValidationFailure(
-                    toolCall: toolCall,
-                    errorMessage: "\(DecisionConsultationTokens.malformedArgumentsMessagePrefix)\(toolCall.argumentsJSON)",
-                    onStepStarted: onStepStarted,
-                    onStepCompleted: onStepCompleted
-                )
-            }
-            decodedArguments = try JSONDecoder().decode(ConsultDecisionToolArguments.self, from: jsonData)
-        } catch {
-            let reason = LLMModelFailoverChainRunner.describeError(error)
-            return await emitValidationFailure(
-                toolCall: toolCall,
-                errorMessage: "\(DecisionConsultationTokens.malformedArgumentsMessagePrefix)\(reason)",
-                onStepStarted: onStepStarted,
-                onStepCompleted: onStepCompleted
-            )
-        }
-
-        guard !decodedArguments.questions.isEmpty else {
-            return await emitValidationFailure(
-                toolCall: toolCall,
-                errorMessage: DecisionConsultationTokens.emptyQuestionsMessage,
-                onStepStarted: onStepStarted,
-                onStepCompleted: onStepCompleted
-            )
+        switch decodeConsultArguments(for: toolCall) {
+        case let .success(args):
+            decodedArguments = args
+        case let .failure(errorOutcome):
+            await onStepStarted?(errorOutcome.completedStep)
+            await onStepCompleted?(errorOutcome.completedStep)
+            return .toolResult(result: errorOutcome.result, completedStep: errorOutcome.completedStep)
         }
 
         await onActiveModuleChanged?(.decision)
@@ -134,7 +114,8 @@ package struct DecisionConsultationCoordinator: Sendable {
     /// Единый помощник `Short-Circuit` эскалации (`100% DRY` между `AgentCognitiveGraphRunner` и
     /// `AgentReActLoopRunner`):
     /// транслирует вопрос в поток с абзацным разделителем, обновляет чекпоинт хода и завершает ход как `.succeeded`.
-    package static func applyShortCircuitEscalation(
+    // swiftlint:disable:next function_parameter_count
+    static func applyShortCircuitEscalation(
         escalationText: String,
         priorAccumulatedResponse: String,
         executedSteps: [ConversationAgentStepItem],
@@ -169,7 +150,7 @@ package struct DecisionConsultationCoordinator: Sendable {
 
     /// Завершает ход `Loop` или `Graph` с автоматической публикацией `fallbackCompletionSummary`, если модель выполнила
     /// шаги без финального текста.
-    package static func finalizeTurnOutcome(
+    static func finalizeTurnOutcome(
         accumulatedResponse: String,
         modifiedRelativePaths: [String],
         executedSteps: [ConversationAgentStepItem],
@@ -202,7 +183,7 @@ package struct DecisionConsultationCoordinator: Sendable {
 
     /// Публикует шаг предупреждения `SlashCommandTokens.processStepReadOnlyGate` при перехвате мутирующего инструмента
     /// (`100% DRY`).
-    package static func emitReadOnlyGateStep(
+    static func emitReadOnlyGateStep(
         toolName: String,
         detailContent: String,
         onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
@@ -222,28 +203,56 @@ package struct DecisionConsultationCoordinator: Sendable {
         return gateStep
     }
 
-    private func emitValidationFailure(
+    private struct DecodeFailure: Error {
+        let result: AgentToolResult
+        let completedStep: ConversationAgentStepItem
+    }
+
+    private func decodeConsultArguments(
+        for toolCall: AgentToolCall
+    ) -> Result<ConsultDecisionToolArguments, DecodeFailure> {
+        let decoded: ConsultDecisionToolArguments
+        do {
+            guard let jsonData = toolCall.argumentsJSON.data(using: .utf8) else {
+                return .failure(makeValidationFailurePayload(
+                    toolCall: toolCall,
+                    errorMessage: "\(DecisionConsultationTokens.malformedArgumentsMessagePrefix)\(toolCall.argumentsJSON)"
+                ))
+            }
+            decoded = try JSONDecoder().decode(ConsultDecisionToolArguments.self, from: jsonData)
+        } catch {
+            let reason = LLMModelFailoverChainRunner.describeError(error)
+            return .failure(makeValidationFailurePayload(
+                toolCall: toolCall,
+                errorMessage: "\(DecisionConsultationTokens.malformedArgumentsMessagePrefix)\(reason)"
+            ))
+        }
+        guard !decoded.questions.isEmpty else {
+            return .failure(makeValidationFailurePayload(
+                toolCall: toolCall,
+                errorMessage: DecisionConsultationTokens.emptyQuestionsMessage
+            ))
+        }
+        return .success(decoded)
+    }
+
+    private func makeValidationFailurePayload(
         toolCall: AgentToolCall,
-        errorMessage: String,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
-    ) async -> DecisionConsultationOutcome {
+        errorMessage: String
+    ) -> DecodeFailure {
         let failedStep = ConversationAgentStepItem.makeCognitiveNodeStep(
             id: UUID(),
             module: .decision,
             targetLabel: AgentCognitiveToolKind.consultDecision.rawValue,
-            durationMilliseconds: 0,
             status: .failed,
             detailContent: errorMessage
         )
-        await onStepStarted?(failedStep)
-        await onStepCompleted?(failedStep)
         let errorResult = AgentToolResult(
             toolCallID: toolCall.id,
             toolName: toolCall.toolName,
             content: errorMessage,
             isError: true
         )
-        return .toolResult(result: errorResult, completedStep: failedStep)
+        return DecodeFailure(result: errorResult, completedStep: failedStep)
     }
 }

@@ -10,6 +10,7 @@ import Foundation
 
 extension LiveOrchestrationAndInspectorPorts {
     @concurrent
+    // swiftlint:disable:next function_parameter_count
     static func setHarnessEntityEnabledOffMainActor(
         sessionID: UUID?,
         actorTag: AgentActorTag,

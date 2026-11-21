@@ -18,33 +18,53 @@ struct AgentCachingAndCompactorTests {
         let coordinator = BranchPromptCacheCoordinator(nowProvider: {
             baseDate.addingTimeInterval(elapsedSeconds.value)
         })
-
         let sessionID = UUID()
-        let initialGraph = ContextGraphSnapshot.empty
 
-        // Шаг 1: Холодный старт для ветки [THK]
         let coldPrep = coordinator.prepareStepPrefix(
             sessionID: sessionID,
             actorTag: .mainAgent,
             moduleKind: .thinking,
             candidateSystemPrompt: "Pinned header v1",
             tools: [],
-            contextGraph: initialGraph
+            contextGraph: .empty
         )
         #expect(coldPrep.windowState == .coldExpired)
         #expect(coldPrep.cacheBustReason == .coldStart)
         #expect(!coldPrep.isSystemPromptPinned)
         #expect(!coldPrep.shouldRunColdCacheCompaction)
-
-        // Ветка [EXC] изолирована и также стартует холодной
         #expect(coordinator.hasHotWindow(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .thinking))
         #expect(!coordinator.hasHotWindow(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution))
 
-        // Шаг 2 (+120s < 300s): Горячее окно удерживает "Pinned header v1" и формирует <context_graph_delta> для нового
-        // файла
         _ = elapsedSeconds.swap(120)
         let updatedGraph = ContextGraphSnapshot(untrackedSwiftRelativePaths: ["Sources/NewService.swift"])
+        assertHotWindowPinnedAndDeltaAppended(
+            coordinator: coordinator,
+            sessionID: sessionID,
+            coldHash: coldPrep.prefixHash,
+            updatedGraph: updatedGraph
+        )
 
+        _ = elapsedSeconds.swap(450)
+        let expiredPrep = coordinator.prepareStepPrefix(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            moduleKind: .thinking,
+            candidateSystemPrompt: "Refreshed header v2",
+            tools: [],
+            contextGraph: updatedGraph
+        )
+        #expect(expiredPrep.windowState == .coldExpired)
+        #expect(expiredPrep.cacheBustReason == .ttlExpired)
+        #expect(expiredPrep.effectiveSystemPrompt == "Refreshed header v2")
+        #expect(expiredPrep.shouldRunColdCacheCompaction)
+    }
+
+    private func assertHotWindowPinnedAndDeltaAppended(
+        coordinator: BranchPromptCacheCoordinator,
+        sessionID: UUID,
+        coldHash: String,
+        updatedGraph: ContextGraphSnapshot
+    ) {
         let hotPrep = coordinator.prepareStepPrefix(
             sessionID: sessionID,
             actorTag: .mainAgent,
@@ -56,7 +76,7 @@ struct AgentCachingAndCompactorTests {
         #expect(hotPrep.windowState == .hot)
         #expect(hotPrep.isSystemPromptPinned)
         #expect(hotPrep.effectiveSystemPrompt == "Pinned header v1")
-        #expect(hotPrep.prefixHash == coldPrep.prefixHash)
+        #expect(hotPrep.prefixHash == coldHash)
         let deltaBlock = hotPrep.contextGraphDeltaBlock ?? ""
         #expect(deltaBlock.contains(AgentCacheTokens.contextGraphDeltaOpenTag))
         #expect(deltaBlock.contains("Sources/NewService.swift"))
@@ -74,21 +94,6 @@ struct AgentCachingAndCompactorTests {
         #expect(appended[1].content.hasPrefix("Second"))
         #expect(appended[1].content.contains("Sources/NewService.swift"))
         #expect(appended[1].content.contains("<slash_directive>/plan</slash_directive>"))
-
-        // Шаг 3 (+450s -> 330s после шага 2 >= 300s): Окно остыло, префикс обновляется и разрешается компакция
-        _ = elapsedSeconds.swap(450)
-        let expiredPrep = coordinator.prepareStepPrefix(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            moduleKind: .thinking,
-            candidateSystemPrompt: "Refreshed header v2",
-            tools: [],
-            contextGraph: updatedGraph
-        )
-        #expect(expiredPrep.windowState == .coldExpired)
-        #expect(expiredPrep.cacheBustReason == .ttlExpired)
-        #expect(expiredPrep.effectiveSystemPrompt == "Refreshed header v2")
-        #expect(expiredPrep.shouldRunColdCacheCompaction)
     }
 
     @Test
@@ -150,67 +155,8 @@ struct AgentCachingAndCompactorTests {
 
     @Test
     func `CacheAwareContextCompactor masks old tool results while protecting recent working memory and errors`() {
-        let heavyReadOutput = String(
-            repeating: "// Detailed source line for compaction check with full signature\n",
-            count: 40
-        )
-        let heavyCommandOutput = (1 ... 50)
-            .map { "Build diagnostic line #\($0): compiling Swift 6 strict concurrency module target" }
-            .joined(separator: "\n")
         let errorToolOutput = String(repeating: "Compiler error diagnostics for failed build step\n", count: 40)
-
-        var history: [LLMChatMessage] = [
-            LLMChatMessage(role: .user, content: "Refactor EngineRuntime"),
-            LLMChatMessage(
-                role: .agent,
-                content: "Reading target file",
-                toolCalls: [
-                    AgentToolCall(
-                        id: "call_read_1",
-                        toolName: AgentToolTokens.readFileToolName,
-                        argumentsJSON: "{\"path\":\"Sources/Engine.swift\"}"
-                    )
-                ]
-            ),
-            LLMChatMessage(
-                role: .user,
-                content: heavyReadOutput,
-                toolCallID: "call_read_1",
-                toolName: AgentToolTokens.readFileToolName
-            ),
-            LLMChatMessage(
-                role: .agent,
-                content: "Running build",
-                toolCalls: [
-                    AgentToolCall(
-                        id: "call_cmd_2",
-                        toolName: AgentToolTokens.runCommandToolName,
-                        argumentsJSON: "{\"command\":\"swift build\"}"
-                    )
-                ]
-            ),
-            LLMChatMessage(
-                role: .user,
-                content: heavyCommandOutput,
-                toolCallID: "call_cmd_2",
-                toolName: AgentToolTokens.runCommandToolName
-            ),
-            LLMChatMessage(
-                role: .user,
-                content: errorToolOutput,
-                toolCallID: "call_err_3",
-                toolName: AgentToolTokens.runCommandToolName,
-                isToolError: true
-            )
-        ]
-
-        // Добавляем 6 защищённых свежих сообщений
-        for idx in 1 ... AgentCacheTokens.protectedRecentMessagesCount {
-            history.append(LLMChatMessage(
-                role: .user,
-                content: "Recent message #\(idx) " + String(repeating: "x", count: 600)
-            ))
-        }
+        let history = makeCompactorTestHistory(errorToolOutput: errorToolOutput)
 
         // На горячем окне ниже лимита 96K компакция не трогает префикс
         let skippedHot = CacheAwareContextCompactor.compactIfNeeded(
@@ -238,5 +184,53 @@ struct AgentCachingAndCompactorTests {
         #expect(compactedCold.messages[2].content.contains("Sources/Engine.swift"))
         #expect(compactedCold.messages[4].content.hasPrefix(AgentCacheTokens.compactedPrefix))
         #expect(compactedCold.messages[5].content == errorToolOutput)
+    }
+
+    private func makeCompactorTestHistory(errorToolOutput: String) -> [LLMChatMessage] {
+        let heavyReadOutput = String(
+            repeating: "// Detailed source line for compaction check with full signature\n",
+            count: 40
+        )
+        let heavyCommandOutput = (1 ... 50)
+            .map { "Build diagnostic line #\($0): compiling Swift 6 strict concurrency module target" }
+            .joined(separator: "\n")
+
+        var history: [LLMChatMessage] = [
+            LLMChatMessage(role: .user, content: "Refactor EngineRuntime"),
+            LLMChatMessage(
+                role: .agent, content: "Reading target file",
+                toolCalls: [AgentToolCall(
+                    id: "call_read_1", toolName: AgentToolTokens.readFileToolName,
+                    argumentsJSON: "{\"path\":\"Sources/Engine.swift\"}"
+                )]
+            ),
+            LLMChatMessage(
+                role: .user, content: heavyReadOutput,
+                toolCallID: "call_read_1", toolName: AgentToolTokens.readFileToolName
+            ),
+            LLMChatMessage(
+                role: .agent, content: "Running build",
+                toolCalls: [AgentToolCall(
+                    id: "call_cmd_2", toolName: AgentToolTokens.runCommandToolName,
+                    argumentsJSON: "{\"command\":\"swift build\"}"
+                )]
+            ),
+            LLMChatMessage(
+                role: .user, content: heavyCommandOutput,
+                toolCallID: "call_cmd_2", toolName: AgentToolTokens.runCommandToolName
+            ),
+            LLMChatMessage(
+                role: .user, content: errorToolOutput,
+                toolCallID: "call_err_3", toolName: AgentToolTokens.runCommandToolName, isToolError: true
+            )
+        ]
+
+        for idx in 1 ... AgentCacheTokens.protectedRecentMessagesCount {
+            history.append(LLMChatMessage(
+                role: .user,
+                content: "Recent message #\(idx) " + String(repeating: "x", count: 600)
+            ))
+        }
+        return history
     }
 }

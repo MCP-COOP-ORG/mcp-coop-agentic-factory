@@ -9,32 +9,10 @@ import CommonFoundation
 /// Константы и форматтеры телеметрии расхода токенов.
 package enum AgentTelemetryTokens: Sendable {
     package static let schemaVersion = "1.0"
-    package static let badgeSummary = "SUM"
-    package static let badgeTurn = "TURN"
-
-    package static let summaryTileIDSuffix = "_telemetry_summary"
-    package static let turnTileIDPrefix = "telemetry_turn_"
-    package static let stepTileIDPrefix = "telemetry_step_"
 
     package static let maxPromptPreviewCharacters = 72
     package static let ellipsisSuffix = "…"
     package static let singleSpace = " "
-    package static let stepLogPrefix = " [In: "
-    package static let stepLogCachedSeparator = ", Cached: "
-    package static let stepLogOutputSeparator = ", Out: "
-    package static let stepLogSuffix = "]"
-
-    package static func summaryTileID(for agentActor: AgentActorTag) -> String {
-        "\(agentActor.code)\(summaryTileIDSuffix)"
-    }
-
-    package static func turnTileID(for turnID: UUID) -> String {
-        "\(turnTileIDPrefix)\(turnID.uuidString)"
-    }
-
-    package static func stepTileID(for stepID: UUID) -> String {
-        "\(stepTileIDPrefix)\(stepID.uuidString)"
-    }
 
     /// Нормализует однострочное превью пользовательского промпта для плашки хода [TURN].
     package static func makePromptPreview(_ rawPrompt: String) -> String {
@@ -55,6 +33,7 @@ package enum AgentTelemetryTokens: Sendable {
     }
 
     /// Форматирует чип кэшированных токенов с процентом попадания.
+    // periphery:ignore
     package static func formatCachedTokens(cached: Int, totalInput: Int) -> String {
         MetricFormatters.formatCachedTokens(cached: cached, totalInput: totalInput)
     }
@@ -65,16 +44,9 @@ package enum AgentTelemetryTokens: Sendable {
     }
 
     /// Вычисляет и форматирует скорость генерации токенов.
+    // periphery:ignore
     package static func formatTokensPerSecond(outputTokens: Int, durationMilliseconds: Int) -> String {
         MetricFormatters.formatTokensPerSecond(outputTokens: outputTokens, durationMilliseconds: durationMilliseconds)
-    }
-
-    /// Формирует компактный суффикс телеметрии для строки лога завершённого шага LLM.
-    package static func formatStepLogSummary(usage: LLMTokenUsage) -> String {
-        let inFormatted = formatCompactTokens(usage.inputTokens)
-        let cachedFormatted = formatCachedTokens(cached: usage.cacheReadInputTokens, totalInput: usage.inputTokens)
-        let outFormatted = formatCompactTokens(usage.outputTokens)
-        return "\(stepLogPrefix)\(inFormatted)\(stepLogCachedSeparator)\(cachedFormatted)\(stepLogOutputSeparator)\(outFormatted)\(stepLogSuffix)"
     }
 }
 

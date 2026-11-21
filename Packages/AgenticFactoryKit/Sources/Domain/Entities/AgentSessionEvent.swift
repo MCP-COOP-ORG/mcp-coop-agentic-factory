@@ -71,8 +71,8 @@ package struct AgentRuntimeLogRecord: Identifiable, Sendable, Equatable, Hashabl
 }
 
 /// Токены описаний полезной нагрузки событий сессии агента.
-package enum AgentSessionEventTokens: Sendable {
-    package static let unknownPayloadErrorDescription = "Unknown AgentSessionEventPayload case"
+enum AgentSessionEventTokens: Sendable {
+    static let unknownPayloadErrorDescription = "Unknown AgentSessionEventPayload case"
 }
 
 /// Тип полезной нагрузки события сессионного журнала и шины событий.
@@ -120,174 +120,97 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
     case agentTurnRated(targetMessageID: UUID, rating: AgentTurnTaskRating?)
 
     private enum CodingKeys: String, CodingKey {
-        case sessionStarted
-        case hookExecuted
-        case userPromptSubmitted
-        case agentResponseEmitted
-        case subagentSpawned
-        case subagentStateChanged
-        case logEmitted
-        case fileChanged
-        case artifactProduced
-        case artifactRemoved
-        case cognitiveBranchTurnRecorded
-        case contextCompacted
-        case agentTurnRated
+        case sessionStarted, hookExecuted, userPromptSubmitted, agentResponseEmitted
+        case subagentSpawned, subagentStateChanged, logEmitted
+        case fileChanged, artifactProduced, artifactRemoved
+        case cognitiveBranchTurnRecorded, contextCompacted, agentTurnRated
     }
 
-    private enum SessionStartedKeys: String, CodingKey {
-        case authority
-    }
-
-    private enum HookExecutedKeys: String, CodingKey {
-        case decision
-        case durationMilliseconds
-    }
-
+    private enum SessionStartedKeys: String, CodingKey { case authority }
+    private enum HookExecutedKeys: String, CodingKey { case decision, durationMilliseconds }
     private enum UserPromptSubmittedKeys: String, CodingKey {
-        case promptPreview
-        case blobReference
-        case attachments
-        case slashCommandSlug
-        case mentions
+        case promptPreview, blobReference, attachments, slashCommandSlug, mentions
     }
 
     private enum AgentResponseEmittedKeys: String, CodingKey {
-        case responsePreview
-        case blobReference
-        case steps
-        case totalDurationMilliseconds
-        case hasFileChangesInTurn
-        case grillQuestion
-        case hasActionablePlan
-        case actorRoleTitle
-        case interactiveOutcome
+        case responsePreview, blobReference, steps, totalDurationMilliseconds
+        case hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
     }
 
-    private enum SubagentSpawnedKeys: String, CodingKey {
-        case contextSlice
-    }
-
-    private enum SubagentStateChangedKeys: String, CodingKey {
-        case state
-        case resetMemory
-    }
-
-    private enum LogEmittedKeys: String, CodingKey {
-        case record
-    }
-
+    private enum SubagentSpawnedKeys: String, CodingKey { case contextSlice }
+    private enum SubagentStateChangedKeys: String, CodingKey { case state, resetMemory }
+    private enum LogEmittedKeys: String, CodingKey { case record }
     private enum FileChangedKeys: String, CodingKey {
-        case directoryPath
-        case fileName
-        case kind
-        case addedLines
-        case deletedLines
+        case directoryPath, fileName, kind, addedLines, deletedLines
     }
 
     private enum ArtifactProducedKeys: String, CodingKey {
-        case fileName
-        case kind
-        case artifactFilePath
-        case byteCount
-        case sha256Hex
+        case fileName, kind, artifactFilePath, byteCount, sha256Hex
     }
 
-    private enum ArtifactRemovedKeys: String, CodingKey {
-        case fileName
-        case kind
-    }
-
+    private enum ArtifactRemovedKeys: String, CodingKey { case fileName, kind }
     private enum CognitiveBranchTurnRecordedKeys: String, CodingKey {
-        case module
-        case requestPreview
-        case requestBlobReference
-        case responsePreview
-        case responseBlobReference
+        case module, requestPreview, requestBlobReference, responsePreview, responseBlobReference
     }
 
-    private enum ContextCompactedKeys: String, CodingKey {
-        case summary
-    }
-
-    private enum AgentTurnRatedKeys: String, CodingKey {
-        case targetMessageID
-        case rating
-    }
+    private enum ContextCompactedKeys: String, CodingKey { case summary }
+    private enum AgentTurnRatedKeys: String, CodingKey { case targetMessageID, rating }
 
     package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        if try encodeLifecycleEvent(into: &container) {
+            return
+        }
+        try encodeWorkspaceAndArtifactEvent(into: &container)
+    }
+
+    private func encodeLifecycleEvent(into container: inout KeyedEncodingContainer<CodingKeys>) throws -> Bool {
         switch self {
         case let .sessionStarted(authority):
             var nested = container.nestedContainer(keyedBy: SessionStartedKeys.self, forKey: .sessionStarted)
             try nested.encode(authority, forKey: .authority)
-
         case let .hookExecuted(decision, durationMilliseconds):
             var nested = container.nestedContainer(keyedBy: HookExecutedKeys.self, forKey: .hookExecuted)
             try nested.encode(decision, forKey: .decision)
             try nested.encode(durationMilliseconds, forKey: .durationMilliseconds)
-
         case let .userPromptSubmitted(promptPreview, blobReference, attachments, slashCommandSlug, mentions):
-            var nested = container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
-            try nested.encode(promptPreview, forKey: .promptPreview)
-            try nested.encodeIfPresent(blobReference, forKey: .blobReference)
-            if !attachments.isEmpty {
-                try nested.encode(attachments, forKey: .attachments)
-            }
-            try nested.encodeIfPresent(slashCommandSlug, forKey: .slashCommandSlug)
-            if !mentions.isEmpty {
-                try nested.encode(mentions, forKey: .mentions)
-            }
-
-        case let .agentResponseEmitted(
-            responsePreview,
-            blobReference,
-            steps,
-            totalDurationMilliseconds,
-            hasFileChangesInTurn,
-            grillQuestion,
-            hasActionablePlan,
-            actorRoleTitle,
-            interactiveOutcome
-        ):
-            var nested = container.nestedContainer(
-                keyedBy: AgentResponseEmittedKeys.self,
-                forKey: .agentResponseEmitted
+            try encodeUserPromptSubmitted(
+                into: &container, promptPreview: promptPreview, blobReference: blobReference,
+                attachments: attachments, slashCommandSlug: slashCommandSlug, mentions: mentions
             )
-            try nested.encode(responsePreview, forKey: .responsePreview)
-            try nested.encodeIfPresent(blobReference, forKey: .blobReference)
-            if !steps.isEmpty {
-                try nested.encode(steps, forKey: .steps)
-            }
-            try nested.encodeIfPresent(totalDurationMilliseconds, forKey: .totalDurationMilliseconds)
-            if hasFileChangesInTurn {
-                try nested.encode(hasFileChangesInTurn, forKey: .hasFileChangesInTurn)
-            }
-            try nested.encodeIfPresent(grillQuestion, forKey: .grillQuestion)
-            if hasActionablePlan {
-                try nested.encode(hasActionablePlan, forKey: .hasActionablePlan)
-            }
-            try nested.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
-            try nested.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
-
+        case let .agentResponseEmitted(
+            responsePreview, blobReference, steps, totalDurationMilliseconds,
+            hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
+        ):
+            try encodeAgentResponseEmitted(
+                into: &container, responsePreview: responsePreview, blobReference: blobReference,
+                steps: steps, totalDurationMilliseconds: totalDurationMilliseconds,
+                hasFileChangesInTurn: hasFileChangesInTurn, grillQuestion: grillQuestion,
+                hasActionablePlan: hasActionablePlan, actorRoleTitle: actorRoleTitle,
+                interactiveOutcome: interactiveOutcome
+            )
         case let .subagentSpawned(contextSlice):
             var nested = container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
             try nested.encode(contextSlice, forKey: .contextSlice)
-
         case let .subagentStateChanged(state, resetMemory):
             var nested = container.nestedContainer(
-                keyedBy: SubagentStateChangedKeys.self,
-                forKey: .subagentStateChanged
+                keyedBy: SubagentStateChangedKeys.self, forKey: .subagentStateChanged
             )
             try nested.encode(state, forKey: .state)
             if resetMemory {
                 try nested.encode(resetMemory, forKey: .resetMemory)
             }
-
         case let .logEmitted(record):
             var nested = container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
             try nested.encode(record, forKey: .record)
+        default:
+            return false
+        }
+        return true
+    }
 
+    private func encodeWorkspaceAndArtifactEvent(into container: inout KeyedEncodingContainer<CodingKeys>) throws {
+        switch self {
         case let .fileChanged(directoryPath, fileName, kind, addedLines, deletedLines):
             var nested = container.nestedContainer(keyedBy: FileChangedKeys.self, forKey: .fileChanged)
             try nested.encode(directoryPath, forKey: .directoryPath)
@@ -295,7 +218,6 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             try nested.encode(kind, forKey: .kind)
             try nested.encode(addedLines, forKey: .addedLines)
             try nested.encode(deletedLines, forKey: .deletedLines)
-
         case let .artifactProduced(fileName, kind, artifactFilePath, byteCount, sha256Hex):
             var nested = container.nestedContainer(keyedBy: ArtifactProducedKeys.self, forKey: .artifactProduced)
             try nested.encode(fileName, forKey: .fileName)
@@ -303,166 +225,92 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             try nested.encodeIfPresent(artifactFilePath, forKey: .artifactFilePath)
             try nested.encode(byteCount, forKey: .byteCount)
             try nested.encodeIfPresent(sha256Hex, forKey: .sha256Hex)
-
         case let .artifactRemoved(fileName, kind):
             var nested = container.nestedContainer(keyedBy: ArtifactRemovedKeys.self, forKey: .artifactRemoved)
             try nested.encode(fileName, forKey: .fileName)
             try nested.encode(kind, forKey: .kind)
-
         case let .cognitiveBranchTurnRecorded(module, requestPreview, requestBlobRef, responsePreview, responseBlobRef):
             var nested = container.nestedContainer(
-                keyedBy: CognitiveBranchTurnRecordedKeys.self,
-                forKey: .cognitiveBranchTurnRecorded
+                keyedBy: CognitiveBranchTurnRecordedKeys.self, forKey: .cognitiveBranchTurnRecorded
             )
             try nested.encode(module, forKey: .module)
             try nested.encode(requestPreview, forKey: .requestPreview)
             try nested.encodeIfPresent(requestBlobRef, forKey: .requestBlobReference)
             try nested.encode(responsePreview, forKey: .responsePreview)
             try nested.encodeIfPresent(responseBlobRef, forKey: .responseBlobReference)
-
         case let .contextCompacted(summary):
             var nested = container.nestedContainer(keyedBy: ContextCompactedKeys.self, forKey: .contextCompacted)
             try nested.encode(summary, forKey: .summary)
-
         case let .agentTurnRated(targetMessageID, rating):
             var nested = container.nestedContainer(keyedBy: AgentTurnRatedKeys.self, forKey: .agentTurnRated)
             try nested.encode(targetMessageID, forKey: .targetMessageID)
             try nested.encodeIfPresent(rating, forKey: .rating)
+        default:
+            break
         }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func encodeUserPromptSubmitted(
+        into container: inout KeyedEncodingContainer<CodingKeys>,
+        promptPreview: String,
+        blobReference: SessionBlobReference?,
+        attachments: [AgentArtifactItem],
+        slashCommandSlug: String?,
+        mentions: [AtMentionAttachment]
+    ) throws {
+        var nested = container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
+        try nested.encode(promptPreview, forKey: .promptPreview)
+        try nested.encodeIfPresent(blobReference, forKey: .blobReference)
+        if !attachments.isEmpty {
+            try nested.encode(attachments, forKey: .attachments)
+        }
+        try nested.encodeIfPresent(slashCommandSlug, forKey: .slashCommandSlug)
+        if !mentions.isEmpty {
+            try nested.encode(mentions, forKey: .mentions)
+        }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func encodeAgentResponseEmitted(
+        into container: inout KeyedEncodingContainer<CodingKeys>,
+        responsePreview: String,
+        blobReference: SessionBlobReference?,
+        steps: [ConversationAgentStepItem],
+        totalDurationMilliseconds: Int?,
+        hasFileChangesInTurn: Bool,
+        grillQuestion: InteractiveGrillQuestionPayload?,
+        hasActionablePlan: Bool,
+        actorRoleTitle: String?,
+        interactiveOutcome: ConversationInteractiveOutcome?
+    ) throws {
+        var nested = container.nestedContainer(
+            keyedBy: AgentResponseEmittedKeys.self,
+            forKey: .agentResponseEmitted
+        )
+        try nested.encode(responsePreview, forKey: .responsePreview)
+        try nested.encodeIfPresent(blobReference, forKey: .blobReference)
+        if !steps.isEmpty {
+            try nested.encode(steps, forKey: .steps)
+        }
+        try nested.encodeIfPresent(totalDurationMilliseconds, forKey: .totalDurationMilliseconds)
+        if hasFileChangesInTurn {
+            try nested.encode(hasFileChangesInTurn, forKey: .hasFileChangesInTurn)
+        }
+        try nested.encodeIfPresent(grillQuestion, forKey: .grillQuestion)
+        if hasActionablePlan {
+            try nested.encode(hasActionablePlan, forKey: .hasActionablePlan)
+        }
+        try nested.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
+        try nested.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
     }
 
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-
-        if container.contains(.sessionStarted) {
-            let nested = try container.nestedContainer(keyedBy: SessionStartedKeys.self, forKey: .sessionStarted)
-            let authority = try nested.decode(WorkspaceAuthority.self, forKey: .authority)
-            self = .sessionStarted(authority: authority)
-        } else if container.contains(.hookExecuted) {
-            let nested = try container.nestedContainer(keyedBy: HookExecutedKeys.self, forKey: .hookExecuted)
-            let decision = try nested.decode(AgentHookDecision.self, forKey: .decision)
-            let duration = try nested.decode(Int.self, forKey: .durationMilliseconds)
-            self = .hookExecuted(decision: decision, durationMilliseconds: duration)
-        } else if container.contains(.userPromptSubmitted) {
-            let nested = try container.nestedContainer(
-                keyedBy: UserPromptSubmittedKeys.self,
-                forKey: .userPromptSubmitted
-            )
-            let promptPreview = try nested.decode(String.self, forKey: .promptPreview)
-            let blobReference = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference)
-            let attachments = try nested.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
-            let slashCommandSlug = try nested.decodeIfPresent(String.self, forKey: .slashCommandSlug)
-            let mentions = try nested.decodeIfPresent([AtMentionAttachment].self, forKey: .mentions) ?? []
-            self = .userPromptSubmitted(
-                promptPreview: promptPreview,
-                blobReference: blobReference,
-                attachments: attachments,
-                slashCommandSlug: slashCommandSlug,
-                mentions: mentions
-            )
-        } else if container.contains(.agentResponseEmitted) {
-            let nested = try container.nestedContainer(
-                keyedBy: AgentResponseEmittedKeys.self,
-                forKey: .agentResponseEmitted
-            )
-            let responsePreview = try nested.decode(String.self, forKey: .responsePreview)
-            let blobReference = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference)
-            let steps = try nested.decodeIfPresent([ConversationAgentStepItem].self, forKey: .steps) ?? []
-            let totalDuration = try nested.decodeIfPresent(Int.self, forKey: .totalDurationMilliseconds)
-            let hasFileChanges = try nested.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false
-            let grillQuestion = try nested.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestion)
-            let hasActionablePlan = try nested.decodeIfPresent(Bool.self, forKey: .hasActionablePlan) ?? false
-            let actorRoleTitle = try nested.decodeIfPresent(String.self, forKey: .actorRoleTitle)
-            let interactiveOutcome = try nested.decodeIfPresent(
-                ConversationInteractiveOutcome.self,
-                forKey: .interactiveOutcome
-            )
-            self = .agentResponseEmitted(
-                responsePreview: responsePreview,
-                blobReference: blobReference,
-                steps: steps,
-                totalDurationMilliseconds: totalDuration,
-                hasFileChangesInTurn: hasFileChanges,
-                grillQuestion: grillQuestion,
-                hasActionablePlan: hasActionablePlan,
-                actorRoleTitle: actorRoleTitle,
-                interactiveOutcome: interactiveOutcome
-            )
-        } else if container.contains(.subagentSpawned) {
-            let nested = try container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
-            let contextSlice = try nested.decode(SubagentContextSlice.self, forKey: .contextSlice)
-            self = .subagentSpawned(contextSlice: contextSlice)
-        } else if container.contains(.subagentStateChanged) {
-            let nested = try container.nestedContainer(
-                keyedBy: SubagentStateChangedKeys.self,
-                forKey: .subagentStateChanged
-            )
-            let state = try nested.decode(SubagentLifecycleState.self, forKey: .state)
-            let resetMemory = try nested.decodeIfPresent(Bool.self, forKey: .resetMemory) ?? false
-            self = .subagentStateChanged(state: state, resetMemory: resetMemory)
-        } else if container.contains(.logEmitted) {
-            let nested = try container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
-            let record = try nested.decode(AgentRuntimeLogRecord.self, forKey: .record)
-            self = .logEmitted(record: record)
-        } else if container.contains(.fileChanged) {
-            let nested = try container.nestedContainer(keyedBy: FileChangedKeys.self, forKey: .fileChanged)
-            let directoryPath = try nested.decode(String.self, forKey: .directoryPath)
-            let fileName = try nested.decode(String.self, forKey: .fileName)
-            let kind = try nested.decode(AgentChangeKind.self, forKey: .kind)
-            let addedLines = try nested.decode(Int.self, forKey: .addedLines)
-            let deletedLines = try nested.decode(Int.self, forKey: .deletedLines)
-            self = .fileChanged(
-                directoryPath: directoryPath,
-                fileName: fileName,
-                kind: kind,
-                addedLines: addedLines,
-                deletedLines: deletedLines
-            )
-        } else if container.contains(.artifactProduced) {
-            let nested = try container.nestedContainer(keyedBy: ArtifactProducedKeys.self, forKey: .artifactProduced)
-            let fileName = try nested.decode(String.self, forKey: .fileName)
-            let kind = try nested.decode(AgentArtifactKind.self, forKey: .kind)
-            let artifactFilePath = try nested.decodeIfPresent(String.self, forKey: .artifactFilePath)
-            let byteCount = try nested.decodeIfPresent(Int.self, forKey: .byteCount) ?? 0
-            let sha256Hex = try nested.decodeIfPresent(String.self, forKey: .sha256Hex)
-            self = .artifactProduced(
-                fileName: fileName,
-                kind: kind,
-                artifactFilePath: artifactFilePath,
-                byteCount: byteCount,
-                sha256Hex: sha256Hex
-            )
-        } else if container.contains(.artifactRemoved) {
-            let nested = try container.nestedContainer(keyedBy: ArtifactRemovedKeys.self, forKey: .artifactRemoved)
-            let fileName = try nested.decode(String.self, forKey: .fileName)
-            let kind = try nested.decode(AgentArtifactKind.self, forKey: .kind)
-            self = .artifactRemoved(fileName: fileName, kind: kind)
-        } else if container.contains(.cognitiveBranchTurnRecorded) {
-            let nested = try container.nestedContainer(
-                keyedBy: CognitiveBranchTurnRecordedKeys.self,
-                forKey: .cognitiveBranchTurnRecorded
-            )
-            let module = try nested.decode(AgentModelModuleKind.self, forKey: .module)
-            let requestPreview = try nested.decode(String.self, forKey: .requestPreview)
-            let requestBlobRef = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .requestBlobReference)
-            let responsePreview = try nested.decode(String.self, forKey: .responsePreview)
-            let responseBlobRef = try nested.decodeIfPresent(SessionBlobReference.self, forKey: .responseBlobReference)
-            self = .cognitiveBranchTurnRecorded(
-                module: module,
-                requestPreview: requestPreview,
-                requestBlobReference: requestBlobRef,
-                responsePreview: responsePreview,
-                responseBlobReference: responseBlobRef
-            )
-        } else if container.contains(.contextCompacted) {
-            let nested = try container.nestedContainer(keyedBy: ContextCompactedKeys.self, forKey: .contextCompacted)
-            let summary = try nested.decode(ContextCompactionSummaryMetadata.self, forKey: .summary)
-            self = .contextCompacted(summary: summary)
-        } else if container.contains(.agentTurnRated) {
-            let nested = try container.nestedContainer(keyedBy: AgentTurnRatedKeys.self, forKey: .agentTurnRated)
-            let targetMessageID = try nested.decode(UUID.self, forKey: .targetMessageID)
-            let rating = try nested.decodeIfPresent(AgentTurnTaskRating.self, forKey: .rating)
-            self = .agentTurnRated(targetMessageID: targetMessageID, rating: rating)
+        if let decoded = try Self.decodeLifecycleEvent(from: container) {
+            self = decoded
+        } else if let decoded = try Self.decodeWorkspaceAndArtifactEvent(from: container) {
+            self = decoded
         } else {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(
@@ -471,6 +319,160 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
                 )
             )
         }
+    }
+
+    private static func decodeLifecycleEvent(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload? {
+        if container.contains(.sessionStarted) {
+            let nested = try container.nestedContainer(keyedBy: SessionStartedKeys.self, forKey: .sessionStarted)
+            return try .sessionStarted(authority: nested.decode(WorkspaceAuthority.self, forKey: .authority))
+        }
+        if container.contains(.hookExecuted) {
+            let nested = try container.nestedContainer(keyedBy: HookExecutedKeys.self, forKey: .hookExecuted)
+            return try .hookExecuted(
+                decision: nested.decode(AgentHookDecision.self, forKey: .decision),
+                durationMilliseconds: nested.decode(Int.self, forKey: .durationMilliseconds)
+            )
+        }
+        if container.contains(.userPromptSubmitted) {
+            return try decodeUserPromptSubmitted(from: container)
+        }
+        if container.contains(.agentResponseEmitted) {
+            return try decodeAgentResponseEmitted(from: container)
+        }
+        if container.contains(.subagentSpawned) {
+            let nested = try container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
+            return try .subagentSpawned(contextSlice: nested.decode(SubagentContextSlice.self, forKey: .contextSlice))
+        }
+        if container.contains(.subagentStateChanged) {
+            let nested = try container.nestedContainer(
+                keyedBy: SubagentStateChangedKeys.self,
+                forKey: .subagentStateChanged
+            )
+            return try .subagentStateChanged(
+                state: nested.decode(SubagentLifecycleState.self, forKey: .state),
+                resetMemory: nested.decodeIfPresent(Bool.self, forKey: .resetMemory) ?? false
+            )
+        }
+        if container.contains(.logEmitted) {
+            let nested = try container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
+            return try .logEmitted(record: nested.decode(AgentRuntimeLogRecord.self, forKey: .record))
+        }
+        return nil
+    }
+
+    private static func decodeWorkspaceAndArtifactEvent(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload? {
+        if container.contains(.fileChanged) {
+            return try decodeFileChanged(from: container)
+        }
+        if container.contains(.artifactProduced) {
+            return try decodeArtifactProduced(from: container)
+        }
+        if container.contains(.artifactRemoved) {
+            let nested = try container.nestedContainer(keyedBy: ArtifactRemovedKeys.self, forKey: .artifactRemoved)
+            return try .artifactRemoved(
+                fileName: nested.decode(String.self, forKey: .fileName),
+                kind: nested.decode(AgentArtifactKind.self, forKey: .kind)
+            )
+        }
+        if container.contains(.cognitiveBranchTurnRecorded) {
+            return try decodeCognitiveBranchTurnRecorded(from: container)
+        }
+        if container.contains(.contextCompacted) {
+            let nested = try container.nestedContainer(keyedBy: ContextCompactedKeys.self, forKey: .contextCompacted)
+            return try .contextCompacted(
+                summary: nested.decode(ContextCompactionSummaryMetadata.self, forKey: .summary)
+            )
+        }
+        if container.contains(.agentTurnRated) {
+            let nested = try container.nestedContainer(keyedBy: AgentTurnRatedKeys.self, forKey: .agentTurnRated)
+            return try .agentTurnRated(
+                targetMessageID: nested.decode(UUID.self, forKey: .targetMessageID),
+                rating: nested.decodeIfPresent(AgentTurnTaskRating.self, forKey: .rating)
+            )
+        }
+        return nil
+    }
+
+    private static func decodeUserPromptSubmitted(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload {
+        let nested = try container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
+        return try .userPromptSubmitted(
+            promptPreview: nested.decode(String.self, forKey: .promptPreview),
+            blobReference: nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference),
+            attachments: nested.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? [],
+            slashCommandSlug: nested.decodeIfPresent(String.self, forKey: .slashCommandSlug),
+            mentions: nested.decodeIfPresent([AtMentionAttachment].self, forKey: .mentions) ?? []
+        )
+    }
+
+    private static func decodeAgentResponseEmitted(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload {
+        let nested = try container.nestedContainer(
+            keyedBy: AgentResponseEmittedKeys.self,
+            forKey: .agentResponseEmitted
+        )
+        return try .agentResponseEmitted(
+            responsePreview: nested.decode(String.self, forKey: .responsePreview),
+            blobReference: nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference),
+            steps: nested.decodeIfPresent([ConversationAgentStepItem].self, forKey: .steps) ?? [],
+            totalDurationMilliseconds: nested.decodeIfPresent(Int.self, forKey: .totalDurationMilliseconds),
+            hasFileChangesInTurn: nested.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false,
+            grillQuestion: nested.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestion),
+            hasActionablePlan: nested.decodeIfPresent(Bool.self, forKey: .hasActionablePlan) ?? false,
+            actorRoleTitle: nested.decodeIfPresent(String.self, forKey: .actorRoleTitle),
+            interactiveOutcome: nested.decodeIfPresent(
+                ConversationInteractiveOutcome.self,
+                forKey: .interactiveOutcome
+            )
+        )
+    }
+
+    private static func decodeFileChanged(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload {
+        let nested = try container.nestedContainer(keyedBy: FileChangedKeys.self, forKey: .fileChanged)
+        return try .fileChanged(
+            directoryPath: nested.decode(String.self, forKey: .directoryPath),
+            fileName: nested.decode(String.self, forKey: .fileName),
+            kind: nested.decode(AgentChangeKind.self, forKey: .kind),
+            addedLines: nested.decode(Int.self, forKey: .addedLines),
+            deletedLines: nested.decode(Int.self, forKey: .deletedLines)
+        )
+    }
+
+    private static func decodeArtifactProduced(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload {
+        let nested = try container.nestedContainer(keyedBy: ArtifactProducedKeys.self, forKey: .artifactProduced)
+        return try .artifactProduced(
+            fileName: nested.decode(String.self, forKey: .fileName),
+            kind: nested.decode(AgentArtifactKind.self, forKey: .kind),
+            artifactFilePath: nested.decodeIfPresent(String.self, forKey: .artifactFilePath),
+            byteCount: nested.decodeIfPresent(Int.self, forKey: .byteCount) ?? 0,
+            sha256Hex: nested.decodeIfPresent(String.self, forKey: .sha256Hex)
+        )
+    }
+
+    private static func decodeCognitiveBranchTurnRecorded(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload {
+        let nested = try container.nestedContainer(
+            keyedBy: CognitiveBranchTurnRecordedKeys.self,
+            forKey: .cognitiveBranchTurnRecorded
+        )
+        return try .cognitiveBranchTurnRecorded(
+            module: nested.decode(AgentModelModuleKind.self, forKey: .module),
+            requestPreview: nested.decode(String.self, forKey: .requestPreview),
+            requestBlobReference: nested.decodeIfPresent(SessionBlobReference.self, forKey: .requestBlobReference),
+            responsePreview: nested.decode(String.self, forKey: .responsePreview),
+            responseBlobReference: nested.decodeIfPresent(SessionBlobReference.self, forKey: .responseBlobReference)
+        )
     }
 }
 

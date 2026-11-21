@@ -13,7 +13,7 @@ package final class AppProfileStore: AppProfileStoring {
     package static let defaultAutoCleanEmptyScratchSessions = true
 
     /// Типизированные ключи профиля настроек с сохранением обратной совместимости схемы `UserDefaults`.
-    package enum StorageKey: String, CaseIterable, Sendable {
+    enum StorageKey: String, CaseIterable, Sendable {
         case themeType = "app.profile.themeType"
         case language = "app.profile.language"
         case engineeringMode = "app.profile.engineeringMode"
@@ -101,11 +101,13 @@ package final class AppProfileStore: AppProfileStoring {
         }
     }
 
+    // periphery:ignore
     package func isHookDigestTrusted(_ sha256Hex: String) -> Bool {
         let normalized = sha256Hex.lowercased()
         return trustedHookDigests.contains(normalized)
     }
 
+    // periphery:ignore
     package func trustHookDigest(_ sha256Hex: String) {
         let normalized = sha256Hex.lowercased()
         lock.withLock { _ in
@@ -174,6 +176,7 @@ package final class AppProfileStore: AppProfileStoring {
         }
     }
 
+    // periphery:ignore
     package func resetToDefaults() {
         lock.withLock { _ in
             for key in StorageKey.allCases {

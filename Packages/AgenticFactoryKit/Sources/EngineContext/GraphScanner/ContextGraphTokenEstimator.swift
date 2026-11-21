@@ -133,37 +133,20 @@ package enum ContextGraphTokenEstimator: Sendable {
         for _ in 1 ... maxDepth {
             var nextFrontier: [ContextGraphNodeDescriptor] = []
             for current in frontier {
-                // 1. Вниз по CONTAINS и вперёд по Tier-B рёбрам (IMPLEMENTS, USES, ROUTES_TO, SUPERSEDES)
-                for edge in current.relations where !edge.isBroken {
-                    guard let targetID = edge.resolvedNodeID,
-                          !visited.contains(targetID),
-                          let targetNode = snapshot.nodesByID[targetID] else {
-                        continue
-                    }
-                    visited.insert(targetID)
-                    result.append(targetNode)
-                    nextFrontier.append(targetNode)
-                }
-
-                // 2. Входящие Tier-B рёбра (обратные IMPLEMENTS/USES/ROUTES_TO/SUPERSEDES) + владелец контракта (Module
-                // -> CONTAINS -> Contract)
-                for candidate in snapshot.orderedNodes where !visited.contains(candidate.id) {
-                    let hasValidIncoming = candidate.relations.contains { edge in
-                        guard !edge.isBroken, edge.resolvedNodeID == current.id else { return false }
-                        if !edge.kind.isTierASpanningTree {
-                            return true
-                        }
-                        // Parent-Hub Guard: никогда не поднимаемся по CONTAINS в System, GraphIndex или родительский
-                        // Module-хаб;
-                        // разрешаем только переход от Contract к его каноническому владельцу-Module.
-                        return current.kind == .contract && candidate.kind == .module
-                    }
-                    if hasValidIncoming {
-                        visited.insert(candidate.id)
-                        result.append(candidate)
-                        nextFrontier.append(candidate)
-                    }
-                }
+                appendOutgoingNeighbors(
+                    from: current,
+                    snapshot: snapshot,
+                    visited: &visited,
+                    result: &result,
+                    nextFrontier: &nextFrontier
+                )
+                appendIncomingNeighbors(
+                    for: current,
+                    snapshot: snapshot,
+                    visited: &visited,
+                    result: &result,
+                    nextFrontier: &nextFrontier
+                )
             }
             if nextFrontier.isEmpty {
                 break
@@ -171,6 +154,51 @@ package enum ContextGraphTokenEstimator: Sendable {
             frontier = nextFrontier
         }
         return result
+    }
+
+    private static func appendOutgoingNeighbors(
+        from current: ContextGraphNodeDescriptor,
+        snapshot: ContextGraphSnapshot,
+        visited: inout Set<String>,
+        result: inout [ContextGraphNodeDescriptor],
+        nextFrontier: inout [ContextGraphNodeDescriptor]
+    ) {
+        // 1. Вниз по CONTAINS и вперёд по Tier-B рёбрам (IMPLEMENTS, USES, ROUTES_TO, SUPERSEDES)
+        for edge in current.relations where !edge.isBroken {
+            guard let targetID = edge.resolvedNodeID,
+                  !visited.contains(targetID),
+                  let targetNode = snapshot.nodesByID[targetID] else {
+                continue
+            }
+            visited.insert(targetID)
+            result.append(targetNode)
+            nextFrontier.append(targetNode)
+        }
+    }
+
+    private static func appendIncomingNeighbors(
+        for current: ContextGraphNodeDescriptor,
+        snapshot: ContextGraphSnapshot,
+        visited: inout Set<String>,
+        result: inout [ContextGraphNodeDescriptor],
+        nextFrontier: inout [ContextGraphNodeDescriptor]
+    ) {
+        // 2. Входящие Tier-B рёбра + владелец контракта (Module -> CONTAINS -> Contract)
+        for candidate in snapshot.orderedNodes where !visited.contains(candidate.id) {
+            let hasValidIncoming = candidate.relations.contains { edge in
+                guard !edge.isBroken, edge.resolvedNodeID == current.id else { return false }
+                if !edge.kind.isTierASpanningTree {
+                    return true
+                }
+                // Parent-Hub Guard: разрешаем только переход от Contract к его каноническому владельцу-Module.
+                return current.kind == .contract && candidate.kind == .module
+            }
+            if hasValidIncoming {
+                visited.insert(candidate.id)
+                result.append(candidate)
+                nextFrontier.append(candidate)
+            }
+        }
     }
 
     /// Формирует структурированный XML-ответ среза графа контекста для целевого узла (единый SSOT для оценки токенов и
@@ -184,82 +212,114 @@ package enum ContextGraphTokenEstimator: Sendable {
     ) -> String {
         let reachableNodes = collectReachableNodes(seeds: [targetNode], maxDepth: depth, snapshot: snapshot)
         let neighborNodes = reachableNodes.dropFirst().filter { neighbor in
-            guard let allowedNeighborIDs else { return true }
-            return allowedNeighborIDs.contains(neighbor.id)
+            allowedNeighborIDs?.contains(neighbor.id) ?? true
         }
-
-        var effectiveSourceFiles = targetNode.sourceFiles
-        var effectiveASTSymbols = targetNode.astSymbols
-        if (targetNode.kind == .contract || targetNode.kind == .workflow) &&
-            (effectiveSourceFiles.isEmpty || effectiveASTSymbols.isEmpty) {
-            for mod in collectConnectedModulesForContractOrWorkflow(targetNode, snapshot: snapshot) {
-                for file in mod.sourceFiles where !effectiveSourceFiles.contains(file) {
-                    effectiveSourceFiles.append(file)
-                }
-                for sym in mod.astSymbols
-                    where effectiveASTSymbols.count < ContextGraphScannerTokens.maxPropagatedASTSymbols {
-                    effectiveASTSymbols.append(sym)
-                }
-            }
-        }
+        let (effectiveSourceFiles, effectiveASTSymbols) = resolveEffectiveSourceAndAST(
+            for: targetNode,
+            snapshot: snapshot
+        )
 
         let escapedTargetID = HarnessTokens.escapeXML(targetNode.id)
         var lines = [
             "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphScannerTokens.rootAttr)\(escapedTargetID)\(ContextGraphScannerTokens.depthAttr)\(depth)\(ContextGraphScannerTokens.closeQuote)"
         ]
-
-        if let boundary = targetNode.boundary, !boundary.isEmpty {
-            let constraintsJoined = boundary.constraints.joined(separator: HarnessTokens.commaSeparator)
-            let depsJoined = boundary.allowedDeps.joined(separator: HarnessTokens.commaSeparator)
-            lines.append(
-                "\(ContextGraphScannerTokens.moduleBoundaryPrefix)\(HarnessTokens.escapeXML(boundary.unit))\(ContextGraphScannerTokens.executionAttr)\(HarnessTokens.escapeXML(boundary.execution))\(ContextGraphScannerTokens.visibilityAttr)\(HarnessTokens.escapeXML(boundary.visibility))\(ContextGraphScannerTokens.constraintsAttr)\(HarnessTokens.escapeXML(constraintsJoined))\(ContextGraphScannerTokens.allowedDepsAttr)\(HarnessTokens.escapeXML(depsJoined))\(ContextGraphScannerTokens.itemSelfClose)"
-            )
-        }
-
-        if !effectiveSourceFiles.isEmpty {
-            lines.append(ContextGraphScannerTokens.targetSourceFilesOpen)
-            for file in effectiveSourceFiles {
-                let suffix = targetNode.missingSourceFiles.contains(file) ? ContextGraphTokens.missingFileSuffix : ""
-                lines
-                    .append(
-                        "\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(ContextGraphScannerTokens.itemSelfClose)"
-                    )
-            }
-            lines.append(ContextGraphScannerTokens.targetSourceFilesClose)
-        }
-
-        if !targetNode.testFiles.isEmpty {
-            lines.append(ContextGraphScannerTokens.targetTestFilesOpen)
-            for testFile in targetNode.testFiles {
-                let suffix = targetNode.missingTestFiles.contains(testFile) ? ContextGraphTokens.missingFileSuffix : ""
-                lines
-                    .append(
-                        "\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(testFile + suffix))\(ContextGraphScannerTokens.itemSelfClose)"
-                    )
-            }
-            lines.append(ContextGraphScannerTokens.targetTestFilesClose)
-        }
-
+        appendBoundaryLine(targetNode.boundary, into: &lines)
+        appendFileSection(
+            files: effectiveSourceFiles,
+            missingFiles: Set(targetNode.missingSourceFiles),
+            openTag: ContextGraphScannerTokens.targetSourceFilesOpen,
+            closeTag: ContextGraphScannerTokens.targetSourceFilesClose,
+            into: &lines
+        )
+        appendFileSection(
+            files: targetNode.testFiles,
+            missingFiles: Set(targetNode.missingTestFiles),
+            openTag: ContextGraphScannerTokens.targetTestFilesOpen,
+            closeTag: ContextGraphScannerTokens.targetTestFilesClose,
+            into: &lines
+        )
         if includeAST, !effectiveASTSymbols.isEmpty {
             lines.append(ContextGraphScannerTokens.astSymbolsOpen)
-            for symbol in effectiveASTSymbols {
-                lines.append("\(ContextGraphScannerTokens.indentFourSpaces)\(symbol.formattedSignature)")
-            }
+            lines.append(contentsOf: effectiveASTSymbols.map {
+                "\(ContextGraphScannerTokens.indentFourSpaces)\($0.formattedSignature)"
+            })
             lines.append(ContextGraphScannerTokens.astSymbolsClose)
         }
+        appendNodeBodyAndNeighbors(
+            targetNode: targetNode,
+            escapedTargetID: escapedTargetID,
+            neighborNodes: neighborNodes,
+            into: &lines
+        )
+        lines.append(AgentToolTokens.projectContextSliceCloseTag)
+        return lines.joined(separator: AgentToolTokens.newlineString)
+    }
 
-        lines
-            .append(
-                "\(ContextGraphScannerTokens.contextNodePrefix)\(escapedTargetID)\(ContextGraphScannerTokens.typeAttr)\(targetNode.kind.rawValue)\(ContextGraphScannerTokens.layerAttr)\(targetNode.layer.rawValue)\(ContextGraphScannerTokens.closeQuote)"
+    private static func resolveEffectiveSourceAndAST(
+        for targetNode: ContextGraphNodeDescriptor,
+        snapshot: ContextGraphSnapshot
+    ) -> ([String], [SwiftASTSymbolDescriptor]) {
+        var effectiveSourceFiles = targetNode.sourceFiles
+        var effectiveASTSymbols = targetNode.astSymbols
+        guard targetNode.kind == .contract || targetNode.kind == .workflow,
+              effectiveSourceFiles.isEmpty || effectiveASTSymbols.isEmpty else {
+            return (effectiveSourceFiles, effectiveASTSymbols)
+        }
+        for mod in collectConnectedModulesForContractOrWorkflow(targetNode, snapshot: snapshot) {
+            for file in mod.sourceFiles where !effectiveSourceFiles.contains(file) {
+                effectiveSourceFiles.append(file)
+            }
+            for sym in mod.astSymbols
+                where effectiveASTSymbols.count < ContextGraphScannerTokens.maxPropagatedASTSymbols {
+                effectiveASTSymbols.append(sym)
+            }
+        }
+        return (effectiveSourceFiles, effectiveASTSymbols)
+    }
+
+    private static func appendBoundaryLine(_ boundary: ContextModuleBoundaryPassport?, into lines: inout [String]) {
+        guard let boundary, !boundary.isEmpty else { return }
+        let constraintsJoined = boundary.constraints.joined(separator: HarnessTokens.commaSeparator)
+        let depsJoined = boundary.allowedDeps.joined(separator: HarnessTokens.commaSeparator)
+        lines.append(
+            "\(ContextGraphScannerTokens.moduleBoundaryPrefix)\(HarnessTokens.escapeXML(boundary.unit))\(ContextGraphScannerTokens.executionAttr)\(HarnessTokens.escapeXML(boundary.execution))\(ContextGraphScannerTokens.visibilityAttr)\(HarnessTokens.escapeXML(boundary.visibility))\(ContextGraphScannerTokens.constraintsAttr)\(HarnessTokens.escapeXML(constraintsJoined))\(ContextGraphScannerTokens.allowedDepsAttr)\(HarnessTokens.escapeXML(depsJoined))\(ContextGraphScannerTokens.itemSelfClose)"
+        )
+    }
+
+    private static func appendFileSection(
+        files: [String],
+        missingFiles: Set<String>,
+        openTag: String,
+        closeTag: String,
+        into lines: inout [String]
+    ) {
+        guard !files.isEmpty else { return }
+        lines.append(openTag)
+        for file in files {
+            let suffix = missingFiles.contains(file) ? ContextGraphTokens.missingFileSuffix : ""
+            lines.append(
+                "\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(ContextGraphScannerTokens.itemSelfClose)"
             )
+        }
+        lines.append(closeTag)
+    }
+
+    private static func appendNodeBodyAndNeighbors(
+        targetNode: ContextGraphNodeDescriptor,
+        escapedTargetID: String,
+        neighborNodes: [ContextGraphNodeDescriptor],
+        into lines: inout [String]
+    ) {
+        lines.append(
+            "\(ContextGraphScannerTokens.contextNodePrefix)\(escapedTargetID)\(ContextGraphScannerTokens.typeAttr)\(targetNode.kind.rawValue)\(ContextGraphScannerTokens.layerAttr)\(targetNode.layer.rawValue)\(ContextGraphScannerTokens.closeQuote)"
+        )
         lines.append(targetNode.markdownBody)
         if !targetNode.validationIssues.isEmpty {
             lines.append(ContextGraphScannerTokens.issuesOpen)
             for issue in targetNode.validationIssues {
-                lines
-                    .append(
-                        "\(ContextGraphScannerTokens.issueOpenPrefix)\(issue.severity.rawValue)\(ContextGraphScannerTokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(ContextGraphScannerTokens.issueClose)"
-                    )
+                lines.append(
+                    "\(ContextGraphScannerTokens.issueOpenPrefix)\(issue.severity.rawValue)\(ContextGraphScannerTokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(ContextGraphScannerTokens.issueClose)"
+                )
             }
             lines.append(ContextGraphScannerTokens.issuesClose)
         }
@@ -270,9 +330,6 @@ package enum ContextGraphTokenEstimator: Sendable {
                 "\(ContextGraphScannerTokens.neighborNodePrefix)\(HarnessTokens.escapeXML(neighbor.id))\(ContextGraphScannerTokens.typeAttr)\(neighbor.kind.rawValue)\(ContextGraphScannerTokens.layerAttr)\(neighbor.layer.rawValue)\(ContextGraphScannerTokens.titleAttr)\(HarnessTokens.escapeXML(neighbor.title))\(ContextGraphScannerTokens.summaryAttr)\(HarnessTokens.escapeXML(neighbor.summaryText))\(ContextGraphScannerTokens.filesAttr)\(neighbor.sourceFiles.count)\(ContextGraphScannerTokens.itemSelfClose)"
             )
         }
-
-        lines.append(AgentToolTokens.projectContextSliceCloseTag)
-        return lines.joined(separator: AgentToolTokens.newlineString)
     }
 
     // MARK: - Приватные алгоритмы расчёта веса и проброса AST

@@ -126,37 +126,41 @@ package struct BrowserTakeoverModalWidget: View {
                 .foregroundStyle(theme.textPrimary)
                 .textSelection(.enabled)
 
-                HStack(spacing: DSSpacing.sm) {
-                    DSChip(
-                        text: AppStrings.Diagnostics.browserHostFactsVisited(
-                            facts.visitedOrigins.count,
-                            manager: languageManager
-                        ),
-                        tone: .neutral
-                    )
-                    DSChip(
-                        text: AppStrings.Diagnostics.browserHostFactsBlocked(
-                            facts.blockedOrigins.count,
-                            manager: languageManager
-                        ),
-                        tone: facts.blockedOrigins.isEmpty ? .neutral : .warning
-                    )
-                    DSChip(
-                        text: AppStrings.Diagnostics.browserHostFactsDownloads(
-                            facts.quarantinedDownloadPaths.count,
-                            manager: languageManager
-                        ),
-                        tone: .neutral
-                    )
-                    DSChip(
-                        text: AppStrings.Diagnostics.browserHostFactsInjection(
-                            facts.detectedInjectionSignals.count,
-                            manager: languageManager
-                        ),
-                        tone: facts.detectedInjectionSignals.isEmpty ? .neutral : .danger
-                    )
-                }
+                hostFactsChipsRow(facts)
             }
+        }
+    }
+
+    private func hostFactsChipsRow(_ facts: BrowserHostFactsSnapshot) -> some View {
+        HStack(spacing: DSSpacing.sm) {
+            DSChip(
+                text: AppStrings.Diagnostics.browserHostFactsVisited(
+                    facts.visitedOrigins.count,
+                    manager: languageManager
+                ),
+                tone: .neutral
+            )
+            DSChip(
+                text: AppStrings.Diagnostics.browserHostFactsBlocked(
+                    facts.blockedOrigins.count,
+                    manager: languageManager
+                ),
+                tone: facts.blockedOrigins.isEmpty ? .neutral : .warning
+            )
+            DSChip(
+                text: AppStrings.Diagnostics.browserHostFactsDownloads(
+                    facts.quarantinedDownloadPaths.count,
+                    manager: languageManager
+                ),
+                tone: .neutral
+            )
+            DSChip(
+                text: AppStrings.Diagnostics.browserHostFactsInjection(
+                    facts.detectedInjectionSignals.count,
+                    manager: languageManager
+                ),
+                tone: facts.detectedInjectionSignals.isEmpty ? .neutral : .danger
+            )
         }
     }
 }

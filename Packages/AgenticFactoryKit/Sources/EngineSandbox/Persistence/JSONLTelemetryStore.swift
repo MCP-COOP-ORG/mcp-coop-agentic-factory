@@ -43,6 +43,7 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
             .appendingPathComponent(SandboxTokens.telemetryGlobalLedgerFileName, isDirectory: false)
     }
 
+    // swiftlint:disable:next async_without_await
     package func appendStepRecord(_ record: AgentTelemetryStepRecord) async throws {
         var encodedLine = try encoder.encode(record)
         encodedLine.append(SandboxTokens.newlineByte)
@@ -58,10 +59,12 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
         try appendLine(encodedLine, to: ledgerFileURL, inDirectory: telemetryRootURL)
     }
 
+    // swiftlint:disable async_without_await
     package func loadStepRecords(
         sessionID: UUID,
         agentActor: AgentActorTag
     ) async throws -> [AgentTelemetryStepRecord] {
+        // swiftlint:enable async_without_await
         let fileURL = sessionTelemetryFileURL(for: sessionID, agentActor: agentActor)
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             return []

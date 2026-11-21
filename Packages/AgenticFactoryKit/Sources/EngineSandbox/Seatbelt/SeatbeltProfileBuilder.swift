@@ -92,27 +92,7 @@ package struct SeatbeltProfileBuilder: Sendable {
             Directives.importBsdProfile
         ]
 
-        if let egressProxyEndpoint {
-            if case .mcpStdioServer = policy {
-                lines.append(Directives.allowNetworkBindLocal)
-                lines.append(Directives.allowNetworkInboundLocal)
-            }
-            lines.append(
-                "\(Directives.allowNetworkOutboundLocalProxyPrefix)\(egressProxyEndpoint.port)\(Directives.allowNetworkOutboundLocalProxySuffix)"
-            )
-        } else {
-            switch policy {
-            case .standardCommand:
-                lines.append(Directives.denyNetwork)
-            case let .mcpStdioServer(_, _, allowedOutboundHostnames):
-                lines.append(Directives.allowSystemSocket)
-                lines.append(Directives.allowNetworkBindLocal)
-                lines.append(Directives.allowNetworkInboundLocal)
-                if !allowedOutboundHostnames.isEmpty {
-                    lines.append(Directives.allowNetworkOutbound)
-                }
-            }
-        }
+        appendNetworkPolicy(to: &lines, policy: policy, egressProxyEndpoint: egressProxyEndpoint)
 
         lines.append(contentsOf: [
             Directives.allowProcessExec,
@@ -134,20 +114,68 @@ package struct SeatbeltProfileBuilder: Sendable {
         }
 
         lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedTempPath))
+        appendWorkspacePolicy(
+            to: &lines,
+            policy: policy,
+            authority: authority,
+            canonicalRootPath: canonicalRootPath,
+            escapedRootPath: escapedRootPath,
+            escapedTempPath: escapedTempPath
+        )
 
+        appendHostCredentialsDenials(to: &lines, homeDirectoryURL: homeDirectoryURL)
+
+        return lines.joined(separator: Directives.lineBreak)
+    }
+
+    private func appendNetworkPolicy(
+        to lines: inout [String],
+        policy: SandboxExecutionPolicyKind,
+        egressProxyEndpoint: SandboxEgressProxyEndpoint?
+    ) {
+        if let egressProxyEndpoint {
+            if case .mcpStdioServer = policy {
+                lines.append(Directives.allowNetworkBindLocal)
+                lines.append(Directives.allowNetworkInboundLocal)
+            }
+            lines.append(
+                "\(Directives.allowNetworkOutboundLocalProxyPrefix)\(egressProxyEndpoint.port)\(Directives.allowNetworkOutboundLocalProxySuffix)"
+            )
+            return
+        }
+        switch policy {
+        case .standardCommand:
+            lines.append(Directives.denyNetwork)
+        case let .mcpStdioServer(_, _, allowedOutboundHostnames):
+            lines.append(Directives.allowSystemSocket)
+            lines.append(Directives.allowNetworkBindLocal)
+            lines.append(Directives.allowNetworkInboundLocal)
+            if !allowedOutboundHostnames.isEmpty {
+                lines.append(Directives.allowNetworkOutbound)
+            }
+        }
+    }
+
+    private func appendWorkspacePolicy(
+        to lines: inout [String],
+        policy: SandboxExecutionPolicyKind,
+        authority: WorkspaceAuthority,
+        canonicalRootPath: String,
+        escapedRootPath: String,
+        escapedTempPath: String
+    ) {
+        let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
         switch policy {
         case .standardCommand:
             lines.append(Self.makeSingleSubpathRule(
                 prefix: Directives.allowFileReadPrefix,
                 escapedPath: escapedRootPath
             ))
-            let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
             if authority.capabilities.contains(.writeWorkspace) {
                 let rootClause = "\(Directives.subpathPrefix)\(escapedRootPath)\(Directives.subpathSuffix)"
-                lines
-                    .append(
-                        "\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)"
-                    )
+                lines.append(
+                    "\(Directives.allowFileWritePrefix) \(rootClause) \(tempClause)\(Directives.closingParenthesis)"
+                )
                 appendProtectedDenials(to: &lines, rootPath: canonicalRootPath)
             } else {
                 // Роли только для чтения (Explorer / Reviewer без .writeWorkspace): запись разрешена только во
@@ -176,13 +204,8 @@ package struct SeatbeltProfileBuilder: Sendable {
                 }
             }
 
-            let tempClause = "\(Directives.subpathPrefix)\(escapedTempPath)\(Directives.subpathSuffix)"
             lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
         }
-
-        appendHostCredentialsDenials(to: &lines, homeDirectoryURL: homeDirectoryURL)
-
-        return lines.joined(separator: Directives.lineBreak)
     }
 
     private func appendMachLookupPolicy(to lines: inout [String]) {
@@ -244,9 +267,10 @@ package struct SeatbeltProfileBuilder: Sendable {
     /// Разрешает реальный путь ядра XNU через POSIX `realpath(3)` с сохранением префиксов `/private/var` и
     /// `/private/tmp`.
     package static func resolveKernelPath(_ rawPath: String) -> String {
-        if let resolvedPointer = Darwin.realpath(rawPath, nil) {
-            defer { free(resolvedPointer) }
-            return trimmedTrailingSlash(from: String(cString: resolvedPointer))
+        // Буфер, выделенный Darwin.realpath, копируется в String и немедленно освобождается через defer free.
+        if let resolvedPointer = unsafe Darwin.realpath(rawPath, nil) {
+            defer { unsafe free(resolvedPointer) }
+            return trimmedTrailingSlash(from: unsafe String(cString: resolvedPointer))
         }
         return trimmedTrailingSlash(from: rawPath)
     }

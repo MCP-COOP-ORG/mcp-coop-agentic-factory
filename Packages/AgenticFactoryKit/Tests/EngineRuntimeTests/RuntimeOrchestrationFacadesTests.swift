@@ -36,40 +36,19 @@ struct RuntimeOrchestrationFacadesTests {
         defer { env.cleanup() }
 
         let authority = try await env.kernel.bootstrapSession()
-        let mcpPool = StubMCPSessionPool()
         let orchestrator = RuntimeTurnOrchestrator(
             kernel: env.kernel,
             keychainStore: env.keychain,
             llmClient: env.llmClient,
             decisionsClient: env.llmClient,
-            mcpSessionPool: mcpPool,
+            mcpSessionPool: StubMCPSessionPool(),
             cancellationRegistry: env.cancellationRegistry,
             subagentContextTracker: env.tracker,
             homeDirectoryURL: env.rootURL
         )
 
-        var agentCatalog = AgentCatalogConfiguration()
-        let mcpDescriptor = HarnessEntityDescriptor(
-            id: "mcp-1",
-            kind: .mcpServer,
-            scope: .local,
-            title: Fixtures.mcpServerKey,
-            sourceDisplayPath: ".mcp.json",
-            canonicalFilePath: authority.rootDirectoryURL.appendingPathComponent(".mcp.json").path,
-            payload: .mcpServer(transport: .stdio(command: "uvx", args: ["server"]), envKeys: [])
-        )
-        let scannedCatalog = HarnessCatalogSnapshot(items: [mcpDescriptor])
-        orchestrator.syncSquadHarnessBindings(from: scannedCatalog, in: &agentCatalog)
+        let agentCatalog = makeOrchestratorAgentCatalog(orchestrator: orchestrator, authority: authority)
 
-        // Browser (SA-4) имеет mcpAccessPolicy == .none -> boundMCPServers обязан быть пустым!
-        let browserManifest = RuntimeTurnOrchestrator.resolveManifest(
-            for: .subAgent(index: 4),
-            in: agentCatalog,
-            using: DefaultSystemHarnessProvider.shared
-        )
-        #expect(browserManifest.boundMCPServers.isEmpty)
-
-        // 1. Оффлайн-ход при пустом каталоге моделей возвращает .acknowledgedOffline(.llmNoModelConfigured).
         let offlineOutcome = try await orchestrator.executeTurn(RuntimeTurnOrchestrationInput(
             prompt: "Offline ping",
             agentCatalog: agentCatalog,
@@ -83,37 +62,7 @@ struct RuntimeOrchestrationFacadesTests {
             Issue.record("Expected .acknowledgedOffline outcome")
         }
 
-        // 2. Онлайн-ход с делегацией в Explorer (SA-1) и финальным ответом [MA].
-        let model = LLMModelDescriptor(
-            title: Fixtures.modelTitle,
-            provider: Fixtures.provider,
-            modelIdentifier: Fixtures.modelID,
-            recommendedTag: .thinking,
-            isDefault: true
-        )
-        try env.keychain.saveAPIKey(Fixtures.apiKey, forModelID: model.id)
-        let modelCatalog = LLMModelCatalogConfiguration(models: [model])
-
-        // Поток 1 ([MA]): вызывает delegate_subagent(agent: "explorer", ...)
-        env.llmClient.enqueueEvents([
-            .toolCall(AgentToolCall(
-                id: "call_del_1",
-                toolName: AgentToolTokens.delegateSubagentToolName,
-                argumentsJSON: #"{"agent":"explorer","objective":"Check workspace structure"}"#
-            )),
-            .usage(LLMTokenUsage(inputTokens: 50, outputTokens: 15))
-        ])
-        // Поток 2 ([SA-1] Explorer): возвращает отчёт
-        env.llmClient.enqueueEvents([
-            .textDelta("Explorer verified structure."),
-            .usage(LLMTokenUsage(inputTokens: 40, outputTokens: 12))
-        ])
-        // Поток 3 ([MA]): синтезирует финальный ответ
-        env.llmClient.enqueueEvents([
-            .textDelta("Orchestrator synthesized final answer."),
-            .usage(LLMTokenUsage(inputTokens: 95, outputTokens: 18))
-        ])
-
+        let modelCatalog = try enqueueSquadOnlineTurn(env: env)
         let onlineOutcome = try await orchestrator.executeTurn(RuntimeTurnOrchestrationInput(
             prompt: "Run squad inspection",
             agentCatalog: agentCatalog,
@@ -126,23 +75,69 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(estimatedPreTurnTokens > 0)
         #expect(turnResult.wasCancelled == false)
         let sa1 = AgentActorTag.subAgent(index: 1)
-        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == SubagentLifecycleState
-            .standby)
+        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == .standby)
 
-        // 3. Перевод SA-1 в Sleep очищает его рабочий контекст и фиксирует resetMemory: true.
-        let sleepingSquad = await orchestrator.putSubagentToSleep(
-            sessionID: authority.sessionID,
-            actorTag: sa1
-        )
-        #expect(sleepingSquad.lifecycleStates[sa1] == SubagentLifecycleState.sleeping)
+        let sleepingSquad = await orchestrator.putSubagentToSleep(sessionID: authority.sessionID, actorTag: sa1)
+        #expect(sleepingSquad.lifecycleStates[sa1] == .sleeping)
         #expect(sleepingSquad.workingContexts[sa1]?.isEmpty == true)
 
-        // 4. Реконструкция состояния отряда подтверждает .sleeping после сброса памяти.
         let reconstructedSquad = await orchestrator.reconstructSquadState(
             sessionID: authority.sessionID,
             workspaceRootURL: authority.rootDirectoryURL
         )
-        #expect(reconstructedSquad.lifecycleStates[sa1] == SubagentLifecycleState.sleeping)
+        #expect(reconstructedSquad.lifecycleStates[sa1] == .sleeping)
+    }
+
+    private func makeOrchestratorAgentCatalog(
+        orchestrator: RuntimeTurnOrchestrator,
+        authority: WorkspaceAuthority
+    ) -> AgentCatalogConfiguration {
+        var agentCatalog = AgentCatalogConfiguration()
+        let mcpDescriptor = HarnessEntityDescriptor(
+            id: "mcp-1",
+            kind: .mcpServer,
+            scope: .local,
+            title: Fixtures.mcpServerKey,
+            sourceDisplayPath: ".mcp.json",
+            canonicalFilePath: authority.rootDirectoryURL.appendingPathComponent(".mcp.json").path,
+            payload: .mcpServer(transport: .stdio(command: "uvx", args: ["server"]), envKeys: [])
+        )
+        orchestrator.syncSquadHarnessBindings(from: HarnessCatalogSnapshot(items: [mcpDescriptor]), in: &agentCatalog)
+        let browserManifest = RuntimeTurnOrchestrator.resolveManifest(
+            for: .subAgent(index: 4),
+            in: agentCatalog,
+            using: DefaultSystemHarnessProvider.shared
+        )
+        #expect(browserManifest.boundMCPServers.isEmpty)
+        return agentCatalog
+    }
+
+    private func enqueueSquadOnlineTurn(env: SubagentTestEnvironment) throws -> LLMModelCatalogConfiguration {
+        let model = LLMModelDescriptor(
+            title: Fixtures.modelTitle,
+            provider: Fixtures.provider,
+            modelIdentifier: Fixtures.modelID,
+            recommendedTag: .thinking,
+            isDefault: true
+        )
+        try env.keychain.saveAPIKey(Fixtures.apiKey, forModelID: model.id)
+        env.llmClient.enqueueEvents([
+            .toolCall(AgentToolCall(
+                id: "call_del_1",
+                toolName: AgentToolTokens.delegateSubagentToolName,
+                argumentsJSON: #"{"agent":"explorer","objective":"Check workspace structure"}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 50, outputTokens: 15))
+        ])
+        env.llmClient.enqueueEvents([
+            .textDelta("Explorer verified structure."),
+            .usage(LLMTokenUsage(inputTokens: 40, outputTokens: 12))
+        ])
+        env.llmClient.enqueueEvents([
+            .textDelta("Orchestrator synthesized final answer."),
+            .usage(LLMTokenUsage(inputTokens: 95, outputTokens: 18))
+        ])
+        return LLMModelCatalogConfiguration(models: [model])
     }
 
     @Test
@@ -226,10 +221,8 @@ struct RuntimeOrchestrationFacadesTests {
             homeDirectoryURL: env.rootURL
         )
 
-        // 1. Парсинг /plan и переключение Sticky-режима (/plan -> sticky active -> /goal сбрасывает sticky)
         let planInvocation = service.parseSlashInput(prompt: "/plan Design modular engine", harnessCatalog: .empty)
-        let turnMsgID = UUID()
-        let sticky = service.updatedStickyMode(after: planInvocation, turnMessageID: turnMsgID, currentStickyMode: nil)
+        let sticky = service.updatedStickyMode(after: planInvocation, turnMessageID: UUID(), currentStickyMode: nil)
         #expect(sticky?.commandKind == BuiltInSlashCommandKind.plan)
         #expect(sticky?.blocksMutatingTools == true)
 
@@ -245,7 +238,15 @@ struct RuntimeOrchestrationFacadesTests {
         )
         #expect(clearedSticky == nil)
 
-        // 2. Исполнение /compact записывает .contextCompacted в AgentKernel
+        try await assertSlashCompactionAndLearn(service: service, env: env, authority: authority)
+        await assertMentionWarmReadCache(service: service, env: env, authority: authority)
+    }
+
+    private func assertSlashCompactionAndLearn(
+        service: RuntimeSlashAndMentionService,
+        env: SubagentTestEnvironment,
+        authority: WorkspaceAuthority
+    ) async throws {
         _ = try await env.kernel.submitUserPrompt("Initial context message", emitOfflineAcknowledgementLog: false)
         try await env.kernel.recordAgentResponse("Initial assistant reply")
         let compactInvocation = service.parseSlashInput(prompt: "/compact focus on APIs", harnessCatalog: .empty)
@@ -271,7 +272,6 @@ struct RuntimeOrchestrationFacadesTests {
             Issue.record("Expected .compacted outcome")
         }
 
-        // 3. Сохранение предложения /learn в глобальный Харнес временного homeDirectoryURL
         let proposal = HarnessLearnProposal(
             kind: .rule,
             suggestedSlug: Fixtures.sampleRuleSlug,
@@ -290,8 +290,13 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(learnOutcome.updatedHarnessCatalog.rules.contains {
             $0.title == Fixtures.sampleRuleTitle || $0.id.contains(Fixtures.sampleRuleSlug)
         })
+    }
 
-        // 4. Резолвинг @-меншена файла и прогрев ToolOutputReadCacheStore
+    private func assertMentionWarmReadCache(
+        service: RuntimeSlashAndMentionService,
+        env: SubagentTestEnvironment,
+        authority: WorkspaceAuthority
+    ) async {
         let target = AtMentionTarget.workspaceFile(relativePath: Fixtures.mentionedFilePath)
         let mentionAttachment = AtMentionAttachment(
             id: target.canonicalTargetKey,
@@ -300,9 +305,7 @@ struct RuntimeOrchestrationFacadesTests {
             displayTitle: "CoreFeature.swift",
             target: target
         )
-        let catalogSnap = service.buildAtMentionCatalog(
-            input: AtMentionCatalogInput(workspaceAuthority: authority)
-        )
+        let catalogSnap = service.buildAtMentionCatalog(input: AtMentionCatalogInput(workspaceAuthority: authority))
         let prep = await service.resolveMentionsAndWarmReadCache(
             request: AtMentionResolutionRequest(
                 promptText: "Inspect @Sources/CoreFeature.swift",
@@ -339,54 +342,64 @@ struct RuntimeOrchestrationFacadesTests {
                 matchingRootPath: promotedAuthority.rootDirectoryURL.standardizedFileURL.path
             )
         )
-        let projectID = projectConfig.id
 
-        let revertStub = StubWorkspaceRevertService()
-        let microVMStore = MicroVMImageStore(
-            vmDirectoryURL: env.rootURL.appendingPathComponent("microvm", isDirectory: true)
+        let service = makeSandboxPolicyService(env: env)
+        try await assertSandboxRulesAndDomains(service: service, projectID: projectConfig.id, env: env)
+        try await assertShadowDeltaAndRevert(
+            service: service,
+            env: env,
+            authority: promotedAuthority,
+            trackedFile: trackedFile
         )
-        let microVMPool = MicroVMStandbyPool(
-            overlaysRootURL: env.rootURL.appendingPathComponent("microvm-overlays", isDirectory: true)
-        )
-        let service = RuntimeSandboxPolicyService(
+    }
+
+    private func makeSandboxPolicyService(env: SubagentTestEnvironment) -> RuntimeSandboxPolicyService {
+        RuntimeSandboxPolicyService(
             shadowDryRunService: ShadowWorkspaceDryRunService(
                 shadowWorkspacesRootURL: env.rootURL.appendingPathComponent("shadow-staging", isDirectory: true)
             ),
-            microVMImageStore: microVMStore,
-            microVMStandbyPool: microVMPool,
-            revertService: revertStub,
+            microVMImageStore: MicroVMImageStore(
+                vmDirectoryURL: env.rootURL.appendingPathComponent("microvm", isDirectory: true)
+            ),
+            microVMStandbyPool: MicroVMStandbyPool(
+                overlaysRootURL: env.rootURL.appendingPathComponent("microvm-overlays", isDirectory: true)
+            ),
+            revertService: StubWorkspaceRevertService(),
             homeDirectoryURL: env.rootURL
         )
+    }
 
-        // 1. Локальные правила разрешений (session vs project)
-        let sessionRule = LocalPermissionRule(
+    private func assertSandboxRulesAndDomains(
+        service: RuntimeSandboxPolicyService,
+        projectID: UUID,
+        env: SubagentTestEnvironment
+    ) async throws {
+        service.upsertPermissionRule(LocalPermissionRule(
             scope: .session,
             subject: .commandPrefix("swift test"),
             resolution: .approveOnce
-        )
-        let projectRule = LocalPermissionRule(
+        ))
+        service.upsertPermissionRule(LocalPermissionRule(
             scope: .project,
             projectID: projectID,
             subject: .networkDomain("*.github.com"),
             resolution: .allowForProject
-        )
-        service.upsertPermissionRule(sessionRule)
-        service.upsertPermissionRule(projectRule)
-
+        ))
         #expect(service.matchingPermissionResolution(
             for: .commandPrefix("swift test --parallel"),
             projectID: projectID
-        ) == AgentEscalationResolution.approveOnce)
-        #expect(service
-            .matchingPermissionResolution(for: .networkDomain("api.github.com"), projectID: projectID) ==
-            AgentEscalationResolution.allowForProject)
+        ) == .approveOnce)
+        #expect(service.matchingPermissionResolution(
+            for: .networkDomain("api.github.com"),
+            projectID: projectID
+        ) == .allowForProject)
         service.clearSessionPermissionRules()
         #expect(service.matchingPermissionResolution(for: .commandPrefix("swift test"), projectID: projectID) == nil)
-        #expect(service
-            .matchingPermissionResolution(for: .networkDomain("api.github.com"), projectID: projectID) ==
-            AgentEscalationResolution.allowForProject)
+        #expect(service.matchingPermissionResolution(
+            for: .networkDomain("api.github.com"),
+            projectID: projectID
+        ) == .allowForProject)
 
-        // 2. Белый список сетевых доменов паспорта проекта
         let updatedProject = try await service.addAllowedNetworkDomain(
             "*.openai.com",
             projectID: projectID,
@@ -395,33 +408,33 @@ struct RuntimeOrchestrationFacadesTests {
         )
         #expect(RuntimeSandboxPolicyService.isDomainAllowed("api.openai.com", by: updatedProject))
         #expect(!RuntimeSandboxPolicyService.isDomainAllowed("evil.example.org", by: updatedProject))
+    }
 
-        // 3. Применение Shadow CoW дельты к живому воркспейсу
+    private func assertShadowDeltaAndRevert(
+        service: RuntimeSandboxPolicyService,
+        env: SubagentTestEnvironment,
+        authority: WorkspaceAuthority,
+        trackedFile: URL
+    ) async throws {
         let shadowDir = env.rootURL.appendingPathComponent("shadow-clone", isDirectory: true)
         try FileManager.default.createDirectory(at: shadowDir, withIntermediateDirectories: true)
         try Data("let v = 2\n".utf8).write(to: shadowDir.appendingPathComponent("App.swift"))
         let delta = ShadowExecutionDelta(
-            sessionID: promotedAuthority.sessionID,
+            sessionID: authority.sessionID,
             commandLine: "sed -i '' 's/1/2/' App.swift",
             executedTier: .seatbeltProcess,
             shadowRootPath: shadowDir.path,
             modifiedRelativePaths: ["App.swift"]
         )
-        let applied = await service.applyShadowDelta(delta, authority: promotedAuthority, kernel: env.kernel)
-        #expect(applied == true)
+        #expect(await service.applyShadowDelta(delta, authority: authority, kernel: env.kernel) == true)
         #expect(try String(contentsOf: trackedFile, encoding: .utf8) == "let v = 2\n")
 
-        // 4. Снимок статуса Micro-VM и откат изменённого файла с RuntimeDiagnosticCode
         let vmSnap = await service.microVMStatusSnapshot()
-        #expect(vmSnap.status == MicroVMRuntimeStatus.notInstalled)
+        #expect(vmSnap.status == .notInstalled)
         #expect(vmSnap.warmInstanceCount == 0)
 
         let changedItem = AgentChangedFileItem(directoryPath: "", fileName: "App.swift", kind: .modified)
-        let revertOutcome = await service.revertChangedFile(
-            changedItem,
-            authority: promotedAuthority,
-            kernel: env.kernel
-        )
+        let revertOutcome = await service.revertChangedFile(changedItem, authority: authority, kernel: env.kernel)
         #expect(revertOutcome == RuntimeChangesRevertOutcome(
             revertedCount: 1,
             diagnosticCode: .changesFileReverted(relativePath: "App.swift")
@@ -456,14 +469,20 @@ private final class InMemoryTestMCPKeychainStore: MCPKeychainStoring, Sendable {
     }
 }
 
+private enum StubCompactionMetrics {
+    static let tokensBefore = 1200
+    static let tokensAfter = 240
+}
+
 private struct StubCompactionService: SessionContextCompacting {
+    // swiftlint:disable:next async_without_await
     func compactSessionContext(request: SessionContextCompactionRequest) async throws
         -> ContextCompactionSummaryMetadata {
         ContextCompactionSummaryMetadata(
             summaryMarkdown: "### Compacted Summary\nPreserved architectural invariants.",
             focusInstruction: request.focusInstruction,
-            estimatedTokensBefore: 1200,
-            estimatedTokensAfter: 240,
+            estimatedTokensBefore: StubCompactionMetrics.tokensBefore,
+            estimatedTokensAfter: StubCompactionMetrics.tokensAfter,
             compactedTurnCount: request.compactedTurnCount
         )
     }

@@ -6,16 +6,16 @@
 package import Foundation
 
 /// Типизированные пороги и константы расчёта метрик обсерватории телеметрии.
-package enum TelemetryObservatoryTokens: Sendable {
-    package static let turnLabelPrefix = "T"
-    package static let ringWarningThresholdRatio: Double = 0.30
-    package static let ringDangerThresholdRatio: Double = 0.10
-    package static let p95Quantile: Double = 0.95
-    package static let minimumGenerationDurationMilliseconds: Int = 1
-    package static let millisecondsPerSecond: Double = 1000.0
-    package static let percentageScale: Double = 100.0
-    package static let fullRatio: Double = 1.0
-    package static let zeroRatio: Double = 0.0
+enum TelemetryObservatoryTokens: Sendable {
+    static let turnLabelPrefix = "T"
+    static let ringWarningThresholdRatio: Double = 0.30
+    static let ringDangerThresholdRatio: Double = 0.10
+    static let p95Quantile: Double = 0.95
+    static let minimumGenerationDurationMilliseconds: Int = 1
+    static let millisecondsPerSecond: Double = 1000.0
+    static let percentageScale: Double = 100.0
+    static let fullRatio: Double = 1.0
+    static let zeroRatio: Double = 0.0
 }
 
 /// Режим сегментации столбцов графика ходов (Зона 1).
@@ -59,6 +59,7 @@ package struct TelemetryBarSegment: Identifiable, Sendable, Equatable, Hashable 
     package let displayName: String
     package let tokens: Int
     package let shareRatio: Double
+    // periphery:ignore
     package let estimatedCostUSD: Double?
 
     package init(
@@ -108,6 +109,7 @@ package struct TelemetryLegendItem: Identifiable, Sendable, Equatable, Hashable 
 package struct TelemetryTurnBarProjection: Identifiable, Sendable, Equatable, Hashable {
     package let id: UUID
     package let turnID: UUID
+    // periphery:ignore
     package let turnIndex: Int
     package let label: String
     package let promptPreview: String
@@ -122,6 +124,7 @@ package struct TelemetryTurnBarProjection: Identifiable, Sendable, Equatable, Ha
     package let segments: [TelemetryBarSegment]
     package let stepsCount: Int
     package let toolCallsCount: Int
+    // periphery:ignore
     package let failedStepsCount: Int
     package let averageSystemPromptTokens: Int
     package let isHighlightedByModelFilter: Bool
@@ -178,6 +181,7 @@ package struct TelemetrySummaryBarProjection: Sendable, Equatable, Hashable {
     package let tokensPerSecond: Double
     package let totalDurationMilliseconds: Int
     package let segments: [TelemetryBarSegment]
+    // periphery:ignore
     package let turnsCount: Int
     package let stepsCount: Int
     package let totalToolCallsCount: Int
@@ -216,8 +220,10 @@ package struct TelemetrySummaryBarProjection: Sendable, Equatable, Hashable {
 package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatable, Hashable {
     package let id: String
     package let modelKey: String
+    // periphery:ignore
     package let modelID: String
     package let modelDisplayName: String
+    // periphery:ignore
     package let providerKind: String
     package let boundSlots: [AgentModelModuleKind]
     package let outerRingRatio: Double
@@ -227,10 +233,14 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
     package let outerRingDetailLabel: String
     package let cacheHitRatio: Double
     package let cacheHitPercentage: Int
+    // periphery:ignore
     package let totalTokensUsed: Int
+    // periphery:ignore
     package let estimatedCostUSD: Double?
+    // periphery:ignore
     package let averageTTFTMilliseconds: Int
     package let cooldownRemainingSeconds: Int?
+    // periphery:ignore
     package let failoverCount: Int
     package let isActiveInSession: Bool
     package let isPinned: Bool
@@ -298,6 +308,7 @@ package struct TelemetryObservatorySnapshot: Sendable, Equatable, Hashable {
     package let fiveContourCache: TelemetryFiveContourCacheProjection
     package let performanceAndReliability: TelemetryPerformanceAndReliabilityProjection
     package let selectedTurnSteps: [TelemetryStepTraceRow]
+    // periphery:ignore
     package let isEmptySession: Bool
 
     package init(

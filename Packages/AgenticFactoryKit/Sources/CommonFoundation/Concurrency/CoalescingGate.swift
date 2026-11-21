@@ -7,6 +7,7 @@ import Synchronization
 
 /// Потокобезопасный шлюз коалесцирования параллельных запросов (`Single-Flight`) по ключу.
 /// Предотвращает дублирующие вычисления и сетевые запросы при одновременных обращениях к одному ресурсу.
+// periphery:ignore
 package final class CoalescingGate<Key: Hashable & Sendable, Value: Sendable>: Sendable {
     private let activeTasks = Mutex<[Key: Task<Value, any Error>]>([:])
 

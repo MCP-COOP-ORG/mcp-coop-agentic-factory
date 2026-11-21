@@ -57,19 +57,53 @@ struct HarnessLearningAndPromptBuilderTests {
         try fm.createDirectory(at: worktreeRoot, withIntermediateDirectories: true)
         try fm.createDirectory(at: homeRoot, withIntermediateDirectories: true)
 
-        let checkout = WorkspaceCheckoutContext(
-            projectRootDirectoryPath: projectRoot.path,
-            isGitRepository: true,
-            isolationMode: .isolatedSnapshot,
-            isolatedDirectoryPath: worktreeRoot.path
-        )
         let worktreeAuthority = WorkspaceAuthority(
             mode: .projectFolder(bookmarkData: nil, displayPath: projectRoot.path),
             rootDirectoryURL: worktreeRoot,
-            checkoutContext: checkout
+            checkoutContext: WorkspaceCheckoutContext(
+                projectRootDirectoryPath: projectRoot.path,
+                isGitRepository: true,
+                isolationMode: .isolatedSnapshot,
+                isolatedDirectoryPath: worktreeRoot.path
+            )
         )
 
         let writer = HarnessLearningWriter()
+        let (skillProposal, ruleProposal) = makeLearningProposals()
+
+        let localSkillRes = try writer.persistProposal(
+            skillProposal,
+            targetScope: .local,
+            workspaceAuthority: worktreeAuthority,
+            homeDirectoryURL: homeRoot
+        )
+        #expect(localSkillRes.writtenFileURL.path.hasPrefix(projectRoot.resolvingSymlinksInPath().path))
+        #expect(!localSkillRes.writtenFileURL.path.hasPrefix(worktreeRoot.resolvingSymlinksInPath().path))
+        #expect(localSkillRes.writtenFileURL.path.contains("/.agents/skills/\(Tokens.skillSlug)/SKILL.md"))
+
+        let globalRuleRes = try writer.persistProposal(
+            ruleProposal,
+            targetScope: .global,
+            workspaceAuthority: nil,
+            homeDirectoryURL: homeRoot
+        )
+        #expect(globalRuleRes.slug == Tokens.sanitizedSlug)
+        #expect(!globalRuleRes.writtenFileURL.path.contains(".."))
+        #expect(globalRuleRes.writtenFileURL.path.contains("/.mcp-coop/config/rules/\(Tokens.sanitizedSlug).md"))
+
+        assertLocalPersistenceRejected(writer: writer, proposal: skillProposal, tempURL: tempURL, homeRoot: homeRoot)
+
+        let catalog = WorkspaceHarnessScanner().scanHarness(
+            workspaceAuthority: worktreeAuthority,
+            homeDirectoryURL: homeRoot
+        )
+        let discoveredSkill = try #require(catalog.skills.first { $0.title == Tokens.skillSlug })
+        #expect(discoveredSkill.scope == .local)
+        #expect(discoveredSkill.resolvedSkillInvocationPolicy.argumentHint == "[target]")
+        #expect(catalog.rules.contains { $0.scope == .global })
+    }
+
+    private func makeLearningProposals() -> (HarnessLearnProposal, HarnessLearnProposal) {
         let skillMD = """
         ---
         name: \(Tokens.skillSlug)
@@ -86,17 +120,6 @@ struct HarnessLearningAndPromptBuilderTests {
             recommendedScope: .local,
             markdownContent: skillMD
         )
-
-        let localSkillRes = try writer.persistProposal(
-            skillProposal,
-            targetScope: .local,
-            workspaceAuthority: worktreeAuthority,
-            homeDirectoryURL: homeRoot
-        )
-        #expect(localSkillRes.writtenFileURL.path.hasPrefix(projectRoot.resolvingSymlinksInPath().path))
-        #expect(!localSkillRes.writtenFileURL.path.hasPrefix(worktreeRoot.resolvingSymlinksInPath().path))
-        #expect(localSkillRes.writtenFileURL.path.contains("/.agents/skills/\(Tokens.skillSlug)/SKILL.md"))
-
         let ruleProposal = HarnessLearnProposal(
             kind: .rule,
             suggestedSlug: Tokens.maliciousSlug,
@@ -105,24 +128,22 @@ struct HarnessLearningAndPromptBuilderTests {
             recommendedScope: .global,
             markdownContent: Tokens.sampleRuleContent
         )
-        let globalRuleRes = try writer.persistProposal(
-            ruleProposal,
-            targetScope: .global,
-            workspaceAuthority: nil,
-            homeDirectoryURL: homeRoot
-        )
-        #expect(globalRuleRes.slug == Tokens.sanitizedSlug)
-        #expect(!globalRuleRes.writtenFileURL.path.contains(".."))
-        #expect(globalRuleRes.writtenFileURL.path.contains("/.mcp-coop/config/rules/\(Tokens.sanitizedSlug).md"))
+        return (skillProposal, ruleProposal)
+    }
 
-        // Scratch & nil authority reject .local persistence
+    private func assertLocalPersistenceRejected(
+        writer: HarnessLearningWriter,
+        proposal: HarnessLearnProposal,
+        tempURL: URL,
+        homeRoot: URL
+    ) {
         let scratchAuthority = WorkspaceAuthority(
             mode: .scratch(sessionID: UUID()),
             rootDirectoryURL: tempURL.appendingPathComponent("scratch", isDirectory: true)
         )
         #expect(throws: HarnessLearningWriteError.missingLocalWorkspace) {
             _ = try writer.persistProposal(
-                skillProposal,
+                proposal,
                 targetScope: .local,
                 workspaceAuthority: scratchAuthority,
                 homeDirectoryURL: homeRoot
@@ -130,22 +151,12 @@ struct HarnessLearningAndPromptBuilderTests {
         }
         #expect(throws: HarnessLearningWriteError.missingLocalWorkspace) {
             _ = try writer.persistProposal(
-                skillProposal,
+                proposal,
                 targetScope: .local,
                 workspaceAuthority: nil,
                 homeDirectoryURL: homeRoot
             )
         }
-
-        // Round-trip scan discovers written local skill and global rule
-        let catalog = WorkspaceHarnessScanner().scanHarness(
-            workspaceAuthority: worktreeAuthority,
-            homeDirectoryURL: homeRoot
-        )
-        let discoveredSkill = try #require(catalog.skills.first { $0.title == Tokens.skillSlug })
-        #expect(discoveredSkill.scope == .local)
-        #expect(discoveredSkill.resolvedSkillInvocationPolicy.argumentHint == "[target]")
-        #expect(catalog.rules.contains { $0.scope == .global })
     }
 
     @Test
@@ -155,6 +166,58 @@ struct HarnessLearningAndPromptBuilderTests {
         let tempURL = try Self.makeTempDir()
         defer { try? fm.removeItem(at: tempURL) }
 
+        let fixture = try makePromptBuilderCatalog(fm: fm, tempURL: tempURL)
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let builder = HarnessSystemPromptBuilder()
+
+        let activeOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: fixture.catalog,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            engineeringMode: .graph,
+            mcpLazyToolsXMLSection: Tokens.lazyMCPTag
+        )
+        #expect(activeOutput.systemPrompt.contains(AgentToolTokens.rulesSectionOpenTag))
+        #expect(activeOutput.systemPrompt.contains(Tokens.sampleRuleContent))
+        #expect(activeOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
+        #expect(activeOutput.systemPrompt.contains(Tokens.sampleSkillTitle))
+        #expect(!activeOutput.systemPrompt.contains(Tokens.manualOnlySkillTitle))
+        #expect(activeOutput.systemPrompt.contains(Tokens.lazyMCPTag))
+        #expect(activeOutput.systemPrompt.contains(Tokens.graphWorkflowMarker))
+        #expect(activeOutput.allowedReadOnlySkillDirectoryPaths.count == 2)
+        #expect(activeOutput.allowedReadOnlySkillDirectoryPaths
+            .contains(fixture.hiddenSkillDir.resolvingSymlinksInPath().path))
+
+        let disabledOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: fixture.catalog,
+            disabledHarnessIDs: fixture.allIDs,
+            engineeringMode: .loop
+        )
+        #expect(!disabledOutput.systemPrompt.contains(AgentToolTokens.rulesSectionOpenTag))
+        #expect(!disabledOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
+        #expect(disabledOutput.systemPrompt.contains(Tokens.loopWorkflowMarker))
+        #expect(disabledOutput.allowedReadOnlySkillDirectoryPaths.isEmpty)
+
+        let decisionOutput = builder.build(
+            manifest: manifest,
+            harnessCatalog: fixture.catalog,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: true,
+            moduleKind: .decision,
+            engineeringMode: .graph
+        )
+        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
+        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
+
+        assertContextGraphPromptIsolation(builder: builder, manifest: manifest)
+    }
+
+    private func makePromptBuilderCatalog(
+        fm: FileManager,
+        tempURL: URL
+    ) throws -> (catalog: HarnessCatalogSnapshot, allIDs: Set<String>, hiddenSkillDir: URL) {
         let ruleFileURL = tempURL.appendingPathComponent(SandboxTokens.agentsMarkdownFileName)
         try Data(Tokens.sampleRuleContent.utf8).write(to: ruleFileURL)
 
@@ -177,87 +240,37 @@ struct HarnessLearningAndPromptBuilderTests {
             payload: .rule(sectionCount: 1, estimatedTokens: 10, sectionHeadings: ["Clean Architecture Rule"])
         )
         let visibleSkill = HarnessEntityDescriptor(
-            id: Tokens.sampleSkillID,
-            kind: .skill,
-            scope: .global,
-            title: Tokens.sampleSkillTitle,
+            id: Tokens.sampleSkillID, kind: .skill, scope: .global, title: Tokens.sampleSkillTitle,
             sourceDisplayPath: visibleSkillFile.path,
             canonicalFilePath: visibleSkillFile.resolvingSymlinksInPath().path,
             payload: .skill(
                 description: Tokens.sampleSkillDescription,
-                scriptNames: [],
-                referenceNames: [],
-                compatibility: nil,
-                allowedTools: []
+                scriptNames: [], referenceNames: [], compatibility: nil, allowedTools: []
             )
         )
         let hiddenSkill = HarnessEntityDescriptor(
-            id: Tokens.manualOnlySkillID,
-            kind: .skill,
-            scope: .local,
-            title: Tokens.manualOnlySkillTitle,
+            id: Tokens.manualOnlySkillID, kind: .skill, scope: .local, title: Tokens.manualOnlySkillTitle,
             sourceDisplayPath: hiddenSkillFile.path,
             canonicalFilePath: hiddenSkillFile.resolvingSymlinksInPath().path,
             payload: .skill(
                 description: "Manual slash only",
-                scriptNames: [],
-                referenceNames: [],
-                compatibility: nil,
-                allowedTools: []
+                scriptNames: [], referenceNames: [], compatibility: nil, allowedTools: []
             ),
             skillInvocationPolicy: AAIFSkillInvocationPolicy(
-                isUserInvocable: true,
-                isModelInvocationDisabled: true
+                isUserInvocable: true, isModelInvocationDisabled: true
             )
         )
-
-        let catalog = HarnessCatalogSnapshot(items: [ruleEntity, visibleSkill, hiddenSkill])
-        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
-        let builder = HarnessSystemPromptBuilder()
-
-        let activeOutput = builder.build(
-            manifest: manifest,
-            harnessCatalog: catalog,
-            disabledHarnessIDs: [],
-            includeToolGuidelines: true,
-            engineeringMode: .graph,
-            mcpLazyToolsXMLSection: Tokens.lazyMCPTag
+        return (
+            HarnessCatalogSnapshot(items: [ruleEntity, visibleSkill, hiddenSkill]),
+            [ruleEntity.id, visibleSkill.id, hiddenSkill.id],
+            hiddenSkillDir
         )
-        #expect(activeOutput.systemPrompt.contains(AgentToolTokens.rulesSectionOpenTag))
-        #expect(activeOutput.systemPrompt.contains(Tokens.sampleRuleContent))
-        #expect(activeOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
-        #expect(activeOutput.systemPrompt.contains(Tokens.sampleSkillTitle))
-        #expect(!activeOutput.systemPrompt.contains(Tokens.manualOnlySkillTitle))
-        #expect(activeOutput.systemPrompt.contains(Tokens.lazyMCPTag))
-        #expect(activeOutput.systemPrompt.contains(Tokens.graphWorkflowMarker))
-        #expect(activeOutput.allowedReadOnlySkillDirectoryPaths.count == 2)
-        #expect(activeOutput.allowedReadOnlySkillDirectoryPaths.contains(hiddenSkillDir.resolvingSymlinksInPath().path))
+    }
 
-        // Disabled IDs remove rules & skills completely
-        let disabledOutput = builder.build(
-            manifest: manifest,
-            harnessCatalog: catalog,
-            disabledHarnessIDs: [ruleEntity.id, visibleSkill.id, hiddenSkill.id],
-            engineeringMode: .loop
-        )
-        #expect(!disabledOutput.systemPrompt.contains(AgentToolTokens.rulesSectionOpenTag))
-        #expect(!disabledOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
-        #expect(disabledOutput.systemPrompt.contains(Tokens.loopWorkflowMarker))
-        #expect(disabledOutput.allowedReadOnlySkillDirectoryPaths.isEmpty)
-
-        // Decision node omits skills/tool guidelines and uses non-generative rubric
-        let decisionOutput = builder.build(
-            manifest: manifest,
-            harnessCatalog: catalog,
-            disabledHarnessIDs: [],
-            includeToolGuidelines: true,
-            moduleKind: .decision,
-            engineeringMode: .graph
-        )
-        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.availableSkillsOpenTag))
-        #expect(!decisionOutput.systemPrompt.contains(AgentToolTokens.toolGuidelinesOpenTag))
-
-        // Context Graph mode disabled strips <context_graph_index> and query_context instructions
+    private func assertContextGraphPromptIsolation(
+        builder: HarnessSystemPromptBuilder,
+        manifest: AgentManifestDescriptor
+    ) {
         let rootNode = ContextGraphNodeDescriptor(
             id: ContextGraphTokens.indexNodeDefaultID,
             fileStem: ContextGraphTokens.indexFileStem,

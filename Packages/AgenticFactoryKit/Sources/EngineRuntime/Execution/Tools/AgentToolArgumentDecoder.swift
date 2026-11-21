@@ -126,6 +126,7 @@ package enum AgentToolArgumentDecoder: Sendable {
     }
 
     /// Извлекает опциональный массив непустых строк (`[String]` или гетерогенный `[Any]`) по ключу или алиасам.
+    // periphery:ignore
     package static func optionalStringArray(
         _ key: String,
         aliases: [String] = [],
@@ -382,7 +383,8 @@ package enum AgentToolArgumentDecoder: Sendable {
         var isDir: ObjCBool = false
         for dirURL in visibleTopLevelDirectoryURLs(in: rootURL) {
             let nestedParentURL = dirURL.appendingPathComponent(parentSubpath)
-            guard FileManager.default.fileExists(atPath: nestedParentURL.path, isDirectory: &isDir),
+            // Безопасно: локальный стековый указатель на ObjCBool используется только в синхронном вызове FileManager.
+            guard unsafe FileManager.default.fileExists(atPath: nestedParentURL.path, isDirectory: &isDir),
                   isDir.boolValue else {
                 continue
             }

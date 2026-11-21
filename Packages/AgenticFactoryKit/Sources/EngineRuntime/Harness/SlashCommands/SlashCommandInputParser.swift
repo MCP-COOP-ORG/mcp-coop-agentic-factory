@@ -7,9 +7,9 @@ package import Domain
 package import Foundation
 
 /// Синтаксические токены парсера Slash-команд.
-package enum SlashCommandParserTokens: Sendable {
-    package static let frontmatterDelimiter = "---"
-    package static let newlineString = "\n"
+enum SlashCommandParserTokens: Sendable {
+    static let frontmatterDelimiter = "---"
+    static let newlineString = "\n"
 }
 
 /// Детерминированный парсер пользовательского ввода для обнаружения `/команд`,
@@ -71,54 +71,18 @@ package struct SlashCommandInputParser: Sendable {
             )
         }
 
-        let blocksMutatingToolsInTurn: Bool
-        let effectiveMultiplier: Int
+        let (blocksMutatingToolsInTurn, effectiveMultiplier) = resolveTurnIsolation(
+            explicitDescriptor: explicitDescriptor,
+            activeStickyMode: activeStickyMode
+        )
 
-        if explicitDescriptor?.source.builtInKind == .goal {
-            blocksMutatingToolsInTurn = false
-            effectiveMultiplier = explicitDescriptor?.iterationMultiplier
-                ?? SlashCommandTokens.defaultGoalIterationMultiplier
-        } else if let explicit = explicitDescriptor {
-            blocksMutatingToolsInTurn = explicit.blocksMutatingTools
-                || (activeStickyMode?.blocksMutatingTools ?? false)
-            effectiveMultiplier = explicit.iterationMultiplier
-        } else {
-            blocksMutatingToolsInTurn = activeStickyMode?.blocksMutatingTools ?? false
-            effectiveMultiplier = SlashCommandTokens.defaultStandardIterationMultiplier
-        }
-
-        let renderedDirectiveXML: String?
-        if let explicit = explicitDescriptor {
-            let template = loadDirectiveTemplate(for: explicit, harnessProvider: harnessProvider)
-            let interpolated = interpolateArguments(template: template, rawArguments: rawArguments)
-            let openTag = SlashCommandTokens.makeDirectiveOpenTag(
-                slug: explicit.slug,
-                sourceAttribute: explicit.source.wireAttributeValue,
-                lifecycleAttribute: explicit.lifecycleMode.rawValue,
-                isReadOnly: blocksMutatingToolsInTurn
-            )
-            renderedDirectiveXML = [
-                openTag,
-                interpolated,
-                SlashCommandTokens.directiveCloseTag
-            ].joined(separator: SlashCommandParserTokens.newlineString)
-        } else if let stickyMode = activeStickyMode {
-            let template = harnessProvider.slashCommandTemplate(for: stickyMode.commandKind)
-            let interpolated = interpolateArguments(template: template, rawArguments: rawArguments)
-            let openTag = SlashCommandTokens.makeDirectiveOpenTag(
-                slug: stickyMode.slug,
-                sourceAttribute: SlashCommandTokens.directiveSourceSystem,
-                lifecycleAttribute: SlashCommandLifecycleMode.stickyReadOnly.rawValue,
-                isReadOnly: stickyMode.blocksMutatingTools
-            )
-            renderedDirectiveXML = [
-                openTag,
-                interpolated,
-                SlashCommandTokens.directiveCloseTag
-            ].joined(separator: SlashCommandParserTokens.newlineString)
-        } else {
-            renderedDirectiveXML = nil
-        }
+        let renderedDirectiveXML = renderDirectiveXML(
+            explicitDescriptor: explicitDescriptor,
+            activeStickyMode: activeStickyMode,
+            rawArguments: rawArguments,
+            blocksMutatingToolsInTurn: blocksMutatingToolsInTurn,
+            harnessProvider: harnessProvider
+        )
 
         return ParsedSlashCommandInvocation(
             explicitDescriptor: explicitDescriptor,
@@ -131,8 +95,65 @@ package struct SlashCommandInputParser: Sendable {
         )
     }
 
+    private static func resolveTurnIsolation(
+        explicitDescriptor: SlashCommandDescriptor?,
+        activeStickyMode: SessionStickySlashMode?
+    ) -> (blocksMutatingToolsInTurn: Bool, effectiveMultiplier: Int) {
+        if explicitDescriptor?.source.builtInKind == .goal {
+            return (
+                false,
+                explicitDescriptor?.iterationMultiplier ?? SlashCommandTokens.defaultGoalIterationMultiplier
+            )
+        }
+        if let explicit = explicitDescriptor {
+            return (
+                explicit.blocksMutatingTools || (activeStickyMode?.blocksMutatingTools ?? false),
+                explicit.iterationMultiplier
+            )
+        }
+        return (
+            activeStickyMode?.blocksMutatingTools ?? false,
+            SlashCommandTokens.defaultStandardIterationMultiplier
+        )
+    }
+
+    private static func renderDirectiveXML(
+        explicitDescriptor: SlashCommandDescriptor?,
+        activeStickyMode: SessionStickySlashMode?,
+        rawArguments: String,
+        blocksMutatingToolsInTurn: Bool,
+        harnessProvider: any SystemHarnessProviding
+    ) -> String? {
+        if let explicit = explicitDescriptor {
+            let template = loadDirectiveTemplate(for: explicit, harnessProvider: harnessProvider)
+            let interpolated = interpolateArguments(template: template, rawArguments: rawArguments)
+            let openTag = SlashCommandTokens.makeDirectiveOpenTag(
+                slug: explicit.slug,
+                sourceAttribute: explicit.source.wireAttributeValue,
+                lifecycleAttribute: explicit.lifecycleMode.rawValue,
+                isReadOnly: blocksMutatingToolsInTurn
+            )
+            return [openTag, interpolated, SlashCommandTokens.directiveCloseTag]
+                .joined(separator: SlashCommandParserTokens.newlineString)
+        }
+        if let stickyMode = activeStickyMode {
+            let template = harnessProvider.slashCommandTemplate(for: stickyMode.commandKind)
+            let interpolated = interpolateArguments(template: template, rawArguments: rawArguments)
+            let openTag = SlashCommandTokens.makeDirectiveOpenTag(
+                slug: stickyMode.slug,
+                sourceAttribute: SlashCommandTokens.directiveSourceSystem,
+                lifecycleAttribute: SlashCommandLifecycleMode.stickyReadOnly.rawValue,
+                isReadOnly: stickyMode.blocksMutatingTools
+            )
+            return [openTag, interpolated, SlashCommandTokens.directiveCloseTag]
+                .joined(separator: SlashCommandParserTokens.newlineString)
+        }
+        return nil
+    }
+
     /// Вычисляет следующее персистентное состояние `Sticky Read-Only` после завершения хода (`/goal` снимает
     /// блокировку).
+    // periphery:ignore
     package static func nextStickyModeAfterTurn(
         currentStickyMode: SessionStickySlashMode?,
         parsedInvocation: ParsedSlashCommandInvocation,

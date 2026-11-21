@@ -170,6 +170,50 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         let summary = summarizeArguments(for: call)
         var logs: [AgentRuntimeLogRecord] = []
 
+        if let rejection = validateToolDispatchPreconditions(
+            call: call,
+            context: context,
+            summary: summary,
+            logs: &logs
+        ) {
+            return rejection
+        }
+
+        if let hookRejection = await dispatchPreToolHook(
+            call: call,
+            context: context,
+            summary: summary,
+            logs: &logs
+        ) {
+            return hookRejection
+        }
+
+        logs.append(
+            AgentRuntimeLogRecord(
+                level: .info,
+                actorTag: context.actorTag,
+                message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(Tokens.startedVerb)\(AgentToolTokens.singleSpaceString)\(call.toolName)\(Tokens.openParen)\(summary)\(Tokens.closeParen)"
+            )
+        )
+
+        let toolResult = await executeResolvedTool(call: call, context: context)
+        await handlePostToolEffects(call: call, toolResult: toolResult, context: context)
+        appendCompletionLog(call: call, toolResult: toolResult, context: context, summary: summary, logs: &logs)
+        await dispatchPostToolHook(call: call, context: context, summary: summary, logs: &logs)
+
+        return AgentToolDispatchOutcome(
+            result: toolResult,
+            argumentSummary: summary,
+            emittedLogs: logs
+        )
+    }
+
+    private func validateToolDispatchPreconditions(
+        call: AgentToolCall,
+        context: AgentToolExecutionContext,
+        summary: String,
+        logs: inout [AgentRuntimeLogRecord]
+    ) -> AgentToolDispatchOutcome? {
         let directExecutor = executorsByName[call.toolName]
         let canExecuteViaMCP = (directExecutor == nil) && (mcpToolExecutor?.canHandle(toolName: call.toolName) == true)
 
@@ -190,7 +234,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             )
         }
 
-        if !context.contextGraphMode.isEnabled && call.toolName == AgentToolTokens.queryContextToolName {
+        if !context.contextGraphMode.isEnabled, call.toolName == AgentToolTokens.queryContextToolName {
             let blockMessage = Tokens.contextGraphDisabledError
             logs.append(
                 AgentRuntimeLogRecord(
@@ -211,6 +255,15 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             )
         }
 
+        return nil
+    }
+
+    private func dispatchPreToolHook(
+        call: AgentToolCall,
+        context: AgentToolExecutionContext,
+        summary: String,
+        logs: inout [AgentRuntimeLogRecord]
+    ) async -> AgentToolDispatchOutcome? {
         let prePayload = AgentHookPayload(
             sessionID: context.sessionID,
             actorTag: context.actorTag,
@@ -220,69 +273,77 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             targetRelativePath: summary.isEmpty ? call.toolName : summary
         )
 
-        if let preDecisions = try? await hookDispatcher.dispatch(
+        guard let preDecisions = try? await hookDispatcher.dispatch(
             payload: prePayload,
             authority: context.workspaceAuthority,
             customHooks: context.customHooks
-        ) {
-            for decision in preDecisions {
-                logs.append(contentsOf: decision.emittedLogs)
-            }
-            if let blocked = preDecisions.first(where: { !$0.isAllowed }) {
-                let reason = blocked.reason ?? Tokens.defaultBlockReason
-                let blockMessage = "\(Tokens.hookBlockedPrefix)\(reason)"
-                logs.append(
-                    AgentRuntimeLogRecord(
-                        level: .warning,
-                        actorTag: context.actorTag,
-                        message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(blockMessage)"
-                    )
-                )
-                return AgentToolDispatchOutcome(
-                    result: AgentToolResult(
-                        toolCallID: call.id,
-                        toolName: call.toolName,
-                        content: blockMessage,
-                        isError: true
-                    ),
-                    argumentSummary: summary,
-                    emittedLogs: logs
-                )
-            }
+        ) else {
+            return nil
         }
 
+        for decision in preDecisions {
+            logs.append(contentsOf: decision.emittedLogs)
+        }
+        guard let blocked = preDecisions.first(where: { !$0.isAllowed }) else {
+            return nil
+        }
+
+        let reason = blocked.reason ?? Tokens.defaultBlockReason
+        let blockMessage = "\(Tokens.hookBlockedPrefix)\(reason)"
         logs.append(
             AgentRuntimeLogRecord(
-                level: .info,
+                level: .warning,
                 actorTag: context.actorTag,
-                message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(Tokens.startedVerb)\(AgentToolTokens.singleSpaceString)\(call.toolName)\(Tokens.openParen)\(summary)\(Tokens.closeParen)"
+                message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(blockMessage)"
             )
         )
+        return AgentToolDispatchOutcome(
+            result: AgentToolResult(
+                toolCallID: call.id,
+                toolName: call.toolName,
+                content: blockMessage,
+                isError: true
+            ),
+            argumentSummary: summary,
+            emittedLogs: logs
+        )
+    }
 
-        let toolResult: AgentToolResult = if let directExecutor {
-            await directExecutor.execute(
+    private func executeResolvedTool(
+        call: AgentToolCall,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolResult {
+        if let directExecutor = executorsByName[call.toolName] {
+            return await directExecutor.execute(
                 callID: call.id,
                 argumentsJSON: call.argumentsJSON,
                 context: context
             )
-        } else if let mcpToolExecutor {
-            await mcpToolExecutor.execute(
+        }
+        if let mcpToolExecutor {
+            return await mcpToolExecutor.execute(
                 call: call,
                 context: context,
                 moduleKind: context.activeModuleKind,
                 isExecutionModuleActive: context.isExecutionModuleActive
             )
-        } else {
-            AgentToolResult(
-                toolCallID: call.id,
-                toolName: call.toolName,
-                content: Tokens.defaultBlockReason,
-                isError: true
-            )
         }
+        return AgentToolResult(
+            toolCallID: call.id,
+            toolName: call.toolName,
+            content: Tokens.defaultBlockReason,
+            isError: true
+        )
+    }
 
-        if !toolResult.isError,
-           call.toolName == AgentToolTokens.queryContextToolName,
+    private func handlePostToolEffects(
+        call: AgentToolCall,
+        toolResult: AgentToolResult,
+        context: AgentToolExecutionContext
+    ) async {
+        guard !toolResult.isError else { return }
+
+        if call.toolName == AgentToolTokens.queryContextToolName,
            let onContextNodeQueried,
            let dict = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) {
             let rawNodeID = AgentToolArgumentDecoder.optionalString(AgentToolTokens.nodeIDParam, in: dict)?
@@ -295,12 +356,20 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             }
         }
 
-        if !toolResult.isError, let readCacheStore {
+        if let readCacheStore {
             for modifiedPath in toolResult.modifiedRelativePaths {
                 readCacheStore.invalidateFile(sessionID: context.sessionID, relativePath: modifiedPath)
             }
         }
+    }
 
+    private func appendCompletionLog(
+        call: AgentToolCall,
+        toolResult: AgentToolResult,
+        context: AgentToolExecutionContext,
+        summary: String,
+        logs: inout [AgentRuntimeLogRecord]
+    ) {
         let statusVerb = toolResult.isError ? Tokens.failedVerb : Tokens.completedVerb
         let statusLevel: AgentLogLevel = toolResult.isError ? .warning : .success
         logs.append(
@@ -310,7 +379,14 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                 message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(statusVerb)\(AgentToolTokens.singleSpaceString)\(call.toolName)\(Tokens.openParen)\(summary)\(Tokens.closeParen)"
             )
         )
+    }
 
+    private func dispatchPostToolHook(
+        call: AgentToolCall,
+        context: AgentToolExecutionContext,
+        summary: String,
+        logs: inout [AgentRuntimeLogRecord]
+    ) async {
         let postPayload = AgentHookPayload(
             sessionID: context.sessionID,
             actorTag: context.actorTag,
@@ -328,11 +404,5 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                 logs.append(contentsOf: decision.emittedLogs)
             }
         }
-
-        return AgentToolDispatchOutcome(
-            result: toolResult,
-            argumentSummary: summary,
-            emittedLogs: logs
-        )
     }
 }

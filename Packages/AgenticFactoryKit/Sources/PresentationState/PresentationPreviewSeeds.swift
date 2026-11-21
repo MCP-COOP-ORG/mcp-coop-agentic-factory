@@ -8,23 +8,36 @@ package import Foundation
 
 /// Единый источник детерминированных идентификаторов и демо-сущностей для `.previewMock` сторов.
 package enum PresentationPreviewSeeds {
-    package static let referenceTimestamp = Date(timeIntervalSince1970: 1_763_200_000)
+    private enum Metrics {
+        static let referenceEpochSeconds: TimeInterval = 1_763_200_000
+        static let oneMinuteAgoOffset: TimeInterval = -60
+        static let twoMinutesAgoOffset: TimeInterval = -120
+        static let fiveMinutesAgoOffset: TimeInterval = -300
+        static let fifteenMinutesAgoOffset: TimeInterval = -900
+        static let thirtyMinutesAgoOffset: TimeInterval = -1800
+        static let oneHourAgoOffset: TimeInterval = -3600
+        static let twelveHoursAgoOffset: TimeInterval = -43200
+        static let twentyFourHoursAgoOffset: TimeInterval = -86400
+        static let sampleTurnDurationMilliseconds = 1420
+    }
+
+    package static let referenceTimestamp = Date(timeIntervalSince1970: Metrics.referenceEpochSeconds)
 
     // MARK: - Детерминированные идентификаторы
 
-    package static let primaryProjectID = UUID(uuidString: "11111111-1111-4111-8111-111111111101")!
-    package static let secondaryProjectID = UUID(uuidString: "11111111-1111-4111-8111-111111111102")!
+    package static let primaryProjectID = UUID(uuidString: "11111111-1111-4111-8111-111111111101") ?? UUID()
+    package static let secondaryProjectID = UUID(uuidString: "11111111-1111-4111-8111-111111111102") ?? UUID()
 
-    package static let projectSessionID = UUID(uuidString: "22222222-2222-4222-8222-222222222201")!
-    package static let scratchSessionID = UUID(uuidString: "22222222-2222-4222-8222-222222222202")!
-    package static let archivedSessionID = UUID(uuidString: "22222222-2222-4222-8222-222222222203")!
+    package static let projectSessionID = UUID(uuidString: "22222222-2222-4222-8222-222222222201") ?? UUID()
+    package static let scratchSessionID = UUID(uuidString: "22222222-2222-4222-8222-222222222202") ?? UUID()
+    package static let archivedSessionID = UUID(uuidString: "22222222-2222-4222-8222-222222222203") ?? UUID()
 
-    package static let thinkingModelID = UUID(uuidString: "33333333-3333-4333-8333-333333333301")!
-    package static let decisionModelID = UUID(uuidString: "33333333-3333-4333-8333-333333333302")!
-    package static let executionModelID = UUID(uuidString: "33333333-3333-4333-8333-333333333303")!
+    package static let thinkingModelID = UUID(uuidString: "33333333-3333-4333-8333-333333333301") ?? UUID()
+    package static let decisionModelID = UUID(uuidString: "33333333-3333-4333-8333-333333333302") ?? UUID()
+    package static let executionModelID = UUID(uuidString: "33333333-3333-4333-8333-333333333303") ?? UUID()
 
-    package static let sampleUserMessageID = UUID(uuidString: "44444444-4444-4444-8444-444444444401")!
-    package static let sampleAgentMessageID = UUID(uuidString: "44444444-4444-4444-8444-444444444402")!
+    package static let sampleUserMessageID = UUID(uuidString: "44444444-4444-4444-8444-444444444401") ?? UUID()
+    package static let sampleAgentMessageID = UUID(uuidString: "44444444-4444-4444-8444-444444444402") ?? UUID()
 
     private enum PreviewPathTokens {
         static let primaryProjectPath = "/Users/preview/Projects/agentic-factory"
@@ -130,7 +143,7 @@ package enum PresentationPreviewSeeds {
             name: PreviewPathTokens.secondaryProjectName,
             rootDirectoryURL: URL(fileURLWithPath: PreviewPathTokens.secondaryProjectPath, isDirectory: true),
             isTrusted: false,
-            updatedAt: referenceTimestamp.addingTimeInterval(-3600)
+            updatedAt: referenceTimestamp.addingTimeInterval(Metrics.oneHourAgoOffset)
         )
     ]
 
@@ -158,7 +171,7 @@ package enum PresentationPreviewSeeds {
         AgentSessionManifest(
             sessionID: projectSessionID,
             title: PreviewPathTokens.projectSessionTitle,
-            createdAt: referenceTimestamp.addingTimeInterval(-1800),
+            createdAt: referenceTimestamp.addingTimeInterval(Metrics.thirtyMinutesAgoOffset),
             updatedAt: referenceTimestamp,
             authority: makeProjectAuthority(sessionID: projectSessionID, project: sampleProjects[0]),
             projectID: primaryProjectID,
@@ -167,15 +180,15 @@ package enum PresentationPreviewSeeds {
         AgentSessionManifest(
             sessionID: scratchSessionID,
             title: PreviewPathTokens.scratchSessionTitle,
-            createdAt: referenceTimestamp.addingTimeInterval(-900),
-            updatedAt: referenceTimestamp.addingTimeInterval(-300),
+            createdAt: referenceTimestamp.addingTimeInterval(Metrics.fifteenMinutesAgoOffset),
+            updatedAt: referenceTimestamp.addingTimeInterval(Metrics.fiveMinutesAgoOffset),
             authority: makeScratchAuthority(sessionID: scratchSessionID)
         ),
         AgentSessionManifest(
             sessionID: archivedSessionID,
             title: PreviewPathTokens.archivedSessionTitle,
-            createdAt: referenceTimestamp.addingTimeInterval(-86400),
-            updatedAt: referenceTimestamp.addingTimeInterval(-43200),
+            createdAt: referenceTimestamp.addingTimeInterval(Metrics.twentyFourHoursAgoOffset),
+            updatedAt: referenceTimestamp.addingTimeInterval(Metrics.twelveHoursAgoOffset),
             authority: makeScratchAuthority(sessionID: archivedSessionID),
             isArchived: true
         )
@@ -188,14 +201,14 @@ package enum PresentationPreviewSeeds {
             id: sampleUserMessageID,
             role: .user,
             text: PreviewPathTokens.userPromptSample,
-            timestamp: referenceTimestamp.addingTimeInterval(-120)
+            timestamp: referenceTimestamp.addingTimeInterval(Metrics.twoMinutesAgoOffset)
         ),
         ConversationMessage(
             id: sampleAgentMessageID,
             role: .agent,
             text: PreviewPathTokens.agentReplySample,
-            timestamp: referenceTimestamp.addingTimeInterval(-60),
-            totalWorkedDurationMilliseconds: 1420
+            timestamp: referenceTimestamp.addingTimeInterval(Metrics.oneMinuteAgoOffset),
+            totalWorkedDurationMilliseconds: Metrics.sampleTurnDurationMilliseconds
         )
     ]
 
@@ -204,18 +217,18 @@ package enum PresentationPreviewSeeds {
             id: sampleUserMessageID,
             sessionID: projectSessionID,
             actorTag: .mainAgent,
-            timestamp: referenceTimestamp.addingTimeInterval(-120),
+            timestamp: referenceTimestamp.addingTimeInterval(Metrics.twoMinutesAgoOffset),
             payload: .userPromptSubmitted(promptPreview: PreviewPathTokens.userPromptSample, blobReference: nil)
         ),
         AgentSessionEvent(
             id: sampleAgentMessageID,
             sessionID: projectSessionID,
             actorTag: .mainAgent,
-            timestamp: referenceTimestamp.addingTimeInterval(-60),
+            timestamp: referenceTimestamp.addingTimeInterval(Metrics.oneMinuteAgoOffset),
             payload: .agentResponseEmitted(
                 responsePreview: PreviewPathTokens.agentReplySample,
                 blobReference: nil,
-                totalDurationMilliseconds: 1420
+                totalDurationMilliseconds: Metrics.sampleTurnDurationMilliseconds
             )
         )
     ]

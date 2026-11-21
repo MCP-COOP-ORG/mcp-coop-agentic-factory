@@ -60,45 +60,63 @@ struct ProjectsFolderTreeView: View {
             )
 
             if isExpanded {
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    if activeSessions.isEmpty, !showsArchivedGroup {
-                        Text(AppStrings.Projects.emptyConversations(manager: languageManager))
-                            .font(DSTypography.caption)
-                            .foregroundStyle(theme.textMuted)
-                            .padding(.leading, SidebarRowMetrics.emptyNestedIndent)
-                            .padding(.vertical, DSSpacing.xxs)
-                    } else {
-                        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                            ForEach(activeSessions) { session in
-                                SessionTreeRowView(
-                                    session: session,
-                                    projectName: project.name,
-                                    leadingIndent: SidebarRowMetrics.nestedIndent
-                                )
-                            }
-                        }
-                        .animation(DSAnimation.listReorder, value: activeSessions.map(\.sessionID))
+                expandedProjectContent(
+                    project: project,
+                    activeSessions: activeSessions,
+                    archivedSessions: archivedSessions,
+                    showsArchivedGroup: showsArchivedGroup
+                )
+            }
+        }
+    }
 
-                        if showsArchivedGroup {
-                            ArchivedSessionsDisclosureSection(
-                                sessions: archivedSessions,
-                                projectName: project.name,
-                                isExpanded: projectsStore.isProjectArchivedExpanded(project.id),
-                                headerLeadingPadding: SidebarRowMetrics.nestedIndent,
-                                rowLeadingIndent: SidebarRowMetrics.archivedRowIndent,
-                                showsLeadingIcon: false,
-                                toggleAccessibilityID: AppAccessibilityIDs.Projects.projectArchivedToggle(project.id)
-                            ) {
-                                withAnimation(DSAnimation.panelSpring) {
-                                    projectsStore.toggleProjectArchivedExpansion(project.id)
-                                }
-                            }
+    private func expandedProjectContent(
+        project: ProjectResourceConfig,
+        activeSessions: [AgentSessionManifest],
+        archivedSessions: [AgentSessionManifest],
+        showsArchivedGroup: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            if activeSessions.isEmpty, !showsArchivedGroup {
+                Text(AppStrings.Projects.emptyConversations(manager: languageManager))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textMuted)
+                    .padding(.leading, SidebarRowMetrics.emptyNestedIndent)
+                    .padding(.vertical, DSSpacing.xxs)
+            } else {
+                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                    ForEach(activeSessions) { session in
+                        SessionTreeRowView(
+                            session: session,
+                            projectName: project.name,
+                            leadingIndent: SidebarRowMetrics.nestedIndent
+                        )
+                    }
+                }
+                .animation(DSAnimation.listReorder, value: activeSessions.map(\.sessionID))
+
+                if showsArchivedGroup {
+                    ArchivedSessionsDisclosureSection(
+                        sessions: archivedSessions,
+                        projectName: project.name,
+                        isExpanded: projectsStore.isProjectArchivedExpanded(project.id),
+                        headerLeadingPadding: SidebarRowMetrics.nestedIndent,
+                        rowLeadingIndent: SidebarRowMetrics.archivedRowIndent,
+                        showsLeadingIcon: false,
+                        toggleAccessibilityID: AppAccessibilityIDs.Projects.projectArchivedToggle(project.id)
+                    ) {
+                        withAnimation(DSAnimation.panelSpring) {
+                            projectsStore.toggleProjectArchivedExpansion(project.id)
                         }
                     }
                 }
-                .clipped()
-                .transition(.opacity.combined(with: .scale(scale: SidebarRowMetrics.collapseScale, anchor: .top)))
             }
         }
+        .clipped()
+        // Безопасно: AnyTransition.scale в Swift 6.4 требует явной аннотации unsafe.
+        .transition(unsafe .opacity.combined(with: .scale(
+            scale: SidebarRowMetrics.collapseScale,
+            anchor: .top
+        )))
     }
 }

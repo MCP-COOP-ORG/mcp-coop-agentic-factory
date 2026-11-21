@@ -37,6 +37,7 @@ package extension HarnessEntityDescriptor {
 
 /// Детерминированная сводка конфигурации харнесса и бюджета контекста для конкретного агента.
 package struct HarnessAgentConfigurationSummary: Sendable, Equatable {
+    // periphery:ignore
     package let actorTag: AgentActorTag
     package let enabledRulesCount: Int
     package let totalRulesCount: Int
@@ -45,6 +46,7 @@ package struct HarnessAgentConfigurationSummary: Sendable, Equatable {
     package let enabledHooksCount: Int
     package let totalHooksCount: Int
     package let enabledMCPCount: Int
+    // periphery:ignore
     package let totalMCPCount: Int
     package let estimatedRuleTokens: Int
     package let activeMCPToolsCount: Int
@@ -81,6 +83,7 @@ package struct HarnessAgentConfigurationSummary: Sendable, Equatable {
         self.hasSessionOverride = hasSessionOverride
     }
 
+    // periphery:ignore
     package static func empty(for actorTag: AgentActorTag) -> Self {
         Self(
             actorTag: actorTag,
@@ -101,12 +104,12 @@ package struct HarnessAgentConfigurationSummary: Sendable, Equatable {
 }
 
 /// Группы упорядочивания карточек MCP-серверов в нижней ленте: `Pinned → Active → Inactive`.
-package enum HarnessMCPOrderingGroup: Int, Sendable, Equatable, Comparable {
+enum HarnessMCPOrderingGroup: Int, Sendable, Equatable, Comparable {
     case pinned = 0
     case active = 1
     case inactive = 2
 
-    package static func < (lhs: Self, rhs: Self) -> Bool {
+    static func < (lhs: Self, rhs: Self) -> Bool {
         lhs.rawValue < rhs.rawValue
     }
 }

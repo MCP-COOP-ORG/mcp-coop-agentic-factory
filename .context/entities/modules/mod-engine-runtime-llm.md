@@ -18,6 +18,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/DecisionsWireRequestCodec.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/DecisionsWireResponseCodec.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/LLMHTTPErrorMapper.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/LLMModelFailoverChainRunner+Models.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/LLMModelFailoverChainRunner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/LLMPromptCacheWirePolicy.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/LLM/LLMRateLimitThrottleCoordinator.swift"

@@ -80,12 +80,6 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
         return defaultAutomaticModelIDs(for: module)
     }
 
-    /// Проверяет, включена ли конкретная модель в активную цепочку указанного агента и модуля.
-    package func isModelExplicitlyEnabled(_ modelID: UUID, for actorTag: AgentActorTag,
-                                          module: AgentModelModuleKind) -> Bool {
-        explicitModelIDs(for: actorTag, module: module).contains(modelID)
-    }
-
     /// Разрешает упорядоченную активную цепочку моделей для выполнения запроса.
     package func resolvedActiveChain(for actorTag: AgentActorTag,
                                      module: AgentModelModuleKind) -> [LLMModelDescriptor] {
@@ -95,18 +89,6 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
         }
         let lookup = modelsByID
         return activeIDs.compactMap { lookup[$0] }
-    }
-
-    /// Определяет, должен ли отображаться бейдж `Default` для модели.
-    package func shouldDisplayDefaultBadge(for model: LLMModelDescriptor,
-                                           inModule module: AgentModelModuleKind? = nil) -> Bool {
-        if let module {
-            if module == .decision {
-                return false
-            }
-            return model.isDefault && !hasProfileModels(for: module)
-        }
-        return model.isDefault
     }
 
     /// Сортирует модели для отображения во всплывающем окне когнитивного модуля.
@@ -128,6 +110,7 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
     }
 
     /// Добавляет или обновляет модель в каталоге с сохранением инварианта единственности дефолтной модели.
+    // periphery:ignore
     package mutating func upsertModel(_ descriptor: LLMModelDescriptor) {
         let previousDescriptor = models.first(where: { $0.id == descriptor.id })
         let wasCatalogEmpty = models.isEmpty
@@ -186,6 +169,7 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
     }
 
     /// Очищает устаревшие авто-записи чужих моделей у тех модулей, где есть собственные профильные модели.
+    // periphery:ignore
     package mutating func normalizeStaleForeignDefaultChains() {
         let lookup = modelsByID
         for (agentCode, modules) in moduleChainsByAgent {
@@ -205,76 +189,5 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
             }
             moduleChainsByAgent[agentCode] = updatedModules
         }
-    }
-
-    /// Назначает модель с указанным ID единственной моделью по умолчанию.
-    package mutating func setDefaultModel(id: UUID) {
-        let previousDefaultID = defaultModel?.id
-        for index in models.indices {
-            models[index].isDefault = (models[index].id == id)
-        }
-        guard let previousDefaultID, previousDefaultID != id else {
-            return
-        }
-        for (agentCode, modules) in moduleChainsByAgent {
-            var updatedModules = modules
-            for (moduleRaw, chain) in modules where chain == [previousDefaultID] {
-                if let moduleKind = AgentModelModuleKind(rawValue: moduleRaw),
-                   moduleKind != .decision,
-                   !hasProfileModels(for: moduleKind) {
-                    updatedModules[moduleRaw] = [id]
-                }
-            }
-            moduleChainsByAgent[agentCode] = updatedModules
-        }
-    }
-
-    /// Удаляет модель из каталога и очищает ссылки на неё из цепочек всех агентов и модулей.
-    package mutating func removeModel(id: UUID) {
-        models.removeAll(where: { $0.id == id })
-
-        if models.isEmpty {
-            moduleChainsByAgent.removeAll()
-            return
-        }
-
-        for (agentCode, modules) in moduleChainsByAgent {
-            var updatedModules = modules
-            for (moduleRaw, chain) in modules {
-                let filtered = chain.filter { $0 != id }
-                if filtered.isEmpty {
-                    updatedModules.removeValue(forKey: moduleRaw)
-                } else {
-                    updatedModules[moduleRaw] = filtered
-                }
-            }
-            moduleChainsByAgent[agentCode] = updatedModules
-        }
-
-        if !models.isEmpty, !models.contains(where: \.isDefault) {
-            models[0].isDefault = true
-        }
-    }
-
-    /// Включает или выключает модель в цепочке указанного агента и модуля.
-    package mutating func setModelEnabled(
-        _ isEnabled: Bool,
-        modelID: UUID,
-        for actorTag: AgentActorTag,
-        module: AgentModelModuleKind
-    ) {
-        var agentChains = moduleChainsByAgent[actorTag.code] ?? [:]
-        var chain = explicitModelIDs(for: actorTag, module: module)
-
-        if isEnabled {
-            if !chain.contains(modelID) {
-                chain.append(modelID)
-            }
-        } else {
-            chain.removeAll(where: { $0 == modelID })
-        }
-
-        agentChains[module.rawValue] = chain
-        moduleChainsByAgent[actorTag.code] = agentChains
     }
 }

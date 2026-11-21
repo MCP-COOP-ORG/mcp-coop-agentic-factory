@@ -9,23 +9,24 @@ import Foundation
 // MARK: - DTO участника декларативного отряда агентов
 
 /// DTO-структура описания роли отряда в массиве `agentSquad` файла `system-harness-catalog.json`.
-package struct SystemHarnessSquadMemberDTO: Codable, Sendable, Equatable {
-    package let id: String?
-    package let actorCode: String
-    package let roleSlug: String
-    package let displayName: String
-    package let indentationLevel: Int
-    package let description: String
-    package let promptTemplateName: String
-    package let allowedTools: [String]
-    package let enabledCommands: [String]?
-    package let mcpAccessPolicy: String
-    package let filesystemWriteAllowed: Bool
-    package let includesContextGraphIndex: Bool
-    package let maxContextGraphDepth: Int
-    package let maxReActIterations: Int
+struct SystemHarnessSquadMemberDTO: Codable, Sendable, Equatable {
+    let id: String?
+    let actorCode: String
+    let roleSlug: String
+    let displayName: String
+    let indentationLevel: Int
+    let description: String
+    let promptTemplateName: String
+    let allowedTools: [String]
+    let enabledCommands: [String]?
+    let mcpAccessPolicy: String
+    let filesystemWriteAllowed: Bool
+    let includesContextGraphIndex: Bool
+    let maxContextGraphDepth: Int
+    let maxReActIterations: Int
 
-    package init(
+    // periphery:ignore
+    init(
         id: String? = nil,
         actorCode: String,
         roleSlug: String,
@@ -61,39 +62,42 @@ package struct SystemHarnessSquadMemberDTO: Codable, Sendable, Equatable {
 // MARK: - DTO встроенного JSON-каталога системного харнеса
 
 /// DTO-структура для декодирования файла `system-harness-catalog.json`.
-package struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
-    package struct RolesDTO: Codable, Sendable, Equatable {
-        package let orchestratorDescription: String
-        package let subagentDescription: String
+struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
+    struct RolesDTO: Codable, Sendable, Equatable {
+        let orchestratorDescription: String
+        let subagentDescription: String
 
-        package init(orchestratorDescription: String, subagentDescription: String) {
+        // periphery:ignore
+        init(orchestratorDescription: String, subagentDescription: String) {
             self.orchestratorDescription = orchestratorDescription
             self.subagentDescription = subagentDescription
         }
     }
 
-    package struct NoticesDTO: Codable, Sendable, Equatable {
-        package let maxReActIterationsReached: String
+    struct NoticesDTO: Codable, Sendable, Equatable {
+        let maxReActIterationsReached: String
 
-        package init(maxReActIterationsReached: String) {
+        // periphery:ignore
+        init(maxReActIterationsReached: String) {
             self.maxReActIterationsReached = maxReActIterationsReached
         }
     }
 
     /// DTO встроенной Slash-команды в манифесте каталога.
-    package struct SlashCommandEntryDTO: Codable, Sendable, Equatable {
-        package let kind: String
-        package let title: String
-        package let symbolName: String
-        package let summary: String
-        package let argumentHint: String?
-        package let executionStyle: String
-        package let lifecycleMode: String
-        package let blocksMutatingTools: Bool
-        package let iterationMultiplier: Int
-        package let templateFileName: String
+    struct SlashCommandEntryDTO: Codable, Sendable, Equatable {
+        let kind: String
+        let title: String
+        let symbolName: String
+        let summary: String
+        let argumentHint: String?
+        let executionStyle: String
+        let lifecycleMode: String
+        let blocksMutatingTools: Bool
+        let iterationMultiplier: Int
+        let templateFileName: String
 
-        package init(
+        // periphery:ignore
+        init(
             kind: String,
             title: String,
             symbolName: String,
@@ -118,12 +122,12 @@ package struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
         }
     }
 
-    package let roles: RolesDTO
-    package let agentSquad: [SystemHarnessSquadMemberDTO]
-    package let notices: NoticesDTO
-    package let commands: [String: String]
-    package let tools: [AgentToolDefinition]
-    package let slashCommands: [SlashCommandEntryDTO]
+    let roles: RolesDTO
+    let agentSquad: [SystemHarnessSquadMemberDTO]
+    let notices: NoticesDTO
+    let commands: [String: String]
+    let tools: [AgentToolDefinition]
+    let slashCommands: [SlashCommandEntryDTO]
 
     private enum CodingKeys: String, CodingKey {
         case roles
@@ -134,7 +138,8 @@ package struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
         case slashCommands
     }
 
-    package init(
+    // periphery:ignore
+    init(
         roles: RolesDTO,
         agentSquad: [SystemHarnessSquadMemberDTO] = [],
         notices: NoticesDTO,
@@ -150,7 +155,8 @@ package struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
         self.slashCommands = slashCommands
     }
 
-    package init(from decoder: any Decoder) throws {
+    // periphery:ignore
+    init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.roles = try container.decode(RolesDTO.self, forKey: .roles)
         self.agentSquad = try container.decodeIfPresent([SystemHarnessSquadMemberDTO].self, forKey: .agentSquad) ?? []
@@ -160,7 +166,7 @@ package struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
         self.slashCommands = try container.decodeIfPresent([SlashCommandEntryDTO].self, forKey: .slashCommands) ?? []
     }
 
-    package func encode(to encoder: any Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(roles, forKey: .roles)
         if !agentSquad.isEmpty {

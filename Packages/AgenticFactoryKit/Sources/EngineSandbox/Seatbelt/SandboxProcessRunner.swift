@@ -118,40 +118,93 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
 
         let stdoutHandle = stdoutPipe.fileHandleForReading
         let stderrHandle = stderrPipe.fileHandleForReading
-        let state = Mutex(CaptureState())
+        let state = CaptureStateBox()
+        installPipeHandlers(stdoutHandle: stdoutHandle, stderrHandle: stderrHandle, state: state)
+
+        let clock = ContinuousClock()
+        let startInstant = clock.now
+        let timeoutTask = scheduleTimeoutTask(for: process, timeoutDuration: command.timeoutDuration, state: state)
+
+        let outcome = await launchAndAwaitProcess(
+            process,
+            stdinPayload: command.stdinPayload,
+            stdinPipe: stdinPipe,
+            stdoutHandle: stdoutHandle,
+            stderrHandle: stderrHandle,
+            state: state
+        )
+
+        timeoutTask.cancel()
+        let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
+        let exitCode = try outcome.get()
+        let (stdoutData, stderrData, wasTimedOut) = state.mutex.withLock { ($0.stdout, $0.stderr, $0.didTimeout) }
+        if wasTimedOut, throwOnTimeout {
+            throw .timedOut(milliseconds: command.timeoutMilliseconds)
+        }
+        return SandboxExecutionResult(
+            exitCode: exitCode,
+            stdout: stdoutData,
+            stderr: stderrData,
+            durationMilliseconds: durationMs,
+            wasTimedOut: wasTimedOut
+        )
+    }
+
+    private final class CaptureStateBox: Sendable {
+        let mutex = Mutex(CaptureState())
+    }
+
+    private func installPipeHandlers(
+        stdoutHandle: FileHandle,
+        stderrHandle: FileHandle,
+        state: CaptureStateBox
+    ) {
         stdoutHandle.readabilityHandler = { handle in
-            state.withLock { locked in
+            state.mutex.withLock { locked in
                 if !locked.isClosed {
                     locked.stdout.append(handle.availableData)
                 }
             }
         }
         stderrHandle.readabilityHandler = { handle in
-            state.withLock { locked in
+            state.mutex.withLock { locked in
                 if !locked.isClosed {
                     locked.stderr.append(handle.availableData)
                 }
             }
         }
+    }
 
-        let clock = ContinuousClock()
-        let startInstant = clock.now
-        let timeoutTask = Task.detached {
-            try? await Task.sleep(for: command.timeoutDuration)
+    private func scheduleTimeoutTask(
+        for process: Process,
+        timeoutDuration: Duration,
+        state: CaptureStateBox
+    ) -> Task<Void, Never> {
+        Task.detached {
+            try? await Task.sleep(for: timeoutDuration)
             guard !Task.isCancelled, process.isRunning else { return }
-            state.withLock { $0.didTimeout = true }
+            state.mutex.withLock { $0.didTimeout = true }
             process.terminate()
             if process.isRunning {
                 _ = kill(process.processIdentifier, SIGKILL)
             }
         }
+    }
 
-        let outcome: Result<Int32, SandboxExecutionError> = await withCheckedContinuation { continuation in
-            state.withLock { $0.continuation = continuation }
+    private func launchAndAwaitProcess(
+        _ process: Process,
+        stdinPayload: Data?,
+        stdinPipe: Pipe?,
+        stdoutHandle: FileHandle,
+        stderrHandle: FileHandle,
+        state: CaptureStateBox
+    ) async -> Result<Int32, SandboxExecutionError> {
+        await withCheckedContinuation { continuation in
+            state.mutex.withLock { $0.continuation = continuation }
             process.terminationHandler = { terminated in
                 stdoutHandle.readabilityHandler = nil
                 stderrHandle.readabilityHandler = nil
-                let cont = state.withLock { locked -> CheckedContinuation<
+                let cont = state.mutex.withLock { locked -> CheckedContinuation<
                     Result<Int32, SandboxExecutionError>,
                     Never
                 >? in
@@ -171,14 +224,14 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             }
             do {
                 try process.run()
-                if let payload = command.stdinPayload, let writeHandle = stdinPipe?.fileHandleForWriting {
+                if let payload = stdinPayload, let writeHandle = stdinPipe?.fileHandleForWriting {
                     try? writeHandle.write(contentsOf: payload)
                     try? writeHandle.close()
                 }
             } catch {
                 stdoutHandle.readabilityHandler = nil
                 stderrHandle.readabilityHandler = nil
-                let cont = state.withLock { locked -> CheckedContinuation<
+                let cont = state.mutex.withLock { locked -> CheckedContinuation<
                     Result<Int32, SandboxExecutionError>,
                     Never
                 >? in
@@ -189,20 +242,5 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
                 cont?.resume(returning: .failure(.processLaunchFailed(reason: error.localizedDescription)))
             }
         }
-
-        timeoutTask.cancel()
-        let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
-        let exitCode = try outcome.get()
-        let (stdoutData, stderrData, wasTimedOut) = state.withLock { ($0.stdout, $0.stderr, $0.didTimeout) }
-        if wasTimedOut, throwOnTimeout {
-            throw .timedOut(milliseconds: command.timeoutMilliseconds)
-        }
-        return SandboxExecutionResult(
-            exitCode: exitCode,
-            stdout: stdoutData,
-            stderr: stderrData,
-            durationMilliseconds: durationMs,
-            wasTimedOut: wasTimedOut
-        )
     }
 }

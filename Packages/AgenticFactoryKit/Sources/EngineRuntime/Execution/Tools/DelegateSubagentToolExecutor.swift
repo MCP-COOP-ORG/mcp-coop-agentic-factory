@@ -10,6 +10,7 @@ import SystemHarness
 /// Протокол сервиса оркестрации автономного цикла резидентного субагента.
 package protocol SubagentOrchestrating: Sendable {
     /// Выполняет делегирование задачи резидентному субагенту и возвращает результат с `<subagent_memory_footprint>`.
+    // swiftlint:disable:next function_parameter_count
     func executeDelegation(
         callID: String,
         rawAgentIdentifier: String,

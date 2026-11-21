@@ -124,8 +124,7 @@ struct LLMToolAndDecisionsWireCodecsTests {
         #expect(firstFn[AgentToolTokens.wireNameKey] as? String == "a_read_file")
 
         let messages = try #require(json[AgentToolTokens.wireMessagesKey] as? [[String: Any]])
-        let assistantMsg = messages[2]
-        let toolCalls = try #require(assistantMsg["tool_calls"] as? [[String: Any]])
+        let toolCalls = try #require(messages[2]["tool_calls"] as? [[String: Any]])
         let extra = try #require(toolCalls.first?[AgentToolTokens.wireExtraContentKey] as? [String: Any])
         let googleVendor = try #require(extra[AgentToolTokens.wireGoogleVendorKey] as? [String: Any])
         #expect(
@@ -136,37 +135,33 @@ struct LLMToolAndDecisionsWireCodecsTests {
         let lastMsgBlocks = try #require(messages.last?[AgentToolTokens.wireContentKey] as? [[String: Any]])
         #expect(lastMsgBlocks.last?[AgentCacheTokens.cacheControlKey] != nil)
 
+        assertOpenAIStreamAccumulation()
+    }
+
+    private func assertOpenAIStreamAccumulation() {
         var accumulator = OpenAIToolWireCodec.StreamAccumulator()
         let chunk1: [String: Any] = [
-            "choices": [
-                [
-                    "delta": [
-                        "content": "Checking ",
-                        "tool_calls": [
-                            [
-                                "index": 0,
-                                "id": "call_99",
-                                "function": ["name": "a_read", "arguments": "{\"pa"],
-                                "extra_content": ["google": ["thought_signature": "sig-xyz"]]
-                            ]
-                        ]
-                    ]
+            "choices": [[
+                "delta": [
+                    "content": "Checking ",
+                    "tool_calls": [[
+                        "index": 0,
+                        "id": "call_99",
+                        "function": ["name": "a_read", "arguments": "{\"pa"],
+                        "extra_content": ["google": ["thought_signature": "sig-xyz"]]
+                    ]]
                 ]
-            ]
+            ]]
         ]
         let chunk2: [String: Any] = [
-            "choices": [
-                [
-                    "delta": [
-                        "tool_calls": [
-                            [
-                                "index": 0,
-                                "function": ["name": "_file", "arguments": "th\":\"README.md\"}"]
-                            ]
-                        ]
-                    ]
+            "choices": [[
+                "delta": [
+                    "tool_calls": [[
+                        "index": 0,
+                        "function": ["name": "_file", "arguments": "th\":\"README.md\"}"]
+                    ]]
                 ]
-            ],
+            ]],
             "usage": [
                 "prompt_tokens": 120,
                 "completion_tokens": 30,
@@ -175,35 +170,26 @@ struct LLMToolAndDecisionsWireCodecsTests {
             ]
         ]
 
-        let events1 = accumulator.consume(json: chunk1)
-        #expect(events1 == [.textDelta("Checking ")])
-
-        let events2 = accumulator.consume(json: chunk2)
+        #expect(accumulator.consume(json: chunk1) == [.textDelta("Checking ")])
         #expect(
-            events2 == [
-                .usage(
-                    LLMTokenUsage(
-                        inputTokens: 120,
-                        outputTokens: 30,
-                        cacheReadInputTokens: 80,
-                        cacheCreationInputTokens: 0,
-                        reasoningOutputTokens: 10
-                    )
-                )
+            accumulator.consume(json: chunk2) == [
+                .usage(LLMTokenUsage(
+                    inputTokens: 120,
+                    outputTokens: 30,
+                    cacheReadInputTokens: 80,
+                    cacheCreationInputTokens: 0,
+                    reasoningOutputTokens: 10
+                ))
             ]
         )
-
-        let flushed = accumulator.flushFinishedToolCalls()
         #expect(
-            flushed == [
-                .toolCall(
-                    AgentToolCall(
-                        id: "call_99",
-                        toolName: "a_read_file",
-                        argumentsJSON: "{\"path\":\"README.md\"}",
-                        thoughtSignature: "sig-xyz"
-                    )
-                )
+            accumulator.flushFinishedToolCalls() == [
+                .toolCall(AgentToolCall(
+                    id: "call_99",
+                    toolName: "a_read_file",
+                    argumentsJSON: "{\"path\":\"README.md\"}",
+                    thoughtSignature: "sig-xyz"
+                ))
             ]
         )
     }
@@ -218,9 +204,7 @@ struct LLMToolAndDecisionsWireCodecsTests {
         let request = LLMChatRequest(
             model: claudeModel,
             apiKey: "sk-ant-test",
-            messages: [
-                LLMChatMessage(role: .user, content: "Run tests")
-            ],
+            messages: [LLMChatMessage(role: .user, content: "Run tests")],
             systemPrompt: "System prompt",
             tools: [Self.sampleToolZ, Self.sampleToolA],
             cacheHints: LLMPromptCacheHints(promptCacheKey: "ant-key", isExplicitBreakpointEnabled: true)
@@ -236,6 +220,10 @@ struct LLMToolAndDecisionsWireCodecsTests {
         #expect(toolsPayload[0][AgentCacheTokens.cacheControlKey] == nil)
         #expect(toolsPayload[1][AgentCacheTokens.cacheControlKey] != nil)
 
+        assertAnthropicStreamAccumulation()
+    }
+
+    private func assertAnthropicStreamAccumulation() {
         var accumulator = AnthropicToolWireCodec.StreamAccumulator()
         _ = accumulator.consume(json: [
             "type": "message_start",
@@ -268,22 +256,17 @@ struct LLMToolAndDecisionsWireCodecsTests {
             ]
         )
 
-        _ = accumulator.consume(json: [
-            "type": "message_delta",
-            "usage": ["output_tokens": 42]
-        ])
+        _ = accumulator.consume(json: ["type": "message_delta", "usage": ["output_tokens": 42]])
         let stopMessageEvents = accumulator.consume(json: ["type": "message_stop"])
         #expect(
             stopMessageEvents == [
-                .usage(
-                    LLMTokenUsage(
-                        inputTokens: 275,
-                        outputTokens: 42,
-                        cacheReadInputTokens: 200,
-                        cacheCreationInputTokens: 25,
-                        reasoningOutputTokens: 0
-                    )
-                )
+                .usage(LLMTokenUsage(
+                    inputTokens: 275,
+                    outputTokens: 42,
+                    cacheReadInputTokens: 200,
+                    cacheCreationInputTokens: 25,
+                    reasoningOutputTokens: 0
+                ))
             ]
         )
     }
@@ -294,6 +277,24 @@ struct LLMToolAndDecisionsWireCodecsTests {
         #expect(!DecisionsWireCodec.isValidQuestionKey(""))
         #expect(!DecisionsWireCodec.isValidQuestionKey("invalid space"))
 
+        let (req, questions, modelTitle) = makeDecisionsWireFixture()
+
+        let geminiData = try DecisionsWireCodec.encodeRequestBody(for: req, dialect: .googleGemini)
+        let geminiJSON = try #require(try JSONSerialization.jsonObject(with: geminiData) as? [String: Any])
+        #expect(geminiJSON["model"] as? String == "gemini-decision-1")
+        #expect(geminiJSON["input"] as? String == "State snapshot")
+        let encodedQuestions = try #require(geminiJSON["questions"] as? [String: [String: Any]])
+        let noulInstructions = try #require(encodedQuestions["can_resolve"]?["instructions"] as? String)
+        #expect(noulInstructions.contains("True when: All constraints specified"))
+
+        let openRouterData = try DecisionsWireCodec.encodeRequestBody(for: req, dialect: .openRouterSystemOne)
+        let openRouterJSON = try #require(try JSONSerialization.jsonObject(with: openRouterData) as? [String: Any])
+        #expect(openRouterJSON["state"] as? String == "State snapshot")
+
+        try assertDecisionsWireResponseDecoding(questions: questions, modelTitle: modelTitle)
+    }
+
+    private func makeDecisionsWireFixture() -> (LLMDecisionsRequest, [String: LLMDecisionQuestionPayload], String) {
         let geminiDecModel = LLMModelDescriptor(
             title: "Gemini Decision",
             provider: "Google Gemini",
@@ -321,19 +322,13 @@ struct LLMToolAndDecisionsWireCodecsTests {
             inputText: "State snapshot",
             questions: questions
         )
+        return (req, questions, geminiDecModel.title)
+    }
 
-        let geminiData = try DecisionsWireCodec.encodeRequestBody(for: req, dialect: .googleGemini)
-        let geminiJSON = try #require(try JSONSerialization.jsonObject(with: geminiData) as? [String: Any])
-        #expect(geminiJSON["model"] as? String == "gemini-decision-1")
-        #expect(geminiJSON["input"] as? String == "State snapshot")
-        let encodedQuestions = try #require(geminiJSON["questions"] as? [String: [String: Any]])
-        let noulInstructions = try #require(encodedQuestions["can_resolve"]?["instructions"] as? String)
-        #expect(noulInstructions.contains("True when: All constraints specified"))
-
-        let openRouterData = try DecisionsWireCodec.encodeRequestBody(for: req, dialect: .openRouterSystemOne)
-        let openRouterJSON = try #require(try JSONSerialization.jsonObject(with: openRouterData) as? [String: Any])
-        #expect(openRouterJSON["state"] as? String == "State snapshot")
-
+    private func assertDecisionsWireResponseDecoding(
+        questions: [String: LLMDecisionQuestionPayload],
+        modelTitle: String
+    ) throws {
         let rawResponsePayload: [String: Any] = [
             "answers": [
                 "can_resolve": ["probability": 0.92, "confidence": "very_high"],
@@ -350,7 +345,7 @@ struct LLMToolAndDecisionsWireCodecsTests {
         let decoded = try DecisionsWireCodec.decodeResponse(
             from: rawResponseData,
             requestedQuestions: questions,
-            modelTitle: geminiDecModel.title
+            modelTitle: modelTitle
         )
 
         #expect(decoded.usage.inputTokens == 310)

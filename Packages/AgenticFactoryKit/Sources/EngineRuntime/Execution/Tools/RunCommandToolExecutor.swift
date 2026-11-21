@@ -94,84 +94,100 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 max(AgentToolTokens.minCommandTimeoutMs, rawTimeout)
             )
 
-            if let permissionGate {
-                let gateDecision = await permissionGate.evaluate(
-                    commandLine: command,
-                    workingDirectoryURL: resolvedWorkdir.canonicalURL,
-                    context: context
-                )
-                if case let .deny(reason) = gateDecision {
-                    return errorResult(callID: callID, content: reason)
-                }
-            }
-
-            let selectedTier: SandboxTier
-            if let tierRouter {
-                let routingContext = await routingContextProvider?() ?? (.defaultValue, false)
-                selectedTier = tierRouter.selectTier(
-                    for: command,
-                    policy: routingContext.policy,
-                    isMicroVMReady: routingContext.isMicroVMReady
-                )
-            } else {
-                selectedTier = .seatbeltProcess
-            }
-
-            let spec = SandboxCommandSpec(
-                executablePath: AgentToolTokens.defaultShellExecutablePath,
-                arguments: [AgentToolTokens.shellCommandFlag, command],
+            return await executeValidatedCommand(
+                callID: callID,
+                command: command,
                 workingDirectoryURL: resolvedWorkdir.canonicalURL,
-                timeoutMilliseconds: clampedTimeout,
-                tier: selectedTier
+                clampedTimeout: clampedTimeout,
+                context: context
             )
+        }
+    }
 
-            let proxyEndpoint = await egressProxyEndpointProvider?()
-
-            do {
-                let (executionResult, stagedNotice) = try await runCommandWithOptionalShadow(
-                    spec: spec,
-                    commandLine: command,
-                    workdirURL: resolvedWorkdir.canonicalURL,
-                    authority: context.workspaceAuthority,
-                    proxyEndpoint: proxyEndpoint
-                )
-
-                readCacheStore?.invalidateBranchOnCommandOrCompaction(
-                    sessionID: context.sessionID,
-                    actorTag: context.actorTag,
-                    moduleKind: context.activeModuleKind ?? .thinking
-                )
-
-                var lines: [String] = [
-                    "\(Tokens.exitCodeLinePrefix)\(executionResult.exitCode)",
-                    "\(Tokens.durationLinePrefix)\(executionResult.durationMilliseconds)",
-                    "\(Tokens.timedOutLinePrefix)\(executionResult.wasTimedOut)"
-                ]
-                if let stagedNotice {
-                    lines.append(stagedNotice)
-                }
-
-                let stdout = executionResult.stdoutUTF8
-                if !stdout.isEmpty {
-                    lines.append("\(Tokens.stdoutHeader)\(stdout)")
-                }
-
-                let stderr = executionResult.stderrUTF8
-                if !stderr.isEmpty {
-                    lines.append("\(Tokens.stderrHeader)\(stderr)")
-                }
-
-                let formatted = AgentToolArgumentDecoder.truncateOutputIfNeeded(
-                    lines.joined(separator: AgentToolTokens.newlineString)
-                )
-                if executionResult.exitCode != Tokens.successExitCode || executionResult.wasTimedOut {
-                    return errorResult(callID: callID, content: formatted)
-                }
-                return successResult(callID: callID, content: formatted)
-            } catch {
-                return errorResult(callID: callID, content: "\(Tokens.sandboxErrorPrefix)\(error)")
+    private func executeValidatedCommand(
+        callID: String,
+        command: String,
+        workingDirectoryURL: URL,
+        clampedTimeout: Int,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolResult {
+        if let permissionGate {
+            let gateDecision = await permissionGate.evaluate(
+                commandLine: command,
+                workingDirectoryURL: workingDirectoryURL,
+                context: context
+            )
+            if case let .deny(reason) = gateDecision {
+                return errorResult(callID: callID, content: reason)
             }
         }
+
+        let selectedTier = await resolveSandboxTier(for: command)
+        let spec = SandboxCommandSpec(
+            executablePath: AgentToolTokens.defaultShellExecutablePath,
+            arguments: [AgentToolTokens.shellCommandFlag, command],
+            workingDirectoryURL: workingDirectoryURL,
+            timeoutMilliseconds: clampedTimeout,
+            tier: selectedTier
+        )
+        let proxyEndpoint = await egressProxyEndpointProvider?()
+
+        do {
+            let (executionResult, stagedNotice) = try await runCommandWithOptionalShadow(
+                spec: spec,
+                commandLine: command,
+                workdirURL: workingDirectoryURL,
+                authority: context.workspaceAuthority,
+                proxyEndpoint: proxyEndpoint
+            )
+
+            readCacheStore?.invalidateBranchOnCommandOrCompaction(
+                sessionID: context.sessionID,
+                actorTag: context.actorTag,
+                moduleKind: context.activeModuleKind ?? .thinking
+            )
+
+            let formatted = Self.formatCommandOutput(executionResult: executionResult, stagedNotice: stagedNotice)
+            if executionResult.exitCode != Tokens.successExitCode || executionResult.wasTimedOut {
+                return errorResult(callID: callID, content: formatted)
+            }
+            return successResult(callID: callID, content: formatted)
+        } catch {
+            return errorResult(callID: callID, content: "\(Tokens.sandboxErrorPrefix)\(error)")
+        }
+    }
+
+    private func resolveSandboxTier(for command: String) async -> SandboxTier {
+        guard let tierRouter else { return .seatbeltProcess }
+        let routingContext = await routingContextProvider?() ?? (.defaultValue, false)
+        return tierRouter.selectTier(
+            for: command,
+            policy: routingContext.policy,
+            isMicroVMReady: routingContext.isMicroVMReady
+        )
+    }
+
+    private static func formatCommandOutput(
+        executionResult: SandboxExecutionResult,
+        stagedNotice: String?
+    ) -> String {
+        var lines: [String] = [
+            "\(Tokens.exitCodeLinePrefix)\(executionResult.exitCode)",
+            "\(Tokens.durationLinePrefix)\(executionResult.durationMilliseconds)",
+            "\(Tokens.timedOutLinePrefix)\(executionResult.wasTimedOut)"
+        ]
+        if let stagedNotice {
+            lines.append(stagedNotice)
+        }
+        if !executionResult.stdoutUTF8.isEmpty {
+            lines.append("\(Tokens.stdoutHeader)\(executionResult.stdoutUTF8)")
+        }
+        if !executionResult.stderrUTF8.isEmpty {
+            lines.append("\(Tokens.stderrHeader)\(executionResult.stderrUTF8)")
+        }
+        return AgentToolArgumentDecoder.truncateOutputIfNeeded(
+            lines.joined(separator: AgentToolTokens.newlineString)
+        )
     }
 
     private func runCommandWithOptionalShadow(

@@ -21,6 +21,7 @@ package struct WorkspaceFileDiffProvider: WorkspaceFileDiffProviding, Sendable {
     }
 
     /// Строит упорядоченный по алфавиту (`A -> Z`) массив документов диффа для всех переданных файлов рабочей области.
+    // periphery:ignore
     package func buildDiffDocuments(
         for files: [AgentChangedFileItem],
         authority: WorkspaceAuthority

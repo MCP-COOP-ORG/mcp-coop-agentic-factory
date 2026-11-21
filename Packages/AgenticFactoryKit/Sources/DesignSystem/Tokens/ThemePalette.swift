@@ -128,7 +128,7 @@ package struct ThemePalette: Sendable, Equatable {
 
 package extension ThemePalette {
     /// Возвращает основной цвет текста/иконки для переданного семантического тона.
-    func foregroundColor(for tone: DSTone) -> Color {
+    func toneColor(for tone: DSTone) -> Color {
         switch tone {
         case .neutral: textSecondary
         case .accent: accentPrimary
@@ -145,7 +145,7 @@ package extension ThemePalette {
     func subtleFillColor(for tone: DSTone) -> Color {
         switch tone {
         case .neutral: surfaceElevated
-        default: foregroundColor(for: tone).opacity(DSOpacity.tintSubtle)
+        default: toneColor(for: tone).opacity(DSOpacity.tintSubtle)
         }
     }
 
@@ -153,7 +153,7 @@ package extension ThemePalette {
     func subtleBorderColor(for tone: DSTone) -> Color {
         switch tone {
         case .neutral: borderSubtle
-        default: foregroundColor(for: tone).opacity(DSOpacity.borderTint)
+        default: toneColor(for: tone).opacity(DSOpacity.borderTint)
         }
     }
 
@@ -209,16 +209,23 @@ package extension ThemePalette {
 
     /// Возвращает цвет узла графа контекста в текущей палитре темы.
     func color(for kind: ContextEntityKind) -> Color {
-        foregroundColor(for: tone(for: kind))
+        toneColor(for: tone(for: kind))
     }
 }
 
 package extension Color {
+    private enum HexMetrics {
+        static let redShift: UInt32 = 16
+        static let greenShift: UInt32 = 8
+        static let channelMask: UInt32 = 0xFF
+        static let maxChannelValue: Double = 255.0
+    }
+
     /// Создаёт цвет из 24-битного шестнадцатеричного числа (`0xRRGGBB`) с опциональной прозрачностью.
     init(hex: UInt32, opacity: Double = 1.0) {
-        let red = Double((hex >> 16) & 0xFF) / 255.0
-        let green = Double((hex >> 8) & 0xFF) / 255.0
-        let blue = Double(hex & 0xFF) / 255.0
+        let red = Double((hex >> HexMetrics.redShift) & HexMetrics.channelMask) / HexMetrics.maxChannelValue
+        let green = Double((hex >> HexMetrics.greenShift) & HexMetrics.channelMask) / HexMetrics.maxChannelValue
+        let blue = Double(hex & HexMetrics.channelMask) / HexMetrics.maxChannelValue
         self.init(.sRGB, red: red, green: green, blue: blue, opacity: opacity)
     }
 }

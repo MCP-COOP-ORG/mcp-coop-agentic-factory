@@ -53,6 +53,7 @@ private actor MockMCPSessionPool: MCPSessionPooling {
     func synchronizeCatalog(
         servers: [HarnessEntityDescriptor],
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async -> [String: MCPServerSessionSnapshot] {
         snapshotsByID
     }
@@ -60,6 +61,7 @@ private actor MockMCPSessionPool: MCPSessionPooling {
     func connectOrCheckServer(
         server: HarnessEntityDescriptor,
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async -> MCPServerSessionSnapshot {
         snapshotsByID[server.id] ?? MCPServerSessionSnapshot(
             serverID: server.id,
@@ -70,10 +72,12 @@ private actor MockMCPSessionPool: MCPSessionPooling {
         )
     }
 
+    // swiftlint:disable:next async_without_await
     func disconnectServer(serverID: String) async {
         snapshotsByID.removeValue(forKey: serverID)
     }
 
+    // swiftlint:disable:next async_without_await
     func currentSnapshots() async -> [String: MCPServerSessionSnapshot] {
         snapshotsByID
     }
@@ -83,6 +87,7 @@ private actor MockMCPSessionPool: MCPSessionPooling {
         toolName: String,
         argumentsJSON: String,
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async throws -> AgentToolExecutionOutput {
         recordedCalls.append((serverID, toolName, argumentsJSON))
         let key = "\(serverID)::\(toolName)"
@@ -96,6 +101,7 @@ private actor MockMCPSessionPool: MCPSessionPooling {
         serverID: String,
         uri: String,
         workspaceAuthority: WorkspaceAuthority?
+        // swiftlint:disable:next async_without_await
     ) async throws -> MCPResourceReadPayload {
         guard let payload = resourcesByURI[uri] else {
             throw MCPSessionPoolError.emptyResourceResponse(uri: uri)
@@ -103,7 +109,9 @@ private actor MockMCPSessionPool: MCPSessionPooling {
         return payload
     }
 
+    // swiftlint:disable:next async_without_await
     func updateActiveRoots(_ roots: [URL]) async {}
+    // swiftlint:disable:next async_without_await
     func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async {}
 }
 
@@ -173,38 +181,7 @@ struct MCPSchemaAndSessionPoolTests {
     @Test
     func `Progressive disclosure enforces cognitive node gates and Eager vs Lazy threshold`() {
         let compiler = MCPProgressiveDisclosureCompiler(eagerToolsLimit: 2)
-        let readTool = MCPDiscoveredToolDescriptor(
-            serverID: "srv",
-            serverTitle: "Server",
-            toolName: "read_data",
-            description: "Read <safe> & fast",
-            inputSchemaJSON: "{}",
-            annotations: .readOnlySafe
-        )
-        let writeTool = MCPDiscoveredToolDescriptor(
-            serverID: "srv",
-            serverTitle: "Server",
-            toolName: "mutate_data",
-            description: "Mutate state",
-            inputSchemaJSON: "{}",
-            annotations: MCPToolAnnotationHints(readOnlyHint: false, destructiveHint: true)
-        )
-        let extraReadTool = MCPDiscoveredToolDescriptor(
-            serverID: "srv",
-            serverTitle: "Server",
-            toolName: "search_items",
-            description: "Search items",
-            inputSchemaJSON: "{}",
-            annotations: .readOnlySafe
-        )
-        let snapshot = MCPServerSessionSnapshot(
-            serverID: "srv",
-            serverTitle: "Server",
-            scope: .local,
-            transport: .stdio(command: "echo", args: []),
-            status: .connected(toolsCount: 3, resourcesCount: 0, promptsCount: 0),
-            discoveredTools: [readTool, writeTool, extraReadTool]
-        )
+        let snapshot = makeProgressiveDisclosureSnapshot()
 
         let decisionResult = compiler.compileTools(
             from: [snapshot],
@@ -240,6 +217,41 @@ struct MCPSchemaAndSessionPoolTests {
         let searchJSON = compiler.executeSearchMCPToolsJSON(query: "search", serverID: "srv", in: [snapshot])
         #expect(searchJSON.contains("search_items"))
         #expect(!searchJSON.contains("mutate_data"))
+    }
+
+    private func makeProgressiveDisclosureSnapshot() -> MCPServerSessionSnapshot {
+        let readTool = MCPDiscoveredToolDescriptor(
+            serverID: "srv",
+            serverTitle: "Server",
+            toolName: "read_data",
+            description: "Read <safe> & fast",
+            inputSchemaJSON: "{}",
+            annotations: .readOnlySafe
+        )
+        let writeTool = MCPDiscoveredToolDescriptor(
+            serverID: "srv",
+            serverTitle: "Server",
+            toolName: "mutate_data",
+            description: "Mutate state",
+            inputSchemaJSON: "{}",
+            annotations: MCPToolAnnotationHints(readOnlyHint: false, destructiveHint: true)
+        )
+        let extraReadTool = MCPDiscoveredToolDescriptor(
+            serverID: "srv",
+            serverTitle: "Server",
+            toolName: "search_items",
+            description: "Search items",
+            inputSchemaJSON: "{}",
+            annotations: .readOnlySafe
+        )
+        return MCPServerSessionSnapshot(
+            serverID: "srv",
+            serverTitle: "Server",
+            scope: .local,
+            transport: .stdio(command: "echo", args: []),
+            status: .connected(toolsCount: 3, resourcesCount: 0, promptsCount: 0),
+            discoveredTools: [readTool, writeTool, extraReadTool]
+        )
     }
 
     @Test

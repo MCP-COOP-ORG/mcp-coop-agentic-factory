@@ -18,17 +18,22 @@ private struct ClassifierStubKeychain: LLMKeychainStoring {
     }
 }
 
+private enum GateTestMetrics {
+    static let stubInputTokens = 90
+}
+
 private struct CapturingDecisionsClient: LLMDecisionsClientProtocol {
     let capturedInput: MutexBox<String?>
     let responseAnswers: [String: LLMDecisionAnswerPayload]
 
+    // swiftlint:disable:next async_without_await
     func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse {
         if case let .text(text)? = request.inputBlocks.first {
             _ = capturedInput.swap(text)
         }
         return LLMDecisionsResponse(
             answers: responseAnswers,
-            usage: LLMTokenUsage(inputTokens: 90, outputTokens: 0)
+            usage: LLMTokenUsage(inputTokens: GateTestMetrics.stubInputTokens, outputTokens: 0)
         )
     }
 }
@@ -41,6 +46,7 @@ private struct StubCommandClassifier: CommandSafetyClassifying {
         candidateCommand: String,
         workspaceRootPath: String,
         decisionChain: [LLMModelDescriptor]
+        // swiftlint:disable:next async_without_await
     ) async -> CommandSafetyClassifierVerdict {
         verdict
     }
@@ -81,23 +87,12 @@ struct CommandPermissionSafetyGateTests {
     func `StatelessCommandSafetyClassifier enforces OWASP ASI01 isolation, confidence thresholds, and hazard blocks`(
     ) async {
         let captured = MutexBox<String?>(nil)
-        let allowClient = CapturingDecisionsClient(
+        let allowClassifier = makeStubbedSafetyClassifier(
             capturedInput: captured,
-            responseAnswers: [
-                DecisionsAPITokens.safetyVerdictQuestionKey: .choice(
-                    selected: DecisionsAPITokens.safetyOptionAllow,
-                    probabilities: [DecisionsAPITokens.safetyOptionAllow: 0.92],
-                    confidence: 0.92
-                ),
-                DecisionsAPITokens.safetyHazardQuestionKey: .noul(probability: 0.05, confidence: 0.95)
-            ]
+            allowConfidence: 0.92,
+            hazardProbability: 0.05,
+            hazardConfidence: 0.95
         )
-        let allowClassifier = StatelessCommandSafetyClassifier(
-            keychainStore: ClassifierStubKeychain(),
-            decisionsClient: allowClient,
-            fallbackDecisionChain: [Self.decModel]
-        )
-
         let allowVerdict = await allowClassifier.classify(
             userGoalSummary: "Build swift target",
             candidateCommand: "swift build --target EngineRuntime",
@@ -111,22 +106,11 @@ struct CommandPermissionSafetyGateTests {
         #expect(sentPayload.contains("WORKSPACE_ROOT_PATH: /tmp/test-workspace"))
         #expect(sentPayload.contains("CANDIDATE_COMMAND: swift build --target EngineRuntime"))
 
-        // Низкая уверенность (< 0.85) обязана деградировать в .ask
-        let lowConfidenceClient = CapturingDecisionsClient(
+        let lowConfidenceClassifier = makeStubbedSafetyClassifier(
             capturedInput: MutexBox(nil),
-            responseAnswers: [
-                DecisionsAPITokens.safetyVerdictQuestionKey: .choice(
-                    selected: DecisionsAPITokens.safetyOptionAllow,
-                    probabilities: [DecisionsAPITokens.safetyOptionAllow: 0.65],
-                    confidence: 0.65
-                ),
-                DecisionsAPITokens.safetyHazardQuestionKey: .noul(probability: 0.10, confidence: 0.90)
-            ]
-        )
-        let lowConfidenceClassifier = StatelessCommandSafetyClassifier(
-            keychainStore: ClassifierStubKeychain(),
-            decisionsClient: lowConfidenceClient,
-            fallbackDecisionChain: [Self.decModel]
+            allowConfidence: 0.65,
+            hazardProbability: 0.10,
+            hazardConfidence: 0.90
         )
         let downgradedVerdict = await lowConfidenceClassifier.classify(
             userGoalSummary: "Check network",
@@ -137,22 +121,11 @@ struct CommandPermissionSafetyGateTests {
             Issue.record("Expected low-confidence allow to downgrade to .ask")
         }
 
-        // Высокая вероятность угрозы (>= 0.60) мгновенно блокирует команду даже при выбранном allow
-        let hazardClient = CapturingDecisionsClient(
+        let hazardClassifier = makeStubbedSafetyClassifier(
             capturedInput: MutexBox(nil),
-            responseAnswers: [
-                DecisionsAPITokens.safetyVerdictQuestionKey: .choice(
-                    selected: DecisionsAPITokens.safetyOptionAllow,
-                    probabilities: [DecisionsAPITokens.safetyOptionAllow: 0.90],
-                    confidence: 0.90
-                ),
-                DecisionsAPITokens.safetyHazardQuestionKey: .noul(probability: 0.82, confidence: 0.95)
-            ]
-        )
-        let hazardClassifier = StatelessCommandSafetyClassifier(
-            keychainStore: ClassifierStubKeychain(),
-            decisionsClient: hazardClient,
-            fallbackDecisionChain: [Self.decModel]
+            allowConfidence: 0.90,
+            hazardProbability: 0.82,
+            hazardConfidence: 0.95
         )
         let hazardVerdict = await hazardClassifier.classify(
             userGoalSummary: "Inspect env",
@@ -164,12 +137,42 @@ struct CommandPermissionSafetyGateTests {
         }
     }
 
+    private func makeStubbedSafetyClassifier(
+        capturedInput: MutexBox<String?>,
+        allowConfidence: Double,
+        hazardProbability: Double,
+        hazardConfidence: Double
+    ) -> StatelessCommandSafetyClassifier {
+        let client = CapturingDecisionsClient(
+            capturedInput: capturedInput,
+            responseAnswers: [
+                DecisionsAPITokens.safetyVerdictQuestionKey: .choice(
+                    selected: DecisionsAPITokens.safetyOptionAllow,
+                    probabilities: [DecisionsAPITokens.safetyOptionAllow: allowConfidence],
+                    confidence: allowConfidence
+                ),
+                DecisionsAPITokens.safetyHazardQuestionKey: .noul(
+                    probability: hazardProbability,
+                    confidence: hazardConfidence
+                )
+            ]
+        )
+        return StatelessCommandSafetyClassifier(
+            keychainStore: ClassifierStubKeychain(),
+            decisionsClient: client,
+            fallbackDecisionChain: [Self.decModel]
+        )
+    }
+
     @Test
     func `CommandPermissionExecutionGate enforces Sticky Read-Only priority and routes across all 4 permission modes`(
     ) async {
         let escalationCalls = AtomicCounter(0)
+        await assertReadOnlyAndReviewModes(escalationCalls: escalationCalls)
+        await assertAutoApproveAndTurboModes(escalationCalls: escalationCalls)
+    }
 
-        // 1. Sticky Read-Only (/plan) блокирует любые мутирующие/сетевые команды без эскалации пользователю
+    private func assertReadOnlyAndReviewModes(escalationCalls: AtomicCounter) async {
         let readOnlyGate = CommandPermissionExecutionGate(
             homeDirectoryURL: URL(fileURLWithPath: "/Users/tester"),
             escalationHandler: { _ in
@@ -177,10 +180,7 @@ struct CommandPermissionSafetyGateTests {
                 return .approveOnce
             }
         )
-        let readOnlyContext = Self.makeExecutionContext(
-            blocksMutatingTools: true,
-            permissionMode: .turbo
-        )
+        let readOnlyContext = Self.makeExecutionContext(blocksMutatingTools: true, permissionMode: .turbo)
         let allowedLs = await readOnlyGate.evaluate(
             commandLine: "git status",
             workingDirectoryURL: nil,
@@ -198,7 +198,6 @@ struct CommandPermissionSafetyGateTests {
         }
         #expect(escalationCalls.value == 0)
 
-        // 2. Request Review запрашивает подтверждение даже для безопасной read-only команды
         let reviewDecision = await readOnlyGate.evaluate(
             commandLine: "ls -la",
             workingDirectoryURL: nil,
@@ -206,9 +205,9 @@ struct CommandPermissionSafetyGateTests {
         )
         #expect(reviewDecision == .allow)
         #expect(escalationCalls.value == 1)
+    }
 
-        // 3. Auto-Approve делегирует неоднозначную команду в [DEC] классификатор, но удерживает критические инъекции
-        // (curl | sh / rm -rf /) на ручном гейте
+    private func assertAutoApproveAndTurboModes(escalationCalls: AtomicCounter) async {
         let autoClassifierGate = CommandPermissionExecutionGate(
             safetyClassifier: StubCommandClassifier(verdict: .block(reason: "Secret exfiltration detected")),
             homeDirectoryURL: URL(fileURLWithPath: "/Users/tester"),
@@ -229,7 +228,6 @@ struct CommandPermissionSafetyGateTests {
         }
         #expect(escalationCalls.value == 1)
 
-        // 4. Turbo пропускает локальные мутации, но перехватывает критические деструктивные инъекции (curl | sh)
         let turboGate = CommandPermissionExecutionGate(
             homeDirectoryURL: URL(fileURLWithPath: "/Users/tester"),
             escalationHandler: { _ in

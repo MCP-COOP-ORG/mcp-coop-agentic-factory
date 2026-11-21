@@ -101,178 +101,19 @@ package struct HarnessEntityDescriptor: Identifiable, Codable, Sendable, Equatab
         return title
     }
 
-    /// Формирует список чипов-тегов второго ряда плитки, где первым всегда идёт чип источника `Local` / `Global`.
-    package func makeTileTags() -> [InfoTileTagItem] {
-        var tags: [InfoTileTagItem] = [
-            scope.makeScopeTagItem(
-                sourceDisplayPath: sourceDisplayPath,
-                pluginName: pluginName
-            )
-        ]
-
-        switch payload {
-        case let .rule(sectionCount, estimatedTokens, sectionHeadings):
-            tags.append(
-                InfoTileTagItem(
-                    category: .rules,
-                    label: HarnessTokens.rulesTagLabel,
-                    count: sectionCount,
-                    detailItems: sectionHeadings
-                )
-            )
-            tags.append(
-                InfoTileTagItem(
-                    category: .tokens,
-                    label: HarnessTokens.tokensTagLabel,
-                    valueText: HarnessTokens.formatTokenEstimate(estimatedTokens),
-                    detailItems: [sourceDisplayPath]
-                )
-            )
-
-        case let .skill(_, scriptNames, referenceNames, _, allowedTools):
-            if !scriptNames.isEmpty {
-                tags.append(
-                    InfoTileTagItem(
-                        category: .scripts,
-                        label: HarnessTokens.scriptsTagLabel,
-                        count: scriptNames.count,
-                        detailItems: scriptNames
-                    )
-                )
-            }
-            if !referenceNames.isEmpty {
-                tags.append(
-                    InfoTileTagItem(
-                        category: .files,
-                        label: HarnessTokens.filesTagLabel,
-                        count: referenceNames.count,
-                        detailItems: referenceNames
-                    )
-                )
-            }
-            if !allowedTools.isEmpty {
-                tags.append(
-                    InfoTileTagItem(
-                        category: .commands,
-                        label: HarnessTokens.commandsTagLabel,
-                        count: allowedTools.count,
-                        detailItems: allowedTools
-                    )
-                )
-            }
-
-        case let .hookEvent(_, _, commands, matchers, _):
-            tags.append(
-                InfoTileTagItem(
-                    category: .scripts,
-                    label: HarnessTokens.scriptsTagLabel,
-                    count: commands.count,
-                    detailItems: commands
-                )
-            )
-            if !matchers.isEmpty {
-                tags.append(
-                    InfoTileTagItem(
-                        category: .events,
-                        label: HarnessTokens.eventsTagLabel,
-                        count: matchers.count,
-                        detailItems: matchers
-                    )
-                )
-            }
-
-        case let .mcpServer(transport, envKeys):
-            tags.append(
-                InfoTileTagItem(
-                    category: .commands,
-                    label: HarnessTokens.commandsTagLabel,
-                    valueText: transport.shortLabel,
-                    detailItems: [transport.endpointDescription]
-                )
-            )
-            if !envKeys.isEmpty {
-                tags.append(
-                    InfoTileTagItem(
-                        category: .resources,
-                        label: HarnessTokens.resourcesTagLabel,
-                        count: envKeys.count,
-                        detailItems: envKeys
-                    )
-                )
-            }
-        }
-
-        return tags
-    }
-
-    /// Формирует список чипов-тегов второго ряда для плитки MCP с учётом живого снимка рантайм-сессии.
-    package func makeMCPTileTags(runtimeSnapshot: MCPServerSessionSnapshot?) -> [InfoTileTagItem] {
-        guard case let .mcpServer(transport, envKeys) = payload else {
-            return makeTileTags()
-        }
-        var tags: [InfoTileTagItem] = [
-            scope.makeScopeTagItem(
-                sourceDisplayPath: sourceDisplayPath,
-                pluginName: pluginName
-            ),
-            InfoTileTagItem(
-                category: .commands,
-                label: HarnessTokens.commandsTagLabel,
-                valueText: transport.shortLabel,
-                detailItems: [transport.endpointDescription]
-            )
-        ]
-
-        if let runtimeSnapshot {
-            tags.append(
-                InfoTileTagItem(
-                    category: .events,
-                    label: MCPDomainTokens.statusTagLabel,
-                    valueText: runtimeSnapshot.status.shortBadgeText,
-                    detailItems: runtimeSnapshot.recentStderrLines
-                )
-            )
-            if !runtimeSnapshot.discoveredTools.isEmpty {
-                tags.append(
-                    InfoTileTagItem(
-                        category: .skills,
-                        label: MCPDomainTokens.toolsTagLabel,
-                        count: runtimeSnapshot.discoveredTools.count,
-                        detailItems: runtimeSnapshot.discoveredTools.map(\.toolName)
-                    )
-                )
-            }
-            if !runtimeSnapshot.discoveredResources.isEmpty {
-                tags.append(
-                    InfoTileTagItem(
-                        category: .resources,
-                        label: MCPDomainTokens.resourcesTagLabel,
-                        count: runtimeSnapshot.discoveredResources.count,
-                        detailItems: runtimeSnapshot.discoveredResources.map(\.name)
-                    )
-                )
-            }
-        } else if !envKeys.isEmpty {
-            tags.append(
-                InfoTileTagItem(
-                    category: .resources,
-                    label: HarnessTokens.resourcesTagLabel,
-                    count: envKeys.count,
-                    detailItems: envKeys
-                )
-            )
-        }
-        return tags
-    }
-
     /// Формирует структурированный текст тултипа для кнопки `i` на плитке сущности харнеса.
+    // periphery:ignore
     package func formattedInfoTooltip() -> String {
         var lines: [String] = [title]
         if let pluginName, !pluginName.isEmpty {
             lines.append("\(HarnessTokens.tooltipPluginPrefix)\(pluginName)")
         }
         lines.append("\(HarnessTokens.tooltipSourcePrefix)\(sourceDisplayPath)")
+        appendPayloadTooltipLines(to: &lines)
+        return lines.joined(separator: InfoTileSyntaxTokens.tooltipLineSeparator)
+    }
 
+    private func appendPayloadTooltipLines(to lines: inout [String]) {
         switch payload {
         case let .rule(_, _, sectionHeadings):
             if !sectionHeadings.isEmpty {
@@ -292,43 +133,54 @@ package struct HarnessEntityDescriptor: Identifiable, Codable, Sendable, Equatab
                 lines.append("\(HarnessTokens.tooltipCompatibilityPrefix)\(compatibility)")
             }
             if !allowedTools.isEmpty {
-                lines
-                    .append(
-                        "\(HarnessTokens.tooltipAllowedToolsPrefix)\(allowedTools.joined(separator: HarnessTokens.commaSeparator))"
-                    )
+                let joinedTools = allowedTools.joined(separator: HarnessTokens.commaSeparator)
+                lines.append("\(HarnessTokens.tooltipAllowedToolsPrefix)\(joinedTools)")
             }
 
         case let .hookEvent(event, groupName, commands, matchers, timeouts):
-            lines.append("\(HarnessTokens.tooltipGroupPrefix)\(groupName) (\(event.rawValue))")
-            if !matchers.isEmpty {
-                lines
-                    .append(
-                        "\(HarnessTokens.tooltipMatchersPrefix)\(matchers.joined(separator: HarnessTokens.commaSeparator))"
-                    )
-            }
-            if !timeouts.isEmpty {
-                let formattedTimeouts = timeouts.map(String.init).joined(separator: HarnessTokens.commaSeparator)
-                lines.append("\(HarnessTokens.tooltipTimeoutsPrefix)\(formattedTimeouts)")
-            }
-            if !commands.isEmpty {
-                lines.append("")
-                lines.append(HarnessTokens.tooltipCommandsHeader)
-                for command in commands {
-                    lines.append("\(InfoTileSyntaxTokens.tooltipBulletPrefix)\(command)")
-                }
-            }
+            appendHookTooltipLines(
+                to: &lines,
+                event: event,
+                groupName: groupName,
+                commands: commands,
+                matchers: matchers,
+                timeouts: timeouts
+            )
 
         case let .mcpServer(transport, envKeys):
             lines.append("\(HarnessTokens.tooltipTransportPrefix)\(transport.shortLabel)")
             lines.append("\(HarnessTokens.tooltipEndpointPrefix)\(transport.endpointDescription)")
             if !envKeys.isEmpty {
-                lines
-                    .append(
-                        "\(HarnessTokens.tooltipEnvironmentKeysPrefix)\(envKeys.joined(separator: HarnessTokens.commaSeparator))"
-                    )
+                let joinedKeys = envKeys.joined(separator: HarnessTokens.commaSeparator)
+                lines.append("\(HarnessTokens.tooltipEnvironmentKeysPrefix)\(joinedKeys)")
             }
         }
+    }
 
-        return lines.joined(separator: InfoTileSyntaxTokens.tooltipLineSeparator)
+    // swiftlint:disable:next function_parameter_count
+    private func appendHookTooltipLines(
+        to lines: inout [String],
+        event: HarnessHookLifecycleEvent,
+        groupName: String,
+        commands: [String],
+        matchers: [String],
+        timeouts: [Int]
+    ) {
+        lines.append("\(HarnessTokens.tooltipGroupPrefix)\(groupName) (\(event.rawValue))")
+        if !matchers.isEmpty {
+            let joinedMatchers = matchers.joined(separator: HarnessTokens.commaSeparator)
+            lines.append("\(HarnessTokens.tooltipMatchersPrefix)\(joinedMatchers)")
+        }
+        if !timeouts.isEmpty {
+            let formattedTimeouts = timeouts.map(String.init).joined(separator: HarnessTokens.commaSeparator)
+            lines.append("\(HarnessTokens.tooltipTimeoutsPrefix)\(formattedTimeouts)")
+        }
+        if !commands.isEmpty {
+            lines.append("")
+            lines.append(HarnessTokens.tooltipCommandsHeader)
+            for command in commands {
+                lines.append("\(InfoTileSyntaxTokens.tooltipBulletPrefix)\(command)")
+            }
+        }
     }
 }

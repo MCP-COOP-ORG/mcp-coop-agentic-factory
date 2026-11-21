@@ -115,11 +115,4 @@ package extension OrchestrationStore {
         contextGraphLiveActivity.clearActivePulse(nodeID: nodeID)
         recomputeProjectedContextGraph()
     }
-
-    /// Полностью очищает состояние живого радара и тепловой след при сбросе сессии.
-    func resetContextGraphLiveActivity() {
-        guard contextGraphLiveActivity != .idle else { return }
-        contextGraphLiveActivity = .idle
-        recomputeProjectedContextGraph()
-    }
 }

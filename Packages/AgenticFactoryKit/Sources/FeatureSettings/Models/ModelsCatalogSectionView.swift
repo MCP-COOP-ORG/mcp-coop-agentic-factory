@@ -70,80 +70,86 @@ struct ModelsCatalogSectionView: View {
 
         return DSSurfaceCard(padding: DSSpacing.md) {
             HStack(alignment: .center, spacing: DSSpacing.sm) {
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                    HStack(spacing: DSSpacing.xs) {
-                        Text(model.title)
-                            .font(DSTypography.bodyMedium)
-                            .foregroundStyle(theme.textPrimary)
-
-                        DSBadge(
-                            text: model.recommendedTag.bracketedBadge,
-                            tone: tagTone(for: model.recommendedTag),
-                            isMonospaced: true
-                        )
-
-                        if model.isDefault {
-                            DSBadge(
-                                text: AppStrings.Settings.modelsDefaultBadge(manager: languageManager),
-                                tone: .accent
-                            )
-                        }
-
-                        DSBadge(
-                            text: hasKey
-                                ? AppStrings.Settings.keychainConfiguredBadge(manager: languageManager)
-                                : AppStrings.Settings.keychainMissingBadge(manager: languageManager),
-                            systemImage: AppSymbols.key,
-                            tone: hasKey ? .success : .warning
-                        )
-                    }
-
-                    Text("\(model.provider) • \(model.modelIdentifier)")
-                        .font(DSTypography.monoCaption)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                }
-
+                modelSummaryColumn(for: model, hasKey: hasKey)
                 Spacer()
-
-                HStack(spacing: DSSpacing.xs) {
-                    if !model.isDefault {
-                        DSIconButton(
-                            systemImage: AppSymbols.checkmark,
-                            tooltip: AppStrings.Settings.modelsSetDefaultTooltip(manager: languageManager),
-                            variant: .outlined,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Settings.setDefaultModelButton(model.id)
-                        ) {
-                            var updated = model
-                            updated.isDefault = true
-                            updated.updatedAt = Date()
-                            Task { await settingsStore.upsertModel(updated) }
-                        }
-                    }
-
-                    DSButton(
-                        title: AppStrings.Settings.modelEditButton(manager: languageManager),
-                        variant: .secondary,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.Settings.editModelButton(model.id)
-                    ) {
-                        modalRouter.present(.modelEditor(model))
-                    }
-
-                    DSIconButton(
-                        systemImage: AppSymbols.trash,
-                        tooltip: AppStrings.Settings.modelsDeleteTooltip(manager: languageManager),
-                        variant: .ghost,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.Settings.deleteModelButton(model.id)
-                    ) {
-                        Task { await settingsStore.deleteModel(id: model.id) }
-                    }
-                }
+                modelActionsRow(for: model)
             }
         }
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.modelRow(model.id))
+    }
+
+    private func modelSummaryColumn(for model: LLMModelDescriptor, hasKey: Bool) -> some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            HStack(spacing: DSSpacing.xs) {
+                Text(model.title)
+                    .font(DSTypography.bodyMedium)
+                    .foregroundStyle(theme.textPrimary)
+
+                DSBadge(
+                    text: model.recommendedTag.bracketedBadge,
+                    tone: tagTone(for: model.recommendedTag),
+                    isMonospaced: true
+                )
+
+                if model.isDefault {
+                    DSBadge(
+                        text: AppStrings.Settings.modelsDefaultBadge(manager: languageManager),
+                        tone: .accent
+                    )
+                }
+
+                DSBadge(
+                    text: hasKey
+                        ? AppStrings.Settings.keychainConfiguredBadge(manager: languageManager)
+                        : AppStrings.Settings.keychainMissingBadge(manager: languageManager),
+                    systemImage: AppSymbols.key,
+                    tone: hasKey ? .success : .warning
+                )
+            }
+
+            Text("\(model.provider) • \(model.modelIdentifier)")
+                .font(DSTypography.monoCaption)
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    private func modelActionsRow(for model: LLMModelDescriptor) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            if !model.isDefault {
+                DSIconButton(
+                    systemImage: AppSymbols.checkmark,
+                    tooltip: AppStrings.Settings.modelsSetDefaultTooltip(manager: languageManager),
+                    variant: .outlined,
+                    size: .compact,
+                    accessibilityID: AppAccessibilityIDs.Settings.setDefaultModelButton(model.id)
+                ) {
+                    var updated = model
+                    updated.isDefault = true
+                    updated.updatedAt = Date()
+                    Task { await settingsStore.upsertModel(updated) }
+                }
+            }
+
+            DSButton(
+                title: AppStrings.Settings.modelEditButton(manager: languageManager),
+                variant: .secondary,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.Settings.editModelButton(model.id)
+            ) {
+                modalRouter.present(.modelEditor(model))
+            }
+
+            DSIconButton(
+                systemImage: AppSymbols.trash,
+                tooltip: AppStrings.Settings.modelsDeleteTooltip(manager: languageManager),
+                variant: .ghost,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.Settings.deleteModelButton(model.id)
+            ) {
+                Task { await settingsStore.deleteModel(id: model.id) }
+            }
+        }
     }
 
     private func tagTone(for kind: AgentModelModuleKind) -> DSTone {

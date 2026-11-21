@@ -56,9 +56,11 @@ package actor AgentKernel {
 
     let scratchProvider: any ScratchWorkspaceProviding
     let snapshotService: any WorkspaceSnapshotting
+    // periphery:ignore
     let sandboxExecutor: any SandboxExecuting
     let hookDispatcher: any AgentHookDispatching
     let sessionStore: any SessionEventStoring
+    // periphery:ignore
     let projectConfigStore: any ProjectConfigStoring
     let systemHarnessProvider: any SystemHarnessProviding
 
@@ -182,55 +184,36 @@ package actor AgentKernel {
         state = .bootstrappingSession(targetSessionID)
 
         do {
-            let rawAuthority = try authority ?? scratchProvider.provisionScratchWorkspace(sessionID: targetSessionID)
-            var resolvedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawAuthority)
-            let existingManifest = try? await sessionStore.loadManifest(sessionID: resolvedAuthority.sessionID)
-            let persistedProject = persistProjectConfigIfNeeded(
-                for: resolvedAuthority,
-                preferredProjectID: projectID ?? existingManifest?.projectID
+            let bootstrap = try await resolveBootstrapAuthority(
+                authority: authority,
+                targetSessionID: targetSessionID,
+                projectID: projectID
             )
-            if let persistedProject {
-                resolvedAuthority = resolvedAuthority.updatingWorkspaceTrust(persistedProject.isTrusted)
-            }
-            let resolvedTitle = title
-                ?? existingManifest?.title
-                ?? RuntimeDiagnosticCode.defaultUntitledSessionTitle.defaultTechnicalMessage
-            let now = Date()
-            let defaultSquadCodes = systemHarnessProvider.declaredSquadAgents.map(\.code)
-            let manifest = AgentSessionManifest(
-                sessionID: resolvedAuthority.sessionID,
-                title: resolvedTitle,
-                createdAt: existingManifest?.createdAt ?? now,
-                updatedAt: now,
-                authority: resolvedAuthority,
-                activeAgentCodes: existingManifest?.activeAgentCodes ?? defaultSquadCodes,
-                projectID: projectID ?? existingManifest?.projectID ?? persistedProject?.id,
-                isPinned: existingManifest?.isPinned ?? false,
-                isArchived: existingManifest?.isArchived ?? false,
-                isUnread: existingManifest?.isUnread ?? false,
-                isCustomTitle: existingManifest?.isCustomTitle ?? false,
-                workspaceSnapshot: existingManifest?.workspaceSnapshot,
-                inspectorSnapshot: existingManifest?.inspectorSnapshot,
-                logsClearedAt: existingManifest?.logsClearedAt
+            let manifest = makeBootstrapManifest(
+                resolvedAuthority: bootstrap.authority,
+                existingManifest: bootstrap.existingManifest,
+                persistedProjectID: bootstrap.persistedProjectID,
+                title: title,
+                projectID: projectID
             )
             try await sessionStore.saveManifest(manifest)
             currentManifest = manifest
 
             try await recordAndPublish(
-                sessionID: resolvedAuthority.sessionID,
+                sessionID: bootstrap.authority.sessionID,
                 actorTag: .mainAgent,
-                payload: .sessionStarted(authority: resolvedAuthority)
+                payload: .sessionStarted(authority: bootstrap.authority)
             )
             _ = try await dispatchAndRecordHooks(
                 eventKind: .sessionStart,
-                authority: resolvedAuthority,
+                authority: bootstrap.authority,
                 actorTag: .mainAgent,
                 activeHookTileIDs: activeHookTileIDs,
                 customHooks: customHooks
             )
 
-            state = .ready(resolvedAuthority)
-            return resolvedAuthority
+            state = .ready(bootstrap.authority)
+            return bootstrap.authority
         } catch {
             state = .uninitialized
             throw error
@@ -255,6 +238,7 @@ package actor AgentKernel {
     }
 
     /// Завершает работу актора, инвалидирует кэши и удаляет временные снапшоты рабочих деревьев.
+    // periphery:ignore
     package func shutdown(autoCleanEmptyScratch: Bool = true) async {
         let currentAuthority = state.activeAuthority
         activeExecutingAgents.removeAll()
@@ -442,5 +426,54 @@ package actor AgentKernel {
         try await sessionStore.appendEvent(event)
         await eventBus.publish(event)
         return event
+    }
+
+    private func resolveBootstrapAuthority(
+        authority: WorkspaceAuthority?,
+        targetSessionID: UUID,
+        projectID: UUID?
+    ) async throws
+        -> (authority: WorkspaceAuthority, existingManifest: AgentSessionManifest?, persistedProjectID: UUID?) {
+        let rawAuthority = try authority ?? scratchProvider.provisionScratchWorkspace(sessionID: targetSessionID)
+        var resolvedAuthority = catalogService.enrichAuthorityWithCheckoutMetadata(rawAuthority)
+        let existingManifest = try? await sessionStore.loadManifest(sessionID: resolvedAuthority.sessionID)
+        let persistedProject = persistProjectConfigIfNeeded(
+            for: resolvedAuthority,
+            preferredProjectID: projectID ?? existingManifest?.projectID
+        )
+        if let persistedProject {
+            resolvedAuthority = resolvedAuthority.updatingWorkspaceTrust(persistedProject.isTrusted)
+        }
+        return (resolvedAuthority, existingManifest, persistedProject?.id)
+    }
+
+    private func makeBootstrapManifest(
+        resolvedAuthority: WorkspaceAuthority,
+        existingManifest: AgentSessionManifest?,
+        persistedProjectID: UUID?,
+        title: String?,
+        projectID: UUID?
+    ) -> AgentSessionManifest {
+        let resolvedTitle = title
+            ?? existingManifest?.title
+            ?? RuntimeDiagnosticCode.defaultUntitledSessionTitle.defaultTechnicalMessage
+        let now = Date()
+        let defaultSquadCodes = systemHarnessProvider.declaredSquadAgents.map(\.code)
+        return AgentSessionManifest(
+            sessionID: resolvedAuthority.sessionID,
+            title: resolvedTitle,
+            createdAt: existingManifest?.createdAt ?? now,
+            updatedAt: now,
+            authority: resolvedAuthority,
+            activeAgentCodes: existingManifest?.activeAgentCodes ?? defaultSquadCodes,
+            projectID: projectID ?? existingManifest?.projectID ?? persistedProjectID,
+            isPinned: existingManifest?.isPinned ?? false,
+            isArchived: existingManifest?.isArchived ?? false,
+            isUnread: existingManifest?.isUnread ?? false,
+            isCustomTitle: existingManifest?.isCustomTitle ?? false,
+            workspaceSnapshot: existingManifest?.workspaceSnapshot,
+            inspectorSnapshot: existingManifest?.inspectorSnapshot,
+            logsClearedAt: existingManifest?.logsClearedAt
+        )
     }
 }

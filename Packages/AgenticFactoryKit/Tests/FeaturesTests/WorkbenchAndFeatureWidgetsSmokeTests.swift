@@ -27,9 +27,14 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         let state = WorkbenchStateContainer.previewMock()
         let sessionID = UUID()
 
-        let projectsWidget = ProjectsCatalogWidget(activeTab: .projects)
-        let conversationsWidget = ProjectsCatalogWidget(activeTab: .conversations)
-        let chatWidget = ChatTimelineWidget()
+        renderPrimaryFeatureWidgets(state: state)
+        renderOrchestrationAndUtilityWidgets(state: state)
+        renderModalWidgets(state: state, sessionID: sessionID)
+
+        #expect(state.promptComposer.localPermissionMode == .defaultValue)
+    }
+
+    private func renderPrimaryFeatureWidgets(state: WorkbenchStateContainer) {
         let composerWidget = PromptComposerWidget(
             onPermissionModeSelected: { mode in
                 state.promptComposer.localPermissionMode = mode
@@ -37,58 +42,38 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         ) {
             WorkspaceCheckoutSelectorWidget()
         }
-        let plainComposerWidget = PromptComposerWidget()
-        let orchestrationPipeline = OrchestrationDeckWidget(activeTab: .pipeline)
-        let orchestrationHarness = OrchestrationDeckWidget(activeTab: .harness)
-        let orchestrationContext = OrchestrationDeckWidget(activeTab: .context)
-        let orchestrationTelemetry = OrchestrationDeckWidget(activeTab: .telemetry)
-        let pipelineStage = PipelineStageWidget()
-        let harnessAndMCP = HarnessAndMCPWidget()
-        let contextGraph = ContextGraphWidget()
-        let telemetryDashboard = TelemetryDashboardWidget()
-        let terminalWidget = WorkspaceTerminalWidget()
-        let changesWidget = SourceControlChangesWidget()
-        let checkoutSelector = WorkspaceCheckoutSelectorWidget()
-        let logsWidget = DiagnosticsLogsWidget()
-        let artifactsWidget = DiagnosticsArtifactsWidget()
-
-        let settingsModal = SettingsModalWidget()
-        let projectSettingsModal = ProjectSettingsModalWidget(
-            project: ProjectsCatalogSnapshot.previewSample.projects[0]
-        )
-        let modelEditorModal = ModelEditorModalWidget(existingModel: nil)
-        let mcpEditorModal = MCPConnectorEditorModalWidget(existingServer: nil)
-        let diffViewerModal = MultiFileDiffViewerModalWidget(sessionID: sessionID, initialFilePath: nil)
-        let shadowDryRunModal = ShadowDryRunReviewModalWidget(sessionID: sessionID)
-        let browserTakeoverModal = BrowserTakeoverModalWidget(sessionID: sessionID)
-
-        renderInHost(projectsWidget, state: state)
-        renderInHost(conversationsWidget, state: state)
-        renderInHost(chatWidget, state: state)
+        renderInHost(ProjectsCatalogWidget(activeTab: .projects), state: state)
+        renderInHost(ProjectsCatalogWidget(activeTab: .conversations), state: state)
+        renderInHost(ChatTimelineWidget(), state: state)
         renderInHost(composerWidget, state: state)
-        renderInHost(plainComposerWidget, state: state)
-        renderInHost(orchestrationPipeline, state: state)
-        renderInHost(orchestrationHarness, state: state)
-        renderInHost(orchestrationContext, state: state)
-        renderInHost(orchestrationTelemetry, state: state)
-        renderInHost(pipelineStage, state: state)
-        renderInHost(harnessAndMCP, state: state)
-        renderInHost(contextGraph, state: state)
-        renderInHost(telemetryDashboard, state: state)
-        renderInHost(terminalWidget, state: state)
-        renderInHost(changesWidget, state: state)
-        renderInHost(checkoutSelector, state: state)
-        renderInHost(logsWidget, state: state)
-        renderInHost(artifactsWidget, state: state)
-        renderInHost(settingsModal, state: state)
-        renderInHost(projectSettingsModal, state: state)
-        renderInHost(modelEditorModal, state: state)
-        renderInHost(mcpEditorModal, state: state)
-        renderInHost(diffViewerModal, state: state)
-        renderInHost(shadowDryRunModal, state: state)
-        renderInHost(browserTakeoverModal, state: state)
+        renderInHost(PromptComposerWidget(), state: state)
+    }
 
-        #expect(state.promptComposer.localPermissionMode == .defaultValue)
+    private func renderOrchestrationAndUtilityWidgets(state: WorkbenchStateContainer) {
+        renderInHost(OrchestrationDeckWidget(activeTab: .pipeline), state: state)
+        renderInHost(OrchestrationDeckWidget(activeTab: .harness), state: state)
+        renderInHost(OrchestrationDeckWidget(activeTab: .context), state: state)
+        renderInHost(OrchestrationDeckWidget(activeTab: .telemetry), state: state)
+        renderInHost(PipelineStageWidget(), state: state)
+        renderInHost(HarnessAndMCPWidget(), state: state)
+        renderInHost(ContextGraphWidget(), state: state)
+        renderInHost(TelemetryDashboardWidget(), state: state)
+        renderInHost(WorkspaceTerminalWidget(), state: state)
+        renderInHost(SourceControlChangesWidget(), state: state)
+        renderInHost(WorkspaceCheckoutSelectorWidget(), state: state)
+        renderInHost(DiagnosticsLogsWidget(), state: state)
+        renderInHost(DiagnosticsArtifactsWidget(), state: state)
+    }
+
+    private func renderModalWidgets(state: WorkbenchStateContainer, sessionID: UUID) {
+        let project = ProjectsCatalogSnapshot.previewSample.projects[0]
+        renderInHost(SettingsModalWidget(), state: state)
+        renderInHost(ProjectSettingsModalWidget(project: project), state: state)
+        renderInHost(ModelEditorModalWidget(existingModel: nil), state: state)
+        renderInHost(MCPConnectorEditorModalWidget(existingServer: nil), state: state)
+        renderInHost(MultiFileDiffViewerModalWidget(sessionID: sessionID, initialFilePath: nil), state: state)
+        renderInHost(ShadowDryRunReviewModalWidget(sessionID: sessionID), state: state)
+        renderInHost(BrowserTakeoverModalWidget(sessionID: sessionID), state: state)
     }
 
     @Test

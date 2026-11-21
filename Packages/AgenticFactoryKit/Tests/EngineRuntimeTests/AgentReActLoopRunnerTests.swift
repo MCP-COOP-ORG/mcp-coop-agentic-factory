@@ -63,6 +63,7 @@ struct AgentReActLoopRunnerTests {
             self.responses = MutexBox(responses)
         }
 
+        // swiftlint:disable:next async_without_await
         func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse {
             capturedRequests.withLock { $0.append(request) }
             return responses.withLock { queue in
@@ -109,27 +110,8 @@ struct AgentReActLoopRunnerTests {
 
         let thkModel = Self.makeModel(title: "Thinking Primary", modelID: "gpt-thk")
         let excModel = Self.makeModel(title: "Execution Primary", modelID: "gpt-exc")
-        let keychain = InMemoryKeychainStore([
-            thkModel.id: "sk-thk-secret",
-            excModel.id: "sk-exc-secret"
-        ])
-
-        let writeCall = AgentToolCall(
-            id: "call-write-1",
-            toolName: AgentToolTokens.writeFileToolName,
-            argumentsJSON: #"{"path":"Sources/Greeting.swift","content":"let greeting = \"hello\"\n"}"#
-        )
-        let streamingClient = ScriptedStreamingClient([
-            .events([
-                .textDelta("Planning file creation."),
-                .toolCall(writeCall),
-                .usage(LLMTokenUsage(inputTokens: 120, outputTokens: 25))
-            ]),
-            .events([
-                .textDelta("Created Greeting.swift successfully."),
-                .usage(LLMTokenUsage(inputTokens: 160, outputTokens: 18))
-            ])
-        ])
+        let keychain = InMemoryKeychainStore([thkModel.id: "sk-thk-secret", excModel.id: "sk-exc-secret"])
+        let streamingClient = makeStepRoutingStreamingClient()
 
         let activeModules = MutexBox<[AgentModelModuleKind]>([])
         let checkpointedPaths = MutexBox<[String]>([])
@@ -162,23 +144,50 @@ struct AgentReActLoopRunnerTests {
         #expect(outcome.modifiedRelativePaths == ["Sources/Greeting.swift"])
         #expect(activeModules.value == [.thinking, .execution])
         #expect(checkpointedPaths.value == ["Sources/Greeting.swift"])
+        assertStepRoutingTelemetryAndFiles(
+            outcome: outcome,
+            reports: telemetryReports.value,
+            workspaceURL: workspaceURL
+        )
+    }
 
-        let reports = telemetryReports.value
+    private func makeStepRoutingStreamingClient() -> ScriptedStreamingClient {
+        let writeCall = AgentToolCall(
+            id: "call-write-1",
+            toolName: AgentToolTokens.writeFileToolName,
+            argumentsJSON: #"{"path":"Sources/Greeting.swift","content":"let greeting = \"hello\"\n"}"#
+        )
+        return ScriptedStreamingClient([
+            .events([
+                .textDelta("Planning file creation."),
+                .toolCall(writeCall),
+                .usage(LLMTokenUsage(inputTokens: 120, outputTokens: 25))
+            ]),
+            .events([
+                .textDelta("Created Greeting.swift successfully."),
+                .usage(LLMTokenUsage(inputTokens: 160, outputTokens: 18))
+            ])
+        ])
+    }
+
+    private func assertStepRoutingTelemetryAndFiles(
+        outcome: AgentReActLoopOutcome,
+        reports: [CognitiveStepTelemetryReport],
+        workspaceURL: URL
+    ) {
         #expect(reports.count == 2)
         #expect(reports[0].moduleKind == .thinking)
         #expect(reports[0].finishStatus == .toolCalls)
         #expect(reports[1].moduleKind == .execution)
         #expect(reports[1].finishStatus == .completed)
-
         #expect(outcome.executedSteps.count == 1)
         #expect(outcome.executedSteps[0].status == .succeeded)
         #expect(outcome.executedSteps[0].diffStat?.addedLines == 1)
-
-        let written = try String(
+        let written = try? String(
             contentsOf: workspaceURL.appendingPathComponent("Sources/Greeting.swift"),
             encoding: .utf8
         )
-        #expect(written.contains("hello"))
+        #expect(written?.contains("hello") == true)
     }
 
     @Test
@@ -259,50 +268,11 @@ struct AgentReActLoopRunnerTests {
         let primaryModel = Self.makeModel(title: "Broken Primary", modelID: "m-broken")
         let fallbackModel = Self.makeModel(title: "Healthy Fallback", modelID: "m-healthy")
         let decisionModel = Self.makeModel(title: "Foreman Decision", modelID: "gemini-decision-1")
-
-        // primaryModel намеренно без ключа в Keychain -> вызывает мгновенный фолбэк на fallbackModel
-        let keychain = InMemoryKeychainStore([
-            fallbackModel.id: "sk-fallback",
-            decisionModel.id: "sk-decision"
-        ])
-
-        let failingRead1 = AgentToolCall(
-            id: "err-1",
-            toolName: AgentToolTokens.readFileToolName,
-            argumentsJSON: #"{"path":"MissingOne.swift"}"#
-        )
-        let failingRead2 = AgentToolCall(
-            id: "err-2",
-            toolName: AgentToolTokens.readFileToolName,
-            argumentsJSON: #"{"path":"MissingTwo.swift"}"#
-        )
-
-        let streamingClient = ScriptedStreamingClient([
-            .events([.toolCall(failingRead1)]),
-            .events([.toolCall(failingRead2)]),
-            .events([.textDelta("Switched approach after Foreman warning.")])
-        ])
-
-        let decisionsClient = ScriptedDecisionsClient([
-            LLMDecisionsResponse(
-                answers: [
-                    DecisionsAPITokens.foremanProgressQuestionKey: .noul(probability: 0.12, confidence: 0.90),
-                    DecisionsAPITokens.foremanActionQuestionKey: .choice(
-                        selected: DecisionsAPITokens.foremanOptionAbortAndReplan,
-                        probabilities: [
-                            DecisionsAPITokens.foremanOptionAbortAndReplan: 0.88,
-                            DecisionsAPITokens.foremanOptionContinueFixing: 0.12
-                        ],
-                        confidence: 0.88
-                    )
-                ],
-                usage: LLMTokenUsage(inputTokens: 90, outputTokens: 0)
-            )
-        ])
+        let keychain = InMemoryKeychainStore([fallbackModel.id: "sk-fallback", decisionModel.id: "sk-decision"])
+        let (streamingClient, decisionsClient) = makeFailoverForemanClients()
 
         let partialResets = AtomicCounter(0)
         let telemetryReports = MutexBox<[CognitiveStepTelemetryReport]>([])
-
         let runner = AgentReActLoopRunner(
             keychainStore: keychain,
             llmClient: streamingClient,
@@ -333,12 +303,45 @@ struct AgentReActLoopRunnerTests {
         }
         #expect(foremanSteps.count == 1)
 
-        // Проверяем, что директива Foreman дописана строго в последний tool_result без мутации ранних сообщений
-        // префикса
         let thirdStepRequest = try #require(streamingClient.capturedRequests.value.last)
         let toolMessages = thirdStepRequest.messages.filter { $0.toolCallID != nil }
         #expect(toolMessages.count == 2)
         #expect(!toolMessages[0].content.contains(ForemanEvaluatorTokens.loopResetPrefix))
         #expect(toolMessages[1].content.contains(ForemanEvaluatorTokens.loopResetPrefix))
+    }
+
+    private func makeFailoverForemanClients() -> (ScriptedStreamingClient, ScriptedDecisionsClient) {
+        let failingRead1 = AgentToolCall(
+            id: "err-1",
+            toolName: AgentToolTokens.readFileToolName,
+            argumentsJSON: #"{"path":"MissingOne.swift"}"#
+        )
+        let failingRead2 = AgentToolCall(
+            id: "err-2",
+            toolName: AgentToolTokens.readFileToolName,
+            argumentsJSON: #"{"path":"MissingTwo.swift"}"#
+        )
+        let streamingClient = ScriptedStreamingClient([
+            .events([.toolCall(failingRead1)]),
+            .events([.toolCall(failingRead2)]),
+            .events([.textDelta("Switched approach after Foreman warning.")])
+        ])
+        let decisionsClient = ScriptedDecisionsClient([
+            LLMDecisionsResponse(
+                answers: [
+                    DecisionsAPITokens.foremanProgressQuestionKey: .noul(probability: 0.12, confidence: 0.90),
+                    DecisionsAPITokens.foremanActionQuestionKey: .choice(
+                        selected: DecisionsAPITokens.foremanOptionAbortAndReplan,
+                        probabilities: [
+                            DecisionsAPITokens.foremanOptionAbortAndReplan: 0.88,
+                            DecisionsAPITokens.foremanOptionContinueFixing: 0.12
+                        ],
+                        confidence: 0.88
+                    )
+                ],
+                usage: LLMTokenUsage(inputTokens: 90, outputTokens: 0)
+            )
+        ])
+        return (streamingClient, decisionsClient)
     }
 }

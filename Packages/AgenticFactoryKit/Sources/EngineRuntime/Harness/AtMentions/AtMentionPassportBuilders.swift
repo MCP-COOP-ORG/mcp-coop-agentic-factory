@@ -59,39 +59,76 @@ package enum AtMentionPassportBuilders: Sendable {
         token: String,
         relativePath: String,
         fileURL: URL
-    ) -> (xml: String, mode: AtMentionInjectionMode, sha256Hex: String, fullContent: String, isTruncated: Bool)? {
+    ) -> BuiltFileMention? {
         guard let data = try? Data(contentsOf: fileURL),
               let content = String(data: data, encoding: .utf8) else {
             return nil
         }
 
-        let rawSHA256Hex = SHA256Digest.hex(for: content)
         let lines = content.components(separatedBy: .newlines)
-
-        if data.count <= AtMentionTokens.maxFullFileBytes, lines.count <= AtMentionTokens.maxFullFileLines {
-            let formatted = content.isEmpty
-                ? AtMentionPassportTokens.emptyFileNotice
-                : AgentToolArgumentDecoder.truncateOutputIfNeeded(
-                    formatNumberedLines(
-                        lines: lines,
-                        startLineIndex: AtMentionPassportTokens.defaultStartLine,
-                        totalLinesInFile: lines.count
-                    )
-                )
-            let outputSHA256Hex = SHA256Digest.hex(for: formatted)
-            let shortSHA = String(outputSHA256Hex.prefix(AgentCacheTokens.shortHashPrefixLength))
-            let xml = """
-            <\(AtMentionTokens.mentionTagName) \(AtMentionTokens.attributeKind)="\(AtMentionPassportTokens.kindFile)" \(AtMentionTokens.attributeToken)="\(AtMentionTokens.leadingAt)\(token)" \(AtMentionTokens.attributePath)="\(relativePath)" \(AtMentionTokens.attributeInjection)="\(AtMentionInjectionMode.full.rawValue)" \(AtMentionTokens.attributeLines)="\(AtMentionPassportTokens.defaultStartLine)-\(lines.count)" \(AtMentionTokens.attributeSHA256)="\(shortSHA)">
-            \(formatted)
-            \(AtMentionTokens.mentionCloseTag)
-            """
-            return (xml: xml, mode: .full, sha256Hex: outputSHA256Hex, fullContent: formatted, isTruncated: false)
+        if data.count <= AtMentionTokens.maxFullFileBytes,
+           lines.count <= AtMentionTokens.maxFullFileLines {
+            return buildFullFileMention(token: token, relativePath: relativePath, content: content, lines: lines)
         }
+        return buildStructuralFilePassport(
+            token: token,
+            relativePath: relativePath,
+            content: content,
+            lines: lines,
+            byteCount: data.count
+        )
+    }
 
+    package struct BuiltFileMention: Sendable {
+        package let xml: String
+        package let mode: AtMentionInjectionMode
+        package let sha256Hex: String
+        package let fullContent: String
+        package let isTruncated: Bool
+    }
+
+    private static func buildFullFileMention(
+        token: String,
+        relativePath: String,
+        content: String,
+        lines: [String]
+    ) -> BuiltFileMention {
+        let formatted = content.isEmpty
+            ? AtMentionPassportTokens.emptyFileNotice
+            : AgentToolArgumentDecoder.truncateOutputIfNeeded(
+                formatNumberedLines(
+                    lines: lines,
+                    startLineIndex: AtMentionPassportTokens.defaultStartLine,
+                    totalLinesInFile: lines.count
+                )
+            )
+        let outputSHA256Hex = SHA256Digest.hex(for: formatted)
+        let shortSHA = String(outputSHA256Hex.prefix(AgentCacheTokens.shortHashPrefixLength))
+        let xml = """
+        <\(AtMentionTokens.mentionTagName) \(AtMentionTokens.attributeKind)="\(AtMentionPassportTokens.kindFile)" \(AtMentionTokens.attributeToken)="\(AtMentionTokens.leadingAt)\(token)" \(AtMentionTokens.attributePath)="\(relativePath)" \(AtMentionTokens.attributeInjection)="\(AtMentionInjectionMode.full.rawValue)" \(AtMentionTokens.attributeLines)="\(AtMentionPassportTokens.defaultStartLine)-\(lines.count)" \(AtMentionTokens.attributeSHA256)="\(shortSHA)">
+        \(formatted)
+        \(AtMentionTokens.mentionCloseTag)
+        """
+        return BuiltFileMention(
+            xml: xml,
+            mode: .full,
+            sha256Hex: outputSHA256Hex,
+            fullContent: formatted,
+            isTruncated: false
+        )
+    }
+
+    private static func buildStructuralFilePassport(
+        token: String,
+        relativePath: String,
+        content: String,
+        lines: [String],
+        byteCount: Int
+    ) -> BuiltFileMention {
+        let rawSHA256Hex = SHA256Digest.hex(for: content)
         let previewCount = min(lines.count, AtMentionTokens.oversizedFilePreviewLines)
-        let previewLines = Array(lines.prefix(previewCount))
         let previewNumbered = formatNumberedLines(
-            lines: previewLines,
+            lines: Array(lines.prefix(previewCount)),
             startLineIndex: AtMentionPassportTokens.defaultStartLine,
             totalLinesInFile: lines.count
         )
@@ -108,7 +145,7 @@ package enum AtMentionPassportBuilders: Sendable {
         }
 
         let passportBody = """
-        [File Structural Passport — \(lines.count) lines, \(data.count) bytes. File exceeds inline injection limit (\(AtMentionTokens.maxFullFileBytes) bytes / \(AtMentionTokens.maxFullFileLines) lines). Use read_file(path: "\(relativePath)", start_line: N, end_line: M) to inspect specific sections.]
+        [File Structural Passport — \(lines.count) lines, \(byteCount) bytes. File exceeds inline injection limit (\(AtMentionTokens.maxFullFileBytes) bytes / \(AtMentionTokens.maxFullFileLines) lines). Use read_file(path: "\(relativePath)", start_line: N, end_line: M) to inspect specific sections.]
         \(previewNumbered)\(outlineSection)
         """
 
@@ -117,7 +154,7 @@ package enum AtMentionPassportBuilders: Sendable {
         \(passportBody)
         \(AtMentionTokens.mentionCloseTag)
         """
-        return (
+        return BuiltFileMention(
             xml: xml,
             mode: .structuralPassport,
             sha256Hex: rawSHA256Hex,
@@ -251,22 +288,16 @@ package enum AtMentionPassportBuilders: Sendable {
         }
 
         let diffText = output.stdoutUTF8
-        guard !diffText.isEmpty else {
-            let xml = """
-            <\(AtMentionTokens.mentionTagName) \(AtMentionTokens.attributeKind)="\(AtMentionPassportTokens.kindGit)" \(AtMentionTokens.attributeToken)="\(AtMentionTokens.leadingAt)\(token)" \(AtMentionTokens.attributeInjection)="\(AtMentionInjectionMode.gitDiff.rawValue)">
-            \(AtMentionPassportTokens.gitCleanWorkingTreeNotice)
-            \(AtMentionTokens.mentionCloseTag)
-            """
-            return (xml: xml, mode: .gitDiff, isTruncated: false)
+        if diffText.isEmpty {
+            return formatGitXMLMention(
+                token: token,
+                body: AtMentionPassportTokens.gitCleanWorkingTreeNotice,
+                mode: .gitDiff,
+                isTruncated: false
+            )
         }
-
         if diffText.utf8.count <= AtMentionTokens.maxFullGitDiffBytes {
-            let xml = """
-            <\(AtMentionTokens.mentionTagName) \(AtMentionTokens.attributeKind)="\(AtMentionPassportTokens.kindGit)" \(AtMentionTokens.attributeToken)="\(AtMentionTokens.leadingAt)\(token)" \(AtMentionTokens.attributeInjection)="\(AtMentionInjectionMode.gitDiff.rawValue)">
-            \(diffText)
-            \(AtMentionTokens.mentionCloseTag)
-            """
-            return (xml: xml, mode: .gitDiff, isTruncated: false)
+            return formatGitXMLMention(token: token, body: diffText, mode: .gitDiff, isTruncated: false)
         }
 
         let statOutput = runner.runGit(
@@ -280,12 +311,21 @@ package enum AtMentionPassportBuilders: Sendable {
 
         \(prefixSlice)
         """
+        return formatGitXMLMention(token: token, body: body, mode: .gitPassport, isTruncated: true)
+    }
+
+    private static func formatGitXMLMention(
+        token: String,
+        body: String,
+        mode: AtMentionInjectionMode,
+        isTruncated: Bool
+    ) -> (xml: String, mode: AtMentionInjectionMode, isTruncated: Bool) {
         let xml = """
-        <\(AtMentionTokens.mentionTagName) \(AtMentionTokens.attributeKind)="\(AtMentionPassportTokens.kindGit)" \(AtMentionTokens.attributeToken)="\(AtMentionTokens.leadingAt)\(token)" \(AtMentionTokens.attributeInjection)="\(AtMentionInjectionMode.gitPassport.rawValue)">
+        <\(AtMentionTokens.mentionTagName) \(AtMentionTokens.attributeKind)="\(AtMentionPassportTokens.kindGit)" \(AtMentionTokens.attributeToken)="\(AtMentionTokens.leadingAt)\(token)" \(AtMentionTokens.attributeInjection)="\(mode.rawValue)">
         \(body)
         \(AtMentionTokens.mentionCloseTag)
         """
-        return (xml: xml, mode: .gitPassport, isTruncated: true)
+        return (xml: xml, mode: mode, isTruncated: isTruncated)
     }
 
     /// Строит блок сессионного артефакта (метаданные для изображений или встроенный/усечённый текст).

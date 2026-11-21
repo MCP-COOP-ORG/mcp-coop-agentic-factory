@@ -41,66 +41,10 @@ struct CompactProjectRowView: View {
 
     var body: some View {
         HStack(spacing: DSSpacing.xs) {
-            Button {
-                withAnimation(DSAnimation.panelSpring) {
-                    projectsStore.toggleProjectExpansion(project.id)
-                }
-            } label: {
-                HStack(spacing: DSSpacing.sm) {
-                    Image(systemName: AppSymbols.chevronRight)
-                        .font(DSTypography.microBadge)
-                        .foregroundStyle(theme.textMuted)
-                        .rotationEffect(.degrees(isExpanded ? SidebarRowMetrics
-                                .disclosureAngleExpanded : SidebarRowMetrics.disclosureAngleCollapsed))
-                        .frame(width: SidebarRowMetrics.chevronSlot, height: SidebarRowMetrics.chevronSlot)
-
-                    Image(systemName: AppSymbols.folder)
-                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                        .foregroundStyle(isActiveProject ? theme
-                            .tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
-
-                    Text(project.name)
-                        .font(DSTypography.bodyMedium)
-                        .foregroundStyle(isActiveProject || isHovered ? theme.textPrimary : theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-
-                    if !project.isTrusted {
-                        Image(systemName: AppSymbols.securityShield)
-                            .font(DSTypography.microBadge)
-                            .foregroundStyle(theme.statusWarning)
-                    }
-
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .pointingHandCursor()
-            .help(project.rootDirectoryPath)
+            projectDisclosureButton
 
             if isHovered {
-                HStack(spacing: DSSpacing.xxs) {
-                    DSIconButton(
-                        systemImage: AppSymbols.plus,
-                        tooltip: AppStrings.Projects.projectNewConversationTooltip(manager: languageManager),
-                        variant: .chromeless,
-                        iconSize: DSControlMetrics.barIconSize,
-                        accessibilityID: AppAccessibilityIDs.Projects.projectAddSessionButton(project.id)
-                    ) {
-                        Task { await projectsStore.createProjectSession(projectID: project.id) }
-                    }
-
-                    DSIconMenuButton(
-                        systemImage: AppSymbols.gripDots,
-                        tooltip: AppStrings.Projects.projectMoreActionsTooltip(manager: languageManager),
-                        variant: .chromeless,
-                        iconSize: DSControlMetrics.barIconSize,
-                        accessibilityID: AppAccessibilityIDs.Projects.projectActionsButton(project.id)
-                    ) {
-                        projectMenuItems
-                    }
-                }
+                projectHoverActions
             }
         }
         .padding(.horizontal, DSSpacing.xs)
@@ -116,6 +60,70 @@ struct CompactProjectRowView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Projects.projectRow(project.id))
+    }
+
+    private var projectDisclosureButton: some View {
+        Button {
+            withAnimation(DSAnimation.panelSpring) {
+                projectsStore.toggleProjectExpansion(project.id)
+            }
+        } label: {
+            HStack(spacing: DSSpacing.sm) {
+                Image(systemName: AppSymbols.chevronRight)
+                    .font(DSTypography.microBadge)
+                    .foregroundStyle(theme.textMuted)
+                    .rotationEffect(.degrees(isExpanded ? SidebarRowMetrics
+                            .disclosureAngleExpanded : SidebarRowMetrics.disclosureAngleCollapsed))
+                    .frame(width: SidebarRowMetrics.chevronSlot, height: SidebarRowMetrics.chevronSlot)
+
+                Image(systemName: AppSymbols.folder)
+                    .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                    .foregroundStyle(isActiveProject ? theme
+                        .tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
+
+                Text(project.name)
+                    .font(DSTypography.bodyMedium)
+                    .foregroundStyle(isActiveProject || isHovered ? theme.textPrimary : theme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                if !project.isTrusted {
+                    Image(systemName: AppSymbols.securityShield)
+                        .font(DSTypography.microBadge)
+                        .foregroundStyle(theme.statusWarning)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+        .help(project.rootDirectoryPath)
+    }
+
+    private var projectHoverActions: some View {
+        HStack(spacing: DSSpacing.xxs) {
+            DSIconButton(
+                systemImage: AppSymbols.plus,
+                tooltip: AppStrings.Projects.projectNewConversationTooltip(manager: languageManager),
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
+                accessibilityID: AppAccessibilityIDs.Projects.projectAddSessionButton(project.id)
+            ) {
+                Task { await projectsStore.createProjectSession(projectID: project.id) }
+            }
+
+            DSIconMenuButton(
+                systemImage: AppSymbols.gripDots,
+                tooltip: AppStrings.Projects.projectMoreActionsTooltip(manager: languageManager),
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
+                accessibilityID: AppAccessibilityIDs.Projects.projectActionsButton(project.id)
+            ) {
+                projectMenuItems
+            }
+        }
     }
 
     @ViewBuilder

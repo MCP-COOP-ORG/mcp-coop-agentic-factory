@@ -4,7 +4,7 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
-package import Foundation
+import Foundation
 
 /// Типизированные лимиты и маркеры аудитора регрессионных петель `Foreman` (`Zero-Hardcode`).
 package enum ForemanEvaluatorTokens: Sendable {
@@ -45,15 +45,13 @@ package enum ForemanEvaluatorTokens: Sendable {
 
 /// Состояние трекера последовательных ошибок и затронутых файлов внутри итеративного контура (`Graph [EXC]` или
 /// `Loop`).
-package struct ForemanTrackerState: Sendable, Equatable {
-    package private(set) var consecutiveErrorIterations: Int = 0
-    package private(set) var recentErrorSnippets: [String] = []
-    package private(set) var touchedFilePaths: [String] = []
-
-    package init() {}
+struct ForemanTrackerState: Sendable, Equatable {
+    private(set) var consecutiveErrorIterations: Int = 0
+    private(set) var recentErrorSnippets: [String] = []
+    private(set) var touchedFilePaths: [String] = []
 
     /// Фиксирует результаты инструментов за завершённую итерацию и сбрасывает счётчик при отсутствии ошибок.
-    package mutating func recordIterationToolResults(_ toolResults: [AgentToolResult]) {
+    mutating func recordIterationToolResults(_ toolResults: [AgentToolResult]) {
         guard !toolResults.isEmpty else { return }
 
         for result in toolResults {
@@ -81,29 +79,29 @@ package struct ForemanTrackerState: Sendable, Equatable {
     }
 
     /// Сбрасывает счётчик последовательных ошибок после запуска проверки `Foreman`.
-    package mutating func resetConsecutiveErrorCounter() {
+    mutating func resetConsecutiveErrorCounter() {
         consecutiveErrorIterations = 0
     }
 }
 
 /// Директива `CognitiveLoopForemanEvaluator` по итогам оценки регрессионной петли ошибок.
-package enum ForemanEvaluationDirective: Sendable, Equatable {
+enum ForemanEvaluationDirective: Sendable, Equatable {
     case continueExecution
     case abortTrajectory(reason: String, completedStep: ConversationAgentStepItem?)
 }
 
 /// Единый `Sendable`-аудитор регрессионных циклов (`Foreman`), разделяемый между `CognitiveExecutionNodeRunner` и
 /// `AgentReActLoopRunner` (`100% DRY`).
-package struct CognitiveLoopForemanEvaluator: Sendable {
+struct CognitiveLoopForemanEvaluator: Sendable {
     private let decisionsExecutor: DecisionsChainExecutor
 
-    package init(decisionsExecutor: DecisionsChainExecutor) {
+    init(decisionsExecutor: DecisionsChainExecutor) {
         self.decisionsExecutor = decisionsExecutor
     }
 
     /// Проверяет порог последовательных ошибок и при необходимости выполняет оценку траектории через
     /// `DecisionsChainExecutor`.
-    package func evaluateIfNeeded(
+    func evaluateIfNeeded(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
         returnModule: AgentModelModuleKind,
@@ -130,20 +128,6 @@ package struct CognitiveLoopForemanEvaluator: Sendable {
             touchedFiles: capturedFiles,
             errorSnippets: capturedErrors
         )
-        let questions: [String: LLMDecisionQuestionPayload] = [
-            DecisionsAPITokens.foremanProgressQuestionKey: .noul(
-                instructions: ForemanEvaluatorTokens.progressInstructions,
-                trueDescription: ForemanEvaluatorTokens.progressTrueDescription,
-                falseDescription: ForemanEvaluatorTokens.progressFalseDescription
-            ),
-            DecisionsAPITokens.foremanActionQuestionKey: .choice(
-                instructions: ForemanEvaluatorTokens.actionInstructions,
-                criteria: [
-                    DecisionsAPITokens.foremanOptionContinueFixing: ForemanEvaluatorTokens.continueFixingCriterion,
-                    DecisionsAPITokens.foremanOptionAbortAndReplan: ForemanEvaluatorTokens.abortAndReplanCriterion
-                ]
-            )
-        ]
 
         await onActiveModuleChanged?(.decision)
         let outcome = await decisionsExecutor.evaluateWithFallback(
@@ -152,41 +136,17 @@ package struct CognitiveLoopForemanEvaluator: Sendable {
             moduleKind: .decision,
             chain: decisionChain,
             inputText: inputText,
-            questions: questions,
+            questions: Self.foremanQuestions(),
             onLogEmitted: onLogEmitted,
             onStepTelemetryEmitted: onStepTelemetryEmitted
         )
         await onActiveModuleChanged?(returnModule)
 
-        guard case let .success(response, _, durationMilliseconds) = outcome else {
+        guard case let .success(response, _, durationMilliseconds) = outcome,
+              let reason = Self.evaluateAbortReason(from: response) else {
             return .continueExecution
         }
 
-        let progressProbability: Double = if case let .noul(prob, _) = response
-            .answers[DecisionsAPITokens.foremanProgressQuestionKey] {
-            prob
-        } else {
-            ForemanEvaluatorTokens.defaultNeutralProbability
-        }
-
-        let (selectedAction, actionConfidence): (String, Double) = if case let .choice(selected, _,
-                                                                                       confidence) = response.answers[
-            DecisionsAPITokens.foremanActionQuestionKey
-        ] {
-            (selected.trimmingCharacters(in: .whitespacesAndNewlines), confidence)
-        } else {
-            (DecisionsAPITokens.foremanOptionContinueFixing, 0.0)
-        }
-
-        let shouldAbort = (selectedAction == DecisionsAPITokens.foremanOptionAbortAndReplan
-            && actionConfidence >= DecisionsAPITokens.foremanAbortActionConfidenceThreshold)
-            || (progressProbability < DecisionsAPITokens.foremanMinProgressProbabilityThreshold)
-
-        guard shouldAbort else {
-            return .continueExecution
-        }
-
-        let reason = "\(ForemanEvaluatorTokens.abortReasonPrefix)\(selectedAction)\(ForemanEvaluatorTokens.abortReasonConfidenceMid)\(DecisionsAPITokens.formatProbability(actionConfidence))\(ForemanEvaluatorTokens.abortReasonProgressMid)\(DecisionsAPITokens.formatProbability(progressProbability))\(ForemanEvaluatorTokens.abortReasonSuffix)"
         let completedStep = ConversationAgentStepItem.makeCognitiveNodeStep(
             id: UUID(),
             module: .decision,
@@ -201,9 +161,52 @@ package struct CognitiveLoopForemanEvaluator: Sendable {
         return .abortTrajectory(reason: reason, completedStep: completedStep)
     }
 
+    private static func foremanQuestions() -> [String: LLMDecisionQuestionPayload] {
+        [
+            DecisionsAPITokens.foremanProgressQuestionKey: .noul(
+                instructions: ForemanEvaluatorTokens.progressInstructions,
+                trueDescription: ForemanEvaluatorTokens.progressTrueDescription,
+                falseDescription: ForemanEvaluatorTokens.progressFalseDescription
+            ),
+            DecisionsAPITokens.foremanActionQuestionKey: .choice(
+                instructions: ForemanEvaluatorTokens.actionInstructions,
+                criteria: [
+                    DecisionsAPITokens.foremanOptionContinueFixing: ForemanEvaluatorTokens.continueFixingCriterion,
+                    DecisionsAPITokens.foremanOptionAbortAndReplan: ForemanEvaluatorTokens.abortAndReplanCriterion
+                ]
+            )
+        ]
+    }
+
+    private static func evaluateAbortReason(from response: LLMDecisionsResponse) -> String? {
+        let progressProbability: Double = if case let .noul(prob, _) = response
+            .answers[DecisionsAPITokens.foremanProgressQuestionKey] {
+            prob
+        } else {
+            ForemanEvaluatorTokens.defaultNeutralProbability
+        }
+
+        let (selectedAction, actionConfidence): (String, Double) = if case let .choice(
+            selected,
+            _,
+            confidence
+        ) = response.answers[DecisionsAPITokens.foremanActionQuestionKey] {
+            (selected.trimmingCharacters(in: .whitespacesAndNewlines), confidence)
+        } else {
+            (DecisionsAPITokens.foremanOptionContinueFixing, 0.0)
+        }
+
+        let shouldAbort = (selectedAction == DecisionsAPITokens.foremanOptionAbortAndReplan
+            && actionConfidence >= DecisionsAPITokens.foremanAbortActionConfidenceThreshold)
+            || (progressProbability < DecisionsAPITokens.foremanMinProgressProbabilityThreshold)
+
+        guard shouldAbort else { return nil }
+        return "\(ForemanEvaluatorTokens.abortReasonPrefix)\(selectedAction)\(ForemanEvaluatorTokens.abortReasonConfidenceMid)\(DecisionsAPITokens.formatProbability(actionConfidence))\(ForemanEvaluatorTokens.abortReasonProgressMid)\(DecisionsAPITokens.formatProbability(progressProbability))\(ForemanEvaluatorTokens.abortReasonSuffix)"
+    }
+
     /// Формирует директиву сброса стратегии для дозаписи в завершающий `tool_result` линейного цикла `Loop` с
     /// сохранением префиксного KV-кэша.
-    package static func formatLoopStrategyResetDirective(reason: String) -> String {
+    static func formatLoopStrategyResetDirective(reason: String) -> String {
         "\(ForemanEvaluatorTokens.loopResetPrefix)\(reason)\(ForemanEvaluatorTokens.loopResetSuffix)"
     }
 

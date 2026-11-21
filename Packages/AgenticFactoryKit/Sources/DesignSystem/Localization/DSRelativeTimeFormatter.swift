@@ -51,7 +51,8 @@ package enum DSRelativeTimeFormatter {
         }
         let totalSeconds = Double(clamped) / Double(Constants.millisecondsPerSecond)
         if totalSeconds < Double(Constants.secondsPerMinute) {
-            return String(format: Constants.secondsFormat, totalSeconds)
+            // Константный формат Constants.secondsFormat ("%1.1fs" / "%.1fs") соответствует одному Double-аргументу.
+            return unsafe String(format: Constants.secondsFormat, totalSeconds)
         }
         let minutes = Int(totalSeconds) / Constants.secondsPerMinute
         let remainingSeconds = Int(totalSeconds) % Constants.secondsPerMinute

@@ -173,56 +173,59 @@ package enum HarnessHooksParser: Sendable {
         }
 
         for entry in entries where !WorkspaceHarnessCatalogAssembler.isJSONEntryDisabled(entry) {
-            let matcher = (entry[HarnessParserTokens.jsonKeyMatcher] as? String)?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-
-            var entryCommands: [String] = []
-            var entryTimeouts: [Int] = []
-
-            if let directCommand = (entry[HarnessParserTokens.jsonKeyCommand] as? String)?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-               !directCommand.isEmpty {
-                entryCommands.append(directCommand)
-            }
-            if let directTimeout = WorkspaceHarnessCatalogAssembler.parseIntegerValue(
-                entry[HarnessParserTokens.jsonKeyTimeout]
-            ) {
-                entryTimeouts.append(directTimeout)
-            }
-
-            if let nestedHooks = entry[HarnessParserTokens.jsonKeyHooks] as? [[String: Any]] {
-                for nestedHook in nestedHooks where !WorkspaceHarnessCatalogAssembler.isJSONEntryDisabled(nestedHook) {
-                    if let cmd = (nestedHook[HarnessParserTokens.jsonKeyCommand] as? String)?
-                        .trimmingCharacters(in: .whitespacesAndNewlines),
-                       !cmd.isEmpty {
-                        entryCommands.append(cmd)
-                    }
-                    if let timeout = WorkspaceHarnessCatalogAssembler.parseIntegerValue(
-                        nestedHook[HarnessParserTokens.jsonKeyTimeout]
-                    ) {
-                        entryTimeouts.append(timeout)
-                    }
-                }
-            }
-
+            let (entryCommands, entryTimeouts) = extractCommandsAndTimeouts(from: entry)
             guard !entryCommands.isEmpty else {
                 continue
             }
 
+            let matcher = (entry[HarnessParserTokens.jsonKeyMatcher] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             var bucket = accumulatedByEvent[event, default: AccumulatedHookEvent()]
             if !groupName.isEmpty, !bucket.groupNames.contains(groupName) {
                 bucket.groupNames.append(groupName)
             }
-            for command in entryCommands where !bucket.commands.contains(command) {
-                bucket.commands.append(command)
-            }
+            appendUnique(entryCommands, to: &bucket.commands)
             if let matcher, !matcher.isEmpty, !bucket.matchers.contains(matcher) {
                 bucket.matchers.append(matcher)
             }
-            for timeout in entryTimeouts where !bucket.timeouts.contains(timeout) {
-                bucket.timeouts.append(timeout)
-            }
+            appendUnique(entryTimeouts, to: &bucket.timeouts)
             accumulatedByEvent[event] = bucket
+        }
+    }
+
+    private static func extractCommandsAndTimeouts(from entry: [String: Any]) -> ([String], [Int]) {
+        var entryCommands: [String] = []
+        var entryTimeouts: [Int] = []
+        appendCommandAndTimeout(from: entry, commands: &entryCommands, timeouts: &entryTimeouts)
+
+        if let nestedHooks = entry[HarnessParserTokens.jsonKeyHooks] as? [[String: Any]] {
+            for nestedHook in nestedHooks where !WorkspaceHarnessCatalogAssembler.isJSONEntryDisabled(nestedHook) {
+                appendCommandAndTimeout(from: nestedHook, commands: &entryCommands, timeouts: &entryTimeouts)
+            }
+        }
+        return (entryCommands, entryTimeouts)
+    }
+
+    private static func appendCommandAndTimeout(
+        from dict: [String: Any],
+        commands: inout [String],
+        timeouts: inout [Int]
+    ) {
+        if let command = (dict[HarnessParserTokens.jsonKeyCommand] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !command.isEmpty {
+            commands.append(command)
+        }
+        if let timeout = WorkspaceHarnessCatalogAssembler.parseIntegerValue(
+            dict[HarnessParserTokens.jsonKeyTimeout]
+        ) {
+            timeouts.append(timeout)
+        }
+    }
+
+    private static func appendUnique<T: Equatable>(_ items: [T], to target: inout [T]) {
+        for item in items where !target.contains(item) {
+            target.append(item)
         }
     }
 

@@ -21,11 +21,14 @@ package protocol MicroVMStandbyPooling: Sendable {
         preserveUpperSnapshot: Bool
     ) async throws(SandboxExecutionError) -> MicroVMCommandResult
 
+    // periphery:ignore
     func warmInstanceCount() async -> Int
+    // periphery:ignore
     func shutdownAll() async
 }
 
 package extension MicroVMStandbyPooling {
+    // periphery:ignore
     func execute(
         command: SandboxCommandSpec,
         authority: WorkspaceAuthority,
@@ -56,7 +59,6 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
     package static let shared = MicroVMStandbyPool()
 
     private struct WarmSlot {
-        let slotID: UUID
         let workspaceRootPath: String
         let installedImage: MicroVMInstalledImage
         let slotDirectoryURL: URL
@@ -104,6 +106,7 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
         terminationObserverTask.withLock { $0?.cancel() }
     }
 
+    // periphery:ignore
     package func warmInstanceCount() async -> Int {
         guard let slot = warmSlot else { return 0 }
         guard await slot.controller.isRunning() else {
@@ -200,7 +203,6 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
         }
 
         let createdSlot = WarmSlot(
-            slotID: slotID,
             workspaceRootPath: workspaceURL.path,
             installedImage: installedImage,
             slotDirectoryURL: slotDirectoryURL,
@@ -268,7 +270,9 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
         )
         do {
             try SandboxTokens.ensureOwnerOnlyDirectory(at: overlaysRootURL)
-            if Darwin.clonefile(upperDirectoryURL.path, snapshotURL.path, PoolTokens.clonefileDefaultFlags) != 0 {
+            // Пути C-строк передаются синхронно на время вызова Darwin.clonefile без удержания указателей.
+            if unsafe Darwin
+                .clonefile(upperDirectoryURL.path, snapshotURL.path, PoolTokens.clonefileDefaultFlags) != 0 {
                 try FileManager.default.copyItem(at: upperDirectoryURL, to: snapshotURL)
             }
             try FileManager.default.setAttributes(

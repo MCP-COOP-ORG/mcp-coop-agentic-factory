@@ -29,6 +29,12 @@ package struct HarnessAndMCPWidget: View {
         static let tooltipGap: CGFloat = 8
         static let tooltipViewportMargin: CGFloat = 12
         static let deckCoordinateSpace = "harness.controlDeck.coordinateSpace"
+        static let edgePaddingMultiplier: CGFloat = 2
+        static let ribbonGapCount: CGFloat = 4
+        static let ribbonHeaderCount: CGFloat = 5
+        static let entityHorizontalGapCount: CGFloat = 4
+        static let halfFactor: CGFloat = 0.5
+        static let descriptionLineLimit = 3
     }
 
     private enum HoverTarget: Equatable {
@@ -74,132 +80,7 @@ package struct HarnessAndMCPWidget: View {
         let summary = orchestrationStore.harnessSummary(for: selectedAgentTag)
 
         GeometryReader { proxy in
-            let chromeHeight = DSSpacing.sm * 2
-                + DSSpacing.sm * 4
-                + (LayoutTokens.sectionHeaderHeight + DSSpacing.xxs) * 5
-            let cardsBudget = max(0, proxy.size.height - chromeHeight)
-            let agentsCardHeight = min(
-                LayoutTokens.agentsCardMaxHeight,
-                max(LayoutTokens.agentsCardMinHeight, floor(cardsBudget * LayoutTokens.agentsWeight))
-            )
-            let entityCardHeight = min(
-                LayoutTokens.entityCardMaxHeight,
-                max(LayoutTokens.entityCardMinHeight, floor(cardsBudget * LayoutTokens.middleWeight))
-            )
-            let mcpCardHeight = min(
-                LayoutTokens.mcpCardMaxHeight,
-                max(LayoutTokens.mcpCardMinHeight, floor(cardsBudget * LayoutTokens.mcpWeight))
-            )
-            let entityCardWidth = max(
-                LayoutTokens.minEntityCardWidth,
-                floor((proxy.size.width - DSSpacing.md * 2 - DSSpacing.sm * 4) / LayoutTokens.entityVisibleColumns)
-            )
-
-            VStack(alignment: .leading, spacing: .zero) {
-                HarnessAgentsRibbonView(
-                    coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
-                    cardHeight: agentsCardHeight,
-                    headerHeight: LayoutTokens.sectionHeaderHeight
-                ) { hovered in
-                    scheduleHover(hovered.map { .agent($0.0, $0.1) })
-                }
-
-                Spacer(minLength: DSSpacing.sm)
-
-                HarnessEntitiesRibbonSectionView(
-                    entityKind: .rule,
-                    title: AppStrings.HarnessDeck.zoneRulesTitle(manager: languageManager),
-                    systemImage: AppSymbols.document,
-                    emptyMessage: AppStrings.HarnessDeck.emptyRules(manager: languageManager),
-                    enabledCount: summary.enabledRulesCount,
-                    totalCount: summary.totalRulesCount,
-                    estimatedRuleTokens: summary.estimatedRuleTokens,
-                    selectedAgentTag: selectedAgentTag,
-                    zoneAccessibilityID: AppAccessibilityIDs.HarnessDeck.rulesZone,
-                    coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
-                    cardWidth: entityCardWidth,
-                    cardHeight: entityCardHeight,
-                    headerHeight: LayoutTokens.sectionHeaderHeight
-                ) { hovered in
-                    scheduleHover(hovered.map { .entity($0.0, $0.1) })
-                }
-
-                Spacer(minLength: DSSpacing.sm)
-
-                HarnessEntitiesRibbonSectionView(
-                    entityKind: .skill,
-                    title: AppStrings.HarnessDeck.zoneSkillsTitle(manager: languageManager),
-                    systemImage: AppSymbols.wandAndStars,
-                    emptyMessage: AppStrings.HarnessDeck.emptySkills(manager: languageManager),
-                    enabledCount: summary.enabledSkillsCount,
-                    totalCount: summary.totalSkillsCount,
-                    estimatedRuleTokens: nil,
-                    selectedAgentTag: selectedAgentTag,
-                    zoneAccessibilityID: AppAccessibilityIDs.HarnessDeck.skillsZone,
-                    coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
-                    cardWidth: entityCardWidth,
-                    cardHeight: entityCardHeight,
-                    headerHeight: LayoutTokens.sectionHeaderHeight
-                ) { hovered in
-                    scheduleHover(hovered.map { .entity($0.0, $0.1) })
-                }
-
-                Spacer(minLength: DSSpacing.sm)
-
-                HarnessEntitiesRibbonSectionView(
-                    entityKind: .hookEvent,
-                    title: AppStrings.HarnessDeck.zoneHooksTitle(manager: languageManager),
-                    systemImage: AppSymbols.hook,
-                    emptyMessage: AppStrings.HarnessDeck.emptyHooks(manager: languageManager),
-                    enabledCount: summary.enabledHooksCount,
-                    totalCount: summary.totalHooksCount,
-                    estimatedRuleTokens: nil,
-                    selectedAgentTag: selectedAgentTag,
-                    zoneAccessibilityID: AppAccessibilityIDs.HarnessDeck.hooksZone,
-                    coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
-                    cardWidth: entityCardWidth,
-                    cardHeight: entityCardHeight,
-                    headerHeight: LayoutTokens.sectionHeaderHeight
-                ) { hovered in
-                    scheduleHover(hovered.map { .entity($0.0, $0.1) })
-                }
-
-                Spacer(minLength: DSSpacing.sm)
-
-                HarnessMCPRibbonView(
-                    selectedAgentTag: selectedAgentTag,
-                    coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
-                    cardHeight: mcpCardHeight,
-                    headerHeight: LayoutTokens.sectionHeaderHeight
-                ) { hovered in
-                    scheduleHover(hovered.map { .mcp($0.0, $0.1) })
-                }
-            }
-            .padding(.horizontal, DSSpacing.md)
-            .padding(.vertical, DSSpacing.sm)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(theme.surfaceContent)
-            .coordinateSpace(name: LayoutTokens.deckCoordinateSpace)
-            .overlay(alignment: .topLeading) {
-                if let activeHoverTarget {
-                    hoverTooltipView(for: activeHoverTarget)
-                        .onGeometryChange(for: CGFloat.self) { tooltipProxy in
-                            tooltipProxy.size.height
-                        } action: { newHeight in
-                            if newHeight > 0 {
-                                tooltipMeasuredHeight = newHeight
-                            }
-                        }
-                        .position(
-                            smartTooltipPosition(
-                                for: activeHoverTarget.targetRect,
-                                prefersBelow: activeHoverTarget.prefersBelowCard,
-                                viewportSize: proxy.size
-                            )
-                        )
-                        .allowsHitTesting(false)
-                }
-            }
+            deckContent(summary: summary, viewportSize: proxy.size)
         }
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
             cancelHover()
@@ -208,6 +89,62 @@ package struct HarnessAndMCPWidget: View {
             cancelHover()
         }
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.deckRoot)
+    }
+
+    private func deckContent(
+        summary: HarnessAgentConfigurationSummary,
+        viewportSize: CGSize
+    ) -> some View {
+        let metrics = deckLayoutMetrics(for: viewportSize)
+        return VStack(alignment: .leading, spacing: .zero) {
+            HarnessAgentsRibbonView(
+                coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
+                cardHeight: metrics.agentsCardHeight,
+                headerHeight: LayoutTokens.sectionHeaderHeight
+            ) { hovered in
+                scheduleHover(hovered.map { .agent($0.0, $0.1) })
+            }
+
+            Spacer(minLength: DSSpacing.sm)
+
+            entityZonesStack(summary: summary, metrics: metrics)
+
+            Spacer(minLength: DSSpacing.sm)
+
+            HarnessMCPRibbonView(
+                selectedAgentTag: selectedAgentTag,
+                coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
+                cardHeight: metrics.mcpCardHeight,
+                headerHeight: LayoutTokens.sectionHeaderHeight
+            ) { hovered in
+                scheduleHover(hovered.map { .mcp($0.0, $0.1) })
+            }
+        }
+        .padding(.horizontal, DSSpacing.md)
+        .padding(.vertical, DSSpacing.sm)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.surfaceContent)
+        .coordinateSpace(name: LayoutTokens.deckCoordinateSpace)
+        .overlay(alignment: .topLeading) {
+            if let activeHoverTarget {
+                hoverTooltipView(for: activeHoverTarget)
+                    .onGeometryChange(for: CGFloat.self) { tooltipProxy in
+                        tooltipProxy.size.height
+                    } action: { newHeight in
+                        if newHeight > 0 {
+                            tooltipMeasuredHeight = newHeight
+                        }
+                    }
+                    .position(
+                        smartTooltipPosition(
+                            for: activeHoverTarget.targetRect,
+                            prefersBelow: activeHoverTarget.prefersBelowCard,
+                            viewportSize: viewportSize
+                        )
+                    )
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func scheduleHover(_ target: HoverTarget?) {
@@ -236,9 +173,9 @@ package struct HarnessAndMCPWidget: View {
         prefersBelow: Bool,
         viewportSize: CGSize
     ) -> CGPoint {
-        let halfWidth = LayoutTokens.hoverTooltipWidth * 0.5
+        let halfWidth = LayoutTokens.hoverTooltipWidth * LayoutTokens.halfFactor
         let effectiveHeight = tooltipMeasuredHeight > 0 ? tooltipMeasuredHeight : LayoutTokens.tooltipFallbackHeight
-        let halfHeight = effectiveHeight * 0.5
+        let halfHeight = effectiveHeight * LayoutTokens.halfFactor
 
         let minX = halfWidth + LayoutTokens.tooltipViewportMargin
         let maxX = max(minX, viewportSize.width - halfWidth - LayoutTokens.tooltipViewportMargin)
@@ -254,134 +191,274 @@ package struct HarnessAndMCPWidget: View {
 
     private func hoverTooltipView(for target: HoverTarget) -> some View {
         DSBubbleTooltipSurface(width: LayoutTokens.hoverTooltipWidth) {
-            switch target {
-            case let .agent(actorTag, _):
-                let roleSpec = orchestrationStore.roleSpecsByTag[actorTag]
-                let manifest = orchestrationStore.agentCatalog.manifest(for: actorTag)
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    Text("[\(actorTag.code)] \(roleSpec?.displayName ?? manifest?.name ?? actorTag.defaultRoleTitle)")
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textPrimary)
-                    Text(roleSpec?.description ?? manifest?.description ?? "")
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(3)
-                }
-
-            case let .entity(entity, _):
-                let scopeText = entity.scope == .local
-                    ? AppStrings.HarnessDeck.scopeLocal(manager: languageManager)
-                    : AppStrings.HarnessDeck.scopeGlobal(manager: languageManager)
-
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    HStack(spacing: DSSpacing.xs) {
-                        Text(entity.title)
-                            .font(DSTypography.captionMedium)
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(1)
-                        Spacer(minLength: DSSpacing.xxs)
-                        DSBadge(text: scopeText, tone: entity.scope == .local ? .accent : .neutral)
-                    }
-
-                    switch entity.payload {
-                    case let .rule(sectionCount, estimatedTokens, headings):
-                        Text(
-                            "\(AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)) · \(AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager))"
-                        )
-                        .font(DSTypography.monoCaption)
-                        .foregroundStyle(theme.accentPrimary)
-                        if !headings.isEmpty {
-                            Text(headings.prefix(2).joined(separator: " · "))
-                                .font(DSTypography.caption)
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(1)
-                        }
-
-                    case let .skill(_, scriptNames, referenceNames, _, allowedTools):
-                        let policy = entity.resolvedSkillInvocationPolicy
-                        let parts = [
-                            AppStrings.HarnessDeck.tokensShort(entity.estimatedDeckTokens, manager: languageManager),
-                            scriptNames.isEmpty ? nil : AppStrings.HarnessDeck.scriptsCount(
-                                scriptNames.count,
-                                manager: languageManager
-                            ),
-                            referenceNames.isEmpty ? nil : AppStrings.HarnessDeck.referencesCount(
-                                referenceNames.count,
-                                manager: languageManager
-                            ),
-                            allowedTools.isEmpty ? nil : AppStrings.HarnessDeck.toolsCount(
-                                allowedTools.count,
-                                manager: languageManager
-                            )
-                        ].compactMap(\.self)
-                        Text(parts.joined(separator: " · "))
-                            .font(DSTypography.monoCaption)
-                            .foregroundStyle(theme.accentPrimary)
-                            .lineLimit(1)
-                        Text(
-                            AppStrings.HarnessDeck.skillInvocationPolicySummary(
-                                userInvocable: policy.isUserInvocable,
-                                modelEnabled: !policy.isModelInvocationDisabled,
-                                manager: languageManager
-                            )
-                        )
-                        .font(DSTypography.microBadge)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-
-                    case let .hookEvent(_, _, commands, matchers, timeouts):
-                        let timeoutText = timeouts.first.map {
-                            " · \(AppStrings.HarnessDeck.hookTimeoutShort($0, manager: languageManager))"
-                        } ?? ""
-                        Text(
-                            "\(AppStrings.HarnessDeck.commandsCount(commands.count, manager: languageManager))\(timeoutText)"
-                        )
-                        .font(DSTypography.monoCaption)
-                        .foregroundStyle(theme.accentPrimary)
-                        if let firstMatcher = matchers.first, !firstMatcher.isEmpty {
-                            Text(firstMatcher)
-                                .font(DSTypography.caption)
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(1)
-                        }
-
-                    case .mcpServer:
-                        EmptyView()
-                    }
-                }
-
-            case let .mcp(snapshot, _):
-                let roCount = snapshot.discoveredTools.filter(\.annotations.readOnlyHint).count
-                let destructiveCount = snapshot.discoveredTools.filter(\.annotations.destructiveHint).count
-                let annotationSummary = [
-                    roCount > 0 ? "\(roCount) \(AppStrings.HarnessDeck.mcpBadgeReadOnly(manager: languageManager))" :
-                        nil,
-                    destructiveCount > 0 ?
-                        "\(destructiveCount) \(AppStrings.HarnessDeck.mcpBadgeDestructive(manager: languageManager))" :
-                        nil
-                ].compactMap(\.self).joined(separator: ", ")
-
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    Text(snapshot.serverTitle)
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                    Text(
-                        "\(AppStrings.mcpStatusBadge(snapshot.status, manager: languageManager)) · \(snapshot.transport.shortLabel)"
-                    )
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    Text(
-                        "\(AppStrings.HarnessDeck.toolsCount(snapshot.discoveredTools.count, manager: languageManager))"
-                            + (annotationSummary.isEmpty ? "" : " (\(annotationSummary))")
-                            + " · \(AppStrings.HarnessDeck.resourcesCount(snapshot.discoveredResources.count, manager: languageManager))"
-                    )
-                    .font(DSTypography.monoCaption)
-                    .foregroundStyle(theme.accentPrimary)
-                    .lineLimit(1)
-                }
-            }
+            hoverTooltipBody(for: target)
         }
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.entityHoverTooltip)
+    }
+
+    @ViewBuilder
+    private func hoverTooltipBody(for target: HoverTarget) -> some View {
+        switch target {
+        case let .agent(actorTag, _):
+            agentHoverTooltipContent(for: actorTag)
+
+        case let .entity(entity, _):
+            entityHoverTooltipContent(for: entity)
+
+        case let .mcp(snapshot, _):
+            mcpHoverTooltipContent(for: snapshot)
+        }
+    }
+
+    private func agentHoverTooltipContent(for actorTag: AgentActorTag) -> some View {
+        let roleSpec = orchestrationStore.roleSpecsByTag[actorTag]
+        let manifest = orchestrationStore.agentCatalog.manifest(for: actorTag)
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            Text("[\(actorTag.code)] \(roleSpec?.displayName ?? manifest?.name ?? actorTag.defaultRoleTitle)")
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textPrimary)
+            Text(roleSpec?.description ?? manifest?.description ?? "")
+                .font(DSTypography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(LayoutTokens.descriptionLineLimit)
+        }
+    }
+
+    private func entityHoverTooltipContent(for entity: HarnessEntityDescriptor) -> some View {
+        let scopeText = entity.scope == .local
+            ? AppStrings.HarnessDeck.scopeLocal(manager: languageManager)
+            : AppStrings.HarnessDeck.scopeGlobal(manager: languageManager)
+
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            HStack(spacing: DSSpacing.xs) {
+                Text(entity.title)
+                    .font(DSTypography.captionMedium)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: DSSpacing.xxs)
+                DSBadge(text: scopeText, tone: entity.scope == .local ? .accent : .neutral)
+            }
+
+            entityTooltipPayloadDetails(for: entity)
+        }
+    }
+
+    @ViewBuilder
+    private func entityTooltipPayloadDetails(for entity: HarnessEntityDescriptor) -> some View {
+        switch entity.payload {
+        case let .rule(sectionCount, estimatedTokens, headings):
+            Text(
+                "\(AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)) · \(AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager))"
+            )
+            .font(DSTypography.monoCaption)
+            .foregroundStyle(theme.accentPrimary)
+            if !headings.isEmpty {
+                Text(headings.prefix(Int(LayoutTokens.edgePaddingMultiplier)).joined(separator: " · "))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
+            }
+
+        case let .skill(_, scriptNames, referenceNames, _, allowedTools):
+            skillTooltipDetails(
+                entity: entity,
+                scriptNames: scriptNames,
+                referenceNames: referenceNames,
+                allowedTools: allowedTools
+            )
+
+        case let .hookEvent(_, _, commands, matchers, timeouts):
+            let timeoutText = timeouts.first.map {
+                " · \(AppStrings.HarnessDeck.hookTimeoutShort($0, manager: languageManager))"
+            } ?? ""
+            Text(
+                "\(AppStrings.HarnessDeck.commandsCount(commands.count, manager: languageManager))\(timeoutText)"
+            )
+            .font(DSTypography.monoCaption)
+            .foregroundStyle(theme.accentPrimary)
+            if let firstMatcher = matchers.first, !firstMatcher.isEmpty {
+                Text(firstMatcher)
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
+            }
+
+        case .mcpServer:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func skillTooltipDetails(
+        entity: HarnessEntityDescriptor,
+        scriptNames: [String],
+        referenceNames: [String],
+        allowedTools: [String]
+    ) -> some View {
+        let policy = entity.resolvedSkillInvocationPolicy
+        let parts = [
+            AppStrings.HarnessDeck.tokensShort(entity.estimatedDeckTokens, manager: languageManager),
+            scriptNames.isEmpty ? nil : AppStrings.HarnessDeck.scriptsCount(
+                scriptNames.count,
+                manager: languageManager
+            ),
+            referenceNames.isEmpty ? nil : AppStrings.HarnessDeck.referencesCount(
+                referenceNames.count,
+                manager: languageManager
+            ),
+            allowedTools.isEmpty ? nil : AppStrings.HarnessDeck.toolsCount(
+                allowedTools.count,
+                manager: languageManager
+            )
+        ].compactMap(\.self)
+        Text(parts.joined(separator: " · "))
+            .font(DSTypography.monoCaption)
+            .foregroundStyle(theme.accentPrimary)
+            .lineLimit(1)
+        Text(
+            AppStrings.HarnessDeck.skillInvocationPolicySummary(
+                userInvocable: policy.isUserInvocable,
+                modelEnabled: !policy.isModelInvocationDisabled,
+                manager: languageManager
+            )
+        )
+        .font(DSTypography.microBadge)
+        .foregroundStyle(theme.textSecondary)
+        .lineLimit(1)
+    }
+
+    private func mcpHoverTooltipContent(for snapshot: MCPServerSessionSnapshot) -> some View {
+        let roCount = snapshot.discoveredTools.filter(\.annotations.readOnlyHint).count
+        let destructiveCount = snapshot.discoveredTools.filter(\.annotations.destructiveHint).count
+        let annotationSummary = [
+            roCount > 0 ? "\(roCount) \(AppStrings.HarnessDeck.mcpBadgeReadOnly(manager: languageManager))" :
+                nil,
+            destructiveCount > 0 ?
+                "\(destructiveCount) \(AppStrings.HarnessDeck.mcpBadgeDestructive(manager: languageManager))" :
+                nil
+        ].compactMap(\.self).joined(separator: ", ")
+
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            Text(snapshot.serverTitle)
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+            Text(
+                "\(AppStrings.mcpStatusBadge(snapshot.status, manager: languageManager)) · \(snapshot.transport.shortLabel)"
+            )
+            .font(DSTypography.caption)
+            .foregroundStyle(theme.textSecondary)
+            Text(
+                "\(AppStrings.HarnessDeck.toolsCount(snapshot.discoveredTools.count, manager: languageManager))"
+                    + (annotationSummary.isEmpty ? "" : " (\(annotationSummary))")
+                    + " · \(AppStrings.HarnessDeck.resourcesCount(snapshot.discoveredResources.count, manager: languageManager))"
+            )
+            .font(DSTypography.monoCaption)
+            .foregroundStyle(theme.accentPrimary)
+            .lineLimit(1)
+        }
+    }
+
+    private struct DeckLayoutMetrics {
+        let agentsCardHeight: CGFloat
+        let entityCardHeight: CGFloat
+        let mcpCardHeight: CGFloat
+        let entityCardWidth: CGFloat
+    }
+
+    private func deckLayoutMetrics(for size: CGSize) -> DeckLayoutMetrics {
+        let chromeHeight = DSSpacing.sm * LayoutTokens.edgePaddingMultiplier
+            + DSSpacing.sm * LayoutTokens.ribbonGapCount
+            + (LayoutTokens.sectionHeaderHeight + DSSpacing.xxs) * LayoutTokens.ribbonHeaderCount
+        let cardsBudget = max(0, size.height - chromeHeight)
+        let agentsCardHeight = min(
+            LayoutTokens.agentsCardMaxHeight,
+            max(LayoutTokens.agentsCardMinHeight, floor(cardsBudget * LayoutTokens.agentsWeight))
+        )
+        let entityCardHeight = min(
+            LayoutTokens.entityCardMaxHeight,
+            max(LayoutTokens.entityCardMinHeight, floor(cardsBudget * LayoutTokens.middleWeight))
+        )
+        let mcpCardHeight = min(
+            LayoutTokens.mcpCardMaxHeight,
+            max(LayoutTokens.mcpCardMinHeight, floor(cardsBudget * LayoutTokens.mcpWeight))
+        )
+        let entityCardWidth = max(
+            LayoutTokens.minEntityCardWidth,
+            floor(
+                (size.width - DSSpacing.md * LayoutTokens.edgePaddingMultiplier
+                    - DSSpacing.sm * LayoutTokens.entityHorizontalGapCount) / LayoutTokens.entityVisibleColumns
+            )
+        )
+        return DeckLayoutMetrics(
+            agentsCardHeight: agentsCardHeight,
+            entityCardHeight: entityCardHeight,
+            mcpCardHeight: mcpCardHeight,
+            entityCardWidth: entityCardWidth
+        )
+    }
+
+    @ViewBuilder
+    private func entityZonesStack(
+        summary: HarnessAgentConfigurationSummary,
+        metrics: DeckLayoutMetrics
+    ) -> some View {
+        HarnessEntitiesRibbonSectionView(
+            entityKind: .rule,
+            title: AppStrings.HarnessDeck.zoneRulesTitle(manager: languageManager),
+            systemImage: AppSymbols.document,
+            emptyMessage: AppStrings.HarnessDeck.emptyRules(manager: languageManager),
+            enabledCount: summary.enabledRulesCount,
+            totalCount: summary.totalRulesCount,
+            estimatedRuleTokens: summary.estimatedRuleTokens,
+            selectedAgentTag: selectedAgentTag,
+            zoneAccessibilityID: AppAccessibilityIDs.HarnessDeck.rulesZone,
+            coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
+            cardWidth: metrics.entityCardWidth,
+            cardHeight: metrics.entityCardHeight,
+            headerHeight: LayoutTokens.sectionHeaderHeight
+        ) { hovered in
+            scheduleHover(hovered.map { .entity($0.0, $0.1) })
+        }
+
+        Spacer(minLength: DSSpacing.sm)
+
+        HarnessEntitiesRibbonSectionView(
+            entityKind: .skill,
+            title: AppStrings.HarnessDeck.zoneSkillsTitle(manager: languageManager),
+            systemImage: AppSymbols.wandAndStars,
+            emptyMessage: AppStrings.HarnessDeck.emptySkills(manager: languageManager),
+            enabledCount: summary.enabledSkillsCount,
+            totalCount: summary.totalSkillsCount,
+            estimatedRuleTokens: nil,
+            selectedAgentTag: selectedAgentTag,
+            zoneAccessibilityID: AppAccessibilityIDs.HarnessDeck.skillsZone,
+            coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
+            cardWidth: metrics.entityCardWidth,
+            cardHeight: metrics.entityCardHeight,
+            headerHeight: LayoutTokens.sectionHeaderHeight
+        ) { hovered in
+            scheduleHover(hovered.map { .entity($0.0, $0.1) })
+        }
+
+        Spacer(minLength: DSSpacing.sm)
+
+        HarnessEntitiesRibbonSectionView(
+            entityKind: .hookEvent,
+            title: AppStrings.HarnessDeck.zoneHooksTitle(manager: languageManager),
+            systemImage: AppSymbols.hook,
+            emptyMessage: AppStrings.HarnessDeck.emptyHooks(manager: languageManager),
+            enabledCount: summary.enabledHooksCount,
+            totalCount: summary.totalHooksCount,
+            estimatedRuleTokens: nil,
+            selectedAgentTag: selectedAgentTag,
+            zoneAccessibilityID: AppAccessibilityIDs.HarnessDeck.hooksZone,
+            coordinateSpaceName: LayoutTokens.deckCoordinateSpace,
+            cardWidth: metrics.entityCardWidth,
+            cardHeight: metrics.entityCardHeight,
+            headerHeight: LayoutTokens.sectionHeaderHeight
+        ) { hovered in
+            scheduleHover(hovered.map { .entity($0.0, $0.1) })
+        }
     }
 }

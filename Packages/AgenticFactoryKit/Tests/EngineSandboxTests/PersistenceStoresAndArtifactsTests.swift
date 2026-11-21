@@ -145,7 +145,7 @@ struct PersistenceStoresAndArtifactsTests {
         try projectStore.saveProjectConfig(projectConfig)
 
         var dirStat = Darwin.stat()
-        #expect(Darwin.lstat(projectsRoot.path, &dirStat) == 0)
+        #expect(unsafe Darwin.lstat(projectsRoot.path, &dirStat) == 0)
         #expect((dirStat.st_mode & Fixtures.permissionMask) == mode_t(SandboxTokens.ownerOnlyDirectoryPermissions))
 
         let matched = try projectStore.findProjectConfig(matchingRootPath: workspaceDirURL.path)
@@ -181,52 +181,11 @@ struct PersistenceStoresAndArtifactsTests {
         let blobRef = try #require(try await store.offloadBlobIfNeeded(text: largeText, sessionID: sessionID))
         #expect(try await store.loadBlobText(reference: blobRef, sessionID: sessionID) == largeText)
 
-        let firstEvent = AgentSessionEvent(
+        let firstEvent = try await verifyEventStoreMutationAndTruncation(
+            store: store,
             sessionID: sessionID,
-            actorTag: .mainAgent,
-            payload: .userPromptSubmitted(promptPreview: "Step 1", blobReference: blobRef)
+            blobRef: blobRef
         )
-        let secondEvent = AgentSessionEvent(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            payload: .agentResponseEmitted(responsePreview: "Initial answer", blobReference: nil)
-        )
-        let subAgentTag = AgentActorTag.subAgent(index: 1)
-        let subAgentEvent = AgentSessionEvent(
-            sessionID: sessionID,
-            actorTag: subAgentTag,
-            payload: .logEmitted(record: AgentRuntimeLogRecord(
-                level: .info,
-                actorTag: subAgentTag,
-                message: "Explorer started"
-            ))
-        )
-
-        try await store.appendEvent(firstEvent)
-        try await store.appendEvent(secondEvent)
-        try await store.appendEvent(subAgentEvent)
-
-        let updatedSecond = AgentSessionEvent(
-            id: secondEvent.id,
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            timestamp: secondEvent.timestamp,
-            payload: .agentResponseEmitted(responsePreview: "Updated answer", blobReference: nil)
-        )
-        try await store.upsertEvent(updatedSecond)
-
-        let maEvents = try await store.loadEvents(sessionID: sessionID, actorTag: .mainAgent)
-        let saEvents = try await store.loadEvents(sessionID: sessionID, actorTag: subAgentTag)
-        #expect(maEvents.count == 2)
-        #expect(saEvents.count == 1)
-
-        let removed = try await store.truncateEventsFrom(
-            eventID: secondEvent.id,
-            sessionID: sessionID,
-            actorTag: .mainAgent
-        )
-        #expect(removed.count == 1)
-        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .mainAgent).count == 1)
 
         // Проверка детекции подмены .blob файла
         let sessionDir = store.sessionDirectoryURL(for: sessionID)
@@ -308,7 +267,7 @@ struct PersistenceStoresAndArtifactsTests {
 
         let sessionFileURL = store.sessionTelemetryFileURL(for: sessionID, agentActor: .mainAgent)
         var fileStat = Darwin.stat()
-        #expect(Darwin.lstat(sessionFileURL.path, &fileStat) == 0)
+        #expect(unsafe Darwin.lstat(sessionFileURL.path, &fileStat) == 0)
         #expect((fileStat.st_mode & Fixtures.permissionMask) == mode_t(SandboxTokens.ownerOnlyFilePermissions))
 
         try await store.truncateStepRecords(sessionID: sessionID, agentActor: .mainAgent, removingTurnIDs: [turn2ID])
@@ -352,11 +311,92 @@ struct PersistenceStoresAndArtifactsTests {
         for item in ingest.acceptedArtifacts {
             let path = try #require(item.artifactFilePath)
             var fStat = Darwin.stat()
-            #expect(Darwin.lstat(path, &fStat) == 0)
+            #expect(unsafe Darwin.lstat(path, &fStat) == 0)
             #expect((fStat.st_mode & Fixtures.permissionMask) == mode_t(SandboxTokens.ownerOnlyFilePermissions))
         }
 
         // Проверка отклонения симлинков, секретов и превышения размера
+        try verifyBlockedIngestArtifacts(
+            sessionsRootURL: sessionsRootURL,
+            externalDirURL: externalDirURL,
+            schemaURL: schemaURL
+        )
+
+        // Извлечение планов/отчётов из Markdown ответа и сборка промпт-контекста
+        let extracted = store.extractAndStoreResponseArtifacts(
+            from: "# Implementation Plan\n1. Slice 2.2a\n\n## Walkthrough\nAll green.",
+            sessionID: sessionID,
+            actorTag: .mainAgent
+        )
+        #expect(extracted.map(\.kind) == [.plan, .walkthrough])
+
+        let supplement = store.buildPromptContextSupplement(for: ingest.acceptedArtifacts)
+        #expect(supplement.contains("schema.json"))
+        #expect(supplement.contains("diagram.png"))
+        let images = store.loadImageAttachments(for: ingest.acceptedArtifacts)
+        #expect(images.count == 1)
+        #expect(images.first?.mimeType == SessionArtifactPromptSyntaxTokens.mimeTypePNG)
+
+        #expect(store.removeArtifact(fileName: "schema.json", kind: .attachment, sessionID: sessionID))
+    }
+
+    private func verifyEventStoreMutationAndTruncation(
+        store: JSONLSessionEventStore,
+        sessionID: UUID,
+        blobRef: SessionBlobReference
+    ) async throws -> AgentSessionEvent {
+        let firstEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            payload: .userPromptSubmitted(promptPreview: "Step 1", blobReference: blobRef)
+        )
+        let secondEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            payload: .agentResponseEmitted(responsePreview: "Initial answer", blobReference: nil)
+        )
+        let subAgentTag = AgentActorTag.subAgent(index: 1)
+        let subAgentEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: subAgentTag,
+            payload: .logEmitted(record: AgentRuntimeLogRecord(
+                level: .info,
+                actorTag: subAgentTag,
+                message: "Explorer started"
+            ))
+        )
+
+        try await store.appendEvent(firstEvent)
+        try await store.appendEvent(secondEvent)
+        try await store.appendEvent(subAgentEvent)
+
+        let updatedSecond = AgentSessionEvent(
+            id: secondEvent.id,
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            timestamp: secondEvent.timestamp,
+            payload: .agentResponseEmitted(responsePreview: "Updated answer", blobReference: nil)
+        )
+        try await store.upsertEvent(updatedSecond)
+
+        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .mainAgent).count == 2)
+        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: subAgentTag).count == 1)
+
+        let removed = try await store.truncateEventsFrom(
+            eventID: secondEvent.id,
+            sessionID: sessionID,
+            actorTag: .mainAgent
+        )
+        #expect(removed.count == 1)
+        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .mainAgent).count == 1)
+        return firstEvent
+    }
+
+    private func verifyBlockedIngestArtifacts(
+        sessionsRootURL: URL,
+        externalDirURL: URL,
+        schemaURL: URL
+    ) throws {
         let symlinkURL = externalDirURL.appendingPathComponent("escape.json")
         try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: schemaURL)
         let dotenvURL = externalDirURL.appendingPathComponent(".env.local")
@@ -377,22 +417,5 @@ struct PersistenceStoresAndArtifactsTests {
         )
         #expect(blockedResult.acceptedArtifacts.isEmpty)
         #expect(blockedResult.securityWarnings.count == 4)
-
-        // Извлечение планов/отчётов из Markdown ответа и сборка промпт-контекста
-        let extracted = store.extractAndStoreResponseArtifacts(
-            from: "# Implementation Plan\n1. Slice 2.2a\n\n## Walkthrough\nAll green.",
-            sessionID: sessionID,
-            actorTag: .mainAgent
-        )
-        #expect(extracted.map(\.kind) == [.plan, .walkthrough])
-
-        let supplement = store.buildPromptContextSupplement(for: ingest.acceptedArtifacts)
-        #expect(supplement.contains("schema.json"))
-        #expect(supplement.contains("diagram.png"))
-        let images = store.loadImageAttachments(for: ingest.acceptedArtifacts)
-        #expect(images.count == 1)
-        #expect(images.first?.mimeType == SessionArtifactPromptSyntaxTokens.mimeTypePNG)
-
-        #expect(store.removeArtifact(fileName: "schema.json", kind: .attachment, sessionID: sessionID))
     }
 }

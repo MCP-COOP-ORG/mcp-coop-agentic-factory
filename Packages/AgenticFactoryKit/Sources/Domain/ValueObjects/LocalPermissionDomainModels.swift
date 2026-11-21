@@ -9,18 +9,10 @@ import Foundation
 package enum LocalPermissionTokens: Sendable {
     package static let shellEscalationServerID = "local.shell.permission"
     package static let shellEscalationTitle = "Terminal Command Approval"
-    package static let networkEscalationServerID = "local.network.proxy"
-    package static let networkEscalationTitle = "Outbound Domain Access"
 
     package static let classifierDefaultTimeoutMilliseconds = 8000
     package static let classifierMaxGoalCharacters = 1200
     package static let classifierMaxCommandCharacters = 4000
-
-    package static let jsonKeyVerdict = "verdict"
-    package static let jsonKeyReason = "reason"
-    package static let verdictAllow = "allow"
-    package static let verdictAsk = "ask"
-    package static let verdictBlock = "block"
 
     private static let ipv6OpenBracket = "["
     private static let ipv6CloseBracket = "]"
@@ -136,9 +128,5 @@ package enum AgentEscalationResolution: String, Codable, CaseIterable, Sendable,
 
     package var isApproved: Bool {
         self != .deny
-    }
-
-    package static func fromLegacyApproval(_ approved: Bool) -> Self {
-        approved ? .approveOnce : .deny
     }
 }

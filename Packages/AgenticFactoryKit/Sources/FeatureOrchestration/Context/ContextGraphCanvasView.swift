@@ -19,6 +19,7 @@ enum ContextGraphCameraAction: Equatable {
 
 /// Запрос команды камеры с уникальным токеном для реакции через `.onChange`.
 struct ContextGraphCameraCommand: Equatable {
+    // periphery:ignore
     let id: UUID
     let action: ContextGraphCameraAction
 
@@ -47,7 +48,9 @@ struct ContextGraphCanvasView: View {
         static let hitTestPadding: CGFloat = 7.0
         static let dragActivationThreshold: CGFloat = 6.0
         static let dragMinimumDistance: CGFloat = 3.0
-        static let hoverDebounceDuration: Duration = .milliseconds(200)
+        static let hoverDebounceMilliseconds = 200
+        static let hoverDebounceDuration: Duration = .milliseconds(hoverDebounceMilliseconds)
+        static let centerFraction: CGFloat = 0.5
     }
 
     @Environment(\.theme) private var theme
@@ -323,8 +326,8 @@ struct ContextGraphCanvasView: View {
 
     private func screenToWorld(_ screen: CGPoint, in size: CGSize) -> CGPoint {
         CGPoint(
-            x: (screen.x - size.width * 0.5 - panOffset.width) / zoom,
-            y: (screen.y - size.height * 0.5 - panOffset.height) / zoom
+            x: (screen.x - size.width * Tokens.centerFraction - panOffset.width) / zoom,
+            y: (screen.y - size.height * Tokens.centerFraction - panOffset.height) / zoom
         )
     }
 

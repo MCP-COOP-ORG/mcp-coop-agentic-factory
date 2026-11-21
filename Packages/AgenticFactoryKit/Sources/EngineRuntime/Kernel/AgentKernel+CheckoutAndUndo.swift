@@ -143,6 +143,7 @@ package extension AgentKernel {
     }
 
     /// Фиксирует исходное состояние файла до его первой модификации инструментами в рамках текущего хода пользователя.
+    // swiftlint:disable:next async_without_await
     func captureFileCheckpointIfNeeded(forTurnUserEventID userEventID: UUID, relativePath: String) async throws {
         guard let authority = state.activeAuthority else { return }
         let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
@@ -234,54 +235,74 @@ package extension AgentKernel {
         readCacheStore.invalidateSession(authority.sessionID)
 
         if revertFileChanges {
-            let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
-            let checkpointsBaseDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
-                .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
-
-            var earliestByPath: [String: TurnFileBackupEntry] = [:]
-            for turnID in rolledBackTurnIDs {
-                var entries = turnFileCheckpoints[turnID]
-                if entries == nil {
-                    let manifestURL = checkpointsBaseDir
-                        .appendingPathComponent(turnID.uuidString, isDirectory: true)
-                        .appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
-                    if let data = try? Data(contentsOf: manifestURL),
-                       let diskEntries = try? JSONDecoder().decode([TurnFileBackupEntry].self, from: data) {
-                        entries = Dictionary(uniqueKeysWithValues: diskEntries.map { ($0.relativePath, $0) })
-                    }
-                }
-                if let entries {
-                    for (path, entry) in entries where earliestByPath[path] == nil {
-                        earliestByPath[path] = entry
-                    }
-                }
-            }
-
-            for (path, entry) in earliestByPath {
-                let fileURL = rootURL.appendingPathComponent(path).standardizedFileURL
-                if entry.existedBeforeTurn, let data = entry.originalData {
-                    try? FileManager.default.createDirectory(
-                        at: fileURL.deletingLastPathComponent(),
-                        withIntermediateDirectories: true
-                    )
-                    try? data.write(to: fileURL, options: .atomic)
-                } else if FileManager.default.fileExists(atPath: fileURL.path) {
-                    try? FileManager.default.removeItem(at: fileURL)
-                }
-            }
-
-            for turnID in rolledBackTurnIDs {
-                _ = turnFileCheckpoints.removeValue(forKey: turnID)
-                try? FileManager.default.removeItem(at: checkpointsBaseDir.appendingPathComponent(
-                    turnID.uuidString,
-                    isDirectory: true
-                ))
-            }
+            restoreFileCheckpoints(forTurnIDs: rolledBackTurnIDs, authority: authority)
         }
 
         activeExecutingAgents.removeAll()
         state = .ready(authority)
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+    }
+
+    private func restoreFileCheckpoints(forTurnIDs turnIDs: [UUID], authority: WorkspaceAuthority) {
+        let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let checkpointsBaseDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
+            .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
+
+        let earliestByPath = collectEarliestCheckpoints(
+            forTurnIDs: turnIDs,
+            checkpointsBaseDir: checkpointsBaseDir
+        )
+        for (path, entry) in earliestByPath {
+            let fileURL = rootURL.appendingPathComponent(path).standardizedFileURL
+            if entry.existedBeforeTurn, let data = entry.originalData {
+                try? FileManager.default.createDirectory(
+                    at: fileURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try? data.write(to: fileURL, options: .atomic)
+            } else if FileManager.default.fileExists(atPath: fileURL.path) {
+                try? FileManager.default.removeItem(at: fileURL)
+            }
+        }
+
+        for turnID in turnIDs {
+            _ = turnFileCheckpoints.removeValue(forKey: turnID)
+            try? FileManager.default.removeItem(at: checkpointsBaseDir.appendingPathComponent(
+                turnID.uuidString,
+                isDirectory: true
+            ))
+        }
+    }
+
+    private func collectEarliestCheckpoints(
+        forTurnIDs turnIDs: [UUID],
+        checkpointsBaseDir: URL
+    ) -> [String: TurnFileBackupEntry] {
+        var earliestByPath: [String: TurnFileBackupEntry] = [:]
+        for turnID in turnIDs {
+            let entries = loadCheckpointEntries(forTurnID: turnID, checkpointsBaseDir: checkpointsBaseDir)
+            for (path, entry) in entries where earliestByPath[path] == nil {
+                earliestByPath[path] = entry
+            }
+        }
+        return earliestByPath
+    }
+
+    private func loadCheckpointEntries(
+        forTurnID turnID: UUID,
+        checkpointsBaseDir: URL
+    ) -> [String: TurnFileBackupEntry] {
+        if let inMemory = turnFileCheckpoints[turnID] {
+            return inMemory
+        }
+        let manifestURL = checkpointsBaseDir
+            .appendingPathComponent(turnID.uuidString, isDirectory: true)
+            .appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
+        guard let data = try? Data(contentsOf: manifestURL),
+              let diskEntries = try? JSONDecoder().decode([TurnFileBackupEntry].self, from: data) else {
+            return [:]
+        }
+        return Dictionary(uniqueKeysWithValues: diskEntries.map { ($0.relativePath, $0) })
     }
 
     /// Записывает событие изменения файла `.fileChanged` в `events-<agentCode>.jsonl` и транслирует его в
@@ -364,22 +385,5 @@ package extension AgentKernel {
             try await recordArtifact(item, actorTag: actorTag)
         }
         return extracted
-    }
-
-    /// Сканирует актуальные файловые изменения и непушнутые коммиты активной рабочей области.
-    func scanActiveWorkspaceChanges(using scanner: any WorkspaceChangesScanning = WorkspaceChangesScanner()) async
-        -> WorkspaceChangesScanResult {
-        guard let authority = state.activeAuthority else { return WorkspaceChangesScanResult() }
-        return await scanner.scanChanges(for: authority)
-    }
-
-    /// Сканирует карантинные артефакты активной сессии без побочных мутаций состояния UI.
-    func scanActiveSessionArtifacts(actorTag: AgentActorTag = .mainAgent) -> SessionArtifactIngestResult {
-        guard let authority = state.activeAuthority else { return SessionArtifactIngestResult() }
-        return artifactStore.scanSessionArtifacts(
-            sessionID: authority.sessionID,
-            workspaceAuthority: authority,
-            actorTag: actorTag
-        )
     }
 }

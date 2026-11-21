@@ -95,29 +95,42 @@ package enum HarnessSkillParser: Sendable {
         }
 
         let parsedFrontmatter = parseSkillFrontmatterAndBody(from: rawContent)
+        return buildSkillDescriptor(
+            skillFolderURL: skillFolderURL,
+            skillFileURL: skillFileURL,
+            canonicalPath: canonicalPath,
+            parsedFrontmatter: parsedFrontmatter,
+            scope: scope,
+            pluginName: pluginName,
+            displayBaseURL: displayBaseURL,
+            displayPrefix: displayPrefix,
+            fileManager: fileManager
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func buildSkillDescriptor(
+        skillFolderURL: URL,
+        skillFileURL: URL,
+        canonicalPath: String,
+        parsedFrontmatter: SkillFrontmatterResult,
+        scope: HarnessScope,
+        pluginName: String?,
+        displayBaseURL: URL,
+        displayPrefix: String,
+        fileManager: FileManager
+    ) -> HarnessEntityDescriptor {
         let fallbackName = skillFolderURL.lastPathComponent
-        let title: String = if let explicitName = parsedFrontmatter.name, !explicitName.isEmpty {
-            explicitName
-        } else {
-            fallbackName
-        }
+        let title = (parsedFrontmatter.name?.isEmpty == false ? parsedFrontmatter.name : nil) ?? fallbackName
         let description = parsedFrontmatter.description ?? parsedFrontmatter.firstBodyParagraph
 
-        let scriptsDirURL = skillFolderURL.appendingPathComponent(
-            SandboxTokens.scriptsFolderName,
-            isDirectory: true
-        )
-        let referencesDirURL = skillFolderURL.appendingPathComponent(
-            SandboxTokens.referencesFolderName,
-            isDirectory: true
-        )
         let scriptNames = WorkspaceHarnessCatalogAssembler.listChildFiles(
-            in: scriptsDirURL,
+            in: skillFolderURL.appendingPathComponent(SandboxTokens.scriptsFolderName, isDirectory: true),
             matchingExtension: nil,
             fileManager: fileManager
         ).map(\.lastPathComponent)
         let referenceNames = WorkspaceHarnessCatalogAssembler.listChildFiles(
-            in: referencesDirURL,
+            in: skillFolderURL.appendingPathComponent(SandboxTokens.referencesFolderName, isDirectory: true),
             matchingExtension: nil,
             fileManager: fileManager
         ).map(\.lastPathComponent)
@@ -208,142 +221,160 @@ package enum HarnessSkillParser: Sendable {
     ) {
         var index = 0
         while index < lines.count {
-            let line = lines[index]
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.hasPrefix(HarnessParserTokens.yamlCommentPrefix) {
-                index += 1
-                continue
-            }
-
-            guard let colonRange = trimmed.range(of: HarnessParserTokens.yamlKeyValueSeparator) else {
+            let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty,
+                  !trimmed.hasPrefix(HarnessParserTokens.yamlCommentPrefix),
+                  let colonRange = trimmed.range(of: HarnessParserTokens.yamlKeyValueSeparator) else {
                 index += 1
                 continue
             }
 
             let key = String(trimmed[..<colonRange.lowerBound]).trimmingCharacters(in: .whitespaces)
             let rawValue = String(trimmed[colonRange.upperBound...]).trimmingCharacters(in: .whitespaces)
-
-            switch key {
-            case HarnessParserTokens.yamlKeyName:
-                let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: rawValue)
-                if !cleaned.isEmpty {
-                    result.name = cleaned
-                }
-                index += 1
-
-            case HarnessParserTokens.yamlKeyDescription:
-                let isBlockScalar = HarnessParserTokens.yamlBlockScalarIndicators.contains(rawValue) || rawValue.isEmpty
-                if isBlockScalar {
-                    var blockParts: [String] = []
-                    index += 1
-                    while index < lines.count {
-                        let nextLine = lines[index]
-                        let isIndented = nextLine.hasPrefix(HarnessParserTokens.spaceIndentation)
-                            || nextLine.hasPrefix(HarnessParserTokens.tabIndentation)
-                        let nextTrimmed = nextLine.trimmingCharacters(in: .whitespaces)
-                        if nextTrimmed.isEmpty {
-                            index += 1
-                            continue
-                        }
-                        if isIndented {
-                            blockParts.append(nextTrimmed)
-                            index += 1
-                        } else {
-                            break
-                        }
-                    }
-                    let joined = blockParts.joined(separator: HarnessTokens.spaceSeparator)
-                    if !joined.isEmpty {
-                        result.description = joined
-                    }
-                } else {
-                    let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: rawValue)
-                    if !cleaned.isEmpty {
-                        result.description = cleaned
-                    }
-                    index += 1
-                }
-
-            case HarnessParserTokens.yamlKeyCompatibility:
-                let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: rawValue)
-                if !cleaned.isEmpty {
-                    result.compatibility = cleaned
-                }
-                index += 1
-
-            case HarnessParserTokens.yamlKeyAllowedTools, HarnessParserTokens.yamlKeyAllowedToolsSnake:
-                if rawValue.isEmpty {
-                    var listItems: [String] = []
-                    index += 1
-                    while index < lines.count {
-                        let nextTrimmed = lines[index].trimmingCharacters(in: .whitespaces)
-                        if nextTrimmed.hasPrefix(HarnessParserTokens.yamlListItemPrefix) {
-                            let item = String(nextTrimmed.dropFirst(HarnessParserTokens.yamlListItemPrefix.count))
-                                .trimmingCharacters(in: .whitespaces)
-                            let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: item)
-                            if !cleaned.isEmpty {
-                                listItems.append(cleaned)
-                            }
-                            index += 1
-                        } else {
-                            break
-                        }
-                    }
-                    result.allowedTools = listItems
-                } else {
-                    let bracketStripped = rawValue.trimmingCharacters(
-                        in: CharacterSet(charactersIn: HarnessParserTokens.yamlBracketChars)
-                    )
-                    let separator: Character = bracketStripped.contains(HarnessParserTokens.commaChar)
-                        ? HarnessParserTokens.commaChar
-                        : HarnessParserTokens.spaceChar
-                    result.allowedTools = bracketStripped
-                        .split(separator: separator)
-                        .map {
-                            WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(
-                                from: String($0).trimmingCharacters(in: .whitespaces)
-                            )
-                        }
-                        .filter { !$0.isEmpty }
-                    index += 1
-                }
-
-            case HarnessParserTokens.yamlKeyUserInvocable, HarnessParserTokens.yamlKeyUserInvocableSnake:
-                if let parsedBool = parseYAMLBoolean(from: rawValue) {
-                    result.isUserInvocable = parsedBool
-                }
-                index += 1
-
-            case HarnessParserTokens.yamlKeyDisableModelInvocation,
-                 HarnessParserTokens.yamlKeyDisableModelInvocationSnake:
-                if let parsedBool = parseYAMLBoolean(from: rawValue) {
-                    result.isModelInvocationDisabled = parsedBool
-                }
-                index += 1
-
-            case HarnessParserTokens.yamlKeyArgumentHint, HarnessParserTokens.yamlKeyArgumentHintSnake:
-                let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: rawValue)
-                if !cleaned.isEmpty {
-                    result.argumentHint = cleaned
-                }
-                index += 1
-
-            default:
-                index += 1
-            }
+            applyFrontmatterField(key: key, rawValue: rawValue, lines: lines, index: &index, result: &result)
         }
     }
 
-    private static func parseYAMLBoolean(from text: String) -> Bool? {
+    private static func applyFrontmatterField(
+        key: String,
+        rawValue: String,
+        lines: [String],
+        index: inout Int,
+        result: inout SkillFrontmatterResult
+    ) {
+        switch key {
+        case HarnessParserTokens.yamlKeyName:
+            assignTrimmedScalar(rawValue, to: &result.name)
+            index += 1
+
+        case HarnessParserTokens.yamlKeyDescription:
+            index = parseDescriptionField(
+                rawValue: rawValue,
+                lines: lines,
+                startIndex: index,
+                into: &result.description
+            )
+
+        case HarnessParserTokens.yamlKeyCompatibility:
+            assignTrimmedScalar(rawValue, to: &result.compatibility)
+            index += 1
+
+        case HarnessParserTokens.yamlKeyAllowedTools, HarnessParserTokens.yamlKeyAllowedToolsSnake:
+            index = parseAllowedToolsField(
+                rawValue: rawValue,
+                lines: lines,
+                startIndex: index,
+                into: &result.allowedTools
+            )
+
+        case HarnessParserTokens.yamlKeyUserInvocable, HarnessParserTokens.yamlKeyUserInvocableSnake:
+            applyYAMLBoolean(from: rawValue, to: &result.isUserInvocable)
+            index += 1
+
+        case HarnessParserTokens.yamlKeyDisableModelInvocation,
+             HarnessParserTokens.yamlKeyDisableModelInvocationSnake:
+            applyYAMLBoolean(from: rawValue, to: &result.isModelInvocationDisabled)
+            index += 1
+
+        case HarnessParserTokens.yamlKeyArgumentHint, HarnessParserTokens.yamlKeyArgumentHintSnake:
+            assignTrimmedScalar(rawValue, to: &result.argumentHint)
+            index += 1
+
+        default:
+            index += 1
+        }
+    }
+
+    private static func assignTrimmedScalar(_ rawValue: String, to target: inout String?) {
+        let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: rawValue)
+        if !cleaned.isEmpty {
+            target = cleaned
+        }
+    }
+
+    private static func parseDescriptionField(
+        rawValue: String,
+        lines: [String],
+        startIndex: Int,
+        into target: inout String?
+    ) -> Int {
+        let isBlockScalar = HarnessParserTokens.yamlBlockScalarIndicators.contains(rawValue) || rawValue.isEmpty
+        guard isBlockScalar else {
+            assignTrimmedScalar(rawValue, to: &target)
+            return startIndex + 1
+        }
+
+        var blockParts: [String] = []
+        var cursor = startIndex + 1
+        while cursor < lines.count {
+            let nextLine = lines[cursor]
+            let isIndented = nextLine.hasPrefix(HarnessParserTokens.spaceIndentation)
+                || nextLine.hasPrefix(HarnessParserTokens.tabIndentation)
+            let nextTrimmed = nextLine.trimmingCharacters(in: .whitespaces)
+            if nextTrimmed.isEmpty {
+                cursor += 1
+                continue
+            }
+            guard isIndented else { break }
+            blockParts.append(nextTrimmed)
+            cursor += 1
+        }
+        let joined = blockParts.joined(separator: HarnessTokens.spaceSeparator)
+        if !joined.isEmpty {
+            target = joined
+        }
+        return cursor
+    }
+
+    private static func parseAllowedToolsField(
+        rawValue: String,
+        lines: [String],
+        startIndex: Int,
+        into target: inout [String]
+    ) -> Int {
+        guard rawValue.isEmpty else {
+            let bracketStripped = rawValue.trimmingCharacters(
+                in: CharacterSet(charactersIn: HarnessParserTokens.yamlBracketChars)
+            )
+            let separator: Character = bracketStripped.contains(HarnessParserTokens.commaChar)
+                ? HarnessParserTokens.commaChar
+                : HarnessParserTokens.spaceChar
+            target = bracketStripped
+                .split(separator: separator)
+                .map {
+                    WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(
+                        from: String($0).trimmingCharacters(in: .whitespaces)
+                    )
+                }
+                .filter { !$0.isEmpty }
+            return startIndex + 1
+        }
+
+        var listItems: [String] = []
+        var cursor = startIndex + 1
+        while cursor < lines.count {
+            let nextTrimmed = lines[cursor].trimmingCharacters(in: .whitespaces)
+            guard nextTrimmed.hasPrefix(HarnessParserTokens.yamlListItemPrefix) else { break }
+            let item = String(nextTrimmed.dropFirst(HarnessParserTokens.yamlListItemPrefix.count))
+                .trimmingCharacters(in: .whitespaces)
+            let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: item)
+            if !cleaned.isEmpty {
+                listItems.append(cleaned)
+            }
+            cursor += 1
+        }
+        target = listItems
+        return cursor
+    }
+
+    private static func applyYAMLBoolean(from text: String, to target: inout Bool) {
         let cleaned = WorkspaceHarnessCatalogAssembler.stripSurroundingQuotes(from: text)
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         if cleaned == HarnessParserTokens.yamlTrueLiteral || cleaned == HarnessParserTokens.yamlYesLiteral {
-            return true
+            target = true
+        } else if cleaned == HarnessParserTokens.yamlFalseLiteral || cleaned == HarnessParserTokens.yamlNoLiteral {
+            target = false
         }
-        if cleaned == HarnessParserTokens.yamlFalseLiteral || cleaned == HarnessParserTokens.yamlNoLiteral {
-            return false
-        }
-        return nil
     }
 }

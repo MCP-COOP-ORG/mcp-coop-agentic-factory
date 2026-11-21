@@ -7,15 +7,16 @@ package import Domain
 import Foundation
 
 /// Декларативный граф топологии системного харнеса, собираемый из `SystemHarnessAgentRoleSpec`.
-package struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sendable, Equatable {
-    package let id: String
-    package let roleSpec: SystemHarnessAgentRoleSpec
-    package let promptNodes: [SystemHarnessPromptNode]
-    package let allowedToolKinds: [AgentToolKind]
-    package let enabledCommandKinds: [AgentHarnessCommandKind]
-    package let routePolicy: SystemHarnessCognitiveRoutePolicy
+struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sendable, Equatable {
+    let id: String
+    // periphery:ignore
+    let roleSpec: SystemHarnessAgentRoleSpec
+    let promptNodes: [SystemHarnessPromptNode]
+    let allowedToolKinds: [AgentToolKind]
+    let enabledCommandKinds: [AgentHarnessCommandKind]
+    let routePolicy: SystemHarnessCognitiveRoutePolicy
 
-    package init(
+    init(
         roleSpec: SystemHarnessAgentRoleSpec,
         id: String? = nil,
         promptNodes: [SystemHarnessPromptNode]? = nil,
@@ -30,7 +31,7 @@ package struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sen
     }
 
     /// Возвращает канонический идентификатор графа для роли.
-    package static func defaultGraphID(for spec: SystemHarnessAgentRoleSpec) -> String {
+    static func defaultGraphID(for spec: SystemHarnessAgentRoleSpec) -> String {
         switch spec.actorTag {
         case .mainAgent:
             SystemHarnessTokens.defaultOrchestratorGraphID
@@ -40,7 +41,7 @@ package struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sen
     }
 
     /// Формирует цепочку узлов промпта с учётом флага `includesContextGraphIndex`.
-    package static func makePromptNodes(for spec: SystemHarnessAgentRoleSpec) -> [SystemHarnessPromptNode] {
+    static func makePromptNodes(for spec: SystemHarnessAgentRoleSpec) -> [SystemHarnessPromptNode] {
         if spec.includesContextGraphIndex {
             return SystemHarnessPromptNode.defaultStandardNodes
         }
@@ -48,7 +49,7 @@ package struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sen
     }
 
     /// Формирует политику цикла ReAct для роли агента.
-    package static func makeRoutePolicy(for spec: SystemHarnessAgentRoleSpec) -> SystemHarnessCognitiveRoutePolicy {
+    static func makeRoutePolicy(for spec: SystemHarnessAgentRoleSpec) -> SystemHarnessCognitiveRoutePolicy {
         let initialModule: AgentModelModuleKind = spec.actorTag.isSubAgent ? .execution : .thinking
         return SystemHarnessCognitiveRoutePolicy(
             initialStepModule: initialModule,

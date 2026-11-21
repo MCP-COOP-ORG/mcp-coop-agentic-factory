@@ -19,6 +19,7 @@ package enum MCPDomainTokens: Sendable {
     package static let searchQueryParam = "query"
     package static let readOnlyBadge = "[Read-Only]"
     package static let destructiveBadge = "[Destructive]"
+    // periphery:ignore
     package static let defaultOAuthCallbackScheme = "mcp-coop"
     package static let oauthCallbackPath = "://oauth/callback"
     package static let httpAuthorizationHeader = "Authorization"
@@ -29,10 +30,6 @@ package enum MCPDomainTokens: Sendable {
     package static let statusAuthRequiredBadge = "Auth Required"
     package static let statusErrorBadge = "Error"
     package static let statusDisconnectedBadge = "Idle"
-    package static let toolsTagLabel = "Tools"
-    package static let resourcesTagLabel = "Resources"
-    package static let promptsTagLabel = "Prompts"
-    package static let statusTagLabel = "Status"
     package static let availableMCPToolsXMLTag = "available_mcp_tools"
 
     /// Нормализует имя сервера в безопасный идентификатор для неймспейса инструмента.
@@ -193,6 +190,7 @@ package struct MCPOAuthConfiguration: Codable, Sendable, Equatable, Hashable {
     package let scopes: [String]
     package let callbackScheme: String
 
+    // periphery:ignore
     package init(
         authorizationEndpoint: String,
         tokenEndpoint: String,

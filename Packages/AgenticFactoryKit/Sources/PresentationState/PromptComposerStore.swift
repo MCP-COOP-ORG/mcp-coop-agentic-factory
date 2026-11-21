@@ -36,8 +36,10 @@ package struct PromptAutocompleteCatalogs: Equatable {
 package struct ComposerAttachmentDraft: Identifiable, Equatable {
     package let id: UUID
     package let fileURL: URL
+    // periphery:ignore
     package let mode: PromptContextAttachmentMode
     package let displayName: String
+    // periphery:ignore
     package let byteCount: Int
 
     package init(
@@ -81,6 +83,10 @@ package struct PromptComposerActionPort {
 
     package static let noop = PromptComposerActionPort()
 
+    private enum Metrics {
+        static let sampleAttachmentByteCount = 2048
+    }
+
     package static let previewMock = PromptComposerActionPort(
         loadAutocompleteCatalogs: { _ in .previewSample },
         pickAttachmentFiles: { mode in
@@ -88,7 +94,7 @@ package struct PromptComposerActionPort {
                 fileURL: PresentationPreviewSeeds.sampleAttachmentURL,
                 mode: mode,
                 displayName: PresentationPreviewSeeds.sampleAttachmentFileName,
-                byteCount: 2048
+                byteCount: Metrics.sampleAttachmentByteCount
             )]
         }
     )
@@ -204,14 +210,6 @@ package final class PromptComposerStore {
         clearAutocompleteState()
     }
 
-    package func addMention(_ attachment: AtMentionAttachment) {
-        guard !selectedMentions
-            .contains(where: { $0.target.canonicalTargetKey == attachment.target.canonicalTargetKey }) else {
-            return
-        }
-        selectedMentions.append(attachment)
-    }
-
     package func removeMention(id: String) {
         if let removed = selectedMentions.first(where: { $0.id == id }),
            inlineInsertedMentionIDs.contains(id) {
@@ -234,11 +232,6 @@ package final class PromptComposerStore {
         for item in picked where !attachments.contains(where: { $0.fileURL == item.fileURL }) {
             attachments.append(item)
         }
-    }
-
-    package func addAttachment(_ draft: ComposerAttachmentDraft) {
-        guard !attachments.contains(where: { $0.fileURL == draft.fileURL }) else { return }
-        attachments.append(draft)
     }
 
     package func removeAttachment(id: UUID) {

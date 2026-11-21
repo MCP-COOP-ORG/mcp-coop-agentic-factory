@@ -60,70 +60,8 @@ package enum OpenAIToolWireCodec: Sendable {
         }
 
         let attachGeminiThoughtSignature = isGoogleGeminiModel(request.model)
-
         for msg in request.messages {
-            if let toolCallID = msg.toolCallID {
-                messagesArray.append([
-                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireToolRole,
-                    Keys.toolCallID: toolCallID,
-                    AgentToolTokens.wireContentKey: msg.content
-                ])
-            } else if !msg.toolCalls.isEmpty {
-                let encodedCalls: [[String: Any]] = msg.toolCalls.map { call in
-                    var callDict: [String: Any] = [
-                        AgentToolTokens.wireIDKey: call.id,
-                        AgentToolTokens.schemaTypeKey: Keys.functionType,
-                        Keys.function: [
-                            AgentToolTokens.wireNameKey: call.toolName,
-                            Keys.arguments: call.argumentsJSON
-                        ]
-                    ]
-                    if attachGeminiThoughtSignature {
-                        let resolvedSignature = call.thoughtSignature?.trimmedNonEmpty
-                            ?? AgentToolTokens.geminiSkipThoughtSignatureSentinel
-                        callDict[AgentToolTokens.wireExtraContentKey] = [
-                            AgentToolTokens.wireGoogleVendorKey: [
-                                AgentToolTokens.wireThoughtSignatureSnakeKey: resolvedSignature
-                            ]
-                        ]
-                    }
-                    return callDict
-                }
-                messagesArray.append([
-                    AgentToolTokens.wireRoleKey: AgentToolTokens.wireAssistantRole,
-                    AgentToolTokens.wireContentKey: msg.content,
-                    Keys.toolCalls: encodedCalls
-                ])
-            } else {
-                let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
-                if msg.imageAttachments.isEmpty {
-                    messagesArray.append([
-                        AgentToolTokens.wireRoleKey: wireRole,
-                        AgentToolTokens.wireContentKey: msg.content
-                    ])
-                } else {
-                    var contentParts: [[String: Any]] = []
-                    if !msg.content.isEmpty {
-                        contentParts.append([
-                            AgentToolTokens.schemaTypeKey: Keys.textPartType,
-                            Keys.textKey: msg.content
-                        ])
-                    }
-                    for image in msg.imageAttachments {
-                        let dataURI = "\(Keys.dataURIPrefix)\(image.mimeType)\(Keys.dataURIBase64Infix)\(image.base64Data)"
-                        contentParts.append([
-                            AgentToolTokens.schemaTypeKey: Keys.imageURLPartType,
-                            Keys.imageURLKey: [
-                                Keys.urlKey: dataURI
-                            ]
-                        ])
-                    }
-                    messagesArray.append([
-                        AgentToolTokens.wireRoleKey: wireRole,
-                        AgentToolTokens.wireContentKey: contentParts
-                    ])
-                }
-            }
+            messagesArray.append(encodeMessage(msg, attachGeminiThoughtSignature: attachGeminiThoughtSignature))
         }
 
         if shouldInjectOpenRouter {
@@ -153,6 +91,72 @@ package enum OpenAIToolWireCodec: Sendable {
         }
 
         return try LLMPromptCacheWirePolicy.serializeCanonicalJSON(body)
+    }
+
+    private static func encodeMessage(
+        _ msg: LLMChatMessage,
+        attachGeminiThoughtSignature: Bool
+    ) -> [String: Any] {
+        if let toolCallID = msg.toolCallID {
+            return [
+                AgentToolTokens.wireRoleKey: AgentToolTokens.wireToolRole,
+                Keys.toolCallID: toolCallID,
+                AgentToolTokens.wireContentKey: msg.content
+            ]
+        }
+
+        if !msg.toolCalls.isEmpty {
+            let encodedCalls = msg.toolCalls.map {
+                encodeToolCall($0, attachGeminiThoughtSignature: attachGeminiThoughtSignature)
+            }
+            return [
+                AgentToolTokens.wireRoleKey: AgentToolTokens.wireAssistantRole,
+                AgentToolTokens.wireContentKey: msg.content,
+                Keys.toolCalls: encodedCalls
+            ]
+        }
+
+        let wireRole = (msg.role == .user) ? AgentToolTokens.wireUserRole : AgentToolTokens.wireAssistantRole
+        if msg.imageAttachments.isEmpty {
+            return [AgentToolTokens.wireRoleKey: wireRole, AgentToolTokens.wireContentKey: msg.content]
+        }
+
+        var contentParts: [[String: Any]] = []
+        if !msg.content.isEmpty {
+            contentParts.append([AgentToolTokens.schemaTypeKey: Keys.textPartType, Keys.textKey: msg.content])
+        }
+        for image in msg.imageAttachments {
+            let dataURI = "\(Keys.dataURIPrefix)\(image.mimeType)\(Keys.dataURIBase64Infix)\(image.base64Data)"
+            contentParts.append([
+                AgentToolTokens.schemaTypeKey: Keys.imageURLPartType,
+                Keys.imageURLKey: [Keys.urlKey: dataURI]
+            ])
+        }
+        return [AgentToolTokens.wireRoleKey: wireRole, AgentToolTokens.wireContentKey: contentParts]
+    }
+
+    private static func encodeToolCall(
+        _ call: AgentToolCall,
+        attachGeminiThoughtSignature: Bool
+    ) -> [String: Any] {
+        var callDict: [String: Any] = [
+            AgentToolTokens.wireIDKey: call.id,
+            AgentToolTokens.schemaTypeKey: Keys.functionType,
+            Keys.function: [
+                AgentToolTokens.wireNameKey: call.toolName,
+                Keys.arguments: call.argumentsJSON
+            ]
+        ]
+        if attachGeminiThoughtSignature {
+            let resolvedSignature = call.thoughtSignature?.trimmedNonEmpty
+                ?? AgentToolTokens.geminiSkipThoughtSignatureSentinel
+            callDict[AgentToolTokens.wireExtraContentKey] = [
+                AgentToolTokens.wireGoogleVendorKey: [
+                    AgentToolTokens.wireThoughtSignatureSnakeKey: resolvedSignature
+                ]
+            ]
+        }
+        return callDict
     }
 
     /// Проверяет принадлежность модели к семейству Google Gemini, где обязателен
@@ -219,34 +223,9 @@ package enum OpenAIToolWireCodec: Sendable {
         package mutating func consume(json: [String: Any]) -> [LLMStreamEvent] {
             var events: [LLMStreamEvent] = []
 
-            if let usageDict = json[Tokens.usageKey] as? [String: Any] {
-                let promptTokens = (usageDict[Tokens.promptTokensKey] as? Int) ?? 0
-                let completionTokens = (usageDict[Tokens.completionTokensKey] as? Int) ?? 0
-
-                let promptDetails = usageDict[Tokens.promptTokensDetailsKey] as? [String: Any]
-                let cachedFromDetails = promptDetails?[Tokens.cachedTokensKey] as? Int
-                let cacheHitTopLevel = usageDict[Tokens.promptCacheHitTokensKey] as? Int
-                let cacheRead = cachedFromDetails ?? cacheHitTopLevel ?? 0
-                let cacheCreation = (promptDetails?[Tokens.cacheCreationInputTokensKey] as? Int)
-                    ?? (usageDict[Tokens.cacheCreationInputTokensKey] as? Int)
-                    ?? 0
-
-                let completionDetails = usageDict[Tokens.completionTokensDetailsKey] as? [String: Any]
-                let reasoningTokens = (completionDetails?[Tokens.reasoningTokensKey] as? Int) ?? 0
-
-                if promptTokens > 0 || completionTokens > 0 || cacheRead > 0 {
-                    events.append(
-                        .usage(
-                            LLMTokenUsage(
-                                inputTokens: promptTokens,
-                                outputTokens: completionTokens,
-                                cacheReadInputTokens: cacheRead,
-                                cacheCreationInputTokens: cacheCreation,
-                                reasoningOutputTokens: reasoningTokens
-                            )
-                        )
-                    )
-                }
+            if let usageDict = json[Tokens.usageKey] as? [String: Any],
+               let usageEvent = parseUsageEvent(from: usageDict) {
+                events.append(usageEvent)
             }
 
             guard let choices = json[Keys.choices] as? [[String: Any]],
@@ -255,74 +234,94 @@ package enum OpenAIToolWireCodec: Sendable {
             }
 
             if let delta = firstChoice[AgentToolTokens.wireDeltaKey] as? [String: Any] {
-                if let content = delta[AgentToolTokens.wireContentKey] as? String, !content.isEmpty {
-                    events.append(.textDelta(content))
-                }
-                if let toolCalls = delta[Keys.toolCalls] as? [[String: Any]] {
-                    for (pos, rawCall) in toolCalls.enumerated() {
-                        let rawIndex = rawCall[AgentToolTokens.wireIndexKey] as? Int
-                        let incomingID = (rawCall[AgentToolTokens.wireIDKey] as? String)?.trimmedNonEmpty
-                        let fn = rawCall[Keys.function] as? [String: Any]
-                        let incomingName = (fn?[AgentToolTokens.wireNameKey] as? String)?.trimmedNonEmpty
-                        let idx = resolveTargetIndex(
-                            rawIndex: rawIndex,
-                            fallbackPosition: pos,
-                            incomingID: incomingID,
-                            incomingName: incomingName
-                        )
-                        var entry = partialCallsByIndex[idx] ?? PartialCall()
-                        if let incomingID {
-                            entry.id = incomingID
-                        }
-                        if let fn {
-                            if let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
-                                entry.name += name
-                            }
-                            if let args = fn[Keys.arguments] as? String, !args.isEmpty {
-                                entry.arguments += args
-                            }
-                        }
-                        if let signature = OpenAIToolWireCodec.extractThoughtSignature(
-                            from: rawCall,
-                            fallbackContainer: delta
-                        ) {
-                            entry.thoughtSignature = signature
-                        }
-                        partialCallsByIndex[idx] = entry
-                    }
-                }
+                consumeDeltaChoice(delta, into: &events)
             } else if let message = firstChoice[Keys.message] as? [String: Any] {
-                if let content = message[AgentToolTokens.wireContentKey] as? String, !content.isEmpty {
-                    events.append(.textDelta(content))
-                }
-                if let toolCalls = message[Keys.toolCalls] as? [[String: Any]] {
-                    for (pos, rawCall) in toolCalls.enumerated() {
-                        if let fn = rawCall[Keys.function] as? [String: Any],
-                           let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
-                            let id = (rawCall[
-                                AgentToolTokens.wireIDKey
-                            ] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(pos)"
-                            let args = (fn[Keys.arguments] as? String) ?? AgentToolTokens.emptyJSONObject
-                            let signature = OpenAIToolWireCodec.extractThoughtSignature(
-                                from: rawCall,
-                                fallbackContainer: message
-                            )
-                            events.append(
-                                .toolCall(
-                                    AgentToolCall(
-                                        id: id,
-                                        toolName: name,
-                                        argumentsJSON: args,
-                                        thoughtSignature: signature
-                                    )
-                                )
-                            )
-                        }
-                    }
-                }
+                consumeFullMessageChoice(message, into: &events)
             }
 
             return events
+        }
+
+        private func parseUsageEvent(from usageDict: [String: Any]) -> LLMStreamEvent? {
+            let promptTokens = (usageDict[Tokens.promptTokensKey] as? Int) ?? 0
+            let completionTokens = (usageDict[Tokens.completionTokensKey] as? Int) ?? 0
+
+            let promptDetails = usageDict[Tokens.promptTokensDetailsKey] as? [String: Any]
+            let cachedFromDetails = promptDetails?[Tokens.cachedTokensKey] as? Int
+            let cacheHitTopLevel = usageDict[Tokens.promptCacheHitTokensKey] as? Int
+            let cacheRead = cachedFromDetails ?? cacheHitTopLevel ?? 0
+            let cacheCreation = (promptDetails?[Tokens.cacheCreationInputTokensKey] as? Int)
+                ?? (usageDict[Tokens.cacheCreationInputTokensKey] as? Int)
+                ?? 0
+
+            let completionDetails = usageDict[Tokens.completionTokensDetailsKey] as? [String: Any]
+            let reasoningTokens = (completionDetails?[Tokens.reasoningTokensKey] as? Int) ?? 0
+
+            guard promptTokens > 0 || completionTokens > 0 || cacheRead > 0 else { return nil }
+            return .usage(
+                LLMTokenUsage(
+                    inputTokens: promptTokens,
+                    outputTokens: completionTokens,
+                    cacheReadInputTokens: cacheRead,
+                    cacheCreationInputTokens: cacheCreation,
+                    reasoningOutputTokens: reasoningTokens
+                )
+            )
+        }
+
+        private mutating func consumeDeltaChoice(_ delta: [String: Any], into events: inout [LLMStreamEvent]) {
+            if let content = delta[AgentToolTokens.wireContentKey] as? String, !content.isEmpty {
+                events.append(.textDelta(content))
+            }
+            guard let toolCalls = delta[Keys.toolCalls] as? [[String: Any]] else { return }
+            for (pos, rawCall) in toolCalls.enumerated() {
+                let rawIndex = rawCall[AgentToolTokens.wireIndexKey] as? Int
+                let incomingID = (rawCall[AgentToolTokens.wireIDKey] as? String)?.trimmedNonEmpty
+                let fn = rawCall[Keys.function] as? [String: Any]
+                let incomingName = (fn?[AgentToolTokens.wireNameKey] as? String)?.trimmedNonEmpty
+                let idx = resolveTargetIndex(
+                    rawIndex: rawIndex,
+                    fallbackPosition: pos,
+                    incomingID: incomingID,
+                    incomingName: incomingName
+                )
+                var entry = partialCallsByIndex[idx] ?? PartialCall()
+                if let incomingID {
+                    entry.id = incomingID
+                }
+                if let fn {
+                    if let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty {
+                        entry.name += name
+                    }
+                    if let args = fn[Keys.arguments] as? String, !args.isEmpty {
+                        entry.arguments += args
+                    }
+                }
+                if let signature = OpenAIToolWireCodec
+                    .extractThoughtSignature(from: rawCall, fallbackContainer: delta) {
+                    entry.thoughtSignature = signature
+                }
+                partialCallsByIndex[idx] = entry
+            }
+        }
+
+        private func consumeFullMessageChoice(_ message: [String: Any], into events: inout [LLMStreamEvent]) {
+            if let content = message[AgentToolTokens.wireContentKey] as? String, !content.isEmpty {
+                events.append(.textDelta(content))
+            }
+            guard let toolCalls = message[Keys.toolCalls] as? [[String: Any]] else { return }
+            for (pos, rawCall) in toolCalls.enumerated() {
+                guard let fn = rawCall[Keys.function] as? [String: Any],
+                      let name = fn[AgentToolTokens.wireNameKey] as? String, !name.isEmpty else {
+                    continue
+                }
+                let id = (rawCall[AgentToolTokens.wireIDKey] as? String) ?? "\(Keys.fallbackCallIDPrefix)\(pos)"
+                let args = (fn[Keys.arguments] as? String) ?? AgentToolTokens.emptyJSONObject
+                let signature = OpenAIToolWireCodec.extractThoughtSignature(from: rawCall, fallbackContainer: message)
+                events.append(
+                    .toolCall(AgentToolCall(id: id, toolName: name, argumentsJSON: args, thoughtSignature: signature))
+                )
+            }
         }
 
         /// Разрешает целевой индекс буфера `partialCallsByIndex`, не склеивая параллельные вызовы Gemini с

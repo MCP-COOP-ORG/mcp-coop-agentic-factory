@@ -13,6 +13,7 @@ package struct BranchPrefixPreparationResult: Sendable, Equatable {
     package let contextGraphDeltaBlock: String?
     package let windowState: AgentCacheWindowState
     package let cacheBustReason: AgentCacheBustReason
+    // periphery:ignore
     package let prefixHash: String
     package let isSystemPromptPinned: Bool
     package let shouldRunColdCacheCompaction: Bool
@@ -80,115 +81,165 @@ package final class BranchPromptCacheCoordinator: Sendable {
         let key = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
 
         return state.withLock { branches in
-            guard var branch = branches[key], let lastCompleted = branch.lastStepCompletedAt else {
-                let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
-                    systemPrompt: candidateSystemPrompt,
-                    toolsSignatureHash: currentToolsSignature
-                )
-                let newBranch = BranchState(
-                    pinnedSystemPrompt: candidateSystemPrompt,
-                    pinnedToolsSignature: currentToolsSignature,
-                    pinnedContextGraphDigest: currentGraphDigest,
-                    pinnedNodeInfo: currentNodeInfo,
-                    pinnedUntrackedPaths: currentUntracked,
-                    lastStepCompletedAt: now,
-                    compactedPassportsByToolCallID: branches[key]?.compactedPassportsByToolCallID ?? [:]
-                )
-                branches[key] = newBranch
-                return BranchPrefixPreparationResult(
-                    effectiveSystemPrompt: candidateSystemPrompt,
-                    contextGraphDeltaBlock: nil,
-                    windowState: .coldExpired,
-                    cacheBustReason: .coldStart,
-                    prefixHash: prefixHash,
-                    isSystemPromptPinned: false,
-                    shouldRunColdCacheCompaction: false
+            guard let branch = branches[key], let lastCompleted = branch.lastStepCompletedAt else {
+                return Self.prepareColdStart(
+                    branches: &branches,
+                    key: key,
+                    now: now,
+                    candidateSystemPrompt: candidateSystemPrompt,
+                    currentToolsSignature: currentToolsSignature,
+                    currentGraphDigest: currentGraphDigest,
+                    currentNodeInfo: currentNodeInfo,
+                    currentUntracked: currentUntracked
                 )
             }
 
-            let elapsed = now.timeIntervalSince(lastCompleted)
-            if elapsed < AgentCacheTokens.hotCacheTTLSeconds {
-                let toolsChanged = branch.pinnedToolsSignature != currentToolsSignature
-                let cacheBustReason: AgentCacheBustReason = toolsChanged ? .toolsChanged : .none
-                if toolsChanged {
-                    branch.pinnedToolsSignature = currentToolsSignature
-                }
-
-                let deltaBlock: String?
-                if currentGraphDigest != branch.pinnedContextGraphDigest {
-                    let summaryLines = Self.computeDeltaSummaryLines(
-                        pinnedNodeInfo: branch.pinnedNodeInfo,
-                        currentNodeInfo: currentNodeInfo,
-                        pinnedUntracked: branch.pinnedUntrackedPaths,
-                        currentUntracked: currentUntracked,
-                        currentDigest: currentGraphDigest
-                    )
-                    deltaBlock = AgentCacheTokens.makeContextGraphDeltaBlock(summaryLines: summaryLines)
-                } else {
-                    deltaBlock = nil
-                }
-
-                branch.lastStepCompletedAt = now
-                branches[key] = branch
-
-                let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
-                    systemPrompt: branch.pinnedSystemPrompt,
-                    toolsSignatureHash: branch.pinnedToolsSignature
-                )
-                return BranchPrefixPreparationResult(
-                    effectiveSystemPrompt: branch.pinnedSystemPrompt,
-                    contextGraphDeltaBlock: deltaBlock,
-                    windowState: .hot,
-                    cacheBustReason: cacheBustReason,
-                    prefixHash: prefixHash,
-                    isSystemPromptPinned: true,
-                    shouldRunColdCacheCompaction: false
-                )
-            } else {
-                branch.pinnedSystemPrompt = candidateSystemPrompt
-                branch.pinnedToolsSignature = currentToolsSignature
-                branch.pinnedContextGraphDigest = currentGraphDigest
-                branch.pinnedNodeInfo = currentNodeInfo
-                branch.pinnedUntrackedPaths = currentUntracked
-                branch.lastStepCompletedAt = now
-                branches[key] = branch
-
-                let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
-                    systemPrompt: candidateSystemPrompt,
-                    toolsSignatureHash: currentToolsSignature
-                )
-                return BranchPrefixPreparationResult(
-                    effectiveSystemPrompt: candidateSystemPrompt,
-                    contextGraphDeltaBlock: nil,
-                    windowState: .coldExpired,
-                    cacheBustReason: .ttlExpired,
-                    prefixHash: prefixHash,
-                    isSystemPromptPinned: false,
-                    shouldRunColdCacheCompaction: true
+            if now.timeIntervalSince(lastCompleted) < AgentCacheTokens.hotCacheTTLSeconds {
+                return Self.prepareHotStep(
+                    branches: &branches,
+                    key: key,
+                    branch: branch,
+                    now: now,
+                    currentToolsSignature: currentToolsSignature,
+                    currentGraphDigest: currentGraphDigest,
+                    currentNodeInfo: currentNodeInfo,
+                    currentUntracked: currentUntracked
                 )
             }
+
+            return Self.prepareExpiredStep(
+                branches: &branches,
+                key: key,
+                branch: branch,
+                now: now,
+                candidateSystemPrompt: candidateSystemPrompt,
+                currentToolsSignature: currentToolsSignature,
+                currentGraphDigest: currentGraphDigest,
+                currentNodeInfo: currentNodeInfo,
+                currentUntracked: currentUntracked
+            )
         }
     }
 
-    /// Регистрирует успешное завершение шага и сдвигает таймер горячего окна.
-    package func recordStepCompleted(sessionID: UUID, actorTag: AgentActorTag, moduleKind: AgentModelModuleKind) {
-        let now = nowProvider()
-        let key = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
-        state.withLock { branches in
-            if var branch = branches[key] {
-                branch.lastStepCompletedAt = now
-                branches[key] = branch
-            } else {
-                branches[key] = BranchState(
-                    pinnedSystemPrompt: nil,
-                    pinnedToolsSignature: "",
-                    pinnedContextGraphDigest: "",
-                    pinnedNodeInfo: [:],
-                    pinnedUntrackedPaths: [],
-                    lastStepCompletedAt: now
-                )
-            }
+    // swiftlint:disable:next function_parameter_count
+    private static func prepareColdStart(
+        branches: inout [AgentBranchCacheKey: BranchState],
+        key: AgentBranchCacheKey,
+        now: Date,
+        candidateSystemPrompt: String?,
+        currentToolsSignature: String,
+        currentGraphDigest: String,
+        currentNodeInfo: [String: NodeDigestInfo],
+        currentUntracked: Set<String>
+    ) -> BranchPrefixPreparationResult {
+        let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
+            systemPrompt: candidateSystemPrompt,
+            toolsSignatureHash: currentToolsSignature
+        )
+        branches[key] = BranchState(
+            pinnedSystemPrompt: candidateSystemPrompt,
+            pinnedToolsSignature: currentToolsSignature,
+            pinnedContextGraphDigest: currentGraphDigest,
+            pinnedNodeInfo: currentNodeInfo,
+            pinnedUntrackedPaths: currentUntracked,
+            lastStepCompletedAt: now,
+            compactedPassportsByToolCallID: branches[key]?.compactedPassportsByToolCallID ?? [:]
+        )
+        return BranchPrefixPreparationResult(
+            effectiveSystemPrompt: candidateSystemPrompt,
+            contextGraphDeltaBlock: nil,
+            windowState: .coldExpired,
+            cacheBustReason: .coldStart,
+            prefixHash: prefixHash,
+            isSystemPromptPinned: false,
+            shouldRunColdCacheCompaction: false
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func prepareHotStep(
+        branches: inout [AgentBranchCacheKey: BranchState],
+        key: AgentBranchCacheKey,
+        branch: BranchState,
+        now: Date,
+        currentToolsSignature: String,
+        currentGraphDigest: String,
+        currentNodeInfo: [String: NodeDigestInfo],
+        currentUntracked: Set<String>
+    ) -> BranchPrefixPreparationResult {
+        var updatedBranch = branch
+        let toolsChanged = updatedBranch.pinnedToolsSignature != currentToolsSignature
+        let cacheBustReason: AgentCacheBustReason = toolsChanged ? .toolsChanged : .none
+        if toolsChanged {
+            updatedBranch.pinnedToolsSignature = currentToolsSignature
         }
+
+        let deltaBlock: String?
+        if currentGraphDigest != updatedBranch.pinnedContextGraphDigest {
+            let summaryLines = computeDeltaSummaryLines(
+                pinnedNodeInfo: updatedBranch.pinnedNodeInfo,
+                currentNodeInfo: currentNodeInfo,
+                pinnedUntracked: updatedBranch.pinnedUntrackedPaths,
+                currentUntracked: currentUntracked,
+                currentDigest: currentGraphDigest
+            )
+            deltaBlock = AgentCacheTokens.makeContextGraphDeltaBlock(summaryLines: summaryLines)
+        } else {
+            deltaBlock = nil
+        }
+
+        updatedBranch.lastStepCompletedAt = now
+        branches[key] = updatedBranch
+
+        let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
+            systemPrompt: updatedBranch.pinnedSystemPrompt,
+            toolsSignatureHash: updatedBranch.pinnedToolsSignature
+        )
+        return BranchPrefixPreparationResult(
+            effectiveSystemPrompt: updatedBranch.pinnedSystemPrompt,
+            contextGraphDeltaBlock: deltaBlock,
+            windowState: .hot,
+            cacheBustReason: cacheBustReason,
+            prefixHash: prefixHash,
+            isSystemPromptPinned: true,
+            shouldRunColdCacheCompaction: false
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func prepareExpiredStep(
+        branches: inout [AgentBranchCacheKey: BranchState],
+        key: AgentBranchCacheKey,
+        branch: BranchState,
+        now: Date,
+        candidateSystemPrompt: String?,
+        currentToolsSignature: String,
+        currentGraphDigest: String,
+        currentNodeInfo: [String: NodeDigestInfo],
+        currentUntracked: Set<String>
+    ) -> BranchPrefixPreparationResult {
+        var updatedBranch = branch
+        updatedBranch.pinnedSystemPrompt = candidateSystemPrompt
+        updatedBranch.pinnedToolsSignature = currentToolsSignature
+        updatedBranch.pinnedContextGraphDigest = currentGraphDigest
+        updatedBranch.pinnedNodeInfo = currentNodeInfo
+        updatedBranch.pinnedUntrackedPaths = currentUntracked
+        updatedBranch.lastStepCompletedAt = now
+        branches[key] = updatedBranch
+
+        let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
+            systemPrompt: candidateSystemPrompt,
+            toolsSignatureHash: currentToolsSignature
+        )
+        return BranchPrefixPreparationResult(
+            effectiveSystemPrompt: candidateSystemPrompt,
+            contextGraphDeltaBlock: nil,
+            windowState: .coldExpired,
+            cacheBustReason: .ttlExpired,
+            prefixHash: prefixHash,
+            isSystemPromptPinned: false,
+            shouldRunColdCacheCompaction: true
+        )
     }
 
     /// Применяет ранее замаскированные паспорта Контура #5 к массиву сообщений ветки, сохраняя префикс диалога.
@@ -237,17 +288,6 @@ package final class BranchPromptCacheCoordinator: Sendable {
         }
     }
 
-    package func invalidateBranch(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        moduleKind: AgentModelModuleKind
-    ) {
-        let key = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
-        state.withLock { branches in
-            _ = branches.removeValue(forKey: key)
-        }
-    }
-
     package func invalidateAgent(sessionID: UUID, actorTag: AgentActorTag) {
         state.withLock { branches in
             branches = branches.filter { key, _ in
@@ -271,6 +311,7 @@ package final class BranchPromptCacheCoordinator: Sendable {
         }
     }
 
+    // periphery:ignore
     package func invalidateAll() {
         state.withLock { branches in
             branches.removeAll()

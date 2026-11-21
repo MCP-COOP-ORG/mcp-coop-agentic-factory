@@ -99,61 +99,72 @@ struct RuntimeSandboxSectionView: View {
     private var engineeringCard: some View {
         DSSurfaceCard {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    Text(AppStrings.Settings.engineeringSectionTitle(manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                    Text(AppStrings.Settings.generalSubtitle(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                }
-
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                    Text(AppStrings.Settings.engineeringFieldLabel(manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textSecondary)
-                    DSSegmentedControl(
-                        items: engineeringItems,
-                        selection: engineeringBinding,
-                        size: .regular,
-                        accessibilityID: AppAccessibilityIDs.Settings.engineeringModeControl
-                    )
-                    Text(AppStrings.engineeringModeDescription(settingsStore.engineeringMode, manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textMuted)
-                }
-
+                engineeringCardHeader
+                engineeringModeSection
                 DSDivider()
-
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                    Text(AppStrings.Settings.contextGraphFieldLabel(manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textSecondary)
-                    DSSegmentedControl(
-                        items: contextGraphItems,
-                        selection: contextGraphBinding,
-                        size: .regular,
-                        accessibilityID: AppAccessibilityIDs.Settings.contextGraphModeControl
-                    )
-                }
-
+                contextGraphModeSection
                 DSDivider()
-
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                    Text(AppStrings.Settings.rateLimitFieldLabel(manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textSecondary)
-                    DSSegmentedControl(
-                        items: rateLimitItems,
-                        selection: rateLimitBinding,
-                        size: .regular,
-                        accessibilityID: AppAccessibilityIDs.Settings.rateLimitModeControl
-                    )
-                    Text(AppStrings.rateLimitModeDescription(settingsStore.apiRateLimitMode, manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textMuted)
-                }
+                rateLimitModeSection
             }
+        }
+    }
+
+    private var engineeringCardHeader: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+            Text(AppStrings.Settings.engineeringSectionTitle(manager: languageManager))
+                .font(DSTypography.cardTitle)
+                .foregroundStyle(theme.textPrimary)
+            Text(AppStrings.Settings.generalSubtitle(manager: languageManager))
+                .font(DSTypography.caption)
+                .foregroundStyle(theme.textSecondary)
+        }
+    }
+
+    private var engineeringModeSection: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            Text(AppStrings.Settings.engineeringFieldLabel(manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+            DSSegmentedControl(
+                items: engineeringItems,
+                selection: engineeringBinding,
+                size: .regular,
+                accessibilityID: AppAccessibilityIDs.Settings.engineeringModeControl
+            )
+            Text(AppStrings.engineeringModeDescription(settingsStore.engineeringMode, manager: languageManager))
+                .font(DSTypography.caption)
+                .foregroundStyle(theme.textMuted)
+        }
+    }
+
+    private var contextGraphModeSection: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            Text(AppStrings.Settings.contextGraphFieldLabel(manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+            DSSegmentedControl(
+                items: contextGraphItems,
+                selection: contextGraphBinding,
+                size: .regular,
+                accessibilityID: AppAccessibilityIDs.Settings.contextGraphModeControl
+            )
+        }
+    }
+
+    private var rateLimitModeSection: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            Text(AppStrings.Settings.rateLimitFieldLabel(manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+            DSSegmentedControl(
+                items: rateLimitItems,
+                selection: rateLimitBinding,
+                size: .regular,
+                accessibilityID: AppAccessibilityIDs.Settings.rateLimitModeControl
+            )
+            Text(AppStrings.rateLimitModeDescription(settingsStore.apiRateLimitMode, manager: languageManager))
+                .font(DSTypography.caption)
+                .foregroundStyle(theme.textMuted)
         }
     }
 

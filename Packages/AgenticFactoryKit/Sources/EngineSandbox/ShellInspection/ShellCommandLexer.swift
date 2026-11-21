@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/ShellInspection/ShellCommandLexer.swift
 // ROLE: Детерминированный однопроходный O(N) лексер shell-строк с разбором кавычек, экранирования, конвейеров, редиректов и подоболочек.
 // BOUNDARIES: Запрещены регулярные выражения, запуск подпроцессов и платформенные UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Однопроходный лексер командной строки внутри EngineSandbox для статического анализа безопасности shell-вызовов.
 
 /// Операторы управления потоком выполнения и конвейеризации команд в POSIX/zsh оболочке.
 package enum ShellOperatorKind: String, Sendable, Equatable {
@@ -22,7 +22,7 @@ package enum ShellRedirectionKind: Sendable, Equatable {
     case descriptorDuplicate
 
     /// Показывает, создаёт или перезаписывает ли редирект целевой файл на диске.
-    package var isMutatingFileRedirect: Bool {
+    var isMutatingFileRedirect: Bool {
         self == .outputOverwrite || self == .outputAppend
     }
 }
@@ -69,13 +69,13 @@ package enum ShellCommandLexer: Sendable {
         static let tab: Character = "\t"
     }
 
-    package static func tokenize(_ commandLine: String) -> [ShellToken] {
-        lex(commandLine).tokens
+    private enum OperatorLengths {
+        static let pair = 2
+        static let triple = 3
     }
 
-    package static func lex(_ commandLine: String) -> ShellLexResult {
-        let chars = Array(commandLine)
-        let count = chars.count
+    private struct LexerCursor {
+        let chars: [Character]
         var index = 0
         var tokens: [ShellToken] = []
         var currentWord = ""
@@ -83,7 +83,11 @@ package enum ShellCommandLexer: Sendable {
         var pendingSubshells: [String] = []
         var hasUnterminated = false
 
-        func flushWord() {
+        var count: Int {
+            chars.count
+        }
+
+        mutating func flushWord() {
             if hasWordContent {
                 tokens.append(.word(currentWord))
                 currentWord.removeAll(keepingCapacity: true)
@@ -94,157 +98,201 @@ package enum ShellCommandLexer: Sendable {
             }
             pendingSubshells.removeAll(keepingCapacity: true)
         }
+    }
 
-        while index < count {
-            let char = chars[index]
-            if char == Syntax.space || char == Syntax.tab || char == Syntax.carriageReturn {
-                flushWord()
-                index += 1
+    package static func tokenize(_ commandLine: String) -> [ShellToken] {
+        lex(commandLine).tokens
+    }
+
+    package static func lex(_ commandLine: String) -> ShellLexResult {
+        var cursor = LexerCursor(chars: Array(commandLine))
+
+        while cursor.index < cursor.count {
+            let char = cursor.chars[cursor.index]
+            if consumeWhitespaceOrComment(char, cursor: &cursor) {
                 continue
             }
-            if char == Syntax.newline {
-                flushWord()
-                tokens.append(.controlOperator(.newline))
-                index += 1
+            if consumeQuotedOrEscaped(char, cursor: &cursor) {
                 continue
             }
-            if char == Syntax.hash, !hasWordContent {
-                while index < count, chars[index] != Syntax.newline {
-                    index += 1
-                }
+            if consumeSubshellOrOperator(char, cursor: &cursor) {
                 continue
             }
-            if char == Syntax.openParen, !hasWordContent {
-                let (inner, nextIndex, closed) = consumeBalancedParens(in: chars, from: index + 1)
-                if !closed {
-                    hasUnterminated = true
-                }
-                tokens.append(.subshell(inner))
-                index = nextIndex
-                continue
-            }
-            if char == Syntax.backslash {
-                hasWordContent = true
-                if index + 1 < count {
-                    if chars[index + 1] != Syntax.newline {
-                        currentWord.append(chars[index + 1])
-                    }
-                    index += 2
-                } else {
-                    hasUnterminated = true
-                    index += 1
-                }
-                continue
-            }
-            if char == Syntax.singleQuote {
-                hasWordContent = true
-                index += 1
-                var closed = false
-                while index < count {
-                    if chars[index] == Syntax.singleQuote {
-                        closed = true
-                        index += 1
-                        break
-                    }
-                    currentWord.append(chars[index])
-                    index += 1
-                }
-                if !closed {
-                    hasUnterminated = true
-                }
-                continue
-            }
-            if char == Syntax.doubleQuote {
-                hasWordContent = true
-                index += 1
-                var closed = false
-                while index < count {
-                    let inner = chars[index]
-                    if inner == Syntax.doubleQuote {
-                        closed = true
-                        index += 1
-                        break
-                    }
-                    if inner == Syntax.backslash, index + 1 < count {
-                        currentWord.append(chars[index + 1])
-                        index += 2
-                        continue
-                    }
-                    if inner == Syntax.dollar, index + 1 < count, chars[index + 1] == Syntax.openParen {
-                        let (subExpr, nextIdx, subClosed) = consumeBalancedParens(in: chars, from: index + 2)
-                        if !subClosed {
-                            hasUnterminated = true
-                        }
-                        pendingSubshells.append(subExpr)
-                        currentWord.append("$(\(subExpr))")
-                        index = nextIdx
-                        continue
-                    }
-                    if inner == Syntax.backtick {
-                        let (subExpr, nextIdx, subClosed) = consumeBackticks(in: chars, from: index + 1)
-                        if !subClosed {
-                            hasUnterminated = true
-                        }
-                        pendingSubshells.append(subExpr)
-                        currentWord.append("`\(subExpr)`")
-                        index = nextIdx
-                        continue
-                    }
-                    currentWord.append(inner)
-                    index += 1
-                }
-                if !closed {
-                    hasUnterminated = true
-                }
-                continue
-            }
-            if char == Syntax.dollar, index + 1 < count, chars[index + 1] == Syntax.openParen {
-                let (subExpr, nextIndex, closed) = consumeBalancedParens(in: chars, from: index + 2)
-                if !closed {
-                    hasUnterminated = true
-                }
-                if hasWordContent {
-                    currentWord.append("$(\(subExpr))")
-                    pendingSubshells.append(subExpr)
-                } else {
-                    tokens.append(.subshell(subExpr))
-                }
-                index = nextIndex
-                continue
-            }
-            if char == Syntax.backtick {
-                let (subExpr, nextIndex, closed) = consumeBackticks(in: chars, from: index + 1)
-                if !closed {
-                    hasUnterminated = true
-                }
-                if hasWordContent {
-                    currentWord.append("`\(subExpr)`")
-                    pendingSubshells.append(subExpr)
-                } else {
-                    tokens.append(.subshell(subExpr))
-                }
-                index = nextIndex
-                continue
-            }
-            if !hasWordContent, char.isWholeNumber,
-               let (redirectToken, nextIndex) = matchDescriptorRedirection(in: chars, from: index) {
-                tokens.append(redirectToken)
-                index = nextIndex
-                continue
-            }
-            if let (specialToken, nextIndex) = matchOperatorOrRedirection(in: chars, from: index) {
-                flushWord()
-                tokens.append(specialToken)
-                index = nextIndex
-                continue
-            }
-            hasWordContent = true
-            currentWord.append(char)
-            index += 1
+            cursor.hasWordContent = true
+            cursor.currentWord.append(char)
+            cursor.index += 1
         }
 
-        flushWord()
-        return ShellLexResult(tokens: tokens, hasUnterminatedConstruct: hasUnterminated)
+        cursor.flushWord()
+        return ShellLexResult(tokens: cursor.tokens, hasUnterminatedConstruct: cursor.hasUnterminated)
+    }
+
+    private static func consumeWhitespaceOrComment(_ char: Character, cursor: inout LexerCursor) -> Bool {
+        if char == Syntax.space || char == Syntax.tab || char == Syntax.carriageReturn {
+            cursor.flushWord()
+            cursor.index += 1
+            return true
+        }
+        if char == Syntax.newline {
+            cursor.flushWord()
+            cursor.tokens.append(.controlOperator(.newline))
+            cursor.index += 1
+            return true
+        }
+        if char == Syntax.hash, !cursor.hasWordContent {
+            while cursor.index < cursor.count, cursor.chars[cursor.index] != Syntax.newline {
+                cursor.index += 1
+            }
+            return true
+        }
+        return false
+    }
+
+    private static func consumeQuotedOrEscaped(_ char: Character, cursor: inout LexerCursor) -> Bool {
+        if char == Syntax.backslash {
+            cursor.hasWordContent = true
+            if cursor.index + 1 < cursor.count {
+                if cursor.chars[cursor.index + 1] != Syntax.newline {
+                    cursor.currentWord.append(cursor.chars[cursor.index + 1])
+                }
+                cursor.index += OperatorLengths.pair
+            } else {
+                cursor.hasUnterminated = true
+                cursor.index += 1
+            }
+            return true
+        }
+        if char == Syntax.singleQuote {
+            consumeSingleQuoted(cursor: &cursor)
+            return true
+        }
+        if char == Syntax.doubleQuote {
+            consumeDoubleQuoted(cursor: &cursor)
+            return true
+        }
+        return false
+    }
+
+    private static func consumeSingleQuoted(cursor: inout LexerCursor) {
+        cursor.hasWordContent = true
+        cursor.index += 1
+        var closed = false
+        while cursor.index < cursor.count {
+            if cursor.chars[cursor.index] == Syntax.singleQuote {
+                closed = true
+                cursor.index += 1
+                break
+            }
+            cursor.currentWord.append(cursor.chars[cursor.index])
+            cursor.index += 1
+        }
+        if !closed {
+            cursor.hasUnterminated = true
+        }
+    }
+
+    private static func consumeDoubleQuoted(cursor: inout LexerCursor) {
+        cursor.hasWordContent = true
+        cursor.index += 1
+        var closed = false
+        while cursor.index < cursor.count {
+            let inner = cursor.chars[cursor.index]
+            if inner == Syntax.doubleQuote {
+                closed = true
+                cursor.index += 1
+                break
+            }
+            if inner == Syntax.backslash, cursor.index + 1 < cursor.count {
+                cursor.currentWord.append(cursor.chars[cursor.index + 1])
+                cursor.index += OperatorLengths.pair
+                continue
+            }
+            if inner == Syntax.dollar, cursor.index + 1 < cursor.count,
+               cursor.chars[cursor.index + 1] == Syntax.openParen {
+                let (subExpr, nextIdx, subClosed) = consumeBalancedParens(
+                    in: cursor.chars,
+                    from: cursor.index + OperatorLengths.pair
+                )
+                if !subClosed {
+                    cursor.hasUnterminated = true
+                }
+                cursor.pendingSubshells.append(subExpr)
+                cursor.currentWord.append("$(\(subExpr))")
+                cursor.index = nextIdx
+                continue
+            }
+            if inner == Syntax.backtick {
+                let (subExpr, nextIdx, subClosed) = consumeBackticks(in: cursor.chars, from: cursor.index + 1)
+                if !subClosed {
+                    cursor.hasUnterminated = true
+                }
+                cursor.pendingSubshells.append(subExpr)
+                cursor.currentWord.append("`\(subExpr)`")
+                cursor.index = nextIdx
+                continue
+            }
+            cursor.currentWord.append(inner)
+            cursor.index += 1
+        }
+        if !closed {
+            cursor.hasUnterminated = true
+        }
+    }
+
+    private static func consumeSubshellOrOperator(_ char: Character, cursor: inout LexerCursor) -> Bool {
+        if char == Syntax.openParen, !cursor.hasWordContent {
+            let (inner, nextIndex, closed) = consumeBalancedParens(in: cursor.chars, from: cursor.index + 1)
+            if !closed {
+                cursor.hasUnterminated = true
+            }
+            cursor.tokens.append(.subshell(inner))
+            cursor.index = nextIndex
+            return true
+        }
+        if char == Syntax.dollar, cursor.index + 1 < cursor.count,
+           cursor.chars[cursor.index + 1] == Syntax.openParen {
+            let (subExpr, nextIndex, closed) = consumeBalancedParens(
+                in: cursor.chars,
+                from: cursor.index + OperatorLengths.pair
+            )
+            if !closed {
+                cursor.hasUnterminated = true
+            }
+            appendInlineSubshell(subExpr, wrapped: "$(\(subExpr))", cursor: &cursor)
+            cursor.index = nextIndex
+            return true
+        }
+        if char == Syntax.backtick {
+            let (subExpr, nextIndex, closed) = consumeBackticks(in: cursor.chars, from: cursor.index + 1)
+            if !closed {
+                cursor.hasUnterminated = true
+            }
+            appendInlineSubshell(subExpr, wrapped: "`\(subExpr)`", cursor: &cursor)
+            cursor.index = nextIndex
+            return true
+        }
+        if !cursor.hasWordContent, char.isWholeNumber,
+           let (redirectToken, nextIndex) = matchDescriptorRedirection(in: cursor.chars, from: cursor.index) {
+            cursor.tokens.append(redirectToken)
+            cursor.index = nextIndex
+            return true
+        }
+        if let (specialToken, nextIndex) = matchOperatorOrRedirection(in: cursor.chars, from: cursor.index) {
+            cursor.flushWord()
+            cursor.tokens.append(specialToken)
+            cursor.index = nextIndex
+            return true
+        }
+        return false
+    }
+
+    private static func appendInlineSubshell(_ subExpr: String, wrapped: String, cursor: inout LexerCursor) {
+        if cursor.hasWordContent {
+            cursor.currentWord.append(wrapped)
+            cursor.pendingSubshells.append(subExpr)
+        } else {
+            cursor.tokens.append(.subshell(subExpr))
+        }
     }
 
     // MARK: - Внутренние распознаватели операторов и подоболочек
@@ -280,10 +328,11 @@ package enum ShellCommandLexer: Sendable {
                 return (.controlOperator(.andIf), index + 2)
             }
             if next == Syntax.greaterThan {
-                if index + 2 < chars.count, chars[index + 2] == Syntax.greaterThan {
-                    return (.redirection(kind: .outputAppend, rawToken: "&>>"), index + 3)
+                if index + OperatorLengths.pair < chars.count,
+                   chars[index + OperatorLengths.pair] == Syntax.greaterThan {
+                    return (.redirection(kind: .outputAppend, rawToken: "&>>"), index + OperatorLengths.triple)
                 }
-                return (.redirection(kind: .outputOverwrite, rawToken: "&>"), index + 2)
+                return (.redirection(kind: .outputOverwrite, rawToken: "&>"), index + OperatorLengths.pair)
             }
             return (.controlOperator(.background), index + 1)
         }
@@ -298,10 +347,11 @@ package enum ShellCommandLexer: Sendable {
         let next: Character? = (index + 1 < chars.count) ? chars[index + 1] : nil
         if char == Syntax.lessThan {
             if next == Syntax.lessThan {
-                let isHereStr = index + 2 < chars.count && chars[index + 2] == Syntax.lessThan
+                let isHereStr = index + OperatorLengths.pair < chars.count
+                    && chars[index + OperatorLengths.pair] == Syntax.lessThan
                 return (
                     .redirection(kind: .input, rawToken: "\(prefix)\(isHereStr ? "<<<" : "<<")"),
-                    index + (isHereStr ? 3 : 2)
+                    index + (isHereStr ? OperatorLengths.triple : OperatorLengths.pair)
                 )
             }
             if next == Syntax.ampersand {

@@ -83,8 +83,6 @@ struct SubagentOrchestrationRuntimeTests {
         while startedGate.read({ $0.count < 2 }) {
             await Task.yield()
         }
-
-        // Гранулярная остановка SA-1 не затрагивает параллельно работающего SA-2.
         registry.cancelAgent(sessionID: sessionID, actorTag: sa1)
 
         let first = await sa1Outcome
@@ -94,14 +92,21 @@ struct SubagentOrchestrationRuntimeTests {
         #expect(second.wasCancelled == false)
         #expect(second.value == "sa2-completed")
 
-        // Каскадная остановка [MA] гасит всех активных агентов сессии.
+        await assertCascadeStopFromMainAgent(registry: registry, sessionID: sessionID, sa1: sa1)
+    }
+
+    private func assertCascadeStopFromMainAgent(
+        registry: AgentTurnCancellationRegistry,
+        sessionID: UUID,
+        sa1: AgentActorTag
+    ) async {
         let cascadeStarted = MutexBox<Set<AgentActorTag>>([])
         async let maCascade = registry.runInterruptibleTurn(
             sessionID: sessionID,
             actorTag: .mainAgent,
             operation: {
                 _ = cascadeStarted.withLock { $0.insert(.mainAgent) }
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(60))
                 return "ma-ok"
             },
             onCancelledFallback: { Fixtures.cancelledFallback }
@@ -111,7 +116,7 @@ struct SubagentOrchestrationRuntimeTests {
             actorTag: sa1,
             operation: {
                 _ = cascadeStarted.withLock { $0.insert(sa1) }
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(60))
                 return "sa-ok"
             },
             onCancelledFallback: { Fixtures.cancelledFallback }
@@ -179,6 +184,36 @@ struct SubagentOrchestrationRuntimeTests {
         let sa1 = AgentActorTag.subAgent(index: 1)
         let tracker = SubagentWorkingContextTracker()
 
+        assertLiveTrackerReadWriteAndSleep(
+            tracker: tracker,
+            sessionID: sessionID,
+            sa1: sa1,
+            tempDir: tempDir
+        )
+
+        let events = makeSubagentReconstructionEvents(sessionID: sessionID, sa1: sa1)
+        tracker.reconstructSession(
+            sessionID: sessionID,
+            declaredAgents: DefaultSystemHarnessProvider.shared.declaredSquadAgents,
+            eventsByAgent: [sa1: events],
+            telemetryByAgent: [:],
+            activeExecutingAgents: [],
+            workspaceRootURL: tempDir,
+            contextGraph: .empty
+        )
+        let reconstructed = tracker.workingContextSnapshot(sessionID: sessionID, actorTag: sa1)
+        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.standby)
+        #expect(reconstructed.activeBrief == Fixtures.sampleObjective)
+        #expect(reconstructed.recommendedNodeIDs == [Fixtures.sampleNodeModSandbox])
+        #expect(reconstructed.touchedFiles.map { $0.relativePath } == [Fixtures.sampleFilePath])
+    }
+
+    private func assertLiveTrackerReadWriteAndSleep(
+        tracker: SubagentWorkingContextTracker,
+        sessionID: UUID,
+        sa1: AgentActorTag,
+        tempDir: URL
+    ) {
         let request = SubagentDelegationRequest(
             targetAgent: sa1,
             roleSlug: Fixtures.implementerSlug,
@@ -195,40 +230,29 @@ struct SubagentOrchestrationRuntimeTests {
         )
         #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.working)
 
-        let readCall = AgentToolCall(
-            id: Fixtures.callIDOne,
-            toolName: AgentToolTokens.readFileToolName,
-            argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
-        )
         tracker.recordToolCallCompleted(
-            sessionID: sessionID,
-            actorTag: sa1,
-            call: readCall,
+            sessionID: sessionID, actorTag: sa1,
+            call: AgentToolCall(
+                id: Fixtures.callIDOne, toolName: AgentToolTokens.readFileToolName,
+                argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
+            ),
             result: AgentToolResult(
-                toolCallID: Fixtures.callIDOne,
-                toolName: AgentToolTokens.readFileToolName,
+                toolCallID: Fixtures.callIDOne, toolName: AgentToolTokens.readFileToolName,
                 content: Fixtures.sampleFileContent
             ),
-            workspaceRootURL: tempDir,
-            contextGraph: .empty
-        )
-        let editCall = AgentToolCall(
-            id: Fixtures.callIDTwo,
-            toolName: AgentToolTokens.editFileToolName,
-            argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
+            workspaceRootURL: tempDir, contextGraph: .empty
         )
         tracker.recordToolCallCompleted(
-            sessionID: sessionID,
-            actorTag: sa1,
-            call: editCall,
-            result: AgentToolResult(
-                toolCallID: Fixtures.callIDTwo,
-                toolName: AgentToolTokens.editFileToolName,
-                content: "Edited",
-                modifiedRelativePaths: [Fixtures.sampleFilePath]
+            sessionID: sessionID, actorTag: sa1,
+            call: AgentToolCall(
+                id: Fixtures.callIDTwo, toolName: AgentToolTokens.editFileToolName,
+                argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
             ),
-            workspaceRootURL: tempDir,
-            contextGraph: .empty
+            result: AgentToolResult(
+                toolCallID: Fixtures.callIDTwo, toolName: AgentToolTokens.editFileToolName,
+                content: "Edited", modifiedRelativePaths: [Fixtures.sampleFilePath]
+            ),
+            workspaceRootURL: tempDir, contextGraph: .empty
         )
 
         let workingSnap = tracker.workingContextSnapshot(sessionID: sessionID, actorTag: sa1)
@@ -248,9 +272,10 @@ struct SubagentOrchestrationRuntimeTests {
         tracker.resetSubagentToSleep(sessionID: sessionID, actorTag: sa1)
         #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.sleeping)
         #expect(tracker.workingContextSnapshot(sessionID: sessionID, actorTag: sa1).isEmpty)
+    }
 
-        // Проверка реконструкции из JSONL-последовательности с отсечкой по resetMemory: true.
-        let events: [AgentSessionEvent] = [
+    private func makeSubagentReconstructionEvents(sessionID: UUID, sa1: AgentActorTag) -> [AgentSessionEvent] {
+        [
             AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: sa1,
@@ -305,21 +330,6 @@ struct SubagentOrchestrationRuntimeTests {
                 payload: .subagentStateChanged(state: .standby, resetMemory: false)
             )
         ]
-
-        tracker.reconstructSession(
-            sessionID: sessionID,
-            declaredAgents: DefaultSystemHarnessProvider.shared.declaredSquadAgents,
-            eventsByAgent: [sa1: events],
-            telemetryByAgent: [:],
-            activeExecutingAgents: [],
-            workspaceRootURL: tempDir,
-            contextGraph: .empty
-        )
-        let reconstructed = tracker.workingContextSnapshot(sessionID: sessionID, actorTag: sa1)
-        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.standby)
-        #expect(reconstructed.activeBrief == Fixtures.sampleObjective)
-        #expect(reconstructed.recommendedNodeIDs == [Fixtures.sampleNodeModSandbox])
-        #expect(reconstructed.touchedFiles.map { $0.relativePath } == [Fixtures.sampleFilePath])
     }
 
     @Test
@@ -329,6 +339,66 @@ struct SubagentOrchestrationRuntimeTests {
         defer { harness.cleanup() }
 
         let authority = try await harness.kernel.bootstrapSession()
+        let sampleFileURL = authority.rootDirectoryURL.appendingPathComponent(Fixtures.sampleFilePath)
+        try FileManager.default.createDirectory(
+            at: sampleFileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data(Fixtures.sampleFileContent.utf8).write(to: sampleFileURL)
+
+        let streamEventsCount = MutexBox<Int>(0)
+        let service = try makeExplorerOrchestrationService(harness: harness, streamEventsCount: streamEventsCount)
+        let parentContext = AgentToolExecutionContext(
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent,
+            workspaceAuthority: authority
+        )
+
+        let rejectedMA = await service.executeDelegation(
+            callID: Fixtures.callIDOne,
+            rawAgentIdentifier: Fixtures.mainAgentCode,
+            objective: Fixtures.sampleObjective,
+            targetContextNodeIDs: [],
+            allowedRelativePaths: [],
+            resetContext: false,
+            parentContext: parentContext
+        )
+        #expect(rejectedMA.isError == true)
+
+        let rejectedUnknown = await service.executeDelegation(
+            callID: Fixtures.callIDTwo,
+            rawAgentIdentifier: Fixtures.unknownSlug,
+            objective: Fixtures.sampleObjective,
+            targetContextNodeIDs: [],
+            allowedRelativePaths: [],
+            resetContext: false,
+            parentContext: parentContext
+        )
+        #expect(rejectedUnknown.isError == true)
+
+        let explorerResult = await service.executeDelegation(
+            callID: Fixtures.callIDOne,
+            rawAgentIdentifier: Fixtures.explorerSlug,
+            objective: Fixtures.sampleObjective,
+            targetContextNodeIDs: [Fixtures.sampleNodeModRuntime],
+            allowedRelativePaths: ["Sources"],
+            resetContext: true,
+            parentContext: parentContext
+        )
+        #expect(explorerResult.isError == false)
+        #expect(explorerResult.content.contains("Explorer found SampleFile version 1."))
+        #expect(explorerResult.content.contains(Fixtures.footprintOpeningTag))
+        #expect(explorerResult.content.contains("Sources/SampleFile.swift (read)"))
+
+        let sa1 = AgentActorTag.subAgent(index: 1)
+        #expect(harness.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == .standby)
+        #expect(streamEventsCount.value == 2)
+    }
+
+    private func makeExplorerOrchestrationService(
+        harness: SubagentTestEnvironment,
+        streamEventsCount: MutexBox<Int>
+    ) throws -> SubagentOrchestrationService {
         let model = LLMModelDescriptor(
             title: Fixtures.modelTitle,
             provider: Fixtures.provider,
@@ -337,14 +407,6 @@ struct SubagentOrchestrationRuntimeTests {
             isDefault: true
         )
         try harness.keychain.saveAPIKey(Fixtures.apiKey, forModelID: model.id)
-
-        let sampleFileURL = authority.rootDirectoryURL.appendingPathComponent(Fixtures.sampleFilePath)
-        try FileManager.default.createDirectory(
-            at: sampleFileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try Data(Fixtures.sampleFileContent.utf8).write(to: sampleFileURL)
-
         harness.llmClient.enqueueEvents([
             .toolCall(AgentToolCall(
                 id: Fixtures.callIDOne,
@@ -358,7 +420,6 @@ struct SubagentOrchestrationRuntimeTests {
             .usage(LLMTokenUsage(inputTokens: 110, outputTokens: 25))
         ])
 
-        let streamEventsCount = MutexBox<Int>(0)
         let bridge = SubagentRuntimeUIBridge(
             readSessionSnapshot: { targetAgent in
                 let manifest = AgentManifestDescriptor.defaultManifest(
@@ -376,7 +437,7 @@ struct SubagentOrchestrationRuntimeTests {
             onStreamingFinished: { _, _, _, _ in streamEventsCount.withLock { $0 += 1 } }
         )
 
-        let service = SubagentOrchestrationService(
+        return SubagentOrchestrationService(
             kernel: harness.kernel,
             keychainStore: harness.keychain,
             llmClient: harness.llmClient,
@@ -385,56 +446,5 @@ struct SubagentOrchestrationRuntimeTests {
             workingContextTracker: harness.tracker,
             uiBridge: bridge
         )
-
-        let parentContext = AgentToolExecutionContext(
-            sessionID: authority.sessionID,
-            actorTag: .mainAgent,
-            workspaceAuthority: authority
-        )
-
-        // 1. Попытка делегировать в [MA] отклоняется с ошибкой.
-        let rejectedMA = await service.executeDelegation(
-            callID: Fixtures.callIDOne,
-            rawAgentIdentifier: Fixtures.mainAgentCode,
-            objective: Fixtures.sampleObjective,
-            targetContextNodeIDs: [],
-            allowedRelativePaths: [],
-            resetContext: false,
-            parentContext: parentContext
-        )
-        #expect(rejectedMA.isError == true)
-
-        // 2. Попытка делегировать несуществующему слаговому идентификатору отклоняется с ошибкой.
-        let rejectedUnknown = await service.executeDelegation(
-            callID: Fixtures.callIDTwo,
-            rawAgentIdentifier: Fixtures.unknownSlug,
-            objective: Fixtures.sampleObjective,
-            targetContextNodeIDs: [],
-            allowedRelativePaths: [],
-            resetContext: false,
-            parentContext: parentContext
-        )
-        #expect(rejectedUnknown.isError == true)
-
-        // 3. Делегирование в Explorer исполняет автономный Loop и переводит SA-1 в Standby с
-        // <subagent_memory_footprint>.
-        let explorerResult = await service.executeDelegation(
-            callID: Fixtures.callIDOne,
-            rawAgentIdentifier: Fixtures.explorerSlug,
-            objective: Fixtures.sampleObjective,
-            targetContextNodeIDs: [Fixtures.sampleNodeModRuntime],
-            allowedRelativePaths: ["Sources"],
-            resetContext: true,
-            parentContext: parentContext
-        )
-        #expect(explorerResult.isError == false)
-        #expect(explorerResult.content.contains("Explorer found SampleFile version 1."))
-        #expect(explorerResult.content.contains(Fixtures.footprintOpeningTag))
-        #expect(explorerResult.content.contains("Sources/SampleFile.swift (read)"))
-
-        let sa1 = AgentActorTag.subAgent(index: 1)
-        #expect(harness.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == SubagentLifecycleState
-            .standby)
-        #expect(streamEventsCount.value == 2)
     }
 }

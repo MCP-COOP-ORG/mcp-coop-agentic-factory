@@ -133,64 +133,7 @@ package struct ChatOperationsStripView: View, Equatable {
                     onToggleStep(step.id)
                 }
             } label: {
-                HStack(spacing: DSSpacing.xs) {
-                    DSAgentBadge(actorTag: step.actorTag, size: .micro)
-
-                    Image(systemName: iconSymbol(for: step.kind))
-                        .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
-                        .foregroundStyle(statusColor(for: step.status))
-
-                    Text(verbatim: step.title)
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-
-                    if let target = step.targetLabel?.trimmedNonEmpty {
-                        Text(verbatim: target)
-                            .font(DSTypography.monoCaption)
-                            .foregroundStyle(theme.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    if let diff = step.diffStat, diff.addedLines > 0 || diff.deletedLines > 0 {
-                        HStack(spacing: DSSpacing.xxs) {
-                            if diff.addedLines > 0 {
-                                Text(verbatim: "+\(diff.addedLines)")
-                                    .font(DSTypography.monoMicro)
-                                    .foregroundStyle(theme.statusSuccess)
-                            }
-                            if diff.deletedLines > 0 {
-                                Text(verbatim: "-\(diff.deletedLines)")
-                                    .font(DSTypography.monoMicro)
-                                    .foregroundStyle(theme.statusError)
-                            }
-                        }
-                    }
-
-                    if isBrowserStep(step.kind) {
-                        DSButton(
-                            title: AppStrings.Chat.openLiveBrowser(manager: languageManager),
-                            leadingSymbol: AppSymbols.globe,
-                            variant: .ghost,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.Chat.openLiveBrowserButton
-                        ) {
-                            onOpenLiveBrowser()
-                        }
-                    }
-
-                    stepTimingView(step)
-
-                    if hasDetails {
-                        Image(systemName: isDetailExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
-                            .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
-                            .foregroundStyle(theme.textMuted)
-                    }
-                }
-                .dsElevatedInteractiveRow()
+                stepRowLabel(step, hasDetails: hasDetails, isDetailExpanded: isDetailExpanded)
             }
             .buttonStyle(.plain)
             .pointingHandCursor()
@@ -203,6 +146,80 @@ package struct ChatOperationsStripView: View, Equatable {
             if isDetailExpanded, let detail = step.detailContent?.trimmedNonEmpty {
                 DSCodeScrollSurface(text: detail)
             }
+        }
+    }
+
+    private func stepRowLabel(
+        _ step: ConversationAgentStepItem,
+        hasDetails: Bool,
+        isDetailExpanded: Bool
+    ) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            DSAgentBadge(actorTag: step.actorTag, size: .micro)
+
+            Image(systemName: iconSymbol(for: step.kind))
+                .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
+                .foregroundStyle(statusColor(for: step.status))
+
+            Text(verbatim: step.title)
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+
+            if let target = step.targetLabel?.trimmedNonEmpty {
+                Text(verbatim: target)
+                    .font(DSTypography.monoCaption)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer(minLength: 0)
+
+            stepTrailingAccessories(step, hasDetails: hasDetails, isDetailExpanded: isDetailExpanded)
+        }
+        .dsElevatedInteractiveRow()
+    }
+
+    @ViewBuilder
+    private func stepTrailingAccessories(
+        _ step: ConversationAgentStepItem,
+        hasDetails: Bool,
+        isDetailExpanded: Bool
+    ) -> some View {
+        if let diff = step.diffStat, diff.addedLines > 0 || diff.deletedLines > 0 {
+            HStack(spacing: DSSpacing.xxs) {
+                if diff.addedLines > 0 {
+                    Text(verbatim: "+\(diff.addedLines)")
+                        .font(DSTypography.monoMicro)
+                        .foregroundStyle(theme.statusSuccess)
+                }
+                if diff.deletedLines > 0 {
+                    Text(verbatim: "-\(diff.deletedLines)")
+                        .font(DSTypography.monoMicro)
+                        .foregroundStyle(theme.statusError)
+                }
+            }
+        }
+
+        if isBrowserStep(step.kind) {
+            DSButton(
+                title: AppStrings.Chat.openLiveBrowser(manager: languageManager),
+                leadingSymbol: AppSymbols.globe,
+                variant: .ghost,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.Chat.openLiveBrowserButton
+            ) {
+                onOpenLiveBrowser()
+            }
+        }
+
+        stepTimingView(step)
+
+        if hasDetails {
+            Image(systemName: isDetailExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
+                .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
+                .foregroundStyle(theme.textMuted)
         }
     }
 

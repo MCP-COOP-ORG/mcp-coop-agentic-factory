@@ -34,6 +34,7 @@ extension LiveOrchestrationAndInspectorPorts {
     }
 
     @concurrent
+    // swiftlint:disable:next function_parameter_count
     static func loadOrchestrationPayloadOffMainActor(
         sessionID: UUID?,
         authority: WorkspaceAuthority?,
@@ -50,73 +51,208 @@ extension LiveOrchestrationAndInspectorPorts {
         kernel: AgentKernel
     ) async -> OrchestrationOffloadedPayload {
         let harnessProvider = DefaultSystemHarnessProvider.shared
-        var agentCatalog = (try? agentCatalogStore.loadCatalogConfiguration())
-            ?? .defaultSquadConfiguration()
-        agentCatalog.synchronizeSystemHarnessDefaults()
-
-        let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
-            ?? LLMModelCatalogConfiguration()
-        var modelChains = mapModelChains(
-            from: modelCatalog,
+        var (agentCatalog, modelChains) = loadBaseCatalogs(
+            agentCatalogStore: agentCatalogStore,
+            modelCatalogStore: modelCatalogStore,
             declaredAgents: harnessProvider.declaredSquadAgents
         )
+        let sessionOverrides = await loadSessionWorkspaceOverrides(
+            sessionID: sessionID,
+            sessionEventStore: sessionEventStore,
+            modelChains: &modelChains
+        )
+        let roleSpecsByTag = Dictionary(
+            uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map { ($0.actorTag, $0) }
+        )
+
+        let harness = buildOrchestrationHarnessContext(
+            authority: authority,
+            homeDirectoryURL: homeDirectoryURL,
+            agentCatalogStore: agentCatalogStore,
+            harnessScanner: harnessScanner,
+            turnOrchestrator: turnOrchestrator,
+            disabledHarnessIDsByAgent: sessionOverrides.disabledHarnessIDsByAgent,
+            agentCatalog: &agentCatalog
+        )
+
+        let contextGraph = contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
+        let mcpSnapshots = await mcpSessionPool.currentSnapshots()
+        let configuredMCPSecretKeysByServerID = loadConfiguredMCPSecrets(
+            mcpSnapshots: mcpSnapshots,
+            mcpKeychainStore: mcpKeychainStore
+        )
+        let squad = await loadSquadTelemetry(
+            sessionID: sessionID, authority: authority, contextGraph: contextGraph,
+            turnOrchestrator: turnOrchestrator, kernel: kernel
+        )
+
+        return OrchestrationOffloadedPayload(
+            activeManifest: agentCatalog.manifest(for: selectedAgent)
+                ?? AgentManifestDescriptor.defaultManifest(for: selectedAgent),
+            agentCatalog: agentCatalog,
+            modelChains: modelChains,
+            lifecycleStates: squad.lifecycleStates,
+            workingContexts: squad.workingContexts,
+            harnessCatalog: harness.harnessCatalog,
+            disabledHarnessIDs: harness.disabledHarnessIDs,
+            disabledHarnessIDsByAgent: sessionOverrides.disabledHarnessIDsByAgent,
+            roleDefaultDisabledHarnessIDsByAgent: harness.roleDefaultDisabledHarnessIDsByAgent,
+            contextGraph: contextGraph,
+            mcpSnapshots: mcpSnapshots,
+            harnessRibbonSnapshotsByKind: sessionOverrides.harnessRibbonSnapshotsByKind,
+            mcpRibbonSnapshot: sessionOverrides.mcpRibbonSnapshot,
+            mcpConnectorPresets: MCPConnectorPresetCatalog.allPresets,
+            configuredMCPSecretKeysByServerID: configuredMCPSecretKeysByServerID,
+            telemetryByAgent: squad.telemetryByAgent,
+            subagentGridSnapshot: sessionOverrides.subagentGridSnapshot,
+            sessionOverriddenSlots: sessionOverrides.sessionOverriddenSlots,
+            roleSpecsByTag: roleSpecsByTag
+        )
+    }
+
+    private struct SessionWorkspaceOverrides {
         var sessionOverriddenSlots: Set<AgentModelModuleKind> = []
         var subagentGridSnapshot: SessionTileListSnapshot?
         var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot] = [:]
         var mcpRibbonSnapshot: SessionTileListSnapshot?
         var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:]
+    }
 
-        if let sessionID,
-           let sessionManifest = try? await sessionEventStore.loadManifest(sessionID: sessionID),
-           let workspaceSnapshot = sessionManifest.workspaceSnapshot {
-            subagentGridSnapshot = workspaceSnapshot.agentListSnapshot
-            mcpRibbonSnapshot = workspaceSnapshot.mcpRibbonSnapshot
-            if let rawRibbons = workspaceSnapshot.harnessRibbonSnapshotsByKind {
-                for (kindRaw, snap) in rawRibbons {
-                    if let kind = HarnessEntityKind(rawValue: kindRaw) {
-                        harnessRibbonSnapshotsByKind[kind] = snap
-                    }
-                }
-            }
-            if let rawDisabledByAgent = workspaceSnapshot.disabledHarnessIDsByAgent {
-                for (code, ids) in rawDisabledByAgent {
-                    if let tag = AgentActorTag.parse(code: code) {
-                        disabledHarnessIDsByAgent[tag] = Set(ids)
-                    }
-                }
-            }
-            if let sessionChains = workspaceSnapshot.moduleChainsByAgent {
-                for (agentCode, slotMap) in sessionChains {
-                    guard let tag = AgentActorTag.parse(code: agentCode) else { continue }
-                    var mappedSlots = modelChains[tag] ?? [:]
-                    for (slotRaw, ids) in slotMap {
-                        guard let slot = AgentModelModuleKind(rawValue: slotRaw) else { continue }
-                        mappedSlots[slot] = ids
-                        if tag == .mainAgent {
-                            sessionOverriddenSlots.insert(slot)
-                        }
-                    }
-                    modelChains[tag] = mappedSlots
+    private nonisolated static func loadBaseCatalogs(
+        agentCatalogStore: AgentCatalogStore,
+        modelCatalogStore: ModelCatalogStore,
+        declaredAgents: [AgentActorTag]
+    ) -> (AgentCatalogConfiguration, [AgentActorTag: [AgentModelModuleKind: [UUID]]]) {
+        var agentCatalog = (try? agentCatalogStore.loadCatalogConfiguration())
+            ?? .defaultSquadConfiguration()
+        agentCatalog.synchronizeSystemHarnessDefaults()
+        let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
+            ?? LLMModelCatalogConfiguration()
+        let modelChains = mapModelChains(from: modelCatalog, declaredAgents: declaredAgents)
+        return (agentCatalog, modelChains)
+    }
+
+    private static func loadSessionWorkspaceOverrides(
+        sessionID: UUID?,
+        sessionEventStore: JSONLSessionEventStore,
+        modelChains: inout [AgentActorTag: [AgentModelModuleKind: [UUID]]]
+    ) async -> SessionWorkspaceOverrides {
+        var overrides = SessionWorkspaceOverrides()
+        guard let sessionID,
+              let sessionManifest = try? await sessionEventStore.loadManifest(sessionID: sessionID),
+              let workspaceSnapshot = sessionManifest.workspaceSnapshot else {
+            return overrides
+        }
+        overrides.subagentGridSnapshot = workspaceSnapshot.agentListSnapshot
+        overrides.mcpRibbonSnapshot = workspaceSnapshot.mcpRibbonSnapshot
+        if let rawRibbons = workspaceSnapshot.harnessRibbonSnapshotsByKind {
+            for (kindRaw, snap) in rawRibbons {
+                if let kind = HarnessEntityKind(rawValue: kindRaw) {
+                    overrides.harnessRibbonSnapshotsByKind[kind] = snap
                 }
             }
         }
+        if let rawDisabledByAgent = workspaceSnapshot.disabledHarnessIDsByAgent {
+            for (code, ids) in rawDisabledByAgent {
+                if let tag = AgentActorTag.parse(code: code) {
+                    overrides.disabledHarnessIDsByAgent[tag] = Set(ids)
+                }
+            }
+        }
+        if let sessionChains = workspaceSnapshot.moduleChainsByAgent {
+            applySessionModelChains(
+                sessionChains,
+                into: &modelChains,
+                overriddenSlots: &overrides.sessionOverriddenSlots
+            )
+        }
+        return overrides
+    }
 
-        let roleSpecsByTag = Dictionary(
-            uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map { ($0.actorTag, $0) }
+    private static func applySessionModelChains(
+        _ sessionChains: [String: [String: [UUID]]],
+        into modelChains: inout [AgentActorTag: [AgentModelModuleKind: [UUID]]],
+        overriddenSlots: inout Set<AgentModelModuleKind>
+    ) {
+        for (agentCode, slotMap) in sessionChains {
+            guard let tag = AgentActorTag.parse(code: agentCode) else { continue }
+            var mappedSlots = modelChains[tag] ?? [:]
+            for (slotRaw, ids) in slotMap {
+                guard let slot = AgentModelModuleKind(rawValue: slotRaw) else { continue }
+                mappedSlots[slot] = ids
+                if tag == .mainAgent {
+                    overriddenSlots.insert(slot)
+                }
+            }
+            modelChains[tag] = mappedSlots
+        }
+    }
+
+    private static func loadSquadTelemetry(
+        sessionID: UUID?,
+        authority: WorkspaceAuthority?,
+        contextGraph: ContextGraphSnapshot,
+        turnOrchestrator: RuntimeTurnOrchestrator,
+        kernel: AgentKernel
+    ) async -> (
+        lifecycleStates: [AgentActorTag: SubagentLifecycleState],
+        workingContexts: [AgentActorTag: SubagentWorkingContextSnapshot],
+        telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+    ) {
+        guard let sessionID else { return ([:], [:], [:]) }
+        let squad = await turnOrchestrator.reconstructSquadState(
+            sessionID: sessionID,
+            workspaceRootURL: authority?.rootDirectoryURL,
+            contextGraph: contextGraph
         )
+        let telemetry = squad.telemetryByAgent.isEmpty
+            ? await kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
+            : squad.telemetryByAgent
+        return (squad.lifecycleStates, squad.workingContexts, telemetry)
+    }
 
+    // swiftlint:disable:next function_parameter_count
+    private nonisolated static func buildOrchestrationHarnessContext(
+        authority: WorkspaceAuthority?,
+        homeDirectoryURL: URL,
+        agentCatalogStore: AgentCatalogStore,
+        harnessScanner: WorkspaceHarnessScanner,
+        turnOrchestrator: RuntimeTurnOrchestrator,
+        disabledHarnessIDsByAgent: [AgentActorTag: Set<String>],
+        agentCatalog: inout AgentCatalogConfiguration
+    ) -> (
+        harnessCatalog: HarnessCatalogSnapshot,
+        disabledHarnessIDs: Set<String>,
+        roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
+    ) {
         let harnessCatalog = harnessScanner.scanHarness(
             workspaceAuthority: authority,
             homeDirectoryURL: homeDirectoryURL
         )
-        let roleDefaultDisabledHarnessIDsByAgent = (try? agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ??
-            [:]
+        let roleDefaults = (try? agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
         let disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: .mainAgent,
             catalog: harnessCatalog,
             sessionDisabledByAgent: disabledHarnessIDsByAgent,
-            roleDefaultDisabledByAgent: roleDefaultDisabledHarnessIDsByAgent
+            roleDefaultDisabledByAgent: roleDefaults
         )
+        syncAgentHarnessOverrides(
+            disabledHarnessIDsByAgent: disabledHarnessIDsByAgent,
+            disabledHarnessIDs: disabledHarnessIDs,
+            harnessCatalog: harnessCatalog,
+            turnOrchestrator: turnOrchestrator,
+            agentCatalog: &agentCatalog
+        )
+        return (harnessCatalog, disabledHarnessIDs, roleDefaults)
+    }
+
+    private nonisolated static func syncAgentHarnessOverrides(
+        disabledHarnessIDsByAgent: [AgentActorTag: Set<String>],
+        disabledHarnessIDs: Set<String>,
+        harnessCatalog: HarnessCatalogSnapshot,
+        turnOrchestrator: RuntimeTurnOrchestrator,
+        agentCatalog: inout AgentCatalogConfiguration
+    ) {
         var disabledOverridesByCode: [String: [String]] = [:]
         for (tag, ids) in disabledHarnessIDsByAgent {
             disabledOverridesByCode[tag.code] = ids.sorted()
@@ -129,61 +265,23 @@ extension LiveOrchestrationAndInspectorPorts {
             disabledOverridesByAgentCode: disabledOverridesByCode,
             in: &agentCatalog
         )
+    }
 
-        let contextGraph = contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
-        let mcpSnapshots = await mcpSessionPool.currentSnapshots()
-        var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
+    private nonisolated static func loadConfiguredMCPSecrets(
+        mcpSnapshots: [String: MCPServerSessionSnapshot],
+        mcpKeychainStore: any MCPKeychainStoring
+    ) -> [String: Set<String>] {
+        var configured: [String: Set<String>] = [:]
         for snapshot in mcpSnapshots.values where !snapshot.requiredEnvKeys.isEmpty {
             let loaded = mcpKeychainStore.loadConfiguredSecrets(
                 for: snapshot.serverID,
                 keyNames: snapshot.requiredEnvKeys
             )
             if !loaded.isEmpty {
-                configuredMCPSecretKeysByServerID[snapshot.serverID] = Set(loaded.keys)
+                configured[snapshot.serverID] = Set(loaded.keys)
             }
         }
-
-        var lifecycleStates: [AgentActorTag: SubagentLifecycleState] = [:]
-        var workingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [:]
-        var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:]
-
-        if let sessionID {
-            let squad = await turnOrchestrator.reconstructSquadState(
-                sessionID: sessionID,
-                workspaceRootURL: authority?.rootDirectoryURL,
-                contextGraph: contextGraph
-            )
-            lifecycleStates = squad.lifecycleStates
-            workingContexts = squad.workingContexts
-            telemetryByAgent = squad.telemetryByAgent.isEmpty
-                ? await kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
-                : squad.telemetryByAgent
-        }
-
-        let activeManifest = agentCatalog.manifest(for: selectedAgent)
-            ?? AgentManifestDescriptor.defaultManifest(for: selectedAgent)
-
-        return OrchestrationOffloadedPayload(
-            activeManifest: activeManifest,
-            agentCatalog: agentCatalog,
-            modelChains: modelChains,
-            lifecycleStates: lifecycleStates,
-            workingContexts: workingContexts,
-            harnessCatalog: harnessCatalog,
-            disabledHarnessIDs: disabledHarnessIDs,
-            disabledHarnessIDsByAgent: disabledHarnessIDsByAgent,
-            roleDefaultDisabledHarnessIDsByAgent: roleDefaultDisabledHarnessIDsByAgent,
-            contextGraph: contextGraph,
-            mcpSnapshots: mcpSnapshots,
-            harnessRibbonSnapshotsByKind: harnessRibbonSnapshotsByKind,
-            mcpRibbonSnapshot: mcpRibbonSnapshot,
-            mcpConnectorPresets: MCPConnectorPresetCatalog.allPresets,
-            configuredMCPSecretKeysByServerID: configuredMCPSecretKeysByServerID,
-            telemetryByAgent: telemetryByAgent,
-            subagentGridSnapshot: subagentGridSnapshot,
-            sessionOverriddenSlots: sessionOverriddenSlots,
-            roleSpecsByTag: roleSpecsByTag
-        )
+        return configured
     }
 
     @concurrent
@@ -340,103 +438,5 @@ extension LiveOrchestrationAndInspectorPorts {
     ) async -> SafeGitCommandRunner.CommandOutput {
         let runner = SafeGitCommandRunner()
         return runner.commitAllChanges(message: message, in: authority.rootDirectoryURL)
-    }
-}
-
-extension LiveChatAndComposerPorts {
-    @concurrent
-    static func buildAutocompleteOffMainActor(
-        authority: WorkspaceAuthority?,
-        homeDirectoryURL: URL,
-        cachedHarness: HarnessCatalogSnapshot?,
-        cachedContextGraph: ContextGraphSnapshot?,
-        disabledIDs: Set<String>,
-        contextGraphMode: AgentContextGraphMode,
-        changedFiles: [AgentChangedFileItem],
-        unpushedCommits: [AgentUnpushedCommitItem],
-        sessionArtifacts: [AgentArtifactItem],
-        mcpResources: [MCPDiscoveredResourceDescriptor],
-        harnessScanner: WorkspaceHarnessScanner,
-        contextGraphScanner: WorkspaceContextGraphScanner,
-        slashAndMentionService: RuntimeSlashAndMentionService
-    ) async -> (
-        slashCommands: [SlashCommandDescriptor],
-        atMentions: [AtMentionCandidateDescriptor]
-    ) {
-        let harnessCatalog = cachedHarness ?? harnessScanner.scanHarness(
-            workspaceAuthority: authority,
-            homeDirectoryURL: homeDirectoryURL
-        )
-        let slashCommands = slashAndMentionService.availableSlashCommands(
-            harnessCatalog: harnessCatalog,
-            disabledHarnessIDs: disabledIDs
-        )
-        let contextGraph = cachedContextGraph
-            ?? contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
-
-        let catalogInput = AtMentionCatalogInput(
-            workspaceAuthority: authority,
-            contextGraphMode: contextGraphMode,
-            contextGraphSnapshot: contextGraph,
-            changedFiles: changedFiles,
-            unpushedCommits: unpushedCommits,
-            sessionArtifacts: sessionArtifacts,
-            mcpResources: mcpResources,
-            squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
-        )
-        let mentionSnapshot = slashAndMentionService.buildAtMentionCatalog(input: catalogInput)
-        return (slashCommands, mentionSnapshot.allCandidates)
-    }
-
-    @concurrent
-    static func loadTimelinePayloadOffMainActor(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        catalogService: SessionCatalogService,
-        sessionEventStore: JSONLSessionEventStore,
-        slashAndMentionService: RuntimeSlashAndMentionService
-    ) async throws -> (
-        messages: [ConversationMessage],
-        events: [AgentSessionEvent],
-        stickyMode: SessionStickySlashMode?
-    ) {
-        let messages = try await catalogService.loadUnifiedGroupConversationHistory(
-            sessionID: sessionID
-        )
-        let events = try await sessionEventStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
-        let stickyMode = slashAndMentionService.recomputeStickyMode(from: messages)
-        return (messages, events, stickyMode)
-    }
-
-    @concurrent
-    static func recordAgentTurnRatingOffMainActor(
-        catalogService: SessionCatalogService,
-        sessionID: UUID,
-        messageID: UUID,
-        actorTag: AgentActorTag,
-        rating: AgentTurnTaskRating?
-    ) async throws {
-        try await catalogService.recordAgentTurnRating(
-            sessionID: sessionID,
-            messageID: messageID,
-            actorTag: actorTag,
-            rating: rating
-        )
-    }
-
-    @concurrent
-    static func recordInteractiveOutcomeOffMainActor(
-        catalogService: SessionCatalogService,
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        messageID: UUID,
-        outcome: ConversationInteractiveOutcome
-    ) async throws {
-        try await catalogService.recordInteractiveOutcome(
-            sessionID: sessionID,
-            actorTag: actorTag,
-            messageID: messageID,
-            outcome: outcome
-        )
     }
 }

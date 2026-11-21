@@ -65,8 +65,7 @@ private struct DSFloatingMenuAnchorRepresentable<PrimaryContent: View, SubmenuCo
 
     func updateNSView(_ nsView: FloatingMenuAnchorNSView, context: Context) {
         let languageManager = injectedLanguageManager ?? .shared
-        context.coordinator.sync(
-            anchorView: nsView,
+        let request = FloatingMenuSyncRequest(
             isPresented: isPresented,
             hasSubmenu: hasSubmenu,
             primaryWidth: primaryWidth,
@@ -76,7 +75,11 @@ private struct DSFloatingMenuAnchorRepresentable<PrimaryContent: View, SubmenuCo
             theme: theme,
             locale: locale,
             languageManager: languageManager,
-            onWindowDismiss: onWindowDismiss,
+            onWindowDismiss: onWindowDismiss
+        )
+        context.coordinator.sync(
+            anchorView: nsView,
+            request: request,
             primaryContent: primaryContent,
             submenuContent: submenuContent
         )
@@ -95,7 +98,8 @@ private final class FloatingMenuAnchorNSView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window == nil {
+        // NSView.window объявлен как unowned(unsafe); проверка на MainActor при отсоединении view безопасна.
+        if unsafe window == nil {
             onWindowDetached?()
         }
     }
@@ -279,6 +283,19 @@ private final class FloatingMenuPanelSlot<Content: View> {
     }
 }
 
+private struct FloatingMenuSyncRequest {
+    let isPresented: Bool
+    let hasSubmenu: Bool
+    let primaryWidth: CGFloat
+    let submenuWidth: CGFloat
+    let anchorOffsetY: CGFloat
+    let layoutSignature: Int
+    let theme: ThemePalette
+    let locale: Locale
+    let languageManager: LanguageManager
+    let onWindowDismiss: (() -> Void)?
+}
+
 private final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuContent: View> {
     private let primarySlot: FloatingMenuPanelSlot<PrimaryContent>
     private let submenuSlot: FloatingMenuPanelSlot<SubmenuContent>
@@ -295,22 +312,14 @@ private final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuCo
 
     func sync(
         anchorView: NSView,
-        isPresented: Bool,
-        hasSubmenu: Bool,
-        primaryWidth: CGFloat,
-        submenuWidth: CGFloat,
-        anchorOffsetY: CGFloat,
-        layoutSignature: Int,
-        theme: ThemePalette,
-        locale: Locale,
-        languageManager: LanguageManager,
-        onWindowDismiss: (() -> Void)?,
+        request: FloatingMenuSyncRequest,
         primaryContent: () -> PrimaryContent,
         submenuContent: () -> SubmenuContent
     ) {
-        self.onWindowDismiss = onWindowDismiss
+        self.onWindowDismiss = request.onWindowDismiss
 
-        guard isPresented, let parentWindow = anchorView.window else {
+        // NSView.window объявлен как unowned(unsafe); на MainActor в updateNSView ссылка валидна.
+        guard request.isPresented, let parentWindow = unsafe anchorView.window else {
             hideAllPanels()
             lastLayoutSignature = nil
             return
@@ -321,13 +330,40 @@ private final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuCo
 
         let screenFrame = parentWindow.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
         let anchorRect = parentWindow.convertToScreen(anchorView.convert(anchorView.bounds, to: nil))
-        let signatureChanged = lastLayoutSignature != layoutSignature
+        let signatureChanged = lastLayoutSignature != request.layoutSignature
 
+        let primaryFrame = syncPrimaryPanel(
+            parentWindow: parentWindow,
+            anchorRect: anchorRect,
+            screenFrame: screenFrame,
+            signatureChanged: signatureChanged,
+            request: request,
+            primaryContent: primaryContent
+        )
+        syncSubmenuPanel(
+            parentWindow: parentWindow,
+            primaryFrame: primaryFrame,
+            screenFrame: screenFrame,
+            signatureChanged: signatureChanged,
+            request: request,
+            submenuContent: submenuContent
+        )
+        lastLayoutSignature = request.layoutSignature
+    }
+
+    private func syncPrimaryPanel(
+        parentWindow: NSWindow,
+        anchorRect: NSRect,
+        screenFrame: NSRect?,
+        signatureChanged: Bool,
+        request: FloatingMenuSyncRequest,
+        primaryContent: () -> PrimaryContent
+    ) -> NSRect {
         let primaryRebuilt = primarySlot.prepare(
-            width: primaryWidth,
-            theme: theme,
-            locale: locale,
-            languageManager: languageManager,
+            width: request.primaryWidth,
+            theme: request.theme,
+            locale: request.locale,
+            languageManager: request.languageManager,
             content: primaryContent
         )
         let primaryWasVisible = primarySlot.isVisible
@@ -335,8 +371,8 @@ private final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuCo
         if primaryRebuilt || !primaryWasVisible || signatureChanged {
             primaryFrame = computeClampedFrame(
                 originX: anchorRect.minX,
-                originY: anchorRect.maxY + anchorOffsetY,
-                width: primaryWidth,
+                originY: anchorRect.maxY + request.anchorOffsetY,
+                width: request.primaryWidth,
                 height: primarySlot.measuredHeight(),
                 screenFrame: screenFrame
             )
@@ -345,37 +381,46 @@ private final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuCo
             primaryFrame = primarySlot.panel?.frame ?? .zero
         }
         primarySlot.show(attachedTo: parentWindow)
+        return primaryFrame
+    }
 
-        if hasSubmenu {
-            let submenuWasVisible = submenuSlot.isVisible
-            let submenuRebuilt = submenuSlot.prepare(
-                width: submenuWidth,
-                theme: theme,
-                locale: locale,
-                languageManager: languageManager,
-                content: submenuContent
-            )
-            if submenuRebuilt || !submenuWasVisible || signatureChanged {
-                let submenuHeight = submenuSlot.measuredHeight()
-                var originX = primaryFrame.maxX + FloatingMenuPanelTokens.submenuGapX
-                if let screenFrame, originX + submenuWidth + FloatingMenuPanelTokens.screenMargin > screenFrame.maxX {
-                    originX = primaryFrame.minX - submenuWidth - FloatingMenuPanelTokens.submenuGapX
-                }
-                let submenuFrame = computeClampedFrame(
-                    originX: originX,
-                    originY: primaryFrame.maxY - submenuHeight,
-                    width: submenuWidth,
-                    height: submenuHeight,
-                    screenFrame: screenFrame
-                )
-                submenuSlot.setFrame(submenuFrame, animated: submenuWasVisible)
-            }
-            submenuSlot.show(attachedTo: parentWindow)
-        } else {
+    private func syncSubmenuPanel(
+        parentWindow: NSWindow,
+        primaryFrame: NSRect,
+        screenFrame: NSRect?,
+        signatureChanged: Bool,
+        request: FloatingMenuSyncRequest,
+        submenuContent: () -> SubmenuContent
+    ) {
+        guard request.hasSubmenu else {
             submenuSlot.hide()
+            return
         }
-
-        lastLayoutSignature = layoutSignature
+        let submenuWasVisible = submenuSlot.isVisible
+        let submenuRebuilt = submenuSlot.prepare(
+            width: request.submenuWidth,
+            theme: request.theme,
+            locale: request.locale,
+            languageManager: request.languageManager,
+            content: submenuContent
+        )
+        if submenuRebuilt || !submenuWasVisible || signatureChanged {
+            let submenuHeight = submenuSlot.measuredHeight()
+            var originX = primaryFrame.maxX + FloatingMenuPanelTokens.submenuGapX
+            if let screenFrame,
+               originX + request.submenuWidth + FloatingMenuPanelTokens.screenMargin > screenFrame.maxX {
+                originX = primaryFrame.minX - request.submenuWidth - FloatingMenuPanelTokens.submenuGapX
+            }
+            let submenuFrame = computeClampedFrame(
+                originX: originX,
+                originY: primaryFrame.maxY - submenuHeight,
+                width: request.submenuWidth,
+                height: submenuHeight,
+                screenFrame: screenFrame
+            )
+            submenuSlot.setFrame(submenuFrame, animated: submenuWasVisible)
+        }
+        submenuSlot.show(attachedTo: parentWindow)
     }
 
     func hideAllPanels() {

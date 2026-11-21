@@ -52,138 +52,190 @@ extension SubagentOrchestrationService {
         outcome: AgentReActLoopOutcome,
         wasCancelled: Bool
     ) async -> AgentToolResult {
-        let targetAgent = roleSpec.actorTag
-
         if wasCancelled {
-            let notice = AgentToolTokens.subagentStoppedByUserNotice
-            if (outcome.accumulatedResponse ?? "").isEmpty {
-                await uiBridge.onStreamingChunk(targetAgent, notice)
-            }
-            try? await kernel.recordAgentResponse(
-                notice,
-                eventID: turnResponseEventID,
-                steps: outcome.executedSteps,
-                totalDurationMilliseconds: outcome.totalDurationMilliseconds,
-                hasFileChangesInTurn: false,
-                actorTag: targetAgent
-            )
-            _ = try? await kernel.recordSubagentLifecycleTransition(
-                actorTag: targetAgent,
-                state: .stopped,
-                resetMemory: false
-            )
-            let snapshot = workingContextTracker.recordDelegationFinished(
+            return await finalizeCancelledSubagentTurn(
+                callID: callID,
                 sessionID: sessionID,
-                actorTag: targetAgent,
-                finalState: .stopped
-            )
-            await uiBridge.onStreamingFinished(targetAgent, nil, turnResponseEventID, notice)
-            await uiBridge.onSubagentStateUpdated()
-
-            let isHot = kernel.promptCacheCoordinator.hasHotWindow(
-                sessionID: sessionID,
-                actorTag: targetAgent,
-                moduleKind: .execution
-            )
-            let footprint = SubagentMemoryFootprintFormatter.format(
                 roleSpec: roleSpec,
-                state: .stopped,
-                snapshot: snapshot,
-                isKVCacheWarm: isHot
-            )
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: AgentToolTokens.delegateSubagentToolName,
-                content: SubagentMemoryFootprintFormatter.appendFootprint(footprint, to: notice),
-                isError: false
+                turnResponseEventID: turnResponseEventID,
+                outcome: outcome
             )
         }
 
         switch outcome {
         case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, totalDuration):
-            for relativePath in modifiedPaths {
-                let nsPath = relativePath as NSString
-                let fileName = nsPath.lastPathComponent
-                let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(
-                    nsPath.deletingLastPathComponent
-                )
-                try? await kernel.recordFileChange(
-                    directoryPath: normalizedDir,
-                    fileName: fileName,
-                    kind: .modified,
-                    actorTag: targetAgent
-                )
-            }
-            _ = try? await kernel.extractAndRecordResponseArtifacts(
-                from: accumulatedResponse,
-                actorTag: targetAgent
-            )
-            try? await kernel.recordAgentResponse(
-                accumulatedResponse,
-                eventID: turnResponseEventID,
-                steps: executedSteps,
-                totalDurationMilliseconds: totalDuration,
-                hasFileChangesInTurn: !modifiedPaths.isEmpty,
-                actorTag: targetAgent
-            )
-            _ = try? await kernel.recordSubagentLifecycleTransition(
-                actorTag: targetAgent,
-                state: .standby,
-                resetMemory: false
-            )
-
-            let fallbackTokens = HarnessTokens.estimateTokens(for: accumulatedResponse)
-            let snapshot = workingContextTracker.recordDelegationFinished(
+            return await finalizeSucceededSubagentTurn(
+                callID: callID,
                 sessionID: sessionID,
-                actorTag: targetAgent,
-                finalState: .standby,
-                fallbackWindowTokens: fallbackTokens
-            )
-            await uiBridge.onStreamingFinished(targetAgent, nil, turnResponseEventID, accumulatedResponse)
-            await uiBridge.onSubagentStateUpdated()
-            if !modifiedPaths.isEmpty {
-                await uiBridge.onSubagentFilesMutated()
-            }
-
-            let isHot = kernel.promptCacheCoordinator.hasHotWindow(
-                sessionID: sessionID,
-                actorTag: targetAgent,
-                moduleKind: .execution
-            )
-            let footprint = SubagentMemoryFootprintFormatter.format(
                 roleSpec: roleSpec,
-                state: .standby,
-                snapshot: snapshot,
-                isKVCacheWarm: isHot
+                turnResponseEventID: turnResponseEventID,
+                result: SucceededSubagentPayload(
+                    response: accumulatedResponse,
+                    modifiedPaths: modifiedPaths,
+                    steps: executedSteps,
+                    duration: totalDuration
+                )
             )
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: AgentToolTokens.delegateSubagentToolName,
-                content: SubagentMemoryFootprintFormatter.appendFootprint(footprint, to: accumulatedResponse),
-                isError: false,
-                modifiedRelativePaths: modifiedPaths
-            )
-
         case let .failed(errorMessage):
-            _ = try? await kernel.recordSubagentLifecycleTransition(
-                actorTag: targetAgent,
-                state: .standby,
-                resetMemory: false
-            )
-            _ = workingContextTracker.recordDelegationFinished(
+            return await finalizeFailedSubagentTurn(
+                callID: callID,
                 sessionID: sessionID,
-                actorTag: targetAgent,
-                finalState: .standby
-            )
-            await uiBridge.onStreamingFinished(targetAgent, errorMessage, turnResponseEventID, "")
-            await uiBridge.onSubagentStateUpdated()
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: AgentToolTokens.delegateSubagentToolName,
-                content: Self.formatSubagentFailureDiagnostic(roleSpec: roleSpec, errorMessage: errorMessage),
-                isError: true
+                roleSpec: roleSpec,
+                turnResponseEventID: turnResponseEventID,
+                errorMessage: errorMessage
             )
         }
+    }
+
+    private func finalizeCancelledSubagentTurn(
+        callID: String,
+        sessionID: UUID,
+        roleSpec: SystemHarnessAgentRoleSpec,
+        turnResponseEventID: UUID,
+        outcome: AgentReActLoopOutcome
+    ) async -> AgentToolResult {
+        let targetAgent = roleSpec.actorTag
+        let notice = AgentToolTokens.subagentStoppedByUserNotice
+        if (outcome.accumulatedResponse ?? "").isEmpty {
+            await uiBridge.onStreamingChunk(targetAgent, notice)
+        }
+        try? await kernel.recordAgentResponse(
+            notice,
+            eventID: turnResponseEventID,
+            steps: outcome.executedSteps,
+            totalDurationMilliseconds: outcome.totalDurationMilliseconds,
+            hasFileChangesInTurn: false,
+            actorTag: targetAgent
+        )
+        _ = try? await kernel.recordSubagentLifecycleTransition(
+            actorTag: targetAgent,
+            state: .stopped,
+            resetMemory: false
+        )
+        let snapshot = workingContextTracker.recordDelegationFinished(
+            sessionID: sessionID,
+            actorTag: targetAgent,
+            finalState: .stopped
+        )
+        await uiBridge.onStreamingFinished(targetAgent, nil, turnResponseEventID, notice)
+        await uiBridge.onSubagentStateUpdated()
+
+        let isHot = kernel.promptCacheCoordinator.hasHotWindow(
+            sessionID: sessionID,
+            actorTag: targetAgent,
+            moduleKind: .execution
+        )
+        let footprint = SubagentMemoryFootprintFormatter.format(
+            roleSpec: roleSpec,
+            state: .stopped,
+            snapshot: snapshot,
+            isKVCacheWarm: isHot
+        )
+        return AgentToolResult(
+            toolCallID: callID,
+            toolName: AgentToolTokens.delegateSubagentToolName,
+            content: SubagentMemoryFootprintFormatter.appendFootprint(footprint, to: notice),
+            isError: false
+        )
+    }
+
+    private struct SucceededSubagentPayload {
+        let response: String
+        let modifiedPaths: [String]
+        let steps: [ConversationAgentStepItem]
+        let duration: Int
+    }
+
+    private func finalizeSucceededSubagentTurn(
+        callID: String,
+        sessionID: UUID,
+        roleSpec: SystemHarnessAgentRoleSpec,
+        turnResponseEventID: UUID,
+        result: SucceededSubagentPayload
+    ) async -> AgentToolResult {
+        let targetAgent = roleSpec.actorTag
+        for relativePath in result.modifiedPaths {
+            let nsPath = relativePath as NSString
+            let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(nsPath.deletingLastPathComponent)
+            try? await kernel.recordFileChange(
+                directoryPath: normalizedDir,
+                fileName: nsPath.lastPathComponent,
+                kind: .modified,
+                actorTag: targetAgent
+            )
+        }
+        _ = try? await kernel.extractAndRecordResponseArtifacts(from: result.response, actorTag: targetAgent)
+        try? await kernel.recordAgentResponse(
+            result.response,
+            eventID: turnResponseEventID,
+            steps: result.steps,
+            totalDurationMilliseconds: result.duration,
+            hasFileChangesInTurn: !result.modifiedPaths.isEmpty,
+            actorTag: targetAgent
+        )
+        _ = try? await kernel.recordSubagentLifecycleTransition(
+            actorTag: targetAgent,
+            state: .standby,
+            resetMemory: false
+        )
+        let fallbackTokens = HarnessTokens.estimateTokens(for: result.response)
+        let snapshot = workingContextTracker.recordDelegationFinished(
+            sessionID: sessionID,
+            actorTag: targetAgent,
+            finalState: .standby,
+            fallbackWindowTokens: fallbackTokens
+        )
+        await uiBridge.onStreamingFinished(targetAgent, nil, turnResponseEventID, result.response)
+        await uiBridge.onSubagentStateUpdated()
+        if !result.modifiedPaths.isEmpty {
+            await uiBridge.onSubagentFilesMutated()
+        }
+        let isHot = kernel.promptCacheCoordinator.hasHotWindow(
+            sessionID: sessionID,
+            actorTag: targetAgent,
+            moduleKind: .execution
+        )
+        let footprint = SubagentMemoryFootprintFormatter.format(
+            roleSpec: roleSpec,
+            state: .standby,
+            snapshot: snapshot,
+            isKVCacheWarm: isHot
+        )
+        return AgentToolResult(
+            toolCallID: callID,
+            toolName: AgentToolTokens.delegateSubagentToolName,
+            content: SubagentMemoryFootprintFormatter.appendFootprint(footprint, to: result.response),
+            isError: false,
+            modifiedRelativePaths: result.modifiedPaths
+        )
+    }
+
+    private func finalizeFailedSubagentTurn(
+        callID: String,
+        sessionID: UUID,
+        roleSpec: SystemHarnessAgentRoleSpec,
+        turnResponseEventID: UUID,
+        errorMessage: String
+    ) async -> AgentToolResult {
+        let targetAgent = roleSpec.actorTag
+        _ = try? await kernel.recordSubagentLifecycleTransition(
+            actorTag: targetAgent,
+            state: .standby,
+            resetMemory: false
+        )
+        _ = workingContextTracker.recordDelegationFinished(
+            sessionID: sessionID,
+            actorTag: targetAgent,
+            finalState: .standby
+        )
+        await uiBridge.onStreamingFinished(targetAgent, errorMessage, turnResponseEventID, "")
+        await uiBridge.onSubagentStateUpdated()
+        return AgentToolResult(
+            toolCallID: callID,
+            toolName: AgentToolTokens.delegateSubagentToolName,
+            content: Self.formatSubagentFailureDiagnostic(roleSpec: roleSpec, errorMessage: errorMessage),
+            isError: true
+        )
     }
 
     func formatAvailableSubagentsRoster() -> String {

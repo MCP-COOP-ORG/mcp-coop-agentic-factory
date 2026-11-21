@@ -112,6 +112,7 @@ package struct HarnessLearnProposal: Identifiable, Codable, Sendable, Equatable,
         case markdownContent
     }
 
+    // periphery:ignore
     package init(
         id: UUID = UUID(),
         kind: HarnessLearnArtifactKind,

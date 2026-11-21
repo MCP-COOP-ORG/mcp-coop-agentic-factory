@@ -30,6 +30,7 @@ package struct MCPToolSchemaAdapter: Sendable {
     package init() {}
 
     /// Формирует полное имя инструмента с пространством имён `mcp__<serverID>__<toolName>`.
+    // periphery:ignore
     package static func namespacedToolName(serverID: String, toolName: String) -> String {
         MCPDomainTokens.makeNamespacedToolName(serverSlug: serverID, toolName: toolName)
     }
@@ -57,8 +58,11 @@ package struct MCPToolSchemaAdapter: Sendable {
     }
 
     /// Классифицирует профиль безопасности по отдельным флагам аннотаций.
+    // periphery:ignore
     package static func classifySafetyProfile(
+        // swiftlint:disable:next discouraged_optional_boolean
         readOnlyHint: Bool? = nil,
+        // swiftlint:disable:next discouraged_optional_boolean
         destructiveHint: Bool? = nil
     ) -> MCPToolSafetyProfile {
         classifySafetyProfile(annotations: MCPToolAnnotationHints(

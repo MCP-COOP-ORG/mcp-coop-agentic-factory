@@ -91,6 +91,20 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
         }
 
         let effectiveMode = await permissionModeProvider?() ?? context.localPermissionMode
+        return await evaluatePermissionMode(
+            effectiveMode,
+            assessment: assessment,
+            commandLine: commandLine,
+            context: context
+        )
+    }
+
+    private func evaluatePermissionMode(
+        _ effectiveMode: AgentLocalPermissionMode,
+        assessment: ShellCommandRiskAssessment,
+        commandLine: String,
+        context: AgentToolExecutionContext
+    ) async -> CommandPermissionGateDecision {
         switch effectiveMode {
         case .requestReview:
             var reasons = Self.reasonsList(from: assessment)

@@ -346,27 +346,7 @@ struct BoundaryAndCanonicalizerTests {
         }
 
         // 2. APFS Copy-on-Write снапшот для обычной папки без Git
-        let nonGitSharedURL = nonGitURL.appendingPathComponent(Fixtures.sharedFileName)
-        try Data(Fixtures.originalModelContent.utf8).write(to: nonGitSharedURL)
-        #expect(service.detectCheckoutMetadata(for: nonGitURL) == (false, nil))
-
-        let nonGitAuthority = WorkspaceAuthority(
-            sessionID: UUID(),
-            mode: .projectFolder(bookmarkData: nil, displayPath: nonGitURL.path),
-            rootDirectoryURL: nonGitURL,
-            capabilities: .defaultProjectCapabilities
-        )
-        let apfsSnapshot = try await service.createSnapshot(
-            for: .subAgent(index: Fixtures.firstSubagentIndex),
-            authority: nonGitAuthority
-        )
-        #expect(apfsSnapshot.mechanism == .apfsCopyOnWrite)
-        try Data(Fixtures.mutatedModelContent.utf8).write(
-            to: apfsSnapshot.snapshotDirectoryURL.appendingPathComponent(Fixtures.sharedFileName)
-        )
-        #expect(try String(contentsOf: nonGitSharedURL, encoding: .utf8) == Fixtures.originalModelContent)
-        try await service.removeSnapshot(apfsSnapshot)
-        #expect(!FileManager.default.fileExists(atPath: apfsSnapshot.snapshotDirectoryURL.path))
+        try await verifyAPFSSnapshotLifecycle(service: service, nonGitURL: nonGitURL)
 
         // 3. Реальный detached git worktree снапшот для Git-репозитория
         guard FileManager.default.isExecutableFile(atPath: SandboxTokens.gitBinaryPath) else {
@@ -397,5 +377,29 @@ struct BoundaryAndCanonicalizerTests {
         #expect(try String(contentsOf: gitSharedURL, encoding: .utf8) == Fixtures.originalModelContent)
         try await service.removeSnapshot(worktreeSnapshot)
         #expect(!FileManager.default.fileExists(atPath: worktreeSnapshot.snapshotDirectoryURL.path))
+    }
+
+    private func verifyAPFSSnapshotLifecycle(service: WorkspaceSnapshotService, nonGitURL: URL) async throws {
+        let nonGitSharedURL = nonGitURL.appendingPathComponent(Fixtures.sharedFileName)
+        try Data(Fixtures.originalModelContent.utf8).write(to: nonGitSharedURL)
+        #expect(service.detectCheckoutMetadata(for: nonGitURL) == (false, nil))
+
+        let nonGitAuthority = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: nonGitURL.path),
+            rootDirectoryURL: nonGitURL,
+            capabilities: .defaultProjectCapabilities
+        )
+        let apfsSnapshot = try await service.createSnapshot(
+            for: .subAgent(index: Fixtures.firstSubagentIndex),
+            authority: nonGitAuthority
+        )
+        #expect(apfsSnapshot.mechanism == .apfsCopyOnWrite)
+        try Data(Fixtures.mutatedModelContent.utf8).write(
+            to: apfsSnapshot.snapshotDirectoryURL.appendingPathComponent(Fixtures.sharedFileName)
+        )
+        #expect(try String(contentsOf: nonGitSharedURL, encoding: .utf8) == Fixtures.originalModelContent)
+        try await service.removeSnapshot(apfsSnapshot)
+        #expect(!FileManager.default.fileExists(atPath: apfsSnapshot.snapshotDirectoryURL.path))
     }
 }

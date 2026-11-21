@@ -12,6 +12,7 @@ import PresentationState
 package struct ProjectsCatalogWidget: View {
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
+    // periphery:ignore
     @Environment(\.theme) private var theme
 
     private let activeTab: WorkbenchLeadingSidebarTab
@@ -77,61 +78,69 @@ package struct ProjectsCatalogWidget: View {
             )
             .focused($isSearchFocused)
 
-            if activeTab == .conversations {
-                DSIconButton(
-                    systemImage: AppSymbols.newConversation,
-                    tooltip: AppStrings.Projects.newConversationTooltip(manager: languageManager),
-                    variant: .chromeless,
-                    iconSize: DSControlMetrics.barIconSize,
-                    accessibilityID: AppAccessibilityIDs.Projects.newConversationButton
-                ) {
-                    Task { await projectsStore.createScratchSession() }
-                }
-            } else {
-                DSIconButton(
-                    systemImage: AppSymbols.newFolder,
-                    tooltip: AppStrings.Projects.newProjectTooltip(manager: languageManager),
-                    variant: .chromeless,
-                    iconSize: DSControlMetrics.barIconSize,
-                    accessibilityID: AppAccessibilityIDs.Projects.addProjectButton
-                ) {
-                    Task { await projectsStore.pickAndAddProject() }
-                }
-            }
+            headerPrimaryActionButton
+            headerFilterMenu
+        }
+    }
 
-            DSIconMenuButton(
-                systemImage: AppSymbols.actorFilter,
-                tooltip: AppStrings.Projects.filterTooltip(manager: languageManager),
+    @ViewBuilder
+    private var headerPrimaryActionButton: some View {
+        if activeTab == .conversations {
+            DSIconButton(
+                systemImage: AppSymbols.newConversation,
+                tooltip: AppStrings.Projects.newConversationTooltip(manager: languageManager),
                 variant: .chromeless,
                 iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.Projects.filterMenuButton
+                accessibilityID: AppAccessibilityIDs.Projects.newConversationButton
             ) {
-                DSMenuOptionButton(
-                    title: AppStrings.Projects.filterSortRecent(manager: languageManager),
-                    isSelected: projectsStore.sortOrder == .recent
-                ) {
-                    projectsStore.sortOrder = .recent
-                }
+                Task { await projectsStore.createScratchSession() }
+            }
+        } else {
+            DSIconButton(
+                systemImage: AppSymbols.newFolder,
+                tooltip: AppStrings.Projects.newProjectTooltip(manager: languageManager),
+                variant: .chromeless,
+                iconSize: DSControlMetrics.barIconSize,
+                accessibilityID: AppAccessibilityIDs.Projects.addProjectButton
+            ) {
+                Task { await projectsStore.pickAndAddProject() }
+            }
+        }
+    }
 
-                DSMenuOptionButton(
-                    title: AppStrings.Projects.filterSortName(manager: languageManager),
-                    isSelected: projectsStore.sortOrder == .name
-                ) {
-                    projectsStore.sortOrder = .name
-                }
+    private var headerFilterMenu: some View {
+        DSIconMenuButton(
+            systemImage: AppSymbols.actorFilter,
+            tooltip: AppStrings.Projects.filterTooltip(manager: languageManager),
+            variant: .chromeless,
+            iconSize: DSControlMetrics.barIconSize,
+            accessibilityID: AppAccessibilityIDs.Projects.filterMenuButton
+        ) {
+            DSMenuOptionButton(
+                title: AppStrings.Projects.filterSortRecent(manager: languageManager),
+                isSelected: projectsStore.sortOrder == .recent
+            ) {
+                projectsStore.sortOrder = .recent
+            }
 
-                Divider()
+            DSMenuOptionButton(
+                title: AppStrings.Projects.filterSortName(manager: languageManager),
+                isSelected: projectsStore.sortOrder == .name
+            ) {
+                projectsStore.sortOrder = .name
+            }
 
-                Button {
-                    projectsStore.showArchived.toggle()
-                } label: {
-                    Label(
-                        projectsStore.showArchived
-                            ? AppStrings.Projects.filterHideArchived(manager: languageManager)
-                            : AppStrings.Projects.filterShowArchived(manager: languageManager),
-                        systemImage: AppSymbols.archive
-                    )
-                }
+            Divider()
+
+            Button {
+                projectsStore.showArchived.toggle()
+            } label: {
+                Label(
+                    projectsStore.showArchived
+                        ? AppStrings.Projects.filterHideArchived(manager: languageManager)
+                        : AppStrings.Projects.filterShowArchived(manager: languageManager),
+                    systemImage: AppSymbols.archive
+                )
             }
         }
     }

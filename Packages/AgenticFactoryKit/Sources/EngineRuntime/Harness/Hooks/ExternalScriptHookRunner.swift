@@ -32,6 +32,7 @@ package struct ExternalScriptHookRunner: Sendable {
 
     /// Инициализатор с фиксированным набором доверенных `SHA-256` дайджестов для детерминированного модульного
     /// тестирования.
+    // periphery:ignore
     package init(
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
         boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
@@ -51,7 +52,9 @@ package struct ExternalScriptHookRunner: Sendable {
     /// `SHA256Digest`.
     package static func computeSHA256Hex(of fileURL: URL) throws(SandboxExecutionError) -> String {
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory),
+        // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+        let exists = unsafe FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory)
+        guard exists,
               !isDirectory.boolValue,
               let digest = try? SHA256Digest.hex(forFileAt: fileURL) else {
             throw .executableNotFound(path: fileURL.path)
@@ -100,15 +103,40 @@ package struct ExternalScriptHookRunner: Sendable {
             return .allow(hookID: descriptor.id, eventKind: payload.eventKind)
         }
 
-        let rawScriptURL = URL(fileURLWithPath: scriptPath)
         let canonicalScriptURL = try boundaryValidator.validatePath(
-            rawScriptURL,
+            URL(fileURLWithPath: scriptPath),
             intent: .execute,
             authority: authority
         )
 
+        if let blockedDecision = try await verifyDigestOrBlock(
+            scriptURL: canonicalScriptURL,
+            expectedSHA256: expectedSHA256,
+            descriptor: descriptor,
+            payload: payload,
+            throwOnUntrustedDigest: throwOnUntrustedDigest
+        ) {
+            return blockedDecision
+        }
+
+        return try await executeVerifiedScript(
+            at: canonicalScriptURL,
+            descriptor: descriptor,
+            payload: payload,
+            authority: authority
+        )
+    }
+
+    private func verifyDigestOrBlock(
+        scriptURL: URL,
+        expectedSHA256: String?,
+        descriptor: AgentHookDescriptor,
+        payload: AgentHookPayload,
+        throwOnUntrustedDigest: Bool
+    ) async throws(SandboxExecutionError) -> AgentHookDecision? {
         do {
-            _ = try await verifyScriptDigest(at: canonicalScriptURL, expectedSHA256: expectedSHA256)
+            _ = try await verifyScriptDigest(at: scriptURL, expectedSHA256: expectedSHA256)
+            return nil
         } catch {
             if case .untrustedHookScriptDigest = error, !throwOnUntrustedDigest {
                 let blockedMessage = RuntimeDiagnosticCode.externalHookBlockedDigest.defaultTechnicalMessage
@@ -127,7 +155,14 @@ package struct ExternalScriptHookRunner: Sendable {
             }
             throw error
         }
+    }
 
+    private func executeVerifiedScript(
+        at canonicalScriptURL: URL,
+        descriptor: AgentHookDescriptor,
+        payload: AgentHookPayload,
+        authority: WorkspaceAuthority
+    ) async throws(SandboxExecutionError) -> AgentHookDecision {
         let stdinData = (try? JSONEncoder().encode(payload)) ?? Data()
         let commandSpec = SandboxCommandSpec(
             executablePath: canonicalScriptURL.path,
@@ -146,23 +181,23 @@ package struct ExternalScriptHookRunner: Sendable {
                 contextSummary: summary,
                 isExternalScript: true
             )
-        } else {
-            let reasonText = executionResult.stderrUTF8.isEmpty
-                ? executionResult.stdoutUTF8
-                : executionResult.stderrUTF8
-            let effectiveReason = reasonText.isEmpty ? descriptor.title : reasonText
-            let warningLog = AgentRuntimeLogRecord(
-                level: .warning,
-                actorTag: payload.actorTag,
-                message: effectiveReason
-            )
-            return .block(
-                hookID: descriptor.id,
-                eventKind: payload.eventKind,
-                reason: effectiveReason,
-                emittedLogs: [warningLog],
-                isExternalScript: true
-            )
         }
+
+        let reasonText = executionResult.stderrUTF8.isEmpty
+            ? executionResult.stdoutUTF8
+            : executionResult.stderrUTF8
+        let effectiveReason = reasonText.isEmpty ? descriptor.title : reasonText
+        let warningLog = AgentRuntimeLogRecord(
+            level: .warning,
+            actorTag: payload.actorTag,
+            message: effectiveReason
+        )
+        return .block(
+            hookID: descriptor.id,
+            eventKind: payload.eventKind,
+            reason: effectiveReason,
+            emittedLogs: [warningLog],
+            isExternalScript: true
+        )
     }
 }

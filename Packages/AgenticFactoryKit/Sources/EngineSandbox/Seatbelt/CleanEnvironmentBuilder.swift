@@ -35,7 +35,9 @@ package struct CleanEnvironmentBuilder: Sendable {
         static let doubleQuoteChar: Character = "\""
         static let nameKey = "name"
         static let emailKey = "email"
+        // periphery:ignore
         static let placeholderPrefix = "${"
+        // periphery:ignore
         static let placeholderSuffix = "}"
     }
 
@@ -138,6 +140,7 @@ package struct CleanEnvironmentBuilder: Sendable {
     }
 
     /// Упрощённый вызов построителя окружения для MCP-серверов.
+    // periphery:ignore
     package func buildEnvironment(
         for authority: WorkspaceAuthority,
         additionalEnvironment: [String: String] = [:],
@@ -155,6 +158,7 @@ package struct CleanEnvironmentBuilder: Sendable {
     }
 
     /// Упрощённый вызов построителя окружения со вложенным словарём секретов по серверам.
+    // periphery:ignore
     package func buildEnvironment(
         for authority: WorkspaceAuthority,
         additionalEnvironment: [String: String] = [:],
@@ -175,6 +179,7 @@ package struct CleanEnvironmentBuilder: Sendable {
     }
 
     /// Разрешает плейсхолдеры вида `${SECRET_KEY}` в строке на значения из словаря секретов.
+    // periphery:ignore
     package static func resolvePlaceholders(in template: String, secrets: [String: String]) -> String {
         var result = template
         for (key, value) in secrets {

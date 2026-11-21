@@ -77,6 +77,12 @@ package extension AppStrings {
         for code: RuntimeDiagnosticCode,
         manager: LanguageManager? = nil
     ) -> String {
+        if let llmTitle = llmActivityLogTitle(for: code, manager: manager) {
+            return llmTitle
+        }
+        if let hookOrTurnTitle = hookAndTurnActivityLogTitle(for: code, manager: manager) {
+            return hookOrTurnTitle
+        }
         switch code {
         case let .toolExecuted(toolName, target):
             guard let target, !target.isEmpty else { return toolName }
@@ -90,20 +96,6 @@ package extension AppStrings {
                 default: ActivityLogTokens.toolFailedDefault,
                 manager: manager,
                 label
-            )
-        case let .userHookExecuted(hookName):
-            return trFormat(
-                ActivityLogTokens.userHookExecutedKey,
-                default: ActivityLogTokens.userHookExecutedDefault,
-                manager: manager,
-                hookName
-            )
-        case let .userHookBlocked(hookName):
-            return trFormat(
-                ActivityLogTokens.userHookBlockedKey,
-                default: ActivityLogTokens.userHookBlockedDefault,
-                manager: manager,
-                hookName
             )
         case let .subagentDelegated(agentCode, taskSummary):
             return trFormat(
@@ -119,6 +111,30 @@ package extension AppStrings {
                 default: ActivityLogTokens.subagentCompletedDefault,
                 manager: manager,
                 agentCode
+            )
+        default:
+            return code.defaultTechnicalMessage
+        }
+    }
+
+    private static func hookAndTurnActivityLogTitle(
+        for code: RuntimeDiagnosticCode,
+        manager: LanguageManager?
+    ) -> String? {
+        switch code {
+        case let .userHookExecuted(hookName):
+            return trFormat(
+                ActivityLogTokens.userHookExecutedKey,
+                default: ActivityLogTokens.userHookExecutedDefault,
+                manager: manager,
+                hookName
+            )
+        case let .userHookBlocked(hookName):
+            return trFormat(
+                ActivityLogTokens.userHookBlockedKey,
+                default: ActivityLogTokens.userHookBlockedDefault,
+                manager: manager,
+                hookName
             )
         case let .approvalRequired(commandSummary):
             return trFormat(
@@ -148,6 +164,18 @@ package extension AppStrings {
                 default: ActivityLogTokens.browserTakeoverDefault,
                 manager: manager
             )
+        case .turnCompleted, .turnFailed:
+            return turnActivityLogTitle(for: code, manager: manager)
+        default:
+            return nil
+        }
+    }
+
+    private static func turnActivityLogTitle(
+        for code: RuntimeDiagnosticCode,
+        manager: LanguageManager?
+    ) -> String? {
+        switch code {
         case let .turnCompleted(commandCount, durationMilliseconds):
             let formattedDuration = formatActivityDuration(milliseconds: durationMilliseconds)
             if commandCount > 0 {
@@ -167,8 +195,18 @@ package extension AppStrings {
             )
         case .turnFailed:
             return tr(ActivityLogTokens.turnFailedKey, default: ActivityLogTokens.turnFailedDefault, manager: manager)
+        default:
+            return nil
+        }
+    }
+
+    private static func llmActivityLogTitle(
+        for code: RuntimeDiagnosticCode,
+        manager: LanguageManager?
+    ) -> String? {
+        switch code {
         case let .llmRateLimitCooldownRetry(modelTitle, waitSeconds, attempt, maxAttempts):
-            return trFormat(
+            trFormat(
                 ActivityLogTokens.llmRateLimitWaitKey,
                 default: ActivityLogTokens.llmRateLimitWaitDefault,
                 manager: manager,
@@ -178,7 +216,7 @@ package extension AppStrings {
                 maxAttempts
             )
         case let .llmRateLimitPacingWait(modelTitle, seconds):
-            return trFormat(
+            trFormat(
                 ActivityLogTokens.llmPacingWaitKey,
                 default: ActivityLogTokens.llmPacingWaitDefault,
                 manager: manager,
@@ -186,7 +224,7 @@ package extension AppStrings {
                 seconds
             )
         case let .llmRateLimitChainRotated(throttledModel, readyModel):
-            return trFormat(
+            trFormat(
                 ActivityLogTokens.llmChainRotatedKey,
                 default: ActivityLogTokens.llmChainRotatedDefault,
                 manager: manager,
@@ -194,7 +232,7 @@ package extension AppStrings {
                 readyModel
             )
         case let .llmFallbackTriggered(failedModel, nextModel, _):
-            return trFormat(
+            trFormat(
                 ActivityLogTokens.llmFallbackKey,
                 default: ActivityLogTokens.llmFallbackDefault,
                 manager: manager,
@@ -202,16 +240,16 @@ package extension AppStrings {
                 nextModel
             )
         case let .llmRequestFailed(modelTitle, _):
-            return trFormat(
+            trFormat(
                 ActivityLogTokens.llmRequestFailedKey,
                 default: ActivityLogTokens.llmRequestFailedDefault,
                 manager: manager,
                 modelTitle
             )
         case .llmNoModelConfigured:
-            return tr(ActivityLogTokens.llmNoModelKey, default: ActivityLogTokens.llmNoModelDefault, manager: manager)
+            tr(ActivityLogTokens.llmNoModelKey, default: ActivityLogTokens.llmNoModelDefault, manager: manager)
         default:
-            return code.defaultTechnicalMessage
+            nil
         }
     }
 
@@ -223,7 +261,12 @@ package extension AppStrings {
         }
         let seconds = Double(clamped) / ActivityLogTokens.millisecondsPerSecondDouble
         if seconds < ActivityLogTokens.fractionalSecondsThreshold {
-            return String(format: ActivityLogTokens.oneDecimalDurationFormat, seconds, ActivityLogTokens.secondsSuffix)
+            // Константная форматная строка соответствует Double-значению секунд и строковому суффиксу.
+            return unsafe String(
+                format: ActivityLogTokens.oneDecimalDurationFormat,
+                seconds,
+                ActivityLogTokens.secondsSuffix
+            )
         }
         return "\(Int(seconds.rounded()))\(ActivityLogTokens.secondsSuffix)"
     }

@@ -28,7 +28,6 @@ package extension SandboxTokens {
     static let gitFlagRepositoryPath = "-C"
     static let gitSubcommandWorktree = "worktree"
     static let gitWorktreeActionAdd = "add"
-    static let gitWorktreeActionRemove = "remove"
     static let gitWorktreeActionPrune = "prune"
     static let gitWorktreeFlagDetach = "--detach"
     static let gitWorktreeFlagForce = "--force"
@@ -143,8 +142,10 @@ package extension SandboxTokens {
     }
 
     enum EgressProxy: Sendable {
+        private static let crByte: UInt8 = 0x0D
+        private static let lfByte: UInt8 = 0x0A
         package static let queueLabel = "com.mcp-coop.agentic-factory.egress-proxy"
-        package static let headerTerminator = Data([0x0D, 0x0A, 0x0D, 0x0A])
+        package static let headerTerminator = Data([crByte, lfByte, crByte, lfByte])
         package static let crlf = "\r\n"
         package static let maxHeaderBytes: Int = 65536
         package static let relayChunkBytes: Int = 65536
@@ -243,6 +244,11 @@ package extension SandboxTokens {
             .map(String.init)
     }
 
+    private enum UnifiedDiffTokens {
+        static let minHeaderTokensCount = 3
+        static let rangePartsWithCount = 2
+    }
+
     /// Парсит вывод `git diff --unified=0` и возвращает 1-based множества удалённых и добавленных строк.
     static func parseGitUnifiedZeroLineNumbers(
         from rawDiffUTF8: String
@@ -253,7 +259,7 @@ package extension SandboxTokens {
         for rawLine in rawDiffUTF8.split(separator: newlineCharacter, omittingEmptySubsequences: true) {
             guard rawLine.hasPrefix(gitUnifiedHunkHeaderPrefix) else { continue }
             let tokens = rawLine.split(separator: spaceCharacter, omittingEmptySubsequences: true)
-            guard tokens.count >= 3 else { continue }
+            guard tokens.count >= UnifiedDiffTokens.minHeaderTokensCount else { continue }
             let oldSpec = tokens[1]
             let newSpec = tokens[2]
 
@@ -286,7 +292,7 @@ package extension SandboxTokens {
         guard let first = parts.first, let start = Int(first) else {
             return nil
         }
-        if parts.count == 2 {
+        if parts.count == UnifiedDiffTokens.rangePartsWithCount {
             guard let count = Int(parts[1]) else { return nil }
             return (start, count)
         }

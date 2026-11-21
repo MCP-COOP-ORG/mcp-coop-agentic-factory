@@ -10,7 +10,6 @@ import FeatureChat
 import FeatureDiagnostics
 import FeatureOrchestration
 import FeatureProjects
-import FeatureSettings
 import FeatureSourceControl
 import FeatureTerminal
 import PlatformServices

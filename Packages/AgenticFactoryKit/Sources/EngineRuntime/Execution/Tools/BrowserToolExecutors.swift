@@ -169,7 +169,29 @@ enum BrowserToolExecutionHelper {
                 content: appendHostFacts(summary, hostFacts: session.hostFacts),
                 isError: false
             )
-        } catch let validationError as AgentToolValidationError {
+        } catch {
+            return handleBrowserOperationError(
+                error,
+                toolKind: toolKind,
+                callID: callID,
+                registry: registry,
+                context: context,
+                requestedHorizonMode: requestedHorizonMode
+            )
+        }
+    }
+
+    @MainActor
+    // swiftlint:disable:next function_parameter_count
+    private static func handleBrowserOperationError(
+        _ error: any Error,
+        toolKind: AgentToolKind,
+        callID: String,
+        registry: BrowserSessionRegistry,
+        context: AgentToolExecutionContext,
+        requestedHorizonMode: BrowserNetworkHorizonMode?
+    ) -> AgentToolResult {
+        if let validationError = error as? AgentToolValidationError {
             let facts = registry.hostFacts(for: context.sessionID)
                 ?? BrowserHostFactsSnapshot(horizonMode: requestedHorizonMode ?? .externalWeb)
             return AgentToolResult(
@@ -178,7 +200,8 @@ enum BrowserToolExecutionHelper {
                 content: appendHostFacts(validationError.message, hostFacts: facts),
                 isError: true
             )
-        } catch let BrowserSandboxError.humanHandoffRequired(state) {
+        }
+        if case let BrowserSandboxError.humanHandoffRequired(state) = error {
             let session = registry.session(for: context.sessionID)
             let facts = session?.hostFacts ?? BrowserHostFactsSnapshot(pendingHandoff: state)
             if let session {
@@ -190,19 +213,18 @@ enum BrowserToolExecutionHelper {
                 content: formatHandoffMessage(state: state, hostFacts: facts),
                 isError: false
             )
-        } catch {
-            let facts = registry.hostFacts(for: context.sessionID)
-                ?? BrowserHostFactsSnapshot(horizonMode: requestedHorizonMode ?? .externalWeb)
-            if let session = registry.session(for: context.sessionID) {
-                registry.notifyHostFactsChanged(sessionID: context.sessionID, session: session)
-            }
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: toolKind.rawValue,
-                content: formatErrorMessage(error, hostFacts: facts),
-                isError: true
-            )
         }
+        let facts = registry.hostFacts(for: context.sessionID)
+            ?? BrowserHostFactsSnapshot(horizonMode: requestedHorizonMode ?? .externalWeb)
+        if let session = registry.session(for: context.sessionID) {
+            registry.notifyHostFactsChanged(sessionID: context.sessionID, session: session)
+        }
+        return AgentToolResult(
+            toolCallID: callID,
+            toolName: toolKind.rawValue,
+            content: formatErrorMessage(error, hostFacts: facts),
+            isError: true
+        )
     }
 
     private static func makeLocalPreviewMode(rawPort: Int) throws(AgentToolValidationError)
@@ -305,12 +327,12 @@ package struct BrowserNavigateToolExecutor: AgentToolExecuting, Sendable {
 }
 
 /// Исполнитель снятия санитизированного снимка DOM (`browser_snapshot`).
-package struct BrowserSnapshotToolExecutor: AgentToolExecuting, Sendable {
-    package let kind: AgentToolKind = .browserSnapshot
+struct BrowserSnapshotToolExecutor: AgentToolExecuting, Sendable {
+    let kind: AgentToolKind = .browserSnapshot
     private let registry: BrowserSessionRegistry
     private let systemHarnessProvider: any SystemHarnessProviding
 
-    package init(
+    init(
         registry: BrowserSessionRegistry,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared
     ) {
@@ -318,11 +340,11 @@ package struct BrowserSnapshotToolExecutor: AgentToolExecuting, Sendable {
         self.systemHarnessProvider = systemHarnessProvider
     }
 
-    package var definition: AgentToolDefinition {
+    var definition: AgentToolDefinition {
         systemHarnessProvider.toolDefinition(for: .browserSnapshot)
     }
 
-    package func execute(
+    func execute(
         callID: String,
         argumentsJSON: String,
         context: AgentToolExecutionContext

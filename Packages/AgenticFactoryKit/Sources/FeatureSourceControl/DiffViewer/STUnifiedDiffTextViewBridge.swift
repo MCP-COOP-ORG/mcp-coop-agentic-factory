@@ -141,7 +141,8 @@ private final class DiffPassthroughScrollView: NSScrollView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        nextResponder?.scrollWheel(with: event)
+        // Безопасно: передаём событие прокрутки следующему респонденту в цепочке AppKit.
+        unsafe nextResponder?.scrollWheel(with: event)
     }
 }
 
@@ -152,7 +153,8 @@ private final class DiffSTTextView: STTextView {
     var deletedLineFillColor: NSColor?
 
     override func scrollWheel(with event: NSEvent) {
-        nextResponder?.scrollWheel(with: event)
+        // Безопасно: передаём событие прокрутки следующему респонденту в цепочке AppKit.
+        unsafe nextResponder?.scrollWheel(with: event)
     }
 
     override func draw(_ dirtyRect: NSRect) {

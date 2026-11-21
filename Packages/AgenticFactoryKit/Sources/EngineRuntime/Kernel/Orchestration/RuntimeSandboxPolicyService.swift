@@ -48,8 +48,11 @@ package struct LocalPermissionRule: Codable, Sendable, Equatable, Hashable, Iden
 
 /// Детерминированный результат операции `git push` с типизированным `RuntimeDiagnosticCode`.
 package struct RuntimeGitPushOutcome: Sendable, Equatable {
+    // periphery:ignore
     package let branchName: String
+    // periphery:ignore
     package let isSuccess: Bool
+    // periphery:ignore
     package let diagnosticCode: RuntimeDiagnosticCode
 
     package init(branchName: String, isSuccess: Bool, diagnosticCode: RuntimeDiagnosticCode) {
@@ -61,7 +64,9 @@ package struct RuntimeGitPushOutcome: Sendable, Equatable {
 
 /// Детерминированный результат отката одного или всех изменённых файлов с типизированным `RuntimeDiagnosticCode`.
 package struct RuntimeChangesRevertOutcome: Sendable, Equatable {
+    // periphery:ignore
     package let revertedCount: Int
+    // periphery:ignore
     package let diagnosticCode: RuntimeDiagnosticCode?
 
     package init(revertedCount: Int, diagnosticCode: RuntimeDiagnosticCode?) {
@@ -75,7 +80,6 @@ package final class RuntimeSandboxPolicyService: Sendable {
     private enum Tokens {
         static let wildcardDomainPrefix = "*."
         static let sandboxPrefix = "[SANDBOX]"
-        static let microVMRemovedMessage = "[SANDBOX] Micro-VM runtime image removed and warm VM pool shut down."
         static let shadowDiscardedMessage = "[SANDBOX] Discarded staged Shadow CoW workspace without modifying live files."
         static let unknownPushError = "git push failed"
     }
@@ -113,11 +117,6 @@ package final class RuntimeSandboxPolicyService: Sendable {
         self.homeDirectoryURL = homeDirectoryURL
     }
 
-    /// Возвращает актуальный список зарегистрированных правил локальных разрешений.
-    package func currentPermissionRules() -> [LocalPermissionRule] {
-        permissionRules.value
-    }
-
     /// Добавляет или обновляет локальное правило разрешения для команды или сетевого домена.
     @discardableResult
     package func upsertPermissionRule(_ rule: LocalPermissionRule) -> [LocalPermissionRule] {
@@ -133,16 +132,8 @@ package final class RuntimeSandboxPolicyService: Sendable {
         }
     }
 
-    /// Удаляет правило локального разрешения по идентификатору.
-    @discardableResult
-    package func removePermissionRule(id: UUID) -> [LocalPermissionRule] {
-        permissionRules.withLock { list in
-            list.removeAll { $0.id == id }
-            return list
-        }
-    }
-
     /// Очищает все сессионные правила локальных разрешений при смене или закрытии чата.
+    // periphery:ignore
     package func clearSessionPermissionRules() {
         permissionRules.withLock { list in
             list.removeAll { $0.scope == .session }
@@ -187,6 +178,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Останавливает сессионный loopback-прокси.
+    // periphery:ignore
     package func stopEgressProxy() async {
         await egressProxyService.stop()
     }
@@ -211,6 +203,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Удаляет домен из паспорта проекта.
+    // periphery:ignore
     @discardableResult
     package func removeAllowedNetworkDomain(
         _ rawDomain: String,
@@ -287,45 +280,12 @@ package final class RuntimeSandboxPolicyService: Sendable {
         }
     }
 
-    /// Строит предпросмотр диффов теневой дельты относительно живого воркспейса.
-    package func makeShadowDiffPreview(
-        for delta: ShadowExecutionDelta,
-        authority: WorkspaceAuthority
-    ) async -> (changedFiles: [AgentChangedFileItem], documentsByPath: [String: AgentFileDiffDocument]) {
-        await shadowDryRunService.makeDiffPreview(for: delta, liveWorkspaceRootURL: authority.rootDirectoryURL)
-    }
-
     /// Возвращает актуальный статус локального образа `Micro-VM` и количество прогретых инстансов в пуле.
+    // periphery:ignore
     package func microVMStatusSnapshot() async -> (status: MicroVMRuntimeStatus, warmInstanceCount: Int) {
         let status = await microVMImageStore.currentStatus()
         let warmCount = await microVMStandbyPool.warmInstanceCount()
         return (status, warmCount)
-    }
-
-    /// Загружает и криптографически верифицирует гостевой образ `Micro-VM`.
-    package func installMicroVMRuntime(
-        descriptor: MicroVMImageDescriptor = .defaultDescriptor,
-        onProgress: (@Sendable (Double) -> Void)? = nil,
-        actorTag: AgentActorTag = .mainAgent,
-        kernel: AgentKernel? = nil
-    ) async throws -> MicroVMInstalledImage {
-        let installed = try await microVMImageStore.installImage(descriptor: descriptor, onProgress: onProgress)
-        if let kernel {
-            try? await kernel.emitRuntimeLog(
-                level: .info, actorTag: actorTag,
-                message: "\(Tokens.sandboxPrefix) Micro-VM runtime verified (\(installed.manifest.totalBytes) bytes)."
-            )
-        }
-        return installed
-    }
-
-    /// Останавливает прогретый пул `MicroVMStandbyPool` и удаляет установленный образ `Micro-VM`.
-    package func removeMicroVMRuntime(actorTag: AgentActorTag = .mainAgent, kernel: AgentKernel? = nil) async throws {
-        await microVMStandbyPool.shutdownAll()
-        try await microVMImageStore.removeInstalledImage()
-        if let kernel {
-            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: Tokens.microVMRemovedMessage)
-        }
     }
 
     /// Очищает изолированную эфемерную сессию `WKWebView` в `BrowserSessionRegistry`.

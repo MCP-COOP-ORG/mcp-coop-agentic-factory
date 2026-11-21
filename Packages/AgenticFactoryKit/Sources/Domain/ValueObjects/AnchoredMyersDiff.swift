@@ -11,6 +11,20 @@ package enum AnchoredMyersDiff: Sendable {
     /// Максимальный размер окна для точного прогона алгоритма разностей.
     package static let maxMyersWindowLineCount: Int = 2000
 
+    private struct DiffSliceRange {
+        let oldLines: [String]
+        let oldStart: Int
+        let oldEnd: Int
+        let newLines: [String]
+        let newStart: Int
+        let newEnd: Int
+    }
+
+    private struct LineAnchor {
+        let oldIdx: Int
+        let newIdx: Int
+    }
+
     /// Вычисляет множества 1-based номеров изменённых строк (удалённых из старой версии и добавленных в новую).
     package static func computeModifiedLineNumberSets(
         oldLines: [String],
@@ -18,187 +32,175 @@ package enum AnchoredMyersDiff: Sendable {
     ) -> (removedOld: Set<Int>, insertedNew: Set<Int>) {
         var removedOld = Set<Int>()
         var insertedNew = Set<Int>()
-        diffSlice(
+        let fullRange = DiffSliceRange(
             oldLines: oldLines,
             oldStart: 0,
             oldEnd: oldLines.count,
             newLines: newLines,
             newStart: 0,
-            newEnd: newLines.count,
-            removedOld: &removedOld,
-            insertedNew: &insertedNew
+            newEnd: newLines.count
         )
+        diffSlice(fullRange, removedOld: &removedOld, insertedNew: &insertedNew)
         return (removedOld, insertedNew)
     }
 
     private static func diffSlice(
-        oldLines: [String],
-        oldStart: Int,
-        oldEnd: Int,
-        newLines: [String],
-        newStart: Int,
-        newEnd: Int,
+        _ range: DiffSliceRange,
         removedOld: inout Set<Int>,
         insertedNew: inout Set<Int>
     ) {
-        var oStart = oldStart
-        var nStart = newStart
-        while oStart < oldEnd, nStart < newEnd, oldLines[oStart] == newLines[nStart] {
-            oStart += 1
-            nStart += 1
-        }
-
-        var oEnd = oldEnd
-        var nEnd = newEnd
-        while oEnd > oStart, nEnd > nStart, oldLines[oEnd - 1] == newLines[nEnd - 1] {
-            oEnd -= 1
-            nEnd -= 1
-        }
-
-        if oStart == oEnd {
-            for idx in nStart ..< nEnd {
+        let trimmed = trimCommonPrefixAndSuffix(in: range)
+        if trimmed.oldStart == trimmed.oldEnd {
+            for idx in trimmed.newStart ..< trimmed.newEnd {
                 insertedNew.insert(idx + 1)
             }
             return
         }
-        if nStart == nEnd {
-            for idx in oStart ..< oEnd {
+        if trimmed.newStart == trimmed.newEnd {
+            for idx in trimmed.oldStart ..< trimmed.oldEnd {
                 removedOld.insert(idx + 1)
             }
             return
         }
 
-        let oldCount = oEnd - oStart
-        let newCount = nEnd - nStart
+        let oldCount = trimmed.oldEnd - trimmed.oldStart
+        let newCount = trimmed.newEnd - trimmed.newStart
         if oldCount + newCount <= maxMyersWindowLineCount {
-            applyWindowMyersDiff(
-                oldLines: oldLines,
-                oldStart: oStart,
-                oldEnd: oEnd,
-                newLines: newLines,
-                newStart: nStart,
-                newEnd: nEnd,
-                removedOld: &removedOld,
-                insertedNew: &insertedNew
-            )
+            applyWindowMyersDiff(trimmed, removedOld: &removedOld, insertedNew: &insertedNew)
             return
         }
 
-        // Разбиение большого среза по уникальным опорным строкам (Patience Anchoring)
-        var oldUniqueIndex: [String: Int] = [:]
-        var oldDuplicate: Set<String> = []
-        for idx in oStart ..< oEnd {
-            let line = oldLines[idx]
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { continue }
-            if oldDuplicate.contains(line) {
-                continue
-            }
-            if oldUniqueIndex[line] != nil {
-                oldUniqueIndex.removeValue(forKey: line)
-                oldDuplicate.insert(line)
-            } else {
-                oldUniqueIndex[line] = idx
-            }
+        let anchors = findPatienceAnchors(in: trimmed)
+        guard !anchors.isEmpty else {
+            applyWindowMyersDiff(trimmed, removedOld: &removedOld, insertedNew: &insertedNew)
+            return
+        }
+        applyAnchors(anchors, in: trimmed, removedOld: &removedOld, insertedNew: &insertedNew)
+    }
+
+    private static func trimCommonPrefixAndSuffix(in range: DiffSliceRange) -> DiffSliceRange {
+        var oStart = range.oldStart
+        var nStart = range.newStart
+        while oStart < range.oldEnd, nStart < range.newEnd, range.oldLines[oStart] == range.newLines[nStart] {
+            oStart += 1
+            nStart += 1
         }
 
-        var newUniqueIndex: [String: Int] = [:]
-        var newDuplicate: Set<String> = []
-        for idx in nStart ..< nEnd {
-            let line = newLines[idx]
-            guard oldUniqueIndex[line] != nil else { continue }
-            if newDuplicate.contains(line) {
-                continue
-            }
-            if newUniqueIndex[line] != nil {
-                newUniqueIndex.removeValue(forKey: line)
-                newDuplicate.insert(line)
-            } else {
-                newUniqueIndex[line] = idx
-            }
+        var oEnd = range.oldEnd
+        var nEnd = range.newEnd
+        while oEnd > oStart, nEnd > nStart, range.oldLines[oEnd - 1] == range.newLines[nEnd - 1] {
+            oEnd -= 1
+            nEnd -= 1
         }
 
-        var anchors: [(oldIdx: Int, newIdx: Int)] = []
-        var lastNewIdx = nStart - 1
-        for oIdx in oStart ..< oEnd {
-            let line = oldLines[oIdx]
+        return DiffSliceRange(
+            oldLines: range.oldLines,
+            oldStart: oStart,
+            oldEnd: oEnd,
+            newLines: range.newLines,
+            newStart: nStart,
+            newEnd: nEnd
+        )
+    }
+
+    private static func findPatienceAnchors(in range: DiffSliceRange) -> [LineAnchor] {
+        let oldUniqueIndex = uniqueLineIndices(in: range.oldLines, start: range.oldStart, end: range.oldEnd) { line in
+            !line.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        let newUniqueIndex = uniqueLineIndices(in: range.newLines, start: range.newStart, end: range.newEnd) { line in
+            oldUniqueIndex[line] != nil
+        }
+
+        var anchors: [LineAnchor] = []
+        var lastNewIdx = range.newStart - 1
+        for oIdx in range.oldStart ..< range.oldEnd {
+            let line = range.oldLines[oIdx]
             if let nIdx = newUniqueIndex[line], nIdx > lastNewIdx {
-                anchors.append((oldIdx: oIdx, newIdx: nIdx))
+                anchors.append(LineAnchor(oldIdx: oIdx, newIdx: nIdx))
                 lastNewIdx = nIdx
             }
         }
+        return anchors
+    }
 
-        guard !anchors.isEmpty else {
-            applyWindowMyersDiff(
-                oldLines: oldLines,
-                oldStart: oStart,
-                oldEnd: oEnd,
-                newLines: newLines,
-                newStart: nStart,
-                newEnd: nEnd,
-                removedOld: &removedOld,
-                insertedNew: &insertedNew
-            )
-            return
+    private static func uniqueLineIndices(
+        in lines: [String],
+        start: Int,
+        end: Int,
+        predicate: (String) -> Bool
+    ) -> [String: Int] {
+        var uniqueIndex: [String: Int] = [:]
+        var duplicate: Set<String> = []
+        for idx in start ..< end {
+            let line = lines[idx]
+            guard predicate(line), !duplicate.contains(line) else { continue }
+            if uniqueIndex[line] != nil {
+                uniqueIndex.removeValue(forKey: line)
+                duplicate.insert(line)
+            } else {
+                uniqueIndex[line] = idx
+            }
         }
+        return uniqueIndex
+    }
 
-        var cursorOld = oStart
-        var cursorNew = nStart
+    private static func applyAnchors(
+        _ anchors: [LineAnchor],
+        in range: DiffSliceRange,
+        removedOld: inout Set<Int>,
+        insertedNew: inout Set<Int>
+    ) {
+        var cursorOld = range.oldStart
+        var cursorNew = range.newStart
         for anchor in anchors {
             guard anchor.oldIdx >= cursorOld, anchor.newIdx >= cursorNew else { continue }
             if anchor.oldIdx > cursorOld || anchor.newIdx > cursorNew {
-                diffSlice(
-                    oldLines: oldLines,
+                let subRange = DiffSliceRange(
+                    oldLines: range.oldLines,
                     oldStart: cursorOld,
                     oldEnd: anchor.oldIdx,
-                    newLines: newLines,
+                    newLines: range.newLines,
                     newStart: cursorNew,
-                    newEnd: anchor.newIdx,
-                    removedOld: &removedOld,
-                    insertedNew: &insertedNew
+                    newEnd: anchor.newIdx
                 )
+                diffSlice(subRange, removedOld: &removedOld, insertedNew: &insertedNew)
             }
             cursorOld = anchor.oldIdx + 1
             cursorNew = anchor.newIdx + 1
-            while cursorOld < oEnd, cursorNew < nEnd, oldLines[cursorOld] == newLines[cursorNew] {
+            while cursorOld < range.oldEnd, cursorNew < range.newEnd,
+                  range.oldLines[cursorOld] == range.newLines[cursorNew] {
                 cursorOld += 1
                 cursorNew += 1
             }
         }
 
-        if cursorOld < oEnd || cursorNew < nEnd {
-            diffSlice(
-                oldLines: oldLines,
+        if cursorOld < range.oldEnd || cursorNew < range.newEnd {
+            let tailRange = DiffSliceRange(
+                oldLines: range.oldLines,
                 oldStart: cursorOld,
-                oldEnd: oEnd,
-                newLines: newLines,
+                oldEnd: range.oldEnd,
+                newLines: range.newLines,
                 newStart: cursorNew,
-                newEnd: nEnd,
-                removedOld: &removedOld,
-                insertedNew: &insertedNew
+                newEnd: range.newEnd
             )
+            diffSlice(tailRange, removedOld: &removedOld, insertedNew: &insertedNew)
         }
     }
 
     private static func applyWindowMyersDiff(
-        oldLines: [String],
-        oldStart: Int,
-        oldEnd: Int,
-        newLines: [String],
-        newStart: Int,
-        newEnd: Int,
+        _ range: DiffSliceRange,
         removedOld: inout Set<Int>,
         insertedNew: inout Set<Int>
     ) {
-        let oldWindow = Array(oldLines[oldStart ..< oldEnd])
-        let newWindow = Array(newLines[newStart ..< newEnd])
+        let oldWindow = Array(range.oldLines[range.oldStart ..< range.oldEnd])
+        let newWindow = Array(range.newLines[range.newStart ..< range.newEnd])
         let diff = newWindow.difference(from: oldWindow)
         for change in diff {
             switch change {
             case let .remove(offset, _, _):
-                removedOld.insert(oldStart + offset + 1)
+                removedOld.insert(range.oldStart + offset + 1)
             case let .insert(offset, _, _):
-                insertedNew.insert(newStart + offset + 1)
+                insertedNew.insert(range.newStart + offset + 1)
             }
         }
     }

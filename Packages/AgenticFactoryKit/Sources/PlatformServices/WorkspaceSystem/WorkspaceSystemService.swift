@@ -111,6 +111,7 @@ package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
         pasteboard.setString(text, forType: .string)
     }
 
+    // periphery:ignore
     package func readFromPasteboard() -> String? {
         let pasteboard: NSPasteboard = if let pasteboardName {
             NSPasteboard(name: NSPasteboard.Name(pasteboardName))
@@ -201,6 +202,3 @@ package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
         revealInFinder(url: fileURL)
     }
 }
-
-/// Псевдоним совместимости с унаследованными точками композиции.
-package typealias MacOSWorkspaceSystemService = WorkspaceSystemService

@@ -55,21 +55,7 @@ package extension CognitiveNodeChainExecutor {
             return [outcome]
         }
 
-        var orderedLaneKeys: [FanOutLaneKey] = []
-        var lanesByKey: [FanOutLaneKey: [IndexedSubagentCall]] = [:]
-
-        for (index, call) in calls.enumerated() {
-            let laneKey = Self.resolveLaneKey(
-                for: call, fallbackIndex: index, systemHarnessProvider: systemHarnessProvider
-            )
-            if lanesByKey[laneKey] == nil {
-                orderedLaneKeys.append(laneKey)
-                lanesByKey[laneKey] = []
-            }
-            lanesByKey[laneKey]?.append(IndexedSubagentCall(originalIndex: index, call: call))
-        }
-
-        let lanes: [[IndexedSubagentCall]] = orderedLaneKeys.compactMap { lanesByKey[$0] }
+        let lanes = Self.buildSubagentLanes(from: calls, systemHarnessProvider: systemHarnessProvider)
         let collectedOutcomes: [IndexedSubagentOutcome] = await withTaskGroup(
             of: [IndexedSubagentOutcome].self
         ) { group in
@@ -109,6 +95,27 @@ package extension CognitiveNodeChainExecutor {
             .map { ($0.result, $0.completedStep) }
     }
 
+    private static func buildSubagentLanes(
+        from calls: [AgentToolCall],
+        systemHarnessProvider: any SystemHarnessProviding
+    ) -> [[IndexedSubagentCall]] {
+        var orderedLaneKeys: [FanOutLaneKey] = []
+        var lanesByKey: [FanOutLaneKey: [IndexedSubagentCall]] = [:]
+
+        for (index, call) in calls.enumerated() {
+            let laneKey = resolveLaneKey(
+                for: call, fallbackIndex: index, systemHarnessProvider: systemHarnessProvider
+            )
+            if lanesByKey[laneKey] == nil {
+                orderedLaneKeys.append(laneKey)
+                lanesByKey[laneKey] = []
+            }
+            lanesByKey[laneKey]?.append(IndexedSubagentCall(originalIndex: index, call: call))
+        }
+
+        return orderedLaneKeys.compactMap { lanesByKey[$0] }
+    }
+
     /// Результат исполнения одиночного инструмента рабочей области либо сгруппированного пакета `delegate_subagent`.
     struct WorkspaceOrFanOutChunkOutcome: Sendable {
         package let outcomes: [(result: AgentToolResult, completedStep: ConversationAgentStepItem)]
@@ -128,6 +135,7 @@ package extension CognitiveNodeChainExecutor {
 
     /// Выполняет пакет подряд идущих вызовов `delegate_subagent` или один прямой вызов инструмента рабочей области,
     /// автоматически пересканируя `.context/` при файловых мутациях (`100% DRY` для `Loop`, `Graph` и `[EXC]`).
+    // swiftlint:disable:next function_parameter_count
     func executeNextWorkspaceOrFanOutChunk(
         toolCalls: [AgentToolCall],
         startingAt callIndex: Int,

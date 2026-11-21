@@ -56,11 +56,6 @@ package extension OrchestrationStore {
         }
     }
 
-    /// Обновляет ход, над которым в данный момент находится курсор пользователя.
-    func setHoveredTelemetryTurn(_ turnID: UUID?) {
-        hoveredTelemetryTurnID = turnID
-    }
-
     /// Переключает подсветку конкретной модели на верхнем графике при клике на карточку кольца.
     func toggleTelemetryModelFilter(_ modelKey: String) {
         if selectedTelemetryModelKey == modelKey {

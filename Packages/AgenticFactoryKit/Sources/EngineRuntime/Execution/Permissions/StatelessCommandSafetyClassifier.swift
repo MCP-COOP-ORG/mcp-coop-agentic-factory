@@ -21,6 +21,7 @@ package protocol CommandSafetyClassifying: Sendable {
 }
 
 package extension CommandSafetyClassifying {
+    // periphery:ignore
     func classify(
         userGoalSummary: String,
         candidateCommand: String,
@@ -90,6 +91,7 @@ package struct StatelessCommandSafetyClassifier: CommandSafetyClassifying, Senda
         self.fallbackDecisionChain = fallbackDecisionChain
     }
 
+    // periphery:ignore
     package init(
         keychainStore: any LLMKeychainStoring,
         decisionsClient: any LLMDecisionsClientProtocol = URLSessionLLMDecisionsClient(),

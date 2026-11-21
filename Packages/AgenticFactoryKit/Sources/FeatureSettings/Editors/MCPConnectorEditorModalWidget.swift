@@ -115,61 +115,7 @@ package struct MCPConnectorEditorModalWidget: View {
             accessibilityID: AppAccessibilityIDs.Settings.mcpEditorModal,
             onClose: { modalRouter.dismissSheet() },
             content: {
-                VStack(alignment: .leading, spacing: DSSpacing.md) {
-                    if existingServer == nil, !orchestrationStore.mcpConnectorPresets.isEmpty {
-                        presetPickerSection
-                    }
-
-                    EditorFieldRow(label: AppStrings.Settings.connectorFieldName(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.connectorFieldNamePlaceholder(manager: languageManager),
-                            text: $serverKey,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpServerKeyField
-                        )
-                    }
-
-                    HStack(spacing: DSSpacing.md) {
-                        EditorFieldRow(label: AppStrings.Settings.connectorFieldScope(manager: languageManager)) {
-                            DSSegmentedControl(
-                                items: scopeItems,
-                                selection: $scope,
-                                size: .regular,
-                                accessibilityID: AppAccessibilityIDs.Settings.mcpScopeControl
-                            )
-                        }
-
-                        EditorFieldRow(label: AppStrings.Settings.connectorFieldTransport(manager: languageManager)) {
-                            DSSegmentedControl(
-                                items: transportItems,
-                                selection: $transportMode,
-                                size: .regular,
-                                accessibilityID: AppAccessibilityIDs.Settings.mcpTransportControl
-                            )
-                        }
-                    }
-
-                    EditorFieldRow(label: AppStrings.Settings.connectorFieldEndpoint(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings
-                                .connectorFieldEndpointPlaceholder(manager: languageManager),
-                            text: $endpoint,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpEndpointField
-                        )
-                    }
-
-                    if transportMode == .stdio {
-                        EditorFieldRow(label: AppStrings.Settings.connectorFieldArgs(manager: languageManager)) {
-                            DSTextField(
-                                placeholder: AppStrings.Settings
-                                    .connectorFieldArgsPlaceholder(manager: languageManager),
-                                text: $argsText,
-                                accessibilityID: AppAccessibilityIDs.Settings.mcpArgsField
-                            )
-                        }
-                    }
-
-                    secretsSection
-                }
+                modalContent
             },
             footer: {
                 EditorModalFooter(
@@ -184,6 +130,68 @@ package struct MCPConnectorEditorModalWidget: View {
                 }
             }
         )
+    }
+
+    private var modalContent: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            if existingServer == nil, !orchestrationStore.mcpConnectorPresets.isEmpty {
+                presetPickerSection
+            }
+
+            EditorFieldRow(label: AppStrings.Settings.connectorFieldName(manager: languageManager)) {
+                DSTextField(
+                    placeholder: AppStrings.Settings.connectorFieldNamePlaceholder(manager: languageManager),
+                    text: $serverKey,
+                    accessibilityID: AppAccessibilityIDs.Settings.mcpServerKeyField
+                )
+            }
+
+            scopeAndTransportRow
+
+            EditorFieldRow(label: AppStrings.Settings.connectorFieldEndpoint(manager: languageManager)) {
+                DSTextField(
+                    placeholder: AppStrings.Settings
+                        .connectorFieldEndpointPlaceholder(manager: languageManager),
+                    text: $endpoint,
+                    accessibilityID: AppAccessibilityIDs.Settings.mcpEndpointField
+                )
+            }
+
+            if transportMode == .stdio {
+                EditorFieldRow(label: AppStrings.Settings.connectorFieldArgs(manager: languageManager)) {
+                    DSTextField(
+                        placeholder: AppStrings.Settings
+                            .connectorFieldArgsPlaceholder(manager: languageManager),
+                        text: $argsText,
+                        accessibilityID: AppAccessibilityIDs.Settings.mcpArgsField
+                    )
+                }
+            }
+
+            secretsSection
+        }
+    }
+
+    private var scopeAndTransportRow: some View {
+        HStack(spacing: DSSpacing.md) {
+            EditorFieldRow(label: AppStrings.Settings.connectorFieldScope(manager: languageManager)) {
+                DSSegmentedControl(
+                    items: scopeItems,
+                    selection: $scope,
+                    size: .regular,
+                    accessibilityID: AppAccessibilityIDs.Settings.mcpScopeControl
+                )
+            }
+
+            EditorFieldRow(label: AppStrings.Settings.connectorFieldTransport(manager: languageManager)) {
+                DSSegmentedControl(
+                    items: transportItems,
+                    selection: $transportMode,
+                    size: .regular,
+                    accessibilityID: AppAccessibilityIDs.Settings.mcpTransportControl
+                )
+            }
+        }
     }
 
     private var presetPickerSection: some View {
@@ -221,21 +229,7 @@ package struct MCPConnectorEditorModalWidget: View {
         ] ?? []
 
         return VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            HStack(spacing: DSSpacing.xs) {
-                Text(AppStrings.HarnessDeck.mcpSecretsTitle(manager: languageManager))
-                    .font(DSTypography.captionMedium)
-                    .foregroundStyle(theme.textSecondary)
-                Spacer()
-                DSButton(
-                    title: AppStrings.HarnessDeck.mcpAddEnvKey(manager: languageManager),
-                    leadingSymbol: AppSymbols.plus,
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpAddSecretRow
-                ) {
-                    secretRows.append(EnvSecretRow())
-                }
-            }
+            secretsHeaderRow
 
             ForEach($secretRows) { $row in
                 let trimmedKey = row.keyName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -263,29 +257,51 @@ package struct MCPConnectorEditorModalWidget: View {
                     }
 
                     if secretRows.count > 1 || !trimmedKey.isEmpty {
-                        DSIconButton(
-                            systemImage: AppSymbols.trash,
-                            tooltip: AppStrings.HarnessDeck.mcpDeleteSecret(manager: languageManager),
-                            variant: .chromeless,
-                            size: .compact,
-                            tone: .danger
-                        ) {
-                            let keyToRemove = trimmedKey
-                            let targetServer = serverKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                            secretRows.removeAll { $0.id == row.id }
-                            if secretRows.isEmpty {
-                                secretRows.append(EnvSecretRow())
-                            }
-                            if isSaved, !targetServer.isEmpty {
-                                Task {
-                                    await orchestrationStore.deleteMCPSecret(
-                                        serverID: targetServer,
-                                        envKey: keyToRemove
-                                    )
-                                }
-                            }
-                        }
+                        deleteSecretButton(rowID: row.id, trimmedKey: trimmedKey, isSaved: isSaved)
                     }
+                }
+            }
+        }
+    }
+
+    private var secretsHeaderRow: some View {
+        HStack(spacing: DSSpacing.xs) {
+            Text(AppStrings.HarnessDeck.mcpSecretsTitle(manager: languageManager))
+                .font(DSTypography.captionMedium)
+                .foregroundStyle(theme.textSecondary)
+            Spacer()
+            DSButton(
+                title: AppStrings.HarnessDeck.mcpAddEnvKey(manager: languageManager),
+                leadingSymbol: AppSymbols.plus,
+                variant: .ghost,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpAddSecretRow
+            ) {
+                secretRows.append(EnvSecretRow())
+            }
+        }
+    }
+
+    private func deleteSecretButton(rowID: UUID, trimmedKey: String, isSaved: Bool) -> some View {
+        DSIconButton(
+            systemImage: AppSymbols.trash,
+            tooltip: AppStrings.HarnessDeck.mcpDeleteSecret(manager: languageManager),
+            variant: .chromeless,
+            size: .compact,
+            tone: .danger
+        ) {
+            let keyToRemove = trimmedKey
+            let targetServer = serverKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            secretRows.removeAll { $0.id == rowID }
+            if secretRows.isEmpty {
+                secretRows.append(EnvSecretRow())
+            }
+            if isSaved, !targetServer.isEmpty {
+                Task {
+                    await orchestrationStore.deleteMCPSecret(
+                        serverID: targetServer,
+                        envKey: keyToRemove
+                    )
                 }
             }
         }

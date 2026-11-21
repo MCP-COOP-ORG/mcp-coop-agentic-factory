@@ -25,6 +25,7 @@ package struct LLMDecisionsRequest: Sendable, Equatable, Hashable {
     }
 
     /// Удобный инициализатор для простого текстового контекста.
+    // periphery:ignore
     package init(
         model: LLMModelDescriptor,
         apiKey: String,

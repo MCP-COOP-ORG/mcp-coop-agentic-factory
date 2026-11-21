@@ -1,4 +1,4 @@
-// ABOUTME: FeatureOrchestration/OrchestrationDeckWidget.swift
+// ABOUTME: FeatureOrchestration/Pipeline/OrchestrationDeckWidget.swift
 // ROLE: Маршрутизатор вкладок оркестрации центральной панели (.pipeline, .harness, .context, .telemetry) с выводом баннеров ошибок.
 // BOUNDARIES: Чистый SwiftUI-маршрутизатор без переключения чатов субагентов и без импортов Engine*.
 // CONTEXT: Связывает OrchestrationStore с автономными виджетами FeatureOrchestration, сохраняя прозрачный фон для Pipeline.

@@ -184,7 +184,7 @@ private struct DiagnosticsLogRowView: View {
         HStack(spacing: DSSpacing.xs) {
             Image(systemName: symbolName)
                 .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                .foregroundStyle(theme.foregroundColor(for: levelTone))
+                .foregroundStyle(theme.toneColor(for: levelTone))
 
             DSBadge(
                 text: AppStrings.actorBadge(entry.actorTag),

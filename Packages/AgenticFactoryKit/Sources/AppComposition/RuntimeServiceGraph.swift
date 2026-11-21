@@ -10,10 +10,9 @@ package import EngineRuntime
 package import EngineSandbox
 package import Foundation
 package import PlatformServices
-import SystemHarness
 
 /// Доменные ошибки связующего слоя боевых адаптеров `AppComposition`.
-package enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equatable {
+enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equatable {
     case sessionNotFound(UUID)
     case projectNotFound(UUID)
     case shadowDeltaNotFound(UUID)
@@ -28,7 +27,7 @@ package enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable
         static let mcpSnapshotMissingPrefix = "MCP server snapshot missing after save: "
     }
 
-    package var userFacingCategory: UserFacingErrorCategory {
+    var userFacingCategory: UserFacingErrorCategory {
         switch self {
         case .sessionNotFound:
             .sessionNotFound
@@ -45,11 +44,11 @@ package enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable
         }
     }
 
-    package var technicalErrorDetail: String? {
+    var technicalErrorDetail: String? {
         errorDescription
     }
 
-    package var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case let .sessionNotFound(id):
             MessageTokens.sessionNotFoundPrefix + id.uuidString
@@ -96,8 +95,8 @@ package enum CompositionEnvironmentTokens {
 /// Сборочный контейнер боевых сервисов Фаз 1–2 и координатор активной сессии `AgentKernel`.
 package final class RuntimeServiceGraph {
     package let homeDirectoryURL: URL
+    // periphery:ignore
     package let profileRootURL: URL
-    package let isKeychainDisabledByEnvironment: Bool
     package let profileStore: AppProfileStore
     package let languageManager: LanguageManager
     package let llmKeychainStore: any LLMKeychainStoring
@@ -109,12 +108,16 @@ package final class RuntimeServiceGraph {
     package let projectConfigStore: ProjectConfigStore
     package let eventBus: AgentEventBus
     package let sessionEventStore: JSONLSessionEventStore
+    // periphery:ignore
     package let telemetryStore: JSONLTelemetryStore
     package let artifactStore: SessionArtifactStore
+    // periphery:ignore
     package let scratchProvider: ScratchWorkspaceProvider
+    // periphery:ignore
     package let snapshotService: WorkspaceSnapshotService
     package let changesScanner: WorkspaceChangesScanner
     package let diffProvider: WorkspaceFileDiffProvider
+    // periphery:ignore
     package let revertService: WorkspaceChangesRevertService
     package let shadowDryRunService: ShadowWorkspaceDryRunService
     package let sandboxRunner: SandboxProcessRunner
@@ -123,9 +126,11 @@ package final class RuntimeServiceGraph {
     package let contextGraphScanner: WorkspaceContextGraphScanner
     package let harnessScanner: WorkspaceHarnessScanner
     package let mcpSessionPool: MCPSessionPool
-    package let mcpResourceAttacher: MCPResourceAttachmentService
+    // periphery:ignore
     package let llmClient: URLSessionLLMStreamingClient
+    // periphery:ignore
     package let decisionsClient: URLSessionLLMDecisionsClient
+    // periphery:ignore
     package let compactionService: SessionContextCompactionService
     package let catalogService: SessionCatalogService
     package let kernel: AgentKernel
@@ -146,194 +151,59 @@ package final class RuntimeServiceGraph {
         mcpKeychainStore: any MCPKeychainStoring? = nil,
         environmentOverride: [String: String]? = nil
     ) {
-        let resolvedPaths = Self.resolveProfileDirectories(
-            explicitProfileRootURL: profileRootURL,
+        let core = Self.bootstrapCore(
+            profileRootURL: profileRootURL,
+            userDefaults: userDefaults,
+            llmKeychainStore: llmKeychainStore,
+            mcpKeychainStore: mcpKeychainStore,
             environmentOverride: environmentOverride
         )
-        let resolvedHomeURL = resolvedPaths.homeDirectoryURL
-        self.homeDirectoryURL = resolvedHomeURL
-        self.profileRootURL = resolvedPaths.profileRootURL
+        self.homeDirectoryURL = core.homeURL
+        self.profileRootURL = core.profileRootURL
+        self.profileStore = core.profileStore
+        self.languageManager = core.languageManager
+        self.llmKeychainStore = core.llmKeychain
+        self.mcpKeychainStore = core.mcpKeychain
 
-        try? SandboxTokens.bootstrapUserProfileHierarchy(homeDirectoryURL: resolvedHomeURL)
+        let ws = Self.makeWorkspaceServices(homeURL: core.homeURL, environmentOverride: environmentOverride)
+        self.speechService = ws.speechService
+        self.workspaceSystem = ws.workspaceSystem
+        self.modelCatalogStore = ws.modelCatalogStore
+        self.agentCatalogStore = ws.agentCatalogStore
+        self.projectConfigStore = ws.projectConfigStore
+        self.eventBus = ws.eventBus
+        self.sessionEventStore = ws.sessionEventStore
+        self.telemetryStore = ws.telemetryStore
+        self.artifactStore = ws.artifactStore
+        self.scratchProvider = ws.scratchProvider
+        self.snapshotService = ws.snapshotService
+        self.changesScanner = ws.changesScanner
+        self.diffProvider = ws.diffProvider
+        self.revertService = ws.revertService
+        self.shadowDryRunService = ws.shadowDryRunService
+        self.sandboxRunner = ws.sandboxRunner
+        self.egressProxyService = ws.egressProxyService
+        self.browserSessionRegistry = ws.browserSessionRegistry
+        self.contextGraphScanner = ws.contextGraphScanner
+        self.harnessScanner = ws.harnessScanner
 
-        let profileStore = AppProfileStore(userDefaults: userDefaults)
-        self.profileStore = profileStore
-        self.languageManager = LanguageManager(
-            profileStore: profileStore,
-            defaultLanguage: profileStore.languageCode
+        let exec = Self.makeExecutionBundle(
+            ws: ws,
+            keychains: (core.llmKeychain, core.mcpKeychain),
+            profileStore: core.profileStore,
+            bridge: self.escalationBridge,
+            homeURL: core.homeURL
         )
-
-        let isKeychainDisabled = Self.isKeychainDisabled(environmentOverride: environmentOverride)
-        self.isKeychainDisabledByEnvironment = isKeychainDisabled
-        let sharedIsolatedKeychain = (resolvedPaths.isIsolatedOverride || isKeychainDisabled)
-            ? InMemoryKeychainStore()
-            : nil
-        let sharedLiveKeychain = MacOSKeychainService()
-        let resolvedLLMKeychain: any LLMKeychainStoring = llmKeychainStore
-            ?? sharedIsolatedKeychain
-            ?? sharedLiveKeychain
-        let resolvedMCPKeychain: any MCPKeychainStoring = mcpKeychainStore
-            ?? sharedIsolatedKeychain
-            ?? sharedLiveKeychain
-        self.llmKeychainStore = resolvedLLMKeychain
-        self.mcpKeychainStore = resolvedMCPKeychain
-
-        self.speechService = SpeechAnalyzerService()
-        self.workspaceSystem = WorkspaceSystemService(environmentOverride: environmentOverride)
-        self.modelCatalogStore = ModelCatalogStore(homeDirectoryURL: resolvedHomeURL)
-        self.agentCatalogStore = AgentCatalogStore(
-            homeDirectoryURL: resolvedHomeURL,
-            systemHarnessProvider: DefaultSystemHarnessProvider.shared
-        )
-
-        let sessionsRootURL = SandboxTokens.sessionsRootURL(homeDirectoryURL: resolvedHomeURL)
-        let projectsRootURL = SandboxTokens.projectsConfigRootURL(homeDirectoryURL: resolvedHomeURL)
-        let telemetryRootURL = SandboxTokens.telemetryRootURL(homeDirectoryURL: resolvedHomeURL)
-        let scratchRootURL = SandboxTokens.scratchRootURL(homeDirectoryURL: resolvedHomeURL)
-        let worktreesRootURL = SandboxTokens.worktreesRootURL(homeDirectoryURL: resolvedHomeURL)
-        let shadowRootURL = SandboxTokens.shadowWorkspacesRootURL(homeDirectoryURL: resolvedHomeURL)
-
-        let projectConfigStore = ProjectConfigStore(projectsRootURL: projectsRootURL)
-        let eventBus = AgentEventBus()
-        let sessionEventStore = JSONLSessionEventStore(sessionsRootURL: sessionsRootURL)
-        let telemetryStore = JSONLTelemetryStore(
-            sessionsRootURL: sessionsRootURL,
-            telemetryRootURL: telemetryRootURL
-        )
-        let artifactStore = SessionArtifactStore(sessionsRootURL: sessionsRootURL)
-        let scratchProvider = ScratchWorkspaceProvider(baseSupportDirectoryURL: scratchRootURL)
-        let snapshotService = WorkspaceSnapshotService(worktreesRootURL: worktreesRootURL)
-        let changesScanner = WorkspaceChangesScanner()
-        let diffProvider = WorkspaceFileDiffProvider()
-        let revertService = WorkspaceChangesRevertService()
-        let shadowDryRunService = ShadowWorkspaceDryRunService(shadowWorkspacesRootURL: shadowRootURL)
-        let sandboxRunner = SandboxProcessRunner()
-        let egressProxyService = SandboxEgressProxyService()
-        let browserSessionRegistry = BrowserSessionRegistry(
-            egressProxyService: egressProxyService,
-            artifactStore: artifactStore
-        )
-        let contextGraphScanner = WorkspaceContextGraphScanner()
-        let harnessScanner = WorkspaceHarnessScanner()
-
-        self.projectConfigStore = projectConfigStore
-        self.eventBus = eventBus
-        self.sessionEventStore = sessionEventStore
-        self.telemetryStore = telemetryStore
-        self.artifactStore = artifactStore
-        self.scratchProvider = scratchProvider
-        self.snapshotService = snapshotService
-        self.changesScanner = changesScanner
-        self.diffProvider = diffProvider
-        self.revertService = revertService
-        self.shadowDryRunService = shadowDryRunService
-        self.sandboxRunner = sandboxRunner
-        self.egressProxyService = egressProxyService
-        self.browserSessionRegistry = browserSessionRegistry
-        self.contextGraphScanner = contextGraphScanner
-        self.harnessScanner = harnessScanner
-
-        let bridge = self.escalationBridge
-        let mcpSessionPool = MCPSessionPool(
-            keychain: resolvedMCPKeychain,
-            escalationHandler: { @Sendable [weak bridge] request in
-                await bridge?.resolveMCPEscalation(request) ?? false
-            },
-            egressProxyEndpointProvider: { @Sendable [egressProxyService] in
-                await egressProxyService.currentEndpoint()
-            }
-        )
-        let mcpResourceAttacher = MCPResourceAttachmentService(
-            sessionPool: mcpSessionPool,
-            artifactStore: artifactStore
-        )
-        let llmClient = URLSessionLLMStreamingClient { [eventBus] snapshot in
-            eventBus.publishModelRateLimit(snapshot)
-        }
-        let decisionsClient = URLSessionLLMDecisionsClient()
-
-        self.mcpSessionPool = mcpSessionPool
-        self.mcpResourceAttacher = mcpResourceAttacher
-        self.llmClient = llmClient
-        self.decisionsClient = decisionsClient
-
-        let hookRunner = ExternalScriptHookRunner(
-            sandboxExecutor: sandboxRunner,
-            trustedDigestsProvider: { @Sendable [profileStore] in
-                profileStore.trustedHookDigests
-            }
-        )
-        let hookDispatcher = HookPipelineDispatcher(externalScriptRunner: hookRunner)
-
-        self.catalogService = SessionCatalogService(
-            projectConfigStore: projectConfigStore,
-            sessionStore: sessionEventStore,
-            scratchProvider: scratchProvider,
-            snapshotService: snapshotService
-        )
-        let kernel = AgentKernel(
-            scratchProvider: scratchProvider,
-            snapshotService: snapshotService,
-            sandboxExecutor: sandboxRunner,
-            hookDispatcher: hookDispatcher,
-            sessionStore: sessionEventStore,
-            projectConfigStore: projectConfigStore,
-            artifactStore: artifactStore,
-            telemetryStore: telemetryStore,
-            systemHarnessProvider: DefaultSystemHarnessProvider.shared,
-            eventBus: eventBus
-        )
-        self.kernel = kernel
-
-        let compactionService = SessionContextCompactionService(
-            llmClient: llmClient,
-            rateLimitCoordinator: kernel.rateLimitCoordinator
-        )
-        self.compactionService = compactionService
-
-        let sandboxPolicyService = RuntimeSandboxPolicyService(
-            egressProxyService: egressProxyService,
-            shadowDryRunService: shadowDryRunService,
-            browserSessionRegistry: browserSessionRegistry,
-            revertService: revertService,
-            homeDirectoryURL: resolvedHomeURL
-        )
-        self.sandboxPolicyService = sandboxPolicyService
-
-        self.mcpManagementService = RuntimeMCPManagementService(
-            sessionPool: mcpSessionPool,
-            keychainStore: resolvedMCPKeychain,
-            harnessScanner: harnessScanner,
-            resourceAttacher: mcpResourceAttacher,
-            homeDirectoryURL: resolvedHomeURL
-        )
-        self.slashAndMentionService = RuntimeSlashAndMentionService(
-            compactionService: compactionService,
-            harnessScanner: harnessScanner,
-            systemHarnessProvider: DefaultSystemHarnessProvider.shared,
-            homeDirectoryURL: resolvedHomeURL
-        )
-        self.turnOrchestrator = RuntimeTurnOrchestrator(
-            kernel: kernel,
-            keychainStore: resolvedLLMKeychain,
-            llmClient: llmClient,
-            decisionsClient: decisionsClient,
-            hookDispatcher: hookDispatcher,
-            systemHarnessProvider: DefaultSystemHarnessProvider.shared,
-            mcpSessionPool: mcpSessionPool,
-            escalationHandler: { @Sendable [weak bridge] request in
-                await bridge?.resolveCommandEscalation(request) ?? .deny
-            },
-            egressProxyEndpointProvider: { @Sendable [sandboxPolicyService] in
-                await sandboxPolicyService.ensureEgressProxyEndpoint()
-            },
-            shadowDryRunService: shadowDryRunService,
-            onShadowDeltaStaged: { @Sendable [weak bridge] delta in
-                await bridge?.handleShadowDeltaStaged(delta)
-            },
-            browserSessionRegistry: browserSessionRegistry,
-            homeDirectoryURL: resolvedHomeURL
-        )
+        self.mcpSessionPool = exec.mcpSessionPool
+        self.llmClient = exec.llmClient
+        self.decisionsClient = exec.decisionsClient
+        self.catalogService = exec.catalogService
+        self.kernel = exec.kernel
+        self.compactionService = exec.compactionService
+        self.sandboxPolicyService = exec.sandboxPolicyService
+        self.mcpManagementService = exec.mcpManagementService
+        self.slashAndMentionService = exec.slashAndMentionService
+        self.turnOrchestrator = exec.turnOrchestrator
         self.bindEgressProxyDomainAuthorization()
     }
 
@@ -371,6 +241,7 @@ package final class RuntimeServiceGraph {
     @discardableResult
     package func activateSessionInKernel(
         _ manifest: AgentSessionManifest,
+        // swiftlint:disable:next discouraged_optional_boolean
         autoCleanPreviousEmptyScratch: Bool? = nil
     ) async -> UUID? {
         guard activeKernelSessionID != manifest.sessionID else { return nil }
@@ -393,7 +264,7 @@ package final class RuntimeServiceGraph {
         return nil
     }
 
-    private static func isKeychainDisabled(environmentOverride: [String: String]?) -> Bool {
+    static func isKeychainDisabled(environmentOverride: [String: String]?) -> Bool {
         let envMap = environmentOverride ?? ProcessInfo.processInfo.environment
         guard let raw = envMap[CompositionEnvironmentTokens.disableKeychain]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -405,7 +276,7 @@ package final class RuntimeServiceGraph {
             || raw == CompositionEnvironmentTokens.enabledFlagBoolean
     }
 
-    private static func resolveProfileDirectories(
+    static func resolveProfileDirectories(
         explicitProfileRootURL: URL?,
         environmentOverride: [String: String]?
     ) -> (homeDirectoryURL: URL, profileRootURL: URL, isIsolatedOverride: Bool) {

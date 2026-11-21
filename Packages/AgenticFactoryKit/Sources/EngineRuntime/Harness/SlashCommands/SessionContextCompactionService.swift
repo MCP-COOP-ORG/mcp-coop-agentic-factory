@@ -7,17 +7,17 @@ package import Domain
 import Foundation
 
 /// Константы форматирования истории и ошибок сервиса семантического сжатия `/compact`.
-package enum SessionContextCompactionTokens: Sendable {
-    package static let historyHeader = "The following is the conversation history to be compacted:"
-    package static let rolePrefix = "\n### ["
-    package static let roleSuffix = "]:\n"
-    package static let toolCallPrefix = "\n* Tool called `"
-    package static let toolCallArgsPrefix = "` with arguments: "
-    package static let focusDirectiveHeader = "\n\nUser Focus Directive for Compaction:\n"
-    package static let emptySummaryErrorMessage =
+enum SessionContextCompactionTokens: Sendable {
+    static let historyHeader = "The following is the conversation history to be compacted:"
+    static let rolePrefix = "\n### ["
+    static let roleSuffix = "]:\n"
+    static let toolCallPrefix = "\n* Tool called `"
+    static let toolCallArgsPrefix = "` with arguments: "
+    static let focusDirectiveHeader = "\n\nUser Focus Directive for Compaction:\n"
+    static let emptySummaryErrorMessage =
         "Empty summary response received from LLM model during /compact execution."
-    package static let emptyResponseStatusCode = 200
-    package static let newlineString = "\n"
+    static let emptyResponseStatusCode = 200
+    static let newlineString = "\n"
 }
 
 /// Сервис семантического сжатия истории сессии (`/compact`) с пейсингом `Rate-Limit` и фолбэком по цепочке моделей.
@@ -59,61 +59,19 @@ package final class SessionContextCompactionService: SessionContextCompacting, S
                 continue
             }
 
-            if let coordinator = rateLimitCoordinator, request.rateLimitMode.isRateLimited {
-                let waitDuration = coordinator.acquireSlotAndReserve(
-                    for: model,
-                    estimatedInputTokens: estimatedTokensBefore,
-                    mode: request.rateLimitMode
-                )
-                if waitDuration > .zero {
-                    try await sleepProvider(waitDuration)
-                }
-            }
-
-            let chatRequest = LLMChatRequest(
-                model: model,
-                apiKey: apiKey,
-                messages: [LLMChatMessage(role: .user, content: userPromptContent)],
-                systemPrompt: request.compactionPromptTemplate,
-                tools: []
-            )
-
             do {
-                var responseBuffer = ""
-                var capturedUsage: LLMTokenUsage?
-
-                for try await event in llmClient.streamChatEvents(request: chatRequest) {
-                    switch event {
-                    case let .textDelta(chunk):
-                        responseBuffer += chunk
-                    case .toolCall:
-                        break
-                    case let .usage(usage):
-                        capturedUsage = usage
-                    }
-                }
-
-                let trimmedSummary = responseBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmedSummary.isEmpty else {
-                    throw LLMRuntimeError.serverError(
-                        statusCode: SessionContextCompactionTokens.emptyResponseStatusCode,
-                        message: SessionContextCompactionTokens.emptySummaryErrorMessage
-                    )
-                }
-
-                if let coordinator = rateLimitCoordinator {
-                    let totalTokens = capturedUsage?.totalTokens
-                        ?? HarnessTokens.estimateTokens(for: trimmedSummary)
-                    coordinator.recordCompletedUsage(for: model, actualTotalTokens: totalTokens)
-                }
-
-                generatedSummary = trimmedSummary
+                generatedSummary = try await executeCompactionAttempt(
+                    model: model,
+                    apiKey: apiKey,
+                    userPromptContent: userPromptContent,
+                    request: request,
+                    estimatedTokensBefore: estimatedTokensBefore
+                )
                 break
             } catch {
                 lastEncounteredError = error
                 let canFallback = (error as? LLMRuntimeError)?.shouldTriggerFallback ?? true
                 let isLastModel = (index == request.candidateModels.count - 1)
-
                 if !canFallback || isLastModel {
                     throw error
                 }
@@ -133,6 +91,62 @@ package final class SessionContextCompactionService: SessionContextCompacting, S
             estimatedTokensAfter: estimatedTokensAfter,
             compactedTurnCount: request.compactedTurnCount
         )
+    }
+
+    private func executeCompactionAttempt(
+        model: LLMModelDescriptor,
+        apiKey: String,
+        userPromptContent: String,
+        request: SessionContextCompactionRequest,
+        estimatedTokensBefore: Int
+    ) async throws -> String {
+        if let coordinator = rateLimitCoordinator, request.rateLimitMode.isRateLimited {
+            let waitDuration = coordinator.acquireSlotAndReserve(
+                for: model,
+                estimatedInputTokens: estimatedTokensBefore,
+                mode: request.rateLimitMode
+            )
+            if waitDuration > .zero {
+                try await sleepProvider(waitDuration)
+            }
+        }
+
+        let chatRequest = LLMChatRequest(
+            model: model,
+            apiKey: apiKey,
+            messages: [LLMChatMessage(role: .user, content: userPromptContent)],
+            systemPrompt: request.compactionPromptTemplate,
+            tools: []
+        )
+
+        var responseBuffer = ""
+        var capturedUsage: LLMTokenUsage?
+
+        for try await event in llmClient.streamChatEvents(request: chatRequest) {
+            switch event {
+            case let .textDelta(chunk):
+                responseBuffer += chunk
+            case .toolCall:
+                break
+            case let .usage(usage):
+                capturedUsage = usage
+            }
+        }
+
+        let trimmedSummary = responseBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedSummary.isEmpty else {
+            throw LLMRuntimeError.serverError(
+                statusCode: SessionContextCompactionTokens.emptyResponseStatusCode,
+                message: SessionContextCompactionTokens.emptySummaryErrorMessage
+            )
+        }
+
+        if let coordinator = rateLimitCoordinator {
+            let totalTokens = capturedUsage?.totalTokens ?? HarnessTokens.estimateTokens(for: trimmedSummary)
+            coordinator.recordCompletedUsage(for: model, actualTotalTokens: totalTokens)
+        }
+
+        return trimmedSummary
     }
 
     private func computeEstimatedTokens(from messages: [LLMChatMessage]) -> Int {

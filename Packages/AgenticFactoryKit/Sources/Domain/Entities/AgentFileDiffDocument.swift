@@ -10,7 +10,6 @@ package struct AgentFileDiffDocument: Identifiable, Sendable, Equatable, Hashabl
     package static let defaultContextLineCount: Int = 3
     package static let defaultExpandStepLineCount: Int = 20
     package static let maxInitialFullFileHunkLines: Int = 80
-    package static let maxMyersWindowLineCount: Int = 2000
 
     package var id: UUID {
         fileItem.id
@@ -84,6 +83,25 @@ package struct AgentFileDiffDocument: Identifiable, Sendable, Equatable, Hashabl
             )
         }
 
+        return buildModifiedFileDocument(
+            for: fileItem,
+            oldLines: oldLines,
+            newLines: newLines,
+            knownRemovedOldLineNumbers: knownRemovedOldLineNumbers,
+            knownInsertedNewLineNumbers: knownInsertedNewLineNumbers,
+            contextLines: contextLines
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func buildModifiedFileDocument(
+        for fileItem: AgentChangedFileItem,
+        oldLines: [String],
+        newLines: [String],
+        knownRemovedOldLineNumbers: Set<Int>?,
+        knownInsertedNewLineNumbers: Set<Int>?,
+        contextLines: Int
+    ) -> AgentFileDiffDocument {
         let removedOldLineNumbers: Set<Int>
         let insertedNewLineNumbers: Set<Int>
         if let knownRemoved = knownRemovedOldLineNumbers,

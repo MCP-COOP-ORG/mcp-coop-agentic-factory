@@ -13,6 +13,7 @@ import PresentationState
 package struct DiagnosticsArtifactsWidget: View {
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
+    // periphery:ignore
     @Environment(\.theme) private var theme
     @Environment(\.controlActiveState) private var controlActiveState
 
@@ -195,69 +196,11 @@ private struct ArtifactItemRowView: View {
 
     var body: some View {
         HStack(spacing: DSSpacing.xs) {
-            Button(action: onReveal) {
-                HStack(spacing: DSSpacing.sm) {
-                    Image(systemName: AppSymbols.document)
-                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                        .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-
-                    VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                        DSFileNameLabel(
-                            fileName: item.fileName,
-                            baseColor: isHovered ? theme.textPrimary : theme.textSecondary
-                        )
-                        .font(DSTypography.callout)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-
-                        Text(subtitle)
-                            .font(DSTypography.caption)
-                            .foregroundStyle(theme.textMuted)
-                            .lineLimit(1)
-                    }
-
-                    Spacer(minLength: DSSpacing.xs)
-
-                    if item.sha256Hex != nil {
-                        DSBadge(
-                            text: AppStrings.Diagnostics.artifactsSecurityBadge(manager: languageManager),
-                            tone: .warning
-                        )
-                    }
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .focusEffectDisabled()
-            .pointingHandCursor()
-
-            DSIconButton(
-                systemImage: AppSymbols.revealInFinder,
-                tooltip: AppStrings.Diagnostics.artifactsRevealTooltip(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsRevealButton(item.fileName),
-                action: onReveal
-            )
-
-            DSDestructiveConfirmIconButton(
-                systemImage: AppSymbols.trash,
-                tooltip: AppStrings.Diagnostics.artifactsDeleteTooltip(manager: languageManager),
-                confirmTitle: AppStrings.Diagnostics.artifactsDeleteConfirmTitle(manager: languageManager),
-                confirmMessage: AppStrings.Diagnostics.artifactsDeleteConfirmMessage(
-                    item.fileName,
-                    manager: languageManager
-                ),
-                confirmActionTitle: AppStrings.Diagnostics.artifactsDeleteConfirmAction(manager: languageManager),
-                cancelTitle: AppStrings.Diagnostics.artifactsDeleteCancelAction(manager: languageManager),
-                buttonAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteButton(item.fileName),
-                popoverAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteConfirmPopover(item.fileName),
-                confirmAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteConfirmButton(item.fileName),
-                cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteCancelButton(item.fileName),
-                onConfirm: onDelete
-            )
+            revealButton
+            revealIconButton
+            deleteConfirmButton
         }
+        .padding(.vertical, DSSpacing.xxs)
         .padding(.leading, DSControlMetrics.treeIndentStep)
         .frame(minHeight: DSControlMetrics.treeRowHeight)
         .background(
@@ -271,5 +214,74 @@ private struct ArtifactItemRowView: View {
         }
         .optionalHelp(item.fullTooltipText)
         .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.artifactsItemRow(item.fileName))
+    }
+
+    private var revealButton: some View {
+        Button(action: onReveal) {
+            HStack(spacing: DSSpacing.sm) {
+                Image(systemName: AppSymbols.document)
+                    .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                    .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
+
+                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                    DSFileNameLabel(
+                        fileName: item.fileName,
+                        baseColor: isHovered ? theme.textPrimary : theme.textSecondary
+                    )
+                    .font(DSTypography.callout)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                    Text(subtitle)
+                        .font(DSTypography.caption)
+                        .foregroundStyle(theme.textMuted)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: DSSpacing.xs)
+
+                if item.sha256Hex != nil {
+                    DSBadge(
+                        text: AppStrings.Diagnostics.artifactsSecurityBadge(manager: languageManager),
+                        tone: .warning
+                    )
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .pointingHandCursor()
+    }
+
+    private var revealIconButton: some View {
+        DSIconButton(
+            systemImage: AppSymbols.revealInFinder,
+            tooltip: AppStrings.Diagnostics.artifactsRevealTooltip(manager: languageManager),
+            variant: .chromeless,
+            size: .compact,
+            iconSize: DSControlMetrics.barIconSize,
+            accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsRevealButton(item.fileName),
+            action: onReveal
+        )
+    }
+
+    private var deleteConfirmButton: some View {
+        DSDestructiveConfirmIconButton(
+            systemImage: AppSymbols.trash,
+            tooltip: AppStrings.Diagnostics.artifactsDeleteTooltip(manager: languageManager),
+            confirmTitle: AppStrings.Diagnostics.artifactsDeleteConfirmTitle(manager: languageManager),
+            confirmMessage: AppStrings.Diagnostics.artifactsDeleteConfirmMessage(
+                item.fileName,
+                manager: languageManager
+            ),
+            confirmActionTitle: AppStrings.Diagnostics.artifactsDeleteConfirmAction(manager: languageManager),
+            cancelTitle: AppStrings.Diagnostics.artifactsDeleteCancelAction(manager: languageManager),
+            buttonAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteButton(item.fileName),
+            popoverAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteConfirmPopover(item.fileName),
+            confirmAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteConfirmButton(item.fileName),
+            cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteCancelButton(item.fileName),
+            onConfirm: onDelete
+        )
     }
 }

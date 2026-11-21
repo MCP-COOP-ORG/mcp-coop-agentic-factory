@@ -11,7 +11,6 @@ import Foundation
 package enum SlashCommandTokens: Sendable {
     package static let leadingSlash = "/"
     package static let leadingSlashCharacter: Character = "/"
-    package static let spaceSeparator = " "
     package static let spaceCharacter: Character = " "
     package static let dashSeparator = "-"
     package static let dashCharacter: Character = "-"
@@ -38,11 +37,6 @@ package enum SlashCommandTokens: Sendable {
     package static let learnProposalCloseTag = "</harness_learn_proposal>"
 
     package static let processStepPrefix = "slash_command:"
-    package static let processStepPlan = "slash_command:plan"
-    package static let processStepGrillMe = "slash_command:grill-me"
-    package static let processStepGoal = "slash_command:goal"
-    package static let processStepCompact = "slash_command:compact"
-    package static let processStepLearn = "slash_command:learn"
     package static let processStepReadOnlyGate = "slash_command:read-only-gate"
 
     package static let defaultStandardIterationMultiplier: Int = 1
@@ -92,31 +86,6 @@ package enum SlashCommandTokens: Sendable {
     /// Проверяет, допустим ли символ внутри поискового запроса автодополнения `/`.
     package static func isValidAutocompleteQueryCharacter(_ character: Character) -> Bool {
         character.isLetter || character.isNumber || character == dashCharacter || character == underscoreCharacter
-    }
-
-    /// Находит активный токен `/запрос` перед текущей позицией курсора.
-    package static func activeAutocompleteMatch(
-        in text: String,
-        caretUTF16Offset: Int? = nil
-    ) -> ActiveSlashAutocompleteMatch? {
-        guard let match = ComposerTriggerScanner.activeMatch(
-            in: text,
-            caretUTF16Offset: caretUTF16Offset,
-            triggerCharacter: leadingSlashCharacter,
-            isValidQueryCharacter: isValidAutocompleteQueryCharacter
-        ) else {
-            return nil
-        }
-        return ActiveSlashAutocompleteMatch(
-            tokenRange: match.tokenRange,
-            query: match.query,
-            slashUTF16Location: match.triggerUTF16Location
-        )
-    }
-
-    /// Безопасно сопоставляет UTF-16 смещение каретки с границей символа.
-    package static func resolveCharacterBoundaryIndex(in text: String, caretUTF16Offset: Int?) -> String.Index {
-        ComposerTriggerScanner.resolveCharacterBoundaryIndex(in: text, caretUTF16Offset: caretUTF16Offset)
     }
 }
 

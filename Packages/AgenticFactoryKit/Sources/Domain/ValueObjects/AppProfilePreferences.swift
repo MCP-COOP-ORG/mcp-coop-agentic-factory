@@ -4,12 +4,7 @@
 // CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
 
 private enum AppProfilePreferenceTokens {
-    static let systemRawValue = "system"
-    static let lightRawValue = "light"
-    static let legacyDarkRawValue = "warmGraphite"
     static let canonicalDarkAlias = "dark"
-    static let englishRawValue = "en"
-    static let russianRawValue = "ru"
     static let invalidThemePrefix = "Unsupported AppThemeMode raw value: "
 }
 
@@ -20,6 +15,7 @@ package enum AppThemeMode: String, Sendable, Equatable, Hashable, CaseIterable, 
     case dark = "warmGraphite"
 
     /// Канонический псевдоним тёмной графитовой палитры для обратной совместимости.
+    // periphery:ignore
     package static let warmGraphite: Self = .dark
 
     /// Детерминированный порядок отображения режимов в переключателе настроек.

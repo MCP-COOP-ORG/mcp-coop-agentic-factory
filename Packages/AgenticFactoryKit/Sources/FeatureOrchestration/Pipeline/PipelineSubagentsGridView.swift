@@ -119,8 +119,6 @@ struct PipelineSubagentsGridView: View {
 private struct PipelineSubagentGridCellView: View, Equatable {
     private enum Tokens {
         static let cellHeight: CGFloat = 62
-        static let railWidth: CGFloat = 28
-        static let pinRotationDegrees: Double = 45
         static let hoverSlotSize: CGFloat = 22
     }
 
@@ -255,6 +253,6 @@ private struct PipelineSubagentGridCellView: View, Equatable {
 
     private var statusColor: Color {
         let tone = entry.lifecycleState.pipelineStatusTone
-        return tone == .neutral ? theme.textMuted : theme.foregroundColor(for: tone)
+        return tone == .neutral ? theme.textMuted : theme.toneColor(for: tone)
     }
 }

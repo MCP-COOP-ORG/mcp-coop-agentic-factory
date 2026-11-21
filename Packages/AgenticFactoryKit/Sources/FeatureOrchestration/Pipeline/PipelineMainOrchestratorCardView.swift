@@ -76,21 +76,7 @@ struct PipelineMainOrchestratorCardView: View {
 
             Spacer(minLength: DSSpacing.xs)
 
-            DSSegmentedControl(
-                items: [
-                    DSSegmentItem(
-                        id: AgentEngineeringMode.loop,
-                        title: AppStrings.Orchestration.pipelineModeLoop(manager: languageManager)
-                    ),
-                    DSSegmentItem(
-                        id: AgentEngineeringMode.graph,
-                        title: AppStrings.Orchestration.pipelineModeGraph(manager: languageManager)
-                    )
-                ],
-                selection: modeBinding,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Orchestration.pipelineModePicker
-            )
+            modeSegmentedControl
 
             if orchestrationStore.isPipelineActive {
                 DSButton(
@@ -104,6 +90,24 @@ struct PipelineMainOrchestratorCardView: View {
                 }
             }
         }
+    }
+
+    private var modeSegmentedControl: some View {
+        DSSegmentedControl(
+            items: [
+                DSSegmentItem(
+                    id: AgentEngineeringMode.loop,
+                    title: AppStrings.Orchestration.pipelineModeLoop(manager: languageManager)
+                ),
+                DSSegmentItem(
+                    id: AgentEngineeringMode.graph,
+                    title: AppStrings.Orchestration.pipelineModeGraph(manager: languageManager)
+                )
+            ],
+            selection: modeBinding,
+            size: .compact,
+            accessibilityID: AppAccessibilityIDs.Orchestration.pipelineModePicker
+        )
     }
 
     private var harnessChipsRow: some View {

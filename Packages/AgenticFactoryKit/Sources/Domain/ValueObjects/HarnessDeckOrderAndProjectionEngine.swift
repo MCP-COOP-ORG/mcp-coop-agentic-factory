@@ -118,8 +118,8 @@ package enum HarnessEffectiveStateResolver {
 }
 
 /// Единый параметризованный движок 3-группового порядка (`Pinned → Active → Inactive`) для лент харнесса и MCP.
-package enum HarnessThreeGroupOrderEngine {
-    package static func orderedItems<Item>(
+enum HarnessThreeGroupOrderEngine {
+    static func orderedItems<Item>(
         from items: [Item],
         ribbonSnapshot: SessionTileListSnapshot?,
         id: (Item) -> String,
@@ -158,7 +158,7 @@ package enum HarnessThreeGroupOrderEngine {
         }
     }
 
-    package static func togglePin<Item>(
+    static func togglePin<Item>(
         itemID: String,
         in ribbonSnapshot: SessionTileListSnapshot?,
         items: [Item],
@@ -205,15 +205,21 @@ package enum HarnessThreeGroupOrderEngine {
         )
     }
 
-    package static func reorder<Item>(
-        sourceID: String,
-        before targetID: String,
+    struct ReorderMove {
+        let sourceID: String
+        let targetID: String
+    }
+
+    static func reorder<Item>(
+        move: ReorderMove,
         in ribbonSnapshot: SessionTileListSnapshot?,
         items: [Item],
         id: (Item) -> String,
         title: (Item) -> String,
         isActive: (Item) -> Bool
     ) -> SessionTileListSnapshot {
+        let sourceID = move.sourceID
+        let targetID = move.targetID
         let pinnedSet = Set(ribbonSnapshot?.pinnedTileIDs ?? [])
         let currentOrdered = orderedItems(
             from: items,
@@ -293,20 +299,6 @@ package enum HarnessThreeGroupOrderEngine {
 
 /// Чистый движок 3-группового порядка MCP-серверов: `Pinned → Active → Inactive` с перестановкой строго внутри группы.
 package enum HarnessMCPOrderEngine {
-    package static func orderingGroup(
-        for snapshot: MCPServerSessionSnapshot,
-        pinnedIDs: Set<String>,
-        enabledServerIDs: Set<String>
-    ) -> HarnessMCPOrderingGroup {
-        if pinnedIDs.contains(snapshot.serverID) {
-            return .pinned
-        }
-        if enabledServerIDs.contains(snapshot.serverID) || snapshot.status.isConnected {
-            return .active
-        }
-        return .inactive
-    }
-
     package static func orderedSnapshots(
         from snapshots: [MCPServerSessionSnapshot],
         enabledServerIDs: Set<String>,
@@ -345,8 +337,7 @@ package enum HarnessMCPOrderEngine {
         enabledServerIDs: Set<String>
     ) -> SessionTileListSnapshot {
         HarnessThreeGroupOrderEngine.reorder(
-            sourceID: sourceID,
-            before: targetID,
+            move: .init(sourceID: sourceID, targetID: targetID),
             in: ribbonSnapshot,
             items: snapshots,
             id: \.serverID,
@@ -358,6 +349,7 @@ package enum HarnessMCPOrderEngine {
 
 /// Чистый движок 3-группового порядка сущностей харнесса (`Rules`, `Skills`, `Hooks`): `Pinned → Active → Inactive`.
 package enum HarnessEntityOrderEngine {
+    // periphery:ignore:parameters enabledIDs
     package static func orderedEntities(
         from entities: [HarnessEntityDescriptor],
         enabledIDs: Set<String>,
@@ -393,6 +385,7 @@ package enum HarnessEntityOrderEngine {
         return event.lifecycleSortOrder
     }
 
+    // periphery:ignore:parameters enabledIDs
     package static func togglePin(
         entityID: String,
         in ribbonSnapshot: SessionTileListSnapshot?,
@@ -409,6 +402,7 @@ package enum HarnessEntityOrderEngine {
         )
     }
 
+    // periphery:ignore:parameters enabledIDs
     package static func reorder(
         sourceID: String,
         before targetID: String,
@@ -417,8 +411,7 @@ package enum HarnessEntityOrderEngine {
         enabledIDs: Set<String> = []
     ) -> SessionTileListSnapshot {
         HarnessThreeGroupOrderEngine.reorder(
-            sourceID: sourceID,
-            before: targetID,
+            move: .init(sourceID: sourceID, targetID: targetID),
             in: ribbonSnapshot,
             items: entities,
             id: \.id,

@@ -34,24 +34,8 @@ package extension AgentHarnessCommandKind {
 // MARK: - Интеграция AgentManifestDescriptor с дефолтами системного харнеса
 
 package extension AgentManifestDescriptor {
-    /// Дефолтное описание роли оркестратора `[MA]` из системного харнеса.
-    static var defaultOrchestratorDescription: String {
-        DefaultSystemHarnessProvider.shared.defaultRoleDescription(for: .mainAgent)
-    }
-
-    /// Дефолтное описание первой резидентной роли саб-агента `[SA-1]` из системного харнеса.
-    static var defaultSubAgentDescription: String {
-        DefaultSystemHarnessProvider.shared.defaultRoleDescription(
-            for: .subAgent(index: SystemHarnessTokens.defaultFirstSubAgentIndex)
-        )
-    }
-
-    /// Дефолтный системный промпт для главного агента-оркестратора `[MA]` из системного харнеса.
-    static var defaultOrchestratorSystemPrompt: String {
-        DefaultSystemHarnessProvider.shared.defaultSystemPrompt(for: .mainAgent)
-    }
-
     /// Формирует тултип кнопки `i` на плитке агента без зависимости от UI-локализации.
+    // periphery:ignore
     func formattedInfoTooltip(
         commandsHeader: String = Self.defaultCommandsTooltipHeader
     ) -> String {
@@ -74,6 +58,7 @@ package extension AgentManifestDescriptor {
 
 package extension AgentCatalogConfiguration {
     /// Конфигурация по умолчанию для одного `[MA] Orchestrator` через встроенный харнесс.
+    // periphery:ignore
     static func defaultOrchestratorConfiguration() -> AgentCatalogConfiguration {
         AgentCatalogConfiguration(
             schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,

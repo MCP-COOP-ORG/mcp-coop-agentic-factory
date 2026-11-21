@@ -5,7 +5,6 @@
 
 package import Domain
 package import Foundation
-import CommonFoundation
 import EngineSandbox
 import SystemHarness
 
@@ -33,13 +32,14 @@ package struct CognitiveNodeChainExecutor: Sendable {
     package static let newlineString = CognitiveChainTokens.newlineString
     package static let paragraphSeparator = CognitiveChainTokens.paragraphSeparator
 
-    private let keychainStore: any LLMKeychainStoring
-    private let llmClient: any LLMStreamingClientProtocol
+    let keychainStore: any LLMKeychainStoring
+    let llmClient: any LLMStreamingClientProtocol
     private let toolDispatcher: any AgentToolDispatching
     package let promptCacheCoordinator: BranchPromptCacheCoordinator
     package let readCacheStore: ToolOutputReadCacheStore
     package let failoverRunner: LLMModelFailoverChainRunner
 
+    // periphery:ignore
     package var rateLimitCoordinator: LLMRateLimitThrottleCoordinator {
         failoverRunner.rateLimitCoordinator
     }
@@ -72,6 +72,7 @@ package struct CognitiveNodeChainExecutor: Sendable {
 
     /// Выполняет одиночный потоковый запрос к цепочке моделей `chain`, делегируя ротацию, пейсинг, `429`-кулдаун и
     /// фолбэк в `LLMModelFailoverChainRunner`.
+    // swiftlint:disable:next function_parameter_count
     package func executeStepWithFallback(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
@@ -92,80 +93,25 @@ package struct CognitiveNodeChainExecutor: Sendable {
         onStreamingCheckpoint: (@Sendable (String) async -> Void)? = nil,
         onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
     ) async -> CognitiveSingleStepOutcome {
-        let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
-        let prefixPrep = promptCacheCoordinator.prepareStepPrefix(
+        let caching = prepareStepCachingContext(
             sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind,
-            candidateSystemPrompt: systemPrompt, tools: tools, contextGraph: contextGraph
+            messages: messages, systemPrompt: systemPrompt, tools: tools,
+            contextGraph: contextGraph, progressiveDisclosureSavedTokens: progressiveDisclosureSavedTokens
         )
-        let effectiveSystemPrompt = prefixPrep.effectiveSystemPrompt
-        let systemPromptTokens = effectiveSystemPrompt.map { HarnessRuleParser.estimateTokens(for: $0) } ?? 0
-
-        let preMaskedMessages = promptCacheCoordinator.applyExistingCompactedPassports(
-            to: messages,
-            branchKey: branchKey
+        let telemetryContext = TelemetryBuilderContext(
+            actorTag: actorTag, moduleKind: moduleKind, systemPromptTokens: caching.systemPromptTokens,
+            declaredToolCount: tools.count, branchIsolatedSavedTokens: branchIsolatedSavedTokens,
+            resolvedProgressiveSaved: caching.resolvedProgressiveSaved,
+            consumedReadMetrics: caching.consumedReadMetrics,
+            prefixPrep: caching.prefixPrep, compactionResult: caching.compactionResult,
+            cacheHints: caching.cacheHints
         )
-        let compactionResult = CacheAwareContextCompactor.compactIfNeeded(
-            messages: preMaskedMessages,
-            systemPrompt: effectiveSystemPrompt,
-            windowState: prefixPrep.windowState,
-            shouldRunColdCacheCompaction: prefixPrep.shouldRunColdCacheCompaction,
-            rateLimitMode: rateLimitMode
-        )
-        if compactionResult.compactionApplied {
-            promptCacheCoordinator.rememberCompactedPassports(from: compactionResult.messages, branchKey: branchKey)
-            readCacheStore.invalidateBranchOnCommandOrCompaction(
-                sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind
-            )
-        }
-
-        let effectiveMessages = BranchPromptCacheCoordinator.appendingContextDeltaIfNeeded(
-            prefixPrep.contextGraphDeltaBlock, to: compactionResult.messages
-        )
-        let cacheHints = LLMPromptCacheWirePolicy.makeCacheHints(
-            sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind,
-            systemPrompt: effectiveSystemPrompt, tools: tools
-        )
-        let consumedReadMetrics = readCacheStore.consumePendingReadMetricsAndAdvanceStep(branchKey: branchKey)
-        let resolvedProgressiveSaved = progressiveDisclosureSavedTokens
-            ?? max(0, contextGraph.totalMarkdownTokens - contextGraph.systemPromptIndexTokens)
-        let estimatedStepInputTokens = CacheAwareContextCompactor.estimateConversationTokens(
-            systemPrompt: effectiveSystemPrompt, messages: effectiveMessages
-        )
-
-        let buildTelemetry: @Sendable (
-            LLMModelDescriptor, LLMTokenUsage, Int, Int, Int, AgentTelemetryStepFinishStatus, AgentCacheBustReason, Bool
-        )
-            -> CognitiveStepTelemetryReport =
-            { model, usage, callsCount, ttftMs, durationMs, finishStatus, bustReason, didFallback in
-                let analytics = AgentStepCacheAnalytics(
-                    windowState: prefixPrep.windowState,
-                    cacheBustReason: bustReason,
-                    prefixHash: cacheHints.prefixSignatureHash,
-                    isSystemPromptPinned: prefixPrep.isSystemPromptPinned,
-                    branchIsolatedSavedTokens: branchIsolatedSavedTokens,
-                    progressiveDisclosureSavedTokens: resolvedProgressiveSaved,
-                    readCacheHitsCount: consumedReadMetrics.hitsCount,
-                    readCacheSavedTokens: consumedReadMetrics.savedTokens,
-                    compactionApplied: compactionResult.compactionApplied,
-                    compactedMessagesCount: compactionResult.compactedMessagesCount,
-                    compactionSavedTokens: compactionResult.savedTokens
-                )
-                return CognitiveStepTelemetryReport(
-                    actorTag: actorTag, moduleKind: moduleKind,
-                    providerKind: model.provider, modelID: model.modelIdentifier, modelDisplayName: model.title,
-                    usage: usage, systemPromptTokens: systemPromptTokens,
-                    declaredToolCount: tools.count, toolCallsEmittedCount: callsCount,
-                    ttftMilliseconds: ttftMs, durationMilliseconds: durationMs,
-                    finishStatus: finishStatus, cacheAnalytics: analytics,
-                    wasFailoverAttempt: didFallback
-                )
-            }
 
         let chainOutcome: LLMChainExecutionOutcome<(text: String, toolCalls: [AgentToolCall])> = await failoverRunner
             .execute(
                 actorTag: actorTag,
                 chain: chain,
-                estimatedInputTokens: estimatedStepInputTokens,
+                estimatedInputTokens: caching.estimatedInputTokens,
                 emitNoModelLog: false,
                 onLogEmitted: onLogEmitted,
                 onStepTelemetryEmitted: onStepTelemetryEmitted,
@@ -176,106 +122,24 @@ package struct CognitiveNodeChainExecutor: Sendable {
                 },
                 makeTerminalFailureTelemetry: { failureCtx in
                     let fallbackUsage = Self.estimateFallbackUsage(
-                        messages: effectiveMessages, systemPromptTokens: systemPromptTokens,
+                        messages: caching.effectiveMessages, systemPromptTokens: caching.systemPromptTokens,
                         tools: tools, outputText: "", toolCalls: []
                     )
-                    let bustReason: AgentCacheBustReason = failureCtx.didFallback ? .modelFallback : prefixPrep
-                        .cacheBustReason
-                    return buildTelemetry(
-                        failureCtx.model, fallbackUsage, 0,
-                        failureCtx.durationMilliseconds, failureCtx.durationMilliseconds,
-                        failureCtx.isCancelled ? .cancelled : .failed, bustReason, failureCtx.didFallback
+                    let bustReason: AgentCacheBustReason = failureCtx.didFallback
+                        ? .modelFallback : caching.prefixPrep.cacheBustReason
+                    return telemetryContext.build(
+                        model: failureCtx.model, usage: fallbackUsage, callsCount: 0,
+                        ttftMs: failureCtx.durationMilliseconds, durationMs: failureCtx.durationMilliseconds,
+                        finishStatus: failureCtx.isCancelled ? .cancelled : .failed,
+                        bustReason: bustReason, didFallback: failureCtx.didFallback
                     )
                 },
                 attemptOperation: { attemptCtx in
-                    guard let rawKey = try keychainStore.loadAPIKey(forModelID: attemptCtx.model.id),
-                          let apiKey = rawKey.trimmedNonEmpty else {
-                        throw LLMRuntimeError.missingAPIKey(modelTitle: attemptCtx.model.title)
-                    }
-
-                    let request = LLMChatRequest(
-                        model: attemptCtx.model, apiKey: apiKey, messages: effectiveMessages,
-                        systemPrompt: effectiveSystemPrompt, tools: tools, cacheHints: cacheHints
-                    )
-
-                    let stepClock = ContinuousClock()
-                    var firstTokenInstant: ContinuousClock.Instant?
-                    var stepText = ""
-                    var stepToolCalls: [AgentToolCall] = []
-                    var capturedUsage: LLMTokenUsage?
-                    var lastCheckpointedLength = 0
-
-                    for try await event in llmClient.streamChatEvents(request: request) {
-                        switch event {
-                        case let .textDelta(chunk):
-                            guard !chunk.isEmpty else { continue }
-                            if firstTokenInstant == nil {
-                                firstTokenInstant = stepClock.now
-                            }
-                            if emitChunksToChat {
-                                if stepText.isEmpty, Self.needsParagraphSeparator(
-                                    prior: priorAccumulatedResponse,
-                                    addition: chunk
-                                ) {
-                                    await onChunkEmitted(Self.paragraphSeparator)
-                                }
-                                await onChunkEmitted(chunk)
-                            }
-                            stepText += chunk
-                            if emitChunksToChat,
-                               let onStreamingCheckpoint,
-                               stepText.count - lastCheckpointedLength >= SandboxTokens
-                                   .streamingPersistenceCheckpointCharacterInterval {
-                                lastCheckpointedLength = stepText.count
-                                let combined = Self.combineStepTexts(
-                                    prior: priorAccumulatedResponse,
-                                    addition: stepText
-                                )
-                                await onStreamingCheckpoint(combined)
-                            }
-
-                        case let .toolCall(call):
-                            if firstTokenInstant == nil {
-                                firstTokenInstant = stepClock.now
-                            }
-                            stepToolCalls.append(call)
-
-                        case let .usage(tokenUsage):
-                            capturedUsage = tokenUsage
-                        }
-                    }
-
-                    let durationMs = attemptCtx.elapsedMilliseconds()
-                    let ttftMs: Int = if let firstTokenInstant {
-                        max(
-                            SandboxTokens.minimumDurationMilliseconds,
-                            SandboxTokens.elapsedMilliseconds(from: attemptCtx.stepStartTime, to: firstTokenInstant)
-                        )
-                    } else {
-                        durationMs
-                    }
-
-                    let resolvedUsage = capturedUsage ?? Self.estimateFallbackUsage(
-                        messages: effectiveMessages, systemPromptTokens: systemPromptTokens,
-                        tools: tools, outputText: stepText, toolCalls: stepToolCalls
-                    )
-                    let finishStatus: AgentTelemetryStepFinishStatus = stepToolCalls.isEmpty ? .completed : .toolCalls
-                    let resolvedBustReason: AgentCacheBustReason = if attemptCtx.didFallback {
-                        .modelFallback
-                    } else if compactionResult.compactionApplied, prefixPrep.cacheBustReason == .none {
-                        .compactionApplied
-                    } else {
-                        prefixPrep.cacheBustReason
-                    }
-
-                    let report = buildTelemetry(
-                        attemptCtx.model, resolvedUsage, stepToolCalls.count,
-                        ttftMs, durationMs, finishStatus, resolvedBustReason, attemptCtx.didFallback
-                    )
-                    return LLMChainAttemptSuccess(
-                        value: (text: stepText, toolCalls: stepToolCalls),
-                        usage: resolvedUsage,
-                        telemetryReport: report
+                    try await executeStreamAttempt(
+                        attemptCtx: attemptCtx, caching: caching, telemetryContext: telemetryContext,
+                        tools: tools, priorAccumulatedResponse: priorAccumulatedResponse,
+                        emitChunksToChat: emitChunksToChat, onChunkEmitted: onChunkEmitted,
+                        onStreamingCheckpoint: onStreamingCheckpoint
                     )
                 }
             )
@@ -350,30 +214,47 @@ package struct CognitiveNodeChainExecutor: Sendable {
         )
         await onStepCompleted?(completedStep)
 
+        await emitWorkspaceToolLogs(
+            actorTag: toolContext.actorTag,
+            toolName: call.toolName,
+            targetPath: targetPath,
+            effectiveResult: effectiveResult,
+            durationMilliseconds: toolDurationMs,
+            emittedLogs: outcome.emittedLogs,
+            onLogEmitted: onLogEmitted
+        )
+        return (effectiveResult, completedStep)
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func emitWorkspaceToolLogs(
+        actorTag: AgentActorTag,
+        toolName: String,
+        targetPath: String?,
+        effectiveResult: AgentToolResult,
+        durationMilliseconds: Int,
+        emittedLogs: [AgentRuntimeLogRecord],
+        onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+    ) async {
         let activityLogger = AgentActivityLogger()
         let toolLogDetails: String? = effectiveResult.isError ? effectiveResult.content : targetPath
         let toolLogRecord = activityLogger.makeToolExecutionRecord(
-            actorTag: toolContext.actorTag,
-            toolName: call.toolName,
+            actorTag: actorTag,
+            toolName: toolName,
             target: targetPath,
             isError: effectiveResult.isError,
             details: toolLogDetails,
-            durationMilliseconds: toolDurationMs
+            durationMilliseconds: durationMilliseconds
         )
         await onLogEmitted(toolLogRecord)
 
-        for log in outcome.emittedLogs {
+        for log in emittedLogs {
             await onLogEmitted(log)
         }
-        return (effectiveResult, completedStep)
     }
 
     package static func elapsedMilliseconds(from start: ContinuousClock.Instant, using clock: ContinuousClock) -> Int {
         LLMModelFailoverChainRunner.elapsedMilliseconds(from: start, using: clock)
-    }
-
-    package static func isCancellationError(_ error: any Error) -> Bool {
-        LLMModelFailoverChainRunner.isCancellationError(error)
     }
 
     private static func resolveWorkspaceFileURL(for rawPath: String, rootURL: URL) -> URL {

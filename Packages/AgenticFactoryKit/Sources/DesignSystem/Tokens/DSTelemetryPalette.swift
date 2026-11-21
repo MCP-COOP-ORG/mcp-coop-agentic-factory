@@ -14,15 +14,24 @@ package struct DSTelemetryPalette: Sendable, Equatable {
         static let ringInnerCache: UInt32 = 0xBF5AF2
         static let savingsAccent: UInt32 = 0x30D158
 
+        static let seriesBlue: UInt32 = 0x0A84FF
+        static let seriesViolet: UInt32 = 0xBF5AF2
+        static let seriesAmber: UInt32 = 0xFF9F0A
+        static let seriesRose: UInt32 = 0xFF375F
+        static let seriesCyan: UInt32 = 0x5AC8FA
+        static let seriesEmerald: UInt32 = 0x30D158
+        static let seriesIndigo: UInt32 = 0x7D7AFF
+        static let seriesGold: UInt32 = 0xFFD60A
+
         static let series: [UInt32] = [
-            0x0A84FF, // Blue
-            0xBF5AF2, // Violet
-            0xFF9F0A, // Amber
-            0xFF375F, // Rose / Coral
-            0x5AC8FA, // Sky Cyan
-            0x30D158, // Emerald
-            0x7D7AFF, // Indigo
-            0xFFD60A // Gold
+            seriesBlue,
+            seriesViolet,
+            seriesAmber,
+            seriesRose,
+            seriesCyan,
+            seriesEmerald,
+            seriesIndigo,
+            seriesGold
         ]
     }
 
@@ -33,15 +42,24 @@ package struct DSTelemetryPalette: Sendable, Equatable {
         static let ringInnerCache: UInt32 = 0x9333EA
         static let savingsAccent: UInt32 = 0x16A34A
 
+        static let seriesBlue: UInt32 = 0x007AFF
+        static let seriesViolet: UInt32 = 0x9333EA
+        static let seriesAmber: UInt32 = 0xD97706
+        static let seriesRose: UInt32 = 0xE11D48
+        static let seriesCyan: UInt32 = 0x0284C7
+        static let seriesEmerald: UInt32 = 0x16A34A
+        static let seriesIndigo: UInt32 = 0x4F46E5
+        static let seriesGold: UInt32 = 0xCA8A04
+
         static let series: [UInt32] = [
-            0x007AFF, // Blue
-            0x9333EA, // Violet
-            0xD97706, // Amber
-            0xE11D48, // Rose / Coral
-            0x0284C7, // Sky Cyan
-            0x16A34A, // Emerald
-            0x4F46E5, // Indigo
-            0xCA8A04 // Gold
+            seriesBlue,
+            seriesViolet,
+            seriesAmber,
+            seriesRose,
+            seriesCyan,
+            seriesEmerald,
+            seriesIndigo,
+            seriesGold
         ]
     }
 

@@ -4,6 +4,8 @@
 // CONTEXT: Shared in-memory pool used by WorkspaceTerminalWidget and WorkspaceTerminalControlBarView across tab switches.
 
 internal import AppKit
+
+// periphery:ignore
 internal import SwiftTerm
 import DesignSystem
 import Foundation
@@ -118,11 +120,13 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 
     func focus() {
         isFocused = true
-        if let window = terminalView.window, window.firstResponder !== terminalView {
+        if let window = unsafe terminalView.window, window.firstResponder !== terminalView {
+            // Безопасно: terminalView — живой NSView, привязанный к окну.
             window.makeFirstResponder(terminalView)
         }
     }
 
+    // periphery:ignore
     func terminateSession() {
         isTerminatedIntentionally = true
         isShellRunning = false
@@ -155,8 +159,10 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 
     private static func resolvedWorkingDirectory(for candidatePath: String) -> String {
         var isDirectory: ObjCBool = false
+        // Безопасно: передаём стек-локальный ObjCBool для проверки существования директории.
+        let exists = unsafe FileManager.default.fileExists(atPath: candidatePath, isDirectory: &isDirectory)
         if !candidatePath.isEmpty,
-           FileManager.default.fileExists(atPath: candidatePath, isDirectory: &isDirectory),
+           exists,
            isDirectory.boolValue {
             return candidatePath
         }
@@ -212,12 +218,14 @@ final class TerminalSessionPool {
         return created
     }
 
+    // periphery:ignore
     func removeSession(for sessionID: UUID) {
         guard let removed = controllersBySessionID.removeValue(forKey: sessionID) else { return }
         activeSessionIDs.remove(sessionID)
         removed.terminateSession()
     }
 
+    // periphery:ignore
     func removeAllSessions() {
         let allControllers = Array(controllersBySessionID.values)
         controllersBySessionID.removeAll()
@@ -264,7 +272,8 @@ enum TerminalThemeAdapter {
         var green: CGFloat = TerminalRuntimeTokens.minChannel
         var blue: CGFloat = TerminalRuntimeTokens.minChannel
         var alpha: CGFloat = TerminalRuntimeTokens.maxChannel
-        srgb.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        // Безопасно: передаём адреса локальных CGFloat-переменных для извлечения RGBA-компонент.
+        unsafe srgb.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         return SwiftTerm.Color(
             red: scaledChannel(red),
             green: scaledChannel(green),
@@ -323,7 +332,9 @@ final class TerminalHostNSView: NSView {
             TerminalThemeAdapter.apply(theme: theme, to: terminalView)
         }
 
-        if hostedTerminalView !== terminalView || terminalView.superview !== self {
+        // Безопасно: проверяем текущего родителя NSView без удержания слабой/небезопасной ссылки.
+        let currentSuperview = unsafe terminalView.superview
+        if hostedTerminalView !== terminalView || currentSuperview !== self {
             subviews.forEach { $0.removeFromSuperview() }
             terminalView.removeFromSuperview()
             terminalView.frame = bounds

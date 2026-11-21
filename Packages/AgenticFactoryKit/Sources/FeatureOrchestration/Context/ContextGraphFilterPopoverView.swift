@@ -13,7 +13,9 @@ struct ContextGraphFilterPopoverView: View {
     private enum Tokens {
         static let popoverWidth: CGFloat = 310
         static let entityChipMinWidth: CGFloat = 72
-        static let maxDepthOptions: [Int] = [1, 2, 3, 4]
+        static let maxDepthMin = 1
+        static let maxDepthMax = 4
+        static let maxDepthOptions: [Int] = Array(maxDepthMin ... maxDepthMax)
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore

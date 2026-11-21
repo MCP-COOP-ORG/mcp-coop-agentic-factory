@@ -46,63 +46,7 @@ public final class AppEnvironmentContainer {
             environmentOverride: environmentOverride
         )
         let coordinator = WorkbenchCoordinatorBox()
-
-        let errorFormatter: PresentationErrorFormatter = { [languageManager = services.languageManager] error in
-            AppStrings.domainErrorMessage(error, manager: languageManager)
-        }
-
-        let workbench = WorkbenchStateContainer(
-            modalRouter: ModalRouter(),
-            settings: SettingsStore(
-                initialSnapshot: Self.makeInitialSettingsSnapshot(from: services),
-                port: LiveProjectsAndSettingsPorts.makeSettingsPort(
-                    services: services,
-                    coordinator: coordinator
-                ),
-                formatError: errorFormatter
-            ),
-            projects: ProjectsStore(
-                port: LiveProjectsAndSettingsPorts.makeProjectsPort(
-                    services: services,
-                    coordinator: coordinator
-                ),
-                formatError: errorFormatter
-            ),
-            chatSession: ChatSessionStore(
-                port: LiveChatAndComposerPorts.makeChatSessionPort(
-                    services: services,
-                    coordinator: coordinator
-                ),
-                formatError: errorFormatter
-            ),
-            promptComposer: PromptComposerStore(
-                port: LiveChatAndComposerPorts.makePromptComposerPort(
-                    services: services,
-                    coordinator: coordinator
-                )
-            ),
-            orchestration: OrchestrationStore(
-                port: LiveOrchestrationAndInspectorPorts.makeOrchestrationPort(
-                    services: services,
-                    coordinator: coordinator
-                ),
-                formatError: errorFormatter
-            ),
-            sourceControl: SourceControlStore(
-                port: LiveOrchestrationAndInspectorPorts.makeSourceControlPort(
-                    services: services,
-                    coordinator: coordinator
-                ),
-                formatError: errorFormatter
-            ),
-            diagnostics: DiagnosticsStore(
-                port: LiveOrchestrationAndInspectorPorts.makeDiagnosticsPort(
-                    services: services,
-                    coordinator: coordinator
-                ),
-                formatError: errorFormatter
-            )
-        )
+        let workbench = Self.makeWorkbench(services: services, coordinator: coordinator)
         coordinator.workbench = workbench
 
         self.services = services
@@ -140,11 +84,13 @@ public final class AppEnvironmentContainer {
     }
 
     /// Ожидает завершения текущей фоновой догрузки выбранной сессии (используется в интеграционных тестах).
+    // periphery:ignore
     public func waitForPendingSessionHydration() async {
         await eventBinder.waitForPendingSessionReload()
     }
 
     /// Корректно останавливает фоновые потоки событий, MCP-пул, прокси и `AgentKernel`.
+    // periphery:ignore
     public func shutdown() async {
         eventBinder.stop()
         workbench.modalRouter.cancelAllEscalations()
@@ -158,6 +104,55 @@ public final class AppEnvironmentContainer {
         )
         services.activeKernelSessionID = nil
         isBootstrapped = false
+    }
+
+    private static func makeWorkbench(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> WorkbenchStateContainer {
+        let errorFormatter: PresentationErrorFormatter = { [languageManager = services.languageManager] error in
+            AppStrings.domainErrorMessage(error, manager: languageManager)
+        }
+        return WorkbenchStateContainer(
+            modalRouter: ModalRouter(),
+            settings: SettingsStore(
+                initialSnapshot: makeInitialSettingsSnapshot(from: services),
+                port: LiveProjectsAndSettingsPorts.makeSettingsPort(services: services, coordinator: coordinator),
+                formatError: errorFormatter
+            ),
+            projects: ProjectsStore(
+                port: LiveProjectsAndSettingsPorts.makeProjectsPort(services: services, coordinator: coordinator),
+                formatError: errorFormatter
+            ),
+            chatSession: ChatSessionStore(
+                port: LiveChatAndComposerPorts.makeChatSessionPort(services: services, coordinator: coordinator),
+                formatError: errorFormatter
+            ),
+            promptComposer: PromptComposerStore(
+                port: LiveChatAndComposerPorts.makePromptComposerPort(services: services, coordinator: coordinator)
+            ),
+            orchestration: OrchestrationStore(
+                port: LiveOrchestrationAndInspectorPorts.makeOrchestrationPort(
+                    services: services,
+                    coordinator: coordinator
+                ),
+                formatError: errorFormatter
+            ),
+            sourceControl: SourceControlStore(
+                port: LiveOrchestrationAndInspectorPorts.makeSourceControlPort(
+                    services: services,
+                    coordinator: coordinator
+                ),
+                formatError: errorFormatter
+            ),
+            diagnostics: DiagnosticsStore(
+                port: LiveOrchestrationAndInspectorPorts.makeDiagnosticsPort(
+                    services: services,
+                    coordinator: coordinator
+                ),
+                formatError: errorFormatter
+            )
+        )
     }
 
     private static func makeInitialSettingsSnapshot(from services: RuntimeServiceGraph) -> SettingsSnapshot {

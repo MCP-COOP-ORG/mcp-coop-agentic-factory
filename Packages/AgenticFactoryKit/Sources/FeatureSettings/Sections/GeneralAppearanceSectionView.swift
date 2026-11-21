@@ -121,30 +121,7 @@ struct GeneralAppearanceSectionView: View {
     private var externalIDECard: some View {
         DSSurfaceCard {
             VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                HStack(alignment: .center, spacing: DSSpacing.sm) {
-                    Text(AppStrings.Settings.externalIDELabel(manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                    Spacer()
-                    DSIconButton(
-                        systemImage: AppSymbols.refresh,
-                        tooltip: AppStrings.Settings.refreshIDEsButton(manager: languageManager),
-                        variant: .ghost,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.Settings.refreshIDEsButton
-                    ) {
-                        Task { await settingsStore.refreshInstalledIDEs() }
-                    }
-                    DSButton(
-                        title: AppStrings.Settings.externalIDEChooseApp(manager: languageManager),
-                        leadingSymbol: AppSymbols.openExternalApp,
-                        variant: .secondary,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.Settings.chooseCustomIDEButton
-                    ) {
-                        Task { await settingsStore.pickAndSelectCustomIDE() }
-                    }
-                }
+                externalIDEHeader
 
                 VStack(alignment: .leading, spacing: DSSpacing.xxs) {
                     DSPopoverOptionRow(
@@ -167,6 +144,33 @@ struct GeneralAppearanceSectionView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private var externalIDEHeader: some View {
+        HStack(alignment: .center, spacing: DSSpacing.sm) {
+            Text(AppStrings.Settings.externalIDELabel(manager: languageManager))
+                .font(DSTypography.cardTitle)
+                .foregroundStyle(theme.textPrimary)
+            Spacer()
+            DSIconButton(
+                systemImage: AppSymbols.refresh,
+                tooltip: AppStrings.Settings.refreshIDEsButton(manager: languageManager),
+                variant: .ghost,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.Settings.refreshIDEsButton
+            ) {
+                Task { await settingsStore.refreshInstalledIDEs() }
+            }
+            DSButton(
+                title: AppStrings.Settings.externalIDEChooseApp(manager: languageManager),
+                leadingSymbol: AppSymbols.openExternalApp,
+                variant: .secondary,
+                size: .compact,
+                accessibilityID: AppAccessibilityIDs.Settings.chooseCustomIDEButton
+            ) {
+                Task { await settingsStore.pickAndSelectCustomIDE() }
             }
         }
     }

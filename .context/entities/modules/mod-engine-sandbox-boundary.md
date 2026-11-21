@@ -5,7 +5,7 @@ title: "EngineSandbox — Boundary"
 summary: "Filesystem confinement boundary enforcing realpath canonicalization, protected path guards, sterile Git execution, APFS CoW shadow runs, and workspace diffs."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-18"
+updated_at: "2026-11-21"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -30,6 +30,7 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/BoundaryAndCanonicalizerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitBranchListAndCheckoutTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitChangesDiffAndShadowTests+ShadowDryRun.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitChangesDiffAndShadowTests.swift"
 relations:
   - type: "CONTAINS"

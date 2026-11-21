@@ -7,13 +7,13 @@ package import Domain
 import Foundation
 
 /// Константы извлечения структурированных артефактов из ответа модели.
-package enum SlashCommandOutputExtractorTokens: Sendable {
-    package static let minPlanCharacterCount = 40
-    package static let codeFencePrefix = "```"
-    package static let newlineCharacter: Character = "\n"
-    package static let newlineString = "\n"
-    package static let emptyString = ""
-    package static let maxConsecutiveBlankLines = 2
+enum SlashCommandOutputExtractorTokens: Sendable {
+    static let minPlanCharacterCount = 40
+    static let codeFencePrefix = "```"
+    static let newlineCharacter: Character = "\n"
+    static let newlineString = "\n"
+    static let emptyString = ""
+    static let maxConsecutiveBlankLines = 2
 }
 
 /// Результат извлечения структурированных артефактов из ответа ассистента.
@@ -41,6 +41,7 @@ package struct SlashCommandExtractedOutput: Sendable, Equatable {
 package struct SlashCommandOutputExtractor: Sendable {
     package init() {}
 
+    // periphery:ignore
     package func extract(
         from rawAssistantText: String,
         activeStickyMode: SessionStickySlashMode? = nil,

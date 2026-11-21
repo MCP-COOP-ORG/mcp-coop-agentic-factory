@@ -5,16 +5,12 @@
 
 package import Foundation
 
-// MARK: - Псевдоним спецификации роли системного харнеса
-
-/// Канонический псевдоним типа спецификации агента отряда из `SubagentOrchestrationModels`.
-package typealias SystemHarnessAgentSpec = SystemHarnessAgentRoleSpec
-
 // MARK: - Иммутабельный снимок каталога меншенов
 
 /// Иммутабельный снимок доступных `@`-кандидатов всех 7 контуров с быстрым чистым ранжированием.
 package struct AtMentionCatalogSnapshot: Sendable, Equatable {
     /// Доступные в текущем режиме сессии категории.
+    // periphery:ignore
     package let categories: [AtMentionCategoryKind]
     /// Приоритетные элементы сессии (активные изменения из `Changes`, свежие артефакты).
     package let priorityCandidates: [AtMentionCandidateDescriptor]
@@ -31,20 +27,8 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
         self.allCandidates = allCandidates
     }
 
+    // periphery:ignore
     package static let empty = AtMentionCatalogSnapshot()
-
-    package var availableCategories: [AtMentionCategoryKind] {
-        categories
-    }
-
-    /// Количество кандидатов в разрезе категорий для отображения счётчиков.
-    package var candidateCountsByCategory: [AtMentionCategoryKind: Int] {
-        var counts: [AtMentionCategoryKind: Int] = [:]
-        for candidate in allCandidates {
-            counts[candidate.category, default: 0] += 1
-        }
-        return counts
-    }
 
     private enum RankingScore {
         static let exactMatch = 1000
@@ -54,6 +38,11 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
         static let basenameSubstringMatch = 200
         static let substringMatch = 100
         static let priorityBonus = 50
+    }
+
+    private struct ScoredCandidate {
+        let candidate: AtMentionCandidateDescriptor
+        let score: Int
     }
 
     /// Проверяет совпадение поискового запроса на границе разделителей или camelCase.
@@ -93,6 +82,7 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
     }
 
     /// Выполняет ранжированную фильтрацию кандидатов по запросу и выбранной категории.
+    // periphery:ignore
     package func filterCandidates(
         query: String,
         selectedCategory: AtMentionCategoryKind? = nil,
@@ -102,76 +92,106 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
 
-        let pool: [AtMentionCandidateDescriptor] = if let selectedCategory {
-            allCandidates.filter { $0.category == selectedCategory }
-        } else {
-            allCandidates
-        }
-
+        let pool = candidatePool(for: selectedCategory)
         if cleanedQuery.isEmpty {
-            if selectedCategory != nil {
-                let sorted = pool.sorted { lhs, rhs in
-                    if lhs.isPrioritySessionItem != rhs.isPrioritySessionItem {
-                        return lhs.isPrioritySessionItem && !rhs.isPrioritySessionItem
-                    }
-                    return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
-                }
-                return Array(sorted.prefix(maxResults))
-            } else {
-                return Array(priorityCandidates.prefix(maxResults))
-            }
+            return filterEmptyQueryCandidates(
+                pool: pool,
+                selectedCategory: selectedCategory,
+                maxResults: maxResults
+            )
         }
 
-        struct ScoredCandidate {
-            let candidate: AtMentionCandidateDescriptor
-            let score: Int
-        }
-
-        var scoredItems: [ScoredCandidate] = []
-
-        for candidate in pool {
-            let tokenLower = candidate.insertionToken.lowercased()
-            let titleLower = candidate.title.lowercased()
-            let subtitleLower = candidate.subtitle?.lowercased() ?? ""
-            let basenameLower = (tokenLower as NSString).lastPathComponent
-
-            var score = 0
-
-            if tokenLower == cleanedQuery || titleLower == cleanedQuery || basenameLower == cleanedQuery {
-                score = RankingScore.exactMatch
-            } else if Self.matchesWordBoundary(in: candidate.title, query: cleanedQuery) ||
-                Self.matchesWordBoundary(in: candidate.insertionToken, query: cleanedQuery) {
-                score = RankingScore.boundaryMatch
-            } else if basenameLower.hasPrefix(cleanedQuery) || titleLower.hasPrefix(cleanedQuery) {
-                score = RankingScore.prefixMatch
-            } else if tokenLower.hasPrefix(cleanedQuery) {
-                score = RankingScore.tokenPrefixMatch
-            } else if basenameLower.contains(cleanedQuery) || titleLower.contains(cleanedQuery) {
-                score = RankingScore.basenameSubstringMatch
-            } else if tokenLower.contains(cleanedQuery) || subtitleLower.contains(cleanedQuery) {
-                score = RankingScore.substringMatch
-            }
-
-            if score > 0 {
-                if candidate.isPrioritySessionItem {
-                    score += RankingScore.priorityBonus
-                }
-                scoredItems.append(ScoredCandidate(candidate: candidate, score: score))
-            }
-        }
-
-        scoredItems.sort { lhs, rhs in
-            if lhs.score != rhs.score {
-                return lhs.score > rhs.score
-            }
-            let titleComp = lhs.candidate.title.localizedStandardCompare(rhs.candidate.title)
-            if titleComp != .orderedSame {
-                return titleComp == .orderedAscending
-            }
-            return lhs.candidate.id < rhs.candidate.id
-        }
-
+        var scoredItems = pool.compactMap { scoreCandidate($0, cleanedQuery: cleanedQuery) }
+        scoredItems.sort(by: Self.compareScoredCandidates)
         return Array(scoredItems.prefix(maxResults).map(\.candidate))
+    }
+
+    private func candidatePool(for selectedCategory: AtMentionCategoryKind?) -> [AtMentionCandidateDescriptor] {
+        guard let selectedCategory else { return allCandidates }
+        return allCandidates.filter { $0.category == selectedCategory }
+    }
+
+    private func filterEmptyQueryCandidates(
+        pool: [AtMentionCandidateDescriptor],
+        selectedCategory: AtMentionCategoryKind?,
+        maxResults: Int
+    ) -> [AtMentionCandidateDescriptor] {
+        guard selectedCategory != nil else {
+            return Array(priorityCandidates.prefix(maxResults))
+        }
+        let sorted = pool.sorted { lhs, rhs in
+            if lhs.isPrioritySessionItem != rhs.isPrioritySessionItem {
+                return lhs.isPrioritySessionItem && !rhs.isPrioritySessionItem
+            }
+            return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+        }
+        return Array(sorted.prefix(maxResults))
+    }
+
+    private func scoreCandidate(
+        _ candidate: AtMentionCandidateDescriptor,
+        cleanedQuery: String
+    ) -> ScoredCandidate? {
+        let tokenLower = candidate.insertionToken.lowercased()
+        let titleLower = candidate.title.lowercased()
+        let subtitleLower = candidate.subtitle?.lowercased() ?? ""
+        let basenameLower = (tokenLower as NSString).lastPathComponent
+
+        var score = matchBaseScore(
+            candidate: candidate,
+            tokenLower: tokenLower,
+            titleLower: titleLower,
+            subtitleLower: subtitleLower,
+            basenameLower: basenameLower,
+            cleanedQuery: cleanedQuery
+        )
+        guard score > 0 else { return nil }
+        if candidate.isPrioritySessionItem {
+            score += RankingScore.priorityBonus
+        }
+        return ScoredCandidate(candidate: candidate, score: score)
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func matchBaseScore(
+        candidate: AtMentionCandidateDescriptor,
+        tokenLower: String,
+        titleLower: String,
+        subtitleLower: String,
+        basenameLower: String,
+        cleanedQuery: String
+    ) -> Int {
+        if tokenLower == cleanedQuery || titleLower == cleanedQuery || basenameLower == cleanedQuery {
+            return RankingScore.exactMatch
+        }
+        if Self.matchesWordBoundary(in: candidate.title, query: cleanedQuery) ||
+            Self.matchesWordBoundary(in: candidate.insertionToken, query: cleanedQuery) {
+            return RankingScore.boundaryMatch
+        }
+        if basenameLower.hasPrefix(cleanedQuery) || titleLower.hasPrefix(cleanedQuery) {
+            return RankingScore.prefixMatch
+        }
+        if tokenLower.hasPrefix(cleanedQuery) {
+            return RankingScore.tokenPrefixMatch
+        }
+        if basenameLower.contains(cleanedQuery) || titleLower.contains(cleanedQuery) {
+            return RankingScore.basenameSubstringMatch
+        }
+        if tokenLower.contains(cleanedQuery) || subtitleLower.contains(cleanedQuery) {
+            return RankingScore.substringMatch
+        }
+        return 0
+    }
+
+    private static func compareScoredCandidates(_ lhs: ScoredCandidate, _ rhs: ScoredCandidate) -> Bool {
+        if lhs.score != rhs.score {
+            return lhs.score > rhs.score
+        }
+        let titleComp = lhs.candidate.title.localizedStandardCompare(rhs.candidate.title)
+        if titleComp != .orderedSame {
+            return titleComp == .orderedAscending
+        }
+        return lhs.candidate.id < rhs.candidate.id
     }
 
     /// Ищет кандидата по точному совпадению строкового токена.
@@ -229,6 +249,7 @@ package struct AtMentionCatalogInput: Sendable {
 package protocol AtMentionCatalogProviding: Sendable {
     func buildCatalogSnapshot(input: AtMentionCatalogInput) -> AtMentionCatalogSnapshot
 
+    // periphery:ignore
     func filterCandidates(
         in snapshot: AtMentionCatalogSnapshot,
         query: String,
@@ -251,6 +272,7 @@ package struct AtMentionResolutionRequest: Sendable {
     package let contextGraphSnapshot: ContextGraphSnapshot
     package let blocksMutatingToolsInTurn: Bool
 
+    // periphery:ignore
     package init(
         promptText: String,
         explicitAttachments: [AtMentionAttachment],
@@ -278,5 +300,6 @@ package struct AtMentionResolutionRequest: Sendable {
 
 /// Абстракция резолвера контекста `@`-меншенов.
 package protocol AtMentionContextResolving: Sendable {
+    // periphery:ignore
     func resolve(_ request: AtMentionResolutionRequest) async -> AtMentionResolutionOutcome
 }

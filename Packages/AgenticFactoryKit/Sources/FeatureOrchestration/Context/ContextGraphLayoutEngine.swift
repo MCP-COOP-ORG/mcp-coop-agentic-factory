@@ -42,7 +42,11 @@ final class ContextGraphLayoutEngine {
         static let largeGraphWarmupTicks: Int = 40
         static let smallGraphWarmupTicks: Int = 18
         static let warmupYieldInterval: Int = 8
-        static let tickInterval: Duration = .milliseconds(16)
+        static let tickIntervalMilliseconds = 16
+        static let tickInterval: Duration = .milliseconds(tickIntervalMilliseconds)
+        static let minCollisionDistance: Double = 0.5
+        static let minRadialEpsilon: Double = 0.001
+        static let halfFactor: Double = 0.5
     }
 
     private(set) var positions: [String: CGPoint] = [:]
@@ -153,6 +157,7 @@ final class ContextGraphLayoutEngine {
         }
     }
 
+    // periphery:ignore
     func isPinned(_ nodeID: String) -> Bool {
         pinnedNodeIDs.contains(nodeID)
     }
@@ -292,7 +297,7 @@ final class ContextGraphLayoutEngine {
                 let minDist = radii[i] + radii[j] + Tokens.collidePadding
                 let distSq = simd_length_squared(delta)
                 guard distSq < minDist * minDist else { continue }
-                let dist = max(0.5, sqrt(distSq))
+                let dist = max(Tokens.minCollisionDistance, sqrt(distSq))
                 let overlap = (minDist - dist) / dist * Tokens.collideStrength
                 let push = delta * overlap
                 velocities[i] -= push
@@ -315,7 +320,7 @@ final class ContextGraphLayoutEngine {
             // Мягкое притяжение к концентрической орбите по treeDepth (INDEX -> SYS -> MOD -> leaf).
             let targetRadius = Double(depths[i]) * Tokens.radialOrbitStep
             let currentRadius = simd_length(pt)
-            if currentRadius > 0.001 {
+            if currentRadius > Tokens.minRadialEpsilon {
                 let radialCorrection = (targetRadius - currentRadius) / currentRadius
                 vel += pt * (radialCorrection * Tokens.radialStrength * alpha)
             }
@@ -339,8 +344,8 @@ final class ContextGraphLayoutEngine {
         }
         let span = max(Tokens.minQuadSpan, max(maxX - minX, maxY - minY)) + Tokens.quadPadding
         let root = QuadNode(
-            center: SIMD2<Double>((minX + maxX) * 0.5, (minY + maxY) * 0.5),
-            halfSize: span * 0.5
+            center: SIMD2<Double>((minX + maxX) * Tokens.halfFactor, (minY + maxY) * Tokens.halfFactor),
+            halfSize: span * Tokens.halfFactor
         )
         for index in points.indices {
             root.insert(index: index, point: points[index], minHalfSize: Tokens.minQuadHalfSize)
@@ -433,7 +438,8 @@ private final class QuadNode {
     }
 
     private func subdivide() {
-        let q = halfSize * 0.5
+        let halfFactor = 0.5
+        let q = halfSize * halfFactor
         children = [
             QuadNode(center: center + SIMD2<Double>(-q, -q), halfSize: q),
             QuadNode(center: center + SIMD2<Double>(q, -q), halfSize: q),

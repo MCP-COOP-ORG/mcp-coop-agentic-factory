@@ -4,7 +4,6 @@
 // CONTEXT: Единый источник истины для расчётов графиков, колец моделей, стоимости, 5 контуров кэша и трассировки шагов.
 
 package import Foundation
-import CommonFoundation
 
 /// Детерминированный движок агрегации телеметрии в снимок 3-зонной обсерватории.
 package enum TelemetryObservatoryProjectionEngine: Sendable {
@@ -25,15 +24,8 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
         var steps: [AgentTelemetryStepRecord]
     }
 
-    private struct ModelSlotAccumulator {
-        let modelKey: String
-        let modelID: String
-        let modelDisplayName: String
-        let providerKind: String
-        var boundSlots: [AgentModelModuleKind]
-    }
-
     /// Проецирует телеметрию всех агентов, привязки моделей и live rate-limits в неизменяемый снимок обсерватории.
+    // swiftlint:disable:next function_parameter_count
     package static func project(
         telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot],
         boundModelsBySlot: [AgentModelModuleKind: LLMModelDescriptor],
@@ -70,56 +62,63 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             groupingMode: groupingMode,
             metadataByModelKey: metadataByModelKey
         )
-        let legendItems = summary.segments.map { segment in
-            TelemetryLegendItem(
-                seriesKey: segment.seriesKey,
-                seriesKind: segment.seriesKind,
-                displayName: segment.displayName,
-                totalTokens: segment.tokens
-            )
-        }
+        let legendItems = buildLegendItems(from: summary.segments)
 
+        let ringLayout = ModelRingLayoutOptions(
+            pinnedModelKeys: pinnedModelKeys,
+            orderedModelKeys: orderedModelKeys,
+            referenceDate: referenceDate
+        )
         let modelRings = buildModelRings(
             allSteps: allSteps,
             boundModelsBySlot: boundModelsBySlot,
             metadataByModelKey: metadataByModelKey,
             rateLimitsByModelKey: rateLimitsByModelKey,
-            pinnedModelKeys: pinnedModelKeys,
-            orderedModelKeys: orderedModelKeys,
-            referenceDate: referenceDate
+            layout: ringLayout
         )
 
         let scopedTurn = resolvedSelectedTurnID.flatMap { id in
             mergedTurns.first(where: { $0.turnID == id })
         }
-        let baseScopedSteps = scopedTurn?.steps ?? allSteps
-        let analyticsSteps: [AgentTelemetryStepRecord] = if let selectedModelKey {
-            baseScopedSteps.filter {
-                LLMModelCapabilitiesTokens
-                    .makeModelKey(provider: $0.providerKind, modelID: $0.modelID) == selectedModelKey
-            }
-        } else {
-            baseScopedSteps
-        }
-        let analyticsTurnsCount = scopedTurn != nil
-            ? (analyticsSteps.isEmpty ? 0 : 1)
-            : Set(analyticsSteps.map(\.turnIndex)).count
-
-        let economics = buildEconomics(
-            steps: analyticsSteps,
-            turnsCount: analyticsTurnsCount,
-            metadataByModelKey: metadataByModelKey
-        )
-        let fiveContourCache = buildFiveContourCache(steps: analyticsSteps)
-        let perfAndReliability = buildPerformanceAndReliability(
-            steps: analyticsSteps,
-            turnsCount: analyticsTurnsCount,
+        return assembleSnapshot(
+            groupingMode: groupingMode,
+            resolvedSelectedTurnID: resolvedSelectedTurnID,
+            selectedModelKey: selectedModelKey,
+            turnProjections: turnProjections,
+            summary: summary,
+            legendItems: legendItems,
+            modelRings: modelRings,
+            scopedTurn: scopedTurn,
+            allSteps: allSteps,
+            metadataByModelKey: metadataByModelKey,
             rateLimitsByModelKey: rateLimitsByModelKey,
             undoRollbacksCount: undoRollbacksCount
         )
-        let selectedTurnSteps = scopedTurn != nil
-            ? buildStepTraceRows(for: analyticsSteps, metadataByModelKey: metadataByModelKey)
-            : []
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func assembleSnapshot(
+        groupingMode: TelemetryChartGroupingMode,
+        resolvedSelectedTurnID: UUID?,
+        selectedModelKey: String?,
+        turnProjections: [TelemetryTurnBarProjection],
+        summary: TelemetrySummaryBarProjection,
+        legendItems: [TelemetryLegendItem],
+        modelRings: [TelemetryModelRingCardProjection],
+        scopedTurn: TurnAccumulator?,
+        allSteps: [AgentTelemetryStepRecord],
+        metadataByModelKey: [String: LLMModelTelemetryMetadata],
+        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot],
+        undoRollbacksCount: Int
+    ) -> TelemetryObservatorySnapshot {
+        let analyticsSteps = filterAnalyticsSteps(
+            scopedTurn: scopedTurn,
+            allSteps: allSteps,
+            selectedModelKey: selectedModelKey
+        )
+        let analyticsTurnsCount = scopedTurn != nil
+            ? (analyticsSteps.isEmpty ? 0 : 1)
+            : Set(analyticsSteps.map(\.turnIndex)).count
 
         return TelemetryObservatorySnapshot(
             groupingMode: groupingMode,
@@ -129,12 +128,47 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             summary: summary,
             legendItems: legendItems,
             modelRings: modelRings,
-            economics: economics,
-            fiveContourCache: fiveContourCache,
-            performanceAndReliability: perfAndReliability,
-            selectedTurnSteps: selectedTurnSteps,
+            economics: buildEconomics(
+                steps: analyticsSteps,
+                turnsCount: analyticsTurnsCount,
+                metadataByModelKey: metadataByModelKey
+            ),
+            fiveContourCache: buildFiveContourCache(steps: analyticsSteps),
+            performanceAndReliability: buildPerformanceAndReliability(
+                steps: analyticsSteps,
+                turnsCount: analyticsTurnsCount,
+                rateLimitsByModelKey: rateLimitsByModelKey,
+                undoRollbacksCount: undoRollbacksCount
+            ),
+            selectedTurnSteps: scopedTurn != nil
+                ? buildStepTraceRows(for: analyticsSteps, metadataByModelKey: metadataByModelKey)
+                : [],
             isEmptySession: allSteps.isEmpty
         )
+    }
+
+    private static func filterAnalyticsSteps(
+        scopedTurn: TurnAccumulator?,
+        allSteps: [AgentTelemetryStepRecord],
+        selectedModelKey: String?
+    ) -> [AgentTelemetryStepRecord] {
+        let baseScopedSteps = scopedTurn?.steps ?? allSteps
+        guard let selectedModelKey else { return baseScopedSteps }
+        return baseScopedSteps.filter {
+            LLMModelCapabilitiesTokens
+                .makeModelKey(provider: $0.providerKind, modelID: $0.modelID) == selectedModelKey
+        }
+    }
+
+    private static func buildLegendItems(from segments: [TelemetryBarSegment]) -> [TelemetryLegendItem] {
+        segments.map { segment in
+            TelemetryLegendItem(
+                seriesKey: segment.seriesKey,
+                seriesKind: segment.seriesKind,
+                displayName: segment.displayName,
+                totalTokens: segment.tokens
+            )
+        }
     }
 
     // MARK: - Turn Merging & Series Segmentation
@@ -353,17 +387,24 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
         }
     }
 
-    // MARK: - Zone 2: Model Rings
+    struct ModelRingLayoutOptions {
+        let pinnedModelKeys: [String]
+        let orderedModelKeys: [String]
+        let referenceDate: Date
+    }
 
-    private static func buildModelRings(
+    struct ModelSlotAccumulator {
+        let modelKey: String
+        let modelID: String
+        let modelDisplayName: String
+        let providerKind: String
+        var boundSlots: [AgentModelModuleKind]
+    }
+
+    static func collectModelsAndSteps(
         allSteps: [AgentTelemetryStepRecord],
-        boundModelsBySlot: [AgentModelModuleKind: LLMModelDescriptor],
-        metadataByModelKey: [String: LLMModelTelemetryMetadata],
-        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot],
-        pinnedModelKeys: [String],
-        orderedModelKeys: [String],
-        referenceDate: Date
-    ) -> [TelemetryModelRingCardProjection] {
+        boundModelsBySlot: [AgentModelModuleKind: LLMModelDescriptor]
+    ) -> ([String: ModelSlotAccumulator], [String: [AgentTelemetryStepRecord]]) {
         var modelsByKey: [String: ModelSlotAccumulator] = [:]
 
         for slot in AgentModelModuleKind.allCases {
@@ -403,63 +444,6 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             }
         }
 
-        let totalSessionTokens = allSteps.reduce(0) { $0 + $1.usage.totalTokens }
-        let pinnedSet = Set(pinnedModelKeys)
-
-        let defaultSorted = modelsByKey.values.map { acc -> TelemetryModelRingCardProjection in
-            let steps = stepsByModelKey[acc.modelKey] ?? []
-            let metadata = metadataByModelKey[acc.modelKey]
-            let usage = aggregateUsage(steps)
-            let rateLimit = rateLimitsByModelKey[acc.modelKey]
-            let outer = resolveOuterRingMetrics(
-                metadata: metadata,
-                steps: steps,
-                modelTokens: usage.totalTokens,
-                totalSessionTokens: totalSessionTokens,
-                rateLimit: rateLimit
-            )
-            let failoverFromSteps = steps.filter { $0.wasFailoverAttempt == true }.count
-            let totalFailover = max(rateLimit?.failoverCount ?? 0, failoverFromSteps)
-
-            return TelemetryModelRingCardProjection(
-                modelKey: acc.modelKey,
-                modelID: acc.modelID,
-                modelDisplayName: acc.modelDisplayName,
-                providerKind: acc.providerKind,
-                boundSlots: acc.boundSlots,
-                outerRingRatio: outer.ratio,
-                outerRingHealth: outer.health,
-                outerRingSource: outer.source,
-                outerRingPrimaryLabel: outer.primaryLabel,
-                outerRingDetailLabel: outer.detailLabel,
-                cacheHitRatio: usage.cacheHitRate,
-                cacheHitPercentage: usage.cacheHitPercentage,
-                totalTokensUsed: usage.totalTokens,
-                estimatedCostUSD: estimateTotalCost(for: steps, metadataByModelKey: metadataByModelKey),
-                averageTTFTMilliseconds: averageTTFT(for: steps),
-                cooldownRemainingSeconds: rateLimit?.cooldownRemainingSeconds(at: referenceDate),
-                failoverCount: totalFailover,
-                isActiveInSession: !steps.isEmpty,
-                isPinned: pinnedSet.contains(acc.modelKey)
-            )
-        }
-        .sorted { lhs, rhs in
-            if lhs.isActiveInSession != rhs.isActiveInSession {
-                return lhs.isActiveInSession && !rhs.isActiveInSession
-            }
-            if lhs.boundSlots.isEmpty != rhs.boundSlots.isEmpty {
-                return !lhs.boundSlots.isEmpty && rhs.boundSlots.isEmpty
-            }
-            return lhs.modelDisplayName.localizedCaseInsensitiveCompare(rhs.modelDisplayName) == .orderedAscending
-        }
-
-        let catalogKeys = defaultSorted.map(\.modelKey)
-        let resolvedOrder = TelemetryModelOrderEngine.orderedKeys(
-            catalogKeys: catalogKeys,
-            orderedKeys: orderedModelKeys,
-            pinnedKeys: pinnedModelKeys
-        )
-        let byKey = Dictionary(uniqueKeysWithValues: defaultSorted.map { ($0.modelKey, $0) })
-        return resolvedOrder.compactMap { byKey[$0] }
+        return (modelsByKey, stepsByModelKey)
     }
 }

@@ -47,36 +47,13 @@ package struct SystemHarnessPromptCompiler: Sendable {
         for node in blueprint.promptNodes {
             switch node {
             case .agentIdentityPrompt:
-                let rawBasePrompt: String? = if manifest.actorTag.isSubAgent {
-                    manifest.systemPrompt.trimmedNonEmpty
-                } else {
-                    switch moduleKind {
-                    case .thinking:
-                        manifest.systemPrompt.trimmedNonEmpty
-                    case .decision:
-                        harnessProvider.cognitiveNodeSystemPrompt(for: .decision, actorTag: manifest.actorTag)
-                            .trimmedNonEmpty
-                    case .execution:
-                        harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag)
-                            .trimmedNonEmpty
-                    }
-                }
-                let basePrompt = rawBasePrompt.map { sanitizeContextGraphInstructions($0, mode: contextGraphMode) }?
-                    .trimmedNonEmpty
-                if let basePrompt {
-                    sections.append(basePrompt)
-                }
-                if let rawWorkflowPrompt = harnessProvider.workflowInstructions(
-                    for: engineeringMode,
-                    module: moduleKind,
-                    actorTag: manifest.actorTag
-                ).trimmedNonEmpty {
-                    let workflowPrompt = sanitizeContextGraphInstructions(rawWorkflowPrompt, mode: contextGraphMode)
-                        .trimmedNonEmpty
-                    if let workflowPrompt, !(basePrompt?.contains(workflowPrompt) ?? false) {
-                        sections.append(workflowPrompt)
-                    }
-                }
+                sections.append(contentsOf: buildAgentIdentitySections(
+                    manifest: manifest,
+                    harnessProvider: harnessProvider,
+                    contextGraphMode: contextGraphMode,
+                    moduleKind: moduleKind,
+                    engineeringMode: engineeringMode
+                ))
 
             case .projectAndGlobalRules:
                 if let rulesSection = buildRulesSection(
@@ -88,20 +65,14 @@ package struct SystemHarnessPromptCompiler: Sendable {
 
             case .progressiveSkillsCatalog:
                 guard moduleKind != .decision else { break }
-                let skillsResult = buildSkillsSection(
-                    from: harnessCatalog.skills,
+                appendProgressiveSkillsSections(
+                    harnessCatalog: harnessCatalog,
                     disabledHarnessIDs: disabledHarnessIDs,
-                    introInstruction: harnessProvider.skillsCatalogIntroInstruction
+                    introInstruction: harnessProvider.skillsCatalogIntroInstruction,
+                    mcpLazyToolsXMLSection: mcpLazyToolsXMLSection,
+                    sections: &sections,
+                    allowedSkillDirectories: &allowedSkillDirectories
                 )
-                if let xmlSection = skillsResult.xmlSection {
-                    sections.append(xmlSection)
-                }
-                for dir in skillsResult.allowedDirectories where !allowedSkillDirectories.contains(dir) {
-                    allowedSkillDirectories.append(dir)
-                }
-                if let mcpXML = mcpLazyToolsXMLSection?.trimmedNonEmpty {
-                    sections.append(mcpXML)
-                }
 
             case .projectContextGraphIndex:
                 if contextGraphMode.isEnabled,
@@ -110,20 +81,15 @@ package struct SystemHarnessPromptCompiler: Sendable {
                 }
 
             case let .toolUseGuidelines(onlyWhenToolsActive):
-                guard moduleKind != .decision else { break }
-                let shouldInclude = (moduleKind == .execution) || !onlyWhenToolsActive || includeToolGuidelines
-                let rawGuidelinesText = harnessProvider.toolUseGuidelines(
-                    for: engineeringMode,
-                    module: moduleKind
-                )
-                let guidelinesText = sanitizeContextGraphInstructions(rawGuidelinesText, mode: contextGraphMode)
-                if shouldInclude,
-                   let clean = guidelinesText.trimmedNonEmpty {
-                    sections.append([
-                        AgentToolTokens.toolGuidelinesOpenTag,
-                        clean,
-                        AgentToolTokens.toolGuidelinesCloseTag
-                    ].joined(separator: SystemHarnessTokens.lineSeparator))
+                if let guidelinesSection = buildToolGuidelinesSection(
+                    onlyWhenToolsActive: onlyWhenToolsActive,
+                    includeToolGuidelines: includeToolGuidelines,
+                    harnessProvider: harnessProvider,
+                    engineeringMode: engineeringMode,
+                    moduleKind: moduleKind,
+                    contextGraphMode: contextGraphMode
+                ) {
+                    sections.append(guidelinesSection)
                 }
             }
         }
@@ -132,6 +98,96 @@ package struct SystemHarnessPromptCompiler: Sendable {
             systemPrompt: sections.joined(separator: SystemHarnessTokens.sectionSeparator),
             allowedReadOnlySkillDirectoryPaths: allowedSkillDirectories
         )
+    }
+
+    private func buildAgentIdentitySections(
+        manifest: AgentManifestDescriptor,
+        harnessProvider: any SystemHarnessProviding,
+        contextGraphMode: AgentContextGraphMode,
+        moduleKind: AgentModelModuleKind,
+        engineeringMode: AgentEngineeringMode
+    ) -> [String] {
+        var result: [String] = []
+        let rawBasePrompt: String? = if manifest.actorTag.isSubAgent {
+            manifest.systemPrompt.trimmedNonEmpty
+        } else {
+            switch moduleKind {
+            case .thinking:
+                manifest.systemPrompt.trimmedNonEmpty
+            case .decision:
+                harnessProvider.cognitiveNodeSystemPrompt(for: .decision, actorTag: manifest.actorTag)
+                    .trimmedNonEmpty
+            case .execution:
+                harnessProvider.cognitiveNodeSystemPrompt(for: .execution, actorTag: manifest.actorTag)
+                    .trimmedNonEmpty
+            }
+        }
+        let basePrompt = rawBasePrompt.map { sanitizeContextGraphInstructions($0, mode: contextGraphMode) }?
+            .trimmedNonEmpty
+        if let basePrompt {
+            result.append(basePrompt)
+        }
+        if let rawWorkflowPrompt = harnessProvider.workflowInstructions(
+            for: engineeringMode,
+            module: moduleKind,
+            actorTag: manifest.actorTag
+        ).trimmedNonEmpty {
+            let workflowPrompt = sanitizeContextGraphInstructions(rawWorkflowPrompt, mode: contextGraphMode)
+                .trimmedNonEmpty
+            if let workflowPrompt, !(basePrompt?.contains(workflowPrompt) ?? false) {
+                result.append(workflowPrompt)
+            }
+        }
+        return result
+    }
+
+    private func appendProgressiveSkillsSections(
+        harnessCatalog: HarnessCatalogSnapshot,
+        disabledHarnessIDs: Set<String>,
+        introInstruction: String,
+        mcpLazyToolsXMLSection: String?,
+        sections: inout [String],
+        allowedSkillDirectories: inout [String]
+    ) {
+        let skillsResult = buildSkillsSection(
+            from: harnessCatalog.skills,
+            disabledHarnessIDs: disabledHarnessIDs,
+            introInstruction: introInstruction
+        )
+        if let xmlSection = skillsResult.xmlSection {
+            sections.append(xmlSection)
+        }
+        for dir in skillsResult.allowedDirectories where !allowedSkillDirectories.contains(dir) {
+            allowedSkillDirectories.append(dir)
+        }
+        if let mcpXML = mcpLazyToolsXMLSection?.trimmedNonEmpty {
+            sections.append(mcpXML)
+        }
+    }
+
+    private func buildToolGuidelinesSection(
+        onlyWhenToolsActive: Bool,
+        includeToolGuidelines: Bool,
+        harnessProvider: any SystemHarnessProviding,
+        engineeringMode: AgentEngineeringMode,
+        moduleKind: AgentModelModuleKind,
+        contextGraphMode: AgentContextGraphMode
+    ) -> String? {
+        guard moduleKind != .decision else { return nil }
+        let shouldInclude = (moduleKind == .execution) || !onlyWhenToolsActive || includeToolGuidelines
+        let rawGuidelinesText = harnessProvider.toolUseGuidelines(
+            for: engineeringMode,
+            module: moduleKind
+        )
+        let guidelinesText = sanitizeContextGraphInstructions(rawGuidelinesText, mode: contextGraphMode)
+        guard shouldInclude, let clean = guidelinesText.trimmedNonEmpty else {
+            return nil
+        }
+        return [
+            AgentToolTokens.toolGuidelinesOpenTag,
+            clean,
+            AgentToolTokens.toolGuidelinesCloseTag
+        ].joined(separator: SystemHarnessTokens.lineSeparator)
     }
 
     private func buildRulesSection(from rules: [HarnessEntityDescriptor], disabledHarnessIDs: Set<String>) -> String? {

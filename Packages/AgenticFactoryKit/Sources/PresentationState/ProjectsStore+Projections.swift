@@ -215,6 +215,7 @@ package extension ProjectsStore {
             .sorted(by: isArchived ? Self.sortByUpdatedDescending : Self.sortPinnedFirstThenUpdatedDescending)
     }
 
+    // periphery:ignore
     func sortedSessions(matching query: String) -> [AgentSessionManifest] {
         let needle = effectiveSearchNeedle(from: query)
         return sessions

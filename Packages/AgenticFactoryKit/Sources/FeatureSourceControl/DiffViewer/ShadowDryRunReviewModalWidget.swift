@@ -15,6 +15,7 @@ private enum Metrics {
 }
 
 package struct ShadowDryRunReviewModalWidget: View {
+    // periphery:ignore
     private let sessionID: UUID
 
     @Environment(SourceControlStore.self) private var sourceControlStore

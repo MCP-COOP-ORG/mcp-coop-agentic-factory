@@ -119,6 +119,7 @@ package final class OrchestrationStore {
         subagentLifecycleStates[actorTag] ?? .sleeping
     }
 
+    // periphery:ignore
     package func selectAgent(_ actorTag: AgentActorTag) {
         selectedAgentTag = actorTag
         if let manifest = agentCatalog.manifest(for: actorTag) {
@@ -200,6 +201,7 @@ package final class OrchestrationStore {
         }
     }
 
+    // periphery:ignore
     package func assignModelToSlot(
         modelID: UUID,
         slot: AgentModelModuleKind,
@@ -220,6 +222,7 @@ package final class OrchestrationStore {
         }
     }
 
+    // periphery:ignore
     package func removeModelFromSlot(
         modelID: UUID,
         slot: AgentModelModuleKind,
@@ -244,10 +247,12 @@ package final class OrchestrationStore {
         }
     }
 
+    // periphery:ignore
     package func setHarnessEntityEnabled(_ entityID: String, isEnabled: Bool) async {
         await setHarnessEntityEnabled(entityID, for: .mainAgent, isEnabled: isEnabled)
     }
 
+    // periphery:ignore
     package func toggleHarnessEntity(_ entityID: String) async {
         await setHarnessEntityEnabled(entityID, isEnabled: !isHarnessEntityEnabled(entityID))
     }
@@ -364,6 +369,7 @@ package final class OrchestrationStore {
         }
     }
 
+    // periphery:ignore
     package func applyMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
         mcpSnapshotsByServerID[snapshot.serverID] = snapshot
     }
@@ -371,6 +377,7 @@ package final class OrchestrationStore {
     // MARK: - Детерминированные проекции для UI-слоя
 
     /// Снимки подключённых MCP-серверов, отсортированные по отображаемому имени без учёта регистра.
+    // periphery:ignore
     package var sortedMCPSnapshots: [MCPServerSessionSnapshot] {
         mcpSnapshotsByServerID.values.sorted {
             $0.serverTitle.localizedCaseInsensitiveCompare($1.serverTitle) == .orderedAscending
@@ -378,6 +385,7 @@ package final class OrchestrationStore {
     }
 
     /// Теги агентов с телеметрией, отсортированные по коду актора (`[MA]`, `[SA-1]`, ...).
+    // periphery:ignore
     package var sortedTelemetryAgents: [AgentActorTag] {
         telemetryByAgent.keys.sorted { $0.code < $1.code }
     }

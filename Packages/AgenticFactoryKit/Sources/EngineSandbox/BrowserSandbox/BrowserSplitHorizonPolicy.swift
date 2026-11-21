@@ -202,6 +202,29 @@ package enum BrowserSplitHorizonPolicy: Sendable {
         }
 
         let resolvedPort: UInt16
+        switch resolveValidatedPort(from: components, scheme: scheme, rawAbsolute: rawAbsolute) {
+        case let .success(port):
+            resolvedPort = port
+        case let .failure(error):
+            return .failure(error)
+        }
+
+        let originLabel = canonicalOrigin(for: url) ?? "\(scheme)\(PolicyTokens.schemeSeparator)\(normalizedHost)"
+        return validateHostForHorizonMode(
+            url: url,
+            scheme: scheme,
+            normalizedHost: normalizedHost,
+            port: resolvedPort,
+            originLabel: originLabel,
+            horizonMode: horizonMode
+        )
+    }
+
+    private static func resolveValidatedPort(
+        from components: URLComponents,
+        scheme: String,
+        rawAbsolute: String
+    ) -> Result<UInt16, BrowserSandboxError> {
         if let explicitPort = components.port {
             guard let validPort = UInt16(exactly: explicitPort), validPort > 0 else {
                 return .failure(
@@ -210,15 +233,22 @@ package enum BrowserSplitHorizonPolicy: Sendable {
                     )
                 )
             }
-            resolvedPort = validPort
-        } else {
-            resolvedPort = (scheme == SandboxTokens.browserSchemeHTTPS)
-                ? SandboxTokens.browserDefaultHTTPSPort
-                : SandboxTokens.browserDefaultHTTPPort
+            return .success(validPort)
         }
+        let defaultPort = (scheme == SandboxTokens.browserSchemeHTTPS)
+            ? SandboxTokens.browserDefaultHTTPSPort
+            : SandboxTokens.browserDefaultHTTPPort
+        return .success(defaultPort)
+    }
 
-        let originLabel = canonicalOrigin(for: url) ?? "\(scheme)\(PolicyTokens.schemeSeparator)\(normalizedHost)"
-
+    private static func validateHostForHorizonMode(
+        url: URL,
+        scheme: String,
+        normalizedHost: String,
+        port: UInt16,
+        originLabel: String,
+        horizonMode: BrowserNetworkHorizonMode
+    ) -> Result<URL, BrowserSandboxError> {
         switch horizonMode {
         case .externalWeb:
             if isLocalOrBonjourHostname(normalizedHost) {
@@ -228,7 +258,7 @@ package enum BrowserSplitHorizonPolicy: Sendable {
                 try PrivateIPRangeGuard.validateIPAddress(
                     normalizedHost,
                     host: normalizedHost,
-                    port: resolvedPort,
+                    port: port,
                     allowedLoopbackPorts: []
                 )
             } catch let guardError {
@@ -246,7 +276,7 @@ package enum BrowserSplitHorizonPolicy: Sendable {
                   scheme == SandboxTokens.browserSchemeHTTP,
                   normalizedHost == SandboxTokens.loopbackIPv4Address || normalizedHost == SandboxTokens
                       .browserLocalhostName,
-                  resolvedPort == allowedPort else {
+                  port == allowedPort else {
                 return .failure(.blockedHorizonOrigin(originLabel))
             }
             return .success(url)

@@ -8,6 +8,7 @@ package import Foundation
 // MARK: - Содержимое прочитанного ресурса MCP
 
 /// Содержимое ресурса, прочитанного через `resources/read` от MCP-сервера.
+// periphery:ignore
 package struct MCPResourceReadPayload: Sendable, Equatable, Hashable {
     package let serverID: String
     package let uri: String
@@ -114,6 +115,7 @@ package protocol MCPSessionPooling: Sendable {
     func currentSnapshots() async -> [String: MCPServerSessionSnapshot]
 
     /// Вызывает инструмент `toolName` на сервере `serverID` с JSON-аргументами (`tools/call`).
+    // periphery:ignore:parameters workspaceAuthority
     func callTool(
         serverID: String,
         toolName: String,
@@ -122,6 +124,7 @@ package protocol MCPSessionPooling: Sendable {
     ) async throws -> AgentToolExecutionOutput
 
     /// Читает содержимое ресурса `uri` с сервера `serverID` (`resources/read`).
+    // periphery:ignore
     func readResource(
         serverID: String,
         uri: String,
@@ -132,13 +135,17 @@ package protocol MCPSessionPooling: Sendable {
     func updateActiveRoots(_ roots: [URL]) async
 
     /// Регистрирует обработчик контролируемой эскалации к пользователю.
+    // periphery:ignore
     func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async
 
     /// Регистрирует провайдер локального сессионного loopback-прокси для дочерних процессов.
+    // periphery:ignore
     func setEgressProxyEndpointProvider(_ provider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?) async
 }
 
 package extension MCPSessionPooling {
+    // periphery:ignore
+    // swiftlint:disable:next async_without_await
     func setEgressProxyEndpointProvider(_ provider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?) async {}
 }
 
@@ -146,6 +153,7 @@ package extension MCPSessionPooling {
 
 /// Протокол сервиса безопасного чтения ресурса MCP и сохранения в карантин сессии.
 package protocol MCPResourceAttaching: Sendable {
+    // periphery:ignore
     func attachResource(
         serverID: String,
         uri: String,

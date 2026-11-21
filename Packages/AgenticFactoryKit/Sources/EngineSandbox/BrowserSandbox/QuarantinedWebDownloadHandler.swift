@@ -41,6 +41,7 @@ package final class QuarantinedWebDownloadHandler: NSObject {
     private let onDownloadRejected: @MainActor (BrowserSandboxError) -> Void
 
     private var activeDownloads: [ObjectIdentifier: TrackedDownloadContext] = [:]
+    // periphery:ignore
     package private(set) var lastRecordedError: BrowserSandboxError?
 
     package init(
@@ -104,8 +105,49 @@ package final class QuarantinedWebDownloadHandler: NSObject {
             try? FileManager.default.removeItem(at: stagingFileURL)
         }
 
+        let data: Data
+        switch readValidatedStagingData(at: stagingFileURL) {
+        case let .success(loadedData):
+            data = loadedData
+        case let .failure(error):
+            return .failure(error)
+        }
+
+        let sanitizedName = Self.sanitizedDownloadFileName(from: suggestedFilename)
+        let kind = AgentArtifactKind.classifyFileName(sanitizedName, forUserAttachment: true)
+
+        do {
+            let quarantinedItem = try artifactStore.storeGeneratedArtifact(
+                fileName: sanitizedName,
+                kind: kind,
+                data: data,
+                sessionID: sessionID,
+                actorTag: actorTag
+            )
+            lastRecordedError = nil
+            onArtifactQuarantined(quarantinedItem)
+            return .success(quarantinedItem)
+        } catch let storeError as SessionArtifactStoreError {
+            let mappedError: BrowserSandboxError = switch storeError {
+            case let .fileTooLarge(byteCount, _):
+                .downloadExceedsSizeLimit(Int64(byteCount))
+            case .emptySanitizedFileName:
+                .navigationFailed(DownloadTokens.emptySanitizedNameMessage)
+            }
+            recordFailure(mappedError)
+            return .failure(mappedError)
+        } catch {
+            let err = BrowserSandboxError
+                .navigationFailed("\(DownloadTokens.quarantineFailurePrefix)\(error.localizedDescription)")
+            recordFailure(err)
+            return .failure(err)
+        }
+    }
+
+    private func readValidatedStagingData(at stagingFileURL: URL) -> Result<Data, BrowserSandboxError> {
         var statBuffer = Darwin.stat()
-        guard Darwin.lstat(stagingFileURL.path, &statBuffer) == 0 else {
+        // Передача локального буфера stat по адресу валидна на время синхронного вызова Darwin.lstat.
+        guard unsafe Darwin.lstat(stagingFileURL.path, &statBuffer) == 0 else {
             let err = BrowserSandboxError.navigationFailed(DownloadTokens.missingStagingFileMessage)
             recordFailure(err)
             return .failure(err)
@@ -141,35 +183,7 @@ package final class QuarantinedWebDownloadHandler: NSObject {
             return .failure(err)
         }
 
-        let sanitizedName = Self.sanitizedDownloadFileName(from: suggestedFilename)
-        let kind = AgentArtifactKind.classifyFileName(sanitizedName, forUserAttachment: true)
-
-        do {
-            let quarantinedItem = try artifactStore.storeGeneratedArtifact(
-                fileName: sanitizedName,
-                kind: kind,
-                data: data,
-                sessionID: sessionID,
-                actorTag: actorTag
-            )
-            lastRecordedError = nil
-            onArtifactQuarantined(quarantinedItem)
-            return .success(quarantinedItem)
-        } catch let storeError as SessionArtifactStoreError {
-            let mappedError: BrowserSandboxError = switch storeError {
-            case let .fileTooLarge(byteCount, _):
-                .downloadExceedsSizeLimit(Int64(byteCount))
-            case .emptySanitizedFileName:
-                .navigationFailed(DownloadTokens.emptySanitizedNameMessage)
-            }
-            recordFailure(mappedError)
-            return .failure(mappedError)
-        } catch {
-            let err = BrowserSandboxError
-                .navigationFailed("\(DownloadTokens.quarantineFailurePrefix)\(error.localizedDescription)")
-            recordFailure(err)
-            return .failure(err)
-        }
+        return .success(data)
     }
 
     private func cancelOversizedInFlightDownload(_ download: WKDownload, observedBytes: Int64) {

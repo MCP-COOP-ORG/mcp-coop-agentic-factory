@@ -66,6 +66,25 @@ struct UnifiedFolderCardShape: Shape {
     let placement: TabbedCardTabPlacement
 
     nonisolated func path(in rect: CGRect) -> Path {
+        let metrics = makeTopEdgeMetrics(in: rect)
+        var path = Path()
+        path.move(to: CGPoint(x: metrics.left, y: (metrics.top + metrics.bottom) / GeometryTokens.halfDivisor))
+        appendTopEdgeWithTab(to: &path, metrics: metrics)
+        path.addArc(
+            tangent1End: CGPoint(x: metrics.right, y: metrics.bottom),
+            tangent2End: CGPoint(x: metrics.left, y: metrics.bottom),
+            radius: metrics.bodyRadius
+        )
+        path.addArc(
+            tangent1End: CGPoint(x: metrics.left, y: metrics.bottom),
+            tangent2End: CGPoint(x: metrics.left, y: metrics.top),
+            radius: metrics.bodyRadius
+        )
+        path.closeSubpath()
+        return flippedIfNeeded(path, in: rect)
+    }
+
+    private nonisolated func makeTopEdgeMetrics(in rect: CGRect) -> TopEdgeMetrics {
         let inset = TabbedCardMetrics.borderWidth / GeometryTokens.halfDivisor
         let bodyLeft = rect.minX + inset
         let bodyRight = rect.maxX - inset
@@ -73,9 +92,6 @@ struct UnifiedFolderCardShape: Shape {
         let bodyBottom = rect.maxY - inset
         let bodyRadius = TabbedCardMetrics.bodyCornerRadius
         let edgeRadius = TabbedCardMetrics.bodyTabEdgeCornerRadius
-
-        let topLeftRadius = placement.isLeading ? edgeRadius : bodyRadius
-        let topRightRadius = placement.isLeading ? bodyRadius : edgeRadius
 
         let hasActiveTab = activeTabRect.width > TabbedCardMetrics.borderWidth
         let slant = hasActiveTab
@@ -92,62 +108,82 @@ struct UnifiedFolderCardShape: Shape {
 
         let rawTabLeft = max(bodyLeft, activeTabRect.minX + inset)
         let rawTabRight = min(bodyRight, activeTabRect.maxX - inset)
-        let tabLeft = abs(rawTabLeft - bodyLeft) <= GeometryTokens.edgeSnapTolerance ? bodyLeft : rawTabLeft
-        let tabRight = abs(rawTabRight - bodyRight) <= GeometryTokens.edgeSnapTolerance ? bodyRight : rawTabRight
-        let tabTopY = rect.minY + inset
+        return TopEdgeMetrics(
+            left: bodyLeft,
+            right: bodyRight,
+            top: bodyTop,
+            bottom: bodyBottom,
+            tlRadius: placement.isLeading ? edgeRadius : bodyRadius,
+            trRadius: placement.isLeading ? bodyRadius : edgeRadius,
+            bodyRadius: bodyRadius,
+            tabActive: hasActiveTab,
+            tabLeft: abs(rawTabLeft - bodyLeft) <= GeometryTokens.edgeSnapTolerance ? bodyLeft : rawTabLeft,
+            tabRight: abs(rawTabRight - bodyRight) <= GeometryTokens.edgeSnapTolerance ? bodyRight : rawTabRight,
+            tabTopY: rect.minY + inset,
+            slant: slant,
+            tabRadius: tRadius
+        )
+    }
 
-        var path = Path()
-        path.move(to: CGPoint(x: bodyLeft, y: (bodyTop + bodyBottom) / GeometryTokens.halfDivisor))
+    private struct TopEdgeMetrics {
+        let left: CGFloat
+        let right: CGFloat
+        let top: CGFloat
+        let bottom: CGFloat
+        let tlRadius: CGFloat
+        let trRadius: CGFloat
+        let bodyRadius: CGFloat
+        let tabActive: Bool
+        let tabLeft: CGFloat
+        let tabRight: CGFloat
+        let tabTopY: CGFloat
+        let slant: CGFloat
+        let tabRadius: CGFloat
+    }
 
-        if hasActiveTab, tabLeft <= bodyLeft {
-            path.addLine(to: CGPoint(x: bodyLeft, y: bodyTop))
+    private nonisolated func appendTopEdgeWithTab(to path: inout Path, metrics: TopEdgeMetrics) {
+        if metrics.tabActive, metrics.tabLeft <= metrics.left {
+            path.addLine(to: CGPoint(x: metrics.left, y: metrics.top))
         } else {
             path.addArc(
-                tangent1End: CGPoint(x: bodyLeft, y: bodyTop),
-                tangent2End: CGPoint(x: hasActiveTab ? tabLeft : bodyRight, y: bodyTop),
-                radius: topLeftRadius
+                tangent1End: CGPoint(x: metrics.left, y: metrics.top),
+                tangent2End: CGPoint(x: metrics.tabActive ? metrics.tabLeft : metrics.right, y: metrics.top),
+                radius: metrics.tlRadius
             )
-            if hasActiveTab {
-                path.addLine(to: CGPoint(x: tabLeft, y: bodyTop))
+            if metrics.tabActive {
+                path.addLine(to: CGPoint(x: metrics.tabLeft, y: metrics.top))
             }
         }
 
-        if hasActiveTab {
+        if metrics.tabActive {
             path.addArc(
-                tangent1End: CGPoint(x: tabLeft + slant, y: tabTopY),
-                tangent2End: CGPoint(x: (tabLeft + tabRight) / GeometryTokens.halfDivisor, y: tabTopY),
-                radius: tRadius
+                tangent1End: CGPoint(x: metrics.tabLeft + metrics.slant, y: metrics.tabTopY),
+                tangent2End: CGPoint(
+                    x: (metrics.tabLeft + metrics.tabRight) / GeometryTokens.halfDivisor,
+                    y: metrics.tabTopY
+                ),
+                radius: metrics.tabRadius
             )
             path.addArc(
-                tangent1End: CGPoint(x: tabRight - slant, y: tabTopY),
-                tangent2End: CGPoint(x: tabRight, y: bodyTop),
-                radius: tRadius
+                tangent1End: CGPoint(x: metrics.tabRight - metrics.slant, y: metrics.tabTopY),
+                tangent2End: CGPoint(x: metrics.tabRight, y: metrics.top),
+                radius: metrics.tabRadius
             )
-            path.addLine(to: CGPoint(x: tabRight, y: bodyTop))
+            path.addLine(to: CGPoint(x: metrics.tabRight, y: metrics.top))
         }
 
-        if hasActiveTab, tabRight >= bodyRight {
-            path.addLine(to: CGPoint(x: bodyRight, y: bodyBottom - bodyRadius))
+        if metrics.tabActive, metrics.tabRight >= metrics.right {
+            path.addLine(to: CGPoint(x: metrics.right, y: metrics.bottom - metrics.bodyRadius))
         } else {
             path.addArc(
-                tangent1End: CGPoint(x: bodyRight, y: bodyTop),
-                tangent2End: CGPoint(x: bodyRight, y: bodyBottom),
-                radius: topRightRadius
+                tangent1End: CGPoint(x: metrics.right, y: metrics.top),
+                tangent2End: CGPoint(x: metrics.right, y: metrics.bottom),
+                radius: metrics.trRadius
             )
         }
+    }
 
-        path.addArc(
-            tangent1End: CGPoint(x: bodyRight, y: bodyBottom),
-            tangent2End: CGPoint(x: bodyLeft, y: bodyBottom),
-            radius: bodyRadius
-        )
-        path.addArc(
-            tangent1End: CGPoint(x: bodyLeft, y: bodyBottom),
-            tangent2End: CGPoint(x: bodyLeft, y: bodyTop),
-            radius: bodyRadius
-        )
-        path.closeSubpath()
-
+    private nonisolated func flippedIfNeeded(_ path: Path, in rect: CGRect) -> Path {
         guard placement.isBottom else { return path }
         let flip = CGAffineTransform(translationX: .zero, y: rect.minY + rect.maxY)
             .scaledBy(x: GeometryTokens.unitScaleX, y: GeometryTokens.flipScaleY)

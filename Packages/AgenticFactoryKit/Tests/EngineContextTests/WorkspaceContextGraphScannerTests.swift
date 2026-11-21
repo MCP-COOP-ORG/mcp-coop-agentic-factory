@@ -109,167 +109,7 @@ struct WorkspaceContextGraphScannerTests {
 
         let contextDir = rootURL.appendingPathComponent(ContextGraphTokens.contextDirectoryName, isDirectory: true)
         let obsidianDir = contextDir.appendingPathComponent(ContextGraphTokens.obsidianFolderName, isDirectory: true)
-        let entitiesDir = contextDir.appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
-        let systemsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.systemsFolderName, isDirectory: true)
-        let modulesDir = entitiesDir.appendingPathComponent(ContextGraphTokens.modulesFolderName, isDirectory: true)
-        let contractsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.contractsFolderName, isDirectory: true)
-        let decisionsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.decisionsFolderName, isDirectory: true)
-        let codeDir = rootURL.appendingPathComponent("Sources/Core", isDirectory: true)
-
-        for dir in [obsidianDir, systemsDir, modulesDir, contractsDir, decisionsDir, codeDir] {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
-
-        let indexMD = """
-        ---
-        id: "graph:index"
-        entityType: "GraphIndex"
-        title: "Dirty Test Index"
-        summary: "Root index with workspace manifest."
-        layer: "CrossCutting"
-        status: "active"
-        updated_at: "2026-11-17"
-        tags: ["index"]
-        workspace:
-          source_roots: ["Sources"]
-          test_roots: ["Tests"]
-          code_extensions: [".swift"]
-          ignored_dirs: [".build"]
-          forbidden_tags: ["swift"]
-        relations:
-          - type: "CONTAINS"
-            target: "[[sys-core]]"
-        ---
-        # Dirty Test Index
-        """
-        let sysMD = """
-        ---
-        id: "sys:core"
-        entityType: "System"
-        title: "Core System"
-        summary: "Core infrastructure branch."
-        layer: "Infrastructure"
-        status: "active"
-        updated_at: "2026-11-17"
-        tags: ["core-system"]
-        relations:
-          - type: "CONTAINS"
-            target: "mod-parent"
-        ---
-        # Core System
-        """
-        let parentHubWithFilesMD = """
-        ---
-        id: "mod:parent"
-        entityType: "Module"
-        title: "Parent Hub With Illegal Files"
-        summary: "Violates parent hub empty file rule and prose wikilinks."
-        layer: "Infrastructure"
-        status: "active"
-        updated_at: "2026-11-17"
-        unit: "Core"
-        execution: "nonisolated"
-        visibility: "package"
-        tags: ["swift"]
-        source_files:
-          - "Sources/Core/Sample.swift"
-        relations:
-          - type: "CONTAINS"
-            target: "[[mod-leaf]]"
-        ---
-        # Parent Hub
-        Forbidden prose link [[dec-orphan]] inside body.
-        """
-        let leafModMD = """
-        ---
-        id: "mod:leaf"
-        entityType: "Module"
-        title: "Leaf Module"
-        summary: "Has missing files, bracket violation on Tier B, and broken edge."
-        layer: "Infrastructure"
-        status: "active"
-        updated_at: "2026-11-17"
-        unit: "Core"
-        execution: "nonisolated"
-        visibility: "package"
-        tags: ["leaf"]
-        source_files:
-          - "Sources/Core/Sample.swift"
-          - "Sources/Core/Ghost.swift"
-        test_files:
-          - "Tests/CoreTests/MissingTests.swift"
-        relations:
-          - type: "CONTAINS"
-            target: "[[con-sample]]"
-          - type: "IMPLEMENTS"
-            target: "[[con-sample]]"
-          - type: "USES"
-            target: "con-nonexistent"
-        ---
-        # Leaf Module
-        """
-        let contractMD = """
-        ---
-        id: "con:sample"
-        entityType: "Contract"
-        title: "Sample Contract"
-        summary: "Contract leaf node."
-        layer: "Domain"
-        status: "active"
-        updated_at: "2026-11-17"
-        tags: ["contract"]
-        relations: []
-        ---
-        # Sample Contract
-        """
-        let orphanDecMD = """
-        ---
-        id: "dec:2026-11-17.orphan"
-        entityType: "DecisionLog"
-        title: "Orphan Decision"
-        summary: "Not attached via CONTAINS."
-        layer: "CrossCutting"
-        status: "active"
-        updated_at: "2026-11-17"
-        tags: ["adr"]
-        relations: []
-        ---
-        # Orphan Decision
-        """
-
-        try indexMD.write(
-            to: contextDir.appendingPathComponent(ContextGraphTokens.indexFileName),
-            atomically: true,
-            encoding: .utf8
-        )
-        try sysMD.write(to: systemsDir.appendingPathComponent("sys-core.md"), atomically: true, encoding: .utf8)
-        try parentHubWithFilesMD.write(
-            to: modulesDir.appendingPathComponent("mod-parent.md"),
-            atomically: true,
-            encoding: .utf8
-        )
-        try leafModMD.write(to: modulesDir.appendingPathComponent("mod-leaf.md"), atomically: true, encoding: .utf8)
-        try contractMD.write(
-            to: contractsDir.appendingPathComponent("con-sample.md"),
-            atomically: true,
-            encoding: .utf8
-        )
-        try orphanDecMD.write(
-            to: decisionsDir.appendingPathComponent("dec-orphan.md"),
-            atomically: true,
-            encoding: .utf8
-        )
-
-        try "package struct SampleEntity: Sendable {}".write(
-            to: rootURL.appendingPathComponent(TestTokens.sampleSourceFile),
-            atomically: true,
-            encoding: .utf8
-        )
-        try "struct UntrackedEntity {}".write(
-            to: rootURL.appendingPathComponent(TestTokens.untrackedSourceFile),
-            atomically: true,
-            encoding: .utf8
-        )
+        try writeDirtyGraphFixture(rootURL: rootURL, contextDir: contextDir, obsidianDir: obsidianDir)
 
         let scanner = WorkspaceContextGraphScanner()
         let snapshot = scanner.scanContextGraph(projectRootURL: rootURL)
@@ -279,11 +119,9 @@ struct WorkspaceContextGraphScannerTests {
         #expect(snapshot.untrackedSwiftRelativePaths == [TestTokens.untrackedSourceFile])
 
         let sysNode = try #require(snapshot.resolveNode(matching: "sys-core"))
-        // CONTAINS без [[скобок]] на sys-core -> spanningTreeViolation
         #expect(sysNode.validationIssues.contains { $0.kind == .spanningTreeViolation && $0.severity == .error })
 
         let parentNode = try #require(snapshot.resolveNode(matching: "mod-parent"))
-        // Prose [[wikilink]], запрещённый тег "swift", непустой родительский хаб и дубликат владения Sample.swift
         #expect(parentNode.validationIssues
             .contains { $0.kind == .forbiddenBodySyntaxOrBloat && $0.severity == .error })
         #expect(parentNode.validationIssues.contains { $0.kind == .fileOwnershipViolation && $0.severity == .error })
@@ -295,7 +133,6 @@ struct WorkspaceContextGraphScannerTests {
         #expect(leafNode.validationIssues.contains { $0.kind == .brokenRelation && $0.severity == .error })
         #expect(leafNode.validationIssues.contains { $0.kind == .spanningTreeViolation && $0.severity == .error })
 
-        // Контур 7: отдельно проверим детекцию дрейфа при испорченном .obsidian/graph.json напрямую на валидаторе
         let obsidianConfigURL = obsidianDir.appendingPathComponent(ContextGraphTokens.obsidianGraphConfigFileName)
         let syncedData = try Data(contentsOf: obsidianConfigURL)
         let syncedJSON = try #require(try JSONSerialization.jsonObject(with: syncedData) as? [String: Any])
@@ -393,5 +230,168 @@ struct WorkspaceContextGraphScannerTests {
         #expect(flowSlice.contains("neighbor_node id=\"mod:engine-context\""))
         #expect(flowSlice.contains("neighbor_node id=\"mod:feature-orchestration\""))
         #expect(!flowSlice.contains(ContextGraphScannerTokens.astSymbolsOpen))
+    }
+
+    private func writeDirtyGraphFixture(rootURL: URL, contextDir: URL, obsidianDir: URL) throws {
+        let fm = FileManager.default
+        let entitiesDir = contextDir.appendingPathComponent(ContextGraphTokens.entitiesFolderName, isDirectory: true)
+        let systemsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.systemsFolderName, isDirectory: true)
+        let modulesDir = entitiesDir.appendingPathComponent(ContextGraphTokens.modulesFolderName, isDirectory: true)
+        let contractsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.contractsFolderName, isDirectory: true)
+        let decisionsDir = entitiesDir.appendingPathComponent(ContextGraphTokens.decisionsFolderName, isDirectory: true)
+        let codeDir = rootURL.appendingPathComponent("Sources/Core", isDirectory: true)
+
+        for dir in [obsidianDir, systemsDir, modulesDir, contractsDir, decisionsDir, codeDir] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+
+        let files = makeDirtyGraphIndexAndSys(contextDir: contextDir, systemsDir: systemsDir)
+            + makeDirtyGraphModules(modulesDir: modulesDir)
+            + makeDirtyGraphLeafFiles(
+                rootURL: rootURL,
+                contractsDir: contractsDir,
+                decisionsDir: decisionsDir
+            )
+
+        for (url, content) in files {
+            try content.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    private func makeDirtyGraphIndexAndSys(contextDir: URL, systemsDir: URL) -> [(URL, String)] {
+        [
+            (contextDir.appendingPathComponent(ContextGraphTokens.indexFileName), """
+            ---
+            id: "graph:index"
+            entityType: "GraphIndex"
+            title: "Dirty Test Index"
+            summary: "Root index with workspace manifest."
+            layer: "CrossCutting"
+            status: "active"
+            updated_at: "2026-11-17"
+            tags: ["index"]
+            workspace:
+              source_roots: ["Sources"]
+              test_roots: ["Tests"]
+              code_extensions: [".swift"]
+              ignored_dirs: [".build"]
+              forbidden_tags: ["swift"]
+            relations:
+              - type: "CONTAINS"
+                target: "[[sys-core]]"
+            ---
+            # Dirty Test Index
+            """),
+            (systemsDir.appendingPathComponent("sys-core.md"), """
+            ---
+            id: "sys:core"
+            entityType: "System"
+            title: "Core System"
+            summary: "Core infrastructure branch."
+            layer: "Infrastructure"
+            status: "active"
+            updated_at: "2026-11-17"
+            tags: ["core-system"]
+            relations:
+              - type: "CONTAINS"
+                target: "mod-parent"
+            ---
+            # Core System
+            """)
+        ]
+    }
+
+    private func makeDirtyGraphModules(modulesDir: URL) -> [(URL, String)] {
+        [
+            (modulesDir.appendingPathComponent("mod-parent.md"), """
+            ---
+            id: "mod:parent"
+            entityType: "Module"
+            title: "Parent Hub With Illegal Files"
+            summary: "Violates parent hub empty file rule and prose wikilinks."
+            layer: "Infrastructure"
+            status: "active"
+            updated_at: "2026-11-17"
+            unit: "Core"
+            execution: "nonisolated"
+            visibility: "package"
+            tags: ["swift"]
+            source_files:
+              - "Sources/Core/Sample.swift"
+            relations:
+              - type: "CONTAINS"
+                target: "[[mod-leaf]]"
+            ---
+            # Parent Hub
+            Forbidden prose link [[dec-orphan]] inside body.
+            """),
+            (modulesDir.appendingPathComponent("mod-leaf.md"), """
+            ---
+            id: "mod:leaf"
+            entityType: "Module"
+            title: "Leaf Module"
+            summary: "Has missing files, bracket violation on Tier B, and broken edge."
+            layer: "Infrastructure"
+            status: "active"
+            updated_at: "2026-11-17"
+            unit: "Core"
+            execution: "nonisolated"
+            visibility: "package"
+            tags: ["leaf"]
+            source_files:
+              - "Sources/Core/Sample.swift"
+              - "Sources/Core/Ghost.swift"
+            test_files:
+              - "Tests/CoreTests/MissingTests.swift"
+            relations:
+              - type: "CONTAINS"
+                target: "[[con-sample]]"
+              - type: "IMPLEMENTS"
+                target: "[[con-sample]]"
+              - type: "USES"
+                target: "con-nonexistent"
+            ---
+            # Leaf Module
+            """)
+        ]
+    }
+
+    private func makeDirtyGraphLeafFiles(
+        rootURL: URL,
+        contractsDir: URL,
+        decisionsDir: URL
+    ) -> [(URL, String)] {
+        [
+            (contractsDir.appendingPathComponent("con-sample.md"), """
+            ---
+            id: "con:sample"
+            entityType: "Contract"
+            title: "Sample Contract"
+            summary: "Contract leaf node."
+            layer: "Domain"
+            status: "active"
+            updated_at: "2026-11-17"
+            tags: ["contract"]
+            relations: []
+            ---
+            # Sample Contract
+            """),
+            (decisionsDir.appendingPathComponent("dec-orphan.md"), """
+            ---
+            id: "dec:2026-11-17.orphan"
+            entityType: "DecisionLog"
+            title: "Orphan Decision"
+            summary: "Not attached via CONTAINS."
+            layer: "CrossCutting"
+            status: "active"
+            updated_at: "2026-11-17"
+            tags: ["adr"]
+            relations: []
+            ---
+            # Orphan Decision
+            """),
+            (rootURL.appendingPathComponent(TestTokens.sampleSourceFile), "package struct SampleEntity: Sendable {}"),
+            (rootURL.appendingPathComponent(TestTokens.untrackedSourceFile), "struct UntrackedEntity {}")
+        ]
     }
 }

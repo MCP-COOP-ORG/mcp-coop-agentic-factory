@@ -57,16 +57,28 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
         self._selection = selection
     }
 
+    private struct FilterButtonConfig {
+        let systemImage: String
+        let tooltip: String
+        let tone: DSTone?
+        let usesPaletteCutout: Bool
+        let isSelected: Bool
+        let isHovered: Bool
+        let accessibilityID: String?
+    }
+
     package var body: some View {
         HStack(spacing: DSSpacing.xxs) {
             filterButton(
-                systemImage: allSystemImage,
-                tooltip: allTooltip,
-                tone: nil,
-                usesPaletteCutout: false,
-                isSelected: selection == nil,
-                isHovered: isAllHovered,
-                accessibilityID: allAccessibilityID,
+                FilterButtonConfig(
+                    systemImage: allSystemImage,
+                    tooltip: allTooltip,
+                    tone: nil,
+                    usesPaletteCutout: false,
+                    isSelected: selection == nil,
+                    isHovered: isAllHovered,
+                    accessibilityID: allAccessibilityID
+                ),
                 onHoverChanged: { isAllHovered = $0 },
                 action: { selection = nil }
             )
@@ -74,13 +86,15 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
             ForEach(items) { item in
                 let isSelected = selection == item.id
                 filterButton(
-                    systemImage: item.systemImage,
-                    tooltip: item.tooltip,
-                    tone: item.tone,
-                    usesPaletteCutout: item.usesPaletteCutout,
-                    isSelected: isSelected,
-                    isHovered: hoveredID == item.id,
-                    accessibilityID: item.accessibilityID,
+                    FilterButtonConfig(
+                        systemImage: item.systemImage,
+                        tooltip: item.tooltip,
+                        tone: item.tone,
+                        usesPaletteCutout: item.usesPaletteCutout,
+                        isSelected: isSelected,
+                        isHovered: hoveredID == item.id,
+                        accessibilityID: item.accessibilityID
+                    ),
                     onHoverChanged: { hovering in
                         hoveredID = hovering ? item.id : (hoveredID == item.id ? nil : hoveredID)
                     },
@@ -93,13 +107,7 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
     }
 
     private func filterButton(
-        systemImage: String,
-        tooltip: String,
-        tone: DSTone?,
-        usesPaletteCutout: Bool,
-        isSelected: Bool,
-        isHovered: Bool,
-        accessibilityID: String?,
+        _ config: FilterButtonConfig,
         onHoverChanged: @escaping (Bool) -> Void,
         action: @escaping () -> Void
     ) -> some View {
@@ -109,11 +117,11 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
             }
         } label: {
             filterIcon(
-                systemImage: systemImage,
-                tone: tone,
-                usesPaletteCutout: usesPaletteCutout,
-                isSelected: isSelected,
-                isHovered: isHovered
+                systemImage: config.systemImage,
+                tone: config.tone,
+                usesPaletteCutout: config.usesPaletteCutout,
+                isSelected: config.isSelected,
+                isHovered: config.isHovered
             )
             .frame(width: DSControlMetrics.iconSlot, height: DSControlMetrics.iconSlot)
             .contentShape(.rect(cornerRadius: DSRadius.sm))
@@ -126,8 +134,8 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
                 onHoverChanged(hovering)
             }
         }
-        .optionalHelp(tooltip)
-        .optionalAccessibilityIdentifier(accessibilityID)
+        .optionalHelp(config.tooltip)
+        .optionalAccessibilityIdentifier(config.accessibilityID)
     }
 
     @ViewBuilder
@@ -160,7 +168,7 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
         guard let tone else {
             return (isSelected || isHovered) ? theme.tabActiveIcon : theme.textSecondary
         }
-        let baseColor = theme.foregroundColor(for: tone)
+        let baseColor = theme.toneColor(for: tone)
         return (isSelected || isHovered) ? baseColor : baseColor.opacity(DSOpacity.inactiveIcon)
     }
 }

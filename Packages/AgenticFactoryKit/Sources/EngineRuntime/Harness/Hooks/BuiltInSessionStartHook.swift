@@ -21,7 +21,7 @@ package struct BuiltInSessionStartHook: Sendable {
     package func execute(
         payload: AgentHookPayload,
         authority: WorkspaceAuthority
-    ) async throws(SandboxExecutionError) -> AgentHookDecision {
+    ) async throws(SandboxExecutionError) -> AgentHookDecision { // swiftlint:disable:this async_without_await
         let canonicalRootURL = try boundaryValidator.validatePath(
             authority.rootDirectoryURL,
             intent: .read,

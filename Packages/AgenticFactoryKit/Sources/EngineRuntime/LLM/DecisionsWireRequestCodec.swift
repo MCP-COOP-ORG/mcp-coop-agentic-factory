@@ -66,8 +66,6 @@ package enum DecisionsWireTokens: Sendable {
 /// Двухдиалектный сетевой кодек протокола `Decisions API` (`Google Gemini /v1beta/decisions` и `OpenRouter
 /// /api/alpha/decisions`).
 package enum DecisionsWireCodec: Sendable {
-    package static let defaultModelTitle = DecisionsWireTokens.defaultModelTitle
-
     private enum ASCIIBytes {
         static let upperRange: ClosedRange<UInt8> = 0x41 ... 0x5A
         static let lowerRange: ClosedRange<UInt8> = 0x61 ... 0x7A

@@ -86,7 +86,7 @@ package struct DSAgentBadge: View {
 
     package var body: some View {
         let tone = theme.tone(for: actorTag)
-        let foreground = theme.foregroundColor(for: tone)
+        let foreground = theme.toneColor(for: tone)
         let horizontalPad = size == .micro
             ? DSChatMetrics.microBadgeHorizontalPadding
             : DSChatMetrics.regularBadgeHorizontalPadding
@@ -120,14 +120,14 @@ package struct DSAgentBadge: View {
 }
 
 /// Модификатор мягкого градиентного затухания верхнего и нижнего краёв прокручиваемой области.
-package struct DSScrollEdgeFadeModifier: ViewModifier {
+struct DSScrollEdgeFadeModifier: ViewModifier {
     private let fadeHeight: CGFloat
 
-    package init(fadeHeight: CGFloat = DSChatMetrics.scrollEdgeFadeHeight) {
+    init(fadeHeight: CGFloat = DSChatMetrics.scrollEdgeFadeHeight) {
         self.fadeHeight = fadeHeight
     }
 
-    package func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         content
             .mask {
                 VStack(spacing: .zero) {

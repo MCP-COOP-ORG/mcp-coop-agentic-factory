@@ -28,8 +28,11 @@ struct ContextGraphNodePopoverView: View {
     let onSelectRelationTarget: (String) -> Void
     let onDismiss: () -> Void
 
+    // periphery:ignore
     @State private var isIssuesExpanded = true
+    // periphery:ignore
     @State private var isFilesExpanded = false
+    // periphery:ignore
     @State private var isRelationsExpanded = false
     @State private var bodyContentHeight: CGFloat = 0
 

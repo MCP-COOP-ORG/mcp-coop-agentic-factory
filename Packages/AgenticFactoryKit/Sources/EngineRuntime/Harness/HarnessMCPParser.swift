@@ -1,15 +1,15 @@
 // ABOUTME: EngineRuntime/Harness/HarnessMCPParser.swift
 // ROLE: Парсер конфигураций MCP-серверов (mcp_config.json, .mcp.json) с определением транспорта Stdio/Streamable HTTP и ключей окружения.
 // BOUNDARIES: Запрещены запуск процессов MCP, сетевые рукопожатия и чтение секретов из Keychain.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
-package import Domain
-package import Foundation
+import Domain
+import Foundation
 
 /// Парсер файлов `mcp_config.json` и `.mcp.json`, извлекающий декларации серверов из `mcpServers` или `servers`.
-package enum HarnessMCPParser: Sendable {
+enum HarnessMCPParser: Sendable {
     /// Парсит JSON-конфигурацию MCP-серверов и возвращает список дескрипторов `HarnessEntityDescriptor`.
-    package static func parseMCPFileIfValid(
+    static func parseMCPFileIfValid(
         at fileURL: URL,
         scope: HarnessScope,
         pluginName: String?,
@@ -39,59 +39,64 @@ package enum HarnessMCPParser: Sendable {
             baseURL: displayBaseURL,
             prefix: displayPrefix
         )
-        var descriptors: [HarnessEntityDescriptor] = []
-
-        for serverKey in serversDict.keys.sorted() {
+        return serversDict.keys.sorted().compactMap { serverKey in
             guard let serverConfig = serversDict[serverKey] as? [String: Any],
                   !WorkspaceHarnessCatalogAssembler.isJSONEntryDisabled(serverConfig) else {
-                continue
+                return nil
             }
-
-            let urlString = ((serverConfig[HarnessParserTokens.jsonKeyURL] as? String)
-                ?? (serverConfig[HarnessParserTokens.jsonKeyServerURL] as? String))?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let commandString = (serverConfig[HarnessParserTokens.jsonKeyCommand] as? String)?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-
-            let transport: HarnessMCPTransportKind
-            if let urlString, !urlString.isEmpty {
-                transport = .streamableHTTP(url: urlString)
-            } else if let commandString, !commandString.isEmpty {
-                let rawArgs = (serverConfig[HarnessParserTokens.jsonKeyArgs] as? [Any]) ?? []
-                let args = rawArgs
-                    .compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
-                transport = .stdio(command: commandString, args: args)
-            } else {
-                continue
-            }
-
-            let envDict = serverConfig[HarnessParserTokens.jsonKeyEnv] as? [String: Any]
-            let envKeys = envDict?.keys.sorted() ?? []
-            let uniqueKey = "\(sourceDisplayPath)\(HarnessTokens.idComponentSeparator)\(serverKey)"
-            let id = HarnessEntityDescriptor.makeDeterministicID(
+            return parseServerEntry(
+                serverKey: serverKey,
+                serverConfig: serverConfig,
                 scope: scope,
-                kind: .mcpServer,
-                uniqueKey: uniqueKey
-            )
-
-            descriptors.append(
-                HarnessEntityDescriptor(
-                    id: id,
-                    kind: .mcpServer,
-                    scope: scope,
-                    pluginName: pluginName,
-                    title: serverKey,
-                    sourceDisplayPath: sourceDisplayPath,
-                    canonicalFilePath: canonicalPath,
-                    payload: .mcpServer(
-                        transport: transport,
-                        envKeys: envKeys
-                    )
-                )
+                pluginName: pluginName,
+                sourceDisplayPath: sourceDisplayPath,
+                canonicalPath: canonicalPath
             )
         }
+    }
 
-        return descriptors
+    // swiftlint:disable:next function_parameter_count
+    private static func parseServerEntry(
+        serverKey: String,
+        serverConfig: [String: Any],
+        scope: HarnessScope,
+        pluginName: String?,
+        sourceDisplayPath: String,
+        canonicalPath: String
+    ) -> HarnessEntityDescriptor? {
+        let urlString = ((serverConfig[HarnessParserTokens.jsonKeyURL] as? String)
+            ?? (serverConfig[HarnessParserTokens.jsonKeyServerURL] as? String))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let commandString = (serverConfig[HarnessParserTokens.jsonKeyCommand] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let transport: HarnessMCPTransportKind
+        if let urlString, !urlString.isEmpty {
+            transport = .streamableHTTP(url: urlString)
+        } else if let commandString, !commandString.isEmpty {
+            let rawArgs = (serverConfig[HarnessParserTokens.jsonKeyArgs] as? [Any]) ?? []
+            let args = rawArgs
+                .compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            transport = .stdio(command: commandString, args: args)
+        } else {
+            return nil
+        }
+
+        let envDict = serverConfig[HarnessParserTokens.jsonKeyEnv] as? [String: Any]
+        let envKeys = envDict?.keys.sorted() ?? []
+        let uniqueKey = "\(sourceDisplayPath)\(HarnessTokens.idComponentSeparator)\(serverKey)"
+        let id = HarnessEntityDescriptor.makeDeterministicID(scope: scope, kind: .mcpServer, uniqueKey: uniqueKey)
+
+        return HarnessEntityDescriptor(
+            id: id,
+            kind: .mcpServer,
+            scope: scope,
+            pluginName: pluginName,
+            title: serverKey,
+            sourceDisplayPath: sourceDisplayPath,
+            canonicalFilePath: canonicalPath,
+            payload: .mcpServer(transport: transport, envKeys: envKeys)
+        )
     }
 }

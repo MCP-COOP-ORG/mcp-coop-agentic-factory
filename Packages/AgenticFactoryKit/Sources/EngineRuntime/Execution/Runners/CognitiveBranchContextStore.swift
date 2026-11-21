@@ -4,52 +4,50 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
-import CommonFoundation
 import Foundation
-import SystemHarness
 
 /// Типизированные токены форматирования межузловых пакетов `[THK] ⇄ [DEC] → [EXC]` (`Zero-Hardcode`).
-package enum CognitiveBranchTokens: Sendable {
-    package static let decisionInvariantsOpenTag = "<decision_invariants>"
-    package static let decisionInvariantsCloseTag = "</decision_invariants>"
-    package static let consultationContextOpenTag = "<consultation_context>"
-    package static let consultationContextCloseTag = "</consultation_context>"
-    package static let emptyConsultationContextPlaceholder = "(no explicit consultation context provided)"
-    package static let sectionSeparator = "\n\n"
-    package static let newline = "\n"
+enum CognitiveBranchTokens: Sendable {
+    static let decisionInvariantsOpenTag = "<decision_invariants>"
+    static let decisionInvariantsCloseTag = "</decision_invariants>"
+    static let consultationContextOpenTag = "<consultation_context>"
+    static let consultationContextCloseTag = "</consultation_context>"
+    static let emptyConsultationContextPlaceholder = "(no explicit consultation context provided)"
+    static let sectionSeparator = "\n\n"
+    static let newline = "\n"
 
-    package static let timelineContextPrefix = "Context: "
-    package static let timelineEscalationPrefix = "Escalation Question: "
-    package static let timelineQuestionsHeader = "Questions:"
-    package static let timelineQuestionBulletPrefix = "- ["
-    package static let timelineQuestionBracketClose = "] "
-    package static let timelineColonSpace = ": "
-    package static let timelineChoiceOptionsPrefix = " (options: "
-    package static let timelineRubricPrefix = " (rubric: "
-    package static let timelineParenClose = ")"
-    package static let timelineRubricSeparator = " | "
+    static let timelineContextPrefix = "Context: "
+    static let timelineEscalationPrefix = "Escalation Question: "
+    static let timelineQuestionsHeader = "Questions:"
+    static let timelineQuestionBulletPrefix = "- ["
+    static let timelineQuestionBracketClose = "] "
+    static let timelineColonSpace = ": "
+    static let timelineChoiceOptionsPrefix = " (options: "
+    static let timelineRubricPrefix = " (rubric: "
+    static let timelineParenClose = ")"
+    static let timelineRubricSeparator = " | "
 
-    package static let verdictHeader = "[DEC] Calibrated Decisions Verdict:"
-    package static let verdictBulletPrefix = "- "
-    package static let verdictSelectedLabel = "selected="
-    package static let verdictProbabilityLabel = "probability="
-    package static let verdictExpectedScoreLabel = "expected_score="
-    package static let verdictConfidenceLabel = "confidence="
-    package static let verdictProbabilitiesLabel = "probabilities={"
-    package static let verdictLegendLabel = "legend=["
-    package static let verdictBraceClose = "}"
-    package static let verdictBracketClose = "]"
-    package static let verdictDetailOpen = " ("
-    package static let verdictDetailClose = ")"
-    package static let keyValueSeparator = "="
-    package static let commaSeparator = ", "
-    package static let semicolonSeparator = "; "
-    package static let defaultNeutralProbability = 1.0
+    static let verdictHeader = "[DEC] Calibrated Decisions Verdict:"
+    static let verdictBulletPrefix = "- "
+    static let verdictSelectedLabel = "selected="
+    static let verdictProbabilityLabel = "probability="
+    static let verdictExpectedScoreLabel = "expected_score="
+    static let verdictConfidenceLabel = "confidence="
+    static let verdictProbabilitiesLabel = "probabilities={"
+    static let verdictLegendLabel = "legend=["
+    static let verdictBraceClose = "}"
+    static let verdictBracketClose = "]"
+    static let verdictDetailOpen = " ("
+    static let verdictDetailClose = ")"
+    static let keyValueSeparator = "="
+    static let commaSeparator = ", "
+    static let semicolonSeparator = "; "
+    static let defaultNeutralProbability = 1.0
 
-    package static let taskSpecHeader = "Task Specification:\n"
-    package static let targetFilesHeader = "\nTarget Files: "
-    package static let verificationHeader = "\nVerification Command: "
-    package static let modifiedFilesHeader = "\nModified Files: "
+    static let taskSpecHeader = "Task Specification:\n"
+    static let targetFilesHeader = "\nTarget Files: "
+    static let verificationHeader = "\nVerification Command: "
+    static let modifiedFilesHeader = "\nModified Files: "
 }
 
 extension ConversationAgentStepItem {

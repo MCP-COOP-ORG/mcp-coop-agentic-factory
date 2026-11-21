@@ -154,19 +154,3 @@ package enum BilingualTranscriptMerger: Sendable {
         return output
     }
 }
-
-/// Словарь технических терминов продукта для контекстного распознавания речи.
-package enum PromptSpeechDomainVocabulary: Sendable {
-    package static let defaultContextualStrings: [String] = [
-        "MCP",
-        "Coop",
-        "Agentic Factory",
-        "Pipeline",
-        "Harness",
-        "Context",
-        "Workspace",
-        "Inspector",
-        "PromptComposer",
-        "SwiftUI"
-    ]
-}

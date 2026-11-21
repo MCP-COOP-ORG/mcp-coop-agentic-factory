@@ -14,6 +14,7 @@ struct ContextGraphHoverTooltipView: View {
         static let fallbackHeight: CGFloat = 62
         static let nodeClearance: CGFloat = 4
         static let viewportMargin: CGFloat = 12
+        static let halfFactor: CGFloat = 0.5
     }
 
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -84,9 +85,9 @@ struct ContextGraphHoverTooltipView: View {
     }
 
     private var smartPosition: CGPoint {
-        let halfWidth = Tokens.maxWidth * 0.5
+        let halfWidth = Tokens.maxWidth * Tokens.halfFactor
         let effectiveHeight = measuredHeight > 0 ? measuredHeight : Tokens.fallbackHeight
-        let halfHeight = effectiveHeight * 0.5
+        let halfHeight = effectiveHeight * Tokens.halfFactor
 
         let minX = halfWidth + Tokens.viewportMargin
         let maxX = max(minX, viewportSize.width - halfWidth - Tokens.viewportMargin)

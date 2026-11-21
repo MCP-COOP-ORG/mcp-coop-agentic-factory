@@ -84,7 +84,7 @@ package struct DSTreeRow<TrailingActions: View>: View {
                 .foregroundStyle(
                     tone == .neutral
                         ? (isSelected ? theme.accentPrimary : theme.textSecondary)
-                        : theme.foregroundColor(for: tone)
+                        : theme.toneColor(for: tone)
                 )
 
             VStack(alignment: .leading, spacing: .zero) {
@@ -236,7 +236,7 @@ package struct DSBanner<ActionsContent: View, DetailContent: View>: View {
         HStack(alignment: .top, spacing: DSSpacing.md) {
             Image(systemName: effectiveSymbol)
                 .font(.system(size: BannerTokens.iconSize, weight: .semibold))
-                .foregroundStyle(theme.foregroundColor(for: tone))
+                .foregroundStyle(theme.toneColor(for: tone))
                 .padding(.top, DSSpacing.xxs)
 
             VStack(alignment: .leading, spacing: DSSpacing.xs) {

@@ -14,12 +14,16 @@ allowed_deps: []
 tags: ["composition-root", "live-ports", "background-wiring"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/AppEnvironmentContainer.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts+Execution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+Inspector.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+BackgroundExecution.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+ChatExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+HarnessExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeEventStreamBinder.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph+Bootstrap.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph+EgressPolicy.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchHeaderBreadcrumbsView.swift"

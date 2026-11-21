@@ -105,6 +105,7 @@ package struct WorkspaceChangesScanResult: Sendable, Equatable {
     package let detectedBranchName: String?
     package let availableBranches: [String]
     package let isGitRepository: Bool
+    // periphery:ignore
     package let securityWarnings: [WorkspaceChangeSecurityWarning]
 
     package init(
@@ -126,16 +127,19 @@ package struct WorkspaceChangesScanResult: Sendable, Equatable {
 
 /// Контракт безопасного сканера изменённых файлов рабочей области.
 package protocol WorkspaceChangesScanning: Sendable {
+    // periphery:ignore
     func scanChanges(for authority: WorkspaceAuthority) async -> WorkspaceChangesScanResult
 }
 
 /// Контракт построения документов диффа для просмотрщика изменений.
 package protocol WorkspaceFileDiffProviding: Sendable {
+    // periphery:ignore
     func buildDiffDocument(
         for fileItem: AgentChangedFileItem,
         authority: WorkspaceAuthority
     ) -> AgentFileDiffDocument
 
+    // periphery:ignore
     func buildDiffDocuments(
         for files: [AgentChangedFileItem],
         authority: WorkspaceAuthority
@@ -170,6 +174,7 @@ package protocol WorkspaceHarnessScanning: Sendable {
 /// Результат пакетного прикрепления или сканирования артефактов сессии.
 package struct SessionArtifactIngestResult: Sendable, Equatable {
     package let acceptedArtifacts: [AgentArtifactItem]
+    // periphery:ignore
     package let securityWarnings: [AgentArtifactSecurityWarning]
 
     package init(
@@ -210,12 +215,14 @@ package protocol SessionArtifactStoring: Sendable {
         sessionID: UUID
     ) -> Bool
 
+    // periphery:ignore
     func scanSessionArtifacts(
         sessionID: UUID,
         workspaceAuthority: WorkspaceAuthority?,
         actorTag: AgentActorTag
     ) -> SessionArtifactIngestResult
 
+    // periphery:ignore
     func buildPromptContextSupplement(for attachments: [AgentArtifactItem]) -> String
 
     func loadImageAttachments(for attachments: [AgentArtifactItem]) -> [LLMChatImageAttachment]
@@ -294,9 +301,11 @@ package protocol SessionEventStoring: Sendable {
 
 /// Точка расширения для фоновой индексации событий в персональную базу знаний.
 package struct KnowledgeBaseIndexingSink: Sendable {
+    // periphery:ignore
     package let id: String
     package let onEvent: @Sendable (AgentSessionEvent) async -> Void
 
+    // periphery:ignore
     package init(
         id: String,
         onEvent: @escaping @Sendable (AgentSessionEvent) async -> Void
@@ -310,13 +319,17 @@ package struct KnowledgeBaseIndexingSink: Sendable {
 
 /// Контракт персистентного хранения конфигурации каталога манифестов агентов.
 package protocol AgentCatalogStoring: Sendable {
+    // periphery:ignore
     func loadCatalogConfiguration() throws -> AgentCatalogConfiguration
+    // periphery:ignore
     func saveCatalogConfiguration(_ configuration: AgentCatalogConfiguration) throws
 }
 
 /// Контракт персистентного хранения каталога моделей LLM.
 package protocol LLMModelCatalogStoring: Sendable {
+    // periphery:ignore
     func loadCatalogConfiguration() throws -> LLMModelCatalogConfiguration
+    // periphery:ignore
     func saveCatalogConfiguration(_ configuration: LLMModelCatalogConfiguration) throws
 }
 

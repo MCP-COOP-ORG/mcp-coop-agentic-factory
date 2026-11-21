@@ -6,6 +6,7 @@
 import Foundation
 
 /// Универсальный протокол сущности, управляемой стейт-машиной списка информационных плиток.
+// periphery:ignore
 package protocol InfoTilePresentable: Identifiable, Sendable, Equatable where ID: Hashable & Sendable {
     var codeBadge: String? { get }
     var kind: InfoTileKind { get }
@@ -22,6 +23,7 @@ package protocol InfoTilePresentable: Identifiable, Sendable, Equatable where ID
     func withActivity(isActive: Bool, topAccessory: InfoTileTopAccessory?) -> Self
 }
 
+// periphery:ignore
 package extension InfoTilePresentable {
     var infoTooltip: String? {
         nil
@@ -33,6 +35,7 @@ package extension InfoTilePresentable {
 }
 
 /// Универсальная модель плитки для разделов Agents, Hooks, Skills, MCP, Models и Context.
+// periphery:ignore
 package struct InfoTileEntity: InfoTilePresentable, Hashable {
     package let id: String
     package let codeBadge: String?
@@ -102,6 +105,7 @@ package struct InfoTileEntity: InfoTilePresentable, Hashable {
 }
 
 /// Чистая доменная стейт-машина перетаскиваемого списка информационных плиток.
+// periphery:ignore
 package struct InfoTileListState<Item: InfoTilePresentable>: Sendable, Equatable {
     package private(set) var items: [Item]
     package private(set) var selectedID: Item.ID?
@@ -258,6 +262,7 @@ package struct InfoTileListState<Item: InfoTilePresentable>: Sendable, Equatable
     }
 }
 
+// periphery:ignore
 package extension InfoTileListState where Item == InfoTileEntity {
     /// Создаёт сериализуемый слепок порядка карточек, булавок и выбранного элемента.
     func makeSnapshot() -> SessionTileListSnapshot {

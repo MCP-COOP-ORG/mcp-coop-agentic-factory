@@ -5,7 +5,7 @@ title: "EngineSandbox — Micro VM"
 summary: "Hardware-backed Linux Micro-VM execution tier using Virtualization.framework, SHA-256 verified image storage, warm standby pooling, and OverlayFS."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-21"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -13,11 +13,14 @@ constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
 tags: ["micro-vm", "virtualization-tier", "overlayfs-isolation"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMImageStore+Models.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMImageStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMInstanceController+FrameCodec.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMInstanceController.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMSandboxBackend.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/MicroVMStandbyPool.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/MicroVMPoolAndBackendTests+Mocks.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/MicroVMPoolAndBackendTests.swift"
 relations:
   - type: "IMPLEMENTS"

@@ -56,33 +56,28 @@ struct ChatTimelineViewTests {
         let agentB = ChatAgentTurnBubbleView(message: agentMsg, languageManager: .shared)
         #expect(agentA == agentB)
 
-        let stripA = ChatOperationsStripView(
-            messageID: agentMsg.id,
-            steps: [step],
-            totalDurationMilliseconds: 180,
-            isStreaming: false,
-            isGroupExpanded: false,
-            expandedStepIDs: [],
-            languageManager: .shared,
-            onToggleGroup: {},
-            onToggleStep: { _ in },
-            onRevealInFinder: { _ in },
-            onOpenLiveBrowser: {}
-        )
-        let stripB = ChatOperationsStripView(
-            messageID: agentMsg.id,
-            steps: [step],
-            totalDurationMilliseconds: 180,
-            isStreaming: false,
-            isGroupExpanded: false,
-            expandedStepIDs: [],
-            languageManager: .shared,
-            onToggleGroup: {},
-            onToggleStep: { _ in },
-            onRevealInFinder: { _ in },
-            onOpenLiveBrowser: {}
-        )
+        let stripA = makeOperationsStrip(messageID: agentMsg.id, step: step)
+        let stripB = makeOperationsStrip(messageID: agentMsg.id, step: step)
         #expect(stripA == stripB)
+    }
+
+    private func makeOperationsStrip(
+        messageID: UUID,
+        step: ConversationAgentStepItem
+    ) -> ChatOperationsStripView {
+        ChatOperationsStripView(
+            messageID: messageID,
+            steps: [step],
+            totalDurationMilliseconds: 180,
+            isStreaming: false,
+            isGroupExpanded: false,
+            expandedStepIDs: [],
+            languageManager: .shared,
+            onToggleGroup: {},
+            onToggleStep: { _ in },
+            onRevealInFinder: { _ in },
+            onOpenLiveBrowser: {}
+        )
     }
 
     @Test

@@ -12,67 +12,136 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
     package static func loadSnapshot(fromDirectory directoryURL: URL) throws(SystemHarnessDatasetLoaderError)
         -> SystemHarnessDatasetSnapshot {
         let mdExt = SystemHarnessTokens.markdownExtension
-        let orchestratorPrompt = try readText(
-            named: SystemHarnessTokens.orchestratorPromptResourceName,
-            ext: mdExt,
-            in: directoryURL
+        let prompts = try readPromptTemplates(in: directoryURL, markdownExtension: mdExt)
+        let catalog = try loadCatalogDTO(in: directoryURL)
+        let (squadSpecs, rolePromptsByTemplateName) = try decodeAgentSquad(
+            from: catalog.agentSquad,
+            directoryURL: directoryURL,
+            markdownExtension: mdExt
         )
-        let loopWorkflow = (try? readText(
-            named: SystemHarnessTokens.loopWorkflowResourceName,
-            ext: mdExt,
-            in: directoryURL
-        )) ?? SystemHarnessTokens.emptyString
-        let graphWorkflow = (try? readText(
-            named: SystemHarnessTokens.graphWorkflowResourceName,
-            ext: mdExt,
-            in: directoryURL
-        )) ?? SystemHarnessTokens.emptyString
-        let subagentPromptTemplate = try readText(
-            named: SystemHarnessTokens.subagentPromptResourceName,
-            ext: mdExt,
-            in: directoryURL
+        let (toolsByKind, cognitiveToolsByKind, summariesByKind) = buildToolsAndCommands(from: catalog)
+        let (builtInSlashCommands, slashCommandTemplatesByKind) = buildBuiltInSlashCommands(
+            from: catalog.slashCommands,
+            directoryURL: directoryURL,
+            markdownExtension: mdExt
         )
-        let decisionPrompt = try readText(
-            named: SystemHarnessTokens.decisionPromptResourceName,
-            ext: mdExt,
-            in: directoryURL
+
+        return SystemHarnessDatasetSnapshot(
+            orchestratorSystemPrompt: SystemHarnessTemplateRenderer.render(prompts.orchestrator),
+            loopWorkflowPrompt: SystemHarnessTemplateRenderer.render(prompts.loopWorkflow),
+            graphWorkflowPrompt: SystemHarnessTemplateRenderer.render(prompts.graphWorkflow),
+            subagentPromptTemplate: SystemHarnessTemplateRenderer.render(prompts.subagentTemplate),
+            orchestratorDescription: SystemHarnessTemplateRenderer.render(catalog.roles.orchestratorDescription),
+            subagentDescription: SystemHarnessTemplateRenderer.render(catalog.roles.subagentDescription),
+            squadSpecs: squadSpecs,
+            rolePromptsByTemplateName: rolePromptsByTemplateName,
+            toolUseGuidelines: SystemHarnessTemplateRenderer.render(prompts.toolGuidelines),
+            graphThinkingToolUseGuidelines: SystemHarnessTemplateRenderer.render(prompts.graphToolGuidelines),
+            skillsIntroInstruction: SystemHarnessTemplateRenderer.render(prompts.skillsIntro),
+            maxReActIterationsReachedNotice: SystemHarnessTemplateRenderer
+                .render(catalog.notices.maxReActIterationsReached),
+            toolDefinitionsByKind: toolsByKind,
+            commandSummariesByKind: summariesByKind,
+            decisionSystemPrompt: SystemHarnessTemplateRenderer.render(prompts.decision),
+            executionSystemPrompt: SystemHarnessTemplateRenderer.render(prompts.execution),
+            cognitiveToolDefinitionsByKind: cognitiveToolsByKind,
+            builtInSlashCommands: builtInSlashCommands,
+            slashCommandTemplatesByKind: slashCommandTemplatesByKind
         )
-        let executionPrompt = try readText(
-            named: SystemHarnessTokens.executionPromptResourceName,
-            ext: mdExt,
-            in: directoryURL
-        )
+    }
+
+    private struct PromptTemplates {
+        let orchestrator: String
+        let loopWorkflow: String
+        let graphWorkflow: String
+        let subagentTemplate: String
+        let decision: String
+        let execution: String
+        let toolGuidelines: String
+        let graphToolGuidelines: String
+        let skillsIntro: String
+    }
+
+    private static func readPromptTemplates(
+        in directoryURL: URL,
+        markdownExtension mdExt: String
+    ) throws(SystemHarnessDatasetLoaderError) -> PromptTemplates {
         let toolGuidelines = try readText(
             named: SystemHarnessTokens.toolGuidelinesResourceName,
             ext: mdExt,
             in: directoryURL
         )
-        let graphToolGuidelines = (try? readText(
-            named: SystemHarnessTokens.graphToolGuidelinesResourceName,
-            ext: mdExt,
-            in: directoryURL
-        )) ?? toolGuidelines
-        let skillsIntro = try readText(named: SystemHarnessTokens.skillsIntroResourceName, ext: mdExt, in: directoryURL)
+        return try PromptTemplates(
+            orchestrator: readText(
+                named: SystemHarnessTokens.orchestratorPromptResourceName,
+                ext: mdExt,
+                in: directoryURL
+            ),
+            loopWorkflow: readOptionalText(
+                named: SystemHarnessTokens.loopWorkflowResourceName,
+                ext: mdExt,
+                in: directoryURL
+            ) ?? SystemHarnessTokens.emptyString,
+            graphWorkflow: readOptionalText(
+                named: SystemHarnessTokens.graphWorkflowResourceName,
+                ext: mdExt,
+                in: directoryURL
+            ) ?? SystemHarnessTokens.emptyString,
+            subagentTemplate: readText(
+                named: SystemHarnessTokens.subagentPromptResourceName,
+                ext: mdExt,
+                in: directoryURL
+            ),
+            decision: readText(
+                named: SystemHarnessTokens.decisionPromptResourceName,
+                ext: mdExt,
+                in: directoryURL
+            ),
+            execution: readText(
+                named: SystemHarnessTokens.executionPromptResourceName,
+                ext: mdExt,
+                in: directoryURL
+            ),
+            toolGuidelines: toolGuidelines,
+            graphToolGuidelines: readOptionalText(
+                named: SystemHarnessTokens.graphToolGuidelinesResourceName,
+                ext: mdExt,
+                in: directoryURL
+            ) ?? toolGuidelines,
+            skillsIntro: readText(
+                named: SystemHarnessTokens.skillsIntroResourceName,
+                ext: mdExt,
+                in: directoryURL
+            )
+        )
+    }
 
+    private static func readOptionalText(named name: String, ext: String, in directoryURL: URL) -> String? {
+        try? readText(named: name, ext: ext, in: directoryURL)
+    }
+
+    private static func loadCatalogDTO(in directoryURL: URL) throws(SystemHarnessDatasetLoaderError)
+        -> SystemHarnessCatalogDTO {
         let catalogURL = directoryURL
             .appendingPathComponent(SystemHarnessTokens.catalogJSONResourceName)
             .appendingPathExtension(SystemHarnessTokens.jsonExtension)
         guard let catalogData = try? Data(contentsOf: catalogURL) else {
             throw .missingResource(catalogURL.lastPathComponent)
         }
-        let catalog: SystemHarnessCatalogDTO
         do {
-            catalog = try JSONDecoder().decode(SystemHarnessCatalogDTO.self, from: catalogData)
+            return try JSONDecoder().decode(SystemHarnessCatalogDTO.self, from: catalogData)
         } catch {
             throw .invalidJSON(error.localizedDescription)
         }
+    }
 
-        let (squadSpecs, rolePromptsByTemplateName) = try decodeAgentSquad(
-            from: catalog.agentSquad,
-            directoryURL: directoryURL,
-            markdownExtension: mdExt
-        )
-
+    private static func buildToolsAndCommands(
+        from catalog: SystemHarnessCatalogDTO
+    ) -> (
+        tools: [AgentToolKind: AgentToolDefinition],
+        cognitiveTools: [AgentCognitiveToolKind: AgentToolDefinition],
+        summaries: [AgentHarnessCommandKind: String]
+    ) {
         var toolsByKind: [AgentToolKind: AgentToolDefinition] = [:]
         var cognitiveToolsByKind: [AgentCognitiveToolKind: AgentToolDefinition] = [:]
         for tool in catalog.tools {
@@ -92,10 +161,20 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
                 summariesByKind[commandKind] = SystemHarnessTemplateRenderer.render(rawSummary)
             }
         }
+        return (toolsByKind, cognitiveToolsByKind, summariesByKind)
+    }
 
+    private static func buildBuiltInSlashCommands(
+        from entries: [SystemHarnessCatalogDTO.SlashCommandEntryDTO],
+        directoryURL: URL,
+        markdownExtension: String
+    ) -> (
+        commands: [SlashCommandDescriptor],
+        templates: [BuiltInSlashCommandKind: String]
+    ) {
         var builtInSlashCommands: [SlashCommandDescriptor] = []
         var slashCommandTemplatesByKind: [BuiltInSlashCommandKind: String] = [:]
-        for entry in catalog.slashCommands {
+        for entry in entries {
             guard let kind = BuiltInSlashCommandKind(rawValue: entry.kind) else { continue }
             let descriptor = SlashCommandDescriptor(
                 id: "\(SlashCommandTokens.systemIDPrefix)\(kind.rawValue)",
@@ -112,38 +191,21 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
             )
             builtInSlashCommands.append(descriptor)
 
-            if let templateText = try? readText(named: entry.templateFileName, ext: mdExt, in: directoryURL) {
+            if let templateText = readOptionalText(
+                named: entry.templateFileName,
+                ext: markdownExtension,
+                in: directoryURL
+            ) {
                 slashCommandTemplatesByKind[kind] = SystemHarnessTemplateRenderer.render(templateText)
             }
         }
-
-        return SystemHarnessDatasetSnapshot(
-            orchestratorSystemPrompt: SystemHarnessTemplateRenderer.render(orchestratorPrompt),
-            loopWorkflowPrompt: SystemHarnessTemplateRenderer.render(loopWorkflow),
-            graphWorkflowPrompt: SystemHarnessTemplateRenderer.render(graphWorkflow),
-            subagentPromptTemplate: SystemHarnessTemplateRenderer.render(subagentPromptTemplate),
-            orchestratorDescription: SystemHarnessTemplateRenderer.render(catalog.roles.orchestratorDescription),
-            subagentDescription: SystemHarnessTemplateRenderer.render(catalog.roles.subagentDescription),
-            squadSpecs: squadSpecs,
-            rolePromptsByTemplateName: rolePromptsByTemplateName,
-            toolUseGuidelines: SystemHarnessTemplateRenderer.render(toolGuidelines),
-            graphThinkingToolUseGuidelines: SystemHarnessTemplateRenderer.render(graphToolGuidelines),
-            skillsIntroInstruction: SystemHarnessTemplateRenderer.render(skillsIntro),
-            maxReActIterationsReachedNotice: SystemHarnessTemplateRenderer
-                .render(catalog.notices.maxReActIterationsReached),
-            toolDefinitionsByKind: toolsByKind,
-            commandSummariesByKind: summariesByKind,
-            decisionSystemPrompt: SystemHarnessTemplateRenderer.render(decisionPrompt),
-            executionSystemPrompt: SystemHarnessTemplateRenderer.render(executionPrompt),
-            cognitiveToolDefinitionsByKind: cognitiveToolsByKind,
-            builtInSlashCommands: builtInSlashCommands,
-            slashCommandTemplatesByKind: slashCommandTemplatesByKind
-        )
+        return (builtInSlashCommands, slashCommandTemplatesByKind)
     }
 
     /// Загружает дефолтный снимок харнеса из `Bundle.module` с поддержкой инъекции бандла для тестов.
     package static func loadDefaultSnapshot(
         from bundle: Bundle = .module,
+        // swiftlint:disable:next discouraged_optional_boolean
         allowSourceFallback: Bool? = nil
     ) throws(SystemHarnessDatasetLoaderError) -> SystemHarnessDatasetSnapshot {
         var candidateURLs: [URL] = []

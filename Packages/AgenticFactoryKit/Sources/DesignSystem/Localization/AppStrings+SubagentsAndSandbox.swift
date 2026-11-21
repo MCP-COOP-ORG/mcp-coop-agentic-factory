@@ -90,33 +90,6 @@ package extension AppStrings {
         static let permDescAutoDefault = "Verify mutations via stateless [DEC] safety audit"
         static let permDescTurboKey = "workspace.permissions.description.turbo"
         static let permDescTurboDefault = "Auto-run workspace builds; guard destructive operations"
-
-        static let horizonExternalBadgeKey = "browser.viewer.horizon.externalWeb"
-        static let horizonExternalBadgeDefault = "External Web Shield"
-        static let horizonLocalBadgeFormatKey = "browser.viewer.horizon.localDevPreviewFormat"
-        static let horizonLocalBadgeFormatDefault = "Local Preview :%d"
-        static let horizonExternalDescKey = "browser.horizon.externalWeb.description"
-        static let horizonExternalDescDefault = "Routes external traffic through domain proxy and blocks localhost/LAN access."
-        static let horizonLocalDescFormatKey = "browser.horizon.localDevPreview.descriptionFormat"
-        static let horizonLocalDescFormatDefault = "Restricts navigation strictly to localhost:%d and blocks external internet origins."
-
-        static let handoffBotTitleKey = "workspace.browserHandoff.reason.antiBotChallenge"
-        static let handoffBotTitleDefault = "Anti-Bot / CAPTCHA Challenge"
-        static let handoffAuthTitleKey = "workspace.browserHandoff.reason.authenticationOrSSO"
-        static let handoffAuthTitleDefault = "Authentication / SSO / 2FA"
-        static let handoffFinancialTitleKey = "workspace.browserHandoff.reason.paymentRequired"
-        static let handoffFinancialTitleDefault = "Payment / Checkout Gate"
-        static let handoffAgentTitleKey = "workspace.browserHandoff.reason.agentRequested"
-        static let handoffAgentTitleDefault = "Agent Requested Human Review"
-
-        static let handoffBotDescKey = "browser.handoff.reason.botDetection.description"
-        static let handoffBotDescDefault = "Page presented a CAPTCHA or anti-bot verification challenge that only a human may complete."
-        static let handoffAuthDescKey = "browser.handoff.reason.auth.description"
-        static let handoffAuthDescDefault = "Page requires interactive user sign-in, SSO, or two-factor authentication."
-        static let handoffFinancialDescKey = "browser.handoff.reason.financial.description"
-        static let handoffFinancialDescDefault = "Page contains payment, checkout, or sensitive billing controls guarded against automated clicks."
-        static let handoffAgentDescKey = "browser.handoff.reason.agentRequested.description"
-        static let handoffAgentDescDefault = "The browser subagent explicitly paused execution to request human inspection or confirmation."
     }
 
     // MARK: - AgentActorTag
@@ -404,105 +377,6 @@ package extension AppStrings {
             tr(
                 SubagentSandboxTokens.permDescTurboKey,
                 default: SubagentSandboxTokens.permDescTurboDefault,
-                manager: manager
-            )
-        }
-    }
-
-    // MARK: - BrowserNetworkHorizonMode & BrowserHumanHandoffReason
-
-    static func browserHorizonBadge(_ mode: BrowserNetworkHorizonMode, manager: LanguageManager? = nil) -> String {
-        switch mode {
-        case .externalWeb:
-            tr(
-                SubagentSandboxTokens.horizonExternalBadgeKey,
-                default: SubagentSandboxTokens.horizonExternalBadgeDefault,
-                manager: manager
-            )
-        case let .localDevPreview(port):
-            trFormat(
-                SubagentSandboxTokens.horizonLocalBadgeFormatKey,
-                default: SubagentSandboxTokens.horizonLocalBadgeFormatDefault,
-                manager: manager,
-                Int(port)
-            )
-        }
-    }
-
-    static func browserHorizonDescription(_ mode: BrowserNetworkHorizonMode,
-                                          manager: LanguageManager? = nil) -> String {
-        switch mode {
-        case .externalWeb:
-            tr(
-                SubagentSandboxTokens.horizonExternalDescKey,
-                default: SubagentSandboxTokens.horizonExternalDescDefault,
-                manager: manager
-            )
-        case let .localDevPreview(port):
-            trFormat(
-                SubagentSandboxTokens.horizonLocalDescFormatKey,
-                default: SubagentSandboxTokens.horizonLocalDescFormatDefault,
-                manager: manager,
-                Int(port)
-            )
-        }
-    }
-
-    static func browserHandoffReasonTitle(_ reason: BrowserHumanHandoffReason,
-                                          manager: LanguageManager? = nil) -> String {
-        switch reason {
-        case .botDetectionOrCaptcha:
-            tr(
-                SubagentSandboxTokens.handoffBotTitleKey,
-                default: SubagentSandboxTokens.handoffBotTitleDefault,
-                manager: manager
-            )
-        case .authenticationOrSSO:
-            tr(
-                SubagentSandboxTokens.handoffAuthTitleKey,
-                default: SubagentSandboxTokens.handoffAuthTitleDefault,
-                manager: manager
-            )
-        case .sensitiveFinancialOrPayment:
-            tr(
-                SubagentSandboxTokens.handoffFinancialTitleKey,
-                default: SubagentSandboxTokens.handoffFinancialTitleDefault,
-                manager: manager
-            )
-        case .explicitlyRequestedByAgent:
-            tr(
-                SubagentSandboxTokens.handoffAgentTitleKey,
-                default: SubagentSandboxTokens.handoffAgentTitleDefault,
-                manager: manager
-            )
-        }
-    }
-
-    static func browserHandoffReasonDescription(_ reason: BrowserHumanHandoffReason,
-                                                manager: LanguageManager? = nil) -> String {
-        switch reason {
-        case .botDetectionOrCaptcha:
-            tr(
-                SubagentSandboxTokens.handoffBotDescKey,
-                default: SubagentSandboxTokens.handoffBotDescDefault,
-                manager: manager
-            )
-        case .authenticationOrSSO:
-            tr(
-                SubagentSandboxTokens.handoffAuthDescKey,
-                default: SubagentSandboxTokens.handoffAuthDescDefault,
-                manager: manager
-            )
-        case .sensitiveFinancialOrPayment:
-            tr(
-                SubagentSandboxTokens.handoffFinancialDescKey,
-                default: SubagentSandboxTokens.handoffFinancialDescDefault,
-                manager: manager
-            )
-        case .explicitlyRequestedByAgent:
-            tr(
-                SubagentSandboxTokens.handoffAgentDescKey,
-                default: SubagentSandboxTokens.handoffAgentDescDefault,
                 manager: manager
             )
         }

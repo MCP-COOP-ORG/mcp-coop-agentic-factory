@@ -7,38 +7,47 @@ package import Foundation
 import Domain
 
 /// Канонические константы схемы `.obsidian/graph.json` (`SCHEMA.md v3.0`, разделяется между мостом и валидатором).
-package enum ObsidianGraphConfigSpec: Sendable {
-    package static let showArrowKey = "showArrow"
-    package static let showTagsKey = "showTags"
-    package static let showOrphansKey = "showOrphans"
-    package static let colorGroupsKey = "colorGroups"
-    package static let queryKey = "query"
-    package static let colorKey = "color"
-    package static let alphaKey = "a"
-    package static let rgbKey = "rgb"
-    package static let repelStrengthKey = "repelStrength"
-    package static let linkDistanceKey = "linkDistance"
-    package static let linkStrengthKey = "linkStrength"
-    package static let centerStrengthKey = "centerStrength"
-    package static let textFadeMultiplierKey = "textFadeMultiplier"
-    package static let defaultAlpha = 1
-    package static let defaultRepelStrength = 10
-    package static let defaultLinkDistance = 250
-    package static let defaultLinkStrength = 1
-    package static let defaultCenterStrength = 0.52
-    package static let defaultTextFadeMultiplier = -2
+enum ObsidianGraphConfigSpec: Sendable {
+    static let showArrowKey = "showArrow"
+    static let showTagsKey = "showTags"
+    static let showOrphansKey = "showOrphans"
+    static let colorGroupsKey = "colorGroups"
+    static let queryKey = "query"
+    static let colorKey = "color"
+    static let alphaKey = "a"
+    static let rgbKey = "rgb"
+    static let repelStrengthKey = "repelStrength"
+    static let linkDistanceKey = "linkDistance"
+    static let linkStrengthKey = "linkStrength"
+    static let centerStrengthKey = "centerStrength"
+    static let textFadeMultiplierKey = "textFadeMultiplier"
+    static let defaultAlpha = 1
+    static let defaultRepelStrength = 10
+    static let defaultLinkDistance = 250
+    static let defaultLinkStrength = 1
+    static let defaultCenterStrength = 0.52
+    static let defaultTextFadeMultiplier = -2
 
-    package static let expectedColorGroups: [(query: String, rgb: Int)] = [
-        ("path:index.md", 16_726_832),
-        ("path:entities/systems", 10_181_046),
-        ("path:entities/modules", 5_814_783),
-        ("path:entities/contracts", 4_057_802),
-        ("path:entities/workflows", 2_201_331),
-        ("path:entities/decisions", 16_753_920)
+    private enum ColorGroupRGB {
+        static let index = 16_726_832
+        static let systems = 10_181_046
+        static let modules = 5_814_783
+        static let contracts = 4_057_802
+        static let workflows = 2_201_331
+        static let decisions = 16_753_920
+    }
+
+    static let expectedColorGroups: [(query: String, rgb: Int)] = [
+        ("path:index.md", ColorGroupRGB.index),
+        ("path:entities/systems", ColorGroupRGB.systems),
+        ("path:entities/modules", ColorGroupRGB.modules),
+        ("path:entities/contracts", ColorGroupRGB.contracts),
+        ("path:entities/workflows", ColorGroupRGB.workflows),
+        ("path:entities/decisions", ColorGroupRGB.decisions)
     ]
 
     /// Проверяет соответствие существующего `graph.json` инвариантам `SCHEMA.md v3.0`.
-    package static func isCompliantGraphConfig(at configFileURL: URL, fileManager: FileManager) -> Bool {
+    static func isCompliantGraphConfig(at configFileURL: URL, fileManager: FileManager) -> Bool {
         guard fileManager.fileExists(atPath: configFileURL.path),
               let data = try? Data(contentsOf: configFileURL),
               let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -59,6 +68,7 @@ package struct ObsidianGraphBridgeService: Sendable {
     package init() {}
 
     /// Формирует канонический Deep Link `obsidian://open?path=...` для открытия Markdown-узла.
+    // periphery:ignore
     package static func obsidianOpenURL(forCanonicalFilePath path: String) -> URL? {
         ContextGraphTokens.obsidianOpenURL(forCanonicalFilePath: path)
     }
@@ -73,7 +83,8 @@ package struct ObsidianGraphBridgeService: Sendable {
             isDirectory: true
         )
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: obsidianDirURL.path, isDirectory: &isDirectory),
+        // Указатель на локальный ObjCBool валиден только на время синхронного вызова FileManager.
+        guard unsafe fileManager.fileExists(atPath: obsidianDirURL.path, isDirectory: &isDirectory),
               isDirectory.boolValue else {
             return
         }

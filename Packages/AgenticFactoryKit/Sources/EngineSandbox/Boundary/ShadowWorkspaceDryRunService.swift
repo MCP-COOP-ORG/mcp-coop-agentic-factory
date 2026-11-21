@@ -34,6 +34,7 @@ package protocol ShadowWorkspaceDryRunning: Sendable {
 
     func discardShadowWorkspace(_ delta: ShadowExecutionDelta) async
 
+    // periphery:ignore
     func makeDiffPreview(
         for delta: ShadowExecutionDelta,
         liveWorkspaceRootURL: URL
@@ -41,6 +42,7 @@ package protocol ShadowWorkspaceDryRunning: Sendable {
 }
 
 package extension ShadowWorkspaceDryRunning {
+    // periphery:ignore
     func executeDryRun(
         command: SandboxCommandSpec,
         commandLine: String,
@@ -96,61 +98,105 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
 
         do {
             let beforeDigests = try Self.captureFileDigests(in: shadowRootURL)
-            let relativeWorkDir = PathCanonicalizer.relativePath(
-                fromRootPath: liveRootURL.path,
-                toTargetPath: workDirURL.path
-            )
-            let shadowWorkDirURL = relativeWorkDir.isEmpty
-                ? shadowRootURL
-                : shadowRootURL.appendingPathComponent(relativeWorkDir, isDirectory: true)
-            let shadowCommand = SandboxCommandSpec(
-                executablePath: command.executablePath,
-                arguments: command.arguments,
-                workingDirectoryURL: shadowWorkDirURL,
-                additionalEnvironment: command.additionalEnvironment,
-                stdinPayload: command.stdinPayload,
-                timeoutMilliseconds: command.timeoutMilliseconds,
-                tier: command.tier
-            )
-            let shadowAuthority = authority.replacingRootDirectory(shadowRootURL, preserveCheckoutContext: false)
-            let executionResult = try await sandboxExecutor.execute(
-                command: shadowCommand,
-                authority: shadowAuthority,
-                egressProxyEndpoint: egressProxyEndpoint
-            )
-
-            let afterDigests = try Self.captureFileDigests(in: shadowRootURL)
-            let (created, modified, deleted) = Self.diffDigests(before: beforeDigests, after: afterDigests)
-
-            for changedPath in created + modified + deleted {
-                if ProtectedPathPolicy.isWriteProtected(relativePath: changedPath) {
-                    try? FileManager.default.removeItem(at: shadowRootURL)
-                    throw PathBoundaryError.protectedPathMutationAttempt(relativePath: changedPath)
-                }
-            }
-
-            let delta = ShadowExecutionDelta(
-                id: shadowID,
-                sessionID: authority.sessionID,
+            let context = ShadowRunContext(
+                shadowID: shadowID,
+                command: command,
                 commandLine: commandLine,
-                executedTier: command.tier,
-                shadowRootPath: shadowRootURL.path,
-                createdRelativePaths: created,
-                modifiedRelativePaths: modified,
-                deletedRelativePaths: deleted,
+                liveRootURL: liveRootURL,
+                workDirURL: workDirURL,
+                shadowRootURL: shadowRootURL,
+                authority: authority,
                 forceManualReview: forceManualReview
             )
-            if delta.isEmpty {
-                try? FileManager.default.removeItem(at: shadowRootURL)
-            }
-            return ShadowDryRunOutcome(executionResult: executionResult, delta: delta)
-        } catch let sandboxError as SandboxExecutionError {
-            try? FileManager.default.removeItem(at: shadowRootURL)
-            throw sandboxError
+            let executionResult = try await runCommandInShadowRoot(
+                context: context,
+                sandboxExecutor: sandboxExecutor,
+                egressProxyEndpoint: egressProxyEndpoint
+            )
+            return try buildDryRunOutcome(
+                context: context,
+                beforeDigests: beforeDigests,
+                executionResult: executionResult
+            )
         } catch {
             try? FileManager.default.removeItem(at: shadowRootURL)
-            throw .snapshotCreationFailed(reason: error.localizedDescription)
+            throw error
         }
+    }
+
+    private struct ShadowRunContext {
+        let shadowID: UUID
+        let command: SandboxCommandSpec
+        let commandLine: String
+        let liveRootURL: URL
+        let workDirURL: URL
+        let shadowRootURL: URL
+        let authority: WorkspaceAuthority
+        let forceManualReview: Bool
+    }
+
+    private func runCommandInShadowRoot(
+        context: ShadowRunContext,
+        sandboxExecutor: any SandboxExecuting,
+        egressProxyEndpoint: SandboxEgressProxyEndpoint?
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        let relativeWorkDir = PathCanonicalizer.relativePath(
+            fromRootPath: context.liveRootURL.path,
+            toTargetPath: context.workDirURL.path
+        )
+        let shadowWorkDirURL = relativeWorkDir.isEmpty
+            ? context.shadowRootURL
+            : context.shadowRootURL.appendingPathComponent(relativeWorkDir, isDirectory: true)
+        let shadowCommand = SandboxCommandSpec(
+            executablePath: context.command.executablePath,
+            arguments: context.command.arguments,
+            workingDirectoryURL: shadowWorkDirURL,
+            additionalEnvironment: context.command.additionalEnvironment,
+            stdinPayload: context.command.stdinPayload,
+            timeoutMilliseconds: context.command.timeoutMilliseconds,
+            tier: context.command.tier
+        )
+        let shadowAuthority = context.authority.replacingRootDirectory(
+            context.shadowRootURL,
+            preserveCheckoutContext: false
+        )
+        return try await sandboxExecutor.execute(
+            command: shadowCommand,
+            authority: shadowAuthority,
+            egressProxyEndpoint: egressProxyEndpoint
+        )
+    }
+
+    private func buildDryRunOutcome(
+        context: ShadowRunContext,
+        beforeDigests: [String: String],
+        executionResult: SandboxExecutionResult
+    ) throws(SandboxExecutionError) -> ShadowDryRunOutcome {
+        let afterDigests = try Self.captureFileDigests(in: context.shadowRootURL)
+        let (created, modified, deleted) = Self.diffDigests(before: beforeDigests, after: afterDigests)
+
+        for changedPath in created + modified + deleted {
+            if ProtectedPathPolicy.isWriteProtected(relativePath: changedPath) {
+                try? FileManager.default.removeItem(at: context.shadowRootURL)
+                throw PathBoundaryError.protectedPathMutationAttempt(relativePath: changedPath)
+            }
+        }
+
+        let delta = ShadowExecutionDelta(
+            id: context.shadowID,
+            sessionID: context.authority.sessionID,
+            commandLine: context.commandLine,
+            executedTier: context.command.tier,
+            shadowRootPath: context.shadowRootURL.path,
+            createdRelativePaths: created,
+            modifiedRelativePaths: modified,
+            deletedRelativePaths: deleted,
+            forceManualReview: context.forceManualReview
+        )
+        if delta.isEmpty {
+            try? FileManager.default.removeItem(at: context.shadowRootURL)
+        }
+        return ShadowDryRunOutcome(executionResult: executionResult, delta: delta)
     }
 
     package func commitDeltaToWorkspace(
@@ -174,37 +220,17 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
             )
         }
 
-        var validatedWritePairs: [(source: URL, destination: URL)] = []
-        for relPath in writes {
-            guard !relPath.isEmpty else { continue }
-            let liveTargetURL = canonicalLiveRoot.appendingPathComponent(relPath, isDirectory: false)
-            let validatedLiveURL = try canonicalizer.validatePath(
-                liveTargetURL,
-                intent: .write,
-                authority: validationAuthority
-            )
-            let shadowSourceURL = shadowRootURL.appendingPathComponent(relPath, isDirectory: false)
-            let canonicalSourceURL = shadowSourceURL.resolvingSymlinksInPath().standardizedFileURL
-            guard SandboxTokens.isSubpath(canonicalSourceURL.path, withinRoot: shadowRootURL.path) else {
-                throw .symlinkEscapeDetected(
-                    symlinkPath: shadowSourceURL.path,
-                    resolvedTarget: canonicalSourceURL.path
-                )
-            }
-            validatedWritePairs.append((canonicalSourceURL, validatedLiveURL))
-        }
-
-        var validatedDeleteURLs: [URL] = []
-        for relPath in delta.deletedRelativePaths {
-            guard !relPath.isEmpty else { continue }
-            let liveTargetURL = canonicalLiveRoot.appendingPathComponent(relPath, isDirectory: false)
-            let validatedLiveURL = try canonicalizer.validatePath(
-                liveTargetURL,
-                intent: .write,
-                authority: validationAuthority
-            )
-            validatedDeleteURLs.append(validatedLiveURL)
-        }
+        let validatedWritePairs = try collectValidatedWritePairs(
+            writes: writes,
+            canonicalLiveRoot: canonicalLiveRoot,
+            shadowRootURL: shadowRootURL,
+            validationAuthority: validationAuthority
+        )
+        let validatedDeleteURLs = try collectValidatedDeleteURLs(
+            deletedPaths: delta.deletedRelativePaths,
+            canonicalLiveRoot: canonicalLiveRoot,
+            validationAuthority: validationAuthority
+        )
 
         do {
             for (sourceURL, destinationURL) in validatedWritePairs {
@@ -231,6 +257,53 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         }
     }
 
+    private func collectValidatedWritePairs(
+        writes: [String],
+        canonicalLiveRoot: URL,
+        shadowRootURL: URL,
+        validationAuthority: WorkspaceAuthority
+    ) throws(SandboxExecutionError) -> [(source: URL, destination: URL)] {
+        var validatedWritePairs: [(source: URL, destination: URL)] = []
+        for relPath in writes {
+            guard !relPath.isEmpty else { continue }
+            let liveTargetURL = canonicalLiveRoot.appendingPathComponent(relPath, isDirectory: false)
+            let validatedLiveURL = try canonicalizer.validatePath(
+                liveTargetURL,
+                intent: .write,
+                authority: validationAuthority
+            )
+            let shadowSourceURL = shadowRootURL.appendingPathComponent(relPath, isDirectory: false)
+            let canonicalSourceURL = shadowSourceURL.resolvingSymlinksInPath().standardizedFileURL
+            guard SandboxTokens.isSubpath(canonicalSourceURL.path, withinRoot: shadowRootURL.path) else {
+                throw .symlinkEscapeDetected(
+                    symlinkPath: shadowSourceURL.path,
+                    resolvedTarget: canonicalSourceURL.path
+                )
+            }
+            validatedWritePairs.append((canonicalSourceURL, validatedLiveURL))
+        }
+        return validatedWritePairs
+    }
+
+    private func collectValidatedDeleteURLs(
+        deletedPaths: [String],
+        canonicalLiveRoot: URL,
+        validationAuthority: WorkspaceAuthority
+    ) throws(SandboxExecutionError) -> [URL] {
+        var validatedDeleteURLs: [URL] = []
+        for relPath in deletedPaths {
+            guard !relPath.isEmpty else { continue }
+            let liveTargetURL = canonicalLiveRoot.appendingPathComponent(relPath, isDirectory: false)
+            let validatedLiveURL = try canonicalizer.validatePath(
+                liveTargetURL,
+                intent: .write,
+                authority: validationAuthority
+            )
+            validatedDeleteURLs.append(validatedLiveURL)
+        }
+        return validatedDeleteURLs
+    }
+
     package func discardShadowWorkspace(_ delta: ShadowExecutionDelta) {
         let shadowURL = delta.shadowRootURL
         if FileManager.default.fileExists(atPath: shadowURL.path) {
@@ -238,6 +311,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         }
     }
 
+    // periphery:ignore
     package func makeDiffPreview(
         for delta: ShadowExecutionDelta,
         liveWorkspaceRootURL: URL
@@ -305,7 +379,9 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
             if fm.fileExists(atPath: destinationURL.path) {
                 try fm.removeItem(at: destinationURL)
             }
-            if Darwin.clonefile(sourceRootURL.path, destinationURL.path, ShadowDryRunTokens.clonefileNoFlags) != 0 {
+            // Пути C-строк передаются синхронно на время вызова Darwin.clonefile без удержания указателей.
+            if unsafe Darwin
+                .clonefile(sourceRootURL.path, destinationURL.path, ShadowDryRunTokens.clonefileNoFlags) != 0 {
                 try fm.copyItem(at: sourceRootURL, to: destinationURL)
             }
             try fm.setAttributes(

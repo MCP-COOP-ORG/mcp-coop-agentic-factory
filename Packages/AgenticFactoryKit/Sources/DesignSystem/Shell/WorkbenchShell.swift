@@ -59,47 +59,9 @@ package struct WorkbenchShell<
             )
 
             HStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
-                Group {
-                    if layout.isSidebarsSwapped {
-                        trailingSidebar
-                    } else {
-                        leadingSidebar
-                    }
-                }
-                .padding([.top, .bottom, .leading], WorkbenchLayoutMetrics.slotPadding)
-                .frame(width: WorkbenchLayoutMetrics.sidebarWidth)
-                .frame(maxHeight: .infinity)
-                .frame(width: layout.effectiveLeftSidebarWidth, alignment: .trailing)
-                .clipped()
-                .allowsHitTesting(layout.isLeftSidebarOpen)
-
-                VStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
-                    centerMain
-                        .padding([.top, .leading, .trailing], WorkbenchLayoutMetrics.slotPadding)
-                        .padding(.bottom, WorkbenchLayoutMetrics.centerVerticalOverlapPadding)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    centerBottom
-                        .padding([.bottom, .leading, .trailing], WorkbenchLayoutMetrics.slotPadding)
-                        .padding(.top, WorkbenchLayoutMetrics.centerVerticalOverlapPadding)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: WorkbenchLayoutMetrics.bottomAreaHeight)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                Group {
-                    if layout.isSidebarsSwapped {
-                        leadingSidebar
-                    } else {
-                        trailingSidebar
-                    }
-                }
-                .padding([.top, .bottom, .trailing], WorkbenchLayoutMetrics.slotPadding)
-                .frame(width: WorkbenchLayoutMetrics.sidebarWidth)
-                .frame(maxHeight: .infinity)
-                .frame(width: layout.effectiveRightSidebarWidth, alignment: .leading)
-                .clipped()
-                .allowsHitTesting(layout.isRightSidebarOpen)
+                leadingSidebarSlot
+                centerColumnSlot
+                trailingSidebarSlot
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(
@@ -122,9 +84,58 @@ package struct WorkbenchShell<
         .preventWindowAutoFocus()
         .appWindowBackground()
     }
+
+    private var leadingSidebarSlot: some View {
+        Group {
+            if layout.isSidebarsSwapped {
+                trailingSidebar
+            } else {
+                leadingSidebar
+            }
+        }
+        .padding([.top, .bottom, .leading], WorkbenchLayoutMetrics.slotPadding)
+        .frame(width: WorkbenchLayoutMetrics.sidebarWidth)
+        .frame(maxHeight: .infinity)
+        .frame(width: layout.effectiveLeftSidebarWidth, alignment: .trailing)
+        .clipped()
+        .allowsHitTesting(layout.isLeftSidebarOpen)
+    }
+
+    private var centerColumnSlot: some View {
+        VStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
+            centerMain
+                .padding([.top, .leading, .trailing], WorkbenchLayoutMetrics.slotPadding)
+                .padding(.bottom, WorkbenchLayoutMetrics.centerVerticalOverlapPadding)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            centerBottom
+                .padding([.bottom, .leading, .trailing], WorkbenchLayoutMetrics.slotPadding)
+                .padding(.top, WorkbenchLayoutMetrics.centerVerticalOverlapPadding)
+                .frame(maxWidth: .infinity)
+                .frame(height: WorkbenchLayoutMetrics.bottomAreaHeight)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var trailingSidebarSlot: some View {
+        Group {
+            if layout.isSidebarsSwapped {
+                leadingSidebar
+            } else {
+                trailingSidebar
+            }
+        }
+        .padding([.top, .bottom, .trailing], WorkbenchLayoutMetrics.slotPadding)
+        .frame(width: WorkbenchLayoutMetrics.sidebarWidth)
+        .frame(maxHeight: .infinity)
+        .frame(width: layout.effectiveRightSidebarWidth, alignment: .leading)
+        .clipped()
+        .allowsHitTesting(layout.isRightSidebarOpen)
+    }
 }
 
 package extension WorkbenchShell where HeaderCenter == EmptyView {
+    // periphery:ignore
     init(
         layout: WorkbenchLayoutState,
         onSearch: @escaping () -> Void = {},

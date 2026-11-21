@@ -51,8 +51,11 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.textContainerInset = NativeEditorTokens.textContainerInset
-        textView.textContainer?.lineFragmentPadding = NativeEditorTokens.lineFragmentPadding
-        textView.textContainer?.widthTracksTextView = true
+        // Безопасно настраиваем textContainer: свойство NSTextView.textContainer помечено unsafe в StrictMemorySafety.
+        if let textContainer = unsafe textView.textContainer {
+            textContainer.lineFragmentPadding = NativeEditorTokens.lineFragmentPadding
+            textContainer.widthTracksTextView = true
+        }
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false

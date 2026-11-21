@@ -87,9 +87,19 @@ package enum PrivateIPRangeGuard: Sendable {
         static let reasonIPv6ULA = "IPv6 Unique Local Address fc00::/7"
         static let reasonIPv6LinkLocal = "IPv6 link-local fe80::/10"
         static let reasonIPv6Multicast = "IPv6 multicast ff00::/8"
+        static let ipv6MappedFirstSentinelIndex = 10
+        static let ipv6MappedSecondSentinelIndex = 11
+        static let ipv6MappedOctet0Index = 12
+        static let ipv6MappedOctet1Index = 13
+        static let ipv6MappedOctet2Index = 14
+        static let ipv6MappedOctet3Index = 15
+        static let shift24Bits: UInt32 = 24
+        static let shift16Bits: UInt32 = 16
+        static let shift8Bits: UInt32 = 8
     }
 
     /// Быстрая булева проверка строкового IPv4/IPv6 адреса с опциональным белым списком loopback-портов.
+    // periphery:ignore
     package static func isAddressAllowed(
         _ ipString: String,
         port: UInt16 = 0,
@@ -118,7 +128,8 @@ package enum PrivateIPRangeGuard: Sendable {
         }
 
         var addr4 = in_addr()
-        if cleaned.withCString({ inet_pton(AF_INET, $0, &addr4) }) == 1 {
+        // Указатель на C-строку и адрес структуры in_addr валидны на время синхронного вызова inet_pton.
+        if cleaned.withCString({ unsafe inet_pton(AF_INET, $0, &addr4) }) == 1 {
             let hostOrderIPv4 = UInt32(bigEndian: addr4.s_addr)
             if let blockReason = blockReasonForIPv4(
                 hostOrderIPv4,
@@ -131,7 +142,8 @@ package enum PrivateIPRangeGuard: Sendable {
         }
 
         var addr6 = in6_addr()
-        if cleaned.withCString({ inet_pton(AF_INET6, $0, &addr6) }) == 1 {
+        // Указатель на C-строку и адрес структуры in6_addr валидны на время синхронного вызова inet_pton.
+        if cleaned.withCString({ unsafe inet_pton(AF_INET6, $0, &addr6) }) == 1 {
             let bytes = ipv6Bytes(from: addr6)
             if let blockReason = blockReasonForIPv6(bytes, port: port, allowedLoopbackPorts: allowedLoopbackPorts) {
                 throw .blockedIPAddress(host: effectiveHost, resolvedIP: cleaned, reason: blockReason)
@@ -149,20 +161,22 @@ package enum PrivateIPRangeGuard: Sendable {
         port: UInt16 = 0,
         allowedLoopbackPorts: Set<UInt16> = []
     ) throws(PrivateIPRangeGuardError) -> String {
-        let family = Int32(addressPointer.pointee.sa_family)
+        // Указатель addressPointer валиден на время синхронного обхода списка getaddrinfo.
+        let family = unsafe Int32(addressPointer.pointee.sa_family)
         if family == AF_INET {
-            let sinPtr = UnsafeRawPointer(addressPointer).assumingMemoryBound(to: sockaddr_in.self)
-            var addr = sinPtr.pointee.sin_addr
+            // Чтение sockaddr_in и форматирование IPv4-строки выполняются синхронно без удержания указателей.
+            var addr = unsafe UnsafeRawPointer(addressPointer).assumingMemoryBound(to: sockaddr_in.self).pointee
+                .sin_addr
             var buffer = [UInt8](repeating: 0, count: Int(INET_ADDRSTRLEN))
             let converted = buffer.withUnsafeMutableBytes { rawBuffer in
-                inet_ntop(
+                unsafe inet_ntop(
                     AF_INET,
                     &addr,
                     rawBuffer.baseAddress?.assumingMemoryBound(to: CChar.self),
                     socklen_t(INET_ADDRSTRLEN)
                 )
             }
-            guard converted != nil else {
+            guard unsafe converted != nil else {
                 throw .unparseableIPAddress(Masks.afInetFallbackLabel)
             }
             let ipText = String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
@@ -174,18 +188,19 @@ package enum PrivateIPRangeGuard: Sendable {
         }
 
         if family == AF_INET6 {
-            let sin6Ptr = UnsafeRawPointer(addressPointer).assumingMemoryBound(to: sockaddr_in6.self)
-            var addr6 = sin6Ptr.pointee.sin6_addr
+            // Чтение sockaddr_in6 и форматирование IPv6-строки выполняются синхронно без удержания указателей.
+            var addr6 = unsafe UnsafeRawPointer(addressPointer).assumingMemoryBound(to: sockaddr_in6.self).pointee
+                .sin6_addr
             var buffer = [UInt8](repeating: 0, count: Int(INET6_ADDRSTRLEN))
             let converted = buffer.withUnsafeMutableBytes { rawBuffer in
-                inet_ntop(
+                unsafe inet_ntop(
                     AF_INET6,
                     &addr6,
                     rawBuffer.baseAddress?.assumingMemoryBound(to: CChar.self),
                     socklen_t(INET6_ADDRSTRLEN)
                 )
             }
-            guard converted != nil else {
+            guard unsafe converted != nil else {
                 throw .unparseableIPAddress(Masks.afInet6FallbackLabel)
             }
             let ipText = String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
@@ -214,7 +229,8 @@ package enum PrivateIPRangeGuard: Sendable {
         }
 
         var literalAddr4 = in_addr()
-        if normalizedHost.withCString({ inet_pton(AF_INET, $0, &literalAddr4) }) == 1 {
+        // Проверка IPv4-литерала выполняется синхронно без удержания указателей.
+        if normalizedHost.withCString({ unsafe inet_pton(AF_INET, $0, &literalAddr4) }) == 1 {
             try validateIPAddress(
                 normalizedHost,
                 host: normalizedHost,
@@ -224,7 +240,8 @@ package enum PrivateIPRangeGuard: Sendable {
             return normalizedHost
         }
         var literalAddr6 = in6_addr()
-        if normalizedHost.withCString({ inet_pton(AF_INET6, $0, &literalAddr6) }) == 1 {
+        // Проверка IPv6-литерала выполняется синхронно без удержания указателей.
+        if normalizedHost.withCString({ unsafe inet_pton(AF_INET6, $0, &literalAddr6) }) == 1 {
             try validateIPAddress(
                 normalizedHost,
                 host: normalizedHost,
@@ -234,30 +251,43 @@ package enum PrivateIPRangeGuard: Sendable {
             return normalizedHost
         }
 
-        var hints = addrinfo()
-        hints.ai_family = AF_UNSPEC
-        hints.ai_socktype = SOCK_STREAM
-        hints.ai_protocol = IPPROTO_TCP
+        return try resolveAndValidateViaGetAddrInfo(
+            normalizedHost: normalizedHost,
+            port: port,
+            allowedLoopbackPorts: allowedLoopbackPorts
+        )
+    }
+
+    private static func resolveAndValidateViaGetAddrInfo(
+        normalizedHost: String,
+        port: UInt16,
+        allowedLoopbackPorts: Set<UInt16>
+    ) throws(PrivateIPRangeGuardError) -> String {
+        // Системный вызов getaddrinfo и обход списка addrinfo освобождаются через defer freeaddrinfo.
+        var hints = unsafe addrinfo()
+        unsafe hints.ai_family = AF_UNSPEC
+        unsafe hints.ai_socktype = SOCK_STREAM
+        unsafe hints.ai_protocol = IPPROTO_TCP
 
         var infoPointer: UnsafeMutablePointer<addrinfo>?
-        let status = getaddrinfo(normalizedHost, String(port), &hints, &infoPointer)
-        guard status == 0, let firstInfo = infoPointer else {
-            let message = status != 0 ? String(cString: gai_strerror(status)) : Masks.noAddressRecordsReason
+        let status = unsafe getaddrinfo(normalizedHost, String(port), &hints, &infoPointer)
+        guard status == 0, let firstInfo = unsafe infoPointer else {
+            let message = status != 0 ? unsafe String(cString: gai_strerror(status)) : Masks.noAddressRecordsReason
             throw .dnsResolutionFailed(host: normalizedHost, reason: message)
         }
-        defer { freeaddrinfo(firstInfo) }
+        defer { unsafe freeaddrinfo(firstInfo) }
 
         var firstValidatedIPv4: String?
         var firstValidatedIPv6: String?
-        var cursor: UnsafeMutablePointer<addrinfo>? = firstInfo
+        var cursor: UnsafeMutablePointer<addrinfo>? = unsafe firstInfo
 
-        while let entry = cursor {
-            defer { cursor = entry.pointee.ai_next }
-            guard let sockAddr = entry.pointee.ai_addr else { continue }
-            let family = Int32(sockAddr.pointee.sa_family)
+        while let entry = unsafe cursor {
+            defer { unsafe cursor = entry.pointee.ai_next }
+            guard let sockAddr = unsafe entry.pointee.ai_addr else { continue }
+            let family = unsafe Int32(sockAddr.pointee.sa_family)
             guard family == AF_INET || family == AF_INET6 else { continue }
 
-            let validatedIP = try validateSockAddr(
+            let validatedIP = try unsafe validateSockAddr(
                 sockAddr,
                 host: normalizedHost,
                 port: port,
@@ -329,13 +359,13 @@ package enum PrivateIPRangeGuard: Sendable {
         }
 
         let isIPv4Mapped = bytes[0 ..< Masks.ipv6MappedPrefixZeroCount].allSatisfy { $0 == 0 }
-            && bytes[10] == Masks.ipv6MappedSentinelByte
-            && bytes[11] == Masks.ipv6MappedSentinelByte
+            && bytes[Masks.ipv6MappedFirstSentinelIndex] == Masks.ipv6MappedSentinelByte
+            && bytes[Masks.ipv6MappedSecondSentinelIndex] == Masks.ipv6MappedSentinelByte
         if isIPv4Mapped {
-            let mappedIPv4 = (UInt32(bytes[12]) << 24)
-                | (UInt32(bytes[13]) << 16)
-                | (UInt32(bytes[14]) << 8)
-                | UInt32(bytes[15])
+            let mappedIPv4 = (UInt32(bytes[Masks.ipv6MappedOctet0Index]) << Masks.shift24Bits)
+                | (UInt32(bytes[Masks.ipv6MappedOctet1Index]) << Masks.shift16Bits)
+                | (UInt32(bytes[Masks.ipv6MappedOctet2Index]) << Masks.shift8Bits)
+                | UInt32(bytes[Masks.ipv6MappedOctet3Index])
             if let mappedReason = blockReasonForIPv4(
                 mappedIPv4,
                 port: port,
@@ -375,7 +405,8 @@ package enum PrivateIPRangeGuard: Sendable {
     }
 
     private static func ipv6Bytes(from address: in6_addr) -> [UInt8] {
-        withUnsafeBytes(of: address) { Array($0) }
+        // Копирование 16 байт структуры in6_addr в массив [UInt8] происходит синхронно в пределах вызова.
+        withUnsafeBytes(of: address) { unsafe Array($0) }
     }
 
     private static func sanitizeIPLiteral(_ raw: String) -> String {

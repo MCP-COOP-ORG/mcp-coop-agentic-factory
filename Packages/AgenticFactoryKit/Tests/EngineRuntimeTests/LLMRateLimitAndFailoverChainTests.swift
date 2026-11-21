@@ -31,7 +31,7 @@ private struct ScriptedDecisionsClient: LLMDecisionsClientProtocol {
 @Suite("LLM Rate Limit Coordinator, DRY Failover Runner & DecisionsChainExecutor")
 struct LLMRateLimitAndFailoverChainTests {
     private static let modelPrimary = LLMModelDescriptor(
-        id: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000001")!,
+        id: UUID(uuidString: "AAAAAAAA-0000-0000-0000-000000000001") ?? UUID(),
         title: "Gemini Decision Primary",
         provider: "Google Gemini",
         modelIdentifier: "gemini-decision-1",
@@ -39,7 +39,7 @@ struct LLMRateLimitAndFailoverChainTests {
     )
 
     private static let modelBackup = LLMModelDescriptor(
-        id: UUID(uuidString: "BBBBBBBB-0000-0000-0000-000000000002")!,
+        id: UUID(uuidString: "BBBBBBBB-0000-0000-0000-000000000002") ?? UUID(),
         title: "OpenRouter Decision Backup",
         provider: "OpenRouter",
         modelIdentifier: "google/gemini-decision-1",
@@ -165,7 +165,6 @@ struct LLMRateLimitAndFailoverChainTests {
         let logs = MutexBox<[AgentRuntimeLogRecord]>([])
         let reports = MutexBox<[CognitiveStepTelemetryReport]>([])
 
-        // Сценарий 1: Первичная модель возвращает 503, происходит мгновенный фолбэк на резервную модель
         let fallbackClient = ScriptedDecisionsClient { req in
             if req.model.id == Self.modelPrimary.id {
                 throw LLMRuntimeError.serverError(statusCode: 503, message: "Upstream overloaded")
@@ -205,7 +204,10 @@ struct LLMRateLimitAndFailoverChainTests {
         #expect(reports.value.first?.cacheAnalytics.windowState == .hot)
         #expect(logs.value.contains { $0.level == .info && $0.category == .llmResilience })
 
-        // Сценарий 2: Таймаут оценки с мгновенным инжектированным таймером (без реального ожидания)
+        await assertDecisionsTimeoutEnforced(keychain: keychain)
+    }
+
+    private func assertDecisionsTimeoutEnforced(keychain: StubKeychainStore) async {
         let slowClient = ScriptedDecisionsClient { _ in
             try await Task.sleep(for: .seconds(5))
             return LLMDecisionsResponse(answers: [:], usage: .zero)

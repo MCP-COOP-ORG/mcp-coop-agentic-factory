@@ -74,7 +74,7 @@ package struct DSBadge: View {
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
         }
-        .foregroundStyle(tone == .neutral ? theme.textSecondary : theme.foregroundColor(for: tone))
+        .foregroundStyle(tone == .neutral ? theme.textSecondary : theme.toneColor(for: tone))
         .padding(.horizontal, DSSpacing.sm)
         .padding(.vertical, Tokens.verticalPadding)
         .background(
@@ -173,12 +173,12 @@ package struct DSChip: View {
             if let codePrefix, !codePrefix.isEmpty {
                 Text(codePrefix)
                     .font(DSTypography.monoMicro)
-                    .foregroundStyle(tone == .neutral ? theme.accentPrimary : theme.foregroundColor(for: tone))
+                    .foregroundStyle(tone == .neutral ? theme.accentPrimary : theme.toneColor(for: tone))
             }
             if let systemImage {
                 Image(systemName: systemImage)
                     .font(.system(size: Tokens.iconSize, weight: .medium))
-                    .foregroundStyle(tone == .neutral ? theme.textSecondary : theme.foregroundColor(for: tone))
+                    .foregroundStyle(tone == .neutral ? theme.textSecondary : theme.toneColor(for: tone))
             }
             Text(text)
                 .font(DSTypography.captionMedium)

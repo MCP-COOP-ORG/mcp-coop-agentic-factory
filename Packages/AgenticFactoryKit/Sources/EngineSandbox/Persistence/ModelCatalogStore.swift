@@ -18,10 +18,6 @@ package struct ModelCatalogStore: LLMModelCatalogStoring, Sendable {
         SandboxTokens.modelsConfigFileURL(homeDirectoryURL: homeDirectoryURL)
     }
 
-    package var configRootURL: URL {
-        SandboxTokens.configRootURL(homeDirectoryURL: homeDirectoryURL)
-    }
-
     package func loadCatalogConfiguration() throws -> LLMModelCatalogConfiguration {
         try SandboxTokens.loadJSONConfig(
             from: configFileURL,

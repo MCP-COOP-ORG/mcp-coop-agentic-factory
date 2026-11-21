@@ -6,6 +6,7 @@
 package import SwiftUI
 
 /// Псевдоним канонического реестра `AppAccessibilityIDs.Shell` для обратной совместимости вызовов и тестов.
+// periphery:ignore
 package typealias WorkbenchToolbarAccessibilityIDs = AppAccessibilityIDs.Shell
 
 private enum WorkbenchToolbarMetrics {
@@ -19,7 +20,7 @@ private enum WorkbenchToolbarMetrics {
 
 /// Иконка-кнопка верхней панели с hover-переходом по палитре активной темы (`textSecondary -> textPrimary`) без
 /// подложки.
-package struct WorkbenchToolbarIconButton: View {
+struct WorkbenchToolbarIconButton: View {
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
@@ -27,7 +28,7 @@ package struct WorkbenchToolbarIconButton: View {
     private let accessibilityID: String
     private let action: () -> Void
 
-    package init(
+    init(
         systemImage: String,
         accessibilityID: String,
         action: @escaping () -> Void
@@ -37,7 +38,7 @@ package struct WorkbenchToolbarIconButton: View {
         self.action = action
     }
 
-    package var body: some View {
+    var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: WorkbenchToolbarMetrics.iconFontSize, weight: .medium))
@@ -57,7 +58,7 @@ package struct WorkbenchToolbarIconButton: View {
 }
 
 /// Верхняя панель окна вровень со стандартными системными кнопками `🔴🟡🟢` (`hiddenTitleBar`) и фоном активной темы.
-package struct WorkbenchHeaderBar<CenterContent: View>: View {
+struct WorkbenchHeaderBar<CenterContent: View>: View {
     @Environment(\.theme) private var theme
 
     private let layout: WorkbenchLayoutState
@@ -65,7 +66,7 @@ package struct WorkbenchHeaderBar<CenterContent: View>: View {
     private let onSettings: () -> Void
     private let centerContent: CenterContent
 
-    package init(
+    init(
         layout: WorkbenchLayoutState,
         onSearch: @escaping () -> Void = {},
         onSettings: @escaping () -> Void = {},
@@ -77,7 +78,7 @@ package struct WorkbenchHeaderBar<CenterContent: View>: View {
         self.centerContent = centerContent()
     }
 
-    package var body: some View {
+    var body: some View {
         HStack(spacing: .zero) {
             HStack(spacing: WorkbenchToolbarMetrics.itemSpacing) {
                 WorkbenchToolbarIconButton(
@@ -138,7 +139,8 @@ package struct WorkbenchHeaderBar<CenterContent: View>: View {
     }
 }
 
-package extension WorkbenchHeaderBar where CenterContent == EmptyView {
+extension WorkbenchHeaderBar where CenterContent == EmptyView {
+    // periphery:ignore
     init(
         layout: WorkbenchLayoutState,
         onSearch: @escaping () -> Void = {},

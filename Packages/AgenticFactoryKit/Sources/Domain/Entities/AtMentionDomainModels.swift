@@ -15,10 +15,12 @@ package enum AtMentionTokens: Sendable {
     package static let gitCommitPrefix = "git:"
     package static let symbolLineAnchorInfix = "#L"
     package static let colonSeparator = ":"
-    package static let spaceSeparator = " "
 
+    // periphery:ignore
     package static let mentionedContextTagName = "mentioned_context"
+    // periphery:ignore
     package static let mentionedContextOpenTag = "<\(mentionedContextTagName)>"
+    // periphery:ignore
     package static let mentionedContextCloseTag = "</\(mentionedContextTagName)>"
 
     package static let mentionTagName = "mention"
@@ -53,26 +55,6 @@ package enum AtMentionTokens: Sendable {
     package static func isValidAutocompleteQueryCharacter(_ character: Character) -> Bool {
         character.isLetter || character.isNumber || character == "/" || character == "."
             || character == ":" || character == "-" || character == "_" || character == "#"
-    }
-
-    /// Находит активный токен `@запрос` перед текущей позицией курсора.
-    package static func activeAutocompleteMatch(
-        in text: String,
-        caretUTF16Offset: Int? = nil
-    ) -> ActiveAtMentionAutocompleteMatch? {
-        guard let match = ComposerTriggerScanner.activeMatch(
-            in: text,
-            caretUTF16Offset: caretUTF16Offset,
-            triggerCharacter: leadingAtCharacter,
-            isValidQueryCharacter: isValidAutocompleteQueryCharacter
-        ) else {
-            return nil
-        }
-        return ActiveAtMentionAutocompleteMatch(
-            tokenRange: match.tokenRange,
-            query: match.query,
-            atUTF16Location: match.triggerUTF16Location
-        )
     }
 
     /// Извлекает все самостоятельные `@`-токены вне обратных кавычек.
@@ -363,15 +345,16 @@ package struct PreloadedReadCacheEntry: Codable, Sendable, Equatable, Hashable {
 }
 
 /// Разрешённый элемент контекста меншена с готовым XML-представлением.
-package struct ResolvedAtMentionItem: Identifiable, Codable, Sendable, Equatable, Hashable {
-    package let id: String
-    package let attachment: AtMentionAttachment
-    package let injectionMode: AtMentionInjectionMode
-    package let renderedXML: String
-    package let estimatedTokens: Int
-    package let seededCacheKey: String?
+// periphery:ignore
+struct ResolvedAtMentionItem: Identifiable, Codable, Sendable, Equatable, Hashable {
+    let id: String
+    let attachment: AtMentionAttachment
+    let injectionMode: AtMentionInjectionMode
+    let renderedXML: String
+    let estimatedTokens: Int
+    let seededCacheKey: String?
 
-    package init(
+    init(
         id: String,
         attachment: AtMentionAttachment,
         injectionMode: AtMentionInjectionMode,
@@ -389,6 +372,7 @@ package struct ResolvedAtMentionItem: Identifiable, Codable, Sendable, Equatable
 }
 
 /// Итоговый результат резолвинга всех меншенов запроса для отправки в когнитивный пайплайн.
+// periphery:ignore
 package struct AtMentionResolutionOutcome: Sendable, Equatable {
     package let renderedMentionedContextXML: String?
     package let resolvedAttachments: [AtMentionAttachment]

@@ -107,6 +107,8 @@ package final class LanguageManager {
 
     func localizedFormatArguments(_ key: String, defaultValue: String, arguments: [any CVarArg]) -> String {
         let format = localized(key, defaultValue: defaultValue)
-        return String(format: format, locale: activeLocale, arguments: arguments)
+        // Аргументы CVarArg передаются из типобезопасных обёрток AppStrings и соответствуют плейсхолдерам в
+        // Localizable.xcstrings.
+        return unsafe String(format: format, locale: activeLocale, arguments: arguments)
     }
 }

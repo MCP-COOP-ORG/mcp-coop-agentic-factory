@@ -16,6 +16,45 @@ extension ShellCommandRiskAnalyzer {
             return .criticalDestructive(reasons: ["Privileged or destructive system utility '\(executable)'"])
         }
 
+        if let wrapperResult = evaluateWrapperOrShellCommand(
+            executable: executable,
+            args: args,
+            context: context,
+            depth: depth
+        ) {
+            return wrapperResult
+        }
+
+        switch executable {
+        case "rm":
+            return evaluateRm(args: args, context: context)
+        case "chmod":
+            return evaluateChmod(args: args)
+        case "git":
+            return evaluateGit(args: args)
+        case "find":
+            return evaluateFind(args: args, context: context, depth: depth)
+        case "swift":
+            return (args.count == 1 && (args[0] == "--version" || args[0] == "-version"))
+                ? .safeReadOrTest
+                : .ambiguousMutationOrNetwork(reasons: ["Swift toolchain command may build artifacts or run code"])
+        case "xcodebuild":
+            return (args.count == 1 && (args[0] == "-version" || args[0] == "--version"))
+                ? .safeReadOrTest
+                : .ambiguousMutationOrNetwork(reasons: ["'xcodebuild' compiles targets or mutates DerivedData"])
+        case _ where Rules.safeReadOnlyBinaries.contains(executable):
+            return .safeReadOrTest
+        default:
+            return .ambiguousMutationOrNetwork(reasons: ["Command '\(executable)' may mutate workspace or use network"])
+        }
+    }
+
+    private func evaluateWrapperOrShellCommand(
+        executable: String,
+        args: [String],
+        context: AnalysisContext,
+        depth: Int
+    ) -> ShellCommandRiskAssessment? {
         switch executable {
         case "env":
             let unwrapped = Self.unwrapEnvArguments(args)
@@ -67,79 +106,19 @@ extension ShellCommandRiskAnalyzer {
                 return evaluateExpression(scriptExpr, context: context, depth: depth + 1)
             }
             return .ambiguousMutationOrNetwork(reasons: ["Shell interpreter '\(executable)' script execution"])
-        case "rm":
-            return evaluateRm(args: args, context: context)
-        case "chmod":
-            return evaluateChmod(args: args)
-        case "git":
-            return evaluateGit(args: args)
-        case "find":
-            return evaluateFind(args: args, context: context, depth: depth)
-        case "swift":
-            return (args.count == 1 && (args[0] == "--version" || args[0] == "-version"))
-                ? .safeReadOrTest
-                : .ambiguousMutationOrNetwork(reasons: ["Swift toolchain command may build artifacts or run code"])
-        case "xcodebuild":
-            return (args.count == 1 && (args[0] == "-version" || args[0] == "--version"))
-                ? .safeReadOrTest
-                : .ambiguousMutationOrNetwork(reasons: ["'xcodebuild' compiles targets or mutates DerivedData"])
-        case _ where Rules.safeReadOnlyBinaries.contains(executable):
-            return .safeReadOrTest
         default:
-            return .ambiguousMutationOrNetwork(reasons: ["Command '\(executable)' may mutate workspace or use network"])
+            return nil
         }
     }
 
     // MARK: - Специализированные правила rm, chmod, git и find
 
     private func evaluateRm(args: [String], context: AnalysisContext) -> ShellCommandRiskAssessment {
-        var hasRecursive = false, hasForce = false, parsingFlags = true
-        var targets: [String] = []
-        for arg in args {
-            if parsingFlags, arg == SandboxTokens.gitPathspecSeparator {
-                parsingFlags = false
-                continue
-            }
-            if parsingFlags, arg.hasPrefix("-"), arg.count > 1 {
-                if arg == "--recursive" {
-                    hasRecursive = true; continue
-                }
-                if arg == SandboxTokens.gitWorktreeFlagForce {
-                    hasForce = true; continue
-                }
-                if !arg.hasPrefix("--") {
-                    if arg.dropFirst().contains(where: { $0 == "r" || $0 == "R" }) {
-                        hasRecursive = true
-                    }
-                    if arg.dropFirst().contains("f") {
-                        hasForce = true
-                    }
-                    continue
-                }
-            }
-            targets.append(arg)
-        }
+        let (hasRecursive, hasForce, targets) = Self.parseRmFlagsAndTargets(args)
         if hasRecursive {
             for target in targets {
-                let trimmed = target.count > 1 && target.hasSuffix(SandboxTokens.pathSeparator)
-                    ? String(target.dropLast())
-                    : target
-                if Rules.dangerousRootTargets.contains(target)
-                    || Rules.dangerousRootTargets.contains(trimmed)
-                    || target.hasPrefix("$")
-                    || target.contains("*") {
-                    return .criticalDestructive(
-                        reasons: ["Recursive 'rm' targets root, workspace root, or wildcard '\(target)'"]
-                    )
-                }
-                let resolved = Self.resolveLexicalPath(trimmed, context: context)
-                if resolved == context.workspaceRootPath || !SandboxTokens.isSubpath(
-                    resolved,
-                    withinRoot: context.workspaceRootPath
-                ) {
-                    return .criticalDestructive(
-                        reasons: ["Recursive 'rm' targets workspace root or external path '\(target)'"]
-                    )
+                if let failure = Self.validateRecursiveRmTarget(target, context: context) {
+                    return failure
                 }
             }
             if hasForce, targets.isEmpty {
@@ -147,6 +126,64 @@ extension ShellCommandRiskAnalyzer {
             }
         }
         return .ambiguousMutationOrNetwork(reasons: ["File deletion via 'rm'"])
+    }
+
+    private static func parseRmFlagsAndTargets(_ args: [String])
+        -> (hasRecursive: Bool, hasForce: Bool, targets: [String]) {
+        var hasRecursive = false, hasForce = false, parsingFlags = true
+        var targets: [String] = []
+        for arg in args {
+            if parsingFlags, arg == SandboxTokens.gitPathspecSeparator {
+                parsingFlags = false
+                continue
+            }
+            if parsingFlags, arg.hasPrefix("-"), arg.count > 1, !arg.hasPrefix("--") {
+                if arg.dropFirst().contains(where: { $0 == "r" || $0 == "R" }) {
+                    hasRecursive = true
+                }
+                if arg.dropFirst().contains("f") {
+                    hasForce = true
+                }
+                continue
+            }
+            if parsingFlags, arg == "--recursive" {
+                hasRecursive = true
+                continue
+            }
+            if parsingFlags, arg == SandboxTokens.gitWorktreeFlagForce {
+                hasForce = true
+                continue
+            }
+            targets.append(arg)
+        }
+        return (hasRecursive, hasForce, targets)
+    }
+
+    private static func validateRecursiveRmTarget(
+        _ target: String,
+        context: AnalysisContext
+    ) -> ShellCommandRiskAssessment? {
+        let trimmed = target.count > 1 && target.hasSuffix(SandboxTokens.pathSeparator)
+            ? String(target.dropLast())
+            : target
+        if Rules.dangerousRootTargets.contains(target)
+            || Rules.dangerousRootTargets.contains(trimmed)
+            || target.hasPrefix("$")
+            || target.contains("*") {
+            return .criticalDestructive(
+                reasons: ["Recursive 'rm' targets root, workspace root, or wildcard '\(target)'"]
+            )
+        }
+        let resolved = resolveLexicalPath(trimmed, context: context)
+        if resolved == context.workspaceRootPath || !SandboxTokens.isSubpath(
+            resolved,
+            withinRoot: context.workspaceRootPath
+        ) {
+            return .criticalDestructive(
+                reasons: ["Recursive 'rm' targets workspace root or external path '\(target)'"]
+            )
+        }
+        return nil
     }
 
     private func evaluateChmod(args: [String]) -> ShellCommandRiskAssessment {
@@ -178,9 +215,41 @@ extension ShellCommandRiskAnalyzer {
             }
         }
         guard idx < args.count else { return .safeReadOrTest }
-        let sub = args[idx]
-        let subArgs = Array(args[(idx + 1)...])
+        return evaluateGitSubcommand(
+            sub: args[idx],
+            subArgs: Array(args[(idx + 1)...]),
+            hasConfigOverride: hasConfigOverride
+        )
+    }
 
+    private func evaluateGitSubcommand(
+        sub: String,
+        subArgs: [String],
+        hasConfigOverride: Bool
+    ) -> ShellCommandRiskAssessment {
+        if let destructive = Self.destructiveGitAssessment(sub: sub, subArgs: subArgs) {
+            return destructive
+        }
+        if Rules.gitSafeSubcommands.contains(sub) {
+            if hasConfigOverride || subArgs.contains(where: { $0 == "--output" || $0.hasPrefix("--output=") }) {
+                return .ambiguousMutationOrNetwork(reasons: ["'git \(sub)' with config override or file output"])
+            }
+            return .safeReadOrTest
+        }
+        if sub == "branch" {
+            let mutates = hasConfigOverride
+                || subArgs.contains(where: { Rules.gitBranchMutatingFlags.contains($0) })
+                || subArgs.contains(where: { !$0.hasPrefix("-") })
+            return mutates
+                ? .ambiguousMutationOrNetwork(reasons: ["'git branch' creates, modifies, or deletes branch references"])
+                : .safeReadOrTest
+        }
+        return .ambiguousMutationOrNetwork(
+            reasons: ["Git subcommand 'git \(sub)' mutates repository or accesses remote"]
+        )
+    }
+
+    private static func destructiveGitAssessment(sub: String, subArgs: [String]) -> ShellCommandRiskAssessment? {
         if sub == "reset", subArgs.contains("--hard") {
             return .criticalDestructive(reasons: ["Destructive 'git reset --hard' discards uncommitted work"])
         }
@@ -197,25 +266,7 @@ extension ShellCommandRiskAnalyzer {
         if sub == SandboxTokens.gitSubcommandCheckout, subArgs == ["--", "."] || subArgs == ["."] {
             return .criticalDestructive(reasons: ["Destructive 'git checkout -- .' discards all working tree changes"])
         }
-        if Rules.gitSafeSubcommands.contains(sub) {
-            if hasConfigOverride || subArgs.contains(where: { $0 == "--output" || $0.hasPrefix("--output=") }) {
-                return .ambiguousMutationOrNetwork(reasons: ["'git \(sub)' with config override or file output"])
-            }
-            return .safeReadOrTest
-        }
-        if sub == "branch" {
-            if hasConfigOverride
-                || subArgs.contains(where: { Rules.gitBranchMutatingFlags.contains($0) })
-                || subArgs.contains(where: { !$0.hasPrefix("-") }) {
-                return .ambiguousMutationOrNetwork(
-                    reasons: ["'git branch' creates, modifies, or deletes branch references"]
-                )
-            }
-            return .safeReadOrTest
-        }
-        return .ambiguousMutationOrNetwork(
-            reasons: ["Git subcommand 'git \(sub)' mutates repository or accesses remote"]
-        )
+        return nil
     }
 
     private func evaluateFind(args: [String], context: AnalysisContext, depth: Int) -> ShellCommandRiskAssessment {

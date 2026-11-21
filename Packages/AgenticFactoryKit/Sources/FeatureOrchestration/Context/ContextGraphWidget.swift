@@ -13,6 +13,8 @@ package struct ContextGraphWidget: View {
     private enum Tokens {
         static let untrackedPopoverWidth: CGFloat = 320
         static let untrackedPopoverMaxHeight: CGFloat = 220
+        static let centerFraction: CGFloat = 0.5
+        static let diameterMultiplier: CGFloat = 2
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
@@ -38,31 +40,10 @@ package struct ContextGraphWidget: View {
         if let graph, !graph.isEmpty {
             let scene = orchestrationStore.projectedContextGraph
             ZStack {
-                ContextGraphCanvasView(
-                    scene: scene,
-                    lens: orchestrationStore.contextGraphLens,
-                    selectedNodeID: $selectedNodeID,
-                    hoveredTarget: $hoveredTarget,
-                    selectedNodeScreenPoint: $selectedNodeScreenPoint,
-                    pinnedNodeIDs: $pinnedNodeIDs,
-                    cameraCommand: cameraCommand,
-                    onViewportSizeChange: { newSize in
-                        viewportSize = newSize
-                    }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                canvasView(scene: scene)
 
                 if scene.visibleNodes.isEmpty {
-                    DSEmptyState(
-                        systemImage: AppSymbols.filter,
-                        title: AppStrings.ContextGraph.filteredEmptyTitle(manager: languageManager),
-                        subtitle: AppStrings.ContextGraph.filteredEmptySubtitle(manager: languageManager),
-                        actionTitle: AppStrings.ContextGraph.filterReset(manager: languageManager),
-                        onAction: {
-                            orchestrationStore.resetContextGraphFilters()
-                            orchestrationStore.exitContextGraphLocalFocus()
-                        }
-                    )
+                    filteredEmptyState
                 }
 
                 topLeftOverlay(scene: scene, graph: graph)
@@ -80,54 +61,7 @@ package struct ContextGraphWidget: View {
 
                 if let selectedNodeID,
                    let projectedSelected = scene.visibleNodes.first(where: { $0.id == selectedNodeID }) {
-                    let anchor = selectedNodeScreenPoint ?? CGPoint(
-                        x: viewportSize.width * 0.5,
-                        y: viewportSize.height * 0.5
-                    )
-                    let nodeRadius = ContextGraphCanvasRenderer.nodeRadius(for: projectedSelected)
-                    let anchorRect = CGRect(
-                        x: anchor.x - nodeRadius,
-                        y: anchor.y - nodeRadius,
-                        width: nodeRadius * 2,
-                        height: nodeRadius * 2
-                    )
-                    let isPopoverPresented = Binding<Bool>(
-                        get: { self.selectedNodeID != nil },
-                        set: { isPresented in
-                            if !isPresented {
-                                self.selectedNodeID = nil
-                                self.selectedNodeScreenPoint = nil
-                            }
-                        }
-                    )
-                    Color.clear
-                        .allowsHitTesting(false)
-                        .popover(
-                            isPresented: isPopoverPresented,
-                            attachmentAnchor: .rect(.rect(anchorRect)),
-                            arrowEdge: .top
-                        ) {
-                            ContextGraphNodePopoverView(
-                                projectedNode: projectedSelected,
-                                techStack: graph.techStack,
-                                hitCount: orchestrationStore.contextGraphLiveActivity.visitedNodeHitCounts[
-                                    selectedNodeID,
-                                    default: 0
-                                ],
-                                isPinned: pinnedNodeIDs.contains(selectedNodeID),
-                                onTogglePin: {
-                                    self.cameraCommand = ContextGraphCameraCommand(action: .togglePin(selectedNodeID))
-                                },
-                                onSelectRelationTarget: { targetID in
-                                    self.selectedNodeID = targetID
-                                    self.cameraCommand = ContextGraphCameraCommand(action: .flyToNode(targetID))
-                                },
-                                onDismiss: {
-                                    self.selectedNodeID = nil
-                                    self.selectedNodeScreenPoint = nil
-                                }
-                            )
-                        }
+                    selectedNodePopoverAnchor(for: projectedSelected, graph: graph)
                 }
 
                 VStack {
@@ -164,6 +98,89 @@ package struct ContextGraphWidget: View {
 
     // MARK: - Верхний левый статус-оверлей
 
+    private func canvasView(scene: ContextGraphProjectedScene) -> some View {
+        ContextGraphCanvasView(
+            scene: scene,
+            lens: orchestrationStore.contextGraphLens,
+            selectedNodeID: $selectedNodeID,
+            hoveredTarget: $hoveredTarget,
+            selectedNodeScreenPoint: $selectedNodeScreenPoint,
+            pinnedNodeIDs: $pinnedNodeIDs,
+            cameraCommand: cameraCommand,
+            onViewportSizeChange: { newSize in
+                viewportSize = newSize
+            }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var filteredEmptyState: some View {
+        DSEmptyState(
+            systemImage: AppSymbols.filter,
+            title: AppStrings.ContextGraph.filteredEmptyTitle(manager: languageManager),
+            subtitle: AppStrings.ContextGraph.filteredEmptySubtitle(manager: languageManager),
+            actionTitle: AppStrings.ContextGraph.filterReset(manager: languageManager),
+            onAction: {
+                orchestrationStore.resetContextGraphFilters()
+                orchestrationStore.exitContextGraphLocalFocus()
+            }
+        )
+    }
+
+    private func selectedNodePopoverAnchor(
+        for projectedSelected: ContextGraphProjectedNode,
+        graph: ContextGraphSnapshot
+    ) -> some View {
+        let anchor = selectedNodeScreenPoint ?? CGPoint(
+            x: viewportSize.width * Tokens.centerFraction,
+            y: viewportSize.height * Tokens.centerFraction
+        )
+        let nodeRadius = ContextGraphCanvasRenderer.nodeRadius(for: projectedSelected)
+        let anchorRect = CGRect(
+            x: anchor.x - nodeRadius,
+            y: anchor.y - nodeRadius,
+            width: nodeRadius * Tokens.diameterMultiplier,
+            height: nodeRadius * Tokens.diameterMultiplier
+        )
+        let isPopoverPresented = Binding<Bool>(
+            get: { self.selectedNodeID != nil },
+            set: { isPresented in
+                if !isPresented {
+                    self.selectedNodeID = nil
+                    self.selectedNodeScreenPoint = nil
+                }
+            }
+        )
+        return Color.clear
+            .allowsHitTesting(false)
+            .popover(
+                isPresented: isPopoverPresented,
+                attachmentAnchor: .rect(.rect(anchorRect)),
+                arrowEdge: .top
+            ) {
+                ContextGraphNodePopoverView(
+                    projectedNode: projectedSelected,
+                    techStack: graph.techStack,
+                    hitCount: orchestrationStore.contextGraphLiveActivity.visitedNodeHitCounts[
+                        projectedSelected.id,
+                        default: 0
+                    ],
+                    isPinned: pinnedNodeIDs.contains(projectedSelected.id),
+                    onTogglePin: {
+                        cameraCommand = ContextGraphCameraCommand(action: .togglePin(projectedSelected.id))
+                    },
+                    onSelectRelationTarget: { targetID in
+                        selectedNodeID = targetID
+                        cameraCommand = ContextGraphCameraCommand(action: .flyToNode(targetID))
+                    },
+                    onDismiss: {
+                        selectedNodeID = nil
+                        selectedNodeScreenPoint = nil
+                    }
+                )
+            }
+    }
+
     private func topLeftOverlay(
         scene: ContextGraphProjectedScene,
         graph: ContextGraphSnapshot
@@ -171,37 +188,11 @@ package struct ContextGraphWidget: View {
         VStack {
             HStack(spacing: DSSpacing.xs) {
                 if let focus = orchestrationStore.contextGraphLocalFocus {
-                    let centerTitle = graph.nodesByID[focus.centerNodeID]?.title ?? focus.centerNodeID
-                    DSChip(
-                        text: AppStrings.ContextGraph.exitFocus(
-                            centerTitle,
-                            hops: focus.hops,
-                            manager: languageManager
-                        ),
-                        systemImage: AppSymbols.exitFocus,
-                        tone: .accent,
-                        accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphExitFocusButton,
-                        onTap: {
-                            orchestrationStore.exitContextGraphLocalFocus()
-                        }
-                    )
+                    exitFocusChip(focus: focus, graph: graph)
                 }
 
                 if scene.untrackedFileCount > 0 {
-                    DSChip(
-                        text: AppStrings.Orchestration.contextUntracked(
-                            scene.untrackedFileCount,
-                            manager: languageManager
-                        ),
-                        systemImage: AppSymbols.statusWarning,
-                        tone: .warning,
-                        onTap: {
-                            isUntrackedPopoverPresented.toggle()
-                        }
-                    )
-                    .popover(isPresented: $isUntrackedPopoverPresented, arrowEdge: .bottom) {
-                        untrackedFilesPopover(paths: graph.untrackedSwiftRelativePaths)
-                    }
+                    untrackedFilesChip(scene: scene, graph: graph)
                 }
 
                 if orchestrationStore.contextGraphLens == .tokens {
@@ -221,6 +212,43 @@ package struct ContextGraphWidget: View {
             Spacer()
         }
         .padding(DSSpacing.lg)
+    }
+
+    private func exitFocusChip(focus: ContextGraphLocalFocus, graph: ContextGraphSnapshot) -> some View {
+        let centerTitle = graph.nodesByID[focus.centerNodeID]?.title ?? focus.centerNodeID
+        return DSChip(
+            text: AppStrings.ContextGraph.exitFocus(
+                centerTitle,
+                hops: focus.hops,
+                manager: languageManager
+            ),
+            systemImage: AppSymbols.exitFocus,
+            tone: .accent,
+            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphExitFocusButton,
+            onTap: {
+                orchestrationStore.exitContextGraphLocalFocus()
+            }
+        )
+    }
+
+    private func untrackedFilesChip(
+        scene: ContextGraphProjectedScene,
+        graph: ContextGraphSnapshot
+    ) -> some View {
+        DSChip(
+            text: AppStrings.Orchestration.contextUntracked(
+                scene.untrackedFileCount,
+                manager: languageManager
+            ),
+            systemImage: AppSymbols.statusWarning,
+            tone: .warning,
+            onTap: {
+                isUntrackedPopoverPresented.toggle()
+            }
+        )
+        .popover(isPresented: $isUntrackedPopoverPresented, arrowEdge: .bottom) {
+            untrackedFilesPopover(paths: graph.untrackedSwiftRelativePaths)
+        }
     }
 
     private func untrackedFilesPopover(paths: [String]) -> some View {

@@ -10,7 +10,7 @@ internal import WebKit
 /// Реестр эфемерных сессий `HardenedWebViewSessionControlling`, синхронизирующий `Split-Horizon` политику
 /// с `SandboxEgressProxying`, доставку карантинных артефактов и состояние `Human Handoff`.
 @MainActor
-package final class BrowserSessionRegistry: Sendable {
+package final class BrowserSessionRegistry {
     package typealias SessionFactory = @MainActor (
         _ sessionID: UUID,
         _ actorTag: AgentActorTag,
@@ -57,10 +57,6 @@ package final class BrowserSessionRegistry: Sendable {
 
     package func session(for sessionID: UUID) -> (any HardenedWebViewSessionControlling)? {
         sessionsByID[sessionID]
-    }
-
-    package func webViewSession(for sessionID: UUID) -> (any HardenedWebViewProviding)? {
-        sessionsByID[sessionID] as? any HardenedWebViewProviding
     }
 
     package func hostFacts(for sessionID: UUID) -> BrowserHostFactsSnapshot? {

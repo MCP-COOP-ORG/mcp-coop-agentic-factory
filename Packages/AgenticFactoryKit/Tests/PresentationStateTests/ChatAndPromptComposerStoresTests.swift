@@ -113,14 +113,26 @@ struct ChatAndPromptComposerStoresTests {
         #expect(!box.didInvalidateChatTimeline)
     }
 
+    private struct CapturedRollbackArgs {
+        let sessionID: UUID
+        let userEventID: UUID
+        let actorTag: AgentActorTag
+        let revertFiles: Bool
+    }
+
     @Test
     func `ChatSessionStore accumulates streaming chunks, applies session events, and executes rollbackToUserPrompt`(
     ) async throws {
-        var capturedRollbackArgs: (UUID, UUID, AgentActorTag, Bool)?
+        var capturedRollbackArgs: CapturedRollbackArgs?
 
         var port = ChatSessionActionPort.previewMock
         port.rollbackToUserPrompt = { sessionID, userEventID, actorTag, revertFiles in
-            capturedRollbackArgs = (sessionID, userEventID, actorTag, revertFiles)
+            capturedRollbackArgs = CapturedRollbackArgs(
+                sessionID: sessionID,
+                userEventID: userEventID,
+                actorTag: actorTag,
+                revertFiles: revertFiles
+            )
             return ChatTimelineSnapshot(
                 manifest: PresentationPreviewSeeds.sampleSessions.first,
                 messages: PresentationPreviewSeeds.sampleMessages,
@@ -132,38 +144,10 @@ struct ChatAndPromptComposerStoresTests {
         await store.loadTimeline(sessionID: PresentationPreviewSeeds.projectSessionID)
         #expect(store.messages.count == 2)
 
-        // 1. Потоковые дельты reasoning и assistant + смена активного когнитивного слота.
-        store.setActiveModuleSlot(.thinking)
-        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingReasoningChunk1, isReasoning: true)
-        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingReasoningChunk2, isReasoning: true)
-        store.setActiveModuleSlot(.execution)
-        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingAssistantChunk1)
-        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingAssistantChunk2)
-
-        #expect(store.isTurnInFlight)
-        #expect(store.activeModuleSlot == .execution)
-        #expect(
-            store.streamingReasoningText
-                == ChatAndComposerTestTokens.streamingReasoningChunk1 + ChatAndComposerTestTokens
-                .streamingReasoningChunk2
-        )
-        #expect(
-            store.streamingAssistantText
-                == ChatAndComposerTestTokens.streamingAssistantChunk1 + ChatAndComposerTestTokens
-                .streamingAssistantChunk2
-        )
+        assertStreamingChunksAccumulation(in: store)
 
         // 2. Входящие события сессии материализуются в таймлайн, активируют /grill-me и сбрасывают стриминг.
         let secondPromptID = UUID()
-        let userEvent = AgentSessionEvent(
-            id: secondPromptID,
-            sessionID: PresentationPreviewSeeds.projectSessionID,
-            actorTag: .mainAgent,
-            payload: .userPromptSubmitted(
-                promptPreview: ChatAndComposerTestTokens.secondTurnPrompt,
-                blobReference: nil
-            )
-        )
         let grillPayload = InteractiveGrillQuestionPayload(
             question: ChatAndComposerTestTokens.grillPromptQuestion,
             options: [
@@ -174,19 +158,9 @@ struct ChatAndPromptComposerStoresTests {
                 )
             ]
         )
-        let agentEvent = AgentSessionEvent(
-            sessionID: PresentationPreviewSeeds.projectSessionID,
-            actorTag: .mainAgent,
-            payload: .agentResponseEmitted(
-                responsePreview: ChatAndComposerTestTokens.secondTurnResponse,
-                blobReference: nil,
-                hasFileChangesInTurn: true,
-                grillQuestion: grillPayload
-            )
-        )
+        let (userEvent, agentEvent) = makeSecondTurnEvents(secondPromptID: secondPromptID, grillPayload: grillPayload)
 
         store.applySessionEvent(userEvent)
-        // Дубликат того же ID игнорируется идемпотентно.
         store.applySessionEvent(userEvent)
         store.applySessionEvent(agentEvent)
 
@@ -209,10 +183,58 @@ struct ChatAndPromptComposerStoresTests {
         #expect(store.messages.count == 2)
 
         let recordedRollback = try #require(capturedRollbackArgs)
-        #expect(recordedRollback.0 == PresentationPreviewSeeds.projectSessionID)
-        #expect(recordedRollback.1 == secondPromptID)
-        #expect(recordedRollback.2 == .mainAgent)
-        #expect(recordedRollback.3 == true)
+        #expect(recordedRollback.sessionID == PresentationPreviewSeeds.projectSessionID)
+        #expect(recordedRollback.userEventID == secondPromptID)
+        #expect(recordedRollback.actorTag == .mainAgent)
+        #expect(recordedRollback.revertFiles == true)
+    }
+
+    private func assertStreamingChunksAccumulation(in store: ChatSessionStore) {
+        store.setActiveModuleSlot(.thinking)
+        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingReasoningChunk1, isReasoning: true)
+        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingReasoningChunk2, isReasoning: true)
+        store.setActiveModuleSlot(.execution)
+        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingAssistantChunk1)
+        store.appendStreamingChunk(ChatAndComposerTestTokens.streamingAssistantChunk2)
+
+        #expect(store.isTurnInFlight)
+        #expect(store.activeModuleSlot == .execution)
+        #expect(
+            store.streamingReasoningText
+                == ChatAndComposerTestTokens.streamingReasoningChunk1 + ChatAndComposerTestTokens
+                .streamingReasoningChunk2
+        )
+        #expect(
+            store.streamingAssistantText
+                == ChatAndComposerTestTokens.streamingAssistantChunk1 + ChatAndComposerTestTokens
+                .streamingAssistantChunk2
+        )
+    }
+
+    private func makeSecondTurnEvents(
+        secondPromptID: UUID,
+        grillPayload: InteractiveGrillQuestionPayload
+    ) -> (AgentSessionEvent, AgentSessionEvent) {
+        let userEvent = AgentSessionEvent(
+            id: secondPromptID,
+            sessionID: PresentationPreviewSeeds.projectSessionID,
+            actorTag: .mainAgent,
+            payload: .userPromptSubmitted(
+                promptPreview: ChatAndComposerTestTokens.secondTurnPrompt,
+                blobReference: nil
+            )
+        )
+        let agentEvent = AgentSessionEvent(
+            sessionID: PresentationPreviewSeeds.projectSessionID,
+            actorTag: .mainAgent,
+            payload: .agentResponseEmitted(
+                responsePreview: ChatAndComposerTestTokens.secondTurnResponse,
+                blobReference: nil,
+                hasFileChangesInTurn: true,
+                grillQuestion: grillPayload
+            )
+        )
+        return (userEvent, agentEvent)
     }
 
     @Test

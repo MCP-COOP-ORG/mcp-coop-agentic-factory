@@ -9,6 +9,7 @@ import EngineSandbox
 
 /// Результат синхронизации каталога Харнеса и живых сессий MCP-пула.
 package struct RuntimeMCPSyncOutcome: Sendable, Equatable {
+    // periphery:ignore
     package let harnessCatalog: HarnessCatalogSnapshot
     package let snapshotsByServerID: [String: MCPServerSessionSnapshot]
 
@@ -23,7 +24,9 @@ package struct RuntimeMCPSyncOutcome: Sendable, Equatable {
 
 /// Результат добавления, обновления или удаления конфигурации MCP-сервера.
 package struct RuntimeMCPConfigMutationOutcome: Sendable, Equatable {
+    // periphery:ignore
     package let configFileURL: URL?
+    // periphery:ignore
     package let updatedHarnessCatalog: HarnessCatalogSnapshot
     package let reconnectedSnapshot: MCPServerSessionSnapshot?
     package let snapshotsByServerID: [String: MCPServerSessionSnapshot]
@@ -47,6 +50,7 @@ package struct RuntimeMCPManagementService: Sendable {
     package let configWriter: any MCPConnectorConfigWriting
     package let keychainStore: any MCPKeychainStoring
     package let harnessScanner: any WorkspaceHarnessScanning
+    // periphery:ignore
     package let disclosureCompiler: MCPProgressiveDisclosureCompiler
     package let resourceAttacher: any MCPResourceAttaching
     package let homeDirectoryURL: URL
@@ -159,20 +163,6 @@ package struct RuntimeMCPManagementService: Sendable {
         )
     }
 
-    /// Сохраняет недостающие секреты авторизации в `Keychain` и немедленно переподключает сервер.
-    @discardableResult
-    package func saveQuickAuthSecretsAndReconnect(
-        for server: HarnessEntityDescriptor,
-        secrets: [String: String],
-        workspaceAuthority: WorkspaceAuthority?
-    ) async -> MCPServerSessionSnapshot {
-        persistSecrets(secrets, for: server.id)
-        return await sessionPool.connectOrCheckServer(
-            server: server,
-            workspaceAuthority: workspaceAuthority
-        )
-    }
-
     /// Отключает сервер, очищает его секреты и OAuth-токены из `Keychain` и удаляет запись из файла конфигурации.
     package func deleteServerConfiguration(
         _ server: HarnessEntityDescriptor,
@@ -207,23 +197,9 @@ package struct RuntimeMCPManagementService: Sendable {
         )
     }
 
-    /// Компилирует схему `Progressive Disclosure` для привязанных MCP-инструментов выбранного когнитивного модуля.
-    package func compileProgressiveDisclosure(
-        from snapshots: [MCPServerSessionSnapshot],
-        boundServerNames: [String],
-        moduleKind: AgentModelModuleKind?,
-        isExecutionModuleActive: Bool
-    ) -> MCPProgressiveDisclosureResult {
-        disclosureCompiler.compileTools(
-            from: snapshots,
-            boundServerNames: boundServerNames,
-            moduleKind: moduleKind,
-            isExecutionModuleActive: isExecutionModuleActive
-        )
-    }
-
     /// Считывает ресурс `mcp://` через `MCPResourceAttaching`, помещает его в карантин сессии и фиксирует событие в
     /// `AgentKernel`.
+    // periphery:ignore
     package func attachResource(
         serverID: String,
         uri: String,
@@ -249,6 +225,7 @@ package struct RuntimeMCPManagementService: Sendable {
 
     /// Разбирает канонический URI `mcp://<serverID>/<resourceURI>` и прикрепляет соответствующий ресурс в карантин
     /// сессии.
+    // periphery:ignore
     package func attachResourceFromCanonicalURI(
         _ canonicalMCPURI: String,
         actorTag: AgentActorTag = .mainAgent,

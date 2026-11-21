@@ -254,7 +254,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
     }
 
     @Test
-    func `Subagents, Sandbox, Models, MCP, Slash, and @-Mention localizers produce distinct EN and RU output`() {
+    func `Subagents, Sandbox, Browser, and Cognitive localizers produce distinct EN and RU output`() {
         for actor in [AgentActorTag.mainAgent, .subAgent(index: 2)] {
             #expect(!AppStrings.actorBadge(actor).isEmpty)
             assertBilingualDistinct { AppStrings.actorRoleTitle(actor, manager: $0) }
@@ -298,7 +298,10 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             assertBilingualDistinct { AppStrings.cognitiveNodeTitle(node, manager: $0) }
             assertBilingualDistinct { AppStrings.cognitiveNodeDescription(node, manager: $0) }
         }
+    }
 
+    @Test
+    func `Models, MCP, Slash, and @-Mention localizers produce distinct EN and RU output`() {
         for mode in AgentEngineeringMode.allCases {
             assertBilingualDistinct { AppStrings.engineeringModeTitle(mode, manager: $0) }
             assertBilingualDistinct { AppStrings.engineeringModeDescription(mode, manager: $0) }
@@ -331,6 +334,10 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             assertBilingualDistinct { AppStrings.mcpTransportDescription(transport, manager: $0) }
         }
 
+        verifySlashAndAtMentionLocalizers()
+    }
+
+    private func verifySlashAndAtMentionLocalizers() {
         let slashCategories: [SlashCommandCategory] = [
             .systemHarness(.plan),
             .skill(skillEntityID: "swift", scope: .local, canonicalFilePath: "/p/SKILL.md"),

@@ -21,11 +21,13 @@ package final class AgentEventBus: Sendable {
     package init() {}
 
     /// Количество активных потоковых подписчиков `AsyncStream`.
+    // periphery:ignore
     package var activeSubscriberCount: Int {
         state.read { $0.continuations.count }
     }
 
     /// Упорядоченный список идентификаторов зарегистрированных `CQRS`-индексаторов базы знаний.
+    // periphery:ignore
     package var registeredSinkIDs: [String] {
         state.read { Array($0.knowledgeBaseSinks.keys).sorted() }
     }
@@ -45,12 +47,14 @@ package final class AgentEventBus: Sendable {
         }
     }
 
+    // periphery:ignore
     package func registerKnowledgeBaseSink(_ sink: KnowledgeBaseIndexingSink) {
         state.withLock { mutableState in
             mutableState.knowledgeBaseSinks[sink.id] = sink
         }
     }
 
+    // periphery:ignore
     package func unregisterKnowledgeBaseSink(id: String) {
         state.withLock { mutableState in
             _ = mutableState.knowledgeBaseSinks.removeValue(forKey: id)

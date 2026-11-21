@@ -178,19 +178,17 @@ package enum WorkspaceSafeFileWalker: Sendable {
         let canonicalRootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
         let workspaceRootPath = canonicalRootURL.path
 
-        let searchURL: URL
-        if let subpath, !subpath.isEmpty, subpath != AgentToolTokens.currentDirectoryDot {
-            let candidate = canonicalRootURL.appendingPathComponent(subpath).standardizedFileURL
-            guard SandboxTokens.isSubpath(candidate.path, withinRoot: workspaceRootPath) else {
-                return []
-            }
-            searchURL = candidate
-        } else {
-            searchURL = canonicalRootURL
+        guard let searchURL = resolveSearchURL(
+            canonicalRootURL: canonicalRootURL,
+            workspaceRootPath: workspaceRootPath,
+            subpath: subpath
+        ) else {
+            return []
         }
 
         var isDir: ObjCBool = false
-        guard fileManager.fileExists(atPath: searchURL.path, isDirectory: &isDir) else {
+        // Передача локального ObjCBool по адресу валидна на время синхронного вызова fileExists.
+        guard unsafe fileManager.fileExists(atPath: searchURL.path, isDirectory: &isDir) else {
             return []
         }
 
@@ -205,7 +203,6 @@ package enum WorkspaceSafeFileWalker: Sendable {
         }
 
         let ignoredGitignoreNames = loadGitignorePatterns(from: canonicalRootURL)
-
         guard let enumerator = fileManager.enumerator(
             at: searchURL,
             includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
@@ -214,79 +211,114 @@ package enum WorkspaceSafeFileWalker: Sendable {
             return []
         }
 
+        let options = WalkFilterOptions(
+            workspaceRootPath: workspaceRootPath,
+            includeFiles: includeFiles,
+            includeDirectories: includeDirectories,
+            normalizedFilter: normalizeFilePattern(filePattern),
+            ignoredGitignoreNames: ignoredGitignoreNames,
+            maxEntries: maxEntries
+        )
+        return collectWalkEntries(enumerator: enumerator, options: options)
+    }
+
+    private struct WalkFilterOptions {
+        let workspaceRootPath: String
+        let includeFiles: Bool
+        let includeDirectories: Bool
+        let normalizedFilter: String?
+        let ignoredGitignoreNames: Set<String>
+        let maxEntries: Int?
+    }
+
+    private static func resolveSearchURL(
+        canonicalRootURL: URL,
+        workspaceRootPath: String,
+        subpath: String?
+    ) -> URL? {
+        guard let subpath, !subpath.isEmpty, subpath != AgentToolTokens.currentDirectoryDot else {
+            return canonicalRootURL
+        }
+        let candidate = canonicalRootURL.appendingPathComponent(subpath).standardizedFileURL
+        guard SandboxTokens.isSubpath(candidate.path, withinRoot: workspaceRootPath) else {
+            return nil
+        }
+        return candidate
+    }
+
+    private static func collectWalkEntries(
+        enumerator: FileManager.DirectoryEnumerator,
+        options: WalkFilterOptions
+    ) -> [WorkspaceIndexedEntry] {
         var results: [WorkspaceIndexedEntry] = []
-        let normalizedFilter = normalizeFilePattern(filePattern)
 
         while let itemURL = enumerator.nextObject() as? URL {
-            if let maxEntries, results.count >= maxEntries {
+            if let maxEntries = options.maxEntries, results.count >= maxEntries {
                 break
             }
-
-            let name = itemURL.lastPathComponent
-            if AgentToolTokens.ignoredSearchDirectories.contains(name) || ignoredGitignoreNames.contains(name) {
-                enumerator.skipDescendants()
-                continue
+            if let entry = evaluateWalkItem(itemURL: itemURL, enumerator: enumerator, options: options) {
+                results.append(entry)
             }
-
-            guard let values = try? itemURL.resourceValues(
-                forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
-            ) else {
-                continue
-            }
-
-            if values.isSymbolicLink == true {
-                continue
-            }
-
-            let isDirectory = values.isDirectory == true
-            let isFile = values.isRegularFile == true
-
-            if isDirectory && !includeDirectories {
-                continue
-            }
-            if isFile && !includeFiles {
-                continue
-            }
-            if !isDirectory && !isFile {
-                continue
-            }
-
-            let canonicalItem = itemURL.resolvingSymlinksInPath().standardizedFileURL
-            guard SandboxTokens.isSubpath(canonicalItem.path, withinRoot: workspaceRootPath) else {
-                continue
-            }
-
-            let relPath = PathCanonicalizer.relativePath(
-                fromRootPath: workspaceRootPath,
-                toTargetPath: canonicalItem.path
-            )
-            guard !relPath.isEmpty else { continue }
-
-            if ProtectedPathPolicy.isSecretOrProtectedAttachment(url: canonicalItem, relativePath: relPath) {
-                if isDirectory {
-                    enumerator.skipDescendants()
-                }
-                continue
-            }
-
-            if let filter = normalizedFilter, !filter.isEmpty {
-                guard relPath.localizedCaseInsensitiveContains(filter)
-                    || canonicalItem.lastPathComponent.localizedCaseInsensitiveContains(filter) else {
-                    continue
-                }
-            }
-
-            results.append(
-                WorkspaceIndexedEntry(
-                    url: canonicalItem,
-                    relativePath: relPath,
-                    isDirectory: isDirectory,
-                    byteCount: isFile ? (values.fileSize ?? 0) : 0
-                )
-            )
         }
 
         return results.sorted { $0.relativePath.localizedStandardCompare($1.relativePath) == .orderedAscending }
+    }
+
+    private static func evaluateWalkItem(
+        itemURL: URL,
+        enumerator: FileManager.DirectoryEnumerator,
+        options: WalkFilterOptions
+    ) -> WorkspaceIndexedEntry? {
+        let name = itemURL.lastPathComponent
+        if AgentToolTokens.ignoredSearchDirectories.contains(name) || options.ignoredGitignoreNames.contains(name) {
+            enumerator.skipDescendants()
+            return nil
+        }
+
+        guard let values = try? itemURL.resourceValues(
+                  forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+              ),
+              values.isSymbolicLink != true else {
+            return nil
+        }
+
+        let isDirectory = values.isDirectory == true
+        let isFile = values.isRegularFile == true
+        guard (isDirectory && options.includeDirectories) || (isFile && options.includeFiles) else {
+            return nil
+        }
+
+        let canonicalItem = itemURL.resolvingSymlinksInPath().standardizedFileURL
+        guard SandboxTokens.isSubpath(canonicalItem.path, withinRoot: options.workspaceRootPath) else {
+            return nil
+        }
+
+        let relPath = PathCanonicalizer.relativePath(
+            fromRootPath: options.workspaceRootPath,
+            toTargetPath: canonicalItem.path
+        )
+        guard !relPath.isEmpty else { return nil }
+
+        if ProtectedPathPolicy.isSecretOrProtectedAttachment(url: canonicalItem, relativePath: relPath) {
+            if isDirectory {
+                enumerator.skipDescendants()
+            }
+            return nil
+        }
+
+        if let filter = options.normalizedFilter, !filter.isEmpty {
+            guard relPath.localizedCaseInsensitiveContains(filter)
+                || canonicalItem.lastPathComponent.localizedCaseInsensitiveContains(filter) else {
+                return nil
+            }
+        }
+
+        return WorkspaceIndexedEntry(
+            url: canonicalItem,
+            relativePath: relPath,
+            isDirectory: isDirectory,
+            byteCount: isFile ? (values.fileSize ?? 0) : 0
+        )
     }
 
     private static func loadGitignorePatterns(from rootURL: URL) -> Set<String> {

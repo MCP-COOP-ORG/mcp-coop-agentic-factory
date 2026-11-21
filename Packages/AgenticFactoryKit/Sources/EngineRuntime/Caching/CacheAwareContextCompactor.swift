@@ -84,7 +84,18 @@ package struct CacheAwareContextCompactor: Sendable {
             )
         }
 
-        let candidateRange = 0 ..< (messages.count - protectedCount)
+        return compactCandidateMessages(
+            messages: messages,
+            candidateRange: 0 ..< (messages.count - protectedCount),
+            minMaskingChars: minMaskingChars
+        )
+    }
+
+    private static func compactCandidateMessages(
+        messages: [LLMChatMessage],
+        candidateRange: Range<Int>,
+        minMaskingChars: Int
+    ) -> ContextCompactionResult {
         var updatedMessages = messages
         var totalSavedTokens = 0
         var compactedCount = 0
@@ -102,39 +113,11 @@ package struct CacheAwareContextCompactor: Sendable {
             }
 
             let originalTokens = HarnessTokens.estimateTokens(for: msg.content)
-            let resolvedToolName = resolveToolName(for: msg, in: messages)
-            let passport: String
-
-            if resolvedToolName == AgentToolTokens.readFileToolName {
-                let path = extractPath(for: msg.toolCallID, in: messages) ?? AgentToolTokens.readFileToolName
-                let shortHash = SHA256Digest.shortHex(
-                    for: msg.content,
-                    length: AgentCacheTokens.shortHashPrefixLength
-                )
-                let lineCount = msg.content.components(separatedBy: .newlines).count
-                passport = AgentCacheTokens.makeCompactedReadFilePassport(
-                    path: path,
-                    shortHash: shortHash,
-                    lineCount: lineCount
-                )
-            } else if resolvedToolName == AgentToolTokens.runCommandToolName {
-                let lines = msg.content.components(separatedBy: .newlines)
-                let headLines = lines.prefix(AgentCacheTokens.previewHeadLinesCount)
-                    .joined(separator: AgentToolTokens.newlineString)
-                let tailLines = lines.suffix(AgentCacheTokens.previewTailLinesCount)
-                    .joined(separator: AgentToolTokens.newlineString)
-                passport = AgentCacheTokens.makeCompactedCommandPassport(
-                    lineCount: lines.count,
-                    headPreview: headLines,
-                    tailPreview: tailLines
-                )
-            } else {
-                let toolName = resolvedToolName ?? AgentCacheTokens.fallbackGenericToolName
-                passport = AgentCacheTokens.makeCompactedGenericToolPassport(
-                    toolName: toolName,
-                    originalTokens: originalTokens
-                )
-            }
+            let passport = buildCompactedPassport(
+                for: msg,
+                in: messages,
+                originalTokens: originalTokens
+            )
 
             let compactedTokens = HarnessTokens.estimateTokens(for: passport)
             let saved = max(0, originalTokens - compactedTokens)
@@ -158,6 +141,44 @@ package struct CacheAwareContextCompactor: Sendable {
             compactionApplied: true,
             compactedMessagesCount: compactedCount,
             savedTokens: totalSavedTokens
+        )
+    }
+
+    private static func buildCompactedPassport(
+        for msg: LLMChatMessage,
+        in messages: [LLMChatMessage],
+        originalTokens: Int
+    ) -> String {
+        let resolvedToolName = resolveToolName(for: msg, in: messages)
+        if resolvedToolName == AgentToolTokens.readFileToolName {
+            let path = extractPath(for: msg.toolCallID, in: messages) ?? AgentToolTokens.readFileToolName
+            let shortHash = SHA256Digest.shortHex(
+                for: msg.content,
+                length: AgentCacheTokens.shortHashPrefixLength
+            )
+            let lineCount = msg.content.components(separatedBy: .newlines).count
+            return AgentCacheTokens.makeCompactedReadFilePassport(
+                path: path,
+                shortHash: shortHash,
+                lineCount: lineCount
+            )
+        }
+        if resolvedToolName == AgentToolTokens.runCommandToolName {
+            let lines = msg.content.components(separatedBy: .newlines)
+            let headLines = lines.prefix(AgentCacheTokens.previewHeadLinesCount)
+                .joined(separator: AgentToolTokens.newlineString)
+            let tailLines = lines.suffix(AgentCacheTokens.previewTailLinesCount)
+                .joined(separator: AgentToolTokens.newlineString)
+            return AgentCacheTokens.makeCompactedCommandPassport(
+                lineCount: lines.count,
+                headPreview: headLines,
+                tailPreview: tailLines
+            )
+        }
+        let toolName = resolvedToolName ?? AgentCacheTokens.fallbackGenericToolName
+        return AgentCacheTokens.makeCompactedGenericToolPassport(
+            toolName: toolName,
+            originalTokens: originalTokens
         )
     }
 

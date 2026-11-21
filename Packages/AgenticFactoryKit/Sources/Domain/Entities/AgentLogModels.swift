@@ -50,14 +50,17 @@ package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable 
         runtimeRecord.message
     }
 
+    // periphery:ignore
     package var timestamp: Date {
         runtimeRecord.timestamp
     }
 
+    // periphery:ignore
     package var turnID: UUID? {
         runtimeRecord.turnID
     }
 
+    // periphery:ignore
     package var category: AgentLogCategory {
         runtimeRecord.category
     }
@@ -74,6 +77,7 @@ package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable 
         runtimeRecord.durationMilliseconds
     }
 
+    // periphery:ignore
     package var criterion: AgentLogLevel {
         runtimeRecord.level
     }
@@ -89,6 +93,7 @@ package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable 
         self.runtimeRecord = runtimeRecord
     }
 
+    // periphery:ignore
     package init(
         id: UUID = UUID(),
         level: AgentLogLevel,

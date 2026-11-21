@@ -44,6 +44,7 @@ package enum AgentModelModuleKind: String, CaseIterable, Identifiable, Sendable,
         rawValue
     }
 
+    // periphery:ignore
     private static let tileIDInfix = "_pipeline_model_"
 
     /// Код модуля в квадратных скобках ([THK], [DEC], [EXC]).
@@ -51,12 +52,8 @@ package enum AgentModelModuleKind: String, CaseIterable, Identifiable, Sendable,
         "[\(rawValue)]"
     }
 
-    /// Генерирует детерминированный ID плитки модуля для конкретного кода агента ("MA_pipeline_model_thk").
-    package func tileID(for actorCode: String) -> String {
-        "\(actorCode)\(Self.tileIDInfix)\(rawValue.lowercased())"
-    }
-
     /// Восстанавливает тип когнитивного модуля по ID плитки.
+    // periphery:ignore
     package static func moduleKind(fromTileID tileID: String) -> AgentModelModuleKind? {
         let normalizedID = tileID.lowercased()
         for kind in allCases where normalizedID.contains("\(tileIDInfix)\(kind.rawValue.lowercased())") {

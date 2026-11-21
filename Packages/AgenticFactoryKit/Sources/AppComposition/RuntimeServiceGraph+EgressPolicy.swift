@@ -7,7 +7,6 @@ import Domain
 import EngineRuntime
 import EngineSandbox
 import Foundation
-import PlatformServices
 
 extension RuntimeServiceGraph {
     private enum EgressPolicyTokens {
@@ -53,13 +52,24 @@ extension RuntimeServiceGraph {
             kind: .networkDomainConfirmation(domain: normalizedDomain, port: port)
         )
         let resolution = await escalationBridge.resolveCommandEscalation(escalationRequest)
+        return await handleEgressEscalationResolution(
+            resolution,
+            normalizedDomain: normalizedDomain,
+            activeProjectID: activeProject?.id
+        )
+    }
 
+    private func handleEgressEscalationResolution(
+        _ resolution: AgentEscalationResolution,
+        normalizedDomain: String,
+        activeProjectID: UUID?
+    ) async -> Bool {
         switch resolution {
         case .deny:
             sandboxPolicyService.upsertPermissionRule(
                 LocalPermissionRule(
                     scope: .session,
-                    projectID: activeProject?.id,
+                    projectID: activeProjectID,
                     subject: .networkDomain(normalizedDomain),
                     resolution: .deny
                 )
@@ -71,7 +81,7 @@ extension RuntimeServiceGraph {
             sandboxPolicyService.upsertPermissionRule(
                 LocalPermissionRule(
                     scope: .session,
-                    projectID: activeProject?.id,
+                    projectID: activeProjectID,
                     subject: .networkDomain(normalizedDomain),
                     resolution: .approveOnce
                 )
@@ -80,7 +90,7 @@ extension RuntimeServiceGraph {
 
         case .allowForProject:
             await allowDomainAndCompanionInSessionProxy(normalizedDomain)
-            if let projectID = activeProject?.id {
+            if let projectID = activeProjectID {
                 await persistAllowedNetworkDomainOffMainActor(normalizedDomain, projectID: projectID)
                 sandboxPolicyService.upsertPermissionRule(
                     LocalPermissionRule(

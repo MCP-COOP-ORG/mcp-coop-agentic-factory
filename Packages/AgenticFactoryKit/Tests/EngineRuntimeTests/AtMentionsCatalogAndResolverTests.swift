@@ -22,13 +22,59 @@ struct AtMentionsCatalogAndResolverTests {
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
+        let (graphSnapshot, alphaURL) = try makeAlphaGraphSnapshot(tempRoot: tempRoot)
+        let projectAuthority = WorkspaceAuthority(
+            mode: .projectFolder(bookmarkData: nil, displayPath: tempRoot.path),
+            rootDirectoryURL: tempRoot
+        )
+        let artifactItem = AgentArtifactItem(
+            fileName: "implementation-plan.md",
+            kind: .plan,
+            artifactFilePath: alphaURL.path,
+            byteCount: 128
+        )
+        let mcpResource = MCPDiscoveredResourceDescriptor(
+            serverID: "srv-docs",
+            serverTitle: "Swift Docs",
+            uri: "docs://concurrency",
+            name: "Strict Concurrency"
+        )
+
+        let catalogService = AtMentionCatalogService()
+        let projectCatalog = catalogService.buildCatalogSnapshot(
+            input: AtMentionCatalogInput(
+                workspaceAuthority: projectAuthority, contextGraphMode: .enabled,
+                contextGraphSnapshot: graphSnapshot,
+                changedFiles: [AgentChangedFileItem(
+                    directoryPath: "Sources", fileName: "Alpha.swift",
+                    kind: .modified, addedLines: 4, deletedLines: 1
+                )],
+                unpushedCommits: [AgentUnpushedCommitItem(
+                    commitHash: "1234567890abcdef", shortHash: "1234567", subject: "Add AlphaService"
+                )],
+                sessionArtifacts: [artifactItem], mcpResources: [mcpResource],
+                squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
+            )
+        )
+
+        assertProjectCatalogContents(projectCatalog)
+
+        let scratchAuthority = WorkspaceAuthority(mode: .scratch(sessionID: UUID()), rootDirectoryURL: tempRoot)
+        let scratchCatalog = catalogService.buildCatalogSnapshot(
+            input: AtMentionCatalogInput(
+                workspaceAuthority: scratchAuthority, contextGraphMode: .enabled,
+                contextGraphSnapshot: graphSnapshot,
+                sessionArtifacts: [artifactItem], mcpResources: [mcpResource],
+                squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
+            )
+        )
+        #expect(scratchCatalog.categories == [.subagents, .artifacts, .mcpResources])
+    }
+
+    private func makeAlphaGraphSnapshot(tempRoot: URL) throws -> (ContextGraphSnapshot, URL) {
         let sourcesDir = tempRoot.appendingPathComponent("Sources", isDirectory: true)
         try FileManager.default.createDirectory(at: sourcesDir, withIntermediateDirectories: true)
-        let swiftSource = """
-        struct AlphaService {
-            func execute() {}
-        }
-        """
+        let swiftSource = "struct AlphaService {\n    func execute() {}\n}"
         let alphaURL = sourcesDir.appendingPathComponent("Alpha.swift")
         try swiftSource.write(to: alphaURL, atomically: true, encoding: .utf8)
 
@@ -54,54 +100,10 @@ struct AtMentionsCatalogAndResolverTests {
             canonicalFilePath: tempRoot.appendingPathComponent(".context/mod-alpha.md").path,
             relativeDisplayPath: ".context/mod-alpha.md"
         )
-        let graphSnapshot = ContextGraphSnapshot(
-            nodesByID: [moduleNode.id: moduleNode],
-            orderedNodes: [moduleNode]
-        )
+        return (ContextGraphSnapshot(nodesByID: [moduleNode.id: moduleNode], orderedNodes: [moduleNode]), alphaURL)
+    }
 
-        let projectAuthority = WorkspaceAuthority(
-            mode: .projectFolder(bookmarkData: nil, displayPath: tempRoot.path),
-            rootDirectoryURL: tempRoot
-        )
-        let changedFile = AgentChangedFileItem(
-            directoryPath: "Sources",
-            fileName: "Alpha.swift",
-            kind: .modified,
-            addedLines: 4,
-            deletedLines: 1
-        )
-        let commitItem = AgentUnpushedCommitItem(
-            commitHash: "1234567890abcdef",
-            shortHash: "1234567",
-            subject: "Add AlphaService"
-        )
-        let artifactItem = AgentArtifactItem(
-            fileName: "implementation-plan.md",
-            kind: .plan,
-            artifactFilePath: alphaURL.path,
-            byteCount: 128
-        )
-        let mcpResource = MCPDiscoveredResourceDescriptor(
-            serverID: "srv-docs",
-            serverTitle: "Swift Docs",
-            uri: "docs://concurrency",
-            name: "Strict Concurrency"
-        )
-
-        let catalogService = AtMentionCatalogService()
-        let projectCatalog = catalogService.buildCatalogSnapshot(
-            input: AtMentionCatalogInput(
-                workspaceAuthority: projectAuthority,
-                contextGraphMode: .enabled,
-                contextGraphSnapshot: graphSnapshot,
-                changedFiles: [changedFile],
-                unpushedCommits: [commitItem],
-                sessionArtifacts: [artifactItem],
-                mcpResources: [mcpResource],
-                squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
-            )
-        )
-
+    private func assertProjectCatalogContents(_ projectCatalog: AtMentionCatalogSnapshot) {
         #expect(projectCatalog.categories.count == 7)
         #expect(projectCatalog.priorityCandidates.first?.target == .gitWorkingDiff)
         #expect(projectCatalog.allCandidates
@@ -124,27 +126,9 @@ struct AtMentionsCatalogAndResolverTests {
             .contains { $0.badge == .artifact && $0.insertionToken == "implementation-plan.md" })
         #expect(projectCatalog.allCandidates.contains { $0.badge == .mcpResource })
 
-        // При коллизии имён символов токен вставки дополняется относительным путём файла
         let symbolCandidates = projectCatalog.allCandidates.filter { $0.badge == .symbol && $0.title == "AlphaService" }
         #expect(symbolCandidates.count == 2)
         #expect(symbolCandidates.allSatisfy { $0.insertionToken.contains("Sources/") })
-
-        // В Scratch-режиме проектные категории скрыты (остаются только сабагенты, артефакты и MCP)
-        let scratchAuthority = WorkspaceAuthority(
-            mode: .scratch(sessionID: UUID()),
-            rootDirectoryURL: tempRoot
-        )
-        let scratchCatalog = catalogService.buildCatalogSnapshot(
-            input: AtMentionCatalogInput(
-                workspaceAuthority: scratchAuthority,
-                contextGraphMode: .enabled,
-                contextGraphSnapshot: graphSnapshot,
-                sessionArtifacts: [artifactItem],
-                mcpResources: [mcpResource],
-                squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
-            )
-        )
-        #expect(scratchCatalog.categories == [.subagents, .artifacts, .mcpResources])
     }
 
     @Test
@@ -154,14 +138,7 @@ struct AtMentionsCatalogAndResolverTests {
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
-        var manyLines = ["package struct GiantService {"]
-        for idx in 1 ... 420 {
-            manyLines.append("    func helper\(idx)() -> Int { \(idx) }")
-        }
-        manyLines.append("}")
-        let oversizedFileURL = tempRoot.appendingPathComponent("GiantService.swift")
-        try manyLines.joined(separator: "\n").write(to: oversizedFileURL, atomically: true, encoding: .utf8)
-
+        let oversizedFileURL = try makeOversizedSwiftFile(in: tempRoot)
         let oversizedBuilt = try #require(
             AtMentionPassportBuilders.buildFileMention(
                 token: "GiantService.swift",
@@ -216,6 +193,17 @@ struct AtMentionsCatalogAndResolverTests {
         #expect(readOnlyDirective.contains("Sticky Read-Only"))
     }
 
+    private func makeOversizedSwiftFile(in tempRoot: URL) throws -> URL {
+        var manyLines = ["package struct GiantService {"]
+        for idx in 1 ... 420 {
+            manyLines.append("    func helper\(idx)() -> Int { \(idx) }")
+        }
+        manyLines.append("}")
+        let oversizedFileURL = tempRoot.appendingPathComponent("GiantService.swift")
+        try manyLines.joined(separator: "\n").write(to: oversizedFileURL, atomically: true, encoding: .utf8)
+        return oversizedFileURL
+    }
+
     @Test
     func `Enforces Zero-Trust symlink/secret blocks, resolves MCP resources, and pre-warms ToolOutputReadCacheStore`(
     ) async throws {
@@ -230,22 +218,69 @@ struct AtMentionsCatalogAndResolverTests {
             try? FileManager.default.removeItem(at: outsideDir)
         }
 
-        // 1. Валидный файл в рабочей области (достаточного объёма выше порога маскирования Read-Cache)
-        let cleanURL = tempRoot.appendingPathComponent("Clean.swift")
+        let setup = try makeZeroTrustResolverSetup(tempRoot: tempRoot, outsideDir: outsideDir)
+        let mcpCandidate = try #require(setup.catalog.allCandidates.first { $0.badge == .mcpResource })
+        let attachments = [
+            AtMentionAttachment(
+                id: "file:link.txt", badge: .file, insertionToken: "link.txt",
+                displayTitle: "link.txt", target: .workspaceFile(relativePath: "link.txt")
+            ),
+            AtMentionAttachment(
+                id: "file:.env", badge: .file, insertionToken: ".env",
+                displayTitle: ".env", target: .workspaceFile(relativePath: ".env")
+            ),
+            AtMentionAttachment(candidate: mcpCandidate)
+        ]
+
+        let resolver = AtMentionContextResolver(
+            mcpResourceReader: { serverID, uri, _ in "Loaded MCP payload from \(serverID) (\(uri))" }
+        )
+        let sessionID = UUID()
+        let outcome = await resolver.resolve(
+            AtMentionResolutionRequest(
+                promptText: "Check @Clean.swift @con-cache @explorer and @missing.swift",
+                explicitAttachments: attachments, catalogSnapshot: setup.catalog,
+                workspaceAuthority: setup.authority, sessionID: sessionID, actorTag: .mainAgent,
+                contextGraphMode: .enabled, contextGraphSnapshot: setup.graph, blocksMutatingToolsInTurn: false
+            )
+        )
+
+        let xml = try #require(outcome.renderedMentionedContextXML)
+        #expect(xml.contains("deterministic-read-cache-payload-line-1"))
+        #expect(xml.contains("Loaded MCP payload from srv-1 (kb://spec)"))
+        #expect(xml.contains(AtMentionTokens.subagentDirectiveCloseTag))
+        #expect(!xml.contains("SECRET_KEY=123"))
+        #expect(!xml.contains("escaped"))
+        #expect(outcome.warnings.contains(.symlinkEscapeRejected(path: "link.txt")))
+        #expect(outcome.warnings.contains(.protectedPathBlocked(path: ".env")))
+        #expect(outcome.warnings.contains(.nonexistentTarget(token: "@missing.swift")))
+
+        let node = try #require(setup.graph.orderedNodes.first)
+        try assertPrewarmedReadCacheMatches(
+            outcome: outcome, sessionID: sessionID, node: node, graphSnapshot: setup.graph
+        )
+    }
+
+    private func makeZeroTrustResolverSetup(
+        tempRoot: URL,
+        outsideDir: URL
+    ) throws -> (
+        authority: WorkspaceAuthority,
+        graph: ContextGraphSnapshot,
+        catalog: AtMentionCatalogSnapshot
+    ) {
         let cleanSource = (1 ... 20)
             .map { "let metricValue\($0) = \"deterministic-read-cache-payload-line-\($0)\"" }
             .joined(separator: "\n")
-        try cleanSource.write(to: cleanURL, atomically: true, encoding: .utf8)
+        try cleanSource.write(to: tempRoot.appendingPathComponent("Clean.swift"), atomically: true, encoding: .utf8)
+        try "SECRET_KEY=123".write(to: tempRoot.appendingPathComponent(".env"), atomically: true, encoding: .utf8)
 
-        // 2. Секретный файл .env (должен блокироваться ProtectedPathPolicy)
-        let dotenvURL = tempRoot.appendingPathComponent(".env")
-        try "SECRET_KEY=123".write(to: dotenvURL, atomically: true, encoding: .utf8)
-
-        // 3. Симлинк наружу рабочей области (должен отклоняться symlinkEscapeRejected)
         let outsideSecretURL = outsideDir.appendingPathComponent("escape.txt")
         try "escaped".write(to: outsideSecretURL, atomically: true, encoding: .utf8)
-        let symlinkURL = tempRoot.appendingPathComponent("link.txt")
-        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: outsideSecretURL)
+        try FileManager.default.createSymbolicLink(
+            at: tempRoot.appendingPathComponent("link.txt"),
+            withDestinationURL: outsideSecretURL
+        )
 
         let node = ContextGraphNodeDescriptor(
             id: "con-cache",
@@ -276,7 +311,6 @@ struct AtMentionsCatalogAndResolverTests {
             uri: "kb://spec",
             name: "Spec Doc"
         )
-
         let catalogSnapshot = AtMentionCatalogService().buildCatalogSnapshot(
             input: AtMentionCatalogInput(
                 workspaceAuthority: authority,
@@ -286,57 +320,15 @@ struct AtMentionsCatalogAndResolverTests {
                 squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
             )
         )
+        return (authority, graphSnapshot, catalogSnapshot)
+    }
 
-        let symlinkAttachment = AtMentionAttachment(
-            id: "file:link.txt",
-            badge: .file,
-            insertionToken: "link.txt",
-            displayTitle: "link.txt",
-            target: .workspaceFile(relativePath: "link.txt")
-        )
-        let secretAttachment = AtMentionAttachment(
-            id: "file:.env",
-            badge: .file,
-            insertionToken: ".env",
-            displayTitle: ".env",
-            target: .workspaceFile(relativePath: ".env")
-        )
-        let mcpCandidate = try #require(catalogSnapshot.allCandidates.first { $0.badge == .mcpResource })
-        let mcpAttachment = AtMentionAttachment(candidate: mcpCandidate)
-
-        let resolver = AtMentionContextResolver(
-            mcpResourceReader: { serverID, uri, _ in
-                "Loaded MCP payload from \(serverID) (\(uri))"
-            }
-        )
-
-        let sessionID = UUID()
-        let outcome = await resolver.resolve(
-            AtMentionResolutionRequest(
-                promptText: "Check @Clean.swift @con-cache @explorer and @missing.swift",
-                explicitAttachments: [symlinkAttachment, secretAttachment, mcpAttachment],
-                catalogSnapshot: catalogSnapshot,
-                workspaceAuthority: authority,
-                sessionID: sessionID,
-                actorTag: .mainAgent,
-                contextGraphMode: .enabled,
-                contextGraphSnapshot: graphSnapshot,
-                blocksMutatingToolsInTurn: false
-            )
-        )
-
-        let xml = try #require(outcome.renderedMentionedContextXML)
-        #expect(xml.contains("deterministic-read-cache-payload-line-1"))
-        #expect(xml.contains("Loaded MCP payload from srv-1 (kb://spec)"))
-        #expect(xml.contains(AtMentionTokens.subagentDirectiveCloseTag))
-        #expect(!xml.contains("SECRET_KEY=123"))
-        #expect(!xml.contains("escaped"))
-
-        #expect(outcome.warnings.contains(.symlinkEscapeRejected(path: "link.txt")))
-        #expect(outcome.warnings.contains(.protectedPathBlocked(path: ".env")))
-        #expect(outcome.warnings.contains(.nonexistentTarget(token: "@missing.swift")))
-
-        // Проверка 100% совпадения прогретого Read-Cache для read_file и query_context
+    private func assertPrewarmedReadCacheMatches(
+        outcome: AtMentionResolutionOutcome,
+        sessionID: UUID,
+        node: ContextGraphNodeDescriptor,
+        graphSnapshot: ContextGraphSnapshot
+    ) throws {
         let readCacheStore = ToolOutputReadCacheStore()
         for entry in outcome.preloadedReadCacheEntries {
             readCacheStore.seedPreloadedRead(

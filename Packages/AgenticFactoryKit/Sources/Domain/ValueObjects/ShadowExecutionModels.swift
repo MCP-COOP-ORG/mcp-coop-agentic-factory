@@ -90,18 +90,6 @@ package struct ShadowExecutionDelta: Codable, Sendable, Equatable, Hashable, Ide
             || totalCount > Self.manualReviewChangedFilesThreshold
         self.createdAt = createdAt
     }
-
-    /// Определяет, требуется ли ручное подтверждение для указанных списков изменений.
-    package static func computeRequiresManualReview(
-        createdCount: Int,
-        modifiedCount: Int,
-        deletedCount: Int,
-        forceManualReview: Bool = false
-    ) -> Bool {
-        forceManualReview
-            || deletedCount > 0
-            || (createdCount + modifiedCount + deletedCount) > manualReviewChangedFilesThreshold
-    }
 }
 
 /// Составной результат теневого прогона команды: потоки процесса и файловая дельта.

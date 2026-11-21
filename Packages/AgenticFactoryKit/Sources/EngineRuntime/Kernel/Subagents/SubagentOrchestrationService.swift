@@ -73,6 +73,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         self.browserSessionRegistry = browserSessionRegistry
     }
 
+    // swiftlint:disable:next function_parameter_count
     package func executeDelegation(
         callID: String,
         rawAgentIdentifier: String,
@@ -84,78 +85,103 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
     ) async -> AgentToolResult {
         let trimmedAgent = rawAgentIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let roleSpec = systemHarnessProvider.resolveSubagent(by: trimmedAgent) else {
-            let rosterDescription = formatAvailableSubagentsRoster()
-            let isMainAgentTarget = (AgentActorTag.parse(code: trimmedAgent) == .mainAgent)
-                ||
-                (trimmedAgent
-                    .caseInsensitiveCompare(SubagentOrchestrationTokens.orchestratorRoleSlug) == .orderedSame)
-            let message = isMainAgentTarget
-                ? "\(Tokens.mainAgentRejectedPrefix)\(rosterDescription)"
-                : "\(Tokens.unknownSubagentPrefix)\(trimmedAgent)\(Tokens.unknownSubagentInfix)\(rosterDescription)"
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: AgentToolTokens.delegateSubagentToolName,
-                content: message,
-                isError: true
-            )
+            return makeUnknownSubagentResult(callID: callID, trimmedAgent: trimmedAgent)
         }
 
         let targetAgent = roleSpec.actorTag
         let sessionID = parentContext.sessionID
         let delegationRequest = SubagentDelegationRequest(
-            targetAgent: targetAgent,
-            roleSlug: roleSpec.roleSlug,
-            objective: objective,
-            targetContextNodeIDs: targetContextNodeIDs,
-            allowedRelativePaths: allowedRelativePaths,
+            targetAgent: targetAgent, roleSlug: roleSpec.roleSlug, objective: objective,
+            targetContextNodeIDs: targetContextNodeIDs, allowedRelativePaths: allowedRelativePaths,
             resetContext: resetContext
         )
 
-        do {
-            _ = try await kernel.beginAgentTurnExecution(targetAgent)
-        } catch {
-            let busyMsg = "\(Tokens.subagentBusyPrefix)\(targetAgent.bracketedBadge) \(roleSpec.displayName)\(Tokens.subagentBusySuffix)"
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: AgentToolTokens.delegateSubagentToolName,
-                content: busyMsg,
-                isError: true
-            )
+        let formattedBrief = Self.formatInboundBrief(
+            objective: objective, allowedPaths: allowedRelativePaths, targetNodes: targetContextNodeIDs
+        )
+        let promptEventID: UUID
+        switch await beginAndRecordSubagentTurn(
+            callID: callID, roleSpec: roleSpec, delegationRequest: delegationRequest, formattedBrief: formattedBrief
+        ) {
+        case let .success(recordedPromptID):
+            promptEventID = recordedPromptID
+        case let .failure(errorResult):
+            return errorResult.result
         }
 
-        let formattedBrief = Self.formatInboundBrief(
-            objective: objective,
-            allowedPaths: allowedRelativePaths,
-            targetNodes: targetContextNodeIDs
+        let prepared = await prepareSubagentExecution(
+            roleSpec: roleSpec, delegationRequest: delegationRequest,
+            formattedBrief: formattedBrief, parentContext: parentContext
+        )
+        let turnResponseEventID = UUID()
+        let activeRunningTurn = AgentTelemetryTurnSummary(
+            id: promptEventID, turnIndex: prepared.sessionSnapshot.nextTurnIndex, promptPreview: objective,
+            agentActor: targetAgent, engineeringMode: .loop, startedAt: Date(), isRunning: true
+        )
+        await uiBridge.onStreamingStarted(targetAgent)
+        await uiBridge.onSubagentStateUpdated()
+        await uiBridge.onTelemetryUpdated(activeRunningTurn)
+
+        let (outcome, wasCancelled) = await runSubagentLoop(
+            prepared: prepared, roleSpec: roleSpec, objective: objective, promptEventID: promptEventID,
+            turnResponseEventID: turnResponseEventID, activeRunningTurn: activeRunningTurn, sessionID: sessionID
         )
 
-        let promptEventID: UUID
-        do {
-            let (_, recordedPromptID) = try await kernel.recordSubagentDelegationStart(
-                request: delegationRequest,
-                formattedPrompt: formattedBrief
-            )
-            promptEventID = recordedPromptID
-        } catch {
-            await kernel.endAgentTurnExecution(targetAgent)
-            return AgentToolResult(
-                toolCallID: callID,
-                toolName: AgentToolTokens.delegateSubagentToolName,
-                content: error.localizedDescription,
-                isError: true
-            )
-        }
+        await kernel.endAgentTurnExecution(targetAgent)
+        await uiBridge.onTelemetryUpdated(nil)
 
+        return await finalizeSubagentTurn(
+            callID: callID, sessionID: sessionID, roleSpec: roleSpec,
+            turnResponseEventID: turnResponseEventID, outcome: outcome, wasCancelled: wasCancelled
+        )
+    }
+}
+
+private struct PreparedSubagentExecution {
+    let sessionSnapshot: SubagentRuntimeSessionSnapshot
+    let subagentAuthority: WorkspaceAuthority
+    let liveGraph: ContextGraphSnapshot
+    let mcpDisclosure: MCPProgressiveDisclosureResult
+    let promptOutput: HarnessSystemPromptOutput
+    let subagentToolContext: AgentToolExecutionContext
+    let subagentDispatcher: AgentToolDispatcher
+    let chatMessages: [LLMChatMessage]
+}
+
+extension SubagentOrchestrationService {
+    private func makeUnknownSubagentResult(callID: String, trimmedAgent: String) -> AgentToolResult {
+        let rosterDescription = formatAvailableSubagentsRoster()
+        let isMainAgentTarget = (AgentActorTag.parse(code: trimmedAgent) == .mainAgent)
+            || (trimmedAgent
+                .caseInsensitiveCompare(SubagentOrchestrationTokens.orchestratorRoleSlug) == .orderedSame)
+        let message = isMainAgentTarget
+            ? "\(Tokens.mainAgentRejectedPrefix)\(rosterDescription)"
+            : "\(Tokens.unknownSubagentPrefix)\(trimmedAgent)\(Tokens.unknownSubagentInfix)\(rosterDescription)"
+        return AgentToolResult(
+            toolCallID: callID,
+            toolName: AgentToolTokens.delegateSubagentToolName,
+            content: message,
+            isError: true
+        )
+    }
+
+    private func prepareSubagentExecution(
+        roleSpec: SystemHarnessAgentRoleSpec,
+        delegationRequest: SubagentDelegationRequest,
+        formattedBrief: String,
+        parentContext: AgentToolExecutionContext
+    ) async -> PreparedSubagentExecution {
+        let targetAgent = roleSpec.actorTag
+        let sessionID = parentContext.sessionID
         let liveGraph = parentContext.contextGraphMode.isEnabled ? parentContext.contextGraphSnapshot : .empty
-        let resolvedSeedNodes = targetContextNodeIDs.map { raw in
+        let resolvedSeedNodes = delegationRequest.targetContextNodeIDs.map { raw in
             liveGraph.resolveNode(matching: raw)?.id ?? raw
         }
-        let initialBriefTokens = HarnessTokens.estimateTokens(for: formattedBrief)
         _ = workingContextTracker.recordDelegationStarted(
             sessionID: sessionID,
             request: delegationRequest,
             resolvedRecommendedNodeIDs: resolvedSeedNodes,
-            estimatedInitialTokens: initialBriefTokens
+            estimatedInitialTokens: HarnessTokens.estimateTokens(for: formattedBrief)
         )
 
         let sessionSnapshot = await uiBridge.readSessionSnapshot(targetAgent)
@@ -163,69 +189,53 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         let subagentAuthority: WorkspaceAuthority = roleSpec.filesystemWriteAllowed
             ? baseAuthority
             : WorkspaceAuthority(
-                sessionID: baseAuthority.sessionID,
-                mode: baseAuthority.mode,
+                sessionID: baseAuthority.sessionID, mode: baseAuthority.mode,
                 rootDirectoryURL: baseAuthority.rootDirectoryURL,
                 capabilities: baseAuthority.capabilities.subtracting(.writeWorkspace),
-                checkoutContext: baseAuthority.checkoutContext,
-                isWorkspaceTrusted: baseAuthority.isWorkspaceTrusted
+                checkoutContext: baseAuthority.checkoutContext, isWorkspaceTrusted: baseAuthority.isWorkspaceTrusted
             )
-
         let filteredMCPSnapshots = MCPToolCallExecutor.filterSnapshots(
-            sessionSnapshot.mcpSnapshots,
-            policy: roleSpec.mcpAccessPolicy
+            sessionSnapshot.mcpSnapshots, policy: roleSpec.mcpAccessPolicy
         )
         let mcpDisclosure: MCPProgressiveDisclosureResult = roleSpec.mcpAccessPolicy.allowsMCPAccess
             ? mcpDisclosureCompiler.compileTools(
-                from: filteredMCPSnapshots,
-                boundServerNames: sessionSnapshot.boundMCPServerNames,
-                moduleKind: .execution,
-                isExecutionModuleActive: true
-            )
-            : .empty
-
+                from: filteredMCPSnapshots, boundServerNames: sessionSnapshot.boundMCPServerNames,
+                moduleKind: .execution, isExecutionModuleActive: true
+            ) : .empty
         let promptOutput = promptBuilder.build(
-            manifest: sessionSnapshot.manifest,
-            harnessCatalog: sessionSnapshot.harnessCatalog,
-            disabledHarnessIDs: sessionSnapshot.disabledHarnessIDs,
-            includeToolGuidelines: true,
-            contextGraph: liveGraph,
-            contextGraphMode: parentContext.contextGraphMode,
-            moduleKind: .execution,
-            engineeringMode: .loop,
-            mcpLazyToolsXMLSection: mcpDisclosure.availableToolsXML
+            manifest: sessionSnapshot.manifest, harnessCatalog: sessionSnapshot.harnessCatalog,
+            disabledHarnessIDs: sessionSnapshot.disabledHarnessIDs, includeToolGuidelines: true,
+            contextGraph: liveGraph, contextGraphMode: parentContext.contextGraphMode,
+            moduleKind: .execution, engineeringMode: .loop, mcpLazyToolsXMLSection: mcpDisclosure.availableToolsXML
         )
+        let subagentToolContext = buildSubagentToolContext(
+            roleSpec: roleSpec,
+            delegationRequest: delegationRequest,
+            parentContext: parentContext,
+            subagentAuthority: subagentAuthority,
+            liveGraph: liveGraph,
+            resolvedSeedNodes: resolvedSeedNodes,
+            allowedReadOnlySkillDirectoryPaths: promptOutput.allowedReadOnlySkillDirectoryPaths
+        )
+        let subagentDispatcher = makeSubagentDispatcher(roleSpec: roleSpec)
+        let chatMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
+            sessionID: sessionID, actorTag: targetAgent, artifactStore: kernel.artifactStore
+        )) ?? [LLMChatMessage(role: .user, content: formattedBrief)]
 
-        let scopedNodes = workingContextTracker.scopedNodeIDs(
-            sessionID: sessionID,
-            actorTag: targetAgent,
-            additionalNodeIDs: resolvedSeedNodes,
-            resetContext: false
+        return PreparedSubagentExecution(
+            sessionSnapshot: sessionSnapshot, subagentAuthority: subagentAuthority, liveGraph: liveGraph,
+            mcpDisclosure: mcpDisclosure, promptOutput: promptOutput, subagentToolContext: subagentToolContext,
+            subagentDispatcher: subagentDispatcher, chatMessages: chatMessages
         )
-        let subagentToolContext = AgentToolExecutionContext(
-            sessionID: sessionID,
-            actorTag: targetAgent,
-            workspaceAuthority: subagentAuthority,
-            allowedReadOnlySkillDirectoryPaths: promptOutput.allowedReadOnlySkillDirectoryPaths,
-            activeHookTileIDs: parentContext.activeHookTileIDs,
-            customHooks: parentContext.customHooks,
-            contextGraphSnapshot: liveGraph,
-            contextGraphMode: parentContext.contextGraphMode,
-            activeModuleKind: .execution,
-            isExecutionModuleActive: true,
-            scopedContextNodeIDs: scopedNodes,
-            maxScopedContextDepth: roleSpec.maxContextGraphDepth,
-            localPermissionMode: parentContext.localPermissionMode,
-            blocksMutatingTools: parentContext.blocksMutatingTools,
-            userGoalSummary: objective
-        )
+    }
 
+    private func makeSubagentDispatcher(roleSpec: SystemHarnessAgentRoleSpec) -> AgentToolDispatcher {
         let subagentMCPExecutor = MCPToolCallExecutor(
             sessionPool: mcpSessionPool,
             disclosureCompiler: mcpDisclosureCompiler,
             mcpAccessPolicy: roleSpec.mcpAccessPolicy
         )
-        let subagentDispatcher = AgentToolDispatcher(
+        return AgentToolDispatcher(
             hookDispatcher: hookDispatcher,
             mcpToolExecutor: subagentMCPExecutor,
             subagentOrchestrator: nil,
@@ -241,170 +251,247 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
                 )
             }
         )
+    }
 
-        let chatMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
-            sessionID: sessionID,
-            actorTag: targetAgent,
-            artifactStore: kernel.artifactStore
-        )) ?? [LLMChatMessage(role: .user, content: formattedBrief)]
-
-        let turnResponseEventID = UUID()
-        let activeRunningTurn = AgentTelemetryTurnSummary(
-            id: promptEventID,
-            turnIndex: sessionSnapshot.nextTurnIndex,
-            promptPreview: objective,
-            agentActor: targetAgent,
-            engineeringMode: .loop,
-            startedAt: Date(),
-            isRunning: true
-        )
-        await uiBridge.onStreamingStarted(targetAgent)
-        await uiBridge.onSubagentStateUpdated()
-        await uiBridge.onTelemetryUpdated(activeRunningTurn)
-
+    // swiftlint:disable:next function_parameter_count
+    private func runSubagentLoop(
+        prepared: PreparedSubagentExecution,
+        roleSpec: SystemHarnessAgentRoleSpec,
+        objective: String,
+        promptEventID: UUID,
+        turnResponseEventID: UUID,
+        activeRunningTurn: AgentTelemetryTurnSummary,
+        sessionID: UUID
+    ) async -> (outcome: AgentReActLoopOutcome, wasCancelled: Bool) {
+        let targetAgent = roleSpec.actorTag
         let runtimeKernel = kernel
         let tracker = workingContextTracker
         let bridge = uiBridge
         let registry = cancellationRegistry
-        let stepCounter = NonisolatedStepIndexCounter()
-        let rootURL = subagentAuthority.rootDirectoryURL
-
-        let loopRunner = AgentReActLoopRunner(
-            keychainStore: keychainStore,
-            llmClient: llmClient,
-            decisionsClient: decisionsClient,
-            toolDispatcher: subagentDispatcher,
-            systemHarnessProvider: systemHarnessProvider,
-            promptCacheCoordinator: kernel.promptCacheCoordinator,
-            readCacheStore: kernel.readCacheStore,
-            rateLimitCoordinator: kernel.rateLimitCoordinator,
-            rateLimitMode: sessionSnapshot.rateLimitMode,
-            maxIterations: roleSpec.maxReActIterations
+        let loopRunner = makeSubagentLoopRunner(prepared: prepared, roleSpec: roleSpec)
+        let onTelemetry = makeSubagentTelemetryHandler(
+            prepared: prepared, targetAgent: targetAgent, objective: objective,
+            promptEventID: promptEventID, activeRunningTurn: activeRunningTurn, sessionID: sessionID
         )
-
-        let (outcome, wasCancelled, _) = await cancellationRegistry.runInterruptibleTurn(
+        let checkpoints = makeSubagentCheckpointHandlers(
+            targetAgent: targetAgent, sessionID: sessionID, turnResponseEventID: turnResponseEventID
+        )
+        let streamHandlers = makeSubagentStreamHandlers(targetAgent: targetAgent, sessionID: sessionID)
+        let res = await cancellationRegistry.runInterruptibleTurn(
             sessionID: sessionID,
             actorTag: targetAgent,
             operation: {
                 await loopRunner.run(
-                    actorTag: targetAgent,
-                    initialMessages: chatMessages,
-                    systemPrompt: promptOutput.systemPrompt.trimmedNonEmpty,
-                    thinkingChain: sessionSnapshot.executionChain,
-                    executionChain: sessionSnapshot.executionChain,
-                    decisionChain: sessionSnapshot.decisionChain,
-                    toolContext: subagentToolContext,
+                    actorTag: targetAgent, initialMessages: prepared.chatMessages,
+                    systemPrompt: prepared.promptOutput.systemPrompt.trimmedNonEmpty,
+                    thinkingChain: prepared.sessionSnapshot.executionChain,
+                    executionChain: prepared.sessionSnapshot.executionChain,
+                    decisionChain: prepared.sessionSnapshot.decisionChain,
+                    toolContext: prepared.subagentToolContext,
                     mcpToolsByModule: [
-                        .thinking: mcpDisclosure.tools,
-                        .execution: mcpDisclosure.tools
+                        .thinking: prepared.mcpDisclosure.tools,
+                        .execution: prepared.mcpDisclosure.tools
                     ],
-                    onActiveModuleChanged: { moduleKind in
-                        await bridge.onActiveModuleChanged(targetAgent, moduleKind)
-                    },
-                    onChunkEmitted: { chunk in
-                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
-                        await bridge.onStreamingChunk(targetAgent, chunk)
-                    },
-                    onPartialStepReset: {
-                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
-                        await bridge.onStreamingPartialReset(targetAgent)
-                    },
-                    onLogEmitted: { logRecord in
-                        try? await runtimeKernel.emitRuntimeLog(logRecord)
-                    },
-                    onStepStarted: { step in
-                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
-                        await bridge.onStepStarted(targetAgent, step)
-                    },
-                    onStepCompleted: { step in
-                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
-                        await bridge.onStepCompleted(targetAgent, step)
-                    },
-                    onCaptureFileCheckpoint: { relativePath in
-                        guard let parentEventID = await runtimeKernel.lastSubmittedUserPromptEventID else { return }
-                        try? await runtimeKernel.captureFileCheckpointIfNeeded(
-                            forTurnUserEventID: parentEventID,
-                            relativePath: relativePath
-                        )
-                    },
-                    onTurnCheckpointUpdated: { partialResponse, partialSteps, durationMs, hasFileChanges in
-                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
-                        try? await runtimeKernel.recordAgentResponse(
-                            partialResponse,
-                            eventID: turnResponseEventID,
-                            steps: partialSteps,
-                            totalDurationMilliseconds: durationMs,
-                            hasFileChangesInTurn: hasFileChanges,
-                            actorTag: targetAgent
-                        )
-                    },
-                    onStepTelemetryEmitted: { report in
-                        guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
-                        let stepIdx = stepCounter.next()
-                        let record = AgentTelemetryStepRecord(
-                            projectID: sessionSnapshot.projectID,
-                            projectName: sessionSnapshot.projectName,
-                            sessionID: sessionID,
-                            turnID: promptEventID,
-                            turnIndex: sessionSnapshot.nextTurnIndex,
-                            promptPreview: objective,
-                            stepIndex: stepIdx,
-                            agentActor: targetAgent,
-                            engineeringMode: .loop,
-                            moduleKind: report.moduleKind == .decision ? .decision : .execution,
-                            providerKind: report.providerKind,
-                            modelID: report.modelID,
-                            modelDisplayName: report.modelDisplayName,
-                            usage: report.usage,
-                            systemPromptTokens: report.systemPromptTokens,
-                            declaredToolCount: report.declaredToolCount,
-                            toolCallsEmittedCount: report.toolCallsEmittedCount,
-                            ttftMilliseconds: report.ttftMilliseconds,
-                            durationMilliseconds: report.durationMilliseconds,
-                            finishStatus: report.finishStatus,
-                            cacheAnalytics: report.cacheAnalytics,
-                            toolExecutionDurationMilliseconds: report.toolExecutionDurationMilliseconds,
-                            toolFailuresCount: report.toolFailuresCount,
-                            wasFailoverAttempt: report.wasFailoverAttempt
-                        )
-                        try? await runtimeKernel.recordTelemetryStep(record)
-                        _ = tracker.recordStepWindowTokens(
-                            sessionID: sessionID,
-                            actorTag: targetAgent,
-                            totalWindowTokens: report.usage.totalTokens
-                        )
-                        await bridge.onSubagentStateUpdated()
-                        await bridge.onTelemetryUpdated(activeRunningTurn)
-                    },
+                    onActiveModuleChanged: { await bridge.onActiveModuleChanged(targetAgent, $0) },
+                    onChunkEmitted: streamHandlers.onChunk,
+                    onPartialStepReset: streamHandlers.onPartialReset,
+                    onLogEmitted: { try? await runtimeKernel.emitRuntimeLog($0) },
+                    onStepStarted: streamHandlers.onStepStarted,
+                    onStepCompleted: streamHandlers.onStepCompleted,
+                    onCaptureFileCheckpoint: checkpoints.onCaptureFileCheckpoint,
+                    onTurnCheckpointUpdated: checkpoints.onTurnCheckpointUpdated,
+                    onStepTelemetryEmitted: onTelemetry,
                     onWorkspaceToolCompleted: { completedCall, completedResult in
                         guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                         _ = tracker.recordToolCallCompleted(
-                            sessionID: sessionID,
-                            actorTag: targetAgent,
-                            call: completedCall,
-                            result: completedResult,
-                            workspaceRootURL: rootURL,
-                            contextGraph: liveGraph
+                            sessionID: sessionID, actorTag: targetAgent, call: completedCall,
+                            result: completedResult, workspaceRootURL: prepared.subagentAuthority.rootDirectoryURL,
+                            contextGraph: prepared.liveGraph
                         )
                         await bridge.onSubagentStateUpdated()
                     }
                 )
             },
-            onCancelledFallback: {
-                .failed(errorMessage: AgentToolTokens.subagentStoppedByUserNotice)
+            onCancelledFallback: { .failed(errorMessage: AgentToolTokens.subagentStoppedByUserNotice) }
+        )
+        return (res.value, res.wasCancelled)
+    }
+
+    private struct SubagentStreamHandlers {
+        let onChunk: @Sendable (String) async -> Void
+        let onPartialReset: @Sendable () async -> Void
+        let onStepStarted: @Sendable (ConversationAgentStepItem) async -> Void
+        let onStepCompleted: @Sendable (ConversationAgentStepItem) async -> Void
+    }
+
+    private func makeSubagentStreamHandlers(
+        targetAgent: AgentActorTag,
+        sessionID: UUID
+    ) -> SubagentStreamHandlers {
+        let bridge = uiBridge
+        let registry = cancellationRegistry
+        let onChunk: @Sendable (String) async -> Void = { chunk in
+            guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+            await bridge.onStreamingChunk(targetAgent, chunk)
+        }
+        let onPartialReset: @Sendable () async -> Void = {
+            guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+            await bridge.onStreamingPartialReset(targetAgent)
+        }
+        let onStepStarted: @Sendable (ConversationAgentStepItem) async -> Void = { step in
+            guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+            await bridge.onStepStarted(targetAgent, step)
+        }
+        let onStepCompleted: @Sendable (ConversationAgentStepItem) async -> Void = { step in
+            guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+            await bridge.onStepCompleted(targetAgent, step)
+        }
+        return SubagentStreamHandlers(
+            onChunk: onChunk,
+            onPartialReset: onPartialReset,
+            onStepStarted: onStepStarted,
+            onStepCompleted: onStepCompleted
+        )
+    }
+
+    private func makeSubagentLoopRunner(
+        prepared: PreparedSubagentExecution,
+        roleSpec: SystemHarnessAgentRoleSpec
+    ) -> AgentReActLoopRunner {
+        AgentReActLoopRunner(
+            keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient,
+            toolDispatcher: prepared.subagentDispatcher, systemHarnessProvider: systemHarnessProvider,
+            promptCacheCoordinator: kernel.promptCacheCoordinator, readCacheStore: kernel.readCacheStore,
+            rateLimitCoordinator: kernel.rateLimitCoordinator,
+            rateLimitMode: prepared.sessionSnapshot.rateLimitMode, maxIterations: roleSpec.maxReActIterations
+        )
+    }
+
+    private struct SubagentToolResultError: Error {
+        let result: AgentToolResult
+    }
+
+    private func beginAndRecordSubagentTurn(
+        callID: String,
+        roleSpec: SystemHarnessAgentRoleSpec,
+        delegationRequest: SubagentDelegationRequest,
+        formattedBrief: String
+    ) async -> Result<UUID, SubagentToolResultError> {
+        let targetAgent = roleSpec.actorTag
+        do {
+            _ = try await kernel.beginAgentTurnExecution(targetAgent)
+        } catch {
+            let busyMsg = "\(Tokens.subagentBusyPrefix)\(targetAgent.bracketedBadge) \(roleSpec.displayName)\(Tokens.subagentBusySuffix)"
+            return .failure(SubagentToolResultError(result: AgentToolResult(
+                toolCallID: callID, toolName: AgentToolTokens.delegateSubagentToolName,
+                content: busyMsg, isError: true
+            )))
+        }
+        do {
+            let (_, recordedPromptID) = try await kernel.recordSubagentDelegationStart(
+                request: delegationRequest, formattedPrompt: formattedBrief
+            )
+            return .success(recordedPromptID)
+        } catch {
+            await kernel.endAgentTurnExecution(targetAgent)
+            return .failure(SubagentToolResultError(result: AgentToolResult(
+                toolCallID: callID, toolName: AgentToolTokens.delegateSubagentToolName,
+                content: error.localizedDescription, isError: true
+            )))
+        }
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func buildSubagentToolContext(
+        roleSpec: SystemHarnessAgentRoleSpec,
+        delegationRequest: SubagentDelegationRequest,
+        parentContext: AgentToolExecutionContext,
+        subagentAuthority: WorkspaceAuthority,
+        liveGraph: ContextGraphSnapshot,
+        resolvedSeedNodes: [String],
+        allowedReadOnlySkillDirectoryPaths: [String]
+    ) -> AgentToolExecutionContext {
+        let targetAgent = roleSpec.actorTag
+        let sessionID = parentContext.sessionID
+        let scopedNodes = workingContextTracker.scopedNodeIDs(
+            sessionID: sessionID, actorTag: targetAgent, additionalNodeIDs: resolvedSeedNodes, resetContext: false
+        )
+        return AgentToolExecutionContext(
+            sessionID: sessionID, actorTag: targetAgent, workspaceAuthority: subagentAuthority,
+            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths,
+            activeHookTileIDs: parentContext.activeHookTileIDs, customHooks: parentContext.customHooks,
+            contextGraphSnapshot: liveGraph, contextGraphMode: parentContext.contextGraphMode,
+            activeModuleKind: .execution, isExecutionModuleActive: true, scopedContextNodeIDs: scopedNodes,
+            maxScopedContextDepth: roleSpec.maxContextGraphDepth,
+            localPermissionMode: parentContext.localPermissionMode,
+            blocksMutatingTools: parentContext.blocksMutatingTools,
+            userGoalSummary: delegationRequest.objective
+        )
+    }
+
+    private func makeSubagentCheckpointHandlers(
+        targetAgent: AgentActorTag,
+        sessionID: UUID,
+        turnResponseEventID: UUID
+    ) -> (
+        onCaptureFileCheckpoint: @Sendable (String) async -> Void,
+        onTurnCheckpointUpdated: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void
+    ) {
+        let runtimeKernel = kernel
+        let registry = cancellationRegistry
+        let onCapture: @Sendable (String) async -> Void = { relativePath in
+            guard let parentEventID = await runtimeKernel.lastSubmittedUserPromptEventID else { return }
+            try? await runtimeKernel.captureFileCheckpointIfNeeded(
+                forTurnUserEventID: parentEventID, relativePath: relativePath
+            )
+        }
+        let onTurnUpdate: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async
+            -> Void = { partial, steps, durationMs, hasChanges in
+                guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+                try? await runtimeKernel.recordAgentResponse(
+                    partial, eventID: turnResponseEventID, steps: steps,
+                    totalDurationMilliseconds: durationMs, hasFileChangesInTurn: hasChanges,
+                    actorTag: targetAgent
+                )
             }
-        )
+        return (onCapture, onTurnUpdate)
+    }
 
-        await kernel.endAgentTurnExecution(targetAgent)
-        await uiBridge.onTelemetryUpdated(nil)
-
-        return await finalizeSubagentTurn(
-            callID: callID,
-            sessionID: sessionID,
-            roleSpec: roleSpec,
-            turnResponseEventID: turnResponseEventID,
-            outcome: outcome,
-            wasCancelled: wasCancelled
-        )
+    private func makeSubagentTelemetryHandler(
+        prepared: PreparedSubagentExecution,
+        targetAgent: AgentActorTag,
+        objective: String,
+        promptEventID: UUID,
+        activeRunningTurn: AgentTelemetryTurnSummary,
+        sessionID: UUID
+    ) -> @Sendable (CognitiveStepTelemetryReport) async -> Void {
+        let runtimeKernel = kernel
+        let tracker = workingContextTracker
+        let bridge = uiBridge
+        let registry = cancellationRegistry
+        let stepCounter = NonisolatedStepIndexCounter()
+        let snapshot = prepared.sessionSnapshot
+        return { report in
+            guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+            let record = AgentTelemetryStepRecord(
+                projectID: snapshot.projectID, projectName: snapshot.projectName,
+                sessionID: sessionID, turnID: promptEventID, turnIndex: snapshot.nextTurnIndex,
+                promptPreview: objective, stepIndex: stepCounter.next(), agentActor: targetAgent,
+                engineeringMode: .loop, moduleKind: report.moduleKind == .decision ? .decision : .execution,
+                providerKind: report.providerKind, modelID: report.modelID, modelDisplayName: report.modelDisplayName,
+                usage: report.usage, systemPromptTokens: report.systemPromptTokens,
+                declaredToolCount: report.declaredToolCount, toolCallsEmittedCount: report.toolCallsEmittedCount,
+                ttftMilliseconds: report.ttftMilliseconds, durationMilliseconds: report.durationMilliseconds,
+                finishStatus: report.finishStatus, cacheAnalytics: report.cacheAnalytics,
+                toolExecutionDurationMilliseconds: report.toolExecutionDurationMilliseconds,
+                toolFailuresCount: report.toolFailuresCount, wasFailoverAttempt: report.wasFailoverAttempt
+            )
+            try? await runtimeKernel.recordTelemetryStep(record)
+            _ = tracker.recordStepWindowTokens(
+                sessionID: sessionID, actorTag: targetAgent, totalWindowTokens: report.usage.totalTokens
+            )
+            await bridge.onSubagentStateUpdated()
+            await bridge.onTelemetryUpdated(activeRunningTurn)
+        }
     }
 }

@@ -9,11 +9,9 @@ import Foundation
 package enum InfoTileSyntaxTokens: Sendable {
     package static let codeOpeningBracket = "["
     package static let codeClosingBracket = "]"
-    package static let tagCountOpeningParenthesis = "("
-    package static let tagCountClosingParenthesis = ")"
     package static let tagValueColon = ":"
-    package static let metadataBulletSeparator = " • "
     package static let tooltipBulletPrefix = "• "
+    // periphery:ignore
     package static let tooltipLineSeparator = "\n"
 
     /// Нормализует короткий код сущности в формат `[CODE]` (`MA` -> `[MA]`, `[MCP]` -> `[MCP]`).
@@ -34,43 +32,6 @@ package enum InfoTileSyntaxTokens: Sendable {
         }
         return "\(codeOpeningBracket)\(cleanCore)\(codeClosingBracket)"
     }
-
-    /// Форматирует счётчик элементов колонки в скобках: `3` -> `"(3)"`.
-    package static func formatCountSuffix(_ count: Int) -> String {
-        "\(tagCountOpeningParenthesis)\(max(0, count))\(tagCountClosingParenthesis)"
-    }
-
-    /// Форматирует текстовый тег второй строки: `"Skills (3)"`, `"Tokens: 128K"` или `"Flutter"`.
-    package static func formatTagText(
-        label: String,
-        count: Int? = nil,
-        valueText: String? = nil
-    ) -> String {
-        let cleanLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let valueText {
-            let cleanValue = valueText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !cleanValue.isEmpty {
-                return "\(cleanLabel)\(tagValueColon) \(cleanValue)"
-            }
-        }
-        if let count {
-            return "\(cleanLabel) \(tagCountOpeningParenthesis)\(max(0, count))\(tagCountClosingParenthesis)"
-        }
-        return cleanLabel
-    }
-
-    /// Формирует многострочный текст нативного тултипа из списка элементов тега.
-    package static func formatTooltipList(_ items: [String]) -> String? {
-        let nonEmpty = items
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        guard !nonEmpty.isEmpty else {
-            return nil
-        }
-        return nonEmpty
-            .map { "\(tooltipBulletPrefix)\($0)" }
-            .joined(separator: tooltipLineSeparator)
-    }
 }
 
 /// Тип сущности, определяющий иконку и акцентный цвет плитки.
@@ -88,6 +49,7 @@ package enum InfoTileKind: String, Sendable, Equatable, Hashable, CaseIterable {
 /// Режим управления булавкой закрепления (`Pin`) в левой рельсе плитки.
 package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     /// Плитка не использует булавку.
+    // periphery:ignore
     case none
     /// Жёстко закреплённая наверху плитка с заблокированной булавкой.
     case pinnedLocked
@@ -95,6 +57,7 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     case configurable(isPinned: Bool)
 
     /// Признак того, что плитка закреплена в верхней зоне списка.
+    // periphery:ignore
     package var isPinned: Bool {
         switch self {
         case .none:
@@ -107,6 +70,7 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     }
 
     /// Признак жёсткой блокировки позиции.
+    // periphery:ignore
     package var isLocked: Bool {
         if case .pinnedLocked = self {
             return true
@@ -115,6 +79,7 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     }
 
     /// Признак интерактивности булавки.
+    // periphery:ignore
     package var isInteractive: Bool {
         if case .configurable = self {
             return true
@@ -122,17 +87,8 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
         return false
     }
 
-    /// Отображается ли иконка булавки.
-    package var showsPinControl: Bool {
-        switch self {
-        case .none:
-            false
-        case .pinnedLocked, .configurable:
-            true
-        }
-    }
-
     /// Переключает состояние булавки для `.configurable`.
+    // periphery:ignore
     package func toggled() -> InfoTilePinMode {
         switch self {
         case .none, .pinnedLocked:

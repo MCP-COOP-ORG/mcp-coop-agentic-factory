@@ -1,58 +1,12 @@
 // ABOUTME: Domain/Entities/AgentChangeDirectoryTree.swift
 // ROLE: Группировка изменённых файлов по директориям и иерархическое компактное префиксное дерево папок.
 // BOUNDARIES: Запрещены рендеринг UI-компонентов и алгоритмы вычисления файлового диффа.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Чистая доменная модель представления дерева изменённых файлов рабочей области для инспектора Source Control.
 
 import Foundation
 
-/// Группа изменённых файлов, объединённых общей папкой рабочей области.
-package struct AgentChangeDirectoryGroup: Identifiable, Sendable, Equatable, Hashable, Codable {
-    package var id: String {
-        directoryPath
-    }
-
-    package let directoryPath: String
-    package let files: [AgentChangedFileItem]
-
-    /// Отображаемый заголовок папки в инспекторе.
-    package var displayTitle: String {
-        guard directoryPath == InspectorFileSyntaxTokens.rootDirectoryFallback else {
-            return directoryPath
-        }
-        return Self.resolveRootDirectoryDisplayTitle(from: files)
-    }
-
-    /// Извлекает имя корневой папки из путей файлов либо возвращает точку.
-    package static func resolveRootDirectoryDisplayTitle(from files: [AgentChangedFileItem]) -> String {
-        if let rootPath = files.lazy.compactMap(\.workspaceRootPath).first(where: { !$0.isEmpty }) {
-            let folderName = (rootPath as NSString).lastPathComponent
-            if !folderName.isEmpty,
-               folderName != String(InspectorFileSyntaxTokens.pathSeparatorCharacter),
-               folderName != InspectorFileSyntaxTokens.rootDirectoryFallback {
-                return folderName
-            }
-        }
-        return InspectorFileSyntaxTokens.rootDirectoryFallback
-    }
-
-    package var totalAddedLines: Int {
-        files.reduce(0) { $0 + $1.addedLines }
-    }
-
-    package var totalDeletedLines: Int {
-        files.reduce(0) { $0 + $1.deletedLines }
-    }
-
-    package init(
-        directoryPath: String,
-        files: [AgentChangedFileItem]
-    ) {
-        self.directoryPath = InspectorFileSyntaxTokens.normalizeDirectoryPath(directoryPath)
-        self.files = files
-    }
-}
-
 /// Иерархический узел компактного префиксного дерева папок с изменёнными файлами.
+// periphery:ignore
 package struct AgentChangeDirectoryTreeNode: Identifiable, Sendable, Equatable, Hashable, Codable {
     package var id: String {
         directoryPath
@@ -132,7 +86,7 @@ package struct AgentChangeDirectoryTreeNode: Identifiable, Sendable, Equatable, 
         }
 
         let sortedRootFiles = sortFilesInDirectory(rootFiles)
-        let rootDisplayTitle = AgentChangeDirectoryGroup.resolveRootDirectoryDisplayTitle(from: files)
+        let rootDisplayTitle = resolveRootDirectoryDisplayTitle(from: files)
         return [
             AgentChangeDirectoryTreeNode(
                 directoryPath: InspectorFileSyntaxTokens.rootDirectoryFallback,
@@ -141,6 +95,18 @@ package struct AgentChangeDirectoryTreeNode: Identifiable, Sendable, Equatable, 
                 files: sortedRootFiles
             )
         ]
+    }
+
+    private static func resolveRootDirectoryDisplayTitle(from files: [AgentChangedFileItem]) -> String {
+        if let rootPath = files.lazy.compactMap(\.workspaceRootPath).first(where: { !$0.isEmpty }) {
+            let folderName = (rootPath as NSString).lastPathComponent
+            if !folderName.isEmpty,
+               folderName != String(InspectorFileSyntaxTokens.pathSeparatorCharacter),
+               folderName != InspectorFileSyntaxTokens.rootDirectoryFallback {
+                return folderName
+            }
+        }
+        return InspectorFileSyntaxTokens.rootDirectoryFallback
     }
 
     private static func buildCompactedNode(from startNode: TrieDirectoryNode) -> AgentChangeDirectoryTreeNode {

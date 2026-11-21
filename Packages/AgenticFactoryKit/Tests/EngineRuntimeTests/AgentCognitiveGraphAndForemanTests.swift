@@ -59,6 +59,7 @@ struct AgentCognitiveGraphAndForemanTests {
             self.responses = MutexBox(responses)
         }
 
+        // swiftlint:disable:next async_without_await
         func evaluateDecisions(request: LLMDecisionsRequest) async throws -> LLMDecisionsResponse {
             capturedRequests.withLock { $0.append(request) }
             return responses
@@ -171,27 +172,8 @@ struct AgentCognitiveGraphAndForemanTests {
     ) async throws {
         let thkModel = Self.makeModel(title: "Thinking", modelID: "gemini-thk")
         let decModel = Self.makeModel(title: "Decision", modelID: "gemini-decision-1")
-        let keychain = InMemoryKeychainStore([
-            thkModel.id: "sk-thk",
-            decModel.id: "sk-dec"
-        ])
-
-        let consultArgs = ConsultDecisionToolArguments(
-            contextSummary: "Storage backend is ambiguous between SQLite and JSONL.",
-            questions: [
-                "storage_engine": .choice(
-                    instructions: "Pick storage backend",
-                    criteria: ["sqlite": "Relational DB", "jsonl": "Append-only log"]
-                )
-            ],
-            questionOrder: ["storage_engine"],
-            escalationQuestion: "Should we use SQLite or append-only JSONL for session storage?"
-        )
-        let consultCall = try AgentToolCall(
-            id: "consult-1",
-            toolName: AgentToolTokens.consultDecisionToolName,
-            argumentsJSON: Self.encodeDecisionCallJSON(consultArgs)
-        )
+        let keychain = InMemoryKeychainStore([thkModel.id: "sk-thk", decModel.id: "sk-dec"])
+        let consultCall = try makeAmbiguousStorageConsultCall()
 
         // Второй шаг [THK] не должен быть вызван благодаря Short-Circuit!
         let streamingClient = ModuleRoutingStreamingClient(
@@ -249,12 +231,71 @@ struct AgentCognitiveGraphAndForemanTests {
         #expect(outcome.executedSteps.first?.status == .warning)
     }
 
+    private func makeAmbiguousStorageConsultCall() throws -> AgentToolCall {
+        let consultArgs = ConsultDecisionToolArguments(
+            contextSummary: "Storage backend is ambiguous between SQLite and JSONL.",
+            questions: [
+                "storage_engine": .choice(
+                    instructions: "Pick storage backend",
+                    criteria: ["sqlite": "Relational DB", "jsonl": "Append-only log"]
+                )
+            ],
+            questionOrder: ["storage_engine"],
+            escalationQuestion: "Should we use SQLite or append-only JSONL for session storage?"
+        )
+        return try AgentToolCall(
+            id: "consult-1",
+            toolName: AgentToolTokens.consultDecisionToolName,
+            argumentsJSON: Self.encodeDecisionCallJSON(consultArgs)
+        )
+    }
+
     @Test
     func `Executes full [THK] -> [DEC] -> [EXC] -> [THK] graph, blocks direct write_file in [THK], and records branch turns`(
     ) async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
 
+        let (keychain, config) = makeFullGraphKeychainAndConfig()
+        let (streamingClient, decisionsClient) = try makeFullGraphClients()
+
+        let recordedBranches = MutexBox<[(AgentModelModuleKind, String, String)]>([])
+        let graphRunner = AgentCognitiveGraphRunner(
+            keychainStore: keychain,
+            llmClient: streamingClient,
+            decisionsClient: decisionsClient,
+            sleepProvider: { _ in }
+        )
+
+        let outcome = await graphRunner.run(
+            actorTag: .mainAgent,
+            initialThinkingMessages: [LLMChatMessage(role: .user, content: "Create EngineService")],
+            configuration: config,
+            toolContext: toolContext,
+            onChunkEmitted: { _ in },
+            onPartialStepReset: {},
+            onLogEmitted: { _ in },
+            onBranchTurnRecorded: { module, req, resp in
+                recordedBranches.withLock { $0.append((module, req, resp)) }
+            }
+        )
+
+        #expect(outcome.accumulatedResponse == "Graph turn completed cleanly.")
+        #expect(decisionsClient.capturedRequests.value.count == 1)
+        #expect(outcome.modifiedRelativePaths == ["Sources/EngineService.swift"])
+        #expect(!FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent("Direct.swift").path))
+        #expect(FileManager.default
+            .fileExists(atPath: workspaceURL.appendingPathComponent("Sources/EngineService.swift").path))
+        #expect(recordedBranches.value.count == 1)
+        #expect(recordedBranches.value[0].0 == .execution)
+        #expect(recordedBranches.value[0].2.contains("Implemented EngineService"))
+
+        let firstExecRequest = try #require(streamingClient.executionRequests.value.first)
+        #expect(firstExecRequest.messages.count == 1)
+        #expect(firstExecRequest.messages[0].content.contains("Create EngineService.swift"))
+    }
+
+    private func makeFullGraphKeychainAndConfig() -> (InMemoryKeychainStore, CognitiveGraphTurnConfiguration) {
         let thkModel = Self.makeModel(title: "Thinking", modelID: "model-thk")
         let decModel = Self.makeModel(title: "Decision", modelID: "gemini-decision-1")
         let excModel = Self.makeModel(title: "Execution", modelID: "model-exc")
@@ -263,7 +304,18 @@ struct AgentCognitiveGraphAndForemanTests {
             decModel.id: "sk-dec",
             excModel.id: "sk-exc"
         ])
+        let config = CognitiveGraphTurnConfiguration(
+            thinkingSystemPrompt: "Think prompt",
+            decisionSystemPrompt: "Decision prompt",
+            executionSystemPrompt: "Execution prompt",
+            thinkingChain: [thkModel],
+            decisionChain: [decModel],
+            executionChain: [excModel]
+        )
+        return (keychain, config)
+    }
 
+    private func makeFullGraphClients() throws -> (ModuleRoutingStreamingClient, ScriptedDecisionsClient) {
         let disallowedWriteInThk = AgentToolCall(
             id: "bad-write",
             toolName: AgentToolTokens.writeFileToolName,
@@ -319,51 +371,7 @@ struct AgentCognitiveGraphAndForemanTests {
                 usage: LLMTokenUsage(inputTokens: 64, outputTokens: 0)
             )
         ])
-
-        let recordedBranches = MutexBox<[(AgentModelModuleKind, String, String)]>([])
-        let graphRunner = AgentCognitiveGraphRunner(
-            keychainStore: keychain,
-            llmClient: streamingClient,
-            decisionsClient: decisionsClient,
-            sleepProvider: { _ in }
-        )
-        let config = CognitiveGraphTurnConfiguration(
-            thinkingSystemPrompt: "Think prompt",
-            decisionSystemPrompt: "Decision prompt",
-            executionSystemPrompt: "Execution prompt",
-            thinkingChain: [thkModel],
-            decisionChain: [decModel],
-            executionChain: [excModel]
-        )
-
-        let outcome = await graphRunner.run(
-            actorTag: .mainAgent,
-            initialThinkingMessages: [LLMChatMessage(role: .user, content: "Create EngineService")],
-            configuration: config,
-            toolContext: toolContext,
-            onChunkEmitted: { _ in },
-            onPartialStepReset: {},
-            onLogEmitted: { _ in },
-            onBranchTurnRecorded: { module, req, resp in
-                recordedBranches.withLock { $0.append((module, req, resp)) }
-            }
-        )
-
-        #expect(outcome.accumulatedResponse == "Graph turn completed cleanly.")
-        #expect(decisionsClient.capturedRequests.value.count == 1)
-        #expect(outcome.modifiedRelativePaths == ["Sources/EngineService.swift"])
-        #expect(!FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent("Direct.swift").path))
-        #expect(FileManager.default
-            .fileExists(atPath: workspaceURL.appendingPathComponent("Sources/EngineService.swift").path))
-
-        #expect(recordedBranches.value.count == 1)
-        #expect(recordedBranches.value[0].0 == .execution)
-        #expect(recordedBranches.value[0].2.contains("Implemented EngineService"))
-
-        // Убеждаемся, что в [EXC] не попали сообщения из [THK]
-        let firstExecRequest = try #require(streamingClient.executionRequests.value.first)
-        #expect(firstExecRequest.messages.count == 1)
-        #expect(firstExecRequest.messages[0].content.contains("Create EngineService.swift"))
+        return (streamingClient, decisionsClient)
     }
 
     @Test

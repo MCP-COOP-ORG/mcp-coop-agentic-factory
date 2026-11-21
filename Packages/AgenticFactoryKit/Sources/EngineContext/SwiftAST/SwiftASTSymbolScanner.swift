@@ -32,11 +32,6 @@ package struct SwiftASTSymbolScanner: Sendable {
 
     package init() {}
 
-    /// Сканирует файл по указанному `URL` и возвращает извлечённые дескрипторы символов.
-    package func scanFile(at fileURL: URL, relativeFilePath: String) -> [SwiftASTSymbolDescriptor] {
-        scanFileWithImports(at: fileURL, relativeFilePath: relativeFilePath).symbols
-    }
-
     /// Читает исходный файл и за единый лексический проход извлекает AST-символы вместе со списком импортированных
     /// модулей.
     package func scanFileWithImports(at fileURL: URL, relativeFilePath: String) -> SwiftFileASTScanResult {
@@ -111,21 +106,23 @@ package struct SwiftASTSymbolScanner: Sendable {
                 inMultilineString = true
                 idx = line.index(idx, offsetBy: Tokens.multilineQuoteDelimiterLength)
             } else if line[idx] == Tokens.doubleQuoteChar {
-                idx = line.index(after: idx)
-                while idx < line.endIndex, line[idx] != Tokens.doubleQuoteChar {
-                    idx = (line[idx] == Tokens.escapeChar && line.index(after: idx) < line.endIndex)
-                        ? line.index(idx, offsetBy: Tokens.escapedCharStep)
-                        : line.index(after: idx)
-                }
-                if idx < line.endIndex {
-                    idx = line.index(after: idx)
-                }
+                idx = skipQuotedString(in: line, from: idx)
             } else {
                 output.append(line[idx])
                 idx = line.index(after: idx)
             }
         }
         return output
+    }
+
+    private func skipQuotedString(in line: String, from startIndex: String.Index) -> String.Index {
+        var idx = line.index(after: startIndex)
+        while idx < line.endIndex, line[idx] != Tokens.doubleQuoteChar {
+            idx = (line[idx] == Tokens.escapeChar && line.index(after: idx) < line.endIndex)
+                ? line.index(idx, offsetBy: Tokens.escapedCharStep)
+                : line.index(after: idx)
+        }
+        return idx < line.endIndex ? line.index(after: idx) : idx
     }
 
     private func countBraceDelta(in text: String) -> Int {

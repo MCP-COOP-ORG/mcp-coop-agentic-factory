@@ -19,7 +19,8 @@ enum PromptAutocompleteMenuMetrics {
     static let anchorOffsetY: CGFloat = 14
     static let contentPadding: CGFloat = 10
     static let scrollerTrailingPadding: CGFloat = 10
-    static let submenuHoverIntentNanoseconds: UInt64 = 160_000_000
+    static let submenuHoverIntentMilliseconds = 160
+    static let submenuHoverIntentDelay: Duration = .milliseconds(submenuHoverIntentMilliseconds)
 }
 
 /// Основное всплывающее меню `/` команд и гибридного `@`-автодополнения в стиле macOS 26.
@@ -215,7 +216,7 @@ struct PromptPrimaryAutocompleteMenuView: View {
                 hoverIntentTask?.cancel()
                 guard hovering else { return }
                 hoverIntentTask = Task {
-                    try? await Task.sleep(nanoseconds: PromptAutocompleteMenuMetrics.submenuHoverIntentNanoseconds)
+                    try? await Task.sleep(for: PromptAutocompleteMenuMetrics.submenuHoverIntentDelay)
                     guard !Task.isCancelled else { return }
                     composerStore.selectSubmenuCategory(category)
                 }

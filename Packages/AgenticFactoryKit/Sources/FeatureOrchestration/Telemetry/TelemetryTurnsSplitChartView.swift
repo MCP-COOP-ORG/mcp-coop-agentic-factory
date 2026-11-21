@@ -25,7 +25,8 @@ struct TelemetryTurnsSplitChartView: View {
         static let yAxisLabelMinWidth: CGFloat = 38
         static let dimmedOpacity: Double = 0.28
         static let activeRingStroke: CGFloat = 1.5
-        static let runningRuleDash: [CGFloat] = [3, 3]
+        static let runningRuleDashLength: CGFloat = 3
+        static let runningRuleDash: [CGFloat] = [runningRuleDashLength, runningRuleDashLength]
         static let slotHalfExtent: Double = 0.5
         static let halfMultiplier: CGFloat = 0.5
         static let defaultViewportWidth: CGFloat = 320
@@ -286,7 +287,23 @@ struct TelemetryTurnsSplitChartView: View {
         let minVisibleSlots = max(snapshot.turns.count, Int(floor(usablePlotWidth / Tokens.barSlotWidth)))
         let xIndices = snapshot.turns.indices.map(\.self)
 
-        return Chart {
+        return turnsBarChart(colorMap: colorMap)
+            .padding(.top, Tokens.chartTopPadding)
+            .chartXScale(domain: -Tokens.slotHalfExtent ... (Double(max(1, minVisibleSlots)) - Tokens.slotHalfExtent))
+            .chartYScale(domain: 0 ... yMax)
+            .chartYAxis { turnsYAxis }
+            .chartXAxis { turnsXAxis(xIndices: xIndices) }
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle().fill(Color.clear).contentShape(Rectangle()).pointingHandCursor()
+                        .onContinuousHover { handleTurnsHover(phase: $0, proxy: proxy, geometry: geometry) }
+                        .onTapGesture { handleTurnsTap(at: $0, proxy: proxy, geometry: geometry) }
+                }
+            }
+    }
+
+    private func turnsBarChart(colorMap: [String: Color]) -> some View {
+        Chart {
             ForEach(Array(snapshot.turns.enumerated()), id: \.element.id) { idx, turn in
                 ForEach(turn.segments) { segment in
                     let opacity = segmentOpacity(for: segment, turn: turn)
@@ -302,7 +319,7 @@ struct TelemetryTurnsSplitChartView: View {
                         width: .fixed(Tokens.barWidth)
                     )
                     .foregroundStyle(color.opacity(opacity))
-                    .cornerRadius(Tokens.barCornerRadius)
+                    .clipShape(.rect(cornerRadius: Tokens.barCornerRadius))
                 }
 
                 if turn.isRunning {
@@ -312,41 +329,35 @@ struct TelemetryTurnsSplitChartView: View {
                 }
             }
         }
-        .padding(.top, Tokens.chartTopPadding)
-        .chartXScale(domain: -Tokens.slotHalfExtent ... (Double(max(1, minVisibleSlots)) - Tokens.slotHalfExtent))
-        .chartYScale(domain: 0 ... yMax)
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: DSStroke.subtle))
-                    .foregroundStyle(theme.borderSubtle.opacity(DSOpacity.borderTint))
-                if let intVal = value.as(Int.self) {
-                    AxisValueLabel {
-                        Text(AgentTelemetryTokens.formatCompactTokens(intVal))
-                            .font(DSTypography.monoMicro)
-                            .foregroundStyle(theme.textMuted)
-                            .frame(minWidth: Tokens.yAxisLabelMinWidth, alignment: .trailing)
-                    }
-                }
-            }
-        }
-        .chartXAxis {
-            AxisMarks(values: xIndices) { value in
+    }
+
+    @AxisContentBuilder
+    private var turnsYAxis: some AxisContent {
+        AxisMarks(position: .leading) { value in
+            AxisGridLine(stroke: StrokeStyle(lineWidth: DSStroke.subtle))
+                .foregroundStyle(theme.borderSubtle.opacity(DSOpacity.borderTint))
+            if let intVal = value.as(Int.self) {
                 AxisValueLabel {
-                    if let idx = value.as(Int.self), snapshot.turns.indices.contains(idx) {
-                        let turn = snapshot.turns[idx]
-                        let isSelected = turn.turnID == snapshot.selectedTurnID
-                        Text(turn.label)
-                            .font(DSTypography.monoCaption)
-                            .foregroundStyle(isSelected ? theme.accentPrimary : theme.textSecondary)
-                    }
+                    Text(AgentTelemetryTokens.formatCompactTokens(intVal))
+                        .font(DSTypography.monoMicro)
+                        .foregroundStyle(theme.textMuted)
+                        .frame(minWidth: Tokens.yAxisLabelMinWidth, alignment: .trailing)
                 }
             }
         }
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                Rectangle().fill(Color.clear).contentShape(Rectangle()).pointingHandCursor()
-                    .onContinuousHover { handleTurnsHover(phase: $0, proxy: proxy, geometry: geometry) }
-                    .onTapGesture { handleTurnsTap(at: $0, proxy: proxy, geometry: geometry) }
+    }
+
+    @AxisContentBuilder
+    private func turnsXAxis(xIndices: [Int]) -> some AxisContent {
+        AxisMarks(values: xIndices) { value in
+            AxisValueLabel {
+                if let idx = value.as(Int.self), snapshot.turns.indices.contains(idx) {
+                    let turn = snapshot.turns[idx]
+                    let isSelected = turn.turnID == snapshot.selectedTurnID
+                    Text(turn.label)
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(isSelected ? theme.accentPrimary : theme.textSecondary)
+                }
             }
         }
     }

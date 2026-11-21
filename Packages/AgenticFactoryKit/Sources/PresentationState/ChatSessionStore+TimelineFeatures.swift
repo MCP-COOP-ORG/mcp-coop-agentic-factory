@@ -187,12 +187,6 @@ package extension ChatSessionStore {
         }
     }
 
-    /// Снимает запрос подтверждения перехода к выполнению `/plan`.
-    func dismissPlanConfirmation() {
-        pendingPlanConfirmationMessageID = nil
-        isInteractiveOverlayMinimized = false
-    }
-
     /// Подтверждает переход к выполнению плана, фиксирует компактный итог `.planConfirmed` и отправляет ход.
     func confirmPlanProceed(prompt: String) async {
         let targetID = pendingPlanConfirmationMessageID ?? messages.last(where: { $0.role == .agent })?.id

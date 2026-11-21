@@ -67,36 +67,7 @@ struct ContextGraphProjectionEngineTests {
         )
 
         for index in 1 ..< nodeCount {
-            let isSystem = index < 4
-            let kind: ContextEntityKind = isSystem ? .system : (index % 5 == 0 ? .contract : .module)
-            let depth = isSystem ? 1 : (index % 3 == 0 ? 3 : 2)
-            let parentID = isSystem ? "graph:index" : "sys-\((index % 3) + 1)"
-            var relations: [ContextRelationEdge] = []
-            if index + 1 < nodeCount {
-                relations.append(
-                    ContextRelationEdge(
-                        kind: isSystem ? .contains : .uses,
-                        rawTarget: "node-\(index + 1)",
-                        resolvedNodeID: "node-\(index + 1)",
-                        isBroken: false
-                    )
-                )
-            }
-            let issues: [ContextValidationIssue] = index == 5
-                ? [ContextValidationIssue(kind: .brokenRelation, severity: .error, message: "Broken edge")]
-                : []
-            nodes.append(
-                makeNode(
-                    id: isSystem ? "sys-\(index)" : "node-\(index)",
-                    kind: kind,
-                    treeDepth: depth,
-                    tokens: 100 + index * 10,
-                    tags: index % 2 == 0 ? ["alpha"] : ["beta"],
-                    relations: relations,
-                    issues: issues
-                )
-            )
-            _ = parentID
+            nodes.append(makeSyntheticNonRootNode(index: index, nodeCount: nodeCount))
         }
 
         let nodesByID = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
@@ -113,6 +84,35 @@ struct ContextGraphProjectionEngineTests {
             systemPromptIndexTokens: turnZeroTokens,
             indexMarkdownTokens: 300,
             totalMarkdownTokens: totalTokens
+        )
+    }
+
+    private static func makeSyntheticNonRootNode(index: Int, nodeCount: Int) -> ContextGraphNodeDescriptor {
+        let isSystem = index < 4
+        let kind: ContextEntityKind = isSystem ? .system : (index % 5 == 0 ? .contract : .module)
+        let depth = isSystem ? 1 : (index % 3 == 0 ? 3 : 2)
+        var relations: [ContextRelationEdge] = []
+        if index + 1 < nodeCount {
+            relations.append(
+                ContextRelationEdge(
+                    kind: isSystem ? .contains : .uses,
+                    rawTarget: "node-\(index + 1)",
+                    resolvedNodeID: "node-\(index + 1)",
+                    isBroken: false
+                )
+            )
+        }
+        let issues: [ContextValidationIssue] = index == 5
+            ? [ContextValidationIssue(kind: .brokenRelation, severity: .error, message: "Broken edge")]
+            : []
+        return makeNode(
+            id: isSystem ? "sys-\(index)" : "node-\(index)",
+            kind: kind,
+            treeDepth: depth,
+            tokens: 100 + index * 10,
+            tags: index % 2 == 0 ? ["alpha"] : ["beta"],
+            relations: relations,
+            issues: issues
         )
     }
 

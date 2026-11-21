@@ -22,6 +22,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
     }
 
     /// Выполняет полное безопасное сканирование изменений в активной корневой директории `authority`.
+    // swiftlint:disable:next async_without_await
     package func scanChanges(for authority: WorkspaceAuthority) async -> WorkspaceChangesScanResult {
         let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
         guard FileManager.default.fileExists(atPath: rootURL.path) else {
@@ -70,63 +71,22 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         var changedFiles: [AgentChangedFileItem] = []
         var securityWarnings: [WorkspaceChangeSecurityWarning] = []
         var seenRelativePaths: Set<String> = []
-        let now = Date()
+        let scanContext = GitFileScanContext(
+            rootURL: rootURL,
+            authority: authority,
+            numstatMap: numstatMap,
+            timestamp: Date()
+        )
 
         for statusEntry in statusEntries {
-            let rawRelativePath = statusEntry.relativePath
-            let kind = statusEntry.kind
-
-            if ProtectedPathPolicy.isWriteProtected(relativePath: rawRelativePath) {
-                securityWarnings.append(.protectedPathModified(relativePath: rawRelativePath))
+            if let item = buildValidatedGitChangedFile(
+                statusEntry: statusEntry,
+                context: scanContext,
+                seenRelativePaths: &seenRelativePaths,
+                securityWarnings: &securityWarnings
+            ) {
+                changedFiles.append(item)
             }
-
-            let candidateFileURL = rootURL.appendingPathComponent(rawRelativePath)
-            var validatedFileURL = candidateFileURL
-            if kind != .deleted {
-                do {
-                    validatedFileURL = try canonicalizer.validatePath(
-                        candidateFileURL,
-                        intent: .read,
-                        authority: authority
-                    )
-                } catch let .symlinkEscapeDetected(symlinkPath, _) {
-                    securityWarnings.append(.symlinkEscapeBlocked(path: symlinkPath))
-                    continue
-                } catch let .pathOutsideBoundary(outsidePath, _) {
-                    securityWarnings.append(.symlinkEscapeBlocked(path: outsidePath))
-                    continue
-                } catch {
-                    continue
-                }
-            } else {
-                let standardizedCandidate = candidateFileURL.standardizedFileURL
-                guard SandboxTokens.isSubpath(standardizedCandidate.path, withinRoot: rootURL.path) else {
-                    securityWarnings.append(.symlinkEscapeBlocked(path: candidateFileURL.path))
-                    continue
-                }
-            }
-
-            guard seenRelativePaths.insert(rawRelativePath).inserted else {
-                continue
-            }
-
-            let (addedLines, deletedLines) = resolveGitLineStats(
-                for: rawRelativePath,
-                kind: kind,
-                validatedFileURL: validatedFileURL,
-                numstatMap: numstatMap
-            )
-
-            changedFiles.append(
-                GitStatusOutputParser.makeChangedFileItem(
-                    relativePath: rawRelativePath,
-                    kind: kind,
-                    addedLines: addedLines,
-                    deletedLines: deletedLines,
-                    timestamp: now,
-                    workspaceRootPath: rootURL.path
-                )
-            )
         }
 
         return WorkspaceChangesScanResult(
@@ -136,6 +96,73 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
             availableBranches: availableBranches,
             isGitRepository: true,
             securityWarnings: securityWarnings
+        )
+    }
+
+    private struct GitFileScanContext {
+        let rootURL: URL
+        let authority: WorkspaceAuthority
+        let numstatMap: [String: (added: Int, deleted: Int)]
+        let timestamp: Date
+    }
+
+    private func buildValidatedGitChangedFile(
+        statusEntry: GitPorcelainStatusEntry,
+        context: GitFileScanContext,
+        seenRelativePaths: inout Set<String>,
+        securityWarnings: inout [WorkspaceChangeSecurityWarning]
+    ) -> AgentChangedFileItem? {
+        let rawRelativePath = statusEntry.relativePath
+        let kind = statusEntry.kind
+
+        if ProtectedPathPolicy.isWriteProtected(relativePath: rawRelativePath) {
+            securityWarnings.append(.protectedPathModified(relativePath: rawRelativePath))
+        }
+
+        let candidateFileURL = context.rootURL.appendingPathComponent(rawRelativePath)
+        var validatedFileURL = candidateFileURL
+        if kind != .deleted {
+            do {
+                validatedFileURL = try canonicalizer.validatePath(
+                    candidateFileURL,
+                    intent: .read,
+                    authority: context.authority
+                )
+            } catch let .symlinkEscapeDetected(symlinkPath, _) {
+                securityWarnings.append(.symlinkEscapeBlocked(path: symlinkPath))
+                return nil
+            } catch let .pathOutsideBoundary(outsidePath, _) {
+                securityWarnings.append(.symlinkEscapeBlocked(path: outsidePath))
+                return nil
+            } catch {
+                return nil
+            }
+        } else {
+            let standardizedCandidate = candidateFileURL.standardizedFileURL
+            guard SandboxTokens.isSubpath(standardizedCandidate.path, withinRoot: context.rootURL.path) else {
+                securityWarnings.append(.symlinkEscapeBlocked(path: candidateFileURL.path))
+                return nil
+            }
+        }
+
+        guard seenRelativePaths.insert(rawRelativePath).inserted else {
+            return nil
+        }
+
+        let (addedLines, deletedLines) = resolveGitLineStats(
+            for: rawRelativePath,
+            kind: kind,
+            validatedFileURL: validatedFileURL,
+            numstatMap: context.numstatMap
+        )
+
+        return GitStatusOutputParser.makeChangedFileItem(
+            relativePath: rawRelativePath,
+            kind: kind,
+            addedLines: addedLines,
+            deletedLines: deletedLines,
+            timestamp: context.timestamp,
+            workspaceRootPath: context.rootURL.path
         )
     }
 
@@ -311,53 +338,14 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
 
         let allRelativePaths = Set(snapshotFiles.keys).union(baseFiles.keys)
         let now = Date()
-        var changedFiles: [AgentChangedFileItem] = []
-
-        for relativePath in allRelativePaths {
-            switch (snapshotFiles[relativePath], baseFiles[relativePath]) {
-            case (let newURL?, nil):
-                changedFiles.append(
-                    GitStatusOutputParser.makeChangedFileItem(
-                        relativePath: relativePath,
-                        kind: .added,
-                        addedLines: GitStatusOutputParser.countLinesInTextFileIfSafe(at: newURL),
-                        deletedLines: 0,
-                        timestamp: now,
-                        workspaceRootPath: snapshotRootURL.path
-                    )
-                )
-            case (nil, let oldURL?):
-                changedFiles.append(
-                    GitStatusOutputParser.makeChangedFileItem(
-                        relativePath: relativePath,
-                        kind: .deleted,
-                        addedLines: 0,
-                        deletedLines: GitStatusOutputParser.countLinesInTextFileIfSafe(at: oldURL),
-                        timestamp: now,
-                        workspaceRootPath: snapshotRootURL.path
-                    )
-                )
-            case let (newURL?, oldURL?):
-                guard !FileManager.default.contentsEqual(atPath: newURL.path, andPath: oldURL.path) else {
-                    continue
-                }
-                let (added, deleted) = GitStatusOutputParser.computeTextDiffStatsIfSafe(
-                    oldFileURL: oldURL,
-                    newFileURL: newURL
-                )
-                changedFiles.append(
-                    GitStatusOutputParser.makeChangedFileItem(
-                        relativePath: relativePath,
-                        kind: .modified,
-                        addedLines: added,
-                        deletedLines: deleted,
-                        timestamp: now,
-                        workspaceRootPath: snapshotRootURL.path
-                    )
-                )
-            case (nil, nil):
-                continue
-            }
+        let changedFiles = allRelativePaths.compactMap { relativePath in
+            makeAPFSChangedFileItem(
+                relativePath: relativePath,
+                snapshotFileURL: snapshotFiles[relativePath],
+                baseFileURL: baseFiles[relativePath],
+                snapshotRootPath: snapshotRootURL.path,
+                timestamp: now
+            )
         }
 
         return WorkspaceChangesScanResult(
@@ -366,6 +354,53 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
             isGitRepository: false,
             securityWarnings: securityWarnings
         )
+    }
+
+    private func makeAPFSChangedFileItem(
+        relativePath: String,
+        snapshotFileURL: URL?,
+        baseFileURL: URL?,
+        snapshotRootPath: String,
+        timestamp: Date
+    ) -> AgentChangedFileItem? {
+        switch (snapshotFileURL, baseFileURL) {
+        case (let newURL?, nil):
+            return GitStatusOutputParser.makeChangedFileItem(
+                relativePath: relativePath,
+                kind: .added,
+                addedLines: GitStatusOutputParser.countLinesInTextFileIfSafe(at: newURL),
+                deletedLines: 0,
+                timestamp: timestamp,
+                workspaceRootPath: snapshotRootPath
+            )
+        case (nil, let oldURL?):
+            return GitStatusOutputParser.makeChangedFileItem(
+                relativePath: relativePath,
+                kind: .deleted,
+                addedLines: 0,
+                deletedLines: GitStatusOutputParser.countLinesInTextFileIfSafe(at: oldURL),
+                timestamp: timestamp,
+                workspaceRootPath: snapshotRootPath
+            )
+        case let (newURL?, oldURL?):
+            guard !FileManager.default.contentsEqual(atPath: newURL.path, andPath: oldURL.path) else {
+                return nil
+            }
+            let (added, deleted) = GitStatusOutputParser.computeTextDiffStatsIfSafe(
+                oldFileURL: oldURL,
+                newFileURL: newURL
+            )
+            return GitStatusOutputParser.makeChangedFileItem(
+                relativePath: relativePath,
+                kind: .modified,
+                addedLines: added,
+                deletedLines: deleted,
+                timestamp: timestamp,
+                workspaceRootPath: snapshotRootPath
+            )
+        case (nil, nil):
+            return nil
+        }
     }
 
     private func enumerateValidatedRelativeFiles(
@@ -399,37 +434,64 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
                 continue
             }
 
-            let values = try? itemURL.resourceValues(forKeys: Set(resourceKeys))
-            let isSymlink = (values?.isSymbolicLink == true)
-                || ((try? fileManager.destinationOfSymbolicLink(atPath: itemURL.path)) != nil)
-            let isDirectory = values?.isDirectory ?? false
-            let isRegularFile = values?.isRegularFile ?? false
-
-            if isDirectory, !isSymlink {
+            guard isRegularOrSymlinkItem(itemURL, resourceKeys: resourceKeys, fileManager: fileManager) else {
                 continue
             }
-            guard isRegularFile || isSymlink else { continue }
 
             if ProtectedPathPolicy.isWriteProtected(relativePath: relativePath) {
                 warnings.append(.protectedPathModified(relativePath: relativePath))
             }
 
-            do {
-                let validatedURL = try canonicalizer.validatePath(itemURL, intent: .read, authority: authority)
-                var isTargetDirectory: ObjCBool = false
-                if fileManager.fileExists(atPath: validatedURL.path, isDirectory: &isTargetDirectory),
-                   !isTargetDirectory.boolValue {
-                    files[relativePath] = validatedURL
-                }
-            } catch let .symlinkEscapeDetected(symlinkPath, _) {
-                warnings.append(.symlinkEscapeBlocked(path: symlinkPath))
-            } catch let .pathOutsideBoundary(outsidePath, _) {
-                warnings.append(.symlinkEscapeBlocked(path: outsidePath))
-            } catch {
-                continue
+            if let validatedURL = validateEnumeratedFile(
+                itemURL: itemURL,
+                authority: authority,
+                fileManager: fileManager,
+                warnings: &warnings
+            ) {
+                files[relativePath] = validatedURL
             }
         }
 
         return (files, warnings)
+    }
+
+    private func isRegularOrSymlinkItem(
+        _ itemURL: URL,
+        resourceKeys: [URLResourceKey],
+        fileManager: FileManager
+    ) -> Bool {
+        let values = try? itemURL.resourceValues(forKeys: Set(resourceKeys))
+        let isSymlink = (values?.isSymbolicLink == true)
+            || ((try? fileManager.destinationOfSymbolicLink(atPath: itemURL.path)) != nil)
+        let isDirectory = values?.isDirectory ?? false
+        let isRegularFile = values?.isRegularFile ?? false
+        if isDirectory, !isSymlink {
+            return false
+        }
+        return isRegularFile || isSymlink
+    }
+
+    private func validateEnumeratedFile(
+        itemURL: URL,
+        authority: WorkspaceAuthority,
+        fileManager: FileManager,
+        warnings: inout [WorkspaceChangeSecurityWarning]
+    ) -> URL? {
+        do {
+            let validatedURL = try canonicalizer.validatePath(itemURL, intent: .read, authority: authority)
+            var isTargetDirectory: ObjCBool = false
+            // Передача локального ObjCBool по адресу валидна на время синхронного вызова fileExists.
+            if unsafe fileManager.fileExists(atPath: validatedURL.path, isDirectory: &isTargetDirectory),
+               !isTargetDirectory.boolValue {
+                return validatedURL
+            }
+        } catch let .symlinkEscapeDetected(symlinkPath, _) {
+            warnings.append(.symlinkEscapeBlocked(path: symlinkPath))
+        } catch let .pathOutsideBoundary(outsidePath, _) {
+            warnings.append(.symlinkEscapeBlocked(path: outsidePath))
+        } catch {
+            return nil
+        }
+        return nil
     }
 }

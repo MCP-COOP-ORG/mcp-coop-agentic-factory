@@ -12,6 +12,10 @@ package enum AppAccessibilityIDs {
         static let dotSeparator = "."
         static let slugHyphen: Character = "-"
         static let fallbackComponent = "item"
+        static let asciiLowerA: UInt32 = 0x61
+        static let asciiLowerZ: UInt32 = 0x7A
+        static let asciiZero: UInt32 = 0x30
+        static let asciiNine: UInt32 = 0x39
     }
 
     /// Преобразует произвольную строку в детерминированный ASCII-слаг (`a-z0-9-`) для параметризованных
@@ -23,8 +27,8 @@ package enum AppAccessibilityIDs {
 
         for scalar in raw.lowercased().unicodeScalars {
             let isASCIIAlphaNumeric =
-                (scalar.value >= 0x61 && scalar.value <= 0x7A) ||
-                (scalar.value >= 0x30 && scalar.value <= 0x39)
+                (scalar.value >= Tokens.asciiLowerA && scalar.value <= Tokens.asciiLowerZ) ||
+                (scalar.value >= Tokens.asciiZero && scalar.value <= Tokens.asciiNine)
             if isASCIIAlphaNumeric {
                 result.unicodeScalars.append(scalar)
                 previousWasHyphen = false

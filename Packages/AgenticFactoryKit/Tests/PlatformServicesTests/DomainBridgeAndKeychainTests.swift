@@ -3,11 +3,11 @@
 // BOUNDARIES: Запрещены обращения к реальным пользовательским ключам в системном Keychain и модальные диалоги macOS.
 // CONTEXT: Тестовый сьют PlatformServicesTests пакета AgenticFactoryKit.
 
+import CommonFoundation
 import Domain
 import Foundation
 import PlatformServices
 import Security
-import Synchronization
 import Testing
 
 @Suite("Domain Bridge Delta & Keychain Isolation Tests")
@@ -35,7 +35,7 @@ struct DomainBridgeAndKeychainTests {
             var autoClean: Bool = true
         }
 
-        private let state = Mutex(State())
+        private let state = MutexBox(State())
 
         var themeMode: AppThemeMode {
             get { state.withLock { $0.themeMode } }
@@ -205,43 +205,9 @@ struct DomainBridgeAndKeychainTests {
         MacOSKeychainService.clearRuntimeCache()
         defer { MacOSKeychainService.clearRuntimeCache() }
 
-        let backingDict = Mutex<[String: Data]>([:])
-        let copyCalls = Mutex<Int>(0)
-
-        let mockBackend = KeychainSecItemBackend(
-            exists: { query in
-                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
-                return backingDict.withLock { $0[key] != nil ? errSecSuccess : errSecItemNotFound }
-            },
-            update: { query, data in
-                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
-                return backingDict.withLock { dict in
-                    guard dict[key] != nil else { return errSecItemNotFound }
-                    dict[key] = data
-                    return errSecSuccess
-                }
-            },
-            add: { query, data in
-                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
-                backingDict.withLock { $0[key] = data }
-                return errSecSuccess
-            },
-            copyMatching: { query in
-                copyCalls.withLock { $0 += 1 }
-                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
-                return backingDict.withLock { dict in
-                    guard let value = dict[key] else { return (errSecItemNotFound, nil) }
-                    return (errSecSuccess, value)
-                }
-            },
-            delete: { query in
-                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
-                return backingDict.withLock { dict in
-                    guard dict.removeValue(forKey: key) != nil else { return errSecItemNotFound }
-                    return errSecSuccess
-                }
-            }
-        )
+        let backingDict = MutexBox<[String: Data]>([:])
+        let copyCalls = MutexBox<Int>(0)
+        let mockBackend = makeMockKeychainBackend(backingDict: backingDict, copyCalls: copyCalls)
 
         let service = MacOSKeychainService(
             serviceName: "\(TestTokens.ephemeralLLMService).\(UUID().uuidString)",
@@ -304,5 +270,45 @@ struct DomainBridgeAndKeychainTests {
         #expect(throws: KeychainError.self) {
             try failingService.saveAPIKey(TestTokens.sampleAPIKey, forModelID: UUID())
         }
+    }
+
+    private func makeMockKeychainBackend(
+        backingDict: MutexBox<[String: Data]>,
+        copyCalls: MutexBox<Int>
+    ) -> KeychainSecItemBackend {
+        KeychainSecItemBackend(
+            exists: { query in
+                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
+                return backingDict.withLock { $0[key] != nil ? errSecSuccess : errSecItemNotFound }
+            },
+            update: { query, data in
+                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
+                return backingDict.withLock { dict in
+                    guard dict[key] != nil else { return errSecItemNotFound }
+                    dict[key] = data
+                    return errSecSuccess
+                }
+            },
+            add: { query, data in
+                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
+                backingDict.withLock { $0[key] = data }
+                return errSecSuccess
+            },
+            copyMatching: { query in
+                copyCalls.withLock { $0 += 1 }
+                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
+                return backingDict.withLock { dict in
+                    guard let value = dict[key] else { return (errSecItemNotFound, nil) }
+                    return (errSecSuccess, value)
+                }
+            },
+            delete: { query in
+                let key = "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
+                return backingDict.withLock { dict in
+                    guard dict.removeValue(forKey: key) != nil else { return errSecItemNotFound }
+                    return errSecSuccess
+                }
+            }
+        )
     }
 }

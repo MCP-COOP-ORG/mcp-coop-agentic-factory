@@ -128,12 +128,66 @@ package struct ContextGraphNodeParser: Sendable {
         relativeDisplayPath: String
     ) -> ParsedRawContextNode? {
         guard let (fmLines, markdownBody) = splitFrontmatter(from: content) else { return nil }
+        let parsed = parseFrontmatterLines(fmLines)
 
+        guard let id = parsed.scalars[Keys.id], !id.isEmpty,
+              let rawType = parsed.scalars[Keys.entityType], let kind = ContextEntityKind(rawValue: rawType),
+              let rawLayer = parsed.scalars[Keys.layer], let layer = ContextArchitectureLayer(rawValue: rawLayer),
+              let title = parsed.scalars[Keys.title], !title.isEmpty else {
+            return nil
+        }
+        if let status = parsed.scalars[Keys.status], !status.isEmpty, !Keys.allowedStatuses.contains(status) {
+            return nil
+        }
+
+        let explicitSummary = parsed.scalars[Keys.summary] ?? ""
+        let passport = ContextModuleBoundaryPassport(
+            unit: parsed.scalars[Keys.unit] ?? "",
+            execution: parsed.scalars[Keys.execution] ?? "",
+            visibility: parsed.scalars[Keys.visibility] ?? "",
+            constraints: parsed.lists[Keys.constraints] ?? [],
+            allowedDeps: parsed.lists[Keys.allowedDeps] ?? []
+        )
+        let workspace: ContextWorkspaceManifest? = parsed.hasWorkspace
+            ? ContextWorkspaceManifest(
+                sourceRoots: parsed.wsLists[Keys.sourceRoots] ?? [],
+                testRoots: parsed.wsLists[Keys.testRoots] ?? [],
+                codeExtensions: parsed.wsLists[Keys.codeExtensions] ?? [],
+                ignoredDirs: parsed.wsLists[Keys.ignoredDirs] ?? [],
+                forbiddenTags: parsed.wsLists[Keys.forbiddenTags] ?? []
+            )
+            : nil
+
+        return ParsedRawContextNode(
+            id: id,
+            fileStem: fileStem,
+            kind: kind,
+            layer: layer,
+            title: title,
+            summaryText: explicitSummary.isEmpty ? extractFallbackSummary(from: markdownBody) : explicitSummary,
+            markdownBody: markdownBody,
+            updatedAt: parsed.scalars[Keys.updatedAt] ?? "",
+            tags: parsed.lists[Keys.tags] ?? [],
+            sourceFiles: parsed.lists[Keys.sourceFiles] ?? [],
+            testFiles: parsed.lists[Keys.testFiles] ?? [],
+            boundary: (kind == .module && !passport.isEmpty) ? passport : nil,
+            workspaceManifest: workspace,
+            rawRelations: parsed.relations,
+            canonicalFilePath: canonicalFilePath,
+            relativeDisplayPath: relativeDisplayPath
+        )
+    }
+
+    private struct ParsedFrontmatter {
         var scalars: [String: String] = [:]
         var lists: [String: [String]] = [:]
         var wsLists: [String: [String]] = [:]
         var relations: [RawRelationItem] = []
         var hasWorkspace = false
+    }
+
+    private func parseFrontmatterLines(_ fmLines: [String]) -> ParsedFrontmatter {
+        var state = ParsedFrontmatter()
         var activeSection: String?
         var activeListKey: String?
         var pendingRelType: String?
@@ -146,112 +200,96 @@ package struct ContextGraphNodeParser: Sendable {
             if isTopLevel {
                 pendingRelType = nil
                 activeListKey = nil
-                guard let (key, rawVal) = splitKeyValue(trimmed) else {
-                    activeSection = nil
-                    continue
-                }
-                if key == Keys.workspace {
-                    hasWorkspace = true
-                    activeSection = Keys.workspace
-                } else if key == Keys.relations {
-                    activeSection = rawVal == "[]" ? nil : Keys.relations
-                } else if Keys.topLevelListKeys.contains(key) {
-                    activeSection = nil
-                    if let inline = parseInlineList(rawVal) {
-                        lists[key] = inline
-                    } else {
-                        activeListKey = key
-                    }
-                } else {
-                    activeSection = nil
-                    scalars[key] = unquote(rawVal[...])
-                }
+                applyTopLevelFrontmatterLine(
+                    trimmed,
+                    state: &state,
+                    activeSection: &activeSection,
+                    activeListKey: &activeListKey
+                )
                 continue
             }
 
-            if activeSection == Keys.relations {
-                if trimmed.hasPrefix("- type:") {
-                    pendingRelType = unquote(trimmed.dropFirst("- type:".count))
-                } else if trimmed.hasPrefix("target:"), let rawType = pendingRelType {
-                    let target = unquote(trimmed.dropFirst("target:".count))
-                    relations.append(
-                        RawRelationItem(
-                            rawType: rawType,
-                            kind: ContextRelationKind(rawValue: rawType),
-                            target: target,
-                            hasWikilinkBrackets: isWikilinkBracketed(target)
-                        )
+            applyNestedFrontmatterLine(
+                trimmed,
+                state: &state,
+                activeSection: activeSection,
+                activeListKey: &activeListKey,
+                pendingRelType: &pendingRelType
+            )
+        }
+        return state
+    }
+
+    private func applyTopLevelFrontmatterLine(
+        _ trimmed: String,
+        state: inout ParsedFrontmatter,
+        activeSection: inout String?,
+        activeListKey: inout String?
+    ) {
+        guard let (key, rawVal) = splitKeyValue(trimmed) else {
+            activeSection = nil
+            return
+        }
+        if key == Keys.workspace {
+            state.hasWorkspace = true
+            activeSection = Keys.workspace
+        } else if key == Keys.relations {
+            activeSection = rawVal == "[]" ? nil : Keys.relations
+        } else if Keys.topLevelListKeys.contains(key) {
+            activeSection = nil
+            if let inline = parseInlineList(rawVal) {
+                state.lists[key] = inline
+            } else {
+                activeListKey = key
+            }
+        } else {
+            activeSection = nil
+            state.scalars[key] = unquote(rawVal[...])
+        }
+    }
+
+    private func applyNestedFrontmatterLine(
+        _ trimmed: String,
+        state: inout ParsedFrontmatter,
+        activeSection: String?,
+        activeListKey: inout String?,
+        pendingRelType: inout String?
+    ) {
+        if activeSection == Keys.relations {
+            if trimmed.hasPrefix("- type:") {
+                pendingRelType = unquote(trimmed.dropFirst("- type:".count))
+            } else if trimmed.hasPrefix("target:"), let rawType = pendingRelType {
+                let target = unquote(trimmed.dropFirst("target:".count))
+                state.relations.append(
+                    RawRelationItem(
+                        rawType: rawType,
+                        kind: ContextRelationKind(rawValue: rawType),
+                        target: target,
+                        hasWikilinkBrackets: isWikilinkBracketed(target)
                     )
-                    pendingRelType = nil
-                }
-            } else if activeSection == Keys.workspace {
-                if trimmed.hasPrefix("-"), let listKey = activeListKey {
-                    let item = unquote(trimmed.dropFirst())
-                    if !item.isEmpty {
-                        wsLists[listKey, default: []].append(item)
-                    }
-                } else if let (subKey, rawVal) = splitKeyValue(trimmed), Keys.workspaceListKeys.contains(subKey) {
-                    if let inline = parseInlineList(rawVal) {
-                        wsLists[subKey] = inline
-                        activeListKey = nil
-                    } else {
-                        activeListKey = subKey
-                    }
-                }
-            } else if trimmed.hasPrefix("-"), let listKey = activeListKey {
+                )
+                pendingRelType = nil
+            }
+        } else if activeSection == Keys.workspace {
+            if trimmed.hasPrefix("-"), let listKey = activeListKey {
                 let item = unquote(trimmed.dropFirst())
                 if !item.isEmpty {
-                    lists[listKey, default: []].append(item)
+                    state.wsLists[listKey, default: []].append(item)
+                }
+            } else if let (subKey, rawVal) = splitKeyValue(trimmed), Keys.workspaceListKeys.contains(subKey) {
+                if let inline = parseInlineList(rawVal) {
+                    state.wsLists[subKey] = inline
+                    activeListKey = nil
+                } else {
+                    activeListKey = subKey
                 }
             }
+        } else if trimmed.hasPrefix("-"), let listKey = activeListKey {
+            let item = unquote(trimmed.dropFirst())
+            if !item.isEmpty {
+                state.lists[listKey, default: []].append(item)
+            }
         }
-
-        guard let id = scalars[Keys.id], !id.isEmpty,
-              let rawType = scalars[Keys.entityType], let kind = ContextEntityKind(rawValue: rawType),
-              let rawLayer = scalars[Keys.layer], let layer = ContextArchitectureLayer(rawValue: rawLayer),
-              let title = scalars[Keys.title], !title.isEmpty else {
-            return nil
-        }
-        if let status = scalars[Keys.status], !status.isEmpty, !Keys.allowedStatuses.contains(status) {
-            return nil
-        }
-
-        let explicitSummary = scalars[Keys.summary] ?? ""
-        let passport = ContextModuleBoundaryPassport(
-            unit: scalars[Keys.unit] ?? "",
-            execution: scalars[Keys.execution] ?? "",
-            visibility: scalars[Keys.visibility] ?? "",
-            constraints: lists[Keys.constraints] ?? [],
-            allowedDeps: lists[Keys.allowedDeps] ?? []
-        )
-        let workspace: ContextWorkspaceManifest? = hasWorkspace
-            ? ContextWorkspaceManifest(
-                sourceRoots: wsLists[Keys.sourceRoots] ?? [],
-                testRoots: wsLists[Keys.testRoots] ?? [],
-                codeExtensions: wsLists[Keys.codeExtensions] ?? [],
-                ignoredDirs: wsLists[Keys.ignoredDirs] ?? [],
-                forbiddenTags: wsLists[Keys.forbiddenTags] ?? []
-            )
-            : nil
-
-        return ParsedRawContextNode(
-            id: id,
-            fileStem: fileStem,
-            kind: kind,
-            layer: layer,
-            title: title,
-            summaryText: explicitSummary.isEmpty ? extractFallbackSummary(from: markdownBody) : explicitSummary,
-            markdownBody: markdownBody,
-            updatedAt: scalars[Keys.updatedAt] ?? "",
-            tags: lists[Keys.tags] ?? [],
-            sourceFiles: lists[Keys.sourceFiles] ?? [],
-            testFiles: lists[Keys.testFiles] ?? [],
-            boundary: (kind == .module && !passport.isEmpty) ? passport : nil,
-            workspaceManifest: workspace,
-            rawRelations: relations,
-            canonicalFilePath: canonicalFilePath,
-            relativeDisplayPath: relativeDisplayPath
-        )
     }
 
     private func splitFrontmatter(from content: String) -> ([String], String)? {
@@ -291,8 +329,12 @@ package struct ContextGraphNodeParser: Sendable {
             .filter { !$0.isEmpty }
     }
 
+    private static let wikilinkMinLength = 4
+
     private func isWikilinkBracketed(_ target: String) -> Bool {
-        guard target.hasPrefix("[["), target.hasSuffix("]]"), target.count > 4 else { return false }
+        guard target.hasPrefix("[["), target.hasSuffix("]]"), target.count > Self.wikilinkMinLength else {
+            return false
+        }
         let inner = target.dropFirst(2).dropLast(2)
         return !inner.contains("[") && !inner.contains("]")
     }

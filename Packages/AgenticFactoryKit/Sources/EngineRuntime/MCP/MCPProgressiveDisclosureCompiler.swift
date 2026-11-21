@@ -11,6 +11,7 @@ import Foundation
 package struct MCPProgressiveDisclosureResult: Sendable, Equatable {
     package let tools: [AgentToolDefinition]
     package let availableToolsXML: String?
+    // periphery:ignore
     package let isLazyMode: Bool
 
     package init(

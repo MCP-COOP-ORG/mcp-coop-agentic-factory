@@ -12,6 +12,7 @@ import CommonFoundation
 package final class SubagentWorkingContextTracker: Sendable {
     struct SessionAgentKey: Hashable, Sendable {
         let sessionID: UUID
+        // periphery:ignore
         let actorTag: AgentActorTag
     }
 
@@ -222,54 +223,70 @@ package final class SubagentWorkingContextTracker: Sendable {
             if !entry.lifecycleState.hasWarmMemory {
                 entry.lifecycleState = .working
             }
-
-            switch toolKind {
-            case .queryContext:
-                if let rawNodeID = (args[AgentToolTokens.nodeIDParam] as? String)?
-                    .trimmingCharacters(in: .whitespacesAndNewlines),
-                   !rawNodeID.isEmpty {
-                    let canonicalID = contextGraph.resolveNode(matching: rawNodeID)?.id ?? rawNodeID
-                    entry.appendUniqueQueried([canonicalID])
-                } else if !entry.recommendedNodeIDs.isEmpty {
-                    entry.appendUniqueQueried(entry.recommendedNodeIDs)
-                }
-
-            case .readFile:
-                if let rawPath = args[AgentToolTokens.pathParam] as? String {
-                    let normalizedPath = Self.normalizeRelativePath(rawPath, workspaceRootURL: workspaceRootURL)
-                    let tokens = HarnessTokens.estimateTokens(for: result.content)
-                    entry.upsertTouchedFile(
-                        relativePath: normalizedPath,
-                        wasModified: false,
-                        estimatedTokens: tokens
-                    )
-                }
-
-            case .writeFile, .editFile:
-                var paths = result.modifiedRelativePaths
-                if paths.isEmpty, let rawPath = args[AgentToolTokens.pathParam] as? String {
-                    paths = [Self.normalizeRelativePath(rawPath, workspaceRootURL: workspaceRootURL)]
-                }
-                for path in paths {
-                    let normalizedPath = Self.normalizeRelativePath(path, workspaceRootURL: workspaceRootURL)
-                    let fileTokens = Self.estimateDiskOrPayloadFileTokens(
-                        relativePath: normalizedPath,
-                        workspaceRootURL: workspaceRootURL,
-                        args: args
-                    )
-                    entry.upsertTouchedFile(
-                        relativePath: normalizedPath,
-                        wasModified: true,
-                        estimatedTokens: fileTokens
-                    )
-                }
-
-            default:
-                break
-            }
-
+            Self.applyCompletedTool(
+                toolKind: toolKind,
+                args: args,
+                result: result,
+                workspaceRootURL: workspaceRootURL,
+                contextGraph: contextGraph,
+                entry: &entry
+            )
             map[key] = entry
             return entry.snapshot
+        }
+    }
+
+    private static func applyCompletedTool(
+        toolKind: AgentToolKind?,
+        args: [String: Any],
+        result: AgentToolResult,
+        workspaceRootURL: URL?,
+        contextGraph: ContextGraphSnapshot,
+        entry: inout MutableAgentContextState
+    ) {
+        switch toolKind {
+        case .queryContext:
+            if let rawNodeID = (args[AgentToolTokens.nodeIDParam] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawNodeID.isEmpty {
+                let canonicalID = contextGraph.resolveNode(matching: rawNodeID)?.id ?? rawNodeID
+                entry.appendUniqueQueried([canonicalID])
+            } else if !entry.recommendedNodeIDs.isEmpty {
+                entry.appendUniqueQueried(entry.recommendedNodeIDs)
+            }
+
+        case .readFile:
+            if let rawPath = args[AgentToolTokens.pathParam] as? String {
+                let normalizedPath = normalizeRelativePath(rawPath, workspaceRootURL: workspaceRootURL)
+                let tokens = HarnessTokens.estimateTokens(for: result.content)
+                entry.upsertTouchedFile(
+                    relativePath: normalizedPath,
+                    wasModified: false,
+                    estimatedTokens: tokens
+                )
+            }
+
+        case .writeFile, .editFile:
+            var paths = result.modifiedRelativePaths
+            if paths.isEmpty, let rawPath = args[AgentToolTokens.pathParam] as? String {
+                paths = [normalizeRelativePath(rawPath, workspaceRootURL: workspaceRootURL)]
+            }
+            for path in paths {
+                let normalizedPath = normalizeRelativePath(path, workspaceRootURL: workspaceRootURL)
+                let fileTokens = estimateDiskOrPayloadFileTokens(
+                    relativePath: normalizedPath,
+                    workspaceRootURL: workspaceRootURL,
+                    args: args
+                )
+                entry.upsertTouchedFile(
+                    relativePath: normalizedPath,
+                    wasModified: true,
+                    estimatedTokens: fileTokens
+                )
+            }
+
+        default:
+            break
         }
     }
 
@@ -323,16 +340,10 @@ package final class SubagentWorkingContextTracker: Sendable {
     }
 
     /// Очищает все записи указанной сессии.
+    // periphery:ignore
     package func invalidateSession(_ sessionID: UUID) {
         storage.withLock { map in
             map = map.filter { $0.key.sessionID != sessionID }
-        }
-    }
-
-    /// Полная очистка трекера.
-    package func invalidateAll() {
-        storage.withLock { map in
-            map.removeAll()
         }
     }
 

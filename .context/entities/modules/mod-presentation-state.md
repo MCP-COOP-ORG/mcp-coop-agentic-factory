@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["observable-stores", "action-ports", "modal-routing"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+InteractiveActions.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+TimelineFeatures.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore.swift"
@@ -25,6 +26,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationErrorFormatting.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+OrchestrationAndInspector.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+Telemetry.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Projections.swift"
@@ -47,7 +49,9 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreHarnessTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStorePipelineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreTelemetryTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreSearchAndArchiveTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
 relations:
   - type: "CONTAINS"
     target: "[[con-sidebar-projects-and-conversations]]"

@@ -63,7 +63,9 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             .resolvingSymlinksInPath()
             .standardizedFileURL
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: projectRootURL.path, isDirectory: &isDirectory),
+        // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+        let exists = unsafe fileManager.fileExists(atPath: projectRootURL.path, isDirectory: &isDirectory)
+        guard exists,
               isDirectory.boolValue else {
             return nil
         }
@@ -80,7 +82,9 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
     ) {
         let canonicalGlobalRootURL = globalProfileRootURL.resolvingSymlinksInPath().standardizedFileURL
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: canonicalGlobalRootURL.path, isDirectory: &isDirectory),
+        // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+        let exists = unsafe fileManager.fileExists(atPath: canonicalGlobalRootURL.path, isDirectory: &isDirectory)
+        guard exists,
               isDirectory.boolValue else {
             return
         }
@@ -149,6 +153,49 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
         fileManager: FileManager,
         into assembler: inout WorkspaceHarnessCatalogAssembler
     ) {
+        scanRootRuleFiles(
+            in: rootURL,
+            scope: scope,
+            displayBaseURL: displayBaseURL,
+            displayPrefix: displayPrefix,
+            fileManager: fileManager,
+            into: &assembler
+        )
+        scanHiddenFoldersAndPlugins(
+            in: rootURL,
+            scope: scope,
+            displayBaseURL: displayBaseURL,
+            displayPrefix: displayPrefix,
+            fileManager: fileManager,
+            into: &assembler
+        )
+        scanRootMCPFiles(
+            in: rootURL,
+            scope: scope,
+            displayBaseURL: displayBaseURL,
+            displayPrefix: displayPrefix,
+            fileManager: fileManager,
+            into: &assembler
+        )
+        scanClaudePluginBundleIfPresent(
+            in: rootURL,
+            scope: scope,
+            displayBaseURL: displayBaseURL,
+            displayPrefix: displayPrefix,
+            fileManager: fileManager,
+            into: &assembler
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func scanRootRuleFiles(
+        in rootURL: URL,
+        scope: HarnessScope,
+        displayBaseURL: URL,
+        displayPrefix: String,
+        fileManager: FileManager,
+        into assembler: inout WorkspaceHarnessCatalogAssembler
+    ) {
         let rootRuleFileNames = [
             SandboxTokens.agentsMarkdownFileName,
             SandboxTokens.claudeMarkdownFileName,
@@ -168,7 +215,17 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
                 assembler.append(descriptor)
             }
         }
+    }
 
+    // swiftlint:disable:next function_parameter_count
+    private func scanHiddenFoldersAndPlugins(
+        in rootURL: URL,
+        scope: HarnessScope,
+        displayBaseURL: URL,
+        displayPrefix: String,
+        fileManager: FileManager,
+        into assembler: inout WorkspaceHarnessCatalogAssembler
+    ) {
         let hiddenFolders = [
             SandboxTokens.agentsHiddenFolderName,
             SandboxTokens.agentSingularHiddenFolderName,
@@ -187,10 +244,7 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
                 into: &assembler
             )
 
-            let pluginsDirURL = containerURL.appendingPathComponent(
-                SandboxTokens.pluginsFolderName,
-                isDirectory: true
-            )
+            let pluginsDirURL = containerURL.appendingPathComponent(SandboxTokens.pluginsFolderName, isDirectory: true)
             for pluginDirURL in WorkspaceHarnessCatalogAssembler.listChildDirectories(
                 in: pluginsDirURL,
                 fileManager: fileManager
@@ -205,11 +259,18 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
                 )
             }
         }
+    }
 
-        let rootMCPFiles = [
-            SandboxTokens.dotMCPConfigFileName,
-            SandboxTokens.mcpConfigFileName
-        ]
+    // swiftlint:disable:next function_parameter_count
+    private func scanRootMCPFiles(
+        in rootURL: URL,
+        scope: HarnessScope,
+        displayBaseURL: URL,
+        displayPrefix: String,
+        fileManager: FileManager,
+        into assembler: inout WorkspaceHarnessCatalogAssembler
+    ) {
+        let rootMCPFiles = [SandboxTokens.dotMCPConfigFileName, SandboxTokens.mcpConfigFileName]
         for fileName in rootMCPFiles {
             let mcpFileURL = rootURL.appendingPathComponent(fileName, isDirectory: false)
             assembler.append(
@@ -224,15 +285,6 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
                 )
             )
         }
-
-        scanClaudePluginBundleIfPresent(
-            in: rootURL,
-            scope: scope,
-            displayBaseURL: displayBaseURL,
-            displayPrefix: displayPrefix,
-            fileManager: fileManager,
-            into: &assembler
-        )
     }
 
     // MARK: - Обход контейнеров и директорий плагинов
@@ -250,7 +302,9 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             isDirectory: true
         )
         var isClaudePluginDir: ObjCBool = false
-        guard fileManager.fileExists(atPath: claudePluginRootURL.path, isDirectory: &isClaudePluginDir),
+        // Безопасность: передаём указатель на локальную переменную ObjCBool в синхронный вызов FileManager.
+        let exists = unsafe fileManager.fileExists(atPath: claudePluginRootURL.path, isDirectory: &isClaudePluginDir)
+        guard exists,
               isClaudePluginDir.boolValue else {
             return
         }
@@ -329,6 +383,7 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
 
     /// Единый обход стандартной структуры папок (`rules/`, `skills/`, `hooks.json`, `hooks/hooks.json`, MCP JSON)
     /// для скрытых папок (`.agents`, `.agent`, `.claude`) и директорий плагинов.
+    // swiftlint:disable:next function_parameter_count
     private func scanHarnessContainerDirectory(
         at containerURL: URL,
         scope: HarnessScope,
@@ -365,6 +420,29 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             )
         )
 
+        scanContainerHooksAndMCP(
+            at: containerURL,
+            scope: scope,
+            pluginName: pluginName,
+            displayBaseURL: displayBaseURL,
+            displayPrefix: displayPrefix,
+            mcpFileNames: mcpFileNames,
+            fileManager: fileManager,
+            into: &assembler
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private func scanContainerHooksAndMCP(
+        at containerURL: URL,
+        scope: HarnessScope,
+        pluginName: String?,
+        displayBaseURL: URL,
+        displayPrefix: String,
+        mcpFileNames: [String],
+        fileManager: FileManager,
+        into assembler: inout WorkspaceHarnessCatalogAssembler
+    ) {
         let candidateHooksURLs = [
             containerURL.appendingPathComponent(SandboxTokens.hooksConfigFileName, isDirectory: false),
             containerURL

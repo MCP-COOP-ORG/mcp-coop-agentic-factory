@@ -9,7 +9,7 @@ import CommonFoundation
 import Darwin
 
 /// Ошибки записи сгенерированных артефактов в карантин сессии.
-package enum SessionArtifactStoreError: Error, Sendable, Equatable {
+enum SessionArtifactStoreError: Error, Sendable, Equatable {
     case emptySanitizedFileName
     case fileTooLarge(byteCount: Int, maxBytes: Int)
 }
@@ -137,66 +137,24 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
         let fileManager = FileManager.default
 
         let artifactsRootURL = sessionArtifactsRootURL(sessionID: sessionID)
-        if fileManager.fileExists(atPath: artifactsRootURL.path) {
-            try? SandboxTokens.ensureOwnerOnlyDirectory(at: artifactsRootURL, using: fileManager)
-            for kind in AgentArtifactKind.allCases {
-                let kindDirURL = categoryDirectoryURL(for: kind, sessionID: sessionID)
-                guard fileManager.fileExists(atPath: kindDirURL.path) else {
-                    continue
-                }
-                try? SandboxTokens.ensureOwnerOnlyDirectory(at: kindDirURL, using: fileManager)
-                let entries = (try? fileManager.contentsOfDirectory(
-                    at: kindDirURL,
-                    includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey],
-                    options: [.skipsHiddenFiles]
-                )) ?? []
-
-                for entryURL in entries {
-                    switch inspectQuarantinedArtifactFile(entryURL, kind: kind, actorTag: actorTag) {
-                    case let .success(item):
-                        discoveredByKey[item.runtimeIdentityKey] = item
-                    case let .failure(warning):
-                        warnings.append(warning)
-                    }
-                }
-            }
-        }
+        scanQuarantinedArtifactsDirectory(
+            artifactsRootURL: artifactsRootURL,
+            sessionID: sessionID,
+            actorTag: actorTag,
+            fileManager: fileManager,
+            discoveredByKey: &discoveredByKey,
+            warnings: &warnings
+        )
 
         if let authority = workspaceAuthority {
-            let workspaceRootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
-            let rootEntries = (try? fileManager.contentsOfDirectory(
-                at: workspaceRootURL,
-                includingPropertiesForKeys: nil,
-                options: [.skipsHiddenFiles]
-            )) ?? []
-
-            for candidateURL in rootEntries {
-                let classifiedKind = AgentArtifactKind.classifyFileName(
-                    candidateURL.lastPathComponent,
-                    forUserAttachment: false
-                )
-                guard classifiedKind == .plan || classifiedKind == .walkthrough else {
-                    continue
-                }
-                let temporaryKey = AgentArtifactItem.runtimeIdentityKey(
-                    kind: classifiedKind,
-                    fileName: candidateURL.lastPathComponent
-                )
-                guard discoveredByKey[temporaryKey] == nil else {
-                    continue
-                }
-                switch validateAndIngestSingleExternalFile(
-                    candidateURL,
-                    sessionID: sessionID,
-                    actorTag: actorTag,
-                    forUserAttachment: false
-                ) {
-                case let .success(item):
-                    discoveredByKey[item.runtimeIdentityKey] = item
-                case let .failure(warning):
-                    warnings.append(warning)
-                }
-            }
+            scanCanonicalWorkspaceArtifacts(
+                authority: authority,
+                sessionID: sessionID,
+                actorTag: actorTag,
+                fileManager: fileManager,
+                discoveredByKey: &discoveredByKey,
+                warnings: &warnings
+            )
         }
 
         return SessionArtifactIngestResult(
@@ -329,12 +287,84 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
         )
     }
 
+    private func scanQuarantinedArtifactsDirectory(
+        artifactsRootURL: URL,
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        fileManager: FileManager,
+        discoveredByKey: inout [String: AgentArtifactItem],
+        warnings: inout [AgentArtifactSecurityWarning]
+    ) {
+        guard fileManager.fileExists(atPath: artifactsRootURL.path) else { return }
+        try? SandboxTokens.ensureOwnerOnlyDirectory(at: artifactsRootURL, using: fileManager)
+        for kind in AgentArtifactKind.allCases {
+            let kindDirURL = categoryDirectoryURL(for: kind, sessionID: sessionID)
+            guard fileManager.fileExists(atPath: kindDirURL.path) else { continue }
+            try? SandboxTokens.ensureOwnerOnlyDirectory(at: kindDirURL, using: fileManager)
+            let entries = (try? fileManager.contentsOfDirectory(
+                at: kindDirURL,
+                includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            )) ?? []
+
+            for entryURL in entries {
+                switch inspectQuarantinedArtifactFile(entryURL, kind: kind, actorTag: actorTag) {
+                case let .success(item):
+                    discoveredByKey[item.runtimeIdentityKey] = item
+                case let .failure(warning):
+                    warnings.append(warning)
+                }
+            }
+        }
+    }
+
+    private func scanCanonicalWorkspaceArtifacts(
+        authority: WorkspaceAuthority,
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        fileManager: FileManager,
+        discoveredByKey: inout [String: AgentArtifactItem],
+        warnings: inout [AgentArtifactSecurityWarning]
+    ) {
+        let workspaceRootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let rootEntries = (try? fileManager.contentsOfDirectory(
+            at: workspaceRootURL,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )) ?? []
+
+        for candidateURL in rootEntries {
+            let classifiedKind = AgentArtifactKind.classifyFileName(
+                candidateURL.lastPathComponent,
+                forUserAttachment: false
+            )
+            guard classifiedKind == .plan || classifiedKind == .walkthrough else { continue }
+            let temporaryKey = AgentArtifactItem.runtimeIdentityKey(
+                kind: classifiedKind,
+                fileName: candidateURL.lastPathComponent
+            )
+            guard discoveredByKey[temporaryKey] == nil else { continue }
+            switch validateAndIngestSingleExternalFile(
+                candidateURL,
+                sessionID: sessionID,
+                actorTag: actorTag,
+                forUserAttachment: false
+            ) {
+            case let .success(item):
+                discoveredByKey[item.runtimeIdentityKey] = item
+            case let .failure(warning):
+                warnings.append(warning)
+            }
+        }
+    }
+
     private func validateRegularFileStat(
         at targetPath: String,
         reportedPath: String
     ) -> Result<(stat: Darwin.stat, byteCount: Int), AgentArtifactSecurityWarning> {
         var statBuf = Darwin.stat()
-        guard Darwin.lstat(targetPath, &statBuf) == 0 else {
+        // Передача локального буфера stat по адресу валидна на время синхронного вызова Darwin.lstat.
+        guard unsafe Darwin.lstat(targetPath, &statBuf) == 0 else {
             return .failure(.invalidFileType(path: reportedPath))
         }
         let fileMode = statBuf.st_mode & S_IFMT
@@ -353,7 +383,8 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
 
     func isSymbolicLink(at url: URL) -> Bool {
         var statBuf = Darwin.stat()
-        if Darwin.lstat(url.path, &statBuf) == 0, (statBuf.st_mode & S_IFMT) == S_IFLNK {
+        // Передача локального буфера stat по адресу валидна на время синхронного вызова Darwin.lstat.
+        if unsafe Darwin.lstat(url.path, &statBuf) == 0, (statBuf.st_mode & S_IFMT) == S_IFLNK {
             return true
         }
         if let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey, .isAliasFileKey]),
