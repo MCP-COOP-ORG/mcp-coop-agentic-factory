@@ -1,6 +1,6 @@
 # AGENTS.md — Repository Engineering & Context Graph Playbook
 
-Authoritative operational instructions for AI coding agents working in `MCP COOP` (`AgenticFactoryKit`, macOS 27.0+, Swift 6.4, `.strictMemorySafety()` `SE-0458`). Keep this playbook in sync with [index.md](.context/index.md), [SCHEMA.md](.context/SCHEMA.md), and [swift64-six-contour-quality-gate-sdd.md](spec/swift64-six-contour-quality-gate-sdd.md).
+Authoritative operational instructions for AI coding agents working in `MCP COOP` (`AgenticFactoryKit`, macOS 26.0+, Swift 6.4, `.strictMemorySafety()` `SE-0458`). Keep this playbook in sync with [index.md](.context/index.md), [SCHEMA.md](.context/SCHEMA.md), and [swift64-six-contour-quality-gate-sdd.md](spec/swift64-six-contour-quality-gate-sdd.md).
 
 ---
 

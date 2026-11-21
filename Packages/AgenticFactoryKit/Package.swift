@@ -22,7 +22,7 @@ let package = Package(
     name: "AgenticFactoryKit",
     defaultLocalization: "en",
     platforms: [
-        .macOS(.v27)
+        .macOS(.v26)
     ],
     products: [
         .library(

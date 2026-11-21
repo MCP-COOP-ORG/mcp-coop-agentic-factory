@@ -2,7 +2,7 @@
 id: "graph:index"
 entityType: "GraphIndex"
 title: "MCP COOP — Architecture Context Index"
-summary: "Native macOS 27.0+ Swift 6.4 agentic IDE and harness orchestrator built on a 17-target modular SPM package with strict memory safety."
+summary: "Native macOS 26.0+ Swift 6.4 agentic IDE and harness orchestrator built on a 17-target modular SPM package with strict memory safety."
 layer: "CrossCutting"
 status: "active"
 updated_at: "2026-11-21"
@@ -30,7 +30,7 @@ relations:
 
 # MCP COOP (`AgenticFactoryKit`) — Architecture Context Root
 
-Native macOS 27.0+ agentic development environment (`MCP COOP.app`, schemes `AgenticFactoryApp` / `AgenticFactoryApp-Verify` / `AgenticFactoryApp-Release`) engineered as a thin Xcode entry shell over a single multi-target Swift 6.4 package (`Packages/AgenticFactoryKit`: `17` source targets + `10` parallel `Swift Testing` targets, `.strictMemorySafety()` `SE-0458`).
+Native macOS 26.0+ agentic development environment (`MCP COOP.app`, schemes `AgenticFactoryApp` / `AgenticFactoryApp-Verify` / `AgenticFactoryApp-Release`) engineered as a thin Xcode entry shell over a single multi-target Swift 6.4 package (`Packages/AgenticFactoryKit`: `17` source targets + `10` parallel `Swift Testing` targets, `.strictMemorySafety()` `SE-0458`).
 
 ## 1. Level-1 Architectural Systems (`5` Radial Branches)
 

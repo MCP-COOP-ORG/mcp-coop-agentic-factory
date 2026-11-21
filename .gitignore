@@ -26,7 +26,6 @@ project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
 ## Swift Package Manager
 .build/
 .swiftpm/
-Package.resolved
 *.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration/registries.json
 
 ## macOS metadata
