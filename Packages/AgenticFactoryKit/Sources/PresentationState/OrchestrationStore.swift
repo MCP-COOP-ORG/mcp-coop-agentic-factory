@@ -18,9 +18,14 @@ package final class OrchestrationStore {
     package internal(set) var subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState]
     package internal(set) var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
     package private(set) var harnessCatalog: HarnessCatalogSnapshot?
-    package private(set) var disabledHarnessIDs: Set<String>
+    package internal(set) var disabledHarnessIDs: Set<String>
+    package internal(set) var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:]
+    package internal(set) var roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:]
     package private(set) var contextGraph: ContextGraphSnapshot?
-    package private(set) var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
+    package internal(set) var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
+    package internal(set) var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot] = [:]
+    package internal(set) var mcpRibbonSnapshot: SessionTileListSnapshot?
+    package internal(set) var mcpConnectorPresets: [MCPConnectorPresetDescriptor] = []
     package private(set) var sessionTelemetry: AgentSessionTelemetrySnapshot?
     package private(set) var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
     package internal(set) var subagentGridSnapshot: SessionTileListSnapshot?
@@ -32,7 +37,10 @@ package final class OrchestrationStore {
     package internal(set) var contextGraphLocalFocus: ContextGraphLocalFocus?
     package internal(set) var contextGraphLiveActivity: ContextGraphLiveActivityState = .idle
     package internal(set) var projectedContextGraph: ContextGraphProjectedScene = .empty
-    package private(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
+    package internal(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
+    package var selectedHarnessAgentTag: AgentActorTag = .mainAgent
+    package internal(set) var checkingHealthMCPServerIDs: Set<String> = []
+    package internal(set) var authenticatingMCPServerIDs: Set<String> = []
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
 
@@ -65,9 +73,24 @@ package final class OrchestrationStore {
         self.subagentLifecycleStates = initialSnapshot.subagentLifecycleStates
         self.subagentWorkingContexts = initialSnapshot.subagentWorkingContexts
         self.harnessCatalog = initialSnapshot.harnessCatalog
-        self.disabledHarnessIDs = initialSnapshot.disabledHarnessIDs
+        var normalizedByAgent = initialSnapshot.disabledHarnessIDsByAgent
+        if normalizedByAgent[.mainAgent] == nil && !initialSnapshot.disabledHarnessIDs.isEmpty {
+            normalizedByAgent[.mainAgent] = initialSnapshot.disabledHarnessIDs
+        }
+        self.disabledHarnessIDsByAgent = normalizedByAgent
+        self.roleDefaultDisabledHarnessIDsByAgent = initialSnapshot.roleDefaultDisabledHarnessIDsByAgent
+        self.disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: .mainAgent,
+            catalog: initialSnapshot.harnessCatalog,
+            sessionDisabledByAgent: normalizedByAgent,
+            roleDefaultDisabledByAgent: initialSnapshot.roleDefaultDisabledHarnessIDsByAgent
+        )
         self.contextGraph = initialSnapshot.contextGraph
         self.mcpSnapshotsByServerID = initialSnapshot.mcpSnapshotsByServerID
+        self.harnessRibbonSnapshotsByKind = initialSnapshot.harnessRibbonSnapshotsByKind
+        self.mcpRibbonSnapshot = initialSnapshot.mcpRibbonSnapshot
+        self.mcpConnectorPresets = initialSnapshot.mcpConnectorPresets
+        self.configuredMCPSecretKeysByServerID = initialSnapshot.configuredMCPSecretKeysByServerID
         self.sessionTelemetry = initialSnapshot.sessionTelemetry
         self.telemetryByAgent = initialSnapshot.telemetryByAgent
         self.subagentGridSnapshot = initialSnapshot.subagentGridSnapshot
@@ -111,6 +134,9 @@ package final class OrchestrationStore {
 
     package func clearActiveSession() {
         activeSessionID = nil
+        selectedHarnessAgentTag = .mainAgent
+        checkingHealthMCPServerIDs = []
+        authenticatingMCPServerIDs = []
         liveActivity = .idle
         contextGraphLocalFocus = nil
         contextGraphLiveActivity = .idle
@@ -126,9 +152,24 @@ package final class OrchestrationStore {
         subagentLifecycleStates = snapshot.subagentLifecycleStates
         subagentWorkingContexts = snapshot.subagentWorkingContexts
         harnessCatalog = snapshot.harnessCatalog
-        disabledHarnessIDs = snapshot.disabledHarnessIDs
+        var normalizedByAgent = snapshot.disabledHarnessIDsByAgent
+        if normalizedByAgent[.mainAgent] == nil && !snapshot.disabledHarnessIDs.isEmpty {
+            normalizedByAgent[.mainAgent] = snapshot.disabledHarnessIDs
+        }
+        disabledHarnessIDsByAgent = normalizedByAgent
+        roleDefaultDisabledHarnessIDsByAgent = snapshot.roleDefaultDisabledHarnessIDsByAgent
+        disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: .mainAgent,
+            catalog: snapshot.harnessCatalog,
+            sessionDisabledByAgent: normalizedByAgent,
+            roleDefaultDisabledByAgent: snapshot.roleDefaultDisabledHarnessIDsByAgent
+        )
         contextGraph = snapshot.contextGraph
         mcpSnapshotsByServerID = snapshot.mcpSnapshotsByServerID
+        harnessRibbonSnapshotsByKind = snapshot.harnessRibbonSnapshotsByKind
+        mcpRibbonSnapshot = snapshot.mcpRibbonSnapshot
+        mcpConnectorPresets = snapshot.mcpConnectorPresets
+        configuredMCPSecretKeysByServerID = snapshot.configuredMCPSecretKeysByServerID
         telemetryByAgent = snapshot.telemetryByAgent
         sessionTelemetry = snapshot.sessionTelemetry ?? snapshot.telemetryByAgent[selectedAgentTag]
         subagentGridSnapshot = snapshot.subagentGridSnapshot
@@ -203,18 +244,7 @@ package final class OrchestrationStore {
     }
 
     package func setHarnessEntityEnabled(_ entityID: String, isEnabled: Bool) async {
-        lastErrorMessage = nil
-        do {
-            try await port.setHarnessEntityEnabled(activeSessionID, entityID, isEnabled)
-            if isEnabled {
-                disabledHarnessIDs.remove(entityID)
-            } else {
-                disabledHarnessIDs.insert(entityID)
-            }
-            synchronizeHarnessBindingsIfAvailable()
-        } catch {
-            lastErrorMessage = formatError(error)
-        }
+        await setHarnessEntityEnabled(entityID, for: .mainAgent, isEnabled: isEnabled)
     }
 
     package func toggleHarnessEntity(_ entityID: String) async {
@@ -262,6 +292,7 @@ package final class OrchestrationStore {
             try await port.deleteMCPServer(activeSessionID, serverID)
             mcpSnapshotsByServerID.removeValue(forKey: serverID)
             configuredMCPSecretKeysByServerID.removeValue(forKey: serverID)
+            cleanupDeletedMCPServerState(serverID)
             if let existingCatalog = harnessCatalog {
                 let filtered = existingCatalog.items.filter { item in
                     !(item.kind == .mcpServer && (item.id == serverID || item.title == serverID))
@@ -363,7 +394,7 @@ package final class OrchestrationStore {
 
     // MARK: - Приватные инварианты
 
-    private func synchronizeHarnessBindingsIfAvailable() {
+    func synchronizeHarnessBindingsIfAvailable() {
         guard let harnessCatalog else { return }
         agentCatalog.applyHarnessBindings(
             from: harnessCatalog,

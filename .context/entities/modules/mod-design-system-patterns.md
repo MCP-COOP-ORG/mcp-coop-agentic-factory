@@ -2,10 +2,10 @@
 id: "mod:design-system.patterns"
 entityType: "Module"
 title: "DesignSystem — Patterns"
-summary: "Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer."
+summary: "Reusable multi-part UI molecules including DSCardDragPinRail, DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-18"
+updated_at: "2026-11-21"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["ui-molecules", "composite-patterns", "modal-and-tree"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSCardDragPinRail.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSInfoTile.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSPopoverAndModal.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSTreeRowAndBanner.swift"

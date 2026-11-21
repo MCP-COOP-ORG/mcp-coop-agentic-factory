@@ -303,6 +303,25 @@ package extension PresentationPreviewSeeds {
         sampleMCPServerSnapshot.serverID: sampleMCPServerSnapshot
     ]
 
+    static let sampleMCPConnectorPresets: [MCPConnectorPresetDescriptor] = [
+        MCPConnectorPresetDescriptor(
+            id: "github",
+            title: "GitHub",
+            summary: "Repositories, issues, and pull requests",
+            symbolName: "chevron.left.forwardslash.chevron.right",
+            defaultTransport: .streamableHTTP(url: "https://api.githubcopilot.com/mcp/"),
+            requiredEnvKeys: ["GITHUB_TOKEN"]
+        ),
+        MCPConnectorPresetDescriptor(
+            id: "filesystem",
+            title: "Filesystem",
+            summary: "Workspace file read/write tools",
+            symbolName: "folder",
+            defaultTransport: .stdio(command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "."]),
+            requiredEnvKeys: []
+        )
+    ]
+
     static let sampleSessionTelemetry: AgentSessionTelemetrySnapshot = {
         sampleTelemetryByAgent[.mainAgent] ?? .empty(sessionID: projectSessionID, agentActor: .mainAgent)
     }()

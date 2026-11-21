@@ -152,7 +152,13 @@ private struct PipelineSubagentGridCellView: View, Equatable {
 
     var body: some View {
         HStack(spacing: .zero) {
-            leftRail
+            DSCardDragPinRail(
+                isPinned: entry.isPinned,
+                isHovered: isHovered,
+                pinTooltip: AppStrings.Orchestration.pipelineSubagentPinTooltip(manager: languageManager),
+                pinAccessibilityID: AppAccessibilityIDs.Orchestration.pipelineSubagentPinButton(entry.actorTag.code),
+                onTogglePin: onTogglePin
+            )
             DSDivider(axis: .vertical)
 
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
@@ -185,30 +191,6 @@ private struct PipelineSubagentGridCellView: View, Equatable {
             }
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentCard(entry.actorTag.code))
-    }
-
-    private var leftRail: some View {
-        VStack(spacing: DSSpacing.xxs) {
-            DSIconButton(
-                systemImage: entry.isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
-                variant: .ghost,
-                size: .compact,
-                isActive: entry.isPinned,
-                rotationDegrees: entry.isPinned ? Tokens.pinRotationDegrees : 0,
-                accessibilityID: AppAccessibilityIDs.Orchestration.pipelineSubagentPinButton(entry.actorTag.code),
-                action: onTogglePin
-            )
-            .help(AppStrings.Orchestration.pipelineSubagentPinTooltip(manager: languageManager))
-
-            Image(systemName: AppSymbols.gripDots)
-                .font(DSTypography.microBadge)
-                .foregroundStyle(isHovered ? theme.textSecondary : theme.textMuted)
-                .frame(maxHeight: .infinity)
-        }
-        .frame(width: Tokens.railWidth)
-        .frame(maxHeight: .infinity)
-        .padding(.vertical, DSSpacing.xxs)
-        .background(theme.surfaceHover.opacity(DSOpacity.disabled))
     }
 
     private var topRow: some View {

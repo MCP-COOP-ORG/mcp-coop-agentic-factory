@@ -5,7 +5,7 @@ title: "Feature Settings"
 summary: "Application preferences and modal editor suite covering appearance/locale, external IDEs, runtime/sandbox policies, LLM model chains, and MCP connectors."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "FeatureSettings"
 execution: "main-actor"
 visibility: "package"
@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["preferences-ui", "model-catalog", "mcp-configuration"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/MCPConnectorEditorModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelAndMCPEditorModals.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Models/ModelsCatalogSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/GeneralAppearanceSectionView.swift"

@@ -32,6 +32,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ContextGraphProjectionEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationContentParser.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationStepModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/HarnessControlDeckModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/HarnessDeckOrderAndProjectionEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/InfoTileAccessories.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/InfoTileTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/LLMDecisionModels.swift"

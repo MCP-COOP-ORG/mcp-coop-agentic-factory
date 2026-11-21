@@ -5,7 +5,7 @@ title: "Feature Orchestration"
 summary: "Autonomous orchestration deck routing Pipeline Mission Control, Context Graph Mission Map, harness/MCP status, and session token telemetry."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -35,6 +35,8 @@ relations:
     target: "[[con-context-graph-mission-map]]"
   - type: "USES"
     target: "[[con-telemetry-observatory]]"
+  - type: "USES"
+    target: "[[con-harness-control-deck]]"
 ---
 # Feature Orchestration
 

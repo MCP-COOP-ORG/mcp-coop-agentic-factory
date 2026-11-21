@@ -62,6 +62,8 @@ nonisolated package extension AppSymbols {
     static let readOnly = "eye"
     static let memoryChip = "memorychip"
     static let resetOverride = "arrow.counterclockwise"
+    static let lock = "lock.fill"
+    static let save = "square.and.arrow.down"
 
     // Диагностика и браузер
     static let artifactsAll = "shippingbox"
@@ -108,7 +110,7 @@ nonisolated package extension AppSymbols {
         openInObsidian, mention, astSymbol, techStack, filter,
         hook, telemetryChart, telemetryGauge, telemetryAgents, telemetryDollar,
         telemetrySpeed, telemetryCache, telemetryCooldown, telemetryFailover,
-        arrowUp, arrowDown, readOnly, memoryChip, resetOverride,
+        arrowUp, arrowDown, readOnly, memoryChip, resetOverride, lock, save,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
         artifactsEmpty, actorFilter, logsEmpty,
         key, externalAppPlaceholder, sliders, shieldHalf,

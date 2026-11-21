@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/AgentCatalogStore.swift
 // ROLE: Файловое хранилище манифестов агентов в ~/.mcp-coop/config/agents.json с синхронизацией дефолтов через SystemHarnessProviding.
 // BOUNDARIES: Запрещены прямая зависимость от таргета SystemHarness (только контракт Domain) и UI-привязки.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Персистентное хранилище каталога ролей и их дефолтных профилей харнесса в модуле EngineSandbox.
 
 package import Domain
 package import Foundation
@@ -82,5 +82,36 @@ package struct AgentCatalogStore: AgentCatalogStoring, Sendable {
 
     package func saveCatalogConfiguration(_ configuration: AgentCatalogConfiguration) throws {
         try SandboxTokens.saveJSONConfig(configuration, to: configFileURL)
+    }
+
+    /// Читает карту сохранённых ролевых профилей отключённых сущностей харнеса из `agents.json`.
+    package func roleDefaultDisabledHarnessIDsByAgent() throws -> [AgentActorTag: Set<String>] {
+        let config = try loadCatalogConfiguration()
+        var result: [AgentActorTag: Set<String>] = [:]
+        for manifest in config.agents {
+            if manifest.actorTag == .mainAgent || manifest.hasCustomHarnessDefaults {
+                result[manifest.actorTag] = Set(manifest.disabledHarnessIDs)
+            }
+        }
+        return result
+    }
+
+    /// Сохраняет дефолтный набор отключённых сущностей харнеса для указанного агента в `agents.json`.
+    package func saveRoleDefaultDisabledHarnessIDs(
+        _ disabledIDs: Set<String>,
+        for actorTag: AgentActorTag
+    ) throws {
+        var config = try loadCatalogConfiguration()
+        var manifest = config.manifest(for: actorTag) ?? {
+            if let systemHarnessProvider {
+                return .defaultManifest(for: actorTag, using: systemHarnessProvider)
+            }
+            return .fallbackDefaultManifest(for: actorTag)
+        }()
+        manifest.disabledHarnessIDs = disabledIDs.sorted()
+        manifest.hasCustomHarnessDefaults = true
+        manifest.updatedAt = Date()
+        config.upsertAgent(manifest)
+        try saveCatalogConfiguration(config)
     }
 }

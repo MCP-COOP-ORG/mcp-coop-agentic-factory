@@ -19,6 +19,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DesignSystem.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Diagnostics.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DomainErrors.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Harness.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ModelsAndMCP.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Orchestration.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Projects.swift"

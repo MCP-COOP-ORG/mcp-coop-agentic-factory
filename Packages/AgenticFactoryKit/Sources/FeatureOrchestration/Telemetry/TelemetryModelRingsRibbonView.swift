@@ -11,9 +11,8 @@ import SwiftUI
 /// Горизонтальная лента карточек моделей с концентрическими кольцами в стиле Apple Health.
 struct TelemetryModelRingsRibbonView: View {
     private enum Tokens {
-        static let cardWidth: CGFloat = 224
-        static let cardHeight: CGFloat = 62
-        static let pinRotationDegrees: Double = 45
+        static let cardWidth: CGFloat = 248
+        static let cardOuterHeight: CGFloat = 76
     }
 
     @Environment(\.theme) private var theme
@@ -68,66 +67,71 @@ struct TelemetryModelRingsRibbonView: View {
         let outerColor = TelemetryChartThemeMapper.ringOuterColor(for: card.outerRingHealth, in: theme)
         let innerColor = palette.ringInnerCache
 
-        return DSSurfaceCard(padding: DSSpacing.sm) {
-            HStack(spacing: DSSpacing.sm) {
-                DSConcentricRingsView(
-                    outerProgress: card.outerRingRatio,
-                    innerProgress: card.cacheHitRatio,
-                    outerColor: outerColor,
-                    innerColor: innerColor,
-                    centerLabel: card.outerRingPrimaryLabel,
-                    diameter: DSConcentricRingsView.SizeTokens.compact
-                )
-
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    HStack(spacing: DSSpacing.xxs) {
-                        Text(card.modelDisplayName)
-                            .font(DSTypography.bodyMedium)
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(1)
-                        Spacer(minLength: DSSpacing.xxs)
-                        if let cooldown = card.cooldownRemainingSeconds {
-                            DSBadge(
-                                text: AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager),
-                                systemImage: AppSymbols.telemetryCooldown,
-                                tone: .danger,
-                                isMonospaced: true
-                            )
-                        }
-                        DSIconButton(
-                            systemImage: card.isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
-                            tooltip: AppStrings.Telemetry.ringsPinTooltip(manager: languageManager),
-                            variant: .chromeless,
-                            size: .compact,
-                            isActive: card.isPinned,
-                            rotationDegrees: card.isPinned ? Tokens.pinRotationDegrees : 0,
-                            accessibilityID: AppAccessibilityIDs.Orchestration.telemetryModelRingPinButton(card.modelKey)
-                        ) {
-                            withAnimation(DSAnimation.listReorder) {
-                                orchestrationStore.toggleTelemetryModelPin(card.modelKey)
-                            }
-                        }
-                        .opacity((card.isPinned || isHovered) ? 1 : 0)
-                    }
-
-                    Text(card.outerRingDetailLabel)
-                        .font(DSTypography.monoCaption)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-
-                    HStack(spacing: DSSpacing.xs) {
-                        Text("\(AppStrings.Telemetry.ringsCacheLabel(manager: languageManager)): \(card.cacheHitPercentage)%")
-                            .font(DSTypography.microBadge)
-                            .foregroundStyle(innerColor)
-                            .lineLimit(1)
-                        Text(TelemetryChartThemeMapper.quotaSourceLabel(for: card.outerRingSource, manager: languageManager))
-                            .font(DSTypography.microBadge)
-                            .foregroundStyle(theme.textMuted)
-                            .lineLimit(1)
+        return DSSurfaceCard(padding: .zero) {
+            HStack(spacing: .zero) {
+                DSCardDragPinRail(
+                    isPinned: card.isPinned,
+                    isHovered: isHovered,
+                    pinTooltip: AppStrings.Telemetry.ringsPinTooltip(manager: languageManager),
+                    pinAccessibilityID: AppAccessibilityIDs.Orchestration.telemetryModelRingPinButton(card.modelKey)
+                ) {
+                    withAnimation(DSAnimation.listReorder) {
+                        orchestrationStore.toggleTelemetryModelPin(card.modelKey)
                     }
                 }
+
+                DSDivider(axis: .vertical)
+
+                HStack(spacing: DSSpacing.sm) {
+                    DSConcentricRingsView(
+                        outerProgress: card.outerRingRatio,
+                        innerProgress: card.cacheHitRatio,
+                        outerColor: outerColor,
+                        innerColor: innerColor,
+                        centerLabel: card.outerRingPrimaryLabel,
+                        diameter: DSConcentricRingsView.SizeTokens.compact
+                    )
+
+                    VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                        HStack(spacing: DSSpacing.xxs) {
+                            Text(card.modelDisplayName)
+                                .font(DSTypography.bodyMedium)
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: DSSpacing.xxs)
+                            if let cooldown = card.cooldownRemainingSeconds {
+                                DSBadge(
+                                    text: AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager),
+                                    systemImage: AppSymbols.telemetryCooldown,
+                                    tone: .danger,
+                                    isMonospaced: true
+                                )
+                            }
+                        }
+
+                        Text(card.outerRingDetailLabel)
+                            .font(DSTypography.monoCaption)
+                            .foregroundStyle(theme.textSecondary)
+                            .lineLimit(1)
+
+                        HStack(spacing: DSSpacing.xs) {
+                            Text("\(AppStrings.Telemetry.ringsCacheLabel(manager: languageManager)): \(card.cacheHitPercentage)%")
+                                .font(DSTypography.microBadge)
+                                .foregroundStyle(innerColor)
+                                .lineLimit(1)
+                            Text(TelemetryChartThemeMapper.quotaSourceLabel(for: card.outerRingSource, manager: languageManager))
+                                .font(DSTypography.microBadge)
+                                .foregroundStyle(theme.textMuted)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .padding(.horizontal, DSSpacing.sm)
+                .padding(.vertical, DSSpacing.xs)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
-            .frame(width: Tokens.cardWidth, height: Tokens.cardHeight, alignment: .leading)
+            .frame(width: Tokens.cardWidth, height: Tokens.cardOuterHeight, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
         }
         .overlay(
             RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)

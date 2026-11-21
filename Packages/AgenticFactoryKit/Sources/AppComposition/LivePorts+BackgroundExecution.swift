@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LivePorts+BackgroundExecution.swift
 // ROLE: Фоновые @concurrent загрузчики и писатели manifest.json вне @MainActor для портов оркестрации, инспектора, таймлайна и автодополнения.
 // BOUNDARIES: Запрещены публичные объявления (public), обращения к @MainActor сторам и вёрстка SwiftUI.
-// CONTEXT: Обеспечивает неблокирующую гидратацию и сохранение раскладки сетки и цепочек слотов Pipeline без нагрузки на главный поток.
+// CONTEXT: Обеспечивает неблокирующую гидратацию и сохранение раскладки Pipeline, поагентного харнесса, пресетов и Keychain-ключей MCP.
 
 import Domain
 import EngineContext
@@ -19,8 +19,14 @@ extension LiveOrchestrationAndInspectorPorts {
         let workingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
         let harnessCatalog: HarnessCatalogSnapshot
         let disabledHarnessIDs: Set<String>
+        let disabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
+        let roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
         let contextGraph: ContextGraphSnapshot
         let mcpSnapshots: [String: MCPServerSessionSnapshot]
+        let harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot]
+        let mcpRibbonSnapshot: SessionTileListSnapshot?
+        let mcpConnectorPresets: [MCPConnectorPresetDescriptor]
+        let configuredMCPSecretKeysByServerID: [String: Set<String>]
         let telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
         let subagentGridSnapshot: SessionTileListSnapshot?
         let sessionOverriddenSlots: Set<AgentModelModuleKind>
@@ -40,6 +46,7 @@ extension LiveOrchestrationAndInspectorPorts {
         contextGraphScanner: WorkspaceContextGraphScanner,
         turnOrchestrator: RuntimeTurnOrchestrator,
         mcpSessionPool: MCPSessionPool,
+        mcpKeychainStore: any MCPKeychainStoring,
         kernel: AgentKernel
     ) async -> OrchestrationOffloadedPayload {
         let harnessProvider = DefaultSystemHarnessProvider.shared
@@ -55,11 +62,29 @@ extension LiveOrchestrationAndInspectorPorts {
         )
         var sessionOverriddenSlots: Set<AgentModelModuleKind> = []
         var subagentGridSnapshot: SessionTileListSnapshot?
+        var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot] = [:]
+        var mcpRibbonSnapshot: SessionTileListSnapshot?
+        var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:]
 
         if let sessionID,
            let sessionManifest = try? await sessionEventStore.loadManifest(sessionID: sessionID),
            let workspaceSnapshot = sessionManifest.workspaceSnapshot {
             subagentGridSnapshot = workspaceSnapshot.agentListSnapshot
+            mcpRibbonSnapshot = workspaceSnapshot.mcpRibbonSnapshot
+            if let rawRibbons = workspaceSnapshot.harnessRibbonSnapshotsByKind {
+                for (kindRaw, snap) in rawRibbons {
+                    if let kind = HarnessEntityKind(rawValue: kindRaw) {
+                        harnessRibbonSnapshotsByKind[kind] = snap
+                    }
+                }
+            }
+            if let rawDisabledByAgent = workspaceSnapshot.disabledHarnessIDsByAgent {
+                for (code, ids) in rawDisabledByAgent {
+                    if let tag = AgentActorTag.parse(code: code) {
+                        disabledHarnessIDsByAgent[tag] = Set(ids)
+                    }
+                }
+            }
             if let sessionChains = workspaceSnapshot.moduleChainsByAgent {
                 for (agentCode, slotMap) in sessionChains {
                     guard let tag = AgentActorTag.parse(code: agentCode) else { continue }
@@ -84,19 +109,38 @@ extension LiveOrchestrationAndInspectorPorts {
             workspaceAuthority: authority,
             homeDirectoryURL: homeDirectoryURL
         )
-        let mainManifest = agentCatalog.manifest(for: .mainAgent)
-            ?? AgentManifestDescriptor.defaultManifest(for: .mainAgent)
-        let disabledHarnessIDs = Set(mainManifest.disabledHarnessIDs)
+        let roleDefaultDisabledHarnessIDsByAgent = (try? agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
+        let disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: .mainAgent,
+            catalog: harnessCatalog,
+            sessionDisabledByAgent: disabledHarnessIDsByAgent,
+            roleDefaultDisabledByAgent: roleDefaultDisabledHarnessIDsByAgent
+        )
+        var disabledOverridesByCode: [String: [String]] = [:]
+        for (tag, ids) in disabledHarnessIDsByAgent {
+            disabledOverridesByCode[tag.code] = ids.sorted()
+        }
+        if disabledOverridesByCode[AgentActorTag.mainAgent.code] == nil {
+            disabledOverridesByCode[AgentActorTag.mainAgent.code] = disabledHarnessIDs.sorted()
+        }
         turnOrchestrator.syncSquadHarnessBindings(
             from: harnessCatalog,
-            disabledOverridesByAgentCode: [
-                AgentActorTag.mainAgent.code: mainManifest.disabledHarnessIDs
-            ],
+            disabledOverridesByAgentCode: disabledOverridesByCode,
             in: &agentCatalog
         )
 
         let contextGraph = contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
         let mcpSnapshots = await mcpSessionPool.currentSnapshots()
+        var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
+        for snapshot in mcpSnapshots.values where !snapshot.requiredEnvKeys.isEmpty {
+            let loaded = mcpKeychainStore.loadConfiguredSecrets(
+                for: snapshot.serverID,
+                keyNames: snapshot.requiredEnvKeys
+            )
+            if !loaded.isEmpty {
+                configuredMCPSecretKeysByServerID[snapshot.serverID] = Set(loaded.keys)
+            }
+        }
 
         var lifecycleStates: [AgentActorTag: SubagentLifecycleState] = [:]
         var workingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [:]
@@ -126,8 +170,14 @@ extension LiveOrchestrationAndInspectorPorts {
             workingContexts: workingContexts,
             harnessCatalog: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
+            disabledHarnessIDsByAgent: disabledHarnessIDsByAgent,
+            roleDefaultDisabledHarnessIDsByAgent: roleDefaultDisabledHarnessIDsByAgent,
             contextGraph: contextGraph,
             mcpSnapshots: mcpSnapshots,
+            harnessRibbonSnapshotsByKind: harnessRibbonSnapshotsByKind,
+            mcpRibbonSnapshot: mcpRibbonSnapshot,
+            mcpConnectorPresets: MCPConnectorPresetCatalog.allPresets,
+            configuredMCPSecretKeysByServerID: configuredMCPSecretKeysByServerID,
             telemetryByAgent: telemetryByAgent,
             subagentGridSnapshot: subagentGridSnapshot,
             sessionOverriddenSlots: sessionOverriddenSlots,

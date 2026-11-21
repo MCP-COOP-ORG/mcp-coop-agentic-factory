@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentManifestDomainModels.swift
 // ROLE: Декларативный манифест агента AAIF (A2A), команды харнеса и конфигурация каталога агентов.
 // BOUNDARIES: Запрещены файловый I/O (~/.mcp-coop/config) и хардкод дефолтных промптов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Декларативный контракт манифеста агента и его базовых привязок харнесса в модуле Domain.
 
 package import Foundation
 
@@ -107,6 +107,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
     package var boundMCPServers: [String]
     package var boundHooks: [String]
     package var disabledHarnessIDs: [String]
+    package var hasCustomHarnessDefaults: Bool
     package var harnessCommands: [AgentHarnessCommandDescriptor]
     package var updatedAt: Date
 
@@ -124,6 +125,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         case boundMCPServers
         case boundHooks
         case disabledHarnessIDs
+        case hasCustomHarnessDefaults
         case harnessCommands
         case updatedAt
     }
@@ -142,6 +144,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         boundMCPServers: [String] = [],
         boundHooks: [String] = [],
         disabledHarnessIDs: [String] = [],
+        hasCustomHarnessDefaults: Bool = false,
         harnessCommands: [AgentHarnessCommandDescriptor] = [],
         updatedAt: Date = Date()
     ) {
@@ -158,6 +161,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         self.boundMCPServers = boundMCPServers
         self.boundHooks = boundHooks
         self.disabledHarnessIDs = disabledHarnessIDs
+        self.hasCustomHarnessDefaults = hasCustomHarnessDefaults
         self.harnessCommands = harnessCommands
         self.updatedAt = updatedAt
     }
@@ -177,6 +181,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         self.boundMCPServers = try container.decodeIfPresent([String].self, forKey: .boundMCPServers) ?? []
         self.boundHooks = try container.decodeIfPresent([String].self, forKey: .boundHooks) ?? []
         self.disabledHarnessIDs = try container.decodeIfPresent([String].self, forKey: .disabledHarnessIDs) ?? []
+        self.hasCustomHarnessDefaults = try container.decodeIfPresent(Bool.self, forKey: .hasCustomHarnessDefaults) ?? false
         self.harnessCommands = try container.decodeIfPresent([AgentHarnessCommandDescriptor].self, forKey: .harnessCommands) ?? []
         self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date(timeIntervalSince1970: 0)
     }
@@ -196,6 +201,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         try container.encode(boundMCPServers, forKey: .boundMCPServers)
         try container.encode(boundHooks, forKey: .boundHooks)
         try container.encode(disabledHarnessIDs, forKey: .disabledHarnessIDs)
+        try container.encode(hasCustomHarnessDefaults, forKey: .hasCustomHarnessDefaults)
         try container.encode(harnessCommands, forKey: .harnessCommands)
         try container.encode(updatedAt, forKey: .updatedAt)
     }

@@ -2,34 +2,42 @@
 id: "mod:feature-orchestration.harness"
 entityType: "Module"
 title: "FeatureOrchestration — Harness"
-summary: "Harness and MCP connector management deck displaying workspace/global rules, skills, hooks, and live MCP server status."
+summary: "5-ribbon Harness Control Deck configuring per-agent Rules, Skills, Hooks, and MCP servers with DSCardDragPinRail, Role Defaults, and native glass passports."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
-tags: ["harness-inspector", "mcp-connectors"]
+tags: ["harness-control-deck", "mcp-connectors", "role-defaults"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessAgentsRibbonView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessAndMCPWidget.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessEntitiesRibbonSectionView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessEntityTileAndPopoverView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPRibbonView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPServerPopoverView.swift"
 test_files: []
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"
   - type: "USES"
     target: "[[mod-presentation-state]]"
+  - type: "USES"
+    target: "[[con-harness-control-deck]]"
 ---
 # FeatureOrchestration — Harness
 
-`@MainActor` widget exposing live toggles for workspace/global harness entities and MCP server connector synchronization.
+`@MainActor` 5-ribbon agent configuration deck (`Harness Control Deck`) exposing per-agent `Rules`, `Skills`, `Hooks`, and `MCP Servers` bindings with coordinate-anchored hover tooltips and native glass `.popover` passports.
 
 ## 1. Architectural Role
-- Lists discovered rules, skills, hooks, and MCP servers with scope badges, health states, and editor modal triggers.
+- Renders 5 typographically separated horizontal ribbons (`Agents` `216pt <-> 300pt`, 5-visible `Rules`/`Skills`/`Hooks` 3-row cards, and 3-group `MCP Servers` with dual `+ Add`).
+- Shares `DSCardDragPinRail` (`20pt` Pin + 6-dot grip) for draggable ribbons while keeping `Hooks` in fixed chronological lifecycle order.
 
 ## 2. Hard Invariants & Boundaries
-- Zero direct `Engine*` or `PlatformServices` imports; routes toggle and MCP sync operations through `OrchestrationStore` and `ModalRouter`.
+- Zero direct `Engine*` or `PlatformServices` imports; routes per-agent toggles, Role Defaults, MCP Health/OAuth, and file opening through `OrchestrationStore` and `ModalRouter`.
 
 ## 3. State & Data Rules
-- Stateless over `OrchestrationStore.harnessCatalog` and `mcpSnapshotsByServerID`.
+- Owns only ephemeral hover/popover/drop-target `@State`; persistent per-agent bindings, Role Defaults, and ribbon ordering live in `OrchestrationStore+Harness`.

@@ -1,7 +1,7 @@
 // ABOUTME: PlatformServices/WorkspaceSystem/WorkspaceSystemService.swift
-// ROLE: Адаптер системной интеграции macOS (NSOpenPanel, NSWorkspace, NSPasteboard, внешние IDE и Obsidian Deep Links).
+// ROLE: Адаптер системной интеграции macOS (NSOpenPanel, NSWorkspace, NSPasteboard, внешние IDE, Obsidian и открытие файлов харнесса).
 // BOUNDARIES: Запрещены импорты SwiftUI, обращения к AppStrings и утечка типов AppKit в package-сигнатуры.
-// CONTEXT: Модуль PlatformServices (WorkspaceSystem) пакета AgenticFactoryKit.
+// CONTEXT: Реализует системные файловые операции рабочей области и открытие конфигураций харнесса для UI-портов AppComposition.
 
 internal import AppKit
 package import Domain
@@ -181,6 +181,17 @@ package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
         if let obsidianURL = ContextGraphTokens.obsidianOpenURL(forCanonicalFilePath: canonicalFilePath),
            NSWorkspace.shared.urlForApplication(toOpen: obsidianURL) != nil {
             NSWorkspace.shared.open(obsidianURL)
+            return
+        }
+        revealInFinder(url: fileURL)
+    }
+
+    /// Открывает файл харнесса в приложении по умолчанию или показывает его в Finder, если файл не найден напрямую.
+    package func openHarnessFile(canonicalFilePath: String) {
+        let expandedPath = NSString(string: canonicalFilePath).expandingTildeInPath
+        let fileURL = URL(fileURLWithPath: expandedPath)
+        if FileManager.default.fileExists(atPath: expandedPath),
+           NSWorkspace.shared.open(fileURL) {
             return
         }
         revealInFinder(url: fileURL)

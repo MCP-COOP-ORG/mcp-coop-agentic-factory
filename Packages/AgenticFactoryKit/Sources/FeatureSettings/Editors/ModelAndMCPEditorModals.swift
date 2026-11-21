@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Editors/ModelAndMCPEditorModals.swift
-// ROLE: Modal editor widgets for LLMModelDescriptor and HarnessMCPServerDescriptor routes.
-// BOUNDARIES: Pure SwiftUI forms inside DSModalFrame; delegates persistence to SettingsStore and OrchestrationStore.
-// CONTEXT: Модуль FeatureSettings (Editors) пакета AgenticFactoryKit.
+// ROLE: Модальный редактор модели LLM и общие вспомогательные компоненты форм редакторов настроек.
+// BOUNDARIES: Чистые SwiftUI-формы внутри DSModalFrame; делегирует сохранение в SettingsStore и ModalRouter.
+// CONTEXT: Обеспечивает редактирование и добавление LLMModelDescriptor, а также переиспользуемые EditorFieldRow и EditorModalFooter.
 
 package import Domain
 package import SwiftUI
@@ -189,212 +189,6 @@ package struct ModelEditorModalWidget: View {
     }
 }
 
-package struct MCPConnectorEditorModalWidget: View {
-    private enum LayoutTokens {
-        static let modalWidth: CGFloat = 540
-    }
-
-    private enum TransportMode: String, CaseIterable, Identifiable, Sendable {
-        case stdio
-        case streamableHTTP
-
-        var id: String { rawValue }
-    }
-
-    private let existingServer: HarnessMCPServerDescriptor?
-
-    @Environment(OrchestrationStore.self) private var orchestrationStore
-    @Environment(ModalRouter.self) private var modalRouter
-    @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    @Environment(\.theme) private var theme
-
-    @State private var serverKey: String
-    @State private var scope: HarnessScope
-    @State private var transportMode: TransportMode
-    @State private var endpoint: String
-    @State private var argsText: String
-    @State private var envKeyName: String
-    @State private var secretValue: String = ""
-
-    package init(existingServer: HarnessMCPServerDescriptor?) {
-        self.existingServer = existingServer
-        _serverKey = State(initialValue: existingServer?.serverKey ?? "")
-        _scope = State(initialValue: existingServer?.scope ?? .local)
-
-        switch existingServer?.transport {
-        case let .streamableHTTP(url):
-            _transportMode = State(initialValue: .streamableHTTP)
-            _endpoint = State(initialValue: url)
-            _argsText = State(initialValue: "")
-        case let .stdio(command, args):
-            _transportMode = State(initialValue: .stdio)
-            _endpoint = State(initialValue: command)
-            _argsText = State(initialValue: args.joined(separator: " "))
-        case nil:
-            _transportMode = State(initialValue: .stdio)
-            _endpoint = State(initialValue: "")
-            _argsText = State(initialValue: "")
-        }
-
-        _envKeyName = State(initialValue: existingServer?.envKeyNames.first ?? "")
-    }
-
-    private var languageManager: LanguageManager {
-        injectedLanguageManager ?? .shared
-    }
-
-    private var canSave: Bool {
-        !serverKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !endpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var scopeItems: [DSSegmentItem<HarnessScope>] {
-        HarnessScope.allCases.map { item in
-            DSSegmentItem(id: item, title: item.displayBadgeText)
-        }
-    }
-
-    private var transportItems: [DSSegmentItem<TransportMode>] {
-        [
-            DSSegmentItem(
-                id: .stdio,
-                title: AppStrings.mcpTransportTitle(.stdio(command: "", args: []), manager: languageManager)
-            ),
-            DSSegmentItem(
-                id: .streamableHTTP,
-                title: AppStrings.mcpTransportTitle(.streamableHTTP(url: ""), manager: languageManager)
-            )
-        ]
-    }
-
-    package var body: some View {
-        DSModalFrame(
-            title: AppStrings.Settings.connectorEditorTitle(manager: languageManager),
-            systemImage: AppSymbols.link,
-            width: LayoutTokens.modalWidth,
-            closeTooltip: AppStrings.Settings.closeTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.Settings.mcpEditorModal,
-            onClose: {
-                modalRouter.dismissSheet()
-            },
-            content: {
-                VStack(alignment: .leading, spacing: DSSpacing.md) {
-                    fieldRow(label: AppStrings.Settings.connectorFieldName(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.connectorFieldNamePlaceholder(manager: languageManager),
-                            text: $serverKey,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpServerKeyField
-                        )
-                    }
-
-                    fieldRow(label: AppStrings.Settings.connectorFieldScope(manager: languageManager)) {
-                        DSSegmentedControl(
-                            items: scopeItems,
-                            selection: $scope,
-                            size: .regular,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpScopeControl
-                        )
-                    }
-
-                    fieldRow(label: AppStrings.Settings.connectorFieldTransport(manager: languageManager)) {
-                        DSSegmentedControl(
-                            items: transportItems,
-                            selection: $transportMode,
-                            size: .regular,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpTransportControl
-                        )
-                    }
-
-                    fieldRow(label: AppStrings.Settings.connectorFieldEndpoint(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.connectorFieldEndpointPlaceholder(manager: languageManager),
-                            text: $endpoint,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpEndpointField
-                        )
-                    }
-
-                    if transportMode == .stdio {
-                        fieldRow(label: AppStrings.Settings.connectorFieldArgs(manager: languageManager)) {
-                            DSTextField(
-                                placeholder: AppStrings.Settings.connectorFieldArgsPlaceholder(manager: languageManager),
-                                text: $argsText,
-                                accessibilityID: AppAccessibilityIDs.Settings.mcpArgsField
-                            )
-                        }
-                    }
-
-                    fieldRow(label: AppStrings.Settings.connectorFieldEnvKeys(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.connectorFieldEnvKeysPlaceholder(manager: languageManager),
-                            text: $envKeyName,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpEnvKeyField
-                        )
-                    }
-
-                    fieldRow(label: AppStrings.Settings.connectorFieldSecretValue(manager: languageManager)) {
-                        DSTextField(
-                            placeholder: AppStrings.Settings.connectorFieldSecretPlaceholder(manager: languageManager),
-                            text: $secretValue,
-                            isSecure: true,
-                            accessibilityID: AppAccessibilityIDs.Settings.mcpSecretField
-                        )
-                    }
-                }
-            },
-            footer: {
-                EditorModalFooter(
-                    cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
-                    saveTitle: AppStrings.Settings.connectorSaveButton(manager: languageManager),
-                    saveAccessibilityID: AppAccessibilityIDs.Settings.mcpSaveButton,
-                    isSaveDisabled: !canSave,
-                    onCancel: { modalRouter.dismissSheet() },
-                    onSave: { saveConnector() }
-                ) {
-                    EmptyView()
-                }
-            }
-        )
-    }
-
-    private func fieldRow<Field: View>(label: String, @ViewBuilder field: () -> Field) -> some View {
-        EditorFieldRow(label: label, content: field())
-    }
-
-    private func saveConnector() {
-        let trimmedKey = serverKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedEndpoint = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parsedArgs = argsText
-            .split(whereSeparator: \.isWhitespace)
-            .map(String.init)
-        let transport: HarnessMCPTransportKind = switch transportMode {
-        case .stdio:
-            .stdio(command: trimmedEndpoint, args: parsedArgs)
-        case .streamableHTTP:
-            .streamableHTTP(url: trimmedEndpoint)
-        }
-        let trimmedEnvKey = envKeyName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedSecret = secretValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let draft = HarnessMCPServerDescriptor(
-            serverKey: trimmedKey,
-            scope: scope,
-            transport: transport,
-            envKeyNames: trimmedEnvKey.isEmpty ? [] : [trimmedEnvKey]
-        )
-
-        Task {
-            await orchestrationStore.saveMCPServer(draft)
-            if !trimmedEnvKey.isEmpty && !trimmedSecret.isEmpty {
-                await orchestrationStore.saveMCPSecret(
-                    serverID: trimmedKey,
-                    envKey: trimmedEnvKey,
-                    secretValue: trimmedSecret
-                )
-            }
-            modalRouter.dismissSheet()
-        }
-    }
-}
-
 #Preview("Model Editor Modal") {
     ModelEditorModalWidget(existingModel: nil)
         .environment(SettingsStore.previewMock())
@@ -403,18 +197,20 @@ package struct MCPConnectorEditorModalWidget: View {
         .padding()
 }
 
-#Preview("MCP Connector Editor Modal") {
-    MCPConnectorEditorModalWidget(existingServer: nil)
-        .environment(OrchestrationStore.previewMock())
-        .environment(ModalRouter.previewMock())
-        .environment(LanguageManager.shared)
-        .padding()
-}
-
-private struct EditorFieldRow<Field: View>: View {
+struct EditorFieldRow<Field: View>: View {
     @Environment(\.theme) private var theme
     let label: String
     let content: Field
+
+    init(label: String, content: Field) {
+        self.label = label
+        self.content = content
+    }
+
+    init(label: String, @ViewBuilder content: () -> Field) {
+        self.label = label
+        self.content = content()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.xs) {
@@ -426,7 +222,7 @@ private struct EditorFieldRow<Field: View>: View {
     }
 }
 
-private struct EditorModalFooter<LeadingAccessory: View>: View {
+struct EditorModalFooter<LeadingAccessory: View>: View {
     let cancelTitle: String
     let saveTitle: String
     let saveAccessibilityID: String

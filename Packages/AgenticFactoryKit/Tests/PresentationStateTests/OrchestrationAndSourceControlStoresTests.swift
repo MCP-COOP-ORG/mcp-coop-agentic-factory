@@ -83,7 +83,7 @@ struct OrchestrationAndSourceControlStoresTests {
     func harnessEntityToggleSynchronizesAgentManifest() async {
         var toggledPairs: [(String, Bool)] = []
         let port = OrchestrationActionPort(
-            setHarnessEntityEnabled: { _, entityID, isEnabled in
+            setHarnessEntityEnabled: { _, _, entityID, isEnabled in
                 toggledPairs.append((entityID, isEnabled))
             }
         )

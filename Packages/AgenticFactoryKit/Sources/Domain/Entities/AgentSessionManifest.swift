@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentSessionManifest.swift
 // ROLE: Манифест сессии разговора (manifest.json) и слепки состояния панелей Workspace и Inspector.
 // BOUNDARIES: Запрещены прямой файловый ввод-вывод на диск и UI-состояния контроллеров.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Персистентная модель состояния сессии, слотов моделей, поагентного харнесса и ленты MCP.
 
 package import Foundation
 
@@ -46,6 +46,8 @@ package struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable 
     package var agentsByCode: [String: SessionAgentWorkspaceSnapshot]
     package var moduleChainsByAgent: [String: [String: [UUID]]]?
     package var disabledHarnessIDsByAgent: [String: [String]]?
+    package var harnessRibbonSnapshotsByKind: [String: SessionTileListSnapshot]?
+    package var mcpRibbonSnapshot: SessionTileListSnapshot?
     package var activeStickyModeByAgent: [String: SessionStickySlashMode]?
     package var localPermissionMode: AgentLocalPermissionMode?
 
@@ -55,6 +57,8 @@ package struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable 
         agentsByCode: [String: SessionAgentWorkspaceSnapshot] = [:],
         moduleChainsByAgent: [String: [String: [UUID]]]? = nil,
         disabledHarnessIDsByAgent: [String: [String]]? = nil,
+        harnessRibbonSnapshotsByKind: [String: SessionTileListSnapshot]? = nil,
+        mcpRibbonSnapshot: SessionTileListSnapshot? = nil,
         activeStickyModeByAgent: [String: SessionStickySlashMode]? = nil,
         localPermissionMode: AgentLocalPermissionMode? = nil
     ) {
@@ -63,6 +67,8 @@ package struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable 
         self.agentsByCode = agentsByCode
         self.moduleChainsByAgent = moduleChainsByAgent
         self.disabledHarnessIDsByAgent = disabledHarnessIDsByAgent
+        self.harnessRibbonSnapshotsByKind = harnessRibbonSnapshotsByKind
+        self.mcpRibbonSnapshot = mcpRibbonSnapshot
         self.activeStickyModeByAgent = activeStickyModeByAgent
         self.localPermissionMode = localPermissionMode
     }

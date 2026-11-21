@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/AgentKernel+TurnExecution.swift
 // ROLE: Исполнение оффлайн- и онлайн-ходов ReAct/CognitiveGraph с асинхронным стримингом событий и координацией рантайм-раннеров.
 // BOUNDARIES: Запрещены @MainActor, SwiftUI, @Observable и AppStrings; все колбэки строго @Sendable (...) async -> Void.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// CONTEXT: Компилирует системный промпт и активные MCP-инструменты для хода агента, связывая AgentKernel с раннерами выполнения.
 
 package import Domain
 import EngineSandbox
@@ -226,7 +226,12 @@ package extension AgentKernel {
 
         let chatMessages = await buildInitialTurnMessages(sessionID: sessionID, request: request)
         let effectiveGraph = request.contextGraphMode.isEnabled ? request.contextGraph : .empty
-        let boundMCPNames = request.manifest.boundMCPServers.filter { !request.disabledHarnessIDs.contains($0) }
+        let activeCatalogMCPIDs = request.harnessCatalog.mcpServers
+            .filter { !request.disabledHarnessIDs.contains($0.id) }
+            .map(\.id)
+        let boundMCPNames = activeCatalogMCPIDs.isEmpty
+            ? request.manifest.boundMCPServers.filter { !request.disabledHarnessIDs.contains($0) }
+            : activeCatalogMCPIDs
         let execChain = request.executionChain.isEmpty && request.engineeringMode == .loop ? request.thinkingChain : request.executionChain
         let isExecActive = !execChain.isEmpty && (request.engineeringMode == .graph || !request.executionChain.isEmpty)
 

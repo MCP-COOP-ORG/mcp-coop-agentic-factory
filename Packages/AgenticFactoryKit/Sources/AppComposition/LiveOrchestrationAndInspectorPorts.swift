@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveOrchestrationAndInspectorPorts.swift
 // ROLE: Боевые адаптеры OrchestrationActionPort, SourceControlActionPort и DiagnosticsActionPort поверх сервисов рантайма и песочницы.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые вызовы UI вне реактивных сторов.
-// CONTEXT: Связывает операции пульта Pipeline (Pin/порядок сетки, цепочки слотов, сброс, каскадный Stop) с @concurrent исполнением в AppComposition.
+// CONTEXT: Связывает операции пультов Pipeline и Harness Control Deck (поагентный харнесс, Role Defaults, MCP-порты, каскадный Stop) с @concurrent исполнением.
 
 import Domain
 import EngineContext
@@ -29,21 +29,25 @@ package enum LiveOrchestrationAndInspectorPorts {
         }
         let deleteMCPServer: @MainActor (UUID?, String) async throws -> Void = { sessionID, serverID in
             let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-            let scanned = coordinator.workbench?.orchestration.harnessCatalog
-                ?? services.harnessScanner.scanHarness(
-                    workspaceAuthority: authority,
-                    homeDirectoryURL: services.homeDirectoryURL
-                )
-            if let entity = scanned.items.first(where: {
-                $0.kind == .mcpServer && ($0.id == serverID || $0.title == serverID)
-            }) {
-                _ = try await services.mcpManagementService.deleteServerConfiguration(
-                    entity,
-                    workspaceAuthority: authority
-                )
-            } else {
-                _ = await services.mcpManagementService.disconnectServer(serverID: serverID)
-            }
+            try await deleteMCPServerOffMainActor(
+                serverID: serverID,
+                authority: authority,
+                homeDirectoryURL: services.homeDirectoryURL,
+                cachedCatalog: coordinator.workbench?.orchestration.harnessCatalog,
+                harnessScanner: services.harnessScanner,
+                mcpManagementService: services.mcpManagementService
+            )
+        }
+        let connectOrCheckMCP: @MainActor (UUID?, String) async throws -> MCPServerSessionSnapshot = { sessionID, serverID in
+            let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
+            return try await connectOrCheckMCPServerOffMainActor(
+                serverID: serverID,
+                authority: authority,
+                homeDirectoryURL: services.homeDirectoryURL,
+                cachedCatalog: coordinator.workbench?.orchestration.harnessCatalog,
+                harnessScanner: services.harnessScanner,
+                mcpManagementService: services.mcpManagementService
+            )
         }
         return OrchestrationActionPort(
             loadOrchestration: { sessionID in
@@ -61,6 +65,7 @@ package enum LiveOrchestrationAndInspectorPorts {
                     contextGraphScanner: services.contextGraphScanner,
                     turnOrchestrator: services.turnOrchestrator,
                     mcpSessionPool: services.mcpSessionPool,
+                    mcpKeychainStore: services.mcpKeychainStore,
                     kernel: services.kernel
                 )
 
@@ -72,8 +77,14 @@ package enum LiveOrchestrationAndInspectorPorts {
                     subagentWorkingContexts: payload.workingContexts,
                     harnessCatalog: payload.harnessCatalog,
                     disabledHarnessIDs: payload.disabledHarnessIDs,
+                    disabledHarnessIDsByAgent: payload.disabledHarnessIDsByAgent,
+                    roleDefaultDisabledHarnessIDsByAgent: payload.roleDefaultDisabledHarnessIDsByAgent,
                     contextGraph: payload.contextGraph,
                     mcpSnapshotsByServerID: payload.mcpSnapshots,
+                    harnessRibbonSnapshotsByKind: payload.harnessRibbonSnapshotsByKind,
+                    mcpRibbonSnapshot: payload.mcpRibbonSnapshot,
+                    mcpConnectorPresets: payload.mcpConnectorPresets,
+                    configuredMCPSecretKeysByServerID: payload.configuredMCPSecretKeysByServerID,
                     sessionTelemetry: payload.telemetryByAgent[selectedAgent],
                     telemetryByAgent: payload.telemetryByAgent,
                     subagentGridSnapshot: payload.subagentGridSnapshot,
@@ -105,21 +116,17 @@ package enum LiveOrchestrationAndInspectorPorts {
                 catalog.moduleChainsByAgent[actorTag.code] = agentChains
                 try services.modelCatalogStore.saveCatalogConfiguration(catalog)
             },
-            setHarnessEntityEnabled: { _, entityID, isEnabled in
-                var catalog = (try? services.agentCatalogStore.loadCatalogConfiguration())
-                    ?? .defaultSquadConfiguration()
-                catalog.synchronizeSystemHarnessDefaults()
-                var manifest = catalog.manifest(for: .mainAgent)
-                    ?? AgentManifestDescriptor.defaultManifest(for: .mainAgent)
-                var disabled = Set(manifest.disabledHarnessIDs)
-                if isEnabled {
-                    disabled.remove(entityID)
-                } else {
-                    disabled.insert(entityID)
-                }
-                manifest.disabledHarnessIDs = disabled.sorted()
-                upsertAgentManifest(manifest, in: &catalog)
-                try services.agentCatalogStore.saveCatalogConfiguration(catalog)
+            setHarnessEntityEnabled: { sessionID, actorTag, entityID, isEnabled in
+                let cachedCatalog = coordinator.workbench?.orchestration.harnessCatalog
+                try await setHarnessEntityEnabledOffMainActor(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    entityID: entityID,
+                    isEnabled: isEnabled,
+                    harnessCatalog: cachedCatalog,
+                    agentCatalogStore: services.agentCatalogStore,
+                    sessionEventStore: services.sessionEventStore
+                )
             },
             refreshContextGraph: { sessionID in
                 let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
@@ -148,7 +155,12 @@ package enum LiveOrchestrationAndInspectorPorts {
             },
             deleteMCPServer: deleteMCPServer,
             saveMCPSecret: { serverID, envKey, secretValue in
-                try services.mcpKeychainStore.saveServerSecret(secretValue, serverID: serverID, keyName: envKey)
+                try await saveMCPSecretOffMainActor(
+                    serverID: serverID,
+                    envKey: envKey,
+                    secretValue: secretValue,
+                    keychainStore: services.mcpKeychainStore
+                )
             },
             setSubagentOverride: { sessionID, actorTag, targetState in
                 guard let sessionID else { return }
@@ -194,7 +206,48 @@ package enum LiveOrchestrationAndInspectorPorts {
                 guard let sessionID else { return }
                 await services.turnOrchestrator.stopAgent(sessionID: sessionID, actorTag: .mainAgent)
             },
-            openContextNodeInObsidian: openContextNodeInObsidian
+            openContextNodeInObsidian: openContextNodeInObsidian,
+            saveAgentHarnessRoleDefaults: { actorTag, disabledIDs in
+                try await saveAgentHarnessRoleDefaultsOffMainActor(
+                    actorTag: actorTag,
+                    disabledIDs: disabledIDs,
+                    agentCatalogStore: services.agentCatalogStore
+                )
+            },
+            resetAgentHarnessToRoleDefaults: { sessionID, actorTag in
+                try await resetAgentHarnessToRoleDefaultsOffMainActor(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    sessionEventStore: services.sessionEventStore
+                )
+            },
+            saveMCPRibbonSnapshot: { sessionID, snapshot in
+                try await saveMCPRibbonSnapshotOffMainActor(
+                    sessionID: sessionID,
+                    snapshot: snapshot,
+                    sessionEventStore: services.sessionEventStore
+                )
+            },
+            saveHarnessRibbonSnapshot: { sessionID, kind, snapshot in
+                try await saveHarnessRibbonSnapshotOffMainActor(
+                    sessionID: sessionID,
+                    kind: kind,
+                    snapshot: snapshot,
+                    sessionEventStore: services.sessionEventStore
+                )
+            },
+            checkMCPServerHealth: connectOrCheckMCP,
+            authenticateMCPServerOAuth: connectOrCheckMCP,
+            deleteMCPSecret: { serverID, envKey in
+                try await deleteMCPSecretOffMainActor(
+                    serverID: serverID,
+                    envKey: envKey,
+                    keychainStore: services.mcpKeychainStore
+                )
+            },
+            openHarnessFile: { canonicalFilePath in
+                services.workspaceSystem.openHarnessFile(canonicalFilePath: canonicalFilePath)
+            }
         )
     }
 

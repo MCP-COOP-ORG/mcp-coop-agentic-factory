@@ -1,5 +1,5 @@
 // ABOUTME: PresentationState/OrchestrationStore+Ports.swift
-// ROLE: Снимок состояния оркестрации (сетка, слоты, права ролей) и Struct Witness порт действий OrchestrationActionPort.
+// ROLE: Снимок состояния оркестрации (сетка, слоты, поагентный харнесс, Role Defaults, MCP) и Struct Witness порт OrchestrationActionPort.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и хранение мутабельного UI-состояния.
 // CONTEXT: Определяет гексагональную границу между OrchestrationStore и фоновыми реализациями портов в AppComposition.
 
@@ -15,8 +15,14 @@ package struct OrchestrationSnapshot: Equatable {
     package var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
     package var harnessCatalog: HarnessCatalogSnapshot?
     package var disabledHarnessIDs: Set<String>
+    package var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
+    package var roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
     package var contextGraph: ContextGraphSnapshot?
     package var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
+    package var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot]
+    package var mcpRibbonSnapshot: SessionTileListSnapshot?
+    package var mcpConnectorPresets: [MCPConnectorPresetDescriptor]
+    package var configuredMCPSecretKeysByServerID: [String: Set<String>]
     package var sessionTelemetry: AgentSessionTelemetrySnapshot?
     package var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
     package var subagentGridSnapshot: SessionTileListSnapshot?
@@ -31,8 +37,14 @@ package struct OrchestrationSnapshot: Equatable {
         subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [:],
         harnessCatalog: HarnessCatalogSnapshot? = nil,
         disabledHarnessIDs: Set<String> = [],
+        disabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:],
+        roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:],
         contextGraph: ContextGraphSnapshot? = nil,
         mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot] = [:],
+        harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot] = [:],
+        mcpRibbonSnapshot: SessionTileListSnapshot? = nil,
+        mcpConnectorPresets: [MCPConnectorPresetDescriptor] = [],
+        configuredMCPSecretKeysByServerID: [String: Set<String>] = [:],
         sessionTelemetry: AgentSessionTelemetrySnapshot? = nil,
         telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:],
         subagentGridSnapshot: SessionTileListSnapshot? = nil,
@@ -46,8 +58,14 @@ package struct OrchestrationSnapshot: Equatable {
         self.subagentWorkingContexts = subagentWorkingContexts
         self.harnessCatalog = harnessCatalog
         self.disabledHarnessIDs = disabledHarnessIDs
+        self.disabledHarnessIDsByAgent = disabledHarnessIDsByAgent
+        self.roleDefaultDisabledHarnessIDsByAgent = roleDefaultDisabledHarnessIDsByAgent
         self.contextGraph = contextGraph
         self.mcpSnapshotsByServerID = mcpSnapshotsByServerID
+        self.harnessRibbonSnapshotsByKind = harnessRibbonSnapshotsByKind
+        self.mcpRibbonSnapshot = mcpRibbonSnapshot
+        self.mcpConnectorPresets = mcpConnectorPresets
+        self.configuredMCPSecretKeysByServerID = configuredMCPSecretKeysByServerID
         self.sessionTelemetry = sessionTelemetry
         self.telemetryByAgent = telemetryByAgent
         self.subagentGridSnapshot = subagentGridSnapshot
@@ -65,8 +83,14 @@ package struct OrchestrationSnapshot: Equatable {
         subagentWorkingContexts: PresentationPreviewSeeds.sampleSubagentWorkingContexts,
         harnessCatalog: PresentationPreviewSeeds.sampleHarnessCatalog,
         disabledHarnessIDs: [],
+        disabledHarnessIDsByAgent: [:],
+        roleDefaultDisabledHarnessIDsByAgent: [:],
         contextGraph: PresentationPreviewSeeds.sampleContextGraph,
         mcpSnapshotsByServerID: PresentationPreviewSeeds.sampleMCPSnapshotsByServerID,
+        harnessRibbonSnapshotsByKind: [:],
+        mcpRibbonSnapshot: nil,
+        mcpConnectorPresets: PresentationPreviewSeeds.sampleMCPConnectorPresets,
+        configuredMCPSecretKeysByServerID: [:],
         sessionTelemetry: PresentationPreviewSeeds.sampleSessionTelemetry,
         telemetryByAgent: PresentationPreviewSeeds.sampleTelemetryByAgent,
         subagentGridSnapshot: PresentationPreviewSeeds.sampleSubagentGridSnapshot,
@@ -93,8 +117,40 @@ package struct OrchestrationActionPort {
 
     package typealias HarnessToggleHandler = @MainActor (
         _ sessionID: UUID?,
+        _ actorTag: AgentActorTag,
         _ entityID: String,
         _ isEnabled: Bool
+    ) async throws -> Void
+
+    package typealias SaveAgentHarnessDefaultsHandler = @MainActor (
+        _ actorTag: AgentActorTag,
+        _ disabledIDs: Set<String>
+    ) async throws -> Void
+
+    package typealias ResetAgentHarnessDefaultsHandler = @MainActor (
+        _ sessionID: UUID?,
+        _ actorTag: AgentActorTag
+    ) async throws -> Void
+
+    package typealias SaveMCPRibbonHandler = @MainActor (
+        _ sessionID: UUID?,
+        _ snapshot: SessionTileListSnapshot
+    ) async throws -> Void
+
+    package typealias SaveHarnessRibbonHandler = @MainActor (
+        _ sessionID: UUID?,
+        _ kind: HarnessEntityKind,
+        _ snapshot: SessionTileListSnapshot
+    ) async throws -> Void
+
+    package typealias MCPServerActionHandler = @MainActor (
+        _ sessionID: UUID?,
+        _ serverID: String
+    ) async throws -> MCPServerSessionSnapshot
+
+    package typealias DeleteMCPSecretHandler = @MainActor (
+        _ serverID: String,
+        _ envKey: String
     ) async throws -> Void
 
     package typealias SaveMCPSecretHandler = @MainActor (
@@ -145,6 +201,14 @@ package struct OrchestrationActionPort {
     package var saveSubagentGridSnapshot: SaveSubagentGridHandler
     package var stopMainAgentCascade: @MainActor (_ sessionID: UUID?) async throws -> Void
     package var openContextNodeInObsidian: @MainActor (_ canonicalFilePath: String) -> Void
+    package var saveAgentHarnessRoleDefaults: SaveAgentHarnessDefaultsHandler
+    package var resetAgentHarnessToRoleDefaults: ResetAgentHarnessDefaultsHandler
+    package var saveMCPRibbonSnapshot: SaveMCPRibbonHandler
+    package var saveHarnessRibbonSnapshot: SaveHarnessRibbonHandler
+    package var checkMCPServerHealth: MCPServerActionHandler
+    package var authenticateMCPServerOAuth: MCPServerActionHandler
+    package var deleteMCPSecret: DeleteMCPSecretHandler
+    package var openHarnessFile: @MainActor (_ canonicalFilePath: String) -> Void
 
     package init(
         loadOrchestration: @escaping @MainActor (_ sessionID: UUID?) async throws -> OrchestrationSnapshot = { _ in
@@ -152,7 +216,7 @@ package struct OrchestrationActionPort {
         },
         assignModelToSlot: @escaping AssignSlotHandler = { _, _, _, _ in },
         removeModelFromSlot: @escaping RemoveSlotHandler = { _, _, _, _ in },
-        setHarnessEntityEnabled: @escaping HarnessToggleHandler = { _, _, _ in },
+        setHarnessEntityEnabled: @escaping HarnessToggleHandler = { _, _, _, _ in },
         refreshContextGraph: @escaping @MainActor (_ sessionID: UUID?) async throws -> ContextGraphSnapshot = { _ in
             .empty
         },
@@ -173,7 +237,19 @@ package struct OrchestrationActionPort {
         resetSlotToGlobalDefault: @escaping ResetSlotHandler = { _, _, _ in },
         saveSubagentGridSnapshot: @escaping SaveSubagentGridHandler = { _, _ in },
         stopMainAgentCascade: @escaping @MainActor (_ sessionID: UUID?) async throws -> Void = { _ in },
-        openContextNodeInObsidian: @escaping @MainActor (_ canonicalFilePath: String) -> Void = { _ in }
+        openContextNodeInObsidian: @escaping @MainActor (_ canonicalFilePath: String) -> Void = { _ in },
+        saveAgentHarnessRoleDefaults: @escaping SaveAgentHarnessDefaultsHandler = { _, _ in },
+        resetAgentHarnessToRoleDefaults: @escaping ResetAgentHarnessDefaultsHandler = { _, _ in },
+        saveMCPRibbonSnapshot: @escaping SaveMCPRibbonHandler = { _, _ in },
+        saveHarnessRibbonSnapshot: @escaping SaveHarnessRibbonHandler = { _, _, _ in },
+        checkMCPServerHealth: @escaping MCPServerActionHandler = { _, _ in
+            PresentationPreviewSeeds.sampleMCPServerSnapshot
+        },
+        authenticateMCPServerOAuth: @escaping MCPServerActionHandler = { _, _ in
+            PresentationPreviewSeeds.sampleMCPServerSnapshot
+        },
+        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in },
+        openHarnessFile: @escaping @MainActor (_ canonicalFilePath: String) -> Void = { _ in }
     ) {
         self.loadOrchestration = loadOrchestration
         self.assignModelToSlot = assignModelToSlot
@@ -190,6 +266,14 @@ package struct OrchestrationActionPort {
         self.saveSubagentGridSnapshot = saveSubagentGridSnapshot
         self.stopMainAgentCascade = stopMainAgentCascade
         self.openContextNodeInObsidian = openContextNodeInObsidian
+        self.saveAgentHarnessRoleDefaults = saveAgentHarnessRoleDefaults
+        self.resetAgentHarnessToRoleDefaults = resetAgentHarnessToRoleDefaults
+        self.saveMCPRibbonSnapshot = saveMCPRibbonSnapshot
+        self.saveHarnessRibbonSnapshot = saveHarnessRibbonSnapshot
+        self.checkMCPServerHealth = checkMCPServerHealth
+        self.authenticateMCPServerOAuth = authenticateMCPServerOAuth
+        self.deleteMCPSecret = deleteMCPSecret
+        self.openHarnessFile = openHarnessFile
     }
 
     package static let noop = Self()

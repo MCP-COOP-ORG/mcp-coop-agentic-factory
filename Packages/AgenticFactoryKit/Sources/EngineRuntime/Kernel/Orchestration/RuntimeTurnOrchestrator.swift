@@ -216,7 +216,10 @@ package final class RuntimeTurnOrchestrator: Sendable {
         )
         let decisionChain = Self.resolveDecisionChain(for: input.actorTag, in: input.modelCatalog)
         let disabledIDs = Self.resolveDisabledHarnessIDs(
-            for: input.actorTag, explicitOverrides: input.disabledHarnessIDsByAgentCode, in: input.agentCatalog
+            for: input.actorTag,
+            explicitOverrides: input.disabledHarnessIDsByAgentCode,
+            in: input.agentCatalog,
+            harnessCatalog: input.harnessCatalog
         )
         let manifest = Self.resolveManifest(for: input.actorTag, in: input.agentCatalog, using: systemHarnessProvider)
 
@@ -403,14 +406,29 @@ package final class RuntimeTurnOrchestrator: Sendable {
     }
 
     package static func resolveDisabledHarnessIDs(
-        for actorTag: AgentActorTag, explicitOverrides: [String: [String]] = [:], in catalog: AgentCatalogConfiguration
+        for actorTag: AgentActorTag,
+        explicitOverrides: [String: [String]] = [:],
+        in catalog: AgentCatalogConfiguration,
+        harnessCatalog: HarnessCatalogSnapshot? = nil
     ) -> Set<String> {
-        if let explicit = explicitOverrides[actorTag.code] { return Set(explicit) }
-        if let inheritedMain = explicitOverrides[AgentActorTag.mainAgent.code] { return Set(inheritedMain) }
-        if let agentDisabled = catalog.manifest(for: actorTag)?.disabledHarnessIDs, (!agentDisabled.isEmpty || actorTag == .mainAgent) {
-            return Set(agentDisabled)
+        var sessionDisabledByAgent: [AgentActorTag: Set<String>] = [:]
+        for (code, ids) in explicitOverrides {
+            if let tag = AgentActorTag.parse(code: code) {
+                sessionDisabledByAgent[tag] = Set(ids)
+            }
         }
-        return Set(catalog.manifest(for: .mainAgent)?.disabledHarnessIDs ?? [])
+        var roleDefaultDisabledByAgent: [AgentActorTag: Set<String>] = [:]
+        for manifest in catalog.agents {
+            if manifest.actorTag == .mainAgent || manifest.hasCustomHarnessDefaults {
+                roleDefaultDisabledByAgent[manifest.actorTag] = Set(manifest.disabledHarnessIDs)
+            }
+        }
+        return HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: actorTag,
+            catalog: harnessCatalog,
+            sessionDisabledByAgent: sessionDisabledByAgent,
+            roleDefaultDisabledByAgent: roleDefaultDisabledByAgent
+        )
     }
 
     package static func resolveSubagentExecutionChain(
@@ -442,9 +460,20 @@ package final class RuntimeTurnOrchestrator: Sendable {
         SubagentRuntimeUIBridge(
             readSessionSnapshot: { [systemHarnessProvider, keychainStore] targetAgent in
                 let manifest = Self.resolveManifest(for: targetAgent, in: input.agentCatalog, using: systemHarnessProvider)
-                let disabledIDs = Self.resolveDisabledHarnessIDs(for: targetAgent, explicitOverrides: input.disabledHarnessIDsByAgentCode, in: input.agentCatalog)
-                let boundMCP = systemHarnessProvider.roleSpec(for: targetAgent).mcpAccessPolicy.allowsMCPAccess
+                let disabledIDs = Self.resolveDisabledHarnessIDs(
+                    for: targetAgent,
+                    explicitOverrides: input.disabledHarnessIDsByAgentCode,
+                    in: input.agentCatalog,
+                    harnessCatalog: input.harnessCatalog
+                )
+                let activeMCPServers = input.harnessCatalog.mcpServers
+                    .filter { !disabledIDs.contains($0.id) }
+                    .map(\.id)
+                let fallbackBoundMCP = activeMCPServers.isEmpty
                     ? manifest.boundMCPServers.filter { !disabledIDs.contains($0) }
+                    : activeMCPServers
+                let boundMCP = systemHarnessProvider.roleSpec(for: targetAgent).mcpAccessPolicy.allowsMCPAccess
+                    ? fallbackBoundMCP
                     : []
                 return SubagentRuntimeSessionSnapshot(
                     manifest: manifest, disabledHarnessIDs: disabledIDs, boundMCPServerNames: boundMCP,
