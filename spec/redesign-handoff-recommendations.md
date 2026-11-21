@@ -17,7 +17,7 @@
 - **Мгновенный двухфазный старт (`0 ms` фриза `@MainActor`):** `Frame 0` сразу рендерит `WorkbenchShell` с сохранённой темой и языком из `UserDefaults`, параллельно в `@concurrent` пуле подхватывает каталог проектов/настроек и выделяет прошлый чат, а тяжёлые `AST`/`.context/`/Git/`JSONL` доезжают в фоне без блокировки UI (`LivePorts+BackgroundExecution.swift`);
 - **`xcodebuild -scheme AgenticFactoryApp` / `make install-new`:** `BUILD SUCCEEDED` (собирает Release `/Applications/MCP COOP.app`, параллельный запуск `make run-new` рядом со старым `make run`);
 - **Граф контекста `.context/` (`SCHEMA.md v3.0`):** полностью переведён на `v3.0` (`66` узлов: `1` `GraphIndex`, `5` `System`, `43` `Module`, `9` `Contract`, `5` `Workflow`, `3` `DecisionLog`; `03-context-check.py --strict`: `errors=0 | warnings=0`), папочные `README.md` поглощены и удалены;
-- **Легаси-контуры (`agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и архив `con-old/`):** остаются замороженным `read-only` референсом вплоть до **Фазы 5 (`Cutover`)**.
+- **Легаси-контуры (`agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и архив `con-old/`):** перенесены за пределы корня репозитория в `../agentic-factory-archive/`.
 
 ---
 

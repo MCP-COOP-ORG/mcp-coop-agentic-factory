@@ -108,11 +108,6 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
         snapshot.commandSummariesByKind[kind] ?? SystemHarnessTokens.emptyString
     }
 
-    // periphery:ignore
-    package func allowedToolDefinitions(for actorTag: AgentActorTag) -> [AgentToolDefinition] {
-        blueprint(for: actorTag).allowedToolKinds.map { toolDefinition(for: $0) }
-    }
-
     package var skillsCatalogIntroInstruction: String {
         snapshot.skillsIntroInstruction
     }

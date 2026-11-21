@@ -7,11 +7,17 @@ package import Domain
 import Foundation
 import SystemHarness
 
-/// Протокол сервиса оркестрации автономного цикла резидентного субагента.
-package protocol SubagentOrchestrating: Sendable {
-    /// Выполняет делегирование задачи резидентному субагенту и возвращает результат с `<subagent_memory_footprint>`.
-    // swiftlint:disable:next function_parameter_count
-    func executeDelegation(
+/// Параметры делегирования задачи резидентному субагенту.
+package struct SubagentDelegationCommand: Sendable {
+    package let callID: String
+    package let rawAgentIdentifier: String
+    package let objective: String
+    package let targetContextNodeIDs: [String]
+    package let allowedRelativePaths: [String]
+    package let resetContext: Bool
+    package let parentContext: AgentToolExecutionContext
+
+    package init(
         callID: String,
         rawAgentIdentifier: String,
         objective: String,
@@ -19,7 +25,21 @@ package protocol SubagentOrchestrating: Sendable {
         allowedRelativePaths: [String],
         resetContext: Bool,
         parentContext: AgentToolExecutionContext
-    ) async -> AgentToolResult
+    ) {
+        self.callID = callID
+        self.rawAgentIdentifier = rawAgentIdentifier
+        self.objective = objective
+        self.targetContextNodeIDs = targetContextNodeIDs
+        self.allowedRelativePaths = allowedRelativePaths
+        self.resetContext = resetContext
+        self.parentContext = parentContext
+    }
+}
+
+/// Протокол сервиса оркестрации автономного цикла резидентного субагента.
+package protocol SubagentOrchestrating: Sendable {
+    /// Выполняет делегирование задачи резидентному субагенту и возвращает результат с `<subagent_memory_footprint>`.
+    func executeDelegation(_ command: SubagentDelegationCommand) async -> AgentToolResult
 }
 
 /// Исполнитель инструмента `delegate_subagent` для пробуждения резидентных субагентов отряда (`[MA] -> [SA-1..N]`).
@@ -70,13 +90,15 @@ package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
             let parsedAllowedPaths = Self.parseDelimitedItems(rawAllowedPaths)
 
             return await orchestrator.executeDelegation(
-                callID: callID,
-                rawAgentIdentifier: rawAgent,
-                objective: objective,
-                targetContextNodeIDs: parsedNodeIDs,
-                allowedRelativePaths: parsedAllowedPaths,
-                resetContext: resetContext,
-                parentContext: context
+                SubagentDelegationCommand(
+                    callID: callID,
+                    rawAgentIdentifier: rawAgent,
+                    objective: objective,
+                    targetContextNodeIDs: parsedNodeIDs,
+                    allowedRelativePaths: parsedAllowedPaths,
+                    resetContext: resetContext,
+                    parentContext: context
+                )
             )
         }
     }

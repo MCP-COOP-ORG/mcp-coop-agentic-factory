@@ -99,7 +99,6 @@ package enum PrivateIPRangeGuard: Sendable {
     }
 
     /// Быстрая булева проверка строкового IPv4/IPv6 адреса с опциональным белым списком loopback-портов.
-    // periphery:ignore
     package static func isAddressAllowed(
         _ ipString: String,
         port: UInt16 = 0,

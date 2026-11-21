@@ -3,7 +3,6 @@
 // BOUNDARIES: Локальные временные директории без внешних сетевых вызовов и без UI.
 // CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
-import CommonFoundation
 import Domain
 import EngineContext
 import EngineRuntime
@@ -344,10 +343,9 @@ struct AtMentionsCatalogAndResolverTests {
         let cleanEntry = try #require(
             outcome.preloadedReadCacheEntries.first { $0.toolName == AgentToolTokens.readFileToolName }
         )
+        let thinkingBranch = AgentBranchCacheKey(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .thinking)
         let fileDedup = readCacheStore.deduplicateIfUnchanged(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            moduleKind: .thinking,
+            branch: thinkingBranch,
             stepIndex: 1,
             toolName: AgentToolTokens.readFileToolName,
             targetKey: cleanEntry.targetKey,
@@ -361,9 +359,7 @@ struct AtMentionsCatalogAndResolverTests {
         )
         let freshSlice = QueryContextToolExecutor.formatSliceResponse(target: node, snapshot: graphSnapshot)
         let ctxDedup = readCacheStore.deduplicateIfUnchanged(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            moduleKind: .thinking,
+            branch: thinkingBranch,
             stepIndex: 1,
             toolName: AgentToolTokens.queryContextToolName,
             targetKey: ctxEntry.targetKey,

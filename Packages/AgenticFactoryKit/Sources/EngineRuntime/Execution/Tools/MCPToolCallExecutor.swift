@@ -53,8 +53,7 @@ package struct MCPToolCallExecutor: Sendable {
         toolName: String,
         argumentsJSON: String,
         moduleKind: AgentModelModuleKind?,
-        isExecutionModuleActive: Bool,
-        workspaceAuthority: WorkspaceAuthority?
+        isExecutionModuleActive: Bool
     ) async -> AgentToolExecutionOutput {
         guard mcpAccessPolicy.allowsMCPAccess else {
             return AgentToolExecutionOutput(content: Tokens.mcpPolicyNoneBlockedError, isError: true)
@@ -77,8 +76,7 @@ package struct MCPToolCallExecutor: Sendable {
                 target: target,
                 snapshots: cachedSnapshots,
                 moduleKind: moduleKind,
-                isExecutionModuleActive: isExecutionModuleActive,
-                workspaceAuthority: workspaceAuthority
+                isExecutionModuleActive: isExecutionModuleActive
             )
         }
 
@@ -91,15 +89,13 @@ package struct MCPToolCallExecutor: Sendable {
             target: (serverID: targetServerID, toolName: actualToolName, innerArgsJSON: argumentsJSON),
             snapshots: cachedSnapshots,
             moduleKind: moduleKind,
-            isExecutionModuleActive: isExecutionModuleActive,
-            workspaceAuthority: workspaceAuthority
+            isExecutionModuleActive: isExecutionModuleActive
         )
     }
 
     /// Адаптирует вызов инструмента для `AgentToolDispatcher`, возвращая стандартный `AgentToolResult`.
     package func execute(
         call: AgentToolCall,
-        context: AgentToolExecutionContext,
         moduleKind: AgentModelModuleKind?,
         isExecutionModuleActive: Bool
     ) async -> AgentToolResult {
@@ -107,8 +103,7 @@ package struct MCPToolCallExecutor: Sendable {
             toolName: call.toolName,
             argumentsJSON: call.argumentsJSON,
             moduleKind: moduleKind,
-            isExecutionModuleActive: isExecutionModuleActive,
-            workspaceAuthority: context.workspaceAuthority
+            isExecutionModuleActive: isExecutionModuleActive
         )
 
         return AgentToolResult(
@@ -123,8 +118,7 @@ package struct MCPToolCallExecutor: Sendable {
         target: (serverID: String, toolName: String, innerArgsJSON: String),
         snapshots: [MCPServerSessionSnapshot],
         moduleKind: AgentModelModuleKind?,
-        isExecutionModuleActive: Bool,
-        workspaceAuthority: WorkspaceAuthority?
+        isExecutionModuleActive: Bool
     ) async -> AgentToolExecutionOutput {
         let discoveredTool = (mcpAccessPolicy == .readOnly || (moduleKind == .thinking && isExecutionModuleActive))
             ? Self.findDiscoveredTool(serverID: target.serverID, toolName: target.toolName, in: snapshots)
@@ -149,8 +143,7 @@ package struct MCPToolCallExecutor: Sendable {
             return try await sessionPool.callTool(
                 serverID: target.serverID,
                 toolName: target.toolName,
-                argumentsJSON: target.innerArgsJSON,
-                workspaceAuthority: workspaceAuthority
+                argumentsJSON: target.innerArgsJSON
             )
         } catch {
             return AgentToolExecutionOutput(content: error.localizedDescription, isError: true)

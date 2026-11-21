@@ -12,8 +12,6 @@ import Testing
 struct GitChangesDiffAndShadowTests {
     private enum Fixtures {
         static let tempPrefix = "afkit-git-shadow-tests-"
-        static let shellPath = "/bin/sh"
-        static let shellFlag = "-c"
         static let stagedAddedPath = "Agents/AlphaConfig.swift"
         static let modifiedPath = "Core/MainService.swift"
         static let deletedPath = "Domain/LegacyModel.swift"

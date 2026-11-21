@@ -42,47 +42,52 @@ struct DecisionConsultationCoordinator: Sendable {
         self.decisionRunner = CognitiveDecisionNodeRunner(decisionsExecutor: decisionsExecutor)
     }
 
+    struct ConsultationRequest: Sendable {
+        let sessionID: UUID
+        let actorTag: AgentActorTag
+        let returnModule: AgentModelModuleKind
+        let toolCall: AgentToolCall
+        let decisionSystemPrompt: String?
+        let decisionChain: [LLMModelDescriptor]
+        let isReadOnlyMode: Bool
+    }
+
+    struct ShortCircuitEscalationInput: Sendable {
+        let escalationText: String
+        let priorAccumulatedResponse: String
+        let executedSteps: [ConversationAgentStepItem]
+        let modifiedRelativePaths: [String]
+        let totalDurationMilliseconds: Int
+    }
+
     /// Декодирует вызов `consult_decision`, выполняет оценку в `[DEC]` и возвращает либо сигнал `Short-Circuit`
     /// эскалации, либо `AgentToolResult`.
-    // swiftlint:disable:next function_parameter_count
     func consult(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        returnModule: AgentModelModuleKind,
-        toolCall: AgentToolCall,
-        decisionSystemPrompt: String?,
-        decisionChain: [LLMModelDescriptor],
-        isReadOnlyMode: Bool = false,
+        _ request: ConsultationRequest,
         onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)?,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+        callbacks: CognitiveDecisionNodeRunner.Callbacks
     ) async -> DecisionConsultationOutcome {
         let decodedArguments: ConsultDecisionToolArguments
-        switch decodeConsultArguments(for: toolCall) {
+        switch decodeConsultArguments(for: request.toolCall) {
         case let .success(args):
             decodedArguments = args
         case let .failure(errorOutcome):
-            await onStepStarted?(errorOutcome.completedStep)
-            await onStepCompleted?(errorOutcome.completedStep)
+            await callbacks.onStepStarted?(errorOutcome.completedStep)
+            await callbacks.onStepCompleted?(errorOutcome.completedStep)
             return .toolResult(result: errorOutcome.result, completedStep: errorOutcome.completedStep)
         }
 
         await onActiveModuleChanged?(.decision)
         let outcome = await decisionRunner.runDecisionNode(
-            sessionID: sessionID,
-            actorTag: actorTag,
+            sessionID: request.sessionID,
+            actorTag: request.actorTag,
             arguments: decodedArguments,
-            decisionSystemPrompt: decisionSystemPrompt,
-            decisionChain: decisionChain,
-            isReadOnlyMode: isReadOnlyMode,
-            onStepStarted: onStepStarted,
-            onStepCompleted: onStepCompleted,
-            onLogEmitted: onLogEmitted,
-            onStepTelemetryEmitted: onStepTelemetryEmitted
+            decisionSystemPrompt: request.decisionSystemPrompt,
+            decisionChain: request.decisionChain,
+            isReadOnlyMode: request.isReadOnlyMode,
+            callbacks: callbacks
         )
-        await onActiveModuleChanged?(returnModule)
+        await onActiveModuleChanged?(request.returnModule)
 
         switch outcome {
         case let .succeeded(verdict, completedStep):
@@ -93,8 +98,8 @@ struct DecisionConsultationCoordinator: Sendable {
                 )
             }
             let toolResult = AgentToolResult(
-                toolCallID: toolCall.id,
-                toolName: toolCall.toolName,
+                toolCallID: request.toolCall.id,
+                toolName: request.toolCall.toolName,
                 content: verdict.answer,
                 isError: false
             )
@@ -102,8 +107,8 @@ struct DecisionConsultationCoordinator: Sendable {
 
         case let .failed(errorMessage, failedStep):
             let errorResult = AgentToolResult(
-                toolCallID: toolCall.id,
-                toolName: toolCall.toolName,
+                toolCallID: request.toolCall.id,
+                toolName: request.toolCall.toolName,
                 content: errorMessage,
                 isError: true
             )
@@ -114,37 +119,32 @@ struct DecisionConsultationCoordinator: Sendable {
     /// Единый помощник `Short-Circuit` эскалации (`100% DRY` между `AgentCognitiveGraphRunner` и
     /// `AgentReActLoopRunner`):
     /// транслирует вопрос в поток с абзацным разделителем, обновляет чекпоинт хода и завершает ход как `.succeeded`.
-    // swiftlint:disable:next function_parameter_count
     static func applyShortCircuitEscalation(
-        escalationText: String,
-        priorAccumulatedResponse: String,
-        executedSteps: [ConversationAgentStepItem],
-        modifiedRelativePaths: [String],
-        totalDurationMilliseconds: Int,
+        _ input: ShortCircuitEscalationInput,
         onChunkEmitted: @Sendable (String) async -> Void,
         onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
     ) async -> AgentReActLoopOutcome {
         let emittedChunk = CognitiveNodeChainExecutor.needsParagraphSeparator(
-            prior: priorAccumulatedResponse,
-            addition: escalationText
-        ) ? (CognitiveNodeChainExecutor.paragraphSeparator + escalationText) : escalationText
+            prior: input.priorAccumulatedResponse,
+            addition: input.escalationText
+        ) ? (CognitiveNodeChainExecutor.paragraphSeparator + input.escalationText) : input.escalationText
         await onChunkEmitted(emittedChunk)
 
         let combinedResponse = CognitiveNodeChainExecutor.combineStepTexts(
-            prior: priorAccumulatedResponse,
-            addition: escalationText
+            prior: input.priorAccumulatedResponse,
+            addition: input.escalationText
         )
         await onTurnCheckpointUpdated?(
             combinedResponse,
-            executedSteps,
-            totalDurationMilliseconds,
-            !modifiedRelativePaths.isEmpty
+            input.executedSteps,
+            input.totalDurationMilliseconds,
+            !input.modifiedRelativePaths.isEmpty
         )
         return .succeeded(
             accumulatedResponse: combinedResponse,
-            modifiedRelativePaths: modifiedRelativePaths,
-            executedSteps: executedSteps,
-            totalDurationMilliseconds: totalDurationMilliseconds
+            modifiedRelativePaths: input.modifiedRelativePaths,
+            executedSteps: input.executedSteps,
+            totalDurationMilliseconds: input.totalDurationMilliseconds
         )
     }
 

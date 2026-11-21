@@ -44,14 +44,6 @@ package nonisolated struct TabbedCardSurfaceConfig: Sendable, Equatable {
         centerOpacity: PresetTokens.radialCenterOpacity,
         edgeOpacity: PresetTokens.radialEdgeOpacity
     )
-
-    /// Чистая поверхность `theme.surfaceContent` без текстуры и радиальной прозрачности.
-    // periphery:ignore
-    package static let plain = TabbedCardSurfaceConfig(
-        hasSepiaGrain: false,
-        centerOpacity: PresetTokens.opaqueOpacity,
-        edgeOpacity: PresetTokens.opaqueOpacity
-    )
 }
 
 /// Переиспользуемая эллиптическая маска прозрачности от центра к краям блока.

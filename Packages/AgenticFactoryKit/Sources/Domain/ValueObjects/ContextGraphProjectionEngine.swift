@@ -56,14 +56,16 @@ package enum ContextGraphProjectionEngine: Sendable {
         }
 
         let projectedNodes = buildProjectedNodes(
-            filteredNodes: filteredNodes,
-            snapshot: snapshot,
-            lens: lens,
-            filter: filter,
-            degreeByID: degreeByID,
-            liveActivity: liveActivity,
-            subagentContexts: subagentContexts,
-            roleSpecsByTag: roleSpecsByTag
+            NodeProjectionContext(
+                filteredNodes: filteredNodes,
+                snapshot: snapshot,
+                lens: lens,
+                filter: filter,
+                degreeByID: degreeByID,
+                liveActivity: liveActivity,
+                subagentContexts: subagentContexts,
+                roleSpecsByTag: roleSpecsByTag
+            )
         )
 
         let totalIssueCount = snapshot.orderedNodes.reduce(0) { $0 + $1.validationIssues.count }
@@ -78,36 +80,37 @@ package enum ContextGraphProjectionEngine: Sendable {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private static func buildProjectedNodes(
-        filteredNodes: [ContextGraphNodeDescriptor],
-        snapshot: ContextGraphSnapshot,
-        lens: ContextGraphLensMode,
-        filter: ContextGraphFilterCriteria,
-        degreeByID: [String: Int],
-        liveActivity: ContextGraphLiveActivityState,
-        subagentContexts: [AgentActorTag: SubagentWorkingContextSnapshot],
-        roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
-    ) -> [ContextGraphProjectedNode] {
-        let maxDegree = max(1, degreeByID.values.max() ?? 1)
-        let maxTokens = max(1, filteredNodes.map(\.markdownTokens).max() ?? 1)
+    private struct NodeProjectionContext {
+        let filteredNodes: [ContextGraphNodeDescriptor]
+        let snapshot: ContextGraphSnapshot
+        let lens: ContextGraphLensMode
+        let filter: ContextGraphFilterCriteria
+        let degreeByID: [String: Int]
+        let liveActivity: ContextGraphLiveActivityState
+        let subagentContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
+        let roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
+    }
+
+    private static func buildProjectedNodes(_ context: NodeProjectionContext) -> [ContextGraphProjectedNode] {
+        let maxDegree = max(1, context.degreeByID.values.max() ?? 1)
+        let maxTokens = max(1, context.filteredNodes.map(\.markdownTokens).max() ?? 1)
         let maxHits = max(
             Tokens.heatSaturationHits,
-            Double(liveActivity.visitedNodeHitCounts.values.max() ?? 0)
+            Double(context.liveActivity.visitedNodeHitCounts.values.max() ?? 0)
         )
         let scopedIDs = resolveScopedNodeIDs(
-            snapshot: snapshot,
-            actorTag: filter.scopedActorTag,
-            subagentContexts: subagentContexts,
-            roleSpecsByTag: roleSpecsByTag
+            snapshot: context.snapshot,
+            actorTag: context.filter.scopedActorTag,
+            subagentContexts: context.subagentContexts,
+            roleSpecsByTag: context.roleSpecsByTag
         )
-        let untrackedCount = snapshot.untrackedSwiftRelativePaths.count
+        let untrackedCount = context.snapshot.untrackedSwiftRelativePaths.count
 
-        return filteredNodes.map { node in
-            let degree = degreeByID[node.id, default: 0]
-            let hits = liveActivity.visitedNodeHitCounts[node.id, default: 0]
+        return context.filteredNodes.map { node in
+            let degree = context.degreeByID[node.id, default: 0]
+            let hits = context.liveActivity.visitedNodeHitCounts[node.id, default: 0]
             let heatLevel = min(1.0, Double(hits) / maxHits)
-            let isPulsing = liveActivity.activeNodeIDs.contains(node.id)
+            let isPulsing = context.liveActivity.activeNodeIDs.contains(node.id)
             let hasUntracked = node.kind == .index && untrackedCount > 0
             let isTurnZero = node.treeDepth <= ContextGraphTokens.maxTurnZeroTreeDepth
                 && node.kind.isTurnZeroIndexEligible
@@ -120,7 +123,7 @@ package enum ContextGraphProjectionEngine: Sendable {
                 isPulsing: isPulsing,
                 hasUntracked: hasUntracked
             )
-            let radius = normalizedRadius(for: node, lens: lens, metrics: metrics)
+            let radius = normalizedRadius(for: node, lens: context.lens, metrics: metrics)
 
             return ContextGraphProjectedNode(
                 node: node,
@@ -131,7 +134,7 @@ package enum ContextGraphProjectionEngine: Sendable {
                 isDimmed: scopedIDs != nil && !isInScope,
                 heatLevel: heatLevel,
                 isPulsing: isPulsing,
-                lastAccessedBy: liveActivity.lastAccessedByActor[node.id],
+                lastAccessedBy: context.liveActivity.lastAccessedByActor[node.id],
                 hasUntrackedWarning: hasUntracked
             )
         }

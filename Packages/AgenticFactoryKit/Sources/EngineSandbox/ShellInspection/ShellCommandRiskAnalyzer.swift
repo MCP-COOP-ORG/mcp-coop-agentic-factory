@@ -22,35 +22,6 @@ package protocol ShellCommandRiskAnalyzing: Sendable {
     ) -> ShellCommandRiskAssessment
 }
 
-package extension ShellCommandRiskAnalyzing {
-    // periphery:ignore
-    func analyze(
-        commandLine: String,
-        workspaceRootURL: URL
-    ) -> ShellCommandRiskAssessment {
-        analyze(
-            commandLine: commandLine,
-            workspaceRootURL: workspaceRootURL,
-            workingDirectoryURL: nil,
-            homeDirectoryURL: FileManager.default.homeDirectoryForCurrentUser
-        )
-    }
-
-    // periphery:ignore
-    func analyze(
-        commandLine: String,
-        workspaceRootURL: URL,
-        workingDirectoryURL: URL?
-    ) -> ShellCommandRiskAssessment {
-        analyze(
-            commandLine: commandLine,
-            workspaceRootURL: workspaceRootURL,
-            workingDirectoryURL: workingDirectoryURL,
-            homeDirectoryURL: FileManager.default.homeDirectoryForCurrentUser
-        )
-    }
-}
-
 /// Детерминированный анализатор shell-команд со временем работы `< 1 ms` без обращения к внешним процессам.
 package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
     typealias Rules = SandboxTokens.ShellInspection

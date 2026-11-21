@@ -9,7 +9,7 @@ package extension AppStrings {
     /// Localized copy for orchestration views: cognitive pipeline, subagents, harness, MCP, context graph, and
     /// telemetry.
     enum Orchestration {
-        private enum Keys {
+        enum Keys {
             static let pipelineSectionTitle = "orchestration.pipeline.sectionTitle"
             static let pipelineEmptyTitle = "orchestration.pipeline.emptyTitle"
             static let pipelineEmptySubtitle = "orchestration.pipeline.emptySubtitle"
@@ -397,82 +397,6 @@ package extension AppStrings {
 
         package static func pipelineHarnessScopeGlobal(manager: LanguageManager? = nil) -> String {
             tr(Keys.pipelineHarnessScopeGlobal, default: "Global", manager: manager)
-        }
-
-        package static func pipelineSubagentPinTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentPinTooltip, default: "Pin subagent to top", manager: manager)
-        }
-
-        package static func pipelineSubagentSleepShort(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentSleepShort, default: "Sleep", manager: manager)
-        }
-
-        package static func pipelineSubagentPermissionsTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentPermissionsTitle, default: "Role Permissions", manager: manager)
-        }
-
-        package static func pipelineSubagentReadOnly(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentReadOnly, default: "Read-Only FS", manager: manager)
-        }
-
-        package static func pipelineSubagentWriteAllowed(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentWriteAllowed, default: "Write FS", manager: manager)
-        }
-
-        package static func pipelineSubagentMCPInherited(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentMCPInherited, default: "MCP: Inherited", manager: manager)
-        }
-
-        package static func pipelineSubagentMCPReadOnly(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentMCPReadOnly, default: "MCP: Read-Only", manager: manager)
-        }
-
-        package static func pipelineSubagentMCPDisabled(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentMCPDisabled, default: "MCP: Disabled", manager: manager)
-        }
-
-        package static func pipelineSubagentWarmMemoryTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentWarmMemoryTitle, default: "Warm Memory (KV-Cache)", manager: manager)
-        }
-
-        package static func pipelineSubagentWarmMemoryEmpty(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSubagentWarmMemoryEmpty, default: "Cold (0 tok)", manager: manager)
-        }
-
-        package static func pipelineSlotSessionOverride(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotSessionOverride, default: "Session", manager: manager)
-        }
-
-        package static func pipelineSlotResetToGlobal(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotResetToGlobal, default: "Reset to Global", manager: manager)
-        }
-
-        package static func pipelineSlotDefaultBadge(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotDefaultBadge, default: "Default", manager: manager)
-        }
-
-        package static func pipelineSlotDecisionSkipped(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotDecisionSkipped, default: "Skipped in Graph", manager: manager)
-        }
-
-        package static func pipelineSlotExecutionHandledByThinking(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotExecutionHandledByThinking, default: "Handled by [THK]", manager: manager)
-        }
-
-        package static func pipelineSlotThinkingDisconnected(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotThinkingDisconnected, default: "No active model", manager: manager)
-        }
-
-        package static func pipelineSlotModelsCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.pipelineSlotModelsCountFormat, default: "Models (%d)", manager: manager, count)
-        }
-
-        package static func pipelineSlotMoveUp(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotMoveUp, default: "Move priority up", manager: manager)
-        }
-
-        package static func pipelineSlotMoveDown(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSlotMoveDown, default: "Move priority down", manager: manager)
         }
     }
 }

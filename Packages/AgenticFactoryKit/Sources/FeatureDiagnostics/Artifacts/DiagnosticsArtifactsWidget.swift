@@ -13,8 +13,6 @@ import PresentationState
 package struct DiagnosticsArtifactsWidget: View {
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    // periphery:ignore
-    @Environment(\.theme) private var theme
     @Environment(\.controlActiveState) private var controlActiveState
 
     @State private var collapsedKinds: Set<AgentArtifactKind> = []

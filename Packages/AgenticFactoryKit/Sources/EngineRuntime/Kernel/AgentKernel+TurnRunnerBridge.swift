@@ -248,19 +248,24 @@ extension AgentKernel {
             actorTag: actorTag,
             operation: {
                 await runner.run(
-                    actorTag: actorTag, initialMessages: input.chatMessages, systemPrompt: input.thinkingSystemPrompt,
-                    thinkingChain: input.request.thinkingChain, executionChain: input.executionChain,
-                    decisionChain: input.request.decisionChain, decisionSystemPrompt: input.decisionSystemPrompt,
+                    actorTag: actorTag, initialMessages: input.chatMessages,
+                    chains: AgentReActLoopRunner.LoopModelChains(
+                        thinkingChain: input.request.thinkingChain, executionChain: input.executionChain,
+                        decisionChain: input.request.decisionChain, systemPrompt: input.thinkingSystemPrompt,
+                        decisionSystemPrompt: input.decisionSystemPrompt
+                    ),
                     toolContext: input.toolContext,
                     mcpToolsByModule: [.thinking: input.thinkingTools, .execution: input.executionTools],
                     slashCommandDirectiveXML: directive, blocksMutatingTools: blocksMutating,
                     iterationMultiplier: multiplier, readOnlyMCPToolNames: input.readOnlyMCPNames,
-                    onActiveModuleChanged: dispatch.onActiveModuleChanged, onChunkEmitted: dispatch.onChunkEmitted,
-                    onPartialStepReset: dispatch.onPartialStepReset, onLogEmitted: runnerCallbacks.onLog,
-                    onStepStarted: dispatch.onStepStarted, onStepCompleted: dispatch.onStepCompleted,
-                    onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
-                    onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,
-                    onStepTelemetryEmitted: runnerCallbacks.onTelemetry
+                    callbacks: AgentReActLoopRunner.LoopCallbacks(
+                        onActiveModuleChanged: dispatch.onActiveModuleChanged, onChunkEmitted: dispatch.onChunkEmitted,
+                        onPartialStepReset: dispatch.onPartialStepReset, onLogEmitted: runnerCallbacks.onLog,
+                        onStepStarted: dispatch.onStepStarted, onStepCompleted: dispatch.onStepCompleted,
+                        onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
+                        onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,
+                        onStepTelemetryEmitted: runnerCallbacks.onTelemetry
+                    )
                 )
             },
             onCancelledFallback: { .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice) }
@@ -297,17 +302,19 @@ extension AgentKernel {
                     priorBranchHistories: priorBranches, configuration: config, toolContext: input.toolContext,
                     slashCommandDirectiveXML: directive, blocksMutatingTools: blocksMutating,
                     iterationMultiplier: multiplier, readOnlyMCPToolNames: input.readOnlyMCPNames,
-                    onActiveModuleChanged: dispatch.onActiveModuleChanged, onChunkEmitted: dispatch.onChunkEmitted,
-                    onPartialStepReset: dispatch.onPartialStepReset, onLogEmitted: runnerCallbacks.onLog,
-                    onStepStarted: dispatch.onStepStarted, onStepCompleted: dispatch.onStepCompleted,
-                    onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
-                    onBranchTurnRecorded: { module, req, resp in
-                        try? await self.recordCognitiveBranchTurn(
-                            module: module, requestText: req, responseText: resp, actorTag: actorTag
-                        )
-                    },
-                    onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,
-                    onStepTelemetryEmitted: runnerCallbacks.onTelemetry
+                    callbacks: AgentCognitiveGraphRunner.TurnCallbacks(
+                        onActiveModuleChanged: dispatch.onActiveModuleChanged, onChunkEmitted: dispatch.onChunkEmitted,
+                        onPartialStepReset: dispatch.onPartialStepReset, onLogEmitted: runnerCallbacks.onLog,
+                        onStepStarted: dispatch.onStepStarted, onStepCompleted: dispatch.onStepCompleted,
+                        onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
+                        onBranchTurnRecorded: { module, req, resp in
+                            try? await self.recordCognitiveBranchTurn(
+                                module: module, requestText: req, responseText: resp, actorTag: actorTag
+                            )
+                        },
+                        onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,
+                        onStepTelemetryEmitted: runnerCallbacks.onTelemetry
+                    )
                 )
             },
             onCancelledFallback: { .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice) }

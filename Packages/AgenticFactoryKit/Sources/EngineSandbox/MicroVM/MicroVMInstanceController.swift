@@ -13,9 +13,7 @@ import Darwin
 /// Протокол управления экземпляром `Micro-VM` для изоляции `Virtualization.framework` и детерминированного модульного
 /// тестирования.
 package protocol MicroVMInstanceControlling: Sendable {
-    // periphery:ignore
     var workspaceRootURL: URL { get }
-    // periphery:ignore
     var upperDirectoryURL: URL { get }
     func isRunning() async -> Bool
     func startIfNeeded() async throws(SandboxExecutionError)
@@ -50,12 +48,10 @@ package final class VirtualizationMicroVMInstanceController: MicroVMInstanceCont
 
     package let spec: MicroVMInstanceSpec
     private let vmBox: QueueConfinedVMBox
-    // periphery:ignore
     package var workspaceRootURL: URL {
         spec.workspaceRootURL
     }
 
-    // periphery:ignore
     package var upperDirectoryURL: URL {
         spec.upperDirectoryURL
     }

@@ -21,21 +21,6 @@ package enum HarnessTokens: Sendable {
     package static let charsPerTokenEstimate: Int = 4
     package static let minEstimatedTokens: Int = 1
 
-    // periphery:ignore
-    package static let tooltipSourcePrefix = "Source: "
-    // periphery:ignore
-    package static let tooltipPluginPrefix = "Plugin: "
-    package static let tooltipCompatibilityPrefix = "Compatibility: "
-    package static let tooltipAllowedToolsPrefix = "Allowed Tools: "
-    package static let tooltipGroupPrefix = "Group: "
-    package static let tooltipMatchersPrefix = "Matchers: "
-    package static let tooltipTimeoutsPrefix = "Timeouts (s): "
-    package static let tooltipTransportPrefix = "Transport: "
-    package static let tooltipEndpointPrefix = "Endpoint: "
-    package static let tooltipEnvironmentKeysPrefix = "Env Keys: "
-    package static let tooltipSectionsHeader = "Sections:"
-    package static let tooltipCommandsHeader = "Commands:"
-
     package static let xmlAmpersandRaw = "&"
     package static let xmlAmpersandEscaped = "&amp;"
     package static let xmlLessThanRaw = "<"

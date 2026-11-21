@@ -18,8 +18,6 @@ package final class ToolOutputReadCacheStore: Sendable {
     private struct CacheEntryValue: Sendable {
         let stepIndex: Int
         let contentSHA256: String
-        // periphery:ignore
-        let shortHash: String
     }
 
     private struct BranchReadCacheState: Sendable {
@@ -36,11 +34,8 @@ package final class ToolOutputReadCacheStore: Sendable {
     }
 
     /// Проверяет возможность замены вывода неизменного инструмента чтения на компактную заглушку Контура #4.
-    // swiftlint:disable:next function_parameter_count
     package func deduplicateIfUnchanged(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        moduleKind: AgentModelModuleKind,
+        branch: AgentBranchCacheKey,
         stepIndex: Int,
         toolName: String,
         targetKey: String,
@@ -53,7 +48,7 @@ package final class ToolOutputReadCacheStore: Sendable {
         )
         let shortHash = String(contentSHA256.prefix(AgentCacheTokens.shortHashPrefixLength))
 
-        let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+        let branchKey = branch
         let entryKey = CacheEntryKey(toolName: toolName, targetKey: targetKey)
 
         return state.withLock { branches in
@@ -75,8 +70,7 @@ package final class ToolOutputReadCacheStore: Sendable {
 
             branch.entries[entryKey] = CacheEntryValue(
                 stepIndex: stepIndex,
-                contentSHA256: contentSHA256,
-                shortHash: shortHash
+                contentSHA256: contentSHA256
             )
             branches[branchKey] = branch
             return (output: freshOutput, wasCacheHit: false, savedTokens: 0)
@@ -84,7 +78,6 @@ package final class ToolOutputReadCacheStore: Sendable {
     }
 
     /// Прогревает `SHA-256` кэш чтения для инжектированных `@`-меншенов без инкремента `pendingHitsCount`.
-    // periphery:ignore
     package func seedPreloadedRead(
         sessionID: UUID,
         actorTag: AgentActorTag,
@@ -98,7 +91,6 @@ package final class ToolOutputReadCacheStore: Sendable {
             content: content,
             guardSHA256: fileModificationGuardSHA256
         )
-        let shortHash = String(contentSHA256.prefix(AgentCacheTokens.shortHashPrefixLength))
         let entryKey = CacheEntryKey(toolName: toolName, targetKey: targetKey)
 
         state.withLock { branches in
@@ -108,8 +100,7 @@ package final class ToolOutputReadCacheStore: Sendable {
                 let stepIndex = max(1, branch.currentStepIndex)
                 branch.entries[entryKey] = CacheEntryValue(
                     stepIndex: stepIndex,
-                    contentSHA256: contentSHA256,
-                    shortHash: shortHash
+                    contentSHA256: contentSHA256
                 )
                 branches[branchKey] = branch
             }
@@ -166,7 +157,6 @@ package final class ToolOutputReadCacheStore: Sendable {
         }
     }
 
-    // periphery:ignore
     package func invalidateAll() {
         state.withLock { branches in
             branches.removeAll()

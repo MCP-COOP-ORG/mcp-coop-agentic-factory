@@ -76,24 +76,12 @@ package struct BrowserActionRequest: Sendable, Codable, Equatable, Hashable {
         self.scrollDeltaY = scrollDeltaY
     }
 
-    // periphery:ignore
     package static func click(refIndex: Int) -> Self {
         Self(kind: .click, refIndex: refIndex)
     }
 
-    // periphery:ignore
     package static func fill(refIndex: Int, value: String) -> Self {
         Self(kind: .fill, refIndex: refIndex, value: value)
-    }
-
-    // periphery:ignore
-    package static func select(refIndex: Int, value: String) -> Self {
-        Self(kind: .select, refIndex: refIndex, value: value)
-    }
-
-    // periphery:ignore
-    package static func scroll(deltaY: Int, refIndex: Int? = nil) -> Self {
-        Self(kind: .scroll, refIndex: refIndex, scrollDeltaY: deltaY)
     }
 }
 

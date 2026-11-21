@@ -70,7 +70,6 @@ package struct CognitiveStepTelemetryReport: Sendable, Equatable {
 package struct LLMChainAttemptContext: Sendable {
     package let model: LLMModelDescriptor
     package let didFallback: Bool
-    // periphery:ignore
     package let cooldownRetryAttempt: Int
     package let stepStartTime: ContinuousClock.Instant
     private let clock: ContinuousClock
@@ -116,8 +115,6 @@ package struct LLMChainFailureContext: Sendable {
     package let model: LLMModelDescriptor
     package let didFallback: Bool
     package let durationMilliseconds: Int
-    // periphery:ignore
-    package let reason: String
     package let isCancelled: Bool
 
     package init(
@@ -128,11 +125,11 @@ package struct LLMChainFailureContext: Sendable {
         isCancelled: Bool,
         willRetryOrFallback: Bool
     ) {
+        _ = reason
         _ = willRetryOrFallback
         self.model = model
         self.didFallback = modelIndex > 0
         self.durationMilliseconds = max(0, durationMilliseconds)
-        self.reason = reason
         self.isCancelled = isCancelled
     }
 }

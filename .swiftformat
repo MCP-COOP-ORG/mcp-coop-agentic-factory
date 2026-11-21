@@ -13,5 +13,5 @@
 --type-body-marks preserve
 --disable trailingCommas,wrapMultilineStatementBraces,redundantSelf
 
-# Исключаем замороженный read-only архив старого монолита и артефакты сборки
---exclude agentic-factory,agentic-factoryTests,agentic-factoryUITests,con-old,.build,Packages/AgenticFactoryKit/.build,DerivedData,.context
+# Исключаем артефакты сборки и контекст
+--exclude .build,Packages/AgenticFactoryKit/.build,DerivedData,.context

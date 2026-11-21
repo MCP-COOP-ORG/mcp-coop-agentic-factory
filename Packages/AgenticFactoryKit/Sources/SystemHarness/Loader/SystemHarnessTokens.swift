@@ -27,11 +27,6 @@ package enum SystemHarnessTokens: Sendable {
     package static let graphToolGuidelinesResourceName = "system-harness-graph-tool-guidelines"
     package static let skillsIntroResourceName = "system-harness-skills-intro"
 
-    // MARK: - Идентификаторы встроенных графов топологии
-
-    package static let defaultOrchestratorGraphID = "system.harness.graph.orchestrator.default"
-    package static let declarativeGraphIDPrefix = "system.harness.graph.role."
-
     // MARK: - Типизированные плейсхолдеры динамических переменных шаблонов
 
     package static let maxReadLinesPlaceholder = "{{MAX_READ_LINES}}"
@@ -50,7 +45,6 @@ package enum SystemHarnessTokens: Sendable {
     package static let ruleSourcePrefix = " ("
     package static let ruleSourceSuffix = ")"
     package static let contextIndexTOCInstruction = "  <!-- TABLE OF CONTENTS ONLY: This index lists node IDs and titles only. It does NOT contain relations, contracts, source file paths, or AST line numbers (#L). You MUST call the query_context(node_id, depth, include_ast) tool to inspect any node's contracts, source_files, or AST symbol signatures (#L). NEVER guess or hallucinate #L line numbers. -->"
-    // periphery:ignore
     package static let defaultBuiltInSlashHeader = "Built-in Slash Commands (/):"
 
     /// Базовая таблица подстановки системных числовых констант.

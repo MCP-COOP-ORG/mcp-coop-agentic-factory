@@ -41,7 +41,6 @@ package final class QuarantinedWebDownloadHandler: NSObject {
     private let onDownloadRejected: @MainActor (BrowserSandboxError) -> Void
 
     private var activeDownloads: [ObjectIdentifier: TrackedDownloadContext] = [:]
-    // periphery:ignore
     package private(set) var lastRecordedError: BrowserSandboxError?
 
     package init(

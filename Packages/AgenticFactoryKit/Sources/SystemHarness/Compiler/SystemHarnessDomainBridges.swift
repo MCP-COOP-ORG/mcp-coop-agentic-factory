@@ -35,7 +35,6 @@ package extension AgentHarnessCommandKind {
 
 package extension AgentManifestDescriptor {
     /// Формирует тултип кнопки `i` на плитке агента без зависимости от UI-локализации.
-    // periphery:ignore
     func formattedInfoTooltip(
         commandsHeader: String = Self.defaultCommandsTooltipHeader
     ) -> String {
@@ -57,18 +56,6 @@ package extension AgentManifestDescriptor {
 // MARK: - Мосты AgentCatalogConfiguration с DefaultSystemHarnessProvider
 
 package extension AgentCatalogConfiguration {
-    /// Конфигурация по умолчанию для одного `[MA] Orchestrator` через встроенный харнесс.
-    // periphery:ignore
-    static func defaultOrchestratorConfiguration() -> AgentCatalogConfiguration {
-        AgentCatalogConfiguration(
-            schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,
-            agents: [AgentManifestDescriptor.defaultManifest(
-                for: .mainAgent,
-                using: DefaultSystemHarnessProvider.shared
-            )]
-        )
-    }
-
     /// Конфигурация полного резидентного отряда агентов через встроенный харнесс.
     static func defaultSquadConfiguration() -> AgentCatalogConfiguration {
         defaultSquadConfiguration(using: DefaultSystemHarnessProvider.shared)

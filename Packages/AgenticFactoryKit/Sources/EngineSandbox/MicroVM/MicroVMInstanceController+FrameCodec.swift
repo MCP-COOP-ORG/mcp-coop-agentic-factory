@@ -40,7 +40,6 @@ package struct MicroVMInstanceSpec: Sendable, Equatable {
 /// Результат выполнения команды внутри гостевой `Micro-VM` с путём к эфемерному слою мутаций `upperDirectoryURL`.
 package struct MicroVMCommandResult: Sendable, Equatable {
     package let executionResult: SandboxExecutionResult
-    // periphery:ignore
     package let upperDirectoryURL: URL
 
     package init(executionResult: SandboxExecutionResult, upperDirectoryURL: URL) {
@@ -83,7 +82,6 @@ package struct MicroVMGuestCommandResponse: Sendable, Equatable, Codable {
     package let stdoutBase64: String, stderrBase64: String
     package let wasTimedOut: Bool
 
-    // periphery:ignore
     package init(exitCode: Int32, stdout: Data = Data(), stderr: Data = Data(), wasTimedOut: Bool = false) {
         self.exitCode = exitCode
         self.stdoutBase64 = stdout.base64EncodedString()

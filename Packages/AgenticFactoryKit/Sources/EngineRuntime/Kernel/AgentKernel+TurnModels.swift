@@ -114,9 +114,7 @@ package struct AgentKernelOnlineTurnRequest: Sendable {
 
 /// Детерминированный результат выполнения онлайн-хода `AgentKernel`.
 package struct AgentKernelOnlineTurnResult: Sendable, Equatable {
-    // periphery:ignore
     package let outcome: AgentReActLoopOutcome
-    // periphery:ignore
     package let wasCancelled: Bool
     package let extractedOutput: SlashCommandExtractedOutput?
 

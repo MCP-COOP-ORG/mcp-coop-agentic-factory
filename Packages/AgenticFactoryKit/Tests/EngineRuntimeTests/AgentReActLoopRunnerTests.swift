@@ -127,16 +127,20 @@ struct AgentReActLoopRunnerTests {
         let outcome = await runner.run(
             actorTag: .mainAgent,
             initialMessages: [LLMChatMessage(role: .user, content: "Create Sources/Greeting.swift")],
-            systemPrompt: "System rules",
-            thinkingChain: [thkModel],
-            executionChain: [excModel],
+            chains: AgentReActLoopRunner.LoopModelChains(
+                thinkingChain: [thkModel],
+                executionChain: [excModel],
+                systemPrompt: "System rules"
+            ),
             toolContext: toolContext,
-            onActiveModuleChanged: { mod in activeModules.withLock { $0.append(mod) } },
-            onChunkEmitted: { chunk in streamedChunks.withLock { $0.append(chunk) } },
-            onPartialStepReset: {},
-            onLogEmitted: { _ in },
-            onCaptureFileCheckpoint: { path in checkpointedPaths.withLock { $0.append(path) } },
-            onStepTelemetryEmitted: { report in telemetryReports.withLock { $0.append(report) } }
+            callbacks: AgentReActLoopRunner.LoopCallbacks(
+                onActiveModuleChanged: { mod in activeModules.withLock { $0.append(mod) } },
+                onChunkEmitted: { chunk in streamedChunks.withLock { $0.append(chunk) } },
+                onPartialStepReset: {},
+                onLogEmitted: { _ in },
+                onCaptureFileCheckpoint: { path in checkpointedPaths.withLock { $0.append(path) } },
+                onStepTelemetryEmitted: { report in telemetryReports.withLock { $0.append(report) } }
+            )
         )
 
         let finalResponse = try #require(outcome.accumulatedResponse)
@@ -236,16 +240,14 @@ struct AgentReActLoopRunnerTests {
         let outcome = await runner.run(
             actorTag: .mainAgent,
             initialMessages: [LLMChatMessage(role: .user, content: "Inspect repository safely")],
-            systemPrompt: nil,
-            thinkingChain: [model],
-            executionChain: [],
+            chains: AgentReActLoopRunner.LoopModelChains(thinkingChain: [model], executionChain: []),
             toolContext: toolContext,
             slashCommandDirectiveXML: "<slash_command name=\"plan\" read_only=\"true\"/>",
             blocksMutatingTools: true,
             iterationMultiplier: SlashCommandTokens.defaultGoalIterationMultiplier,
-            onChunkEmitted: { _ in },
-            onPartialStepReset: {},
-            onLogEmitted: { _ in }
+            callbacks: AgentReActLoopRunner.LoopCallbacks(
+                onChunkEmitted: { _ in }, onPartialStepReset: {}, onLogEmitted: { _ in }
+            )
         )
 
         #expect(outcome.accumulatedResponse == "Read-only inspection finished.")
@@ -283,15 +285,19 @@ struct AgentReActLoopRunnerTests {
         let outcome = await runner.run(
             actorTag: .mainAgent,
             initialMessages: [LLMChatMessage(role: .user, content: "Fix missing module import")],
-            systemPrompt: "System",
-            thinkingChain: [primaryModel, fallbackModel],
-            executionChain: [fallbackModel],
-            decisionChain: [decisionModel],
+            chains: AgentReActLoopRunner.LoopModelChains(
+                thinkingChain: [primaryModel, fallbackModel],
+                executionChain: [fallbackModel],
+                decisionChain: [decisionModel],
+                systemPrompt: "System"
+            ),
             toolContext: toolContext,
-            onChunkEmitted: { _ in },
-            onPartialStepReset: { _ = partialResets.increment() },
-            onLogEmitted: { _ in },
-            onStepTelemetryEmitted: { report in telemetryReports.withLock { $0.append(report) } }
+            callbacks: AgentReActLoopRunner.LoopCallbacks(
+                onChunkEmitted: { _ in },
+                onPartialStepReset: { _ = partialResets.increment() },
+                onLogEmitted: { _ in },
+                onStepTelemetryEmitted: { report in telemetryReports.withLock { $0.append(report) } }
+            )
         )
 
         #expect(outcome.accumulatedResponse == "Switched approach after Foreman warning.")

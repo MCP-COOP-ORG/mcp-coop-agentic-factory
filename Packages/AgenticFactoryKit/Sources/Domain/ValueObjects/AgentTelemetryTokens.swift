@@ -32,21 +32,9 @@ package enum AgentTelemetryTokens: Sendable {
         MetricFormatters.formatCompactTokens(count)
     }
 
-    /// Форматирует чип кэшированных токенов с процентом попадания.
-    // periphery:ignore
-    package static func formatCachedTokens(cached: Int, totalInput: Int) -> String {
-        MetricFormatters.formatCachedTokens(cached: cached, totalInput: totalInput)
-    }
-
     /// Форматирует длительность в миллисекундах в человекочитаемый вид.
     package static func formatDuration(milliseconds: Int) -> String {
         MetricFormatters.formatDuration(milliseconds: milliseconds)
-    }
-
-    /// Вычисляет и форматирует скорость генерации токенов.
-    // periphery:ignore
-    package static func formatTokensPerSecond(outputTokens: Int, durationMilliseconds: Int) -> String {
-        MetricFormatters.formatTokensPerSecond(outputTokens: outputTokens, durationMilliseconds: durationMilliseconds)
     }
 }
 

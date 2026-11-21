@@ -35,9 +35,7 @@ package struct CleanEnvironmentBuilder: Sendable {
         static let doubleQuoteChar: Character = "\""
         static let nameKey = "name"
         static let emailKey = "email"
-        // periphery:ignore
         static let placeholderPrefix = "${"
-        // periphery:ignore
         static let placeholderSuffix = "}"
     }
 
@@ -139,47 +137,7 @@ package struct CleanEnvironmentBuilder: Sendable {
         return environment
     }
 
-    /// Упрощённый вызов построителя окружения для MCP-серверов.
-    // periphery:ignore
-    package func buildEnvironment(
-        for authority: WorkspaceAuthority,
-        additionalEnvironment: [String: String] = [:],
-        scopedServerSecrets: [String: String] = [:],
-        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
-    ) -> [String: String] {
-        buildEnvironment(
-            for: authority,
-            actorTag: .mainAgent,
-            sessionTempDirectoryURL: nil,
-            additionalEnvironment: additionalEnvironment,
-            scopedServerSecrets: scopedServerSecrets,
-            egressProxyEndpoint: egressProxyEndpoint
-        )
-    }
-
-    /// Упрощённый вызов построителя окружения со вложенным словарём секретов по серверам.
-    // periphery:ignore
-    package func buildEnvironment(
-        for authority: WorkspaceAuthority,
-        additionalEnvironment: [String: String] = [:],
-        scopedServerSecretsByServer: [String: [String: String]],
-        egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
-    ) -> [String: String] {
-        let flattened = scopedServerSecretsByServer.values.reduce(into: [String: String]()) { acc, next in
-            for (key, value) in next {
-                acc[key] = value
-            }
-        }
-        return buildEnvironment(
-            for: authority,
-            additionalEnvironment: additionalEnvironment,
-            scopedServerSecrets: flattened,
-            egressProxyEndpoint: egressProxyEndpoint
-        )
-    }
-
     /// Разрешает плейсхолдеры вида `${SECRET_KEY}` в строке на значения из словаря секретов.
-    // periphery:ignore
     package static func resolvePlaceholders(in template: String, secrets: [String: String]) -> String {
         var result = template
         for (key, value) in secrets {

@@ -216,9 +216,9 @@ struct AgentCognitiveGraphAndForemanTests {
             initialThinkingMessages: [LLMChatMessage(role: .user, content: "Implement session persistence")],
             configuration: config,
             toolContext: nil,
-            onChunkEmitted: { _ in },
-            onPartialStepReset: {},
-            onLogEmitted: { _ in }
+            callbacks: AgentCognitiveGraphRunner.TurnCallbacks(
+                onChunkEmitted: { _ in }, onPartialStepReset: {}, onLogEmitted: { _ in }
+            )
         )
 
         #expect(streamingClient.thinkingRequests.value.count == 1)
@@ -272,12 +272,14 @@ struct AgentCognitiveGraphAndForemanTests {
             initialThinkingMessages: [LLMChatMessage(role: .user, content: "Create EngineService")],
             configuration: config,
             toolContext: toolContext,
-            onChunkEmitted: { _ in },
-            onPartialStepReset: {},
-            onLogEmitted: { _ in },
-            onBranchTurnRecorded: { module, req, resp in
-                recordedBranches.withLock { $0.append((module, req, resp)) }
-            }
+            callbacks: AgentCognitiveGraphRunner.TurnCallbacks(
+                onChunkEmitted: { _ in },
+                onPartialStepReset: {},
+                onLogEmitted: { _ in },
+                onBranchTurnRecorded: { module, req, resp in
+                    recordedBranches.withLock { $0.append((module, req, resp)) }
+                }
+            )
         )
 
         #expect(outcome.accumulatedResponse == "Graph turn completed cleanly.")

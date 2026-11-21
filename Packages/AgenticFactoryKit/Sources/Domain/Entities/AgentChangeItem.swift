@@ -17,7 +17,7 @@ package enum AgentChangeKind: String, CaseIterable, Identifiable, Sendable, Equa
 }
 
 /// Неизменяемая запись одного изменённого файла рабочей области с подсчётом строк диффа.
-package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, AgentDiffLineMetricsItem, Sendable, Equatable,
+package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, Sendable, Equatable,
     Hashable, Codable {
     package let id: UUID
     package let directoryPath: String
@@ -117,7 +117,7 @@ package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, AgentDiffLine
 }
 
 /// Неизменяемая доменная модель локального Git-коммита, ещё не отправленного в удалённый репозиторий.
-package struct AgentUnpushedCommitItem: Identifiable, AgentDiffLineMetricsItem, Sendable, Equatable, Hashable, Codable {
+package struct AgentUnpushedCommitItem: Identifiable, Sendable, Equatable, Hashable, Codable {
     package let id: String
     package let shortHash: String
     package let subject: String

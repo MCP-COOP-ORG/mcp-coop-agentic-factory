@@ -10,7 +10,6 @@ package import Foundation
 /// Иммутабельный снимок доступных `@`-кандидатов всех 7 контуров с быстрым чистым ранжированием.
 package struct AtMentionCatalogSnapshot: Sendable, Equatable {
     /// Доступные в текущем режиме сессии категории.
-    // periphery:ignore
     package let categories: [AtMentionCategoryKind]
     /// Приоритетные элементы сессии (активные изменения из `Changes`, свежие артефакты).
     package let priorityCandidates: [AtMentionCandidateDescriptor]
@@ -26,9 +25,6 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
         self.priorityCandidates = priorityCandidates
         self.allCandidates = allCandidates
     }
-
-    // periphery:ignore
-    package static let empty = AtMentionCatalogSnapshot()
 
     private enum RankingScore {
         static let exactMatch = 1000
@@ -82,7 +78,6 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
     }
 
     /// Выполняет ранжированную фильтрацию кандидатов по запросу и выбранной категории.
-    // periphery:ignore
     package func filterCandidates(
         query: String,
         selectedCategory: AtMentionCategoryKind? = nil,
@@ -132,17 +127,16 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
         _ candidate: AtMentionCandidateDescriptor,
         cleanedQuery: String
     ) -> ScoredCandidate? {
-        let tokenLower = candidate.insertionToken.lowercased()
-        let titleLower = candidate.title.lowercased()
-        let subtitleLower = candidate.subtitle?.lowercased() ?? ""
-        let basenameLower = (tokenLower as NSString).lastPathComponent
+        let fields = LowercasedCandidateFields(
+            token: candidate.insertionToken.lowercased(),
+            title: candidate.title.lowercased(),
+            subtitle: candidate.subtitle?.lowercased() ?? "",
+            basename: (candidate.insertionToken.lowercased() as NSString).lastPathComponent
+        )
 
         var score = matchBaseScore(
             candidate: candidate,
-            tokenLower: tokenLower,
-            titleLower: titleLower,
-            subtitleLower: subtitleLower,
-            basenameLower: basenameLower,
+            fields: fields,
             cleanedQuery: cleanedQuery
         )
         guard score > 0 else { return nil }
@@ -152,32 +146,35 @@ package struct AtMentionCatalogSnapshot: Sendable, Equatable {
         return ScoredCandidate(candidate: candidate, score: score)
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct LowercasedCandidateFields {
+        let token: String
+        let title: String
+        let subtitle: String
+        let basename: String
+    }
+
     private func matchBaseScore(
         candidate: AtMentionCandidateDescriptor,
-        tokenLower: String,
-        titleLower: String,
-        subtitleLower: String,
-        basenameLower: String,
+        fields: LowercasedCandidateFields,
         cleanedQuery: String
     ) -> Int {
-        if tokenLower == cleanedQuery || titleLower == cleanedQuery || basenameLower == cleanedQuery {
+        if fields.token == cleanedQuery || fields.title == cleanedQuery || fields.basename == cleanedQuery {
             return RankingScore.exactMatch
         }
         if Self.matchesWordBoundary(in: candidate.title, query: cleanedQuery) ||
             Self.matchesWordBoundary(in: candidate.insertionToken, query: cleanedQuery) {
             return RankingScore.boundaryMatch
         }
-        if basenameLower.hasPrefix(cleanedQuery) || titleLower.hasPrefix(cleanedQuery) {
+        if fields.basename.hasPrefix(cleanedQuery) || fields.title.hasPrefix(cleanedQuery) {
             return RankingScore.prefixMatch
         }
-        if tokenLower.hasPrefix(cleanedQuery) {
+        if fields.token.hasPrefix(cleanedQuery) {
             return RankingScore.tokenPrefixMatch
         }
-        if basenameLower.contains(cleanedQuery) || titleLower.contains(cleanedQuery) {
+        if fields.basename.contains(cleanedQuery) || fields.title.contains(cleanedQuery) {
             return RankingScore.basenameSubstringMatch
         }
-        if tokenLower.contains(cleanedQuery) || subtitleLower.contains(cleanedQuery) {
+        if fields.token.contains(cleanedQuery) || fields.subtitle.contains(cleanedQuery) {
             return RankingScore.substringMatch
         }
         return 0
@@ -248,14 +245,6 @@ package struct AtMentionCatalogInput: Sendable {
 /// Контракт сервиса индексации и поставки каталога `@`-меншенов по 7 контурам рантайма.
 package protocol AtMentionCatalogProviding: Sendable {
     func buildCatalogSnapshot(input: AtMentionCatalogInput) -> AtMentionCatalogSnapshot
-
-    // periphery:ignore
-    func filterCandidates(
-        in snapshot: AtMentionCatalogSnapshot,
-        query: String,
-        selectedCategory: AtMentionCategoryKind?,
-        maxResults: Int
-    ) -> [AtMentionCandidateDescriptor]
 }
 
 // MARK: - Запрос на резолвинг контекста меншенов
@@ -272,7 +261,6 @@ package struct AtMentionResolutionRequest: Sendable {
     package let contextGraphSnapshot: ContextGraphSnapshot
     package let blocksMutatingToolsInTurn: Bool
 
-    // periphery:ignore
     package init(
         promptText: String,
         explicitAttachments: [AtMentionAttachment],
@@ -300,6 +288,5 @@ package struct AtMentionResolutionRequest: Sendable {
 
 /// Абстракция резолвера контекста `@`-меншенов.
 package protocol AtMentionContextResolving: Sendable {
-    // periphery:ignore
     func resolve(_ request: AtMentionResolutionRequest) async -> AtMentionResolutionOutcome
 }

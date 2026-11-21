@@ -9,17 +9,13 @@ package import Foundation
 package protocol MicroVMImageStoring: Sendable {
     func currentStatus() async -> MicroVMRuntimeStatus
     func installedImage() async -> MicroVMInstalledImage?
-    // periphery:ignore
     func observeStatus() async -> AsyncStream<MicroVMRuntimeStatus>
-    // periphery:ignore
     func installImage(descriptor: MicroVMImageDescriptor, onProgress: (@Sendable (Double) -> Void)?) async throws
         -> MicroVMInstalledImage
-    // periphery:ignore
     func removeInstalledImage() async throws
 }
 
 package extension MicroVMImageStoring {
-    // periphery:ignore
     func installImage(descriptor: MicroVMImageDescriptor = .defaultDescriptor) async throws -> MicroVMInstalledImage {
         try await installImage(descriptor: descriptor, onProgress: nil)
     }
@@ -75,7 +71,6 @@ package actor MicroVMImageStore: MicroVMImageStoring {
         return cachedInstalledImage
     }
 
-    // periphery:ignore
     package func observeStatus() -> AsyncStream<MicroVMRuntimeStatus> {
         let initialStatus = currentStatus()
         let streamID = UUID()
@@ -92,7 +87,6 @@ package actor MicroVMImageStore: MicroVMImageStoring {
         return stream
     }
 
-    // periphery:ignore
     package func installImage(
         descriptor: MicroVMImageDescriptor,
         onProgress: (@Sendable (Double) -> Void)?
@@ -140,7 +134,6 @@ package actor MicroVMImageStore: MicroVMImageStoring {
         }
     }
 
-    // periphery:ignore
     package func removeInstalledImage() throws {
         let fileManager = FileManager.default
         let manifestURL = vmDirectoryURL.appendingPathComponent(
@@ -247,7 +240,6 @@ package actor MicroVMImageStore: MicroVMImageStoring {
         )
     }
 
-    // periphery:ignore
     private func removeContinuation(id: UUID) {
         continuations.removeValue(forKey: id)
     }

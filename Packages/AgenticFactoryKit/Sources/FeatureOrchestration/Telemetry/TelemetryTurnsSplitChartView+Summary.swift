@@ -19,7 +19,7 @@ extension TelemetryTurnsSplitChartView {
             .chartXAxis { summaryXAxis(label: summaryLabel) }
             .frame(width: Tokens.summaryChartWidth, height: Tokens.chartHeight)
             .chartOverlay { proxy in
-                summaryChartOverlay(proxy: proxy, summaryLabel: summaryLabel)
+                summaryChartOverlay(proxy: proxy)
             }
             .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetrySummaryBar)
     }
@@ -79,7 +79,7 @@ extension TelemetryTurnsSplitChartView {
         }
     }
 
-    private func summaryChartOverlay(proxy: ChartProxy, summaryLabel: String) -> some View {
+    private func summaryChartOverlay(proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             Rectangle()
                 .fill(Color.clear)
@@ -102,7 +102,7 @@ extension TelemetryTurnsSplitChartView {
                         let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
                         hoveredAnchorX = spaceFrame.minX + location.x
                         hoveredAnchorTopY = spaceFrame.minY + location.y
-                        hoveredSegment = TelemetrySegmentHoverPayload(turnLabel: summaryLabel, segment: segment)
+                        hoveredSegment = TelemetrySegmentHoverPayload(segment: segment)
                     case .ended:
                         clearHover()
                     }

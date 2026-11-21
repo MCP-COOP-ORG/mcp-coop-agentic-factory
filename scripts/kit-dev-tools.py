@@ -350,41 +350,73 @@ def _ensure_verify_build_artifacts():
     return rc, dt, out, log_path, index_store
 
 
+def _periphery_retain_files():
+    cfg_path = os.path.join(ROOT, ".periphery.yml")
+    if not os.path.isfile(cfg_path):
+        return []
+    retains = []
+    in_retain = False
+    for raw in open(cfg_path, encoding="utf-8"):
+        stripped = raw.strip()
+        if stripped.startswith("retain_files:"):
+            in_retain = True
+            continue
+        if in_retain:
+            if stripped.startswith("- "):
+                val = stripped[2:].strip().strip('"').strip("'")
+                prefix = "Packages/AgenticFactoryKit/"
+                if val.startswith(prefix):
+                    val = val[len(prefix):]
+                retains.append(val)
+            elif stripped and not stripped.startswith("#"):
+                in_retain = False
+    return retains
+
+
 def run_deadcode(prebuilt=None):
-    if prebuilt is None:
-        xb_rc, _, xb_out, log_path, index_store = _ensure_verify_build_artifacts()
-        if xb_rc != 0:
-            print("xcodebuild build-for-testing failed prior to deadcode scan:")
-            for l in [ln for ln in xb_out.splitlines() if "error:" in ln][:25]:
+    kit_root = os.path.join(ROOT, "Packages/AgenticFactoryKit")
+    spm_index = os.path.join(kit_root, ".build/out")
+    if prebuilt is None or not os.path.isdir(spm_index):
+        sb_rc, _, sb_out = _run_step(
+            ["swift", "build", "--package-path", "Packages/AgenticFactoryKit", "--build-tests"]
+        )
+        if sb_rc != 0:
+            print("swift build --build-tests failed prior to deadcode scan:")
+            for l in [ln for ln in sb_out.splitlines() if "error:" in ln][:25]:
                 print(" ", l)
             return 1, 0.0, ["build failed"]
-    else:
-        log_path, index_store = prebuilt
 
     t0 = time.monotonic()
     findings = []
     overall_rc = 0
 
     per_bin = _find_bin("periphery")
-    if per_bin and os.path.isdir(index_store):
-        p_rc, _, p_out = _run_step(
-            [
-                per_bin,
-                "scan",
-                "--config",
-                os.path.join(ROOT, ".periphery.yml"),
-                "--index-store-path",
-                index_store,
-                "--quiet",
-            ]
-        )
+    if per_bin and os.path.isdir(spm_index):
+        cmd = [
+            per_bin,
+            "scan",
+            "--skip-build",
+            "--index-store-path",
+            spm_index,
+            "--retain-public",
+            "--disable-redundant-public-analysis",
+            "--retain-swift-ui-previews",
+            "--retain-codable-properties",
+            "--retain-equatable-properties",
+            "--relative-results",
+            "--strict",
+            "--quiet",
+        ]
+        for pat in _periphery_retain_files():
+            cmd.extend(["--retain-files", pat])
+        p_rc, _, p_out = _run_step(cmd, cwd=kit_root)
         p_lines = [l for l in p_out.splitlines() if ": warning:" in l or ": error:" in l]
         if p_rc != 0 or p_lines:
             overall_rc = 1
             findings.extend([f"[PERIPHERY] {l}" for l in p_lines])
     else:
         overall_rc = 1
-        findings.append("[PERIPHERY] periphery binary or IndexStore missing")
+        findings.append("[PERIPHERY] periphery binary or SPM IndexStore missing")
 
     return overall_rc, time.monotonic() - t0, findings
 

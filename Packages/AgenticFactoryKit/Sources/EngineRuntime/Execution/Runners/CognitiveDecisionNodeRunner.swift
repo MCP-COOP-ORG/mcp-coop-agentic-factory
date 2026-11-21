@@ -30,8 +30,21 @@ struct CognitiveDecisionNodeRunner: Sendable {
         self.decisionsExecutor = decisionsExecutor
     }
 
+    struct Callbacks: Sendable {
+        let onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        let onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+    }
+
+    private struct DecisionStepMetadata {
+        let stepID: UUID
+        let stepTarget: String
+        let detailPrompt: String
+        let fallbackDurationMs: Int
+    }
+
     /// Выполняет безконтекстную консультацию в узле `[DEC]` с публикацией шага `.cognitiveNode(.decision)` в таймлайне.
-    // swiftlint:disable:next function_parameter_count
     func runDecisionNode(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,
@@ -39,10 +52,7 @@ struct CognitiveDecisionNodeRunner: Sendable {
         decisionSystemPrompt: String?,
         decisionChain: [LLMModelDescriptor],
         isReadOnlyMode: Bool = false,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+        callbacks: Callbacks
     ) async -> CognitiveDecisionNodeOutcome {
         var effectiveQuestions = arguments.questions
         if effectiveQuestions[DecisionsAPITokens.systemCanResolveQuestionKey] == nil {
@@ -66,7 +76,7 @@ struct CognitiveDecisionNodeRunner: Sendable {
             status: .running,
             detailContent: detailPrompt
         )
-        await onStepStarted?(runningStep)
+        await callbacks.onStepStarted?(runningStep)
 
         let nodeClock = ContinuousClock()
         let startTime = nodeClock.now
@@ -78,39 +88,37 @@ struct CognitiveDecisionNodeRunner: Sendable {
             chain: decisionChain,
             inputText: inputText,
             questions: effectiveQuestions,
-            onLogEmitted: onLogEmitted,
-            onStepTelemetryEmitted: onStepTelemetryEmitted
+            onLogEmitted: callbacks.onLogEmitted,
+            onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
         )
 
         let fallbackDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: nodeClock)
         return await finalizeDecisionOutcome(
             evaluationOutcome,
-            stepID: stepID,
-            stepTarget: stepTarget,
-            detailPrompt: detailPrompt,
-            fallbackDurationMs: fallbackDurationMs,
+            metadata: DecisionStepMetadata(
+                stepID: stepID,
+                stepTarget: stepTarget,
+                detailPrompt: detailPrompt,
+                fallbackDurationMs: fallbackDurationMs
+            ),
             arguments: arguments,
-            onStepCompleted: onStepCompleted
+            onStepCompleted: callbacks.onStepCompleted
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func finalizeDecisionOutcome(
         _ evaluationOutcome: DecisionsChainEvaluationOutcome,
-        stepID: UUID,
-        stepTarget: String,
-        detailPrompt: String,
-        fallbackDurationMs: Int,
+        metadata: DecisionStepMetadata,
         arguments: ConsultDecisionToolArguments,
         onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
     ) async -> CognitiveDecisionNodeOutcome {
         switch evaluationOutcome {
         case let .failure(errorMessage):
             let failedStep = ConversationAgentStepItem.makeCognitiveNodeStep(
-                id: stepID,
+                id: metadata.stepID,
                 module: .decision,
-                targetLabel: stepTarget,
-                durationMilliseconds: fallbackDurationMs,
+                targetLabel: metadata.stepTarget,
+                durationMilliseconds: metadata.fallbackDurationMs,
                 status: .failed,
                 detailContent: errorMessage
             )
@@ -122,14 +130,14 @@ struct CognitiveDecisionNodeRunner: Sendable {
                 arguments: arguments,
                 response: response
             )
-            let resolvedDuration = max(durationMilliseconds, fallbackDurationMs)
+            let resolvedDuration = max(durationMilliseconds, metadata.fallbackDurationMs)
             let completedStep = ConversationAgentStepItem.makeCognitiveNodeStep(
-                id: stepID,
+                id: metadata.stepID,
                 module: .decision,
-                targetLabel: stepTarget,
+                targetLabel: metadata.stepTarget,
                 durationMilliseconds: resolvedDuration,
                 status: verdict.resolution == .escalateToUser ? .warning : .succeeded,
-                detailContent: "\(detailPrompt)\(AgentToolTokens.cognitiveStepDetailSeparator)\(verdict.answer)"
+                detailContent: "\(metadata.detailPrompt)\(AgentToolTokens.cognitiveStepDetailSeparator)\(verdict.answer)"
             )
             await onStepCompleted?(completedStep)
             return .succeeded(

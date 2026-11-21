@@ -5,7 +5,7 @@ title: "DesignSystem — App Kit Bridges"
 summary: "Encapsulated AppKit interaction bridges providing cursor hover styling and non-activating floating NSPanel menu/submenu hosts."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-21"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -14,6 +14,7 @@ allowed_deps: []
 tags: ["cursor-bridge", "floating-panel", "native-polish"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/DSFloatingMenuBubbleSurface.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/DSFloatingMenuPanelBridge+Lifecycle.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/DSFloatingMenuPanelBridge.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/AppKitBridges/PointerHoverBridge.swift"
 test_files: []

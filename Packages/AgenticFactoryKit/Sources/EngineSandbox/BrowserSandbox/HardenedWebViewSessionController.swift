@@ -34,8 +34,6 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         static let supersededNavigationMessage = "Superseded by a newer browser navigation."
     }
 
-    // periphery:ignore
-    package let sessionID: UUID
     package let actorTag: AgentActorTag
     package let webView: WKWebView
     package let domBridge: IsolatedDOMSnapshotBridge
@@ -91,7 +89,6 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
             height: SandboxTokens.browserDefaultViewportHeight
         )
     ) {
-        self.sessionID = sessionID
         self.actorTag = actorTag
         self.activeHorizonMode = initialHorizonMode
         self.proxyEndpoint = proxyEndpoint
@@ -155,12 +152,6 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         isInteractiveTakeoverEnabled = isEnabled
     }
 
-    // periphery:ignore
-    package func clearPendingHandoff() {
-        pendingHandoffState = nil
-        isInteractiveTakeoverEnabled = false
-    }
-
     // MARK: - Навигация, загрузка HTML, слепки DOM и действия [ref=N]
 
     package func navigate(to url: URL,
@@ -199,7 +190,6 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         return snapshot
     }
 
-    // periphery:ignore
     package func loadHTMLString(_ html: String, baseURL: URL? = nil) async throws -> BrowserDOMSnapshot {
         try await ensureHorizonPolicyApplied()
         if let baseURL {
@@ -285,7 +275,6 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     }
 
     @discardableResult
-    // periphery:ignore
     package func stageUploadFiles(_ fileURLs: [URL]) throws -> [URL] {
         try SandboxTokens.ensureOwnerOnlyDirectory(at: uploadStagingDirectoryURL)
         var staged: [URL] = []

@@ -9,35 +9,26 @@ import EngineSandbox
 
 /// Результат синхронизации каталога Харнеса и живых сессий MCP-пула.
 package struct RuntimeMCPSyncOutcome: Sendable, Equatable {
-    // periphery:ignore
-    package let harnessCatalog: HarnessCatalogSnapshot
     package let snapshotsByServerID: [String: MCPServerSessionSnapshot]
 
     package init(
-        harnessCatalog: HarnessCatalogSnapshot,
         snapshotsByServerID: [String: MCPServerSessionSnapshot]
     ) {
-        self.harnessCatalog = harnessCatalog
         self.snapshotsByServerID = snapshotsByServerID
     }
 }
 
 /// Результат добавления, обновления или удаления конфигурации MCP-сервера.
 package struct RuntimeMCPConfigMutationOutcome: Sendable, Equatable {
-    // periphery:ignore
-    package let configFileURL: URL?
-    // periphery:ignore
     package let updatedHarnessCatalog: HarnessCatalogSnapshot
     package let reconnectedSnapshot: MCPServerSessionSnapshot?
     package let snapshotsByServerID: [String: MCPServerSessionSnapshot]
 
     package init(
-        configFileURL: URL? = nil,
         updatedHarnessCatalog: HarnessCatalogSnapshot,
         reconnectedSnapshot: MCPServerSessionSnapshot? = nil,
         snapshotsByServerID: [String: MCPServerSessionSnapshot]
     ) {
-        self.configFileURL = configFileURL
         self.updatedHarnessCatalog = updatedHarnessCatalog
         self.reconnectedSnapshot = reconnectedSnapshot
         self.snapshotsByServerID = snapshotsByServerID
@@ -50,8 +41,6 @@ package struct RuntimeMCPManagementService: Sendable {
     package let configWriter: any MCPConnectorConfigWriting
     package let keychainStore: any MCPKeychainStoring
     package let harnessScanner: any WorkspaceHarnessScanning
-    // periphery:ignore
-    package let disclosureCompiler: MCPProgressiveDisclosureCompiler
     package let resourceAttacher: any MCPResourceAttaching
     package let homeDirectoryURL: URL
 
@@ -60,7 +49,6 @@ package struct RuntimeMCPManagementService: Sendable {
         configWriter: any MCPConnectorConfigWriting = HarnessMCPConfigWriter(),
         keychainStore: any MCPKeychainStoring,
         harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
-        disclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
         resourceAttacher: any MCPResourceAttaching,
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) {
@@ -68,7 +56,6 @@ package struct RuntimeMCPManagementService: Sendable {
         self.configWriter = configWriter
         self.keychainStore = keychainStore
         self.harnessScanner = harnessScanner
-        self.disclosureCompiler = disclosureCompiler
         self.resourceAttacher = resourceAttacher
         self.homeDirectoryURL = homeDirectoryURL
     }
@@ -94,7 +81,6 @@ package struct RuntimeMCPManagementService: Sendable {
             workspaceAuthority: workspaceAuthority
         )
         return RuntimeMCPSyncOutcome(
-            harnessCatalog: catalog,
             snapshotsByServerID: snapshots
         )
     }
@@ -125,7 +111,7 @@ package struct RuntimeMCPManagementService: Sendable {
         secrets: [String: String] = [:],
         workspaceAuthority: WorkspaceAuthority?
     ) async throws -> RuntimeMCPConfigMutationOutcome {
-        let writtenURL = try configWriter.upsertServer(
+        _ = try configWriter.upsertServer(
             draft,
             workspaceRootURL: workspaceAuthority?.rootDirectoryURL,
             homeDirectoryURL: homeDirectoryURL
@@ -140,7 +126,6 @@ package struct RuntimeMCPManagementService: Sendable {
         }) ?? updatedCatalog.mcpServers.first(where: { $0.title == draft.serverKey }) else {
             let current = await sessionPool.currentSnapshots()
             return RuntimeMCPConfigMutationOutcome(
-                configFileURL: writtenURL,
                 updatedHarnessCatalog: updatedCatalog,
                 reconnectedSnapshot: nil,
                 snapshotsByServerID: current
@@ -156,7 +141,6 @@ package struct RuntimeMCPManagementService: Sendable {
         allSnapshots[savedDescriptor.id] = reconnected
 
         return RuntimeMCPConfigMutationOutcome(
-            configFileURL: writtenURL,
             updatedHarnessCatalog: updatedCatalog,
             reconnectedSnapshot: reconnected,
             snapshotsByServerID: allSnapshots
@@ -199,7 +183,6 @@ package struct RuntimeMCPManagementService: Sendable {
 
     /// Считывает ресурс `mcp://` через `MCPResourceAttaching`, помещает его в карантин сессии и фиксирует событие в
     /// `AgentKernel`.
-    // periphery:ignore
     package func attachResource(
         serverID: String,
         uri: String,
@@ -216,8 +199,7 @@ package struct RuntimeMCPManagementService: Sendable {
             serverID: serverID,
             uri: uri,
             sessionID: authority.sessionID,
-            actorTag: actorTag,
-            workspaceAuthority: authority
+            actorTag: actorTag
         )
         try await kernel.recordArtifact(item, actorTag: actorTag)
         return item
@@ -225,7 +207,6 @@ package struct RuntimeMCPManagementService: Sendable {
 
     /// Разбирает канонический URI `mcp://<serverID>/<resourceURI>` и прикрепляет соответствующий ресурс в карантин
     /// сессии.
-    // periphery:ignore
     package func attachResourceFromCanonicalURI(
         _ canonicalMCPURI: String,
         actorTag: AgentActorTag = .mainAgent,

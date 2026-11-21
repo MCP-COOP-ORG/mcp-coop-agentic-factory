@@ -172,56 +172,65 @@ enum BrowserToolExecutionHelper {
         } catch {
             return handleBrowserOperationError(
                 error,
-                toolKind: toolKind,
-                callID: callID,
-                registry: registry,
-                context: context,
-                requestedHorizonMode: requestedHorizonMode
+                errorContext: BrowserOperationErrorContext(
+                    toolKind: toolKind,
+                    callID: callID,
+                    registry: registry,
+                    context: context,
+                    requestedHorizonMode: requestedHorizonMode
+                )
             )
         }
     }
 
+    private struct BrowserOperationErrorContext {
+        let toolKind: AgentToolKind
+        let callID: String
+        let registry: BrowserSessionRegistry
+        let context: AgentToolExecutionContext
+        let requestedHorizonMode: BrowserNetworkHorizonMode?
+    }
+
     @MainActor
-    // swiftlint:disable:next function_parameter_count
     private static func handleBrowserOperationError(
         _ error: any Error,
-        toolKind: AgentToolKind,
-        callID: String,
-        registry: BrowserSessionRegistry,
-        context: AgentToolExecutionContext,
-        requestedHorizonMode: BrowserNetworkHorizonMode?
+        errorContext: BrowserOperationErrorContext
     ) -> AgentToolResult {
         if let validationError = error as? AgentToolValidationError {
-            let facts = registry.hostFacts(for: context.sessionID)
-                ?? BrowserHostFactsSnapshot(horizonMode: requestedHorizonMode ?? .externalWeb)
+            let facts = errorContext.registry.hostFacts(for: errorContext.context.sessionID)
+                ?? BrowserHostFactsSnapshot(horizonMode: errorContext.requestedHorizonMode ?? .externalWeb)
             return AgentToolResult(
-                toolCallID: callID,
-                toolName: toolKind.rawValue,
+                toolCallID: errorContext.callID,
+                toolName: errorContext.toolKind.rawValue,
                 content: appendHostFacts(validationError.message, hostFacts: facts),
                 isError: true
             )
         }
         if case let BrowserSandboxError.humanHandoffRequired(state) = error {
-            let session = registry.session(for: context.sessionID)
+            let session = errorContext.registry.session(for: errorContext.context.sessionID)
             let facts = session?.hostFacts ?? BrowserHostFactsSnapshot(pendingHandoff: state)
             if let session {
-                registry.notifyHandoffTriggered(sessionID: context.sessionID, state: state, session: session)
+                errorContext.registry.notifyHandoffTriggered(
+                    sessionID: errorContext.context.sessionID,
+                    state: state,
+                    session: session
+                )
             }
             return AgentToolResult(
-                toolCallID: callID,
-                toolName: toolKind.rawValue,
+                toolCallID: errorContext.callID,
+                toolName: errorContext.toolKind.rawValue,
                 content: formatHandoffMessage(state: state, hostFacts: facts),
                 isError: false
             )
         }
-        let facts = registry.hostFacts(for: context.sessionID)
-            ?? BrowserHostFactsSnapshot(horizonMode: requestedHorizonMode ?? .externalWeb)
-        if let session = registry.session(for: context.sessionID) {
-            registry.notifyHostFactsChanged(sessionID: context.sessionID, session: session)
+        let facts = errorContext.registry.hostFacts(for: errorContext.context.sessionID)
+            ?? BrowserHostFactsSnapshot(horizonMode: errorContext.requestedHorizonMode ?? .externalWeb)
+        if let session = errorContext.registry.session(for: errorContext.context.sessionID) {
+            errorContext.registry.notifyHostFactsChanged(sessionID: errorContext.context.sessionID, session: session)
         }
         return AgentToolResult(
-            toolCallID: callID,
-            toolName: toolKind.rawValue,
+            toolCallID: errorContext.callID,
+            toolName: errorContext.toolKind.rawValue,
             content: formatErrorMessage(error, hostFacts: facts),
             isError: true
         )

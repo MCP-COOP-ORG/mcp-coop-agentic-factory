@@ -33,16 +33,9 @@ package protocol ShadowWorkspaceDryRunning: Sendable {
     ) async throws(SandboxExecutionError)
 
     func discardShadowWorkspace(_ delta: ShadowExecutionDelta) async
-
-    // periphery:ignore
-    func makeDiffPreview(
-        for delta: ShadowExecutionDelta,
-        liveWorkspaceRootURL: URL
-    ) async -> (changedFiles: [AgentChangedFileItem], documentsByPath: [String: AgentFileDiffDocument])
 }
 
 package extension ShadowWorkspaceDryRunning {
-    // periphery:ignore
     func executeDryRun(
         command: SandboxCommandSpec,
         commandLine: String,
@@ -311,7 +304,6 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         }
     }
 
-    // periphery:ignore
     package func makeDiffPreview(
         for delta: ShadowExecutionDelta,
         liveWorkspaceRootURL: URL

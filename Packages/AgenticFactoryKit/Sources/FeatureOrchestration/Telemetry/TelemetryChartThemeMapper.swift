@@ -83,7 +83,6 @@ enum TelemetryChartThemeMapper {
     }
 
     /// Семантический `DSTone` для внешнего кольца модели по порогам остатка ресурса.
-    // periphery:ignore
     static func ringTone(for health: TelemetryRingHealthState) -> DSTone {
         switch health {
         case .healthy:
@@ -136,7 +135,6 @@ enum TelemetryChartThemeMapper {
     }
 
     /// Форматирует стоимость в USD (или честный `N/A` при неизвестном тарифе).
-    // periphery:ignore
     static func formatCost(_ usd: Double?, manager: LanguageManager) -> String {
         formatOptionalCost(usd) ?? AppStrings.Telemetry.tooltipNotAvailable(manager: manager)
     }

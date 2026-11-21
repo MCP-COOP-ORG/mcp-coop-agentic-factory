@@ -20,9 +20,7 @@ package protocol SlashCommandCatalogProviding: Sendable {
 /// Результат атомарного сохранения подтверждённого пользователем навыка или правила.
 package struct HarnessLearnWriteResult: Sendable, Equatable {
     package let writtenFileURL: URL
-    // periphery:ignore
     package let scope: HarnessScope
-    // periphery:ignore
     package let kind: HarnessLearnArtifactKind
     package let slug: String
 
@@ -53,9 +51,7 @@ package protocol HarnessLearningWriting: Sendable {
 
 /// Входные параметры выполнения команды `/compact` для суммаризации накопленной истории сессии.
 package struct SessionContextCompactionRequest: Sendable, Equatable {
-    // periphery:ignore
     package let sessionID: UUID
-    // periphery:ignore
     package let actorTag: AgentActorTag
     package let focusInstruction: String?
     package let conversationMessages: [LLMChatMessage]

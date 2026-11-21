@@ -12,8 +12,6 @@ import PresentationState
 package struct ProjectsCatalogWidget: View {
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    // periphery:ignore
-    @Environment(\.theme) private var theme
 
     private let activeTab: WorkbenchLeadingSidebarTab
 

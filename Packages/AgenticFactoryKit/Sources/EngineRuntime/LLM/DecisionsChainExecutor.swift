@@ -41,16 +41,6 @@ package struct DecisionsChainExecutor: Sendable {
     package let failoverRunner: LLMModelFailoverChainRunner
     private let timeoutSleepProvider: @Sendable (Duration) async throws -> Void
 
-    // periphery:ignore
-    package var rateLimitCoordinator: LLMRateLimitThrottleCoordinator {
-        failoverRunner.rateLimitCoordinator
-    }
-
-    // periphery:ignore
-    package var rateLimitMode: AgentAPIRateLimitMode {
-        failoverRunner.rateLimitMode
-    }
-
     package init(
         keychainStore: any LLMKeychainStoring,
         decisionsClient: any LLMDecisionsClientProtocol = URLSessionLLMDecisionsClient(),

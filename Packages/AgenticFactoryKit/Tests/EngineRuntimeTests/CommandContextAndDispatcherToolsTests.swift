@@ -45,19 +45,16 @@ private struct MockSandboxExecutor: SandboxExecuting {
 }
 
 private struct MockSubagentOrchestrator: SubagentOrchestrating {
-    // swiftlint:disable:next function_parameter_count
-    func executeDelegation(
-        callID: String,
-        rawAgentIdentifier: String,
-        objective: String,
-        targetContextNodeIDs: [String],
-        allowedRelativePaths: [String],
-        resetContext: Bool,
-        parentContext: AgentToolExecutionContext
-        // swiftlint:disable:next async_without_await
-    ) async -> AgentToolResult {
-        let summary = "delegated:\(rawAgentIdentifier)|nodes=\(targetContextNodeIDs.joined(separator: "+"))|paths=\(allowedRelativePaths.joined(separator: "+"))|reset=\(resetContext)"
-        return AgentToolResult(toolCallID: callID, toolName: AgentToolTokens.delegateSubagentToolName, content: summary)
+    // swiftlint:disable:next async_without_await
+    func executeDelegation(_ command: SubagentDelegationCommand) async -> AgentToolResult {
+        let nodes = command.targetContextNodeIDs.joined(separator: "+")
+        let paths = command.allowedRelativePaths.joined(separator: "+")
+        let summary = "delegated:\(command.rawAgentIdentifier)|nodes=\(nodes)|paths=\(paths)|reset=\(command.resetContext)"
+        return AgentToolResult(
+            toolCallID: command.callID,
+            toolName: AgentToolTokens.delegateSubagentToolName,
+            content: summary
+        )
     }
 }
 

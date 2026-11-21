@@ -133,27 +133,3 @@ package struct WorkbenchShell<
         .allowsHitTesting(layout.isRightSidebarOpen)
     }
 }
-
-package extension WorkbenchShell where HeaderCenter == EmptyView {
-    // periphery:ignore
-    init(
-        layout: WorkbenchLayoutState,
-        onSearch: @escaping () -> Void = {},
-        onSettings: @escaping () -> Void = {},
-        @ViewBuilder leadingSidebar: () -> LeadingSidebar,
-        @ViewBuilder centerMain: () -> CenterMain,
-        @ViewBuilder centerBottom: () -> CenterBottom,
-        @ViewBuilder trailingSidebar: () -> TrailingSidebar
-    ) {
-        self.init(
-            layout: layout,
-            onSearch: onSearch,
-            onSettings: onSettings,
-            headerCenter: { EmptyView() },
-            leadingSidebar: leadingSidebar,
-            centerMain: centerMain,
-            centerBottom: centerBottom,
-            trailingSidebar: trailingSidebar
-        )
-    }
-}

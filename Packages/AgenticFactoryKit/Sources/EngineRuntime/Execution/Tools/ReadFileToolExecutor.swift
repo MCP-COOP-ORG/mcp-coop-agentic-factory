@@ -72,9 +72,11 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
                 )
                 let fileGuardDigest = SHA256Digest.hex(for: content)
                 let deduplicated = readCacheStore.deduplicateIfUnchanged(
-                    sessionID: context.sessionID,
-                    actorTag: context.actorTag,
-                    moduleKind: context.activeModuleKind ?? .thinking,
+                    branch: AgentBranchCacheKey(
+                        sessionID: context.sessionID,
+                        actorTag: context.actorTag,
+                        moduleKind: context.activeModuleKind ?? .thinking
+                    ),
                     stepIndex: Tokens.fallbackStepIndex,
                     toolName: kind.rawValue,
                     targetKey: targetKey,

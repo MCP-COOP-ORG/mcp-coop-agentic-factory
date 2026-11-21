@@ -36,6 +36,7 @@ Hardware-backed Linux Micro-VM execution tier using Virtualization.framework, SH
 
 ## 2. Hard Invariants & Boundaries
 - Fail-closed Tier 2 backend: never falls back silently to host Seatbelt when a required Micro-VM image is missing; confines VZVirtualMachine calls to dedicated serial queues.
+- Staged integration status: engine-tested (`MicroVMPoolAndBackendTests`) and explicitly retained in `.periphery.yml` pending `FeatureSettings` UI & `com.apple.security.virtualization` entitlement wiring (`spec/microvm-settings-integration-sdd.md`).
 
 ## 3. State & Data Rules
 - Manages atomic installed image manifests in MicroVMImageStore and idle-timeout lifecycle transitions in MicroVMStandbyPool.

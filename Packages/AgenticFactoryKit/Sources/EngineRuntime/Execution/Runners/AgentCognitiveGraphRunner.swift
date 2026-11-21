@@ -99,8 +99,44 @@ package struct AgentCognitiveGraphRunner: Sendable {
         self.maxExecutionNodeIterations = max(1, maxExecutionNodeIterations)
     }
 
+    package struct TurnCallbacks: Sendable {
+        package let onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)?
+        package let onChunkEmitted: @Sendable (String) async -> Void
+        package let onPartialStepReset: @Sendable () async -> Void
+        package let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        package let onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        package let onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        package let onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?
+        package let onBranchTurnRecorded: (@Sendable (AgentModelModuleKind, String, String) async -> Void)?
+        package let onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
+        package let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+
+        package init(
+            onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
+            onChunkEmitted: @escaping @Sendable (String) async -> Void,
+            onPartialStepReset: @escaping @Sendable () async -> Void,
+            onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
+            onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
+            onBranchTurnRecorded: (@Sendable (AgentModelModuleKind, String, String) async -> Void)? = nil,
+            onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
+            onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+        ) {
+            self.onActiveModuleChanged = onActiveModuleChanged
+            self.onChunkEmitted = onChunkEmitted
+            self.onPartialStepReset = onPartialStepReset
+            self.onLogEmitted = onLogEmitted
+            self.onStepStarted = onStepStarted
+            self.onStepCompleted = onStepCompleted
+            self.onCaptureFileCheckpoint = onCaptureFileCheckpoint
+            self.onBranchTurnRecorded = onBranchTurnRecorded
+            self.onTurnCheckpointUpdated = onTurnCheckpointUpdated
+            self.onStepTelemetryEmitted = onStepTelemetryEmitted
+        }
+    }
+
     /// Запускает полный ход когнитивного графа `[THK] ⇄ [DEC] → [EXC]`.
-    // swiftlint:disable:next function_parameter_count
     package func run(
         actorTag: AgentActorTag,
         initialThinkingMessages: [LLMChatMessage],
@@ -111,16 +147,7 @@ package struct AgentCognitiveGraphRunner: Sendable {
         blocksMutatingTools: Bool = false,
         iterationMultiplier: Int = SlashCommandTokens.defaultStandardIterationMultiplier,
         readOnlyMCPToolNames: Set<String> = [],
-        onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
-        onChunkEmitted: @escaping @Sendable (String) async -> Void,
-        onPartialStepReset: @escaping @Sendable () async -> Void,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
-        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
-        onBranchTurnRecorded: (@Sendable (AgentModelModuleKind, String, String) async -> Void)? = nil,
-        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+        callbacks: TurnCallbacks
     ) async -> AgentReActLoopOutcome {
         let graphClock = ContinuousClock()
         let startTime = graphClock.now
@@ -149,10 +176,13 @@ package struct AgentCognitiveGraphRunner: Sendable {
             executionNodeTools: executionNodeTools, effectiveExecutionRunner: effectiveExecutionRunner,
             blocksMutatingTools: blocksMutatingTools, readOnlyMCPToolNames: readOnlyMCPToolNames,
             graphClock: graphClock, startTime: startTime,
-            onActiveModuleChanged: onActiveModuleChanged, onChunkEmitted: onChunkEmitted,
-            onLogEmitted: onLogEmitted, onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
-            onCaptureFileCheckpoint: onCaptureFileCheckpoint, onBranchTurnRecorded: onBranchTurnRecorded,
-            onTurnCheckpointUpdated: onTurnCheckpointUpdated, onStepTelemetryEmitted: onStepTelemetryEmitted
+            onActiveModuleChanged: callbacks.onActiveModuleChanged, onChunkEmitted: callbacks.onChunkEmitted,
+            onLogEmitted: callbacks.onLogEmitted, onStepStarted: callbacks.onStepStarted,
+            onStepCompleted: callbacks.onStepCompleted,
+            onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
+            onBranchTurnRecorded: callbacks.onBranchTurnRecorded,
+            onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
+            onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
         )
 
         for transitionIndex in 1 ... effectiveMaxTransitions {
@@ -161,7 +191,7 @@ package struct AgentCognitiveGraphRunner: Sendable {
                 thinkingTools: thinkingTools,
                 state: &loopState,
                 context: loopContext,
-                onPartialStepReset: onPartialStepReset
+                onPartialStepReset: callbacks.onPartialStepReset
             ) {
                 return terminalOutcome
             }
@@ -173,8 +203,8 @@ package struct AgentCognitiveGraphRunner: Sendable {
             modifiedRelativePaths: loopState.allModifiedRelativePaths,
             executedSteps: loopState.executedSteps,
             totalDurationMilliseconds: totalDurationMs,
-            onChunkEmitted: onChunkEmitted,
-            onTurnCheckpointUpdated: onTurnCheckpointUpdated
+            onChunkEmitted: callbacks.onChunkEmitted,
+            onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated
         )
     }
 
@@ -257,24 +287,32 @@ package struct AgentCognitiveGraphRunner: Sendable {
         let currentStepsSnapshot = state.executedSteps
         let hasModifiedSnapshot = !state.allModifiedRelativePaths.isEmpty
         return await chainExecutor.executeStepWithFallback(
-            sessionID: context.sessionID, actorTag: context.actorTag, moduleKind: .thinking,
-            chain: context.configuration.thinkingChain, messages: state.branchStore.messages(for: .thinking),
-            systemPrompt: context.configuration.thinkingSystemPrompt, tools: thinkingTools,
-            contextGraph: state.liveContextGraph,
-            branchIsolatedSavedTokens: state.branchStore.isolatedSavedTokens(excluding: .thinking),
-            priorAccumulatedResponse: state.totalAccumulatedResponse,
-            canResetEntireMessageOnFailure: transitionIndex == 1 && state.totalAccumulatedResponse
-                .isEmpty && state.executedSteps.isEmpty,
-            emitChunksToChat: true, onChunkEmitted: context.onChunkEmitted,
-            onPartialStepReset: onPartialStepReset, onLogEmitted: context.onLogEmitted,
-            onStreamingCheckpoint: { partialCombined in
-                await context.onTurnCheckpointUpdated?(
-                    partialCombined, currentStepsSnapshot,
-                    CognitiveNodeChainExecutor.elapsedMilliseconds(from: context.startTime, using: context.graphClock),
-                    hasModifiedSnapshot
-                )
-            },
-            onStepTelemetryEmitted: context.onStepTelemetryEmitted
+            CognitiveNodeChainExecutor.StepFallbackRequest(
+                sessionID: context.sessionID, actorTag: context.actorTag, moduleKind: .thinking,
+                chain: context.configuration.thinkingChain, messages: state.branchStore.messages(for: .thinking),
+                systemPrompt: context.configuration.thinkingSystemPrompt, tools: thinkingTools,
+                contextGraph: state.liveContextGraph,
+                branchIsolatedSavedTokens: state.branchStore.isolatedSavedTokens(excluding: .thinking),
+                priorAccumulatedResponse: state.totalAccumulatedResponse,
+                canResetEntireMessageOnFailure: transitionIndex == 1 && state.totalAccumulatedResponse
+                    .isEmpty && state.executedSteps.isEmpty,
+                emitChunksToChat: true
+            ),
+            callbacks: CognitiveNodeChainExecutor.StepFallbackCallbacks(
+                onChunkEmitted: context.onChunkEmitted,
+                onPartialStepReset: onPartialStepReset,
+                onLogEmitted: context.onLogEmitted,
+                onStreamingCheckpoint: { partialCombined in
+                    await context.onTurnCheckpointUpdated?(
+                        partialCombined, currentStepsSnapshot,
+                        CognitiveNodeChainExecutor.elapsedMilliseconds(
+                            from: context.startTime, using: context.graphClock
+                        ),
+                        hasModifiedSnapshot
+                    )
+                },
+                onStepTelemetryEmitted: context.onStepTelemetryEmitted
+            )
         )
     }
 

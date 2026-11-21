@@ -108,10 +108,9 @@ struct AgentCachingAndCompactorTests {
         #expect(targetKey == "Sources/App.swift#1-50")
 
         let largeFileContent = String(repeating: "public struct Widget { let value: Int }\n", count: 30)
+        let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution)
         let firstRead = store.deduplicateIfUnchanged(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            moduleKind: .execution,
+            branch: branchKey,
             stepIndex: 1,
             toolName: AgentToolTokens.readFileToolName,
             targetKey: targetKey,
@@ -121,9 +120,7 @@ struct AgentCachingAndCompactorTests {
         #expect(firstRead.output == largeFileContent)
 
         let secondRead = store.deduplicateIfUnchanged(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            moduleKind: .execution,
+            branch: branchKey,
             stepIndex: 2,
             toolName: AgentToolTokens.readFileToolName,
             targetKey: targetKey,
@@ -133,7 +130,6 @@ struct AgentCachingAndCompactorTests {
         #expect(secondRead.savedTokens > 0)
         #expect(secondRead.output.hasPrefix(AgentCacheTokens.readCacheStubPrefix))
 
-        let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution)
         store.recordReadCacheHit(branchKey: branchKey, savedTokens: secondRead.savedTokens)
         let metrics = store.consumePendingReadMetricsAndAdvanceStep(branchKey: branchKey)
         #expect(metrics.hitsCount == 1)
@@ -142,9 +138,7 @@ struct AgentCachingAndCompactorTests {
         // Мутация файла мгновенно инвалидирует его диапазоны в кэше
         store.invalidateFile(sessionID: sessionID, relativePath: "/Sources/App.swift")
         let thirdReadAfterEdit = store.deduplicateIfUnchanged(
-            sessionID: sessionID,
-            actorTag: .mainAgent,
-            moduleKind: .execution,
+            branch: branchKey,
             stepIndex: 3,
             toolName: AgentToolTokens.readFileToolName,
             targetKey: targetKey,

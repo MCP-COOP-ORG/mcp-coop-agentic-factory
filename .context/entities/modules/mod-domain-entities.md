@@ -16,6 +16,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentArtifactModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentChangeDirectoryTree.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentChangeItem.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentFileDiffDocument+Expansion.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentFileDiffDocument.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentHookModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentLogModels.swift"

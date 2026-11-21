@@ -55,6 +55,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/TelemetryObservatoryAnalyticsModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/TelemetryObservatoryModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/TelemetryObservatoryProjectionEngine+Analytics.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/TelemetryObservatoryProjectionEngine+Models.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/TelemetryObservatoryProjectionEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceBottomInputMode.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceCapability.swift"

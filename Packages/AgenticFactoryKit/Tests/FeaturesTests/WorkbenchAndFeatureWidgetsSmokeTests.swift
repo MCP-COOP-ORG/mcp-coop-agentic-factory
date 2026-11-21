@@ -72,7 +72,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         renderInHost(ModelEditorModalWidget(existingModel: nil), state: state)
         renderInHost(MCPConnectorEditorModalWidget(existingServer: nil), state: state)
         renderInHost(MultiFileDiffViewerModalWidget(sessionID: sessionID, initialFilePath: nil), state: state)
-        renderInHost(ShadowDryRunReviewModalWidget(sessionID: sessionID), state: state)
+        renderInHost(ShadowDryRunReviewModalWidget(), state: state)
         renderInHost(BrowserTakeoverModalWidget(sessionID: sessionID), state: state)
     }
 

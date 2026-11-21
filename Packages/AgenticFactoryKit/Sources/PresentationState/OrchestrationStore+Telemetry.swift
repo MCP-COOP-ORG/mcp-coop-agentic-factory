@@ -28,17 +28,19 @@ package extension OrchestrationStore {
         }
 
         return TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: telemetryByAgent,
-            boundModelsBySlot: boundModelsBySlot,
-            allModels: models,
-            rateLimitsByModelKey: modelRateLimitsByKey,
-            groupingMode: telemetryGroupingMode,
-            selectedTurnID: selectedTelemetryTurnID,
-            selectedModelKey: selectedTelemetryModelKey,
-            pinnedModelKeys: pinnedTelemetryModelKeys,
-            orderedModelKeys: orderedTelemetryModelKeys,
-            undoRollbacksCount: sessionUndoRollbacksCount,
-            referenceDate: referenceDate
+            .init(
+                telemetryByAgent: telemetryByAgent,
+                boundModelsBySlot: boundModelsBySlot,
+                allModels: models,
+                rateLimitsByModelKey: modelRateLimitsByKey,
+                groupingMode: telemetryGroupingMode,
+                selectedTurnID: selectedTelemetryTurnID,
+                selectedModelKey: selectedTelemetryModelKey,
+                pinnedModelKeys: pinnedTelemetryModelKeys,
+                orderedModelKeys: orderedTelemetryModelKeys,
+                undoRollbacksCount: sessionUndoRollbacksCount,
+                referenceDate: referenceDate
+            )
         )
     }
 

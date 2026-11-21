@@ -189,8 +189,8 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 initialFilePath: initialFilePath,
                 onOpenInExternalIDE: onOpenInExternalIDE
             )
-        case let .shadowDryRunReview(sessionID):
-            ShadowDryRunReviewModalWidget(sessionID: sessionID)
+        case .shadowDryRunReview:
+            ShadowDryRunReviewModalWidget()
         case let .browserTakeover(sessionID):
             BrowserTakeoverModalWidget(sessionID: sessionID)
         }

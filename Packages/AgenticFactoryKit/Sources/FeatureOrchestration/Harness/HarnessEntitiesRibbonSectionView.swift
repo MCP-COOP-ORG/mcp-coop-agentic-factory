@@ -34,7 +34,7 @@ struct HarnessEntitiesRibbonSectionView: View {
     }
 
     var body: some View {
-        let items = orchestrationStore.orderedHarnessEntities(kind: entityKind, for: selectedAgentTag)
+        let items = orchestrationStore.orderedHarnessEntities(kind: entityKind)
 
         VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             sectionHeader

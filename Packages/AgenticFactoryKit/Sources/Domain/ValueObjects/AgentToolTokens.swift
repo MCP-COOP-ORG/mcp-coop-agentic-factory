@@ -9,9 +9,7 @@ import Foundation
 package enum AgentToolTokens: Sendable {
     /// Имена базовых инструментов и команд делегирования
     package static let readFileToolName = "read_file"
-    // periphery:ignore
     package static let writeFileToolName = "write_file"
-    // periphery:ignore
     package static let editFileToolName = "edit_file"
     package static let runCommandToolName = "run_command"
     package static let queryContextToolName = "query_context"

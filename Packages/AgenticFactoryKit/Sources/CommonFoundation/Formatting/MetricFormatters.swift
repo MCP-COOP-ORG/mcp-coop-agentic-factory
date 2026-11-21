@@ -10,19 +10,14 @@ enum MetricFormattersTokens: Sendable {
     static let thousandThreshold = 1000
     static let millionThreshold = 1_000_000
 
-    // periphery:ignore
     static let byteUnitKibi: Int64 = 1024
-    // periphery:ignore
     static let byteUnitMebi: Int64 = byteUnitKibi * byteUnitKibi
-    // periphery:ignore
     static let byteUnitGibi: Int64 = byteUnitMebi * byteUnitKibi
 
     static let millisecondsPerSecond = 1000.0
     static let subSecondThresholdMilliseconds = 1000
     static let decimalScaleFactor = 10.0
-    // periphery:ignore
     static let percentageScaleFactor = 100.0
-    // periphery:ignore
     static let maxPercentage = 100
 
     static let millionsFormat = "%.1fM"
@@ -30,22 +25,14 @@ enum MetricFormattersTokens: Sendable {
     static let zeroSecondsLabel = "0s"
     static let millisecondsSuffix = "ms"
     static let secondsFormat = "%.1fs"
-    // periphery:ignore
     static let zeroTokensPerSecondLabel = "0 tok/s"
-    // periphery:ignore
     static let tokensPerSecondFormat = "%.1f tok/s"
-    // periphery:ignore
     static let percentSuffix = "%"
 
-    // periphery:ignore
     static let byteUnitB = "B"
-    // periphery:ignore
     static let byteUnitKB = "KB"
-    // periphery:ignore
     static let byteUnitMB = "MB"
-    // periphery:ignore
     static let byteUnitGB = "GB"
-    // periphery:ignore
     static let byteDecimalFormat = "%.1f %@"
     static let posixLocaleIdentifier = "en_US_POSIX"
 }
@@ -60,7 +47,6 @@ package enum MetricFormatters: Sendable {
     }
 
     /// Форматирует размер в байтах в человекочитаемую строку (B, KB, MB, GB).
-    // periphery:ignore
     package static func formatByteCount(_ bytes: Int64) -> String {
         let safeBytes = max(0, bytes)
         if safeBytes < MetricFormattersTokens.byteUnitKibi {
@@ -98,7 +84,6 @@ package enum MetricFormatters: Sendable {
     }
 
     /// Форматирует счётчик кэшированных токенов с процентом попадания: `"10.8K (76%)"` или `"0 (0%)"`.
-    // periphery:ignore
     package static func formatCachedTokens(cached: Int, totalInput: Int) -> String {
         let safeCached = max(0, cached)
         let safeTotal = max(0, totalInput)
@@ -125,7 +110,6 @@ package enum MetricFormatters: Sendable {
     }
 
     /// Вычисляет и форматирует скорость генерации токенов (`"48.2 tok/s"`).
-    // periphery:ignore
     package static func formatTokensPerSecond(outputTokens: Int, durationMilliseconds: Int) -> String {
         guard outputTokens > 0, durationMilliseconds > 0 else {
             return MetricFormattersTokens.zeroTokensPerSecondLabel
@@ -137,13 +121,11 @@ package enum MetricFormatters: Sendable {
     }
 
     /// Форматирует дату в стандартную строку ISO-8601 (UTC).
-    // periphery:ignore
     package static func formatISO8601Date(_ date: Date) -> String {
         ISO8601DateFormatter().string(from: date)
     }
 
     /// Разбирает дату из строки ISO-8601.
-    // periphery:ignore
     package static func parseISO8601Date(_ string: String) -> Date? {
         ISO8601DateFormatter().date(from: string)
     }

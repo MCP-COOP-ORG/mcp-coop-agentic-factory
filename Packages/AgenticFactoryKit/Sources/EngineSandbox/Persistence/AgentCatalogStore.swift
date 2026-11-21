@@ -44,7 +44,7 @@ package extension AgentCatalogConfiguration {
 }
 
 /// Персистентное файловое хранилище манифестов агентов в `~/.mcp-coop/config/agents.json` с правами `0o700`.
-package struct AgentCatalogStore: AgentCatalogStoring, Sendable {
+package struct AgentCatalogStore: Sendable {
     private let homeDirectoryURL: URL
     private let systemHarnessProvider: any SystemHarnessProviding?
 

@@ -22,27 +22,33 @@ package extension SubagentWorkingContextTracker {
         let subagents = declaredAgents.filter(\.isSubAgent)
         var rebuiltByAgent: [AgentActorTag: MutableAgentContextState] = [:]
 
+        let environment = ReconstructionEnvironment(
+            workspaceRootURL: workspaceRootURL,
+            contextGraph: contextGraph
+        )
         for agent in subagents {
             rebuiltByAgent[agent] = rebuildAgentState(
                 for: agent,
                 allEvents: eventsByAgent[agent] ?? [],
                 telemetry: telemetryByAgent[agent],
                 isActiveExecuting: activeExecutingAgents.contains(agent),
-                workspaceRootURL: workspaceRootURL,
-                contextGraph: contextGraph
+                environment: environment
             )
         }
         applyReconstructedStates(rebuiltByAgent, sessionID: sessionID)
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct ReconstructionEnvironment {
+        let workspaceRootURL: URL?
+        let contextGraph: ContextGraphSnapshot
+    }
+
     private func rebuildAgentState(
         for agent: AgentActorTag,
         allEvents: [AgentSessionEvent],
         telemetry: AgentSessionTelemetrySnapshot?,
         isActiveExecuting: Bool,
-        workspaceRootURL: URL?,
-        contextGraph: ContextGraphSnapshot
+        environment: ReconstructionEnvironment
     ) -> MutableAgentContextState {
         let activeSlice = SessionCatalogService.sliceEventsAfterSubagentReset(allEvents, actorTag: agent)
         var state = MutableAgentContextState()
@@ -55,8 +61,7 @@ package extension SubagentWorkingContextTracker {
                 state: &state,
                 hasMeaningfulActivity: &hasMeaningfulActivity,
                 estimatedFallbackTokens: &estimatedFallbackTokens,
-                workspaceRootURL: workspaceRootURL,
-                contextGraph: contextGraph
+                environment: environment
             )
         }
 
@@ -79,14 +84,12 @@ package extension SubagentWorkingContextTracker {
         return state
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func applyReconstructedEvent(
         _ event: AgentSessionEvent,
         state: inout MutableAgentContextState,
         hasMeaningfulActivity: inout Bool,
         estimatedFallbackTokens: inout Int,
-        workspaceRootURL: URL?,
-        contextGraph: ContextGraphSnapshot
+        environment: ReconstructionEnvironment
     ) {
         switch event.payload {
         case let .subagentSpawned(slice):
@@ -94,7 +97,7 @@ package extension SubagentWorkingContextTracker {
             state.lifecycleState = .working
             state.activeBrief = slice.taskGoal
             let resolvedRecommended = slice.targetContextNodeIDs.map { raw in
-                contextGraph.resolveNode(matching: raw)?.id ?? raw
+                environment.contextGraph.resolveNode(matching: raw)?.id ?? raw
             }
             state.appendUniqueRecommended(resolvedRecommended)
             estimatedFallbackTokens += HarnessTokens.estimateTokens(for: slice.taskGoal)
@@ -124,8 +127,8 @@ package extension SubagentWorkingContextTracker {
             applyResponseSteps(
                 steps,
                 state: &state,
-                workspaceRootURL: workspaceRootURL,
-                contextGraph: contextGraph
+                workspaceRootURL: environment.workspaceRootURL,
+                contextGraph: environment.contextGraph
             )
 
         case let .fileChanged(directoryPath, fileName, _, _, _):
@@ -133,10 +136,10 @@ package extension SubagentWorkingContextTracker {
             let joinedPath = directoryPath.isEmpty || directoryPath == AgentToolTokens.currentDirectoryDot
                 ? fileName
                 : "\(directoryPath)\(SandboxTokens.pathSeparator)\(fileName)"
-            let normalized = Self.normalizeRelativePath(joinedPath, workspaceRootURL: workspaceRootURL)
+            let normalized = Self.normalizeRelativePath(joinedPath, workspaceRootURL: environment.workspaceRootURL)
             let diskTokens = Self.estimateDiskOrPayloadFileTokens(
                 relativePath: normalized,
-                workspaceRootURL: workspaceRootURL,
+                workspaceRootURL: environment.workspaceRootURL,
                 args: [:]
             )
             state.upsertTouchedFile(relativePath: normalized, wasModified: true, estimatedTokens: diskTokens)

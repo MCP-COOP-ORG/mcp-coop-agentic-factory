@@ -31,7 +31,6 @@ struct WorkspaceHarnessScannerAndParsersTests {
         static let localSkillAllowedTools = ["read_file", "edit_file"]
         static let localScriptName = "run.sh"
         static let localReferenceName = "guide.md"
-        static let localHookCommand = "local_pre_tool.sh"
         static let localHookMatcher = "write_file"
         static let localMCPTitle = "local-mcp"
         static let localMCPURL = "http://127.0.0.1:8080/mcp"

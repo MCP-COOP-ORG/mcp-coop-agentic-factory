@@ -46,15 +46,10 @@ package nonisolated enum TabbedCardMetrics {
     package static let tabIconSize: CGFloat = 13
     package static let tabSlantWidth: CGFloat = 6
     package static let tabHorizontalPadding: CGFloat = 20
-    // periphery:ignore
-    package static let tabVerticalPadding: CGFloat = 6
     package static let tabSpacing: CGFloat = -10
     package static let tabContentSpacing: CGFloat = 6
-    // periphery:ignore
     package static let tabRowEdgeInset: CGFloat = 0
     package static let inactiveTabUnderlap: CGFloat = 6
-    // periphery:ignore
-    package static let opaqueAlpha: Double = 1.0
 }
 
 /// Дескриптор вкладки для `TabbedCardContainer`.

@@ -355,7 +355,6 @@ package final class SettingsStore {
         }
     }
 
-    // periphery:ignore
     package func refreshAPIKeyStatus(forModelID modelID: UUID) async -> Bool {
         let exists = await port.hasAPIKey(modelID)
         if exists {

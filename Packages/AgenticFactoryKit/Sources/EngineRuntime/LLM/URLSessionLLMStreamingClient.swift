@@ -156,7 +156,6 @@ package struct URLSessionLLMStreamingClient: LLMStreamingClientProtocol, Sendabl
     }
 
     /// Разбирает одну входящую строку протокола SSE (`data: ...`), извлекая текстовый дельта-фрагмент.
-    // periphery:ignore
     package static func parseSSEDataLine(
         _ line: String,
         wireProtocol: LLMWireProtocolKind

@@ -17,6 +17,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Permissions/StatelessCommandSafetyClassifier.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/AgentCognitiveGraphRunner+ToolExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/AgentCognitiveGraphRunner.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/AgentReActLoopRunner+StepExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/AgentReActLoopRunner+ToolExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/AgentReActLoopRunner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/CognitiveBranchContextStore.swift"

@@ -12,7 +12,6 @@ import FeatureOrchestration
 import FeatureProjects
 import FeatureSourceControl
 import FeatureTerminal
-import PlatformServices
 import PresentationState
 
 /// Корневое представление главного окна `MCP COOP` поверх `WorkbenchShell` и `AppEnvironmentContainer`.

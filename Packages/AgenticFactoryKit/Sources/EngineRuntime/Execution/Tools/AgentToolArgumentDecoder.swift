@@ -126,7 +126,6 @@ package enum AgentToolArgumentDecoder: Sendable {
     }
 
     /// Извлекает опциональный массив непустых строк (`[String]` или гетерогенный `[Any]`) по ключу или алиасам.
-    // periphery:ignore
     package static func optionalStringArray(
         _ key: String,
         aliases: [String] = [],

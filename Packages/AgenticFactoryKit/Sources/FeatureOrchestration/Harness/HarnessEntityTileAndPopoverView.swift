@@ -87,18 +87,20 @@ struct HarnessEntityTileAndPopoverView: View {
             isHovered: isHovered,
             isDropTarget: isDropTarget,
             allowsDragDrop: supportsDragAndPin,
-            coordinateSpaceName: coordinateSpaceName,
-            onTap: { isPopoverPresented = true },
-            onHoverChanged: { hovering, rect in
-                isHovered = hovering
-                onHoverChanged(hovering ? (entity, rect) : nil)
-            },
-            onDropTargetChanged: { isDropTarget = $0 },
-            onDropItem: { sourceID in
-                Task {
-                    await orchestrationStore.reorderHarnessEntity(sourceID, before: entity.id, kind: entity.kind)
+            interaction: HarnessRibbonCardInteraction(
+                coordinateSpaceName: coordinateSpaceName,
+                onTap: { isPopoverPresented = true },
+                onHoverChanged: { hovering, rect in
+                    isHovered = hovering
+                    onHoverChanged(hovering ? (entity, rect) : nil)
+                },
+                onDropTargetChanged: { isDropTarget = $0 },
+                onDropItem: { sourceID in
+                    Task {
+                        await orchestrationStore.reorderHarnessEntity(sourceID, before: entity.id, kind: entity.kind)
+                    }
                 }
-            }
+            )
         )
         .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
             passportPopoverContent

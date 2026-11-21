@@ -6,7 +6,7 @@ summary: "Cross-cutting architectural decisions governing the 17-target hexagona
 layer: "CrossCutting"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-17"
+updated_at: "2026-11-21"
 tags: ["hexagonal-ports", "compiler-isolation", "cold-bootstrap", "context-graph-v3"]
 decisions:
   - id: "DEC-2026-11-17-01"
@@ -22,6 +22,9 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-17-05"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-21-06"
     status: "active"
     superseded_by: null
 relations: []
@@ -50,3 +53,7 @@ Cross-cutting foundation decisions across `MCP COOP` (`AgenticFactoryKit`).
 ## `DEC-2026-11-17-05`: Development Rebuild Keychain Bypass & Headless PTY Test Guard
 - **Why:** Ad-hoc unsigned debug rebuilds repeatedly trigger system Keychain password modals, while spawning live login PTY shells inside unit/preview runners hangs CI processes.
 - **Decision:** Support `MCP_COOP_DISABLE_KEYCHAIN=1` (`InMemoryKeychainStore` fallback in debug schemes) and guard `TerminalSessionPool` so live login shells never spawn under `.xctest` or preview hosts.
+
+## `DEC-2026-11-21-06`: Swift 6.4 Strict Memory Safety (`SE-0458`), Zero-Bypass Quality Gate & Legacy Cutover
+- **Why:** Unchecked pointer calls, linter suppressions (`periphery:ignore`, `function_parameter_count` disables), and in-repo legacy archives silently erode architectural discipline and create false-green quality gates.
+- **Decision:** Upgrade all 17 source + 10 test targets to Swift 6.4 (`macOS 27.0+`) with `.strictMemorySafety()` (`SE-0458`) and `0` warnings; move legacy directories out of the repo to `../agentic-factory-archive/`; index all 10 SPM test targets in Periphery; and hard-block `periphery:ignore` and quality-rule `swiftlint:disable` in `scripts/kit_audit_engine.py` (`make verify` = 6 contours, `0` issues).

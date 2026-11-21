@@ -15,7 +15,6 @@ package enum HarnessRuleParser: Sendable {
     }
 
     /// Оценивает количество токенов по известному размеру UTF-8 байтов (`max(1, (bytes + 3) / 4)`).
-    // periphery:ignore
     package static func estimateTokens(forByteCount byteCount: Int) -> Int {
         guard byteCount > 0 else { return 0 }
         return max(

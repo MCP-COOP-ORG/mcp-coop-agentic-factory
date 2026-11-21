@@ -11,7 +11,6 @@ package enum MCPConnectorPresetTokens: Sendable {
     package static let npxExecutable = "npx"
     package static let npxAutoConfirmFlag = "-y"
     package static let currentDirectoryArg = "."
-    // periphery:ignore
     package static let homeTildePrefix = "~/"
 
     package static let filesystemID = "filesystem"
@@ -244,13 +243,11 @@ package enum MCPConnectorPresetCatalog: Sendable {
     ]
 
     /// Находит дескриптор пресета по идентификатору без учёта регистра.
-    // periphery:ignore
     package static func preset(id: String) -> MCPConnectorPresetDescriptor? {
         allPresets.first { $0.id.caseInsensitiveCompare(id) == .orderedSame }
     }
 
     /// Формирует детерминированный `HarnessEntityDescriptor` из выбранного пресета.
-    // periphery:ignore
     package static func makeDescriptor(
         from preset: MCPConnectorPresetDescriptor,
         scope: HarnessScope = .local,

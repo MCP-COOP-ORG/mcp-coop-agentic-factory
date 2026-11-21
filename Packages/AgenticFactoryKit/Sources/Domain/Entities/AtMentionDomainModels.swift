@@ -16,11 +16,8 @@ package enum AtMentionTokens: Sendable {
     package static let symbolLineAnchorInfix = "#L"
     package static let colonSeparator = ":"
 
-    // periphery:ignore
     package static let mentionedContextTagName = "mentioned_context"
-    // periphery:ignore
     package static let mentionedContextOpenTag = "<\(mentionedContextTagName)>"
-    // periphery:ignore
     package static let mentionedContextCloseTag = "</\(mentionedContextTagName)>"
 
     package static let mentionTagName = "mention"
@@ -344,55 +341,19 @@ package struct PreloadedReadCacheEntry: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-/// Разрешённый элемент контекста меншена с готовым XML-представлением.
-// periphery:ignore
-struct ResolvedAtMentionItem: Identifiable, Codable, Sendable, Equatable, Hashable {
-    let id: String
-    let attachment: AtMentionAttachment
-    let injectionMode: AtMentionInjectionMode
-    let renderedXML: String
-    let estimatedTokens: Int
-    let seededCacheKey: String?
-
-    init(
-        id: String,
-        attachment: AtMentionAttachment,
-        injectionMode: AtMentionInjectionMode,
-        renderedXML: String,
-        estimatedTokens: Int = 0,
-        seededCacheKey: String? = nil
-    ) {
-        self.id = id
-        self.attachment = attachment
-        self.injectionMode = injectionMode
-        self.renderedXML = renderedXML
-        self.estimatedTokens = max(0, estimatedTokens)
-        self.seededCacheKey = seededCacheKey
-    }
-}
-
 /// Итоговый результат резолвинга всех меншенов запроса для отправки в когнитивный пайплайн.
-// periphery:ignore
 package struct AtMentionResolutionOutcome: Sendable, Equatable {
     package let renderedMentionedContextXML: String?
-    package let resolvedAttachments: [AtMentionAttachment]
-    package let delegatedSubagentSpecs: [AtMentionTarget]
     package let warnings: [AtMentionSecurityWarningKind]
     package let preloadedReadCacheEntries: [PreloadedReadCacheEntry]
 
     package init(
         renderedMentionedContextXML: String? = nil,
-        resolvedAttachments: [AtMentionAttachment] = [],
-        delegatedSubagentSpecs: [AtMentionTarget] = [],
         warnings: [AtMentionSecurityWarningKind] = [],
         preloadedReadCacheEntries: [PreloadedReadCacheEntry] = []
     ) {
         self.renderedMentionedContextXML = renderedMentionedContextXML
-        self.resolvedAttachments = resolvedAttachments
-        self.delegatedSubagentSpecs = delegatedSubagentSpecs
         self.warnings = warnings
         self.preloadedReadCacheEntries = preloadedReadCacheEntries
     }
-
-    package static let empty = AtMentionResolutionOutcome()
 }

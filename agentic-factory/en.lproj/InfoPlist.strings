@@ -1,8 +1,0 @@
-/* Bundle name */
-"CFBundleName" = "MCP Coop: Agentic Factory";
-
-/* Display name */
-"CFBundleDisplayName" = "MCP Coop: Agentic Factory";
-
-/* Microphone usage description */
-"NSMicrophoneUsageDescription" = "MCP Coop: Agentic Factory uses the microphone to transcribe your voice into agent prompts on-device.";

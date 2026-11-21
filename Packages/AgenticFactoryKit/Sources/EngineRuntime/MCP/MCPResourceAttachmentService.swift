@@ -8,7 +8,6 @@ package import Foundation
 
 /// Сервис импорта внешних MCP-ресурсов в карантин сессионных артефактов `SessionArtifactStoring`.
 package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
-    // periphery:ignore
     private enum Tokens {
         static let fallbackFileName = "resource.bin"
         static let imageMimeTypePrefix = "image/"
@@ -31,7 +30,6 @@ package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
     }
 
     /// Разбирает канонический URI ресурса вида `mcp://<serverID>/<resourceURI>`.
-    // periphery:ignore
     package static func parseMCPURI(_ uriString: String) -> (serverID: String, resourceURI: String)? {
         guard let url = URL(string: uriString),
               url.scheme?.lowercased() == Tokens.mcpScheme,
@@ -49,18 +47,15 @@ package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
     }
 
     /// Считывает ресурс с подключённого MCP-сервера и сохраняет его в изолированный карантин сессии.
-    // periphery:ignore
     package func attachResource(
         serverID: String,
         uri: String,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
-        workspaceAuthority: WorkspaceAuthority? = nil
+        actorTag: AgentActorTag = .mainAgent
     ) async throws -> AgentArtifactItem {
         let payload = try await sessionPool.readResource(
             serverID: serverID,
-            uri: uri,
-            workspaceAuthority: workspaceAuthority
+            uri: uri
         )
 
         let resolvedFileName = resolveFileName(from: payload)
@@ -75,7 +70,6 @@ package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
         )
     }
 
-    // periphery:ignore
     private func resolveFileName(from payload: MCPResourceReadPayload) -> String {
         let suggested = Self.sanitizeFileName(payload.suggestedFileName)
         if !suggested.isEmpty {
@@ -92,7 +86,6 @@ package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
         return Tokens.fallbackFileName
     }
 
-    // periphery:ignore
     private static func sanitizeFileName(_ rawFileName: String) -> String {
         let trimmed = rawFileName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
@@ -114,7 +107,6 @@ package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
         return withoutControls
     }
 
-    // periphery:ignore
     private func resolveArtifactKind(
         from payload: MCPResourceReadPayload,
         fileName: String

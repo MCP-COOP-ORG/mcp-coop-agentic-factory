@@ -21,14 +21,11 @@ package protocol MicroVMStandbyPooling: Sendable {
         preserveUpperSnapshot: Bool
     ) async throws(SandboxExecutionError) -> MicroVMCommandResult
 
-    // periphery:ignore
     func warmInstanceCount() async -> Int
-    // periphery:ignore
     func shutdownAll() async
 }
 
 package extension MicroVMStandbyPooling {
-    // periphery:ignore
     func execute(
         command: SandboxCommandSpec,
         authority: WorkspaceAuthority,
@@ -106,7 +103,6 @@ package actor MicroVMStandbyPool: MicroVMStandbyPooling {
         terminationObserverTask.withLock { $0?.cancel() }
     }
 
-    // periphery:ignore
     package func warmInstanceCount() async -> Int {
         guard let slot = warmSlot else { return 0 }
         guard await slot.controller.isRunning() else {

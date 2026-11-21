@@ -67,12 +67,6 @@ enum ObsidianGraphConfigSpec: Sendable {
 package struct ObsidianGraphBridgeService: Sendable {
     package init() {}
 
-    /// Формирует канонический Deep Link `obsidian://open?path=...` для открытия Markdown-узла.
-    // periphery:ignore
-    package static func obsidianOpenURL(forCanonicalFilePath path: String) -> URL? {
-        ContextGraphTokens.obsidianOpenURL(forCanonicalFilePath: path)
-    }
-
     /// Только если директория `.obsidian/` уже существует, синхронизирует `graph.json` с правилами `SCHEMA.md v3.0`.
     package func synchronizeObsidianGraphConfigIfNeeded(
         in contextDirectoryURL: URL,

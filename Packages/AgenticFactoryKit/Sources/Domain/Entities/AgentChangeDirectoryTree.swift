@@ -6,7 +6,6 @@
 import Foundation
 
 /// Иерархический узел компактного префиксного дерева папок с изменёнными файлами.
-// periphery:ignore
 package struct AgentChangeDirectoryTreeNode: Identifiable, Sendable, Equatable, Hashable, Codable {
     package var id: String {
         directoryPath

@@ -7,7 +7,7 @@ package import Domain
 package import Foundation
 
 /// Персистентное файловое хранилище паспортов моделей и цепочек фолбэка в `~/.mcp-coop/config/models.json`.
-package struct ModelCatalogStore: LLMModelCatalogStoring, Sendable {
+package struct ModelCatalogStore: Sendable {
     private let homeDirectoryURL: URL
 
     package init(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) {

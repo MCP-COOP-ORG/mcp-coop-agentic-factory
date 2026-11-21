@@ -19,6 +19,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessEntityTileAndPopoverView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPRibbonView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPServerPopoverView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessRibbonCardModifiers.swift"
 test_files: []
 relations:
   - type: "USES"

@@ -10,10 +10,8 @@ package struct TelemetryModuleShare: Identifiable, Sendable, Equatable, Hashable
     package let id: AgentModelModuleKind
     package let moduleKind: AgentModelModuleKind
     package let tokens: Int
-    // periphery:ignore
     package let shareRatio: Double
     package let estimatedCostUSD: Double?
-    // periphery:ignore
     package let stepsCount: Int
 
     package init(
@@ -38,14 +36,10 @@ package struct TelemetryModuleShare: Identifiable, Sendable, Equatable, Hashable
 /// Вклад агента [MA] / [SA-*] в расход токенов и стоимость.
 package struct TelemetryAgentShare: Identifiable, Sendable, Equatable, Hashable {
     package let id: String
-    // periphery:ignore
     package let agentActor: AgentActorTag
     package let tokens: Int
-    // periphery:ignore
     package let shareRatio: Double
-    // periphery:ignore
     package let estimatedCostUSD: Double?
-    // periphery:ignore
     package let stepsCount: Int
 
     package init(
@@ -72,7 +66,6 @@ package struct TelemetryEconomicsProjection: Sendable, Equatable, Hashable {
     package let totalUsage: LLMTokenUsage
     package let estimatedTotalCostUSD: Double?
     package let estimatedCacheSavingsUSD: Double?
-    // periphery:ignore
     package let totalLocallySavedTokens: Int
     package let averageTokensPerTurn: Int
     package let averageSystemPromptTokens: Int
@@ -80,7 +73,6 @@ package struct TelemetryEconomicsProjection: Sendable, Equatable, Hashable {
     package let totalDeclaredTools: Int
     package let totalEmittedTools: Int
     package let moduleBreakdown: [TelemetryModuleShare]
-    // periphery:ignore
     package let agentBreakdown: [TelemetryAgentShare]
 
     package init(
@@ -122,7 +114,6 @@ package struct TelemetryFiveContourCacheProjection: Sendable, Equatable, Hashabl
     package let readCacheSavedTokens: Int
     package let compactedMessagesCount: Int
     package let compactionSavedTokens: Int
-    // periphery:ignore
     package let serverCacheReadTokens: Int
     package let totalSavedTokens: Int
     package let bustReasonCounts: [AgentCacheBustReason: Int]
@@ -167,15 +158,12 @@ package struct TelemetryPerformanceAndReliabilityProjection: Sendable, Equatable
     package let llmDurationMilliseconds: Int
     package let toolDurationMilliseconds: Int?
     package let averageStepsPerTurn: Double
-    // periphery:ignore
     package let totalDeclaredTools: Int
     package let totalEmittedTools: Int
-    // periphery:ignore
     package let toolFailuresCount: Int?
     package let toolSuccessRatePercentage: Int?
     package let failoverCount: Int
     package let failedStepsCount: Int
-    // periphery:ignore
     package let cancelledStepsCount: Int
     package let undoRollbacksCount: Int
 
@@ -217,29 +205,23 @@ package struct TelemetryPerformanceAndReliabilityProjection: Sendable, Equatable
 /// Детальная строка трассировки одного шага [THK]/[DEC]/[EXC] при выбранном ходе.
 package struct TelemetryStepTraceRow: Identifiable, Sendable, Equatable, Hashable {
     package let id: UUID
-    // periphery:ignore
     package let stepIndex: Int
     package let agentActor: AgentActorTag
     package let moduleKind: AgentModelModuleKind
     package let engineeringMode: AgentEngineeringMode
     package let modelDisplayName: String
-    // periphery:ignore
     package let providerKind: String
     package let usage: LLMTokenUsage
     package let ttftMilliseconds: Int
-    // periphery:ignore
     package let durationMilliseconds: Int
     package let tokensPerSecond: Double
     package let declaredToolCount: Int
     package let toolCallsEmittedCount: Int
-    // periphery:ignore
     package let toolFailuresCount: Int
-    // periphery:ignore
     package let toolExecutionDurationMilliseconds: Int
     package let finishStatus: AgentTelemetryStepFinishStatus
     package let cacheBustReason: AgentCacheBustReason
     package let wasFailoverAttempt: Bool
-    // periphery:ignore
     package let estimatedCostUSD: Double?
 
     package init(

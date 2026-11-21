@@ -10,8 +10,6 @@ package struct DSConcentricRingsView: View {
     package enum SizeTokens {
         package static let compact: CGFloat = 44
         package static let regular: CGFloat = 54
-        // periphery:ignore
-        package static let prominent: CGFloat = 68
     }
 
     private enum Tokens {

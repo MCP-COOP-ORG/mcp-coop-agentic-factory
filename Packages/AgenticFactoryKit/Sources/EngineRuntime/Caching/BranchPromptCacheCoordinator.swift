@@ -13,7 +13,6 @@ package struct BranchPrefixPreparationResult: Sendable, Equatable {
     package let contextGraphDeltaBlock: String?
     package let windowState: AgentCacheWindowState
     package let cacheBustReason: AgentCacheBustReason
-    // periphery:ignore
     package let prefixHash: String
     package let isSystemPromptPinned: Bool
     package let shouldRunColdCacheCompaction: Bool
@@ -79,6 +78,12 @@ package final class BranchPromptCacheCoordinator: Sendable {
         let (currentGraphDigest, currentNodeInfo, currentUntracked) = Self.computeContextGraphDigest(from: contextGraph)
         let currentToolsSignature = LLMPromptCacheWirePolicy.makeToolsSignatureHash(tools)
         let key = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
+        let stepSignature = StepSnapshotSignature(
+            toolsSignature: currentToolsSignature,
+            graphDigest: currentGraphDigest,
+            nodeInfo: currentNodeInfo,
+            untracked: currentUntracked
+        )
 
         return state.withLock { branches in
             guard let branch = branches[key], let lastCompleted = branch.lastStepCompletedAt else {
@@ -87,10 +92,7 @@ package final class BranchPromptCacheCoordinator: Sendable {
                     key: key,
                     now: now,
                     candidateSystemPrompt: candidateSystemPrompt,
-                    currentToolsSignature: currentToolsSignature,
-                    currentGraphDigest: currentGraphDigest,
-                    currentNodeInfo: currentNodeInfo,
-                    currentUntracked: currentUntracked
+                    signature: stepSignature
                 )
             }
 
@@ -100,10 +102,7 @@ package final class BranchPromptCacheCoordinator: Sendable {
                     key: key,
                     branch: branch,
                     now: now,
-                    currentToolsSignature: currentToolsSignature,
-                    currentGraphDigest: currentGraphDigest,
-                    currentNodeInfo: currentNodeInfo,
-                    currentUntracked: currentUntracked
+                    signature: stepSignature
                 )
             }
 
@@ -113,35 +112,35 @@ package final class BranchPromptCacheCoordinator: Sendable {
                 branch: branch,
                 now: now,
                 candidateSystemPrompt: candidateSystemPrompt,
-                currentToolsSignature: currentToolsSignature,
-                currentGraphDigest: currentGraphDigest,
-                currentNodeInfo: currentNodeInfo,
-                currentUntracked: currentUntracked
+                signature: stepSignature
             )
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct StepSnapshotSignature {
+        let toolsSignature: String
+        let graphDigest: String
+        let nodeInfo: [String: NodeDigestInfo]
+        let untracked: Set<String>
+    }
+
     private static func prepareColdStart(
         branches: inout [AgentBranchCacheKey: BranchState],
         key: AgentBranchCacheKey,
         now: Date,
         candidateSystemPrompt: String?,
-        currentToolsSignature: String,
-        currentGraphDigest: String,
-        currentNodeInfo: [String: NodeDigestInfo],
-        currentUntracked: Set<String>
+        signature: StepSnapshotSignature
     ) -> BranchPrefixPreparationResult {
         let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
             systemPrompt: candidateSystemPrompt,
-            toolsSignatureHash: currentToolsSignature
+            toolsSignatureHash: signature.toolsSignature
         )
         branches[key] = BranchState(
             pinnedSystemPrompt: candidateSystemPrompt,
-            pinnedToolsSignature: currentToolsSignature,
-            pinnedContextGraphDigest: currentGraphDigest,
-            pinnedNodeInfo: currentNodeInfo,
-            pinnedUntrackedPaths: currentUntracked,
+            pinnedToolsSignature: signature.toolsSignature,
+            pinnedContextGraphDigest: signature.graphDigest,
+            pinnedNodeInfo: signature.nodeInfo,
+            pinnedUntrackedPaths: signature.untracked,
             lastStepCompletedAt: now,
             compactedPassportsByToolCallID: branches[key]?.compactedPassportsByToolCallID ?? [:]
         )
@@ -156,32 +155,28 @@ package final class BranchPromptCacheCoordinator: Sendable {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     private static func prepareHotStep(
         branches: inout [AgentBranchCacheKey: BranchState],
         key: AgentBranchCacheKey,
         branch: BranchState,
         now: Date,
-        currentToolsSignature: String,
-        currentGraphDigest: String,
-        currentNodeInfo: [String: NodeDigestInfo],
-        currentUntracked: Set<String>
+        signature: StepSnapshotSignature
     ) -> BranchPrefixPreparationResult {
         var updatedBranch = branch
-        let toolsChanged = updatedBranch.pinnedToolsSignature != currentToolsSignature
+        let toolsChanged = updatedBranch.pinnedToolsSignature != signature.toolsSignature
         let cacheBustReason: AgentCacheBustReason = toolsChanged ? .toolsChanged : .none
         if toolsChanged {
-            updatedBranch.pinnedToolsSignature = currentToolsSignature
+            updatedBranch.pinnedToolsSignature = signature.toolsSignature
         }
 
         let deltaBlock: String?
-        if currentGraphDigest != updatedBranch.pinnedContextGraphDigest {
+        if signature.graphDigest != updatedBranch.pinnedContextGraphDigest {
             let summaryLines = computeDeltaSummaryLines(
                 pinnedNodeInfo: updatedBranch.pinnedNodeInfo,
-                currentNodeInfo: currentNodeInfo,
+                currentNodeInfo: signature.nodeInfo,
                 pinnedUntracked: updatedBranch.pinnedUntrackedPaths,
-                currentUntracked: currentUntracked,
-                currentDigest: currentGraphDigest
+                currentUntracked: signature.untracked,
+                currentDigest: signature.graphDigest
             )
             deltaBlock = AgentCacheTokens.makeContextGraphDeltaBlock(summaryLines: summaryLines)
         } else {
@@ -206,30 +201,26 @@ package final class BranchPromptCacheCoordinator: Sendable {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     private static func prepareExpiredStep(
         branches: inout [AgentBranchCacheKey: BranchState],
         key: AgentBranchCacheKey,
         branch: BranchState,
         now: Date,
         candidateSystemPrompt: String?,
-        currentToolsSignature: String,
-        currentGraphDigest: String,
-        currentNodeInfo: [String: NodeDigestInfo],
-        currentUntracked: Set<String>
+        signature: StepSnapshotSignature
     ) -> BranchPrefixPreparationResult {
         var updatedBranch = branch
         updatedBranch.pinnedSystemPrompt = candidateSystemPrompt
-        updatedBranch.pinnedToolsSignature = currentToolsSignature
-        updatedBranch.pinnedContextGraphDigest = currentGraphDigest
-        updatedBranch.pinnedNodeInfo = currentNodeInfo
-        updatedBranch.pinnedUntrackedPaths = currentUntracked
+        updatedBranch.pinnedToolsSignature = signature.toolsSignature
+        updatedBranch.pinnedContextGraphDigest = signature.graphDigest
+        updatedBranch.pinnedNodeInfo = signature.nodeInfo
+        updatedBranch.pinnedUntrackedPaths = signature.untracked
         updatedBranch.lastStepCompletedAt = now
         branches[key] = updatedBranch
 
         let prefixHash = LLMPromptCacheWirePolicy.makePrefixSignatureHash(
             systemPrompt: candidateSystemPrompt,
-            toolsSignatureHash: currentToolsSignature
+            toolsSignatureHash: signature.toolsSignature
         )
         return BranchPrefixPreparationResult(
             effectiveSystemPrompt: candidateSystemPrompt,
@@ -311,7 +302,6 @@ package final class BranchPromptCacheCoordinator: Sendable {
         }
     }
 
-    // periphery:ignore
     package func invalidateAll() {
         state.withLock { branches in
             branches.removeAll()

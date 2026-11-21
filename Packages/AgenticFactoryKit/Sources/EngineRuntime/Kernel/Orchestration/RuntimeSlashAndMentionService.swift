@@ -22,7 +22,6 @@ package enum RuntimeCompactionOutcome: Sendable, Equatable {
 /// Результат сохранения предложения `/learn` на диске хоста.
 package struct RuntimeLearnPersistOutcome: Sendable, Equatable {
     package let writeResult: HarnessLearnWriteResult
-    // periphery:ignore
     package let updatedHarnessCatalog: HarnessCatalogSnapshot
 
     package init(
@@ -36,18 +35,14 @@ package struct RuntimeLearnPersistOutcome: Sendable, Equatable {
 
 /// Результат резолвинга `@`-меншенов, прогрева `ToolOutputReadCacheStore` и сборки пользовательского дополнения
 /// контекста.
-// periphery:ignore
 package struct RuntimeMentionPreparationResult: Sendable, Equatable {
-    package let resolutionOutcome: AtMentionResolutionOutcome
     package let combinedContextSupplement: String
     package let warmedReadCacheEntryCount: Int
 
     package init(
-        resolutionOutcome: AtMentionResolutionOutcome,
         combinedContextSupplement: String,
         warmedReadCacheEntryCount: Int
     ) {
-        self.resolutionOutcome = resolutionOutcome
         self.combinedContextSupplement = combinedContextSupplement
         self.warmedReadCacheEntryCount = warmedReadCacheEntryCount
     }
@@ -62,7 +57,6 @@ package struct RuntimeSlashAndMentionService: Sendable {
         package static let compactionTokensSuffix = " tokens)."
         package static let learnSavedPrefix = "[SLASH] /learn saved '"
         package static let learnSavedInfix = "' at "
-        // periphery:ignore
         package static let newline = "\n\n"
     }
 
@@ -129,7 +123,6 @@ package struct RuntimeSlashAndMentionService: Sendable {
     }
 
     /// Вычисляет обновлённый `SessionStickySlashMode` после отправки сообщения пользователем.
-    // periphery:ignore
     package func updatedStickyMode(
         after invocation: ParsedSlashCommandInvocation,
         turnMessageID: UUID,
@@ -302,7 +295,6 @@ package struct RuntimeSlashAndMentionService: Sendable {
 
     /// Резолвит паспорта `@`-меншенов, прогревает `ToolOutputReadCacheStore` по `SHA-256` и объединяет контекст с
     /// артефактами.
-    // periphery:ignore
     package func resolveMentionsAndWarmReadCache(
         request: AtMentionResolutionRequest,
         readCacheStore: ToolOutputReadCacheStore,
@@ -334,7 +326,6 @@ package struct RuntimeSlashAndMentionService: Sendable {
         }
 
         return RuntimeMentionPreparationResult(
-            resolutionOutcome: outcome,
             combinedContextSupplement: combined,
             warmedReadCacheEntryCount: outcome.preloadedReadCacheEntries.count
         )

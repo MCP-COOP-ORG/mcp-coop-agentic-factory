@@ -39,6 +39,12 @@ enum HarnessMCPParser: Sendable {
             baseURL: displayBaseURL,
             prefix: displayPrefix
         )
+        let context = ServerEntryContext(
+            scope: scope,
+            pluginName: pluginName,
+            sourceDisplayPath: sourceDisplayPath,
+            canonicalPath: canonicalPath
+        )
         return serversDict.keys.sorted().compactMap { serverKey in
             guard let serverConfig = serversDict[serverKey] as? [String: Any],
                   !WorkspaceHarnessCatalogAssembler.isJSONEntryDisabled(serverConfig) else {
@@ -47,23 +53,27 @@ enum HarnessMCPParser: Sendable {
             return parseServerEntry(
                 serverKey: serverKey,
                 serverConfig: serverConfig,
-                scope: scope,
-                pluginName: pluginName,
-                sourceDisplayPath: sourceDisplayPath,
-                canonicalPath: canonicalPath
+                context: context
             )
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct ServerEntryContext {
+        let scope: HarnessScope
+        let pluginName: String?
+        let sourceDisplayPath: String
+        let canonicalPath: String
+    }
+
     private static func parseServerEntry(
         serverKey: String,
         serverConfig: [String: Any],
-        scope: HarnessScope,
-        pluginName: String?,
-        sourceDisplayPath: String,
-        canonicalPath: String
+        context: ServerEntryContext
     ) -> HarnessEntityDescriptor? {
+        let scope = context.scope
+        let pluginName = context.pluginName
+        let sourceDisplayPath = context.sourceDisplayPath
+        let canonicalPath = context.canonicalPath
         let urlString = ((serverConfig[HarnessParserTokens.jsonKeyURL] as? String)
             ?? (serverConfig[HarnessParserTokens.jsonKeyServerURL] as? String))?
             .trimmingCharacters(in: .whitespacesAndNewlines)

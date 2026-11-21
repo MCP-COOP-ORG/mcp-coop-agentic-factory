@@ -39,7 +39,6 @@ package struct DesignSystemGalleryView: View {
     private let onTriggerModal: (() -> Void)?
 
     @State private var searchQuery = ""
-    // periphery:ignore
     @State private var toggleValue = true
     @State private var selectedSegment = 0
     @State private var isPopoverPresented = false
@@ -281,7 +280,7 @@ package struct DesignSystemGalleryView: View {
             DSToggle(
                 title: "Strict Sandboxing",
                 subtitle: "Route external tool execution through Seatbelt",
-                isOn: $toggleValue
+                isOn: Binding(get: { toggleValue }, set: { toggleValue = $0 })
             )
         }
     }

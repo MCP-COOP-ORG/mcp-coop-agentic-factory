@@ -58,8 +58,6 @@ package struct SystemHarnessCognitiveRoutePolicy: Sendable, Equatable, Hashable 
 
 /// Протокол декларативного графа системного харнеса для роли агента.
 package protocol SystemHarnessBlueprintProtocol: Sendable {
-    // periphery:ignore
-    var id: String { get }
     var promptNodes: [SystemHarnessPromptNode] { get }
     var allowedToolKinds: [AgentToolKind] { get }
     var enabledCommandKinds: [AgentHarnessCommandKind] { get }
@@ -75,8 +73,6 @@ package protocol SystemHarnessProviding: Sendable {
     func defaultSystemPrompt(for actorTag: AgentActorTag) -> String
     func toolDefinition(for kind: AgentToolKind) -> AgentToolDefinition
     func commandSummary(for kind: AgentHarnessCommandKind) -> String
-    // periphery:ignore
-    func allowedToolDefinitions(for actorTag: AgentActorTag) -> [AgentToolDefinition]
     var skillsCatalogIntroInstruction: String { get }
     var toolUseGuidelinesText: String { get }
     var maxReActIterationsReachedNotice: String { get }

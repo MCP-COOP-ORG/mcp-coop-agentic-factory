@@ -5,10 +5,6 @@ included:
   - Packages/AgenticFactoryKit/Tests
 
 excluded:
-  - agentic-factory
-  - agentic-factoryTests
-  - agentic-factoryUITests
-  - con-old
   - Packages/AgenticFactoryKit/.build
   - DerivedData
   - .build

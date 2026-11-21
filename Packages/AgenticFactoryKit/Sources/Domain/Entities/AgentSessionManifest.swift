@@ -28,7 +28,6 @@ package struct SessionAgentWorkspaceSnapshot: Sendable, Equatable, Hashable, Cod
     package var columnTilesByTabAndKind: [String: [String: SessionTileListSnapshot]]
     package var promptDraftText: String
 
-    // periphery:ignore
     package init(
         selectedTabRawValue: String,
         columnTilesByTabAndKind: [String: [String: SessionTileListSnapshot]] = [:],
@@ -84,7 +83,6 @@ package struct SessionInspectorSnapshot: Sendable, Equatable, Hashable, Codable 
     package var collapsedChangeDirectories: [String]
     package var collapsedArtifactCategories: [String]
 
-    // periphery:ignore
     package init(
         selectedTabRawValue: String,
         selectedLogCriterionRawValue: String? = nil,

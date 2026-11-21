@@ -145,6 +145,14 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
 
     // MARK: - Обход локального контура папки проекта
 
+    private struct HarnessScanContext {
+        let scope: HarnessScope
+        let pluginName: String?
+        let displayBaseURL: URL
+        let displayPrefix: String
+        let fileManager: FileManager
+    }
+
     private func scanScopeRoot(
         rootURL: URL,
         scope: HarnessScope,
@@ -153,30 +161,16 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
         fileManager: FileManager,
         into assembler: inout WorkspaceHarnessCatalogAssembler
     ) {
-        scanRootRuleFiles(
-            in: rootURL,
+        let context = HarnessScanContext(
             scope: scope,
+            pluginName: nil,
             displayBaseURL: displayBaseURL,
             displayPrefix: displayPrefix,
-            fileManager: fileManager,
-            into: &assembler
+            fileManager: fileManager
         )
-        scanHiddenFoldersAndPlugins(
-            in: rootURL,
-            scope: scope,
-            displayBaseURL: displayBaseURL,
-            displayPrefix: displayPrefix,
-            fileManager: fileManager,
-            into: &assembler
-        )
-        scanRootMCPFiles(
-            in: rootURL,
-            scope: scope,
-            displayBaseURL: displayBaseURL,
-            displayPrefix: displayPrefix,
-            fileManager: fileManager,
-            into: &assembler
-        )
+        scanRootRuleFiles(in: rootURL, context: context, into: &assembler)
+        scanHiddenFoldersAndPlugins(in: rootURL, context: context, into: &assembler)
+        scanRootMCPFiles(in: rootURL, context: context, into: &assembler)
         scanClaudePluginBundleIfPresent(
             in: rootURL,
             scope: scope,
@@ -187,13 +181,9 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func scanRootRuleFiles(
         in rootURL: URL,
-        scope: HarnessScope,
-        displayBaseURL: URL,
-        displayPrefix: String,
-        fileManager: FileManager,
+        context: HarnessScanContext,
         into assembler: inout WorkspaceHarnessCatalogAssembler
     ) {
         let rootRuleFileNames = [
@@ -205,25 +195,21 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             let fileURL = rootURL.appendingPathComponent(fileName, isDirectory: false)
             if let descriptor = HarnessRuleParser.parseRuleFileIfValid(
                 at: fileURL,
-                scope: scope,
+                scope: context.scope,
                 pluginName: nil,
-                displayBaseURL: displayBaseURL,
-                displayPrefix: displayPrefix,
+                displayBaseURL: context.displayBaseURL,
+                displayPrefix: context.displayPrefix,
                 assembler: &assembler,
-                fileManager: fileManager
+                fileManager: context.fileManager
             ) {
                 assembler.append(descriptor)
             }
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func scanHiddenFoldersAndPlugins(
         in rootURL: URL,
-        scope: HarnessScope,
-        displayBaseURL: URL,
-        displayPrefix: String,
-        fileManager: FileManager,
+        context: HarnessScanContext,
         into assembler: inout WorkspaceHarnessCatalogAssembler
     ) {
         let hiddenFolders = [
@@ -235,39 +221,31 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             let containerURL = rootURL.appendingPathComponent(hiddenFolder, isDirectory: true)
             scanHarnessContainerDirectory(
                 at: containerURL,
-                scope: scope,
-                pluginName: nil,
-                displayBaseURL: displayBaseURL,
-                displayPrefix: displayPrefix,
+                context: context,
                 mcpFileNames: [SandboxTokens.mcpConfigFileName, SandboxTokens.dotMCPConfigFileName],
-                fileManager: fileManager,
                 into: &assembler
             )
 
             let pluginsDirURL = containerURL.appendingPathComponent(SandboxTokens.pluginsFolderName, isDirectory: true)
             for pluginDirURL in WorkspaceHarnessCatalogAssembler.listChildDirectories(
                 in: pluginsDirURL,
-                fileManager: fileManager
+                fileManager: context.fileManager
             ) {
                 scanPluginDirectory(
                     at: pluginDirURL,
-                    scope: scope,
-                    displayBaseURL: displayBaseURL,
-                    displayPrefix: displayPrefix,
-                    fileManager: fileManager,
+                    scope: context.scope,
+                    displayBaseURL: context.displayBaseURL,
+                    displayPrefix: context.displayPrefix,
+                    fileManager: context.fileManager,
                     into: &assembler
                 )
             }
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func scanRootMCPFiles(
         in rootURL: URL,
-        scope: HarnessScope,
-        displayBaseURL: URL,
-        displayPrefix: String,
-        fileManager: FileManager,
+        context: HarnessScanContext,
         into assembler: inout WorkspaceHarnessCatalogAssembler
     ) {
         let rootMCPFiles = [SandboxTokens.dotMCPConfigFileName, SandboxTokens.mcpConfigFileName]
@@ -276,12 +254,12 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             assembler.append(
                 contentsOf: HarnessMCPParser.parseMCPFileIfValid(
                     at: mcpFileURL,
-                    scope: scope,
+                    scope: context.scope,
                     pluginName: nil,
-                    displayBaseURL: displayBaseURL,
-                    displayPrefix: displayPrefix,
+                    displayBaseURL: context.displayBaseURL,
+                    displayPrefix: context.displayPrefix,
                     assembler: &assembler,
-                    fileManager: fileManager
+                    fileManager: context.fileManager
                 )
             )
         }
@@ -371,39 +349,36 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
 
         scanHarnessContainerDirectory(
             at: pluginDirURL,
-            scope: scope,
-            pluginName: pluginName,
-            displayBaseURL: displayBaseURL,
-            displayPrefix: displayPrefix,
+            context: HarnessScanContext(
+                scope: scope,
+                pluginName: pluginName,
+                displayBaseURL: displayBaseURL,
+                displayPrefix: displayPrefix,
+                fileManager: fileManager
+            ),
             mcpFileNames: [SandboxTokens.mcpConfigFileName, SandboxTokens.dotMCPConfigFileName],
-            fileManager: fileManager,
             into: &assembler
         )
     }
 
     /// Единый обход стандартной структуры папок (`rules/`, `skills/`, `hooks.json`, `hooks/hooks.json`, MCP JSON)
     /// для скрытых папок (`.agents`, `.agent`, `.claude`) и директорий плагинов.
-    // swiftlint:disable:next function_parameter_count
     private func scanHarnessContainerDirectory(
         at containerURL: URL,
-        scope: HarnessScope,
-        pluginName: String?,
-        displayBaseURL: URL,
-        displayPrefix: String,
+        context: HarnessScanContext,
         mcpFileNames: [String],
-        fileManager: FileManager,
         into assembler: inout WorkspaceHarnessCatalogAssembler
     ) {
         let rulesDirURL = containerURL.appendingPathComponent(SandboxTokens.rulesFolderName, isDirectory: true)
         assembler.append(
             contentsOf: HarnessRuleParser.scanRulesDirectory(
                 at: rulesDirURL,
-                scope: scope,
-                pluginName: pluginName,
-                displayBaseURL: displayBaseURL,
-                displayPrefix: displayPrefix,
+                scope: context.scope,
+                pluginName: context.pluginName,
+                displayBaseURL: context.displayBaseURL,
+                displayPrefix: context.displayPrefix,
                 assembler: &assembler,
-                fileManager: fileManager
+                fileManager: context.fileManager
             )
         )
 
@@ -411,36 +386,27 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
         assembler.append(
             contentsOf: HarnessSkillParser.scanSkillsDirectory(
                 at: skillsDirURL,
-                scope: scope,
-                pluginName: pluginName,
-                displayBaseURL: displayBaseURL,
-                displayPrefix: displayPrefix,
+                scope: context.scope,
+                pluginName: context.pluginName,
+                displayBaseURL: context.displayBaseURL,
+                displayPrefix: context.displayPrefix,
                 assembler: &assembler,
-                fileManager: fileManager
+                fileManager: context.fileManager
             )
         )
 
         scanContainerHooksAndMCP(
             at: containerURL,
-            scope: scope,
-            pluginName: pluginName,
-            displayBaseURL: displayBaseURL,
-            displayPrefix: displayPrefix,
+            context: context,
             mcpFileNames: mcpFileNames,
-            fileManager: fileManager,
             into: &assembler
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func scanContainerHooksAndMCP(
         at containerURL: URL,
-        scope: HarnessScope,
-        pluginName: String?,
-        displayBaseURL: URL,
-        displayPrefix: String,
+        context: HarnessScanContext,
         mcpFileNames: [String],
-        fileManager: FileManager,
         into assembler: inout WorkspaceHarnessCatalogAssembler
     ) {
         let candidateHooksURLs = [
@@ -453,12 +419,12 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             assembler.append(
                 contentsOf: HarnessHooksParser.parseHooksFileIfValid(
                     at: hooksURL,
-                    scope: scope,
-                    pluginName: pluginName,
-                    displayBaseURL: displayBaseURL,
-                    displayPrefix: displayPrefix,
+                    scope: context.scope,
+                    pluginName: context.pluginName,
+                    displayBaseURL: context.displayBaseURL,
+                    displayPrefix: context.displayPrefix,
                     assembler: &assembler,
-                    fileManager: fileManager
+                    fileManager: context.fileManager
                 )
             )
         }
@@ -468,12 +434,12 @@ package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
             assembler.append(
                 contentsOf: HarnessMCPParser.parseMCPFileIfValid(
                     at: mcpURL,
-                    scope: scope,
-                    pluginName: pluginName,
-                    displayBaseURL: displayBaseURL,
-                    displayPrefix: displayPrefix,
+                    scope: context.scope,
+                    pluginName: context.pluginName,
+                    displayBaseURL: context.displayBaseURL,
+                    displayPrefix: context.displayPrefix,
                     assembler: &assembler,
-                    fileManager: fileManager
+                    fileManager: context.fileManager
                 )
             )
         }

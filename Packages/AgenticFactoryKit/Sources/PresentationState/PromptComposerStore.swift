@@ -36,24 +36,16 @@ package struct PromptAutocompleteCatalogs: Equatable {
 package struct ComposerAttachmentDraft: Identifiable, Equatable {
     package let id: UUID
     package let fileURL: URL
-    // periphery:ignore
-    package let mode: PromptContextAttachmentMode
     package let displayName: String
-    // periphery:ignore
-    package let byteCount: Int
 
     package init(
         id: UUID = UUID(),
         fileURL: URL,
-        mode: PromptContextAttachmentMode = .files,
-        displayName: String? = nil,
-        byteCount: Int = 0
+        displayName: String? = nil
     ) {
         self.id = id
         self.fileURL = fileURL
-        self.mode = mode
         self.displayName = displayName ?? fileURL.lastPathComponent
-        self.byteCount = byteCount
     }
 }
 
@@ -83,18 +75,12 @@ package struct PromptComposerActionPort {
 
     package static let noop = PromptComposerActionPort()
 
-    private enum Metrics {
-        static let sampleAttachmentByteCount = 2048
-    }
-
     package static let previewMock = PromptComposerActionPort(
         loadAutocompleteCatalogs: { _ in .previewSample },
-        pickAttachmentFiles: { mode in
+        pickAttachmentFiles: { _ in
             [ComposerAttachmentDraft(
                 fileURL: PresentationPreviewSeeds.sampleAttachmentURL,
-                mode: mode,
-                displayName: PresentationPreviewSeeds.sampleAttachmentFileName,
-                byteCount: Metrics.sampleAttachmentByteCount
+                displayName: PresentationPreviewSeeds.sampleAttachmentFileName
             )]
         }
     )
@@ -315,9 +301,7 @@ package final class PromptComposerStore {
             let url = URL(fileURLWithPath: path)
             return ComposerAttachmentDraft(
                 fileURL: url,
-                mode: .files,
-                displayName: item.fileName,
-                byteCount: item.byteCount
+                displayName: item.fileName
             )
         }
         dismissedTriggerSignature = nil

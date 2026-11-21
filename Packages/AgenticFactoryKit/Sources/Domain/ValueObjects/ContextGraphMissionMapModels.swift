@@ -136,16 +136,13 @@ package struct ContextGraphLiveActivityState: Sendable, Equatable, Hashable {
 /// Спроецированный узел карты контекста с визуальными весами для активной линзы.
 package struct ContextGraphProjectedNode: Sendable, Equatable, Identifiable {
     package let node: ContextGraphNodeDescriptor
-    // periphery:ignore
     package let degree: Int
     package let normalizedRadius: Double
     package let isTurnZeroIncluded: Bool
-    // periphery:ignore
     package let isInActorScope: Bool
     package let isDimmed: Bool
     package let heatLevel: Double
     package let isPulsing: Bool
-    // periphery:ignore
     package let lastAccessedBy: AgentActorTag?
     package let hasUntrackedWarning: Bool
 
@@ -183,7 +180,6 @@ package struct ContextGraphProjectedEdge: Sendable, Equatable, Identifiable {
     package let id: String
     package let sourceID: String
     package let targetID: String
-    // periphery:ignore
     package let kind: ContextRelationKind
     package let isTierA: Bool
     package let isBroken: Bool
@@ -225,7 +221,6 @@ package struct ContextGraphProjectedScene: Sendable, Equatable {
     package let turnZeroTokenBudget: Int
     package let totalTokenBudget: Int
     package let untrackedFileCount: Int
-    // periphery:ignore
     package let totalIssueCount: Int
     package let shouldFadeLabelsByDefault: Bool
 

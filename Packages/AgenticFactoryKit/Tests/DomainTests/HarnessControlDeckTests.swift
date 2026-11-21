@@ -230,15 +230,12 @@ struct HarnessControlDeckTests {
         let ruleB = makeRule(id: "local:rule:b", title: "Beta.md")
         let ruleC = makeRule(id: "local:rule:c", title: "Gamma.md")
         let rules = [ruleA, ruleB, ruleC]
-        #expect(HarnessEntityOrderEngine.orderedEntities(from: rules, enabledIDs: [], ribbonSnapshot: nil)
-            .map(\.id) == [ruleA.id, ruleB.id, ruleC.id])
-        #expect(HarnessEntityOrderEngine.orderedEntities(from: rules, enabledIDs: [ruleC.id], ribbonSnapshot: nil)
+        #expect(HarnessEntityOrderEngine.orderedEntities(from: rules, ribbonSnapshot: nil)
             .map(\.id) == [ruleA.id, ruleB.id, ruleC.id])
 
         let pinnedC = HarnessEntityOrderEngine.togglePin(entityID: ruleC.id, in: nil, entities: rules)
         let orderAfterPin = HarnessEntityOrderEngine.orderedEntities(
             from: rules,
-            enabledIDs: [],
             ribbonSnapshot: pinnedC
         )
         #expect(orderAfterPin.map(\.id) == [ruleC.id, ruleA.id, ruleB.id])
@@ -263,7 +260,6 @@ struct HarnessControlDeckTests {
         let startHook = makeHook(id: "hook:start", title: "SessionStart", event: .sessionStart)
         let orderedHooks = HarnessEntityOrderEngine.orderedEntities(
             from: [stopHook, startHook],
-            enabledIDs: [],
             ribbonSnapshot: nil
         )
         #expect(orderedHooks.map(\.id) == [startHook.id, stopHook.id])

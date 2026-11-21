@@ -107,18 +107,22 @@ extension AgentCognitiveGraphRunner {
         switch kind {
         case .consultDecision:
             let consultationOutcome = await consultationCoordinator.consult(
-                sessionID: context.sessionID,
-                actorTag: context.actorTag,
-                returnModule: .thinking,
-                toolCall: call,
-                decisionSystemPrompt: context.configuration.decisionSystemPrompt,
-                decisionChain: context.configuration.decisionChain,
-                isReadOnlyMode: context.blocksMutatingTools,
+                DecisionConsultationCoordinator.ConsultationRequest(
+                    sessionID: context.sessionID,
+                    actorTag: context.actorTag,
+                    returnModule: .thinking,
+                    toolCall: call,
+                    decisionSystemPrompt: context.configuration.decisionSystemPrompt,
+                    decisionChain: context.configuration.decisionChain,
+                    isReadOnlyMode: context.blocksMutatingTools
+                ),
                 onActiveModuleChanged: context.onActiveModuleChanged,
-                onStepStarted: context.onStepStarted,
-                onStepCompleted: context.onStepCompleted,
-                onLogEmitted: context.onLogEmitted,
-                onStepTelemetryEmitted: context.onStepTelemetryEmitted
+                callbacks: CognitiveDecisionNodeRunner.Callbacks(
+                    onStepStarted: context.onStepStarted,
+                    onStepCompleted: context.onStepCompleted,
+                    onLogEmitted: context.onLogEmitted,
+                    onStepTelemetryEmitted: context.onStepTelemetryEmitted
+                )
             )
             switch consultationOutcome {
             case let .shortCircuitEscalateToUser(escalationText, completedStep):
@@ -128,11 +132,13 @@ extension AgentCognitiveGraphRunner {
                     using: context.graphClock
                 )
                 return await DecisionConsultationCoordinator.applyShortCircuitEscalation(
-                    escalationText: escalationText,
-                    priorAccumulatedResponse: state.totalAccumulatedResponse,
-                    executedSteps: state.executedSteps,
-                    modifiedRelativePaths: state.allModifiedRelativePaths,
-                    totalDurationMilliseconds: finalDuration,
+                    DecisionConsultationCoordinator.ShortCircuitEscalationInput(
+                        escalationText: escalationText,
+                        priorAccumulatedResponse: state.totalAccumulatedResponse,
+                        executedSteps: state.executedSteps,
+                        modifiedRelativePaths: state.allModifiedRelativePaths,
+                        totalDurationMilliseconds: finalDuration
+                    ),
                     onChunkEmitted: context.onChunkEmitted,
                     onTurnCheckpointUpdated: context.onTurnCheckpointUpdated
                 )
@@ -158,26 +164,23 @@ extension AgentCognitiveGraphRunner {
 
         await context.onActiveModuleChanged?(.execution)
         let execOutcome = await context.effectiveExecutionRunner.runExecutionNode(
-            sessionID: context.sessionID,
-            actorTag: context.actorTag,
-            arguments: execArgs,
-            priorExecutionHistory: state.branchStore.messages(for: .execution),
-            executionSystemPrompt: context.configuration.executionSystemPrompt
-                ?? context.configuration.thinkingSystemPrompt,
-            executionChain: activeExecChain,
-            decisionChain: context.configuration.decisionChain,
-            workspaceTools: context.executionNodeTools,
-            toolContext: context.toolContext?.withCognitiveRouting(
-                moduleKind: .execution,
-                isExecutionModuleActive: true
+            CognitiveExecutionNodeRunner.ExecutionNodeRequest(
+                sessionID: context.sessionID, actorTag: context.actorTag, arguments: execArgs,
+                priorExecutionHistory: state.branchStore.messages(for: .execution),
+                executionSystemPrompt: context.configuration.executionSystemPrompt
+                    ?? context.configuration.thinkingSystemPrompt,
+                executionChain: activeExecChain, decisionChain: context.configuration.decisionChain,
+                workspaceTools: context.executionNodeTools,
+                toolContext: context.toolContext?.withCognitiveRouting(
+                    moduleKind: .execution, isExecutionModuleActive: true
+                ),
+                branchIsolatedSavedTokens: state.branchStore.isolatedSavedTokens(excluding: .execution)
             ),
-            branchIsolatedSavedTokens: state.branchStore.isolatedSavedTokens(excluding: .execution),
-            onActiveModuleChanged: context.onActiveModuleChanged,
-            onStepStarted: context.onStepStarted,
-            onStepCompleted: context.onStepCompleted,
-            onCaptureFileCheckpoint: context.onCaptureFileCheckpoint,
-            onLogEmitted: context.onLogEmitted,
-            onStepTelemetryEmitted: context.onStepTelemetryEmitted
+            callbacks: CognitiveExecutionNodeRunner.ExecutionNodeCallbacks(
+                onActiveModuleChanged: context.onActiveModuleChanged, onStepStarted: context.onStepStarted,
+                onStepCompleted: context.onStepCompleted, onCaptureFileCheckpoint: context.onCaptureFileCheckpoint,
+                onLogEmitted: context.onLogEmitted, onStepTelemetryEmitted: context.onStepTelemetryEmitted
+            )
         )
 
         switch execOutcome {
@@ -198,10 +201,12 @@ extension AgentCognitiveGraphRunner {
         case let .succeeded(report, promptText, rawResponseText, nodeSteps):
             await recordExecutionDelegationSuccess(
                 call: call,
-                report: report,
-                promptText: promptText,
-                rawResponseText: rawResponseText,
-                nodeSteps: nodeSteps,
+                payload: ExecutionDelegationSuccessPayload(
+                    report: report,
+                    promptText: promptText,
+                    rawResponseText: rawResponseText,
+                    nodeSteps: nodeSteps
+                ),
                 state: &state,
                 context: context
             )
@@ -209,16 +214,23 @@ extension AgentCognitiveGraphRunner {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct ExecutionDelegationSuccessPayload {
+        let report: DelegateExecutionReport
+        let promptText: String
+        let rawResponseText: String
+        let nodeSteps: [ConversationAgentStepItem]
+    }
+
     private func recordExecutionDelegationSuccess(
         call: AgentToolCall,
-        report: DelegateExecutionReport,
-        promptText: String,
-        rawResponseText: String,
-        nodeSteps: [ConversationAgentStepItem],
+        payload: ExecutionDelegationSuccessPayload,
         state: inout GraphToolLoopMutableState,
         context: GraphToolLoopContext
     ) async {
+        let report = payload.report
+        let promptText = payload.promptText
+        let rawResponseText = payload.rawResponseText
+        let nodeSteps = payload.nodeSteps
         state.executedSteps.append(contentsOf: nodeSteps)
         for path in report.modifiedFiles where !state.allModifiedRelativePaths.contains(path) {
             state.allModifiedRelativePaths.append(path)
@@ -286,10 +298,12 @@ extension AgentCognitiveGraphRunner {
                     systemHarnessProvider: systemHarnessProvider
                 ) == nil
             },
-            onStepStarted: context.onStepStarted,
-            onStepCompleted: context.onStepCompleted,
-            onCaptureFileCheckpoint: context.onCaptureFileCheckpoint,
-            onLogEmitted: context.onLogEmitted
+            callbacks: CognitiveNodeChainExecutor.WorkspaceChunkCallbacks(
+                onStepStarted: context.onStepStarted,
+                onStepCompleted: context.onStepCompleted,
+                onCaptureFileCheckpoint: context.onCaptureFileCheckpoint,
+                onLogEmitted: context.onLogEmitted
+            )
         )
 
         for (toolResult, completedStep) in chunkOutcome.outcomes {

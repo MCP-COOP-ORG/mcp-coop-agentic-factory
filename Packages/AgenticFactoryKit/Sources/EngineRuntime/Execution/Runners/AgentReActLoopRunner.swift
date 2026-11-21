@@ -24,7 +24,6 @@ package enum AgentReActLoopOutcome: Sendable, Equatable {
         return nil
     }
 
-    // periphery:ignore
     package var modifiedRelativePaths: [String]? {
         if case let .succeeded(_, paths, _, _) = self {
             return paths
@@ -95,45 +94,90 @@ package struct AgentReActLoopRunner: Sendable {
         self.maxIterationsOverride = maxIterations
     }
 
+    package struct LoopModelChains: Sendable {
+        package let thinkingChain: [LLMModelDescriptor]
+        package let executionChain: [LLMModelDescriptor]
+        package let decisionChain: [LLMModelDescriptor]
+        package let systemPrompt: String?
+        package let decisionSystemPrompt: String?
+
+        package init(
+            thinkingChain: [LLMModelDescriptor],
+            executionChain: [LLMModelDescriptor],
+            decisionChain: [LLMModelDescriptor] = [],
+            systemPrompt: String? = nil,
+            decisionSystemPrompt: String? = nil
+        ) {
+            self.thinkingChain = thinkingChain
+            self.executionChain = executionChain
+            self.decisionChain = decisionChain
+            self.systemPrompt = systemPrompt
+            self.decisionSystemPrompt = decisionSystemPrompt
+        }
+    }
+
+    package struct LoopCallbacks: Sendable {
+        package let onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)?
+        package let onChunkEmitted: @Sendable (String) async -> Void
+        package let onPartialStepReset: @Sendable () async -> Void
+        package let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        package let onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        package let onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        package let onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?
+        package let onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
+        package let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+        package let onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)?
+
+        package init(
+            onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
+            onChunkEmitted: @escaping @Sendable (String) async -> Void,
+            onPartialStepReset: @escaping @Sendable () async -> Void,
+            onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
+            onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
+            onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
+            onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil,
+            onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
+        ) {
+            self.onActiveModuleChanged = onActiveModuleChanged
+            self.onChunkEmitted = onChunkEmitted
+            self.onPartialStepReset = onPartialStepReset
+            self.onLogEmitted = onLogEmitted
+            self.onStepStarted = onStepStarted
+            self.onStepCompleted = onStepCompleted
+            self.onCaptureFileCheckpoint = onCaptureFileCheckpoint
+            self.onTurnCheckpointUpdated = onTurnCheckpointUpdated
+            self.onStepTelemetryEmitted = onStepTelemetryEmitted
+            self.onWorkspaceToolCompleted = onWorkspaceToolCompleted
+        }
+    }
+
     /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `[THK]`, шагов `2+`
     /// через `[EXC]` и поддержкой `consult_decision` / `Foreman`.
-    // swiftlint:disable:next function_parameter_count
     package func run(
         actorTag: AgentActorTag,
         initialMessages: [LLMChatMessage],
-        systemPrompt: String?,
-        thinkingChain: [LLMModelDescriptor],
-        executionChain: [LLMModelDescriptor],
-        decisionChain: [LLMModelDescriptor] = [],
-        decisionSystemPrompt: String? = nil,
+        chains: LoopModelChains,
         toolContext: AgentToolExecutionContext?,
         mcpToolsByModule: [AgentModelModuleKind: [AgentToolDefinition]] = [:],
         slashCommandDirectiveXML: String? = nil,
         blocksMutatingTools: Bool = false,
         iterationMultiplier: Int = SlashCommandTokens.defaultStandardIterationMultiplier,
         readOnlyMCPToolNames: Set<String> = [],
-        onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
-        onChunkEmitted: @escaping @Sendable (String) async -> Void,
-        onPartialStepReset: @escaping @Sendable () async -> Void,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
-        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
-        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil,
-        onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
+        callbacks: LoopCallbacks
     ) async -> AgentReActLoopOutcome {
         let loopClock = ContinuousClock()
         let loopStartTime = loopClock.now
         let setup = makeLoopSetup(
-            actorTag: actorTag,
-            initialMessages: initialMessages,
-            slashCommandDirectiveXML: slashCommandDirectiveXML,
-            decisionChain: decisionChain,
-            toolContext: toolContext,
-            iterationMultiplier: iterationMultiplier
+            LoopSetupInput(
+                actorTag: actorTag, initialMessages: initialMessages,
+                slashCommandDirectiveXML: slashCommandDirectiveXML, decisionChain: chains.decisionChain,
+                toolContext: toolContext, iterationMultiplier: iterationMultiplier
+            )
         )
-        let hasSeparateExecutionChain = !executionChain.isEmpty && (executionChain != thinkingChain)
+        let hasSeparateExecutionChain = !chains.executionChain
+            .isEmpty && (chains.executionChain != chains.thinkingChain)
         let resolvedSessionID = toolContext?.sessionID ?? UUID()
         var loopState = LoopToolMutableState(
             conversationMessages: setup.initialConversation,
@@ -143,41 +187,82 @@ package struct AgentReActLoopRunner: Sendable {
         for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex ... setup.effectiveMaxIterations {
             let (activeModule, activeChain) = resolveStepModuleAndChain(
                 for: iteration, routePolicy: setup.routePolicy,
-                thinkingChain: thinkingChain, executionChain: executionChain
+                thinkingChain: chains.thinkingChain, executionChain: chains.executionChain
             )
-            await onActiveModuleChanged?(activeModule)
+            await callbacks.onActiveModuleChanged?(activeModule)
 
             let activeTools = setup.baseWorkspaceTools
                 + ((toolContext != nil) ? (mcpToolsByModule[activeModule] ?? []) : [])
-            let loopContext = LoopToolContext(
-                sessionID: resolvedSessionID, actorTag: actorTag, activeModule: activeModule,
-                hasSeparateExecutionChain: hasSeparateExecutionChain, decisionSystemPrompt: decisionSystemPrompt,
-                decisionChain: decisionChain, userObjectiveSummary: setup.userObjectiveSummary,
-                toolContext: toolContext, blocksMutatingTools: blocksMutatingTools,
-                readOnlyMCPToolNames: readOnlyMCPToolNames, loopClock: loopClock, loopStartTime: loopStartTime,
-                onActiveModuleChanged: onActiveModuleChanged, onChunkEmitted: onChunkEmitted,
-                onLogEmitted: onLogEmitted, onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
-                onCaptureFileCheckpoint: onCaptureFileCheckpoint, onTurnCheckpointUpdated: onTurnCheckpointUpdated,
-                onStepTelemetryEmitted: onStepTelemetryEmitted, onWorkspaceToolCompleted: onWorkspaceToolCompleted
+            let loopContext = makeLoopContext(
+                LoopContextBuildInput(
+                    sessionID: resolvedSessionID, actorTag: actorTag, activeModule: activeModule,
+                    hasSeparateExecutionChain: hasSeparateExecutionChain, chains: chains,
+                    userObjectiveSummary: setup.userObjectiveSummary, toolContext: toolContext,
+                    blocksMutatingTools: blocksMutatingTools, readOnlyMCPToolNames: readOnlyMCPToolNames,
+                    loopClock: loopClock, loopStartTime: loopStartTime, callbacks: callbacks
+                )
+            )
+            let stepConfig = LoopIterationStepConfig(
+                iteration: iteration, effectiveMaxIterations: setup.effectiveMaxIterations,
+                activeChain: activeChain, systemPrompt: chains.systemPrompt, activeTools: activeTools
             )
             if let terminalOutcome = await runLoopIteration(
-                iteration: iteration, effectiveMaxIterations: setup.effectiveMaxIterations,
-                activeChain: activeChain, systemPrompt: systemPrompt, activeTools: activeTools,
-                state: &loopState, context: loopContext, onPartialStepReset: onPartialStepReset
+                config: stepConfig, state: &loopState, context: loopContext,
+                onPartialStepReset: callbacks.onPartialStepReset
             ) {
                 return terminalOutcome
             }
         }
-
         let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
         return await DecisionConsultationCoordinator.finalizeTurnOutcome(
             accumulatedResponse: loopState.totalAccumulatedResponse,
-            modifiedRelativePaths: loopState.allModifiedRelativePaths,
-            executedSteps: loopState.executedSteps,
-            totalDurationMilliseconds: loopTotalDurationMs,
-            onChunkEmitted: onChunkEmitted,
-            onTurnCheckpointUpdated: onTurnCheckpointUpdated
+            modifiedRelativePaths: loopState.allModifiedRelativePaths, executedSteps: loopState.executedSteps,
+            totalDurationMilliseconds: loopTotalDurationMs, onChunkEmitted: callbacks.onChunkEmitted,
+            onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated
         )
+    }
+
+    private struct LoopContextBuildInput {
+        let sessionID: UUID
+        let actorTag: AgentActorTag
+        let activeModule: AgentModelModuleKind
+        let hasSeparateExecutionChain: Bool
+        let chains: LoopModelChains
+        let userObjectiveSummary: String
+        let toolContext: AgentToolExecutionContext?
+        let blocksMutatingTools: Bool
+        let readOnlyMCPToolNames: Set<String>
+        let loopClock: ContinuousClock
+        let loopStartTime: ContinuousClock.Instant
+        let callbacks: LoopCallbacks
+    }
+
+    private func makeLoopContext(_ input: LoopContextBuildInput) -> LoopToolContext {
+        LoopToolContext(
+            sessionID: input.sessionID, actorTag: input.actorTag, activeModule: input.activeModule,
+            hasSeparateExecutionChain: input.hasSeparateExecutionChain,
+            decisionSystemPrompt: input.chains.decisionSystemPrompt, decisionChain: input.chains.decisionChain,
+            userObjectiveSummary: input.userObjectiveSummary, toolContext: input.toolContext,
+            blocksMutatingTools: input.blocksMutatingTools, readOnlyMCPToolNames: input.readOnlyMCPToolNames,
+            loopClock: input.loopClock, loopStartTime: input.loopStartTime,
+            onActiveModuleChanged: input.callbacks.onActiveModuleChanged,
+            onChunkEmitted: input.callbacks.onChunkEmitted,
+            onLogEmitted: input.callbacks.onLogEmitted, onStepStarted: input.callbacks.onStepStarted,
+            onStepCompleted: input.callbacks.onStepCompleted,
+            onCaptureFileCheckpoint: input.callbacks.onCaptureFileCheckpoint,
+            onTurnCheckpointUpdated: input.callbacks.onTurnCheckpointUpdated,
+            onStepTelemetryEmitted: input.callbacks.onStepTelemetryEmitted,
+            onWorkspaceToolCompleted: input.callbacks.onWorkspaceToolCompleted
+        )
+    }
+
+    private struct LoopSetupInput {
+        let actorTag: AgentActorTag
+        let initialMessages: [LLMChatMessage]
+        let slashCommandDirectiveXML: String?
+        let decisionChain: [LLMModelDescriptor]
+        let toolContext: AgentToolExecutionContext?
+        let iterationMultiplier: Int
     }
 
     private struct LoopSetup {
@@ -188,34 +273,41 @@ package struct AgentReActLoopRunner: Sendable {
         let baseWorkspaceTools: [AgentToolDefinition]
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private func makeLoopSetup(
-        actorTag: AgentActorTag,
-        initialMessages: [LLMChatMessage],
-        slashCommandDirectiveXML: String?,
-        decisionChain: [LLMModelDescriptor],
-        toolContext: AgentToolExecutionContext?,
-        iterationMultiplier: Int
-    ) -> LoopSetup {
+    struct LoopIterationStepConfig {
+        let iteration: Int
+        let effectiveMaxIterations: Int
+        let activeChain: [LLMModelDescriptor]
+        let systemPrompt: String?
+        let activeTools: [AgentToolDefinition]
+    }
+
+    private struct LoopStepSuccessInput {
+        let stepText: String
+        let toolCalls: [AgentToolCall]
+        let iteration: Int
+        let effectiveMaxIterations: Int
+    }
+
+    private func makeLoopSetup(_ input: LoopSetupInput) -> LoopSetup {
         let initialConversation = BranchPromptCacheCoordinator.appendingContextDeltaIfNeeded(
-            nil, slashCommandDirectiveBlock: slashCommandDirectiveXML, to: initialMessages
+            nil, slashCommandDirectiveBlock: input.slashCommandDirectiveXML, to: input.initialMessages
         )
-        let userObjectiveSummary = initialMessages.last(where: { $0.role == .user && $0.toolCallID == nil })?
+        let userObjectiveSummary = input.initialMessages.last(where: { $0.role == .user && $0.toolCallID == nil })?
             .content ?? ""
-        let blueprint = systemHarnessProvider.blueprint(for: actorTag)
+        let blueprint = systemHarnessProvider.blueprint(for: input.actorTag)
         let routePolicy = blueprint.routePolicy
         let effectiveMaxIterations = max(
             SystemHarnessCognitiveRoutePolicy.initialStepIndex,
             SlashCommandExecutionGate.scaledLimit(
                 maxIterationsOverride ?? routePolicy.maxReActIterations,
-                multiplier: iterationMultiplier
+                multiplier: input.iterationMultiplier
             )
         )
         let baseWorkspaceTools = buildBaseWorkspaceTools(
-            actorTag: actorTag,
+            actorTag: input.actorTag,
             blueprint: blueprint,
-            decisionChain: decisionChain,
-            toolContext: toolContext
+            decisionChain: input.decisionChain,
+            toolContext: input.toolContext
         )
         return LoopSetup(
             initialConversation: initialConversation,
@@ -226,25 +318,17 @@ package struct AgentReActLoopRunner: Sendable {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func runLoopIteration(
-        iteration: Int,
-        effectiveMaxIterations: Int,
-        activeChain: [LLMModelDescriptor],
-        systemPrompt: String?,
-        activeTools: [AgentToolDefinition],
+        config: LoopIterationStepConfig,
         state: inout LoopToolMutableState,
         context: LoopToolContext,
         onPartialStepReset: @escaping @Sendable () async -> Void
     ) async -> AgentReActLoopOutcome? {
         let stepResult = await executeLoopStep(
-            sessionID: context.sessionID, actorTag: context.actorTag, activeModule: context.activeModule,
-            activeChain: activeChain, iteration: iteration, systemPrompt: systemPrompt,
-            activeTools: activeTools, state: state, loopStartTime: context.loopStartTime,
-            loopClock: context.loopClock, onChunkEmitted: context.onChunkEmitted,
-            onPartialStepReset: onPartialStepReset, onLogEmitted: context.onLogEmitted,
-            onTurnCheckpointUpdated: context.onTurnCheckpointUpdated,
-            onStepTelemetryEmitted: context.onStepTelemetryEmitted
+            config: config,
+            state: state,
+            context: context,
+            onPartialStepReset: onPartialStepReset
         )
 
         switch stepResult {
@@ -258,25 +342,27 @@ package struct AgentReActLoopRunner: Sendable {
 
         case let .success(stepText, toolCalls):
             return await handleLoopStepSuccess(
-                stepText: stepText,
-                toolCalls: toolCalls,
-                iteration: iteration,
-                effectiveMaxIterations: effectiveMaxIterations,
+                LoopStepSuccessInput(
+                    stepText: stepText,
+                    toolCalls: toolCalls,
+                    iteration: config.iteration,
+                    effectiveMaxIterations: config.effectiveMaxIterations
+                ),
                 state: &state,
                 context: context
             )
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func handleLoopStepSuccess(
-        stepText: String,
-        toolCalls: [AgentToolCall],
-        iteration: Int,
-        effectiveMaxIterations: Int,
+        _ input: LoopStepSuccessInput,
         state: inout LoopToolMutableState,
         context: LoopToolContext
     ) async -> AgentReActLoopOutcome? {
+        let stepText = input.stepText
+        let toolCalls = input.toolCalls
+        let iteration = input.iteration
+        let effectiveMaxIterations = input.effectiveMaxIterations
         state.totalAccumulatedResponse = CognitiveNodeChainExecutor.combineStepTexts(
             prior: state.totalAccumulatedResponse, addition: stepText
         )
@@ -346,81 +432,5 @@ package struct AgentReActLoopRunner: Sendable {
             tools.append(systemHarnessProvider.cognitiveToolDefinition(for: .consultDecision))
         }
         return tools
-    }
-
-    // swiftlint:disable:next function_parameter_count
-    private func executeLoopStep(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        activeModule: AgentModelModuleKind,
-        activeChain: [LLMModelDescriptor],
-        iteration: Int,
-        systemPrompt: String?,
-        activeTools: [AgentToolDefinition],
-        state: LoopToolMutableState,
-        loopStartTime: ContinuousClock.Instant,
-        loopClock: ContinuousClock,
-        onChunkEmitted: @escaping @Sendable (String) async -> Void,
-        onPartialStepReset: @escaping @Sendable () async -> Void,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
-    ) async -> CognitiveSingleStepOutcome {
-        let currentStepsSnapshot = state.executedSteps
-        let hasModifiedPathsSnapshot = !state.allModifiedRelativePaths.isEmpty
-        return await chainExecutor.executeStepWithFallback(
-            sessionID: sessionID, actorTag: actorTag, moduleKind: activeModule, chain: activeChain,
-            messages: state.conversationMessages, systemPrompt: systemPrompt, tools: activeTools,
-            contextGraph: state.liveContextGraph, priorAccumulatedResponse: state.totalAccumulatedResponse,
-            canResetEntireMessageOnFailure: iteration == SystemHarnessCognitiveRoutePolicy
-                .initialStepIndex && state.totalAccumulatedResponse.isEmpty && state.executedSteps.isEmpty,
-            emitChunksToChat: true, onChunkEmitted: onChunkEmitted,
-            onPartialStepReset: onPartialStepReset, onLogEmitted: onLogEmitted,
-            onStreamingCheckpoint: { partialCombinedResponse in
-                await onTurnCheckpointUpdated?(
-                    partialCombinedResponse, currentStepsSnapshot,
-                    CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
-                    hasModifiedPathsSnapshot
-                )
-            },
-            onStepTelemetryEmitted: onStepTelemetryEmitted
-        )
-    }
-
-    private func emitLoopFailureCheckpointIfNeeded(
-        errorMessage: String,
-        state: LoopToolMutableState,
-        loopStartTime: ContinuousClock.Instant,
-        loopClock: ContinuousClock,
-        onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
-    ) async {
-        guard !state.totalAccumulatedResponse.isEmpty || !state.executedSteps.isEmpty else { return }
-        let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
-            prior: state.totalAccumulatedResponse, addition: errorMessage
-        )
-        await onTurnCheckpointUpdated?(
-            combinedFailureText, state.executedSteps,
-            CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
-            !state.allModifiedRelativePaths.isEmpty
-        )
-    }
-
-    private func resolveStepModuleAndChain(
-        for iteration: Int,
-        routePolicy: SystemHarnessCognitiveRoutePolicy,
-        thinkingChain: [LLMModelDescriptor],
-        executionChain: [LLMModelDescriptor]
-    ) -> (AgentModelModuleKind, [LLMModelDescriptor]) {
-        let isInitialStep = (iteration == SystemHarnessCognitiveRoutePolicy.initialStepIndex)
-        let targetModule = isInitialStep ? routePolicy.initialStepModule : routePolicy.toolContinuationModule
-        let primaryChain = (targetModule == .execution) ? executionChain : thinkingChain
-        if !primaryChain.isEmpty {
-            return (targetModule, primaryChain)
-        }
-        guard routePolicy.fallbackToInitialModule else {
-            return (targetModule, [])
-        }
-        let fallbackModule = routePolicy.initialStepModule
-        return (fallbackModule, (fallbackModule == .execution) ? executionChain : thinkingChain)
     }
 }

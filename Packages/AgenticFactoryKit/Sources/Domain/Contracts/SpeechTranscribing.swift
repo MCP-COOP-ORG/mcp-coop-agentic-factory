@@ -9,17 +9,11 @@ package import Foundation
 @MainActor
 package protocol SpeechTranscribing: AnyObject, Sendable {
     /// Запускает потоковую сессию распознавания речи с учётом предпочитаемой локали и контекстного словаря.
-    // periphery:ignore
     func startTranscribing(
         preferredLocale: Locale,
         contextualStrings: [String]
     ) -> AsyncThrowingStream<SpeechTranscriptionSegment, any Error>
 
     /// Плавно завершает активную сессию захвата микрофона и анализатора речи.
-    // periphery:ignore
     func stopTranscribing() async
-
-    /// Открывает системный раздел настроек конфиденциальности микрофона в macOS.
-    // periphery:ignore
-    func openMicrophonePrivacySettings()
 }

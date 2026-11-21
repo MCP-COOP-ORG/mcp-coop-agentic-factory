@@ -153,7 +153,6 @@ package struct SlashCommandInputParser: Sendable {
 
     /// Вычисляет следующее персистентное состояние `Sticky Read-Only` после завершения хода (`/goal` снимает
     /// блокировку).
-    // periphery:ignore
     package static func nextStickyModeAfterTurn(
         currentStickyMode: SessionStickySlashMode?,
         parsedInvocation: ParsedSlashCommandInvocation,

@@ -239,8 +239,6 @@ package struct DSButton: View {
 
 /// Компактная квадратная кнопка-иконка с поддержкой тултипа, поворота и активного состояния.
 package struct DSIconButton: View {
-    // periphery:ignore
-    @Environment(\.theme) private var theme
     @State private var isHovered = false
 
     private let systemImage: String

@@ -12,8 +12,12 @@ import CommonFoundation
 package final class SubagentWorkingContextTracker: Sendable {
     struct SessionAgentKey: Hashable, Sendable {
         let sessionID: UUID
-        // periphery:ignore
         let actorTag: AgentActorTag
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(sessionID)
+            hasher.combine(actorTag)
+        }
     }
 
     struct MutableAgentContextState: Sendable {
@@ -336,14 +340,6 @@ package final class SubagentWorkingContextTracker: Sendable {
             var entry = map[key] ?? MutableAgentContextState()
             entry.resetToSleep()
             map[key] = entry
-        }
-    }
-
-    /// Очищает все записи указанной сессии.
-    // periphery:ignore
-    package func invalidateSession(_ sessionID: UUID) {
-        storage.withLock { map in
-            map = map.filter { $0.key.sessionID != sessionID }
         }
     }
 

@@ -257,7 +257,6 @@ package struct SessionCatalogService: Sendable {
     }
 
     /// Реконструирует детерминированный список изменённых файлов сессии из событий `.fileChanged`.
-    // periphery:ignore
     package func loadSessionChangedFiles(
         sessionID: UUID,
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,

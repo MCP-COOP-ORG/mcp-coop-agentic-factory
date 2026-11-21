@@ -23,7 +23,6 @@ package struct ConversationUndoConfirmationState: Sendable, Equatable {
     package let promptText: String
     package let attachments: [AgentArtifactItem]
     package let mentions: [AtMentionAttachment]
-    // periphery:ignore
     package let hasFileChangesFromTurnOnward: Bool
     package var revertFileChanges: Bool
 

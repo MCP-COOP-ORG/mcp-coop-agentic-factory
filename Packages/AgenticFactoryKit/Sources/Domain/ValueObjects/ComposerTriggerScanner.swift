@@ -8,7 +8,6 @@ import Foundation
 /// Неизменяемое описание активного совпадения триггера (/ или @) в поле ввода композера.
 package struct ActiveComposerTriggerMatch: Sendable, Equatable {
     /// Символ триггера (/ или @).
-    // periphery:ignore
     package let triggerCharacter: Character
     /// Диапазон токена от символа триггера до правой границы.
     package let tokenRange: Range<String.Index>

@@ -45,33 +45,64 @@ struct CognitiveExecutionNodeRunner: Sendable {
         self.maxIterations = max(1, maxIterations)
     }
 
+    struct ExecutionNodeRequest: Sendable {
+        let sessionID: UUID
+        let actorTag: AgentActorTag
+        let arguments: DelegateExecutionToolArguments
+        let priorExecutionHistory: [LLMChatMessage]
+        let executionSystemPrompt: String?
+        let executionChain: [LLMModelDescriptor]
+        let decisionChain: [LLMModelDescriptor]
+        let workspaceTools: [AgentToolDefinition]
+        let toolContext: AgentToolExecutionContext?
+        let branchIsolatedSavedTokens: Int
+
+        init(
+            sessionID: UUID = UUID(),
+            actorTag: AgentActorTag,
+            arguments: DelegateExecutionToolArguments,
+            priorExecutionHistory: [LLMChatMessage],
+            executionSystemPrompt: String?,
+            executionChain: [LLMModelDescriptor],
+            decisionChain: [LLMModelDescriptor] = [],
+            workspaceTools: [AgentToolDefinition],
+            toolContext: AgentToolExecutionContext?,
+            branchIsolatedSavedTokens: Int = 0
+        ) {
+            self.sessionID = sessionID
+            self.actorTag = actorTag
+            self.arguments = arguments
+            self.priorExecutionHistory = priorExecutionHistory
+            self.executionSystemPrompt = executionSystemPrompt
+            self.executionChain = executionChain
+            self.decisionChain = decisionChain
+            self.workspaceTools = workspaceTools
+            self.toolContext = toolContext
+            self.branchIsolatedSavedTokens = branchIsolatedSavedTokens
+        }
+    }
+
+    struct ExecutionNodeCallbacks: Sendable {
+        let onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)?
+        let onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        let onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        let onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?
+        let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+    }
+
     /// Выполняет делегированное техническое задание в узле `[EXC]` с публикацией шага `.cognitiveNode(.execution)`,
     /// вложенных файловых шагов и контролем `Foreman`.
-    // swiftlint:disable:next function_parameter_count
     func runExecutionNode(
-        sessionID: UUID = UUID(),
-        actorTag: AgentActorTag,
-        arguments: DelegateExecutionToolArguments,
-        priorExecutionHistory: [LLMChatMessage],
-        executionSystemPrompt: String?,
-        executionChain: [LLMModelDescriptor],
-        decisionChain: [LLMModelDescriptor] = [],
-        workspaceTools: [AgentToolDefinition],
-        toolContext: AgentToolExecutionContext?,
-        branchIsolatedSavedTokens: Int = 0,
-        onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+        _ request: ExecutionNodeRequest,
+        callbacks: ExecutionNodeCallbacks
     ) async -> CognitiveExecutionNodeOutcome {
-        let promptText = CognitiveBranchContextStore.formatExecutionPrompt(from: arguments)
-        var branchMessages = priorExecutionHistory
+        let promptText = CognitiveBranchContextStore.formatExecutionPrompt(from: request.arguments)
+        var branchMessages = request.priorExecutionHistory
         branchMessages.append(LLMChatMessage(role: .user, content: promptText))
 
         let nodeStepID = UUID()
-        let targetLabel = String((arguments.targetFiles.trimmedNonEmpty ?? arguments.taskSpecification)
+        let targetLabel = String((request.arguments.targetFiles.trimmedNonEmpty ?? request.arguments.taskSpecification)
             .prefix(AgentToolTokens.cognitiveStepTargetPreviewMaxLength))
         let runningNodeStep = ConversationAgentStepItem.makeCognitiveNodeStep(
             id: nodeStepID,
@@ -80,26 +111,26 @@ struct CognitiveExecutionNodeRunner: Sendable {
             status: .running,
             detailContent: promptText
         )
-        await onStepStarted?(runningNodeStep)
+        await callbacks.onStepStarted?(runningNodeStep)
 
-        let activeTools = (toolContext != nil) ? workspaceTools : []
-        let resolvedSessionID = toolContext?.sessionID ?? sessionID
+        let activeTools = (request.toolContext != nil) ? request.workspaceTools : []
+        let resolvedSessionID = request.toolContext?.sessionID ?? request.sessionID
         let nodeClock = ContinuousClock()
         let startTime = nodeClock.now
         var state = ExecutionNodeMutableState(
             branchMessages: branchMessages,
-            resolvedContextGraph: toolContext?.contextGraphSnapshot ?? .empty
+            resolvedContextGraph: request.toolContext?.contextGraphSnapshot ?? .empty
         )
         let config = ExecutionIterationConfig(
-            sessionID: resolvedSessionID, actorTag: actorTag, nodeStepID: nodeStepID,
-            targetLabel: targetLabel, promptText: promptText, arguments: arguments,
-            executionSystemPrompt: executionSystemPrompt, executionChain: executionChain,
-            decisionChain: decisionChain, activeTools: activeTools, toolContext: toolContext,
-            branchIsolatedSavedTokens: branchIsolatedSavedTokens, startTime: startTime,
-            nodeClock: nodeClock, onActiveModuleChanged: onActiveModuleChanged,
-            onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
-            onCaptureFileCheckpoint: onCaptureFileCheckpoint, onLogEmitted: onLogEmitted,
-            onStepTelemetryEmitted: onStepTelemetryEmitted
+            sessionID: resolvedSessionID, actorTag: request.actorTag, nodeStepID: nodeStepID,
+            targetLabel: targetLabel, promptText: promptText, arguments: request.arguments,
+            executionSystemPrompt: request.executionSystemPrompt, executionChain: request.executionChain,
+            decisionChain: request.decisionChain, activeTools: activeTools, toolContext: request.toolContext,
+            branchIsolatedSavedTokens: request.branchIsolatedSavedTokens, startTime: startTime,
+            nodeClock: nodeClock, onActiveModuleChanged: callbacks.onActiveModuleChanged,
+            onStepStarted: callbacks.onStepStarted, onStepCompleted: callbacks.onStepCompleted,
+            onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint, onLogEmitted: callbacks.onLogEmitted,
+            onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
         )
 
         for _ in 1 ... maxIterations {
@@ -109,16 +140,9 @@ struct CognitiveExecutionNodeRunner: Sendable {
         }
 
         return await completeExecutionNode(
-            nodeStepID: nodeStepID,
-            targetLabel: targetLabel,
-            promptText: promptText,
-            accumulatedNodeText: state.accumulatedNodeText,
-            modifiedPaths: state.modifiedPaths,
-            executedSteps: state.nodeExecutedSteps,
-            startTime: startTime,
-            clock: nodeClock,
-            forceSuccessStatus: true,
-            onStepCompleted: onStepCompleted
+            config: config,
+            state: state,
+            forceSuccessStatus: true
         )
     }
 
@@ -159,20 +183,24 @@ struct CognitiveExecutionNodeRunner: Sendable {
         state: inout ExecutionNodeMutableState
     ) async -> CognitiveExecutionNodeOutcome? {
         let stepOutcome = await chainExecutor.executeStepWithFallback(
-            sessionID: config.sessionID,
-            actorTag: config.actorTag,
-            moduleKind: .execution,
-            chain: config.executionChain,
-            messages: state.branchMessages,
-            systemPrompt: config.executionSystemPrompt,
-            tools: config.activeTools,
-            contextGraph: state.resolvedContextGraph,
-            branchIsolatedSavedTokens: config.branchIsolatedSavedTokens,
-            emitChunksToChat: false,
-            onChunkEmitted: { _ in },
-            onPartialStepReset: {},
-            onLogEmitted: config.onLogEmitted,
-            onStepTelemetryEmitted: config.onStepTelemetryEmitted
+            CognitiveNodeChainExecutor.StepFallbackRequest(
+                sessionID: config.sessionID,
+                actorTag: config.actorTag,
+                moduleKind: .execution,
+                chain: config.executionChain,
+                messages: state.branchMessages,
+                systemPrompt: config.executionSystemPrompt,
+                tools: config.activeTools,
+                contextGraph: state.resolvedContextGraph,
+                branchIsolatedSavedTokens: config.branchIsolatedSavedTokens,
+                emitChunksToChat: false
+            ),
+            callbacks: CognitiveNodeChainExecutor.StepFallbackCallbacks(
+                onChunkEmitted: { _ in },
+                onPartialStepReset: {},
+                onLogEmitted: config.onLogEmitted,
+                onStepTelemetryEmitted: config.onStepTelemetryEmitted
+            )
         )
 
         switch stepOutcome {
@@ -214,17 +242,7 @@ struct CognitiveExecutionNodeRunner: Sendable {
         )
 
         if toolCalls.isEmpty || config.toolContext == nil {
-            return await completeExecutionNode(
-                nodeStepID: config.nodeStepID,
-                targetLabel: config.targetLabel,
-                promptText: config.promptText,
-                accumulatedNodeText: state.accumulatedNodeText,
-                modifiedPaths: state.modifiedPaths,
-                executedSteps: state.nodeExecutedSteps,
-                startTime: config.startTime,
-                clock: config.nodeClock,
-                onStepCompleted: config.onStepCompleted
-            )
+            return await completeExecutionNode(config: config, state: state)
         }
 
         guard let toolContext = config.toolContext else { return nil }
@@ -232,14 +250,8 @@ struct CognitiveExecutionNodeRunner: Sendable {
         let iterationToolResults = await executeExecutionIterationTools(
             toolCalls: toolCalls,
             toolContext: toolContext,
-            resolvedContextGraph: &state.resolvedContextGraph,
-            branchMessages: &state.branchMessages,
-            modifiedPaths: &state.modifiedPaths,
-            nodeExecutedSteps: &state.nodeExecutedSteps,
-            onStepStarted: config.onStepStarted,
-            onStepCompleted: config.onStepCompleted,
-            onCaptureFileCheckpoint: config.onCaptureFileCheckpoint,
-            onLogEmitted: config.onLogEmitted
+            config: config,
+            state: &state
         )
 
         state.foremanState.recordIterationToolResults(iterationToolResults)
@@ -250,189 +262,135 @@ struct CognitiveExecutionNodeRunner: Sendable {
         config: ExecutionIterationConfig,
         state: inout ExecutionNodeMutableState
     ) async -> CognitiveExecutionNodeOutcome? {
-        guard let abortReason = await evaluateExecutionForeman(
-            sessionID: config.sessionID,
-            actorTag: config.actorTag,
-            taskSpecification: config.arguments.taskSpecification,
-            decisionChain: config.decisionChain,
-            foremanState: &state.foremanState,
-            nodeExecutedSteps: &state.nodeExecutedSteps,
-            onActiveModuleChanged: config.onActiveModuleChanged,
-            onStepStarted: config.onStepStarted,
-            onStepCompleted: config.onStepCompleted,
-            onLogEmitted: config.onLogEmitted,
-            onStepTelemetryEmitted: config.onStepTelemetryEmitted
-        ) else {
+        guard let abortReason = await evaluateExecutionForeman(config: config, state: &state) else {
             return nil
         }
-        return await completeExecutionNodeOnForemanAbort(
-            nodeStepID: config.nodeStepID,
-            targetLabel: config.targetLabel,
-            promptText: config.promptText,
-            accumulatedNodeText: state.accumulatedNodeText,
-            reason: abortReason,
-            modifiedPaths: state.modifiedPaths,
-            executedSteps: state.nodeExecutedSteps,
-            startTime: config.startTime,
-            clock: config.nodeClock,
-            onStepCompleted: config.onStepCompleted
-        )
+        return await completeExecutionNodeOnForemanAbort(config: config, state: state, reason: abortReason)
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func executeExecutionIterationTools(
         toolCalls: [AgentToolCall],
         toolContext: AgentToolExecutionContext,
-        resolvedContextGraph: inout ContextGraphSnapshot,
-        branchMessages: inout [LLMChatMessage],
-        modifiedPaths: inout [String],
-        nodeExecutedSteps: inout [ConversationAgentStepItem],
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void
+        config: ExecutionIterationConfig,
+        state: inout ExecutionNodeMutableState
     ) async -> [AgentToolResult] {
         var iterationToolResults: [AgentToolResult] = []
         var callIndex = 0
         while callIndex < toolCalls.count {
-            let stepToolContext = toolContext.withContextGraph(resolvedContextGraph)
+            let stepToolContext = toolContext.withContextGraph(state.resolvedContextGraph)
             let chunkOutcome = await chainExecutor.executeNextWorkspaceOrFanOutChunk(
                 toolCalls: toolCalls,
                 startingAt: callIndex,
                 toolContext: stepToolContext,
                 systemHarnessProvider: systemHarnessProvider,
-                onStepStarted: onStepStarted,
-                onStepCompleted: onStepCompleted,
-                onCaptureFileCheckpoint: onCaptureFileCheckpoint,
-                onLogEmitted: onLogEmitted
+                callbacks: CognitiveNodeChainExecutor.WorkspaceChunkCallbacks(
+                    onStepStarted: config.onStepStarted,
+                    onStepCompleted: config.onStepCompleted,
+                    onCaptureFileCheckpoint: config.onCaptureFileCheckpoint,
+                    onLogEmitted: config.onLogEmitted
+                )
             )
             for (toolResult, completedToolStep) in chunkOutcome.outcomes {
-                nodeExecutedSteps.append(completedToolStep)
+                state.nodeExecutedSteps.append(completedToolStep)
                 iterationToolResults.append(toolResult)
                 CognitiveNodeChainExecutor.appendUniqueModifiedPaths(
                     from: toolResult,
-                    into: &modifiedPaths
+                    into: &state.modifiedPaths
                 )
-                branchMessages.append(LLMChatMessage.toolResult(toolResult))
+                state.branchMessages.append(LLMChatMessage.toolResult(toolResult))
             }
             if let updatedGraph = chunkOutcome.updatedContextGraph {
-                resolvedContextGraph = updatedGraph
+                state.resolvedContextGraph = updatedGraph
             }
             callIndex = chunkOutcome.nextCallIndex
         }
         return iterationToolResults
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func evaluateExecutionForeman(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        taskSpecification: String,
-        decisionChain: [LLMModelDescriptor],
-        foremanState: inout ForemanTrackerState,
-        nodeExecutedSteps: inout [ConversationAgentStepItem],
-        onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)?,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+        config: ExecutionIterationConfig,
+        state: inout ExecutionNodeMutableState
     ) async -> String? {
         guard let foremanEvaluator else { return nil }
         let directive = await foremanEvaluator.evaluateIfNeeded(
-            sessionID: sessionID,
-            actorTag: actorTag,
+            sessionID: config.sessionID,
+            actorTag: config.actorTag,
             returnModule: .execution,
-            objectiveSummary: taskSpecification,
-            decisionChain: decisionChain,
-            state: &foremanState,
-            onActiveModuleChanged: onActiveModuleChanged,
-            onStepStarted: onStepStarted,
-            onStepCompleted: onStepCompleted,
-            onLogEmitted: onLogEmitted,
-            onStepTelemetryEmitted: onStepTelemetryEmitted
+            objectiveSummary: config.arguments.taskSpecification,
+            decisionChain: config.decisionChain,
+            state: &state.foremanState,
+            onActiveModuleChanged: config.onActiveModuleChanged,
+            onStepStarted: config.onStepStarted,
+            onStepCompleted: config.onStepCompleted,
+            onLogEmitted: config.onLogEmitted,
+            onStepTelemetryEmitted: config.onStepTelemetryEmitted
         )
         guard case let .abortTrajectory(reason, completedForemanStep) = directive else {
             return nil
         }
         if let completedForemanStep {
-            nodeExecutedSteps.append(completedForemanStep)
+            state.nodeExecutedSteps.append(completedForemanStep)
         }
         return reason
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func completeExecutionNode(
-        nodeStepID: UUID,
-        targetLabel: String,
-        promptText: String,
-        accumulatedNodeText: String,
-        modifiedPaths: [String],
-        executedSteps: [ConversationAgentStepItem],
-        startTime: ContinuousClock.Instant,
-        clock: ContinuousClock,
-        forceSuccessStatus: Bool = false,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        config: ExecutionIterationConfig,
+        state: ExecutionNodeMutableState,
+        forceSuccessStatus: Bool = false
     ) async -> CognitiveExecutionNodeOutcome {
-        let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: clock)
+        let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: config.startTime, using: config.nodeClock)
         let report = CognitiveBranchContextStore.parseExecutionReport(
-            from: accumulatedNodeText,
-            modifiedFiles: modifiedPaths
+            from: state.accumulatedNodeText,
+            modifiedFiles: state.modifiedPaths
         )
         let completedNodeStep = ConversationAgentStepItem.makeCognitiveNodeStep(
-            id: nodeStepID,
+            id: config.nodeStepID,
             module: .execution,
-            targetLabel: targetLabel,
+            targetLabel: config.targetLabel,
             durationMilliseconds: durationMs,
             status: (!forceSuccessStatus && report.status == .architecturalBlocker) ? .warning : .succeeded,
-            detailContent: "\(promptText)\(AgentToolTokens.cognitiveStepDetailSeparator)\(accumulatedNodeText)"
+            detailContent: "\(config.promptText)\(AgentToolTokens.cognitiveStepDetailSeparator)\(state.accumulatedNodeText)"
         )
-        var allSteps = executedSteps
+        var allSteps = state.nodeExecutedSteps
         allSteps.insert(completedNodeStep, at: 0)
-        await onStepCompleted?(completedNodeStep)
+        await config.onStepCompleted?(completedNodeStep)
         return .succeeded(
             report: report,
-            promptText: promptText,
-            rawResponseText: accumulatedNodeText,
+            promptText: config.promptText,
+            rawResponseText: state.accumulatedNodeText,
             executedSteps: allSteps
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func completeExecutionNodeOnForemanAbort(
-        nodeStepID: UUID,
-        targetLabel: String,
-        promptText: String,
-        accumulatedNodeText: String,
-        reason: String,
-        modifiedPaths: [String],
-        executedSteps: [ConversationAgentStepItem],
-        startTime: ContinuousClock.Instant,
-        clock: ContinuousClock,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        config: ExecutionIterationConfig,
+        state: ExecutionNodeMutableState,
+        reason: String
     ) async -> CognitiveExecutionNodeOutcome {
-        let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: clock)
+        let durationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: config.startTime, using: config.nodeClock)
         let report = DelegateExecutionReport(
             status: .architecturalBlocker,
             summary: reason,
-            modifiedFiles: modifiedPaths
+            modifiedFiles: state.modifiedPaths
         )
-        let detailBody = accumulatedNodeText.trimmedNonEmpty.map {
+        let detailBody = state.accumulatedNodeText.trimmedNonEmpty.map {
             "\($0)\(CognitiveExecutionNodeTokens.foremanDetailJoiner)\(reason)"
         } ?? reason
         let completedNodeStep = ConversationAgentStepItem.makeCognitiveNodeStep(
-            id: nodeStepID,
+            id: config.nodeStepID,
             module: .execution,
-            targetLabel: targetLabel,
+            targetLabel: config.targetLabel,
             durationMilliseconds: durationMs,
             status: .warning,
-            detailContent: "\(promptText)\(AgentToolTokens.cognitiveStepDetailSeparator)\(detailBody)"
+            detailContent: "\(config.promptText)\(AgentToolTokens.cognitiveStepDetailSeparator)\(detailBody)"
         )
-        var allSteps = executedSteps
+        var allSteps = state.nodeExecutedSteps
         allSteps.insert(completedNodeStep, at: 0)
-        await onStepCompleted?(completedNodeStep)
+        await config.onStepCompleted?(completedNodeStep)
         return .succeeded(
             report: report,
-            promptText: promptText,
+            promptText: config.promptText,
             rawResponseText: detailBody,
             executedSteps: allSteps
         )

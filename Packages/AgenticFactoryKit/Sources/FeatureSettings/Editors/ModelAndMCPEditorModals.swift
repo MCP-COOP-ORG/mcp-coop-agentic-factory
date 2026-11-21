@@ -18,8 +18,6 @@ package struct ModelEditorModalWidget: View {
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    // periphery:ignore
-    @Environment(\.theme) private var theme
 
     @State private var title: String
     @State private var provider: String

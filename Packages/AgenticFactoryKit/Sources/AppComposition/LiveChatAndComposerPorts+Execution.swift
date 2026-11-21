@@ -8,7 +8,6 @@ import Domain
 import EngineRuntime
 import EngineSandbox
 import Foundation
-import PlatformServices
 import PresentationState
 import SystemHarness
 
@@ -76,10 +75,12 @@ extension LiveChatAndComposerPorts {
         let turnInput = try await buildTurnOrchestrationInput(
             services: services,
             coordinator: coordinator,
-            manifest: manifest,
-            submission: submission,
-            harnessCatalog: harnessCatalog,
-            parsedSlash: parsedSlash
+            context: TurnInputBuildContext(
+                manifest: manifest,
+                submission: submission,
+                harnessCatalog: harnessCatalog,
+                parsedSlash: parsedSlash
+            )
         )
         let targetActor = submission.actorTag
         let callbacks = makeTurnCallbacks(
@@ -127,15 +128,22 @@ extension LiveChatAndComposerPorts {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
+    struct TurnInputBuildContext {
+        let manifest: AgentSessionManifest
+        let submission: PromptTurnSubmission
+        let harnessCatalog: HarnessCatalogSnapshot
+        let parsedSlash: ParsedSlashCommandInvocation
+    }
+
     static func buildTurnOrchestrationInput(
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox,
-        manifest: AgentSessionManifest,
-        submission: PromptTurnSubmission,
-        harnessCatalog: HarnessCatalogSnapshot,
-        parsedSlash: ParsedSlashCommandInvocation
+        context: TurnInputBuildContext
     ) async throws -> RuntimeTurnOrchestrationInput {
+        let manifest = context.manifest
+        let submission = context.submission
+        let harnessCatalog = context.harnessCatalog
+        let parsedSlash = context.parsedSlash
         let ingestedAttachments = try await submission.attachmentURLs.isEmpty
             ? []
             : (services.kernel.attachContextFiles(
@@ -225,61 +233,67 @@ extension LiveChatAndComposerPorts {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
+    struct RollbackPromptRequest {
+        let sessionID: UUID
+        let userEventID: UUID
+        let actorTag: AgentActorTag
+        let revertFileChanges: Bool
+    }
+
+    struct GrillAnswersRequest {
+        let sessionID: UUID
+        let actorTag: AgentActorTag
+        let selectedOptionID: String
+        let customAnswer: String?
+    }
+
     static func handleRollbackToUserPrompt(
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox,
-        sessionID: UUID,
-        userEventID: UUID,
-        actorTag: AgentActorTag,
-        revertFileChanges: Bool
+        request: RollbackPromptRequest
     ) async throws -> ChatTimelineSnapshot {
-        if let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) {
+        if let manifest = await coordinator.resolveManifest(using: services, sessionID: request.sessionID) {
             await services.activateSessionInKernel(manifest)
         }
         try await services.kernel.rollbackToUserPrompt(
-            eventID: userEventID,
-            actorTag: actorTag,
-            revertFileChanges: revertFileChanges
+            eventID: request.userEventID,
+            actorTag: request.actorTag,
+            revertFileChanges: request.revertFileChanges
         )
-        if revertFileChanges {
+        if request.revertFileChanges {
             await coordinator.workbench?.orchestration.refreshContextGraph()
         }
         return try await buildTimelineSnapshot(
             services: services,
             coordinator: coordinator,
-            sessionID: sessionID,
-            actorTag: actorTag
+            sessionID: request.sessionID,
+            actorTag: request.actorTag
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     static func handleSubmitGrillAnswers(
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox,
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        selectedOptionID: String,
-        customAnswer: String?
+        request: GrillAnswersRequest
     ) async throws -> ChatTimelineSnapshot {
         let currentMessages = coordinator.workbench?.chatSession.messages ?? []
         if let lastAgentMessage = currentMessages.last(where: { $0.grillQuestionPayload != nil }) {
             try? await services.catalogService.updateSelectedGrillOption(
-                sessionID: sessionID,
-                actorTag: actorTag,
+                sessionID: request.sessionID,
+                actorTag: request.actorTag,
                 messageID: lastAgentMessage.id,
-                selectedOptionID: selectedOptionID
+                selectedOptionID: request.selectedOptionID
             )
         }
         let optionLabel = coordinator.workbench?.chatSession.pendingGrillPayload?.options
-            .first(where: { $0.id == selectedOptionID })?.title ?? selectedOptionID
-        let extra = customAnswer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            .first(where: { $0.id == request.selectedOptionID })?.title ?? request.selectedOptionID
+        let extra = request.customAnswer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let composedReply = extra.isEmpty ? optionLabel : optionLabel + Tokens.grillReplySeparator + extra
         return try await executeLiveTurn(
             services: services,
             coordinator: coordinator,
-            sessionID: sessionID,
-            submission: PromptTurnSubmission(prompt: composedReply, actorTag: actorTag)
+            sessionID: request.sessionID,
+            submission: PromptTurnSubmission(prompt: composedReply, actorTag: request.actorTag)
         )
     }
 
@@ -335,19 +349,21 @@ extension LiveChatAndComposerPorts {
         let sessionArtifacts = coordinator.workbench?.diagnostics.artifacts ?? []
 
         let built = await buildAutocompleteOffMainActor(
-            authority: authority,
-            homeDirectoryURL: services.homeDirectoryURL,
-            cachedHarness: cachedHarness,
-            cachedContextGraph: cachedContextGraph,
-            disabledIDs: disabledIDs,
-            contextGraphMode: services.profileStore.contextGraphMode,
-            changedFiles: changedFiles,
-            unpushedCommits: unpushedCommits,
-            sessionArtifacts: sessionArtifacts,
-            mcpResources: mcpResources,
-            harnessScanner: services.harnessScanner,
-            contextGraphScanner: services.contextGraphScanner,
-            slashAndMentionService: services.slashAndMentionService
+            AutocompleteOffloadInput(
+                authority: authority,
+                homeDirectoryURL: services.homeDirectoryURL,
+                cachedHarness: cachedHarness,
+                cachedContextGraph: cachedContextGraph,
+                disabledIDs: disabledIDs,
+                contextGraphMode: services.profileStore.contextGraphMode,
+                changedFiles: changedFiles,
+                unpushedCommits: unpushedCommits,
+                sessionArtifacts: sessionArtifacts,
+                mcpResources: mcpResources,
+                harnessScanner: services.harnessScanner,
+                contextGraphScanner: services.contextGraphScanner,
+                slashAndMentionService: services.slashAndMentionService
+            )
         )
         return PromptAutocompleteCatalogs(slashCommands: built.slashCommands, atMentions: built.atMentions)
     }
@@ -399,94 +415,6 @@ extension LiveChatAndComposerPorts {
             )
         case let .failed(reason):
             throw LiveCompositionError.compactionFailed(reason)
-        }
-    }
-
-    static func syncHarnessActivity(
-        from steps: [ConversationAgentStepItem],
-        into orchestration: OrchestrationStore
-    ) {
-        let runningSteps = steps.filter { $0.status == .running }
-        var activity = orchestration.liveActivity
-        var categories: Set<PipelineHarnessActivityCategory> = []
-        for step in runningSteps {
-            switch step.kind {
-            case .externalHook:
-                categories.insert(.hooks)
-            case .custom:
-                categories.insert(.mcp)
-            default:
-                break
-            }
-        }
-        activity.activeHarnessCategories = categories
-        activity.activeStepTitle = runningSteps.last.map { $0.targetLabel ?? $0.title }
-        orchestration.applyLiveActivity(activity)
-    }
-
-    static func handleCompactSession(
-        services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox,
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        focusInstruction: String?
-    ) async throws -> ChatTimelineSnapshot {
-        let focus = focusInstruction?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let rawCommand = focus.isEmpty
-            ? Tokens.compactSlashPrefix
-            : Tokens.compactSlashPrefix + Tokens.compactSlashSpace + focus
-        return try await runCompactionCommand(
-            services: services,
-            coordinator: coordinator,
-            sessionID: sessionID,
-            actorTag: actorTag,
-            rawPrompt: rawCommand
-        )
-    }
-
-    private static func resolveSlashInvocation(
-        services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox,
-        submission: PromptTurnSubmission,
-        harnessCatalog: HarnessCatalogSnapshot
-    ) -> ParsedSlashCommandInvocation {
-        if let explicit = submission.invokedSlashCommand {
-            return explicit
-        }
-        let disabledHarnessIDs = coordinator.workbench?.orchestration.disabledHarnessIDs ?? []
-        let currentSticky = coordinator.workbench?.chatSession.activeStickyMode
-        return services.slashAndMentionService.parseSlashInput(
-            prompt: submission.prompt,
-            harnessCatalog: harnessCatalog,
-            disabledHarnessIDs: disabledHarnessIDs,
-            activeStickyMode: currentSticky
-        )
-    }
-
-    private static func handleStepEvent(
-        coordinator: WorkbenchCoordinatorBox?,
-        actor: AgentActorTag,
-        step: ConversationAgentStepItem,
-        isStart: Bool
-    ) async {
-        var stamped = step
-        stamped.actorTag = actor
-        if isStart {
-            if stamped.startedAt == nil {
-                stamped.startedAt = Date()
-            }
-        } else if stamped.completedAt == nil {
-            stamped.completedAt = Date()
-        }
-        let finalStep = stamped
-        await MainActor.run {
-            coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
-            if let workbench = coordinator?.workbench {
-                syncHarnessActivity(
-                    from: workbench.chatSession.liveStreamingSteps,
-                    into: workbench.orchestration
-                )
-            }
         }
     }
 }

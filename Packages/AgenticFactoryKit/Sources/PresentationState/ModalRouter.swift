@@ -68,54 +68,43 @@ package enum WorkbenchEscalationKind: Equatable {
 package struct WorkbenchEscalationRequest: Identifiable, Equatable {
     package let id: UUID
     package let kind: WorkbenchEscalationKind
-    // periphery:ignore
-    package let createdAt: Date
 
     package init(
         id: UUID = UUID(),
-        kind: WorkbenchEscalationKind,
-        createdAt: Date = Date()
+        kind: WorkbenchEscalationKind
     ) {
         self.id = id
         self.kind = kind
-        self.createdAt = createdAt
     }
 
-    // periphery:ignore
     package static func commandPermission(
         id: UUID = UUID(),
         sessionID: UUID,
         commandLine: String,
-        verdict: CommandSafetyClassifierVerdict,
-        createdAt: Date = Date()
+        verdict: CommandSafetyClassifierVerdict
     ) -> Self {
         Self(
             id: id,
-            kind: .commandPermission(sessionID: sessionID, commandLine: commandLine, verdict: verdict),
-            createdAt: createdAt
+            kind: .commandPermission(sessionID: sessionID, commandLine: commandLine, verdict: verdict)
         )
     }
 
-    // periphery:ignore
     package static func untrustedHook(
         id: UUID = UUID(),
         sessionID: UUID,
         hook: AgentHookDescriptor,
-        actualSHA256: String,
-        createdAt: Date = Date()
+        actualSHA256: String
     ) -> Self {
         Self(
             id: id,
-            kind: .untrustedHook(sessionID: sessionID, hook: hook, actualSHA256: actualSHA256),
-            createdAt: createdAt
+            kind: .untrustedHook(sessionID: sessionID, hook: hook, actualSHA256: actualSHA256)
         )
     }
 
     package static func mcp(_ request: MCPUserEscalationRequest) -> Self {
         Self(
             id: request.id,
-            kind: .mcp(request),
-            createdAt: request.createdAt
+            kind: .mcp(request)
         )
     }
 }
@@ -135,7 +124,6 @@ package struct WorkbenchAlertBanner: Identifiable, Equatable {
     package let title: String
     package let message: String
 
-    // periphery:ignore
     package init(
         id: UUID = UUID(),
         severity: WorkbenchAlertSeverity,
@@ -207,7 +195,6 @@ package final class ModalRouter {
     }
 
     /// Отменяет все ожидающие эскалации с переданным вердиктом по умолчанию (например, при закрытии сессии).
-    // periphery:ignore
     package func cancelAllEscalations(defaultResolution: AgentEscalationResolution = .deny) {
         guard !escalationQueue.isEmpty else { return }
         let drained = escalationQueue
@@ -225,7 +212,6 @@ package final class ModalRouter {
 
     // MARK: - Баннеры уведомлений
 
-    // periphery:ignore
     package func showBanner(_ banner: WorkbenchAlertBanner) {
         activeBanner = banner
     }

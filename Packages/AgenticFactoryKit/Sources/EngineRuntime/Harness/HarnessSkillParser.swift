@@ -100,26 +100,36 @@ package enum HarnessSkillParser: Sendable {
             skillFileURL: skillFileURL,
             canonicalPath: canonicalPath,
             parsedFrontmatter: parsedFrontmatter,
-            scope: scope,
-            pluginName: pluginName,
-            displayBaseURL: displayBaseURL,
-            displayPrefix: displayPrefix,
-            fileManager: fileManager
+            context: SkillDescriptorContext(
+                scope: scope,
+                pluginName: pluginName,
+                displayBaseURL: displayBaseURL,
+                displayPrefix: displayPrefix,
+                fileManager: fileManager
+            )
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct SkillDescriptorContext {
+        let scope: HarnessScope
+        let pluginName: String?
+        let displayBaseURL: URL
+        let displayPrefix: String
+        let fileManager: FileManager
+    }
+
     private static func buildSkillDescriptor(
         skillFolderURL: URL,
         skillFileURL: URL,
         canonicalPath: String,
         parsedFrontmatter: SkillFrontmatterResult,
-        scope: HarnessScope,
-        pluginName: String?,
-        displayBaseURL: URL,
-        displayPrefix: String,
-        fileManager: FileManager
+        context: SkillDescriptorContext
     ) -> HarnessEntityDescriptor {
+        let scope = context.scope
+        let pluginName = context.pluginName
+        let displayBaseURL = context.displayBaseURL
+        let displayPrefix = context.displayPrefix
+        let fileManager = context.fileManager
         let fallbackName = skillFolderURL.lastPathComponent
         let title = (parsedFrontmatter.name?.isEmpty == false ? parsedFrontmatter.name : nil) ?? fallbackName
         let description = parsedFrontmatter.description ?? parsedFrontmatter.firstBodyParagraph

@@ -71,7 +71,6 @@ package final class SourceControlStore {
         }
     }
 
-    // periphery:ignore
     package var directoryTree: [AgentChangeDirectoryTreeNode] {
         let baseTree = AgentChangeDirectoryTreeNode.buildTree(from: filteredChangedFiles)
         switch sortOrder {
@@ -94,7 +93,6 @@ package final class SourceControlStore {
         return lhs.relativePath.localizedStandardCompare(rhs.relativePath) == .orderedAscending
     }
 
-    // periphery:ignore
     private static func sortDirectoryNodesByDelta(
         _ nodes: [AgentChangeDirectoryTreeNode]
     ) -> [AgentChangeDirectoryTreeNode] {
@@ -117,12 +115,10 @@ package final class SourceControlStore {
             }
     }
 
-    // periphery:ignore
     package var totalAddedLines: Int {
         filteredChangedFiles.reduce(0) { $0 + $1.addedLines }
     }
 
-    // periphery:ignore
     package var totalDeletedLines: Int {
         filteredChangedFiles.reduce(0) { $0 + $1.deletedLines }
     }
@@ -291,7 +287,6 @@ package final class SourceControlStore {
         }
     }
 
-    // periphery:ignore
     package func runShadowDryRun(commandLine: String) async {
         guard let activeSessionID else { return }
         isBusy = true

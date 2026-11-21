@@ -69,20 +69,6 @@ package struct AtMentionCatalogService: AtMentionCatalogProviding, Sendable {
         )
     }
 
-    // periphery:ignore
-    package func filterCandidates(
-        in snapshot: AtMentionCatalogSnapshot,
-        query: String,
-        selectedCategory: AtMentionCategoryKind?,
-        maxResults: Int
-    ) -> [AtMentionCandidateDescriptor] {
-        snapshot.filterCandidates(
-            query: query,
-            selectedCategory: selectedCategory,
-            maxResults: maxResults
-        )
-    }
-
     private func resolveAvailableCategories(
         isScratch: Bool,
         isContextGraphActive: Bool

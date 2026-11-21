@@ -47,11 +47,6 @@ struct DomainBridgeAndKeychainTests {
             set { state.withLock { $0.languageCode = newValue } }
         }
 
-        var trustedHookDigests: Set<String> {
-            get { state.withLock { $0.trustedDigests } }
-            set { state.withLock { $0.trustedDigests = newValue } }
-        }
-
         var lastActiveSessionID: UUID? {
             get { state.withLock { $0.lastSessionID } }
             set { state.withLock { $0.lastSessionID = newValue } }
@@ -68,10 +63,6 @@ struct DomainBridgeAndKeychainTests {
 
         func trustHookDigest(_ sha256Hex: String) {
             state.withLock { _ = $0.trustedDigests.insert(sha256Hex) }
-        }
-
-        func resetToDefaults() {
-            state.withLock { $0 = State() }
         }
     }
 

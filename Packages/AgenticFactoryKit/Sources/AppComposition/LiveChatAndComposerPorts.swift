@@ -7,14 +7,11 @@ import DesignSystem
 import Domain
 import EngineRuntime
 import Foundation
-import PlatformServices
 import PresentationState
 
 /// Фабрики боевых адаптеров диалогового таймлайна, потоковых ходов и композитора промпта.
 enum LiveChatAndComposerPorts {
     enum Tokens {
-        static let compactSlashPrefix = "/compact"
-        static let compactSlashSpace = " "
         static let grillReplySeparator = "\n\n"
         static let rootPathPrefix = "/"
     }
@@ -48,7 +45,6 @@ enum LiveChatAndComposerPorts {
                 sessionID: $0,
                 proposal: $1
             ) },
-            compactSession: makeCompactHandler(services: services, coordinator: coordinator),
             revealInFinder: { handleRevealInFinder(services: services, coordinator: coordinator, filePath: $0) },
             openLiveBrowser: {
                 if let sessionID = coordinator.workbench?.projects.selectedSessionID {
@@ -70,8 +66,14 @@ enum LiveChatAndComposerPorts {
     ) -> @MainActor (UUID, UUID, AgentActorTag, Bool) async throws -> ChatTimelineSnapshot {
         { sessionID, userEventID, actorTag, revertFileChanges in
             try await handleRollbackToUserPrompt(
-                services: services, coordinator: coordinator, sessionID: sessionID,
-                userEventID: userEventID, actorTag: actorTag, revertFileChanges: revertFileChanges
+                services: services,
+                coordinator: coordinator,
+                request: RollbackPromptRequest(
+                    sessionID: sessionID,
+                    userEventID: userEventID,
+                    actorTag: actorTag,
+                    revertFileChanges: revertFileChanges
+                )
             )
         }
     }
@@ -82,20 +84,14 @@ enum LiveChatAndComposerPorts {
     ) -> @MainActor (UUID, AgentActorTag, String, String?) async throws -> ChatTimelineSnapshot {
         { sessionID, actorTag, selectedOptionID, customAnswer in
             try await handleSubmitGrillAnswers(
-                services: services, coordinator: coordinator, sessionID: sessionID,
-                actorTag: actorTag, selectedOptionID: selectedOptionID, customAnswer: customAnswer
-            )
-        }
-    }
-
-    private static func makeCompactHandler(
-        services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox
-    ) -> @MainActor (UUID, AgentActorTag, String?) async throws -> ChatTimelineSnapshot {
-        { sessionID, actorTag, focusInstruction in
-            try await handleCompactSession(
-                services: services, coordinator: coordinator, sessionID: sessionID,
-                actorTag: actorTag, focusInstruction: focusInstruction
+                services: services,
+                coordinator: coordinator,
+                request: GrillAnswersRequest(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    selectedOptionID: selectedOptionID,
+                    customAnswer: customAnswer
+                )
             )
         }
     }
@@ -136,8 +132,7 @@ enum LiveChatAndComposerPorts {
             },
             pickAttachmentFiles: { mode in
                 services.workspaceSystem.pickContextFiles(mode: mode).map { fileURL in
-                    let byteCount = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                    return ComposerAttachmentDraft(fileURL: fileURL, mode: mode, byteCount: byteCount)
+                    ComposerAttachmentDraft(fileURL: fileURL)
                 }
             },
             startVoiceRecording: { onSegment in

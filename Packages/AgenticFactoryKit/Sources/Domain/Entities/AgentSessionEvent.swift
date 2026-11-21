@@ -173,22 +173,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
             var nested = container.nestedContainer(keyedBy: HookExecutedKeys.self, forKey: .hookExecuted)
             try nested.encode(decision, forKey: .decision)
             try nested.encode(durationMilliseconds, forKey: .durationMilliseconds)
-        case let .userPromptSubmitted(promptPreview, blobReference, attachments, slashCommandSlug, mentions):
-            try encodeUserPromptSubmitted(
-                into: &container, promptPreview: promptPreview, blobReference: blobReference,
-                attachments: attachments, slashCommandSlug: slashCommandSlug, mentions: mentions
-            )
-        case let .agentResponseEmitted(
-            responsePreview, blobReference, steps, totalDurationMilliseconds,
-            hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
-        ):
-            try encodeAgentResponseEmitted(
-                into: &container, responsePreview: responsePreview, blobReference: blobReference,
-                steps: steps, totalDurationMilliseconds: totalDurationMilliseconds,
-                hasFileChangesInTurn: hasFileChangesInTurn, grillQuestion: grillQuestion,
-                hasActionablePlan: hasActionablePlan, actorRoleTitle: actorRoleTitle,
-                interactiveOutcome: interactiveOutcome
-            )
+        case .userPromptSubmitted:
+            try encodeUserPromptSubmitted(into: &container)
+        case .agentResponseEmitted:
+            try encodeAgentResponseEmitted(into: &container)
         case let .subagentSpawned(contextSlice):
             var nested = container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
             try nested.encode(contextSlice, forKey: .contextSlice)
@@ -250,15 +238,10 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private func encodeUserPromptSubmitted(
-        into container: inout KeyedEncodingContainer<CodingKeys>,
-        promptPreview: String,
-        blobReference: SessionBlobReference?,
-        attachments: [AgentArtifactItem],
-        slashCommandSlug: String?,
-        mentions: [AtMentionAttachment]
-    ) throws {
+    private func encodeUserPromptSubmitted(into container: inout KeyedEncodingContainer<CodingKeys>) throws {
+        guard case let .userPromptSubmitted(
+            promptPreview, blobReference, attachments, slashCommandSlug, mentions
+        ) = self else { return }
         var nested = container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
         try nested.encode(promptPreview, forKey: .promptPreview)
         try nested.encodeIfPresent(blobReference, forKey: .blobReference)
@@ -271,19 +254,11 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable, Codable {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private func encodeAgentResponseEmitted(
-        into container: inout KeyedEncodingContainer<CodingKeys>,
-        responsePreview: String,
-        blobReference: SessionBlobReference?,
-        steps: [ConversationAgentStepItem],
-        totalDurationMilliseconds: Int?,
-        hasFileChangesInTurn: Bool,
-        grillQuestion: InteractiveGrillQuestionPayload?,
-        hasActionablePlan: Bool,
-        actorRoleTitle: String?,
-        interactiveOutcome: ConversationInteractiveOutcome?
-    ) throws {
+    private func encodeAgentResponseEmitted(into container: inout KeyedEncodingContainer<CodingKeys>) throws {
+        guard case let .agentResponseEmitted(
+            responsePreview, blobReference, steps, totalDurationMilliseconds,
+            hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
+        ) = self else { return }
         var nested = container.nestedContainer(
             keyedBy: AgentResponseEmittedKeys.self,
             forKey: .agentResponseEmitted

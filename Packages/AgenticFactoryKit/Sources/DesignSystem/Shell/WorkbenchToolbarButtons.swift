@@ -6,7 +6,6 @@
 package import SwiftUI
 
 /// Псевдоним канонического реестра `AppAccessibilityIDs.Shell` для обратной совместимости вызовов и тестов.
-// periphery:ignore
 package typealias WorkbenchToolbarAccessibilityIDs = AppAccessibilityIDs.Shell
 
 private enum WorkbenchToolbarMetrics {
@@ -136,21 +135,5 @@ struct WorkbenchHeaderBar<CenterContent: View>: View {
                 .fill(theme.borderStrong)
                 .frame(height: DSStroke.strong)
         }
-    }
-}
-
-extension WorkbenchHeaderBar where CenterContent == EmptyView {
-    // periphery:ignore
-    init(
-        layout: WorkbenchLayoutState,
-        onSearch: @escaping () -> Void = {},
-        onSettings: @escaping () -> Void = {}
-    ) {
-        self.init(
-            layout: layout,
-            onSearch: onSearch,
-            onSettings: onSettings,
-            centerContent: { EmptyView() }
-        )
     }
 }

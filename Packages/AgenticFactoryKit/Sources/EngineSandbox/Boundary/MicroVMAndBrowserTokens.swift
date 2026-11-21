@@ -16,10 +16,8 @@ package extension SandboxTokens {
     static let microVMOverlaysFolderName = "overlays"
     static let microVMOverlayUpperFolderName = "upper"
     static let microVMOverlaySnapshotPrefix = "snapshot-"
-    // periphery:ignore
     static let microVMStagingFolderPrefix = ".staging-"
     static let microVMDownloadChunkBytes: Int = 65536
-    // periphery:ignore
     static let microVMStatusStreamBufferCapacity: Int = 32
     static let microVMDefaultCPUCount: Int = 2
     static let microVMDefaultMemoryBytes: UInt64 = 536_870_912

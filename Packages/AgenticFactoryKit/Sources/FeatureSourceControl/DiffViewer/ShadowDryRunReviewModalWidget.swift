@@ -15,17 +15,12 @@ private enum Metrics {
 }
 
 package struct ShadowDryRunReviewModalWidget: View {
-    // periphery:ignore
-    private let sessionID: UUID
-
     @Environment(SourceControlStore.self) private var sourceControlStore
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(\.theme) private var theme
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
-    package init(sessionID: UUID) {
-        self.sessionID = sessionID
-    }
+    package init() {}
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -213,11 +208,9 @@ package struct ShadowDryRunReviewModalWidget: View {
 
 #Preview("Shadow Dry-Run Review") {
     let sourceControl = SourceControlStore.previewMock()
-    ShadowDryRunReviewModalWidget(
-        sessionID: sourceControl.activeSessionID ?? UUID()
-    )
-    .environment(sourceControl)
-    .environment(ModalRouter.previewMock())
-    .environment(LanguageManager.shared)
-    .appAppearanceEnvironment(palette: .warmGraphite, locale: .current)
+    ShadowDryRunReviewModalWidget()
+        .environment(sourceControl)
+        .environment(ModalRouter.previewMock())
+        .environment(LanguageManager.shared)
+        .appAppearanceEnvironment(palette: .warmGraphite, locale: .current)
 }

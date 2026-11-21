@@ -133,20 +133,37 @@ package extension CognitiveNodeChainExecutor {
         }
     }
 
+    struct WorkspaceChunkCallbacks: Sendable {
+        let onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        let onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?
+        let onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?
+        let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
+        let onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)?
+
+        init(
+            onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
+            onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
+            onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
+        ) {
+            self.onStepStarted = onStepStarted
+            self.onStepCompleted = onStepCompleted
+            self.onCaptureFileCheckpoint = onCaptureFileCheckpoint
+            self.onLogEmitted = onLogEmitted
+            self.onWorkspaceToolCompleted = onWorkspaceToolCompleted
+        }
+    }
+
     /// Выполняет пакет подряд идущих вызовов `delegate_subagent` или один прямой вызов инструмента рабочей области,
     /// автоматически пересканируя `.context/` при файловых мутациях (`100% DRY` для `Loop`, `Graph` и `[EXC]`).
-    // swiftlint:disable:next function_parameter_count
     func executeNextWorkspaceOrFanOutChunk(
         toolCalls: [AgentToolCall],
         startingAt callIndex: Int,
         toolContext: AgentToolExecutionContext,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         canIncludeInSubagentBatch: (AgentToolCall) -> Bool = { _ in true },
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
-        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
-        onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
+        callbacks: WorkspaceChunkCallbacks
     ) async -> WorkspaceOrFanOutChunkOutcome {
         let currentCall = toolCalls[callIndex]
         let outcomes: [(result: AgentToolResult, completedStep: ConversationAgentStepItem)]
@@ -167,17 +184,17 @@ package extension CognitiveNodeChainExecutor {
             outcomes = await executeSubagentFanOutBatch(
                 calls: fanOutCalls, toolContext: toolContext,
                 systemHarnessProvider: systemHarnessProvider,
-                onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
-                onCaptureFileCheckpoint: onCaptureFileCheckpoint, onLogEmitted: onLogEmitted,
-                onWorkspaceToolCompleted: onWorkspaceToolCompleted
+                onStepStarted: callbacks.onStepStarted, onStepCompleted: callbacks.onStepCompleted,
+                onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint, onLogEmitted: callbacks.onLogEmitted,
+                onWorkspaceToolCompleted: callbacks.onWorkspaceToolCompleted
             )
             nextIndex = probeIndex
         } else {
             let singleOutcome = await executeWorkspaceToolCall(
                 call: currentCall, toolContext: toolContext,
-                onStepStarted: onStepStarted, onStepCompleted: onStepCompleted,
-                onCaptureFileCheckpoint: onCaptureFileCheckpoint, onLogEmitted: onLogEmitted,
-                onWorkspaceToolCompleted: onWorkspaceToolCompleted
+                onStepStarted: callbacks.onStepStarted, onStepCompleted: callbacks.onStepCompleted,
+                onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint, onLogEmitted: callbacks.onLogEmitted,
+                onWorkspaceToolCompleted: callbacks.onWorkspaceToolCompleted
             )
             outcomes = [singleOutcome]
             nextIndex = callIndex + 1
@@ -293,9 +310,7 @@ extension CognitiveNodeChainExecutor {
     ) -> AgentToolResult {
         let stepIndex = readCacheStore.currentStepIndex(for: branchKey)
         let dedup = readCacheStore.deduplicateIfUnchanged(
-            sessionID: branchKey.sessionID,
-            actorTag: branchKey.actorTag,
-            moduleKind: branchKey.moduleKind,
+            branch: branchKey,
             stepIndex: stepIndex,
             toolName: rawResult.toolName,
             targetKey: targetKey,

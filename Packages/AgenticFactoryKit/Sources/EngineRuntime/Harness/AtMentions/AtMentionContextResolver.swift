@@ -50,7 +50,6 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
 
     /// Собирает явные чипы и inline `@`-токены, проверяет границы безопасности и формирует `<mentioned_context>` +
     /// Read-Cache записи.
-    // periphery:ignore
     package func resolve(_ request: AtMentionResolutionRequest) async -> AtMentionResolutionOutcome {
         var accumulator = ResolutionAccumulator()
         let collectedTargets = collectMentionTargets(from: request, warnings: &accumulator.warnings)
@@ -58,8 +57,6 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
         guard !collectedTargets.isEmpty else {
             return AtMentionResolutionOutcome(
                 renderedMentionedContextXML: nil,
-                resolvedAttachments: [],
-                delegatedSubagentSpecs: [],
                 warnings: accumulator.warnings,
                 preloadedReadCacheEntries: []
             )
@@ -94,8 +91,6 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
 
         return AtMentionResolutionOutcome(
             renderedMentionedContextXML: renderedXML,
-            resolvedAttachments: accumulator.resolvedAttachments,
-            delegatedSubagentSpecs: accumulator.delegatedSubagents,
             warnings: accumulator.warnings,
             preloadedReadCacheEntries: accumulator.cacheEntries
         )
@@ -185,11 +180,9 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
                 request: request,
                 into: &accumulator
             )
-        case let .astSymbol(relativeFilePath, symbolName, _, line):
+        case .astSymbol:
             resolveASTSymbol(
-                relativeFilePath: relativeFilePath,
-                symbolName: symbolName,
-                line: line,
+                target: target,
                 attachment: attachment,
                 request: request,
                 into: &accumulator
@@ -209,11 +202,9 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
                 attachment: attachment,
                 into: &accumulator
             )
-        case let .mcpResource(serverID, _, uri, name, _):
+        case .mcpResource:
             await resolveMCPResource(
-                serverID: serverID,
-                uri: uri,
-                name: name,
+                target: target,
                 attachment: attachment,
                 request: request,
                 into: &accumulator
@@ -323,15 +314,13 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
         accumulator.resolvedAttachments.append(attachment)
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func resolveASTSymbol(
-        relativeFilePath: String,
-        symbolName: String,
-        line: Int,
+        target: AtMentionTarget,
         attachment: AtMentionAttachment,
         request: AtMentionResolutionRequest,
         into accumulator: inout ResolutionAccumulator
     ) {
+        guard case let .astSymbol(relativeFilePath, symbolName, _, line) = target else { return }
         guard let authority = request.workspaceAuthority else {
             accumulator.warnings.append(.nonexistentTarget(token: attachment.displayTokenWithAt))
             return
@@ -448,15 +437,13 @@ package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func resolveMCPResource(
-        serverID: String,
-        uri: String,
-        name: String,
+        target: AtMentionTarget,
         attachment: AtMentionAttachment,
         request: AtMentionResolutionRequest,
         into accumulator: inout ResolutionAccumulator
     ) async {
+        guard case let .mcpResource(serverID, _, uri, name, _) = target else { return }
         guard let reader = mcpResourceReader else {
             let xml = """
             <\(AtMentionTokens.mentionTagName) \(AtMentionTokens.attributeKind)="\(AtMentionResolverTokens.kindMCPResource)" \(AtMentionTokens.attributeToken)="\(AtMentionTokens.leadingAt)\(attachment.insertionToken)" \(AtMentionResolverTokens.attributeServerID)="\(serverID)" \(AtMentionResolverTokens.attributeURI)="\(uri)" \(AtMentionTokens.attributeInjection)="\(AtMentionInjectionMode.artifactMetadata.rawValue)">

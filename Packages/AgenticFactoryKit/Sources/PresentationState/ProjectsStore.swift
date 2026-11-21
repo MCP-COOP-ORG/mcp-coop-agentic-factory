@@ -132,7 +132,6 @@ package final class ProjectsStore {
         }
     }
 
-    // periphery:ignore
     package func addProject(at url: URL) async {
         lastErrorMessage = nil
         do {

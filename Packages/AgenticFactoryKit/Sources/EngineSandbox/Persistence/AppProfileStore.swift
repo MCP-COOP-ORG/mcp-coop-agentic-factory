@@ -101,13 +101,11 @@ package final class AppProfileStore: AppProfileStoring {
         }
     }
 
-    // periphery:ignore
     package func isHookDigestTrusted(_ sha256Hex: String) -> Bool {
         let normalized = sha256Hex.lowercased()
         return trustedHookDigests.contains(normalized)
     }
 
-    // periphery:ignore
     package func trustHookDigest(_ sha256Hex: String) {
         let normalized = sha256Hex.lowercased()
         lock.withLock { _ in
@@ -176,7 +174,6 @@ package final class AppProfileStore: AppProfileStoring {
         }
     }
 
-    // periphery:ignore
     package func resetToDefaults() {
         lock.withLock { _ in
             for key in StorageKey.allCases {

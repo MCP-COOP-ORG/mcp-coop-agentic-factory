@@ -37,7 +37,6 @@ package extension HarnessEntityDescriptor {
 
 /// Детерминированная сводка конфигурации харнесса и бюджета контекста для конкретного агента.
 package struct HarnessAgentConfigurationSummary: Sendable, Equatable {
-    // periphery:ignore
     package let actorTag: AgentActorTag
     package let enabledRulesCount: Int
     package let totalRulesCount: Int
@@ -46,7 +45,6 @@ package struct HarnessAgentConfigurationSummary: Sendable, Equatable {
     package let enabledHooksCount: Int
     package let totalHooksCount: Int
     package let enabledMCPCount: Int
-    // periphery:ignore
     package let totalMCPCount: Int
     package let estimatedRuleTokens: Int
     package let activeMCPToolsCount: Int
@@ -81,25 +79,6 @@ package struct HarnessAgentConfigurationSummary: Sendable, Equatable {
         self.activeMCPToolsCount = activeMCPToolsCount
         self.isMCPLazyDisclosureActive = isMCPLazyDisclosureActive
         self.hasSessionOverride = hasSessionOverride
-    }
-
-    // periphery:ignore
-    package static func empty(for actorTag: AgentActorTag) -> Self {
-        Self(
-            actorTag: actorTag,
-            enabledRulesCount: 0,
-            totalRulesCount: 0,
-            enabledSkillsCount: 0,
-            totalSkillsCount: 0,
-            enabledHooksCount: 0,
-            totalHooksCount: 0,
-            enabledMCPCount: 0,
-            totalMCPCount: 0,
-            estimatedRuleTokens: 0,
-            activeMCPToolsCount: 0,
-            isMCPLazyDisclosureActive: false,
-            hasSessionOverride: false
-        )
     }
 }
 

@@ -56,12 +56,8 @@ package actor AgentKernel {
 
     let scratchProvider: any ScratchWorkspaceProviding
     let snapshotService: any WorkspaceSnapshotting
-    // periphery:ignore
-    let sandboxExecutor: any SandboxExecuting
     let hookDispatcher: any AgentHookDispatching
     let sessionStore: any SessionEventStoring
-    // periphery:ignore
-    let projectConfigStore: any ProjectConfigStoring
     let systemHarnessProvider: any SystemHarnessProviding
 
     package nonisolated let artifactStore: any SessionArtifactStoring
@@ -82,7 +78,6 @@ package actor AgentKernel {
     package init(
         scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider(),
         snapshotService: any WorkspaceSnapshotting = WorkspaceSnapshotService(),
-        sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
         sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
         projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
@@ -96,10 +91,8 @@ package actor AgentKernel {
     ) {
         self.scratchProvider = scratchProvider
         self.snapshotService = snapshotService
-        self.sandboxExecutor = sandboxExecutor
         self.hookDispatcher = hookDispatcher
         self.sessionStore = sessionStore
-        self.projectConfigStore = projectConfigStore
         self.systemHarnessProvider = systemHarnessProvider
         self.artifactStore = artifactStore
         self.telemetryStore = telemetryStore
@@ -238,7 +231,6 @@ package actor AgentKernel {
     }
 
     /// Завершает работу актора, инвалидирует кэши и удаляет временные снапшоты рабочих деревьев.
-    // periphery:ignore
     package func shutdown(autoCleanEmptyScratch: Bool = true) async {
         let currentAuthority = state.activeAuthority
         activeExecutingAgents.removeAll()

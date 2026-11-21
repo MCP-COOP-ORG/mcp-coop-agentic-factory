@@ -72,14 +72,16 @@ struct TelemetryObservatoryProjectionTests {
     func `Builds honest zero state with nil cost and 0% session share when no metadata is configured`() {
         let model = LLMModelDescriptor(title: "Gemini", provider: "OpenRouter", modelIdentifier: "google/gemini-3.1")
         let snapshot = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: [:],
-            boundModelsBySlot: [.thinking: model],
-            allModels: [model],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byAgent,
-            selectedTurnID: nil,
-            selectedModelKey: nil,
-            undoRollbacksCount: 0
+            .init(
+                telemetryByAgent: [:],
+                boundModelsBySlot: [.thinking: model],
+                allModels: [model],
+                rateLimitsByModelKey: [:],
+                groupingMode: .byAgent,
+                selectedTurnID: nil,
+                selectedModelKey: nil,
+                undoRollbacksCount: 0
+            )
         )
 
         #expect(snapshot.isEmptySession == true)
@@ -99,15 +101,17 @@ struct TelemetryObservatoryProjectionTests {
         let (snapA, snapB, modelB) = makeOuterRingPriorityFixtures(sessionID: sessionID, now: now)
 
         let proj = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
-            boundModelsBySlot: [.execution: modelB],
-            allModels: [modelB],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byAgent,
-            selectedTurnID: nil,
-            selectedModelKey: nil,
-            undoRollbacksCount: 0,
-            referenceDate: now
+            .init(
+                telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
+                boundModelsBySlot: [.execution: modelB],
+                allModels: [modelB],
+                rateLimitsByModelKey: [:],
+                groupingMode: .byAgent,
+                selectedTurnID: nil,
+                selectedModelKey: nil,
+                undoRollbacksCount: 0,
+                referenceDate: now
+            )
         )
 
         #expect(proj.economics.estimatedTotalCostUSD == nil)
@@ -132,15 +136,17 @@ struct TelemetryObservatoryProjectionTests {
         // Фильтрация по selectedModelKey: нижняя зона пересчитывается строго по шагам Model B, но верхний график
         // остаётся полным
         let filteredProj = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
-            boundModelsBySlot: [.execution: modelB],
-            allModels: [modelB],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byModel,
-            selectedTurnID: nil,
-            selectedModelKey: keyB,
-            undoRollbacksCount: 0,
-            referenceDate: now
+            .init(
+                telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
+                boundModelsBySlot: [.execution: modelB],
+                allModels: [modelB],
+                rateLimitsByModelKey: [:],
+                groupingMode: .byModel,
+                selectedTurnID: nil,
+                selectedModelKey: keyB,
+                undoRollbacksCount: 0,
+                referenceDate: now
+            )
         )
         #expect(filteredProj.turns.count == 1)
         #expect(filteredProj.summary.totalTokens == 3000)
@@ -222,30 +228,23 @@ struct TelemetryObservatoryProjectionTests {
             from: t1Steps + [t2Step]
         )
         let fullProj = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: [.mainAgent: snap],
-            boundModelsBySlot: [:],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byAgent,
-            selectedTurnID: nil,
-            selectedModelKey: nil,
-            undoRollbacksCount: 2,
-            referenceDate: now
+            .init(
+                telemetryByAgent: [.mainAgent: snap], boundModelsBySlot: [:], rateLimitsByModelKey: [:],
+                groupingMode: .byAgent, selectedTurnID: nil, selectedModelKey: nil,
+                undoRollbacksCount: 2, referenceDate: now
+            )
         )
-
         #expect(fullProj.performanceAndReliability.p95TTFTMilliseconds == 1900)
         #expect(fullProj.performanceAndReliability.averageTokensPerSecond > 0)
         #expect(fullProj.performanceAndReliability.toolDurationMilliseconds == 2150)
         #expect(fullProj.performanceAndReliability.toolSuccessRatePercentage == 95)
 
         let scopedProj = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: [.mainAgent: snap],
-            boundModelsBySlot: [:],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byAgent,
-            selectedTurnID: t2,
-            selectedModelKey: nil,
-            undoRollbacksCount: 2,
-            referenceDate: now
+            .init(
+                telemetryByAgent: [.mainAgent: snap], boundModelsBySlot: [:], rateLimitsByModelKey: [:],
+                groupingMode: .byAgent, selectedTurnID: t2, selectedModelKey: nil,
+                undoRollbacksCount: 2, referenceDate: now
+            )
         )
         #expect(scopedProj.selectedTurnSteps.count == 1)
         #expect(scopedProj.economics.totalUsage.inputTokens == 500)
@@ -313,24 +312,28 @@ struct TelemetryObservatoryProjectionTests {
         )
 
         let byAgent = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: telemetryByAgent,
-            boundModelsBySlot: [:],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byAgent,
-            selectedTurnID: nil,
-            selectedModelKey: nil,
-            undoRollbacksCount: 0,
-            referenceDate: now
+            .init(
+                telemetryByAgent: telemetryByAgent,
+                boundModelsBySlot: [:],
+                rateLimitsByModelKey: [:],
+                groupingMode: .byAgent,
+                selectedTurnID: nil,
+                selectedModelKey: nil,
+                undoRollbacksCount: 0,
+                referenceDate: now
+            )
         )
         let byModel = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: telemetryByAgent,
-            boundModelsBySlot: [:],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byModel,
-            selectedTurnID: nil,
-            selectedModelKey: nil,
-            undoRollbacksCount: 0,
-            referenceDate: now
+            .init(
+                telemetryByAgent: telemetryByAgent,
+                boundModelsBySlot: [:],
+                rateLimitsByModelKey: [:],
+                groupingMode: .byModel,
+                selectedTurnID: nil,
+                selectedModelKey: nil,
+                undoRollbacksCount: 0,
+                referenceDate: now
+            )
         )
 
         #expect(byAgent.turns.count == 2)
@@ -341,14 +344,16 @@ struct TelemetryObservatoryProjectionTests {
 
         let claudeKey = LLMModelCapabilitiesTokens.makeModelKey(provider: "Anthropic", modelID: "claude-b")
         let combined = TelemetryObservatoryProjectionEngine.project(
-            telemetryByAgent: telemetryByAgent,
-            boundModelsBySlot: [:],
-            rateLimitsByModelKey: [:],
-            groupingMode: .byModel,
-            selectedTurnID: turn1ID,
-            selectedModelKey: claudeKey,
-            undoRollbacksCount: 0,
-            referenceDate: now
+            .init(
+                telemetryByAgent: telemetryByAgent,
+                boundModelsBySlot: [:],
+                rateLimitsByModelKey: [:],
+                groupingMode: .byModel,
+                selectedTurnID: turn1ID,
+                selectedModelKey: claudeKey,
+                undoRollbacksCount: 0,
+                referenceDate: now
+            )
         )
         #expect(combined.selectedTurnSteps.count == 1)
         #expect(combined.selectedTurnSteps.first?.modelDisplayName == "Claude-B")

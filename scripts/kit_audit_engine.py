@@ -67,13 +67,6 @@ ENGINE_LAYERS = {
     "EngineRuntime",
 }
 
-PROTECTED_PREFIXES = (
-    "agentic-factory/",
-    "agentic-factoryTests/",
-    "agentic-factoryUITests/",
-    "con-old/",
-)
-
 ENCAPSULATED_SDKS = {"MCP", "SwiftTerm", "STTextView", "Charts"}
 
 CONTEXT_NOISE_RE = re.compile(
@@ -287,6 +280,18 @@ def _audit_swift_file(fpath, area, target, issues, near_ceiling):
     for idx, ln in enumerate(raw_lines, 1):
         if ln.strip().startswith("//") and re.search(r"\b(TODO|FIXME|HACK|XXX)\b", ln):
             _issue(issues, rel, idx, "COMMENT_MARKER")
+        if area in ("App", "Sources"):
+            if "periphery:ignore" in ln:
+                _issue(issues, rel, idx, "FORBIDDEN_PERIPHERY_IGNORE")
+            if re.search(
+                r"swiftlint:disable[^\n]*\b("
+                r"function_parameter_count|cyclomatic_complexity|function_body_length|"
+                r"closure_body_length|force_unwrapping|force_try|force_cast|"
+                r"no_magic_numbers|empty_count"
+                r")\b",
+                ln,
+            ):
+                _issue(issues, rel, idx, "FORBIDDEN_SWIFTLINT_DISABLE")
 
     _check_redundant_ext_access(rel, raw_lines, issues)
     return True
@@ -500,13 +505,6 @@ def run_audit(targets=None, allow_cutover=False, skip_pmd=False, cpd_tokens=100,
     if full_mode or (targets and "DesignSystem" in targets):
         xc_count, xc_issues = audit_xcstrings()
         issues.extend(xc_issues)
-
-    if not allow_cutover:
-        st = subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain"], text=True)
-        for ln in st.splitlines():
-            path = ln[3:]
-            if path.startswith(PROTECTED_PREFIXES):
-                _issue(issues, path, 1, "PROTECTED_PATH_MODIFIED", ln)
 
     cpd_summary = []
     if not skip_pmd:

@@ -4,11 +4,9 @@
 // CONTEXT: Связывает операции пультов Pipeline и Harness Control Deck (поагентный харнесс, Role Defaults, MCP-порты, каскадный Stop) с @concurrent исполнением.
 
 import Domain
-import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
-import PlatformServices
 import PresentationState
 import SystemHarness
 
@@ -165,13 +163,15 @@ enum LiveOrchestrationAndInspectorPorts {
     ) -> @MainActor (UUID?, AgentActorTag, String, Bool) async throws -> Void {
         { sessionID, actorTag, entityID, isEnabled in
             try await setHarnessEntityEnabledOffMainActor(
-                sessionID: sessionID,
-                actorTag: actorTag,
-                entityID: entityID,
-                isEnabled: isEnabled,
-                harnessCatalog: coordinator.workbench?.orchestration.harnessCatalog,
-                agentCatalogStore: services.agentCatalogStore,
-                sessionEventStore: services.sessionEventStore
+                HarnessEntityToggleInput(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    entityID: entityID,
+                    isEnabled: isEnabled,
+                    harnessCatalog: coordinator.workbench?.orchestration.harnessCatalog,
+                    agentCatalogStore: services.agentCatalogStore,
+                    sessionEventStore: services.sessionEventStore
+                )
             )
         }
     }
@@ -268,19 +268,21 @@ enum LiveOrchestrationAndInspectorPorts {
         let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
         let selectedAgent = coordinator.workbench?.orchestration.selectedAgentTag ?? .mainAgent
         let payload = await loadOrchestrationPayloadOffMainActor(
-            sessionID: sessionID,
-            authority: authority,
-            selectedAgent: selectedAgent,
-            homeDirectoryURL: services.homeDirectoryURL,
-            agentCatalogStore: services.agentCatalogStore,
-            modelCatalogStore: services.modelCatalogStore,
-            sessionEventStore: services.sessionEventStore,
-            harnessScanner: services.harnessScanner,
-            contextGraphScanner: services.contextGraphScanner,
-            turnOrchestrator: services.turnOrchestrator,
-            mcpSessionPool: services.mcpSessionPool,
-            mcpKeychainStore: services.mcpKeychainStore,
-            kernel: services.kernel
+            OrchestrationOffloadInput(
+                sessionID: sessionID,
+                authority: authority,
+                selectedAgent: selectedAgent,
+                homeDirectoryURL: services.homeDirectoryURL,
+                agentCatalogStore: services.agentCatalogStore,
+                modelCatalogStore: services.modelCatalogStore,
+                sessionEventStore: services.sessionEventStore,
+                harnessScanner: services.harnessScanner,
+                contextGraphScanner: services.contextGraphScanner,
+                turnOrchestrator: services.turnOrchestrator,
+                mcpSessionPool: services.mcpSessionPool,
+                mcpKeychainStore: services.mcpKeychainStore,
+                kernel: services.kernel
+            )
         )
 
         return OrchestrationSnapshot(

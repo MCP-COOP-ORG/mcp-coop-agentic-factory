@@ -41,21 +41,6 @@ package struct SlashCommandExtractedOutput: Sendable, Equatable {
 package struct SlashCommandOutputExtractor: Sendable {
     package init() {}
 
-    // periphery:ignore
-    package func extract(
-        from rawAssistantText: String,
-        activeStickyMode: SessionStickySlashMode? = nil,
-        explicitSlashKind: BuiltInSlashCommandKind? = nil,
-        isPlanArtifactPresent: Bool = false
-    ) -> SlashCommandExtractedOutput {
-        Self.extract(
-            from: rawAssistantText,
-            activeStickyMode: activeStickyMode,
-            explicitSlashKind: explicitSlashKind,
-            isPlanArtifactPresent: isPlanArtifactPresent
-        )
-    }
-
     /// Декодирует служебные XML-блоки, гарантирует наличие рекомендованной опции `/grill-me` и проверяет готовность
     /// плана.
     package static func extract(

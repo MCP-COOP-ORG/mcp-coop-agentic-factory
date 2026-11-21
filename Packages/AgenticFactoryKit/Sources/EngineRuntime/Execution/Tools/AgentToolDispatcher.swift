@@ -323,7 +323,6 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         if let mcpToolExecutor {
             return await mcpToolExecutor.execute(
                 call: call,
-                context: context,
                 moduleKind: context.activeModuleKind,
                 isExecutionModuleActive: context.isExecutionModuleActive
             )

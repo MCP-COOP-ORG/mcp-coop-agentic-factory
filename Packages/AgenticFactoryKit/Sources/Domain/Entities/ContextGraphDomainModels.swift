@@ -34,7 +34,6 @@ package enum ContextGraphTokens: Sendable {
     package static let obsidianOpenURLPrefix = "obsidian://open?path="
 
     package static let indexNodeDefaultID = "graph:index"
-    // periphery:ignore
     package static let indexFileStem = "index"
 
     package static let badgeIndex = "INDEX"

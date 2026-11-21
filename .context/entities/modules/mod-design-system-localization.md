@@ -24,6 +24,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Harness.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ModelsAndMCP.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Orchestration.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+PipelineSlots.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Projects.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+PromptComposer.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+RuntimeDiagnostics.swift"

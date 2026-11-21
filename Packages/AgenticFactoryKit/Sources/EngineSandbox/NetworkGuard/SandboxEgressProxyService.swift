@@ -30,16 +30,9 @@ package typealias SandboxDomainAuthorizationHandler = @Sendable (String, UInt16)
 /// Протокол управления локальным исходящим прокси сессии.
 package protocol SandboxEgressProxying: Sendable {
     func start() async throws -> SandboxEgressProxyEndpoint
-    // periphery:ignore
     func stop() async
     func currentEndpoint() async -> SandboxEgressProxyEndpoint?
-    // periphery:ignore
-    func setDomainAuthorizationHandler(_ handler: SandboxDomainAuthorizationHandler?) async
     func allowDomainForSession(_ domain: String) async
-    // periphery:ignore
-    func clearAllowedSessionDomains() async
-    // periphery:ignore
-    func allowedSessionDomains() async -> Set<String>
     func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) async
     func authorizeDomain(_ domain: String, port: UInt16) async -> Bool
 }
@@ -88,12 +81,6 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         }
     }
 
-    // periphery:ignore
-    package func clearAllowedSessionDomains() {
-        sessionAllowedDomains.removeAll()
-    }
-
-    // periphery:ignore
     package func allowedSessionDomains() -> Set<String> {
         sessionAllowedDomains
     }
@@ -144,7 +131,6 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         return resolved
     }
 
-    // periphery:ignore
     package func stop() {
         listener?.newConnectionHandler = nil
         listener?.stateUpdateHandler = nil

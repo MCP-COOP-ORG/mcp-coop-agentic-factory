@@ -8,9 +8,6 @@ import Foundation
 
 /// Декларативный граф топологии системного харнеса, собираемый из `SystemHarnessAgentRoleSpec`.
 struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sendable, Equatable {
-    let id: String
-    // periphery:ignore
-    let roleSpec: SystemHarnessAgentRoleSpec
     let promptNodes: [SystemHarnessPromptNode]
     let allowedToolKinds: [AgentToolKind]
     let enabledCommandKinds: [AgentHarnessCommandKind]
@@ -18,26 +15,13 @@ struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sendable, E
 
     init(
         roleSpec: SystemHarnessAgentRoleSpec,
-        id: String? = nil,
         promptNodes: [SystemHarnessPromptNode]? = nil,
         routePolicy: SystemHarnessCognitiveRoutePolicy? = nil
     ) {
-        self.roleSpec = roleSpec
-        self.id = id ?? Self.defaultGraphID(for: roleSpec)
         self.promptNodes = promptNodes ?? Self.makePromptNodes(for: roleSpec)
         self.allowedToolKinds = roleSpec.allowedToolKinds
         self.enabledCommandKinds = roleSpec.enabledCommandKinds
         self.routePolicy = routePolicy ?? Self.makeRoutePolicy(for: roleSpec)
-    }
-
-    /// Возвращает канонический идентификатор графа для роли.
-    static func defaultGraphID(for spec: SystemHarnessAgentRoleSpec) -> String {
-        switch spec.actorTag {
-        case .mainAgent:
-            SystemHarnessTokens.defaultOrchestratorGraphID
-        case .subAgent:
-            "\(SystemHarnessTokens.declarativeGraphIDPrefix)\(spec.roleSlug)"
-        }
     }
 
     /// Формирует цепочку узлов промпта с учётом флага `includesContextGraphIndex`.

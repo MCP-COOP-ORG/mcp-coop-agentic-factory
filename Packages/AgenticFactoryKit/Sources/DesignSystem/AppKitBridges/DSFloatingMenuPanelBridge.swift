@@ -105,7 +105,7 @@ private final class FloatingMenuAnchorNSView: NSView {
     }
 }
 
-private final class NonActivatingMenuPanel: NSPanel {
+final class NonActivatingMenuPanel: NSPanel {
     override var canBecomeKey: Bool {
         false
     }
@@ -139,7 +139,7 @@ private final class NonActivatingMenuPanel: NSPanel {
 }
 
 /// Единая переиспользуемая сущность слота всплывающего окна: сама отслеживает свою тему, локаль, ширину и видимость.
-private final class FloatingMenuPanelSlot<Content: View> {
+final class FloatingMenuPanelSlot<Content: View> {
     let showsBottomTail: Bool
     private(set) var panel: NonActivatingMenuPanel?
     private var hosting: NSHostingView<FloatingMenuPanelSurface<Content>>?
@@ -283,7 +283,7 @@ private final class FloatingMenuPanelSlot<Content: View> {
     }
 }
 
-private struct FloatingMenuSyncRequest {
+struct FloatingMenuSyncRequest {
     let isPresented: Bool
     let hasSubmenu: Bool
     let primaryWidth: CGFloat
@@ -296,13 +296,13 @@ private struct FloatingMenuSyncRequest {
     let onWindowDismiss: (() -> Void)?
 }
 
-private final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuContent: View> {
-    private let primarySlot: FloatingMenuPanelSlot<PrimaryContent>
-    private let submenuSlot: FloatingMenuPanelSlot<SubmenuContent>
-    private weak var observedParentWindow: NSWindow?
-    private var windowObservers: [any NSObjectProtocol] = []
-    private var scrollWheelMonitor: Any?
-    private var onWindowDismiss: (() -> Void)?
+final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuContent: View> {
+    let primarySlot: FloatingMenuPanelSlot<PrimaryContent>
+    let submenuSlot: FloatingMenuPanelSlot<SubmenuContent>
+    weak var observedParentWindow: NSWindow?
+    var windowObservers: [any NSObjectProtocol] = []
+    var scrollWheelMonitor: Any?
+    var onWindowDismiss: (() -> Void)?
     private var lastLayoutSignature: Int?
 
     init() {
@@ -421,80 +421,5 @@ private final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuCo
             submenuSlot.setFrame(submenuFrame, animated: submenuWasVisible)
         }
         submenuSlot.show(attachedTo: parentWindow)
-    }
-
-    func hideAllPanels() {
-        removeScrollWheelMonitor()
-        submenuSlot.hide()
-        primarySlot.hide()
-    }
-
-    func teardown() {
-        removeScrollWheelMonitor()
-        removeWindowObservers()
-        submenuSlot.teardown()
-        primarySlot.teardown()
-    }
-
-    private func computeClampedFrame(
-        originX: CGFloat,
-        originY: CGFloat,
-        width: CGFloat,
-        height: CGFloat,
-        screenFrame: NSRect?
-    ) -> NSRect {
-        var x = originX
-        var y = originY
-        if let screenFrame {
-            let margin = FloatingMenuPanelTokens.screenMargin
-            x = min(max(x, screenFrame.minX + margin), screenFrame.maxX - width - margin)
-            y = min(max(y, screenFrame.minY + margin), screenFrame.maxY - height - margin)
-        }
-        return NSRect(x: x, y: y, width: width, height: height)
-    }
-
-    private func ensureScrollWheelMonitor() {
-        guard scrollWheelMonitor == nil else { return }
-        scrollWheelMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self else { return event }
-            let screenPoint = NSEvent.mouseLocation
-            let overMenu = self.primarySlot.containsScreenPoint(screenPoint)
-                || self.submenuSlot.containsScreenPoint(screenPoint)
-            if overMenu,
-               event.window !== self.primarySlot.panel,
-               event.window !== self.submenuSlot.panel {
-                return nil
-            }
-            return event
-        }
-    }
-
-    private func removeScrollWheelMonitor() {
-        if let scrollWheelMonitor {
-            NSEvent.removeMonitor(scrollWheelMonitor)
-            self.scrollWheelMonitor = nil
-        }
-    }
-
-    private func ensureWindowObservers(for parentWindow: NSWindow) {
-        guard observedParentWindow !== parentWindow else { return }
-        removeWindowObservers()
-        observedParentWindow = parentWindow
-
-        let names: [Notification.Name] = [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification]
-        windowObservers = names.map { name in
-            NotificationCenter.default.addObserver(forName: name, object: parentWindow, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.hideAllPanels()
-                    self?.onWindowDismiss?()
-                }
-            }
-        }
-    }
-
-    private func removeWindowObservers() {
-        windowObservers.forEach(NotificationCenter.default.removeObserver)
-        windowObservers = []
-        observedParentWindow = nil
     }
 }

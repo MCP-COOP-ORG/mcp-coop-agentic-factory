@@ -68,8 +68,7 @@ package extension OrchestrationStore {
     /// Возвращает сущности указанной категории (`Rules`/`Skills`/`Hooks`) в 3-групповом порядке `Pinned → Active →
     /// Inactive`.
     func orderedHarnessEntities(
-        kind: HarnessEntityKind,
-        for actorTag: AgentActorTag
+        kind: HarnessEntityKind
     ) -> [HarnessEntityDescriptor] {
         let catalogItems: [HarnessEntityDescriptor] = switch kind {
         case .rule: harnessCatalog?.rules ?? []
@@ -77,11 +76,8 @@ package extension OrchestrationStore {
         case .hookEvent: harnessCatalog?.hooks ?? []
         case .mcpServer: harnessCatalog?.mcpServers ?? []
         }
-        let disabledIDs = effectiveDisabledHarnessIDs(for: actorTag)
-        let enabledIDs = Set(catalogItems.map(\.id).filter { !disabledIDs.contains($0) })
         return HarnessEntityOrderEngine.orderedEntities(
             from: catalogItems,
-            enabledIDs: enabledIDs,
             ribbonSnapshot: harnessRibbonSnapshotsByKind[kind]
         )
     }
@@ -94,14 +90,11 @@ package extension OrchestrationStore {
     /// Закрепляет или открепляет сущность харнесса (`Rule`/`Skill`) с сохранением порядка.
     func togglePinHarnessEntity(_ entityID: String, kind: HarnessEntityKind) async {
         guard kind != .hookEvent else { return }
-        let items = orderedHarnessEntities(kind: kind, for: selectedHarnessAgentTag)
-        let disabledIDs = effectiveDisabledHarnessIDs(for: selectedHarnessAgentTag)
-        let enabledIDs = Set(items.map(\.id).filter { !disabledIDs.contains($0) })
+        let items = orderedHarnessEntities(kind: kind)
         let updated = HarnessEntityOrderEngine.togglePin(
             entityID: entityID,
             in: harnessRibbonSnapshotsByKind[kind],
-            entities: items,
-            enabledIDs: enabledIDs
+            entities: items
         )
         harnessRibbonSnapshotsByKind[kind] = updated
         do {
@@ -115,15 +108,12 @@ package extension OrchestrationStore {
     /// `Inactive`).
     func reorderHarnessEntity(_ sourceID: String, before targetID: String, kind: HarnessEntityKind) async {
         guard kind != .hookEvent else { return }
-        let items = orderedHarnessEntities(kind: kind, for: selectedHarnessAgentTag)
-        let disabledIDs = effectiveDisabledHarnessIDs(for: selectedHarnessAgentTag)
-        let enabledIDs = Set(items.map(\.id).filter { !disabledIDs.contains($0) })
+        let items = orderedHarnessEntities(kind: kind)
         let updated = HarnessEntityOrderEngine.reorder(
             sourceID: sourceID,
             before: targetID,
             in: harnessRibbonSnapshotsByKind[kind],
-            entities: items,
-            enabledIDs: enabledIDs
+            entities: items
         )
         harnessRibbonSnapshotsByKind[kind] = updated
         do {

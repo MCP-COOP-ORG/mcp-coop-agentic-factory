@@ -10,31 +10,20 @@ import AVFoundation
 import CoreMedia
 import Speech
 
-// periphery:ignore
-private enum SpeechAnalyzerTokens {
-    static let microphonePrivacySettingsURLString =
-        "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
-}
-
 /// Инфраструктурная реализация `SpeechTranscribing` с каскадным выбором до двух системных локалей и билингвальным
 /// слиянием.
 @MainActor
 package final class SpeechAnalyzerService: SpeechTranscribing {
-    // periphery:ignore
-    package static let shared = SpeechAnalyzerService()
-
     private var activeSessionTask: Task<Void, Never>?
     private var activeSecondaryTask: Task<Void, Never>?
     private var activeAnalyzer: SpeechAnalyzer?
     private var activeCaptureSession: AVCaptureSession?
     // Удерживает провайдер входного аудиопотока на время жизни активной сессии SpeechAnalyzer.
-    // periphery:ignore
     private var activeInputProvider: Any?
     private var secondaryFinalizedRuns: [TimedTranscriptionRun] = []
 
     package init() {}
 
-    // periphery:ignore
     package var hasActiveSession: Bool {
         activeSessionTask != nil || activeAnalyzer != nil || activeCaptureSession != nil
     }
@@ -74,12 +63,6 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         if let analyzer {
             try? await analyzer.finalizeAndFinishThroughEndOfInput()
         }
-    }
-
-    // periphery:ignore
-    package func openMicrophonePrivacySettings() {
-        guard let url = URL(string: SpeechAnalyzerTokens.microphonePrivacySettingsURLString) else { return }
-        NSWorkspace.shared.open(url)
     }
 
     // MARK: - Чистый алгоритм каскадного выбора локалей диктовки
@@ -270,7 +253,9 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
             session.stopRunning()
         }
         activeCaptureSession = nil
-        activeInputProvider = nil
+        if activeInputProvider != nil {
+            activeInputProvider = nil
+        }
         activeAnalyzer = nil
         secondaryFinalizedRuns.removeAll()
     }

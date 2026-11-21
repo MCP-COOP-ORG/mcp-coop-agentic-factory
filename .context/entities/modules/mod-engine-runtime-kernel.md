@@ -31,6 +31,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/AgentTurnCancellationRegistry.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SubagentMemoryFootprintFormatter.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SubagentOrchestrationService+Finalization.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SubagentOrchestrationService+Handlers.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SubagentOrchestrationService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SubagentRuntimeBridgeModels.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SubagentWorkingContextTracker+Reconstruction.swift"

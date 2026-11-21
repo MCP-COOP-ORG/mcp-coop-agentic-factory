@@ -82,11 +82,8 @@ package struct AgentCapabilityFlags: Codable, Sendable, Equatable, Hashable {
 /// Паспорт и декларативный манифест ИИ-агента, согласованный со спецификацией AAIF.
 package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, Identifiable {
     package static let defaultSchemaVersion = "1.0.0"
-    // periphery:ignore
     package static let defaultVersionPrefix = "v"
-    // periphery:ignore
     package static let defaultHeaderDescriptionSeparator = " — "
-    // periphery:ignore
     package static let defaultCommandsTooltipHeader = "Commands:"
 
     package let id: String
@@ -239,7 +236,6 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
     }
 
     /// Формирует структурированный текст тултипа для кнопки `i` на плитке агента.
-    // periphery:ignore
     package func formattedInfoTooltip(
         commandsHeader: String,
         builtInSlashHeader: String
@@ -300,16 +296,6 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
         } else {
             agents.append(manifest)
         }
-    }
-
-    /// Возвращает манифест агента из каталога либо синтезирует дефолтный из `SystemHarnessProviding`.
-    // periphery:ignore
-    package func manifest(
-        for actorTag: AgentActorTag,
-        using harnessProvider: any SystemHarnessProviding
-    ) -> AgentManifestDescriptor {
-        agents.first(where: { $0.actorTag == actorTag })
-            ?? AgentManifestDescriptor.defaultManifest(for: actorTag, using: harnessProvider)
     }
 
     /// Досеивает недостающих агентов отряда и обновляет некастомизированные манифесты из `SystemHarnessProviding`.

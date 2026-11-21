@@ -15,7 +15,6 @@ import SystemHarness
 extension RuntimeServiceGraph {
     struct CoreBootstrapBundle {
         let homeURL: URL
-        let profileRootURL: URL
         let profileStore: AppProfileStore
         let languageManager: LanguageManager
         let llmKeychain: any LLMKeychainStoring
@@ -44,7 +43,6 @@ extension RuntimeServiceGraph {
         )
         return CoreBootstrapBundle(
             homeURL: resolvedPaths.homeDirectoryURL,
-            profileRootURL: resolvedPaths.profileRootURL,
             profileStore: profileStore,
             languageManager: languageManager,
             llmKeychain: keychains.llm,
@@ -77,11 +75,8 @@ extension RuntimeServiceGraph {
 
     struct RuntimeExecutionBundle {
         let mcpSessionPool: MCPSessionPool
-        let llmClient: URLSessionLLMStreamingClient
-        let decisionsClient: URLSessionLLMDecisionsClient
         let catalogService: SessionCatalogService
         let kernel: AgentKernel
-        let compactionService: SessionContextCompactionService
         let sandboxPolicyService: RuntimeSandboxPolicyService
         let mcpManagementService: RuntimeMCPManagementService
         let slashAndMentionService: RuntimeSlashAndMentionService
@@ -151,16 +146,13 @@ extension RuntimeServiceGraph {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
     static func makeExecutionBundle(
         ws: WorkspaceServicesBundle,
-        keychains: (llm: any LLMKeychainStoring, mcp: any MCPKeychainStoring),
-        profileStore: AppProfileStore,
-        bridge: RuntimeEscalationBridge,
-        homeURL: URL
+        core: CoreBootstrapBundle,
+        bridge: RuntimeEscalationBridge
     ) -> RuntimeExecutionBundle {
         let mcpSessionPool = makeMCPSessionPool(
-            keychain: keychains.mcp,
+            keychain: core.mcpKeychain,
             bridge: bridge,
             egressProxyService: ws.egressProxyService
         )
@@ -172,7 +164,7 @@ extension RuntimeServiceGraph {
             eventBus.publishModelRateLimit(snapshot)
         }
         let decisionsClient = URLSessionLLMDecisionsClient()
-        let hookDispatcher = makeHookDispatcher(sandboxRunner: ws.sandboxRunner, profileStore: profileStore)
+        let hookDispatcher = makeHookDispatcher(sandboxRunner: ws.sandboxRunner, profileStore: core.profileStore)
         let catalogService = SessionCatalogService(
             projectConfigStore: ws.projectConfigStore, sessionStore: ws.sessionEventStore,
             scratchProvider: ws.scratchProvider, snapshotService: ws.snapshotService
@@ -185,28 +177,27 @@ extension RuntimeServiceGraph {
         let sandboxPolicyService = RuntimeSandboxPolicyService(
             egressProxyService: ws.egressProxyService, shadowDryRunService: ws.shadowDryRunService,
             browserSessionRegistry: ws.browserSessionRegistry, revertService: ws.revertService,
-            homeDirectoryURL: homeURL
+            homeDirectoryURL: core.homeURL
         )
         let mcpManagementService = RuntimeMCPManagementService(
-            sessionPool: mcpSessionPool, keychainStore: keychains.mcp, harnessScanner: ws.harnessScanner,
-            resourceAttacher: mcpResourceAttacher, homeDirectoryURL: homeURL
+            sessionPool: mcpSessionPool, keychainStore: core.mcpKeychain, harnessScanner: ws.harnessScanner,
+            resourceAttacher: mcpResourceAttacher, homeDirectoryURL: core.homeURL
         )
         let slashAndMentionService = RuntimeSlashAndMentionService(
             compactionService: compactionService, harnessScanner: ws.harnessScanner,
-            systemHarnessProvider: DefaultSystemHarnessProvider.shared, homeDirectoryURL: homeURL
+            systemHarnessProvider: DefaultSystemHarnessProvider.shared, homeDirectoryURL: core.homeURL
         )
         let turnOrchestrator = makeTurnOrchestrator(
-            ws: ws, kernel: kernel, llmKeychain: keychains.llm, llmClient: llmClient, decisionsClient: decisionsClient,
-            hookDispatcher: hookDispatcher, mcpSessionPool: mcpSessionPool, bridge: bridge,
-            sandboxPolicyService: sandboxPolicyService, homeURL: homeURL
+            TurnOrchestratorInputs(
+                ws: ws, kernel: kernel, llmKeychain: core.llmKeychain, llmClient: llmClient,
+                decisionsClient: decisionsClient, hookDispatcher: hookDispatcher, mcpSessionPool: mcpSessionPool,
+                bridge: bridge, sandboxPolicyService: sandboxPolicyService, homeURL: core.homeURL
+            )
         )
         return RuntimeExecutionBundle(
             mcpSessionPool: mcpSessionPool,
-            llmClient: llmClient,
-            decisionsClient: decisionsClient,
             catalogService: catalogService,
             kernel: kernel,
-            compactionService: compactionService,
             sandboxPolicyService: sandboxPolicyService,
             mcpManagementService: mcpManagementService,
             slashAndMentionService: slashAndMentionService,
@@ -214,39 +205,42 @@ extension RuntimeServiceGraph {
         )
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private static func makeTurnOrchestrator(
-        ws: WorkspaceServicesBundle,
-        kernel: AgentKernel,
-        llmKeychain: any LLMKeychainStoring,
-        llmClient: URLSessionLLMStreamingClient,
-        decisionsClient: URLSessionLLMDecisionsClient,
-        hookDispatcher: HookPipelineDispatcher,
-        mcpSessionPool: MCPSessionPool,
-        bridge: RuntimeEscalationBridge,
-        sandboxPolicyService: RuntimeSandboxPolicyService,
-        homeURL: URL
-    ) -> RuntimeTurnOrchestrator {
-        RuntimeTurnOrchestrator(
-            kernel: kernel,
-            keychainStore: llmKeychain,
-            llmClient: llmClient,
-            decisionsClient: decisionsClient,
-            hookDispatcher: hookDispatcher,
+    private struct TurnOrchestratorInputs {
+        let ws: WorkspaceServicesBundle
+        let kernel: AgentKernel
+        let llmKeychain: any LLMKeychainStoring
+        let llmClient: URLSessionLLMStreamingClient
+        let decisionsClient: URLSessionLLMDecisionsClient
+        let hookDispatcher: HookPipelineDispatcher
+        let mcpSessionPool: MCPSessionPool
+        let bridge: RuntimeEscalationBridge
+        let sandboxPolicyService: RuntimeSandboxPolicyService
+        let homeURL: URL
+    }
+
+    private static func makeTurnOrchestrator(_ inputs: TurnOrchestratorInputs) -> RuntimeTurnOrchestrator {
+        let bridge = inputs.bridge
+        let sandboxPolicyService = inputs.sandboxPolicyService
+        return RuntimeTurnOrchestrator(
+            kernel: inputs.kernel,
+            keychainStore: inputs.llmKeychain,
+            llmClient: inputs.llmClient,
+            decisionsClient: inputs.decisionsClient,
+            hookDispatcher: inputs.hookDispatcher,
             systemHarnessProvider: DefaultSystemHarnessProvider.shared,
-            mcpSessionPool: mcpSessionPool,
+            mcpSessionPool: inputs.mcpSessionPool,
             escalationHandler: { @Sendable [weak bridge] request in
                 await bridge?.resolveCommandEscalation(request) ?? .deny
             },
             egressProxyEndpointProvider: { @Sendable [sandboxPolicyService] in
                 await sandboxPolicyService.ensureEgressProxyEndpoint()
             },
-            shadowDryRunService: ws.shadowDryRunService,
+            shadowDryRunService: inputs.ws.shadowDryRunService,
             onShadowDeltaStaged: { @Sendable [weak bridge] delta in
                 await bridge?.handleShadowDeltaStaged(delta)
             },
-            browserSessionRegistry: ws.browserSessionRegistry,
-            homeDirectoryURL: homeURL
+            browserSessionRegistry: inputs.ws.browserSessionRegistry,
+            homeDirectoryURL: inputs.homeURL
         )
     }
 
@@ -284,7 +278,6 @@ extension RuntimeServiceGraph {
         AgentKernel(
             scratchProvider: ws.scratchProvider,
             snapshotService: ws.snapshotService,
-            sandboxExecutor: ws.sandboxRunner,
             hookDispatcher: hookDispatcher,
             sessionStore: ws.sessionEventStore,
             projectConfigStore: ws.projectConfigStore,

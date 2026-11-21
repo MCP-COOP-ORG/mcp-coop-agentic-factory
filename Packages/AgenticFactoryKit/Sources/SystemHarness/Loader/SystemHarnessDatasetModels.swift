@@ -24,39 +24,6 @@ struct SystemHarnessSquadMemberDTO: Codable, Sendable, Equatable {
     let includesContextGraphIndex: Bool
     let maxContextGraphDepth: Int
     let maxReActIterations: Int
-
-    // periphery:ignore
-    init(
-        id: String? = nil,
-        actorCode: String,
-        roleSlug: String,
-        displayName: String,
-        indentationLevel: Int,
-        description: String,
-        promptTemplateName: String,
-        allowedTools: [String],
-        enabledCommands: [String]? = nil,
-        mcpAccessPolicy: String,
-        filesystemWriteAllowed: Bool,
-        includesContextGraphIndex: Bool,
-        maxContextGraphDepth: Int,
-        maxReActIterations: Int
-    ) {
-        self.id = id
-        self.actorCode = actorCode
-        self.roleSlug = roleSlug
-        self.displayName = displayName
-        self.indentationLevel = indentationLevel
-        self.description = description
-        self.promptTemplateName = promptTemplateName
-        self.allowedTools = allowedTools
-        self.enabledCommands = enabledCommands
-        self.mcpAccessPolicy = mcpAccessPolicy
-        self.filesystemWriteAllowed = filesystemWriteAllowed
-        self.includesContextGraphIndex = includesContextGraphIndex
-        self.maxContextGraphDepth = maxContextGraphDepth
-        self.maxReActIterations = maxReActIterations
-    }
 }
 
 // MARK: - DTO встроенного JSON-каталога системного харнеса
@@ -66,21 +33,10 @@ struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
     struct RolesDTO: Codable, Sendable, Equatable {
         let orchestratorDescription: String
         let subagentDescription: String
-
-        // periphery:ignore
-        init(orchestratorDescription: String, subagentDescription: String) {
-            self.orchestratorDescription = orchestratorDescription
-            self.subagentDescription = subagentDescription
-        }
     }
 
     struct NoticesDTO: Codable, Sendable, Equatable {
         let maxReActIterationsReached: String
-
-        // periphery:ignore
-        init(maxReActIterationsReached: String) {
-            self.maxReActIterationsReached = maxReActIterationsReached
-        }
     }
 
     /// DTO встроенной Slash-команды в манифесте каталога.
@@ -95,31 +51,6 @@ struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
         let blocksMutatingTools: Bool
         let iterationMultiplier: Int
         let templateFileName: String
-
-        // periphery:ignore
-        init(
-            kind: String,
-            title: String,
-            symbolName: String,
-            summary: String,
-            argumentHint: String? = nil,
-            executionStyle: String,
-            lifecycleMode: String,
-            blocksMutatingTools: Bool,
-            iterationMultiplier: Int,
-            templateFileName: String
-        ) {
-            self.kind = kind
-            self.title = title
-            self.symbolName = symbolName
-            self.summary = summary
-            self.argumentHint = argumentHint
-            self.executionStyle = executionStyle
-            self.lifecycleMode = lifecycleMode
-            self.blocksMutatingTools = blocksMutatingTools
-            self.iterationMultiplier = iterationMultiplier
-            self.templateFileName = templateFileName
-        }
     }
 
     let roles: RolesDTO
@@ -138,24 +69,6 @@ struct SystemHarnessCatalogDTO: Codable, Sendable, Equatable {
         case slashCommands
     }
 
-    // periphery:ignore
-    init(
-        roles: RolesDTO,
-        agentSquad: [SystemHarnessSquadMemberDTO] = [],
-        notices: NoticesDTO,
-        commands: [String: String],
-        tools: [AgentToolDefinition],
-        slashCommands: [SlashCommandEntryDTO] = []
-    ) {
-        self.roles = roles
-        self.agentSquad = agentSquad
-        self.notices = notices
-        self.commands = commands
-        self.tools = tools
-        self.slashCommands = slashCommands
-    }
-
-    // periphery:ignore
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.roles = try container.decode(RolesDTO.self, forKey: .roles)

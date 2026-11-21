@@ -40,7 +40,6 @@ struct HookPipelineTests {
         static let scriptFileName = "pre_tool_check.sh"
         static let secondScriptFileName = "should_not_run.sh"
         static let scriptBody = "#!/bin/sh\nexit 0\n"
-        static let contextHeader = "# Project Context Map\nCore headless modules."
         static let repeatUnit = "A"
         static let oversizedLength: Int = 400
         static let hookIDFirst = "custom.hook.first"

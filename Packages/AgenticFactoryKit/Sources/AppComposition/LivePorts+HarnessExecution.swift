@@ -9,20 +9,23 @@ import EngineSandbox
 import Foundation
 
 extension LiveOrchestrationAndInspectorPorts {
+    struct HarnessEntityToggleInput: Sendable {
+        let sessionID: UUID?
+        let actorTag: AgentActorTag
+        let entityID: String
+        let isEnabled: Bool
+        let harnessCatalog: HarnessCatalogSnapshot?
+        let agentCatalogStore: AgentCatalogStore
+        let sessionEventStore: JSONLSessionEventStore
+    }
+
     @concurrent
-    // swiftlint:disable:next function_parameter_count
     static func setHarnessEntityEnabledOffMainActor(
-        sessionID: UUID?,
-        actorTag: AgentActorTag,
-        entityID: String,
-        isEnabled: Bool,
-        harnessCatalog: HarnessCatalogSnapshot?,
-        agentCatalogStore: AgentCatalogStore,
-        sessionEventStore: JSONLSessionEventStore
+        _ input: HarnessEntityToggleInput
     ) async throws {
-        let roleDefaults = (try? agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
-        if let sessionID,
-           var manifest = try await sessionEventStore.loadManifest(sessionID: sessionID) {
+        let roleDefaults = (try? input.agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
+        if let sessionID = input.sessionID,
+           var manifest = try await input.sessionEventStore.loadManifest(sessionID: sessionID) {
             var workspace = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot()
             var rawByAgent = workspace.disabledHarnessIDsByAgent ?? [:]
             var parsedByAgent: [AgentActorTag: Set<String>] = [:]
@@ -32,35 +35,35 @@ extension LiveOrchestrationAndInspectorPorts {
                 }
             }
             var disabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-                for: actorTag,
-                catalog: harnessCatalog,
+                for: input.actorTag,
+                catalog: input.harnessCatalog,
                 sessionDisabledByAgent: parsedByAgent,
                 roleDefaultDisabledByAgent: roleDefaults
             )
-            if isEnabled {
-                disabled.remove(entityID)
+            if input.isEnabled {
+                disabled.remove(input.entityID)
             } else {
-                disabled.insert(entityID)
+                disabled.insert(input.entityID)
             }
-            rawByAgent[actorTag.code] = disabled.sorted()
+            rawByAgent[input.actorTag.code] = disabled.sorted()
             workspace.disabledHarnessIDsByAgent = rawByAgent
             manifest.workspaceSnapshot = workspace
-            try await sessionEventStore.saveManifest(manifest)
+            try await input.sessionEventStore.saveManifest(manifest)
             return
         }
 
-        let current = roleDefaults[actorTag] ?? HarnessEffectiveStateResolver.baselineDisabledIDs(
-            for: actorTag,
-            catalog: harnessCatalog,
+        let current = roleDefaults[input.actorTag] ?? HarnessEffectiveStateResolver.baselineDisabledIDs(
+            for: input.actorTag,
+            catalog: input.harnessCatalog,
             roleDefaultDisabledByAgent: roleDefaults
         )
         var updated = current
-        if isEnabled {
-            updated.remove(entityID)
+        if input.isEnabled {
+            updated.remove(input.entityID)
         } else {
-            updated.insert(entityID)
+            updated.insert(input.entityID)
         }
-        try agentCatalogStore.saveRoleDefaultDisabledHarnessIDs(updated, for: actorTag)
+        try input.agentCatalogStore.saveRoleDefaultDisabledHarnessIDs(updated, for: input.actorTag)
     }
 
     @concurrent

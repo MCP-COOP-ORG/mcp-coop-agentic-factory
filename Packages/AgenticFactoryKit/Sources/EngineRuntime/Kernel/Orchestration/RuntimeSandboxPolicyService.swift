@@ -48,11 +48,8 @@ package struct LocalPermissionRule: Codable, Sendable, Equatable, Hashable, Iden
 
 /// Детерминированный результат операции `git push` с типизированным `RuntimeDiagnosticCode`.
 package struct RuntimeGitPushOutcome: Sendable, Equatable {
-    // periphery:ignore
     package let branchName: String
-    // periphery:ignore
     package let isSuccess: Bool
-    // periphery:ignore
     package let diagnosticCode: RuntimeDiagnosticCode
 
     package init(branchName: String, isSuccess: Bool, diagnosticCode: RuntimeDiagnosticCode) {
@@ -64,9 +61,7 @@ package struct RuntimeGitPushOutcome: Sendable, Equatable {
 
 /// Детерминированный результат отката одного или всех изменённых файлов с типизированным `RuntimeDiagnosticCode`.
 package struct RuntimeChangesRevertOutcome: Sendable, Equatable {
-    // periphery:ignore
     package let revertedCount: Int
-    // periphery:ignore
     package let diagnosticCode: RuntimeDiagnosticCode?
 
     package init(revertedCount: Int, diagnosticCode: RuntimeDiagnosticCode?) {
@@ -133,7 +128,6 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Очищает все сессионные правила локальных разрешений при смене или закрытии чата.
-    // periphery:ignore
     package func clearSessionPermissionRules() {
         permissionRules.withLock { list in
             list.removeAll { $0.scope == .session }
@@ -178,7 +172,6 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Останавливает сессионный loopback-прокси.
-    // periphery:ignore
     package func stopEgressProxy() async {
         await egressProxyService.stop()
     }
@@ -200,21 +193,6 @@ package final class RuntimeSandboxPolicyService: Sendable {
             await egressProxyService.allowDomainForSession(normalized)
         }
         return updated
-    }
-
-    /// Удаляет домен из паспорта проекта.
-    // periphery:ignore
-    @discardableResult
-    package func removeAllowedNetworkDomain(
-        _ rawDomain: String,
-        projectID: UUID,
-        catalogService: SessionCatalogService
-    ) throws -> ProjectResourceConfig? {
-        let normalized = LocalPermissionTokens.normalizeDomain(rawDomain)
-        guard !normalized.isEmpty else {
-            return try catalogService.projectConfigStore.loadProjectConfig(id: projectID)
-        }
-        return try catalogService.removeAllowedNetworkDomain(normalized, projectID: projectID)
     }
 
     /// Проверяет соответствие домена белому списку проекта (точное совпадение или `*.example.com`).
@@ -281,7 +259,6 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Возвращает актуальный статус локального образа `Micro-VM` и количество прогретых инстансов в пуле.
-    // periphery:ignore
     package func microVMStatusSnapshot() async -> (status: MicroVMRuntimeStatus, warmInstanceCount: Int) {
         let status = await microVMImageStore.currentStatus()
         let warmCount = await microVMStandbyPool.warmInstanceCount()

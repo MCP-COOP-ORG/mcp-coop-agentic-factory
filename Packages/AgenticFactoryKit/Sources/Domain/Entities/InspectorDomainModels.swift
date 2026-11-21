@@ -5,14 +5,6 @@
 
 package import Foundation
 
-/// Общий контракт элемента инспектора, привязанного к критерию сортировки и фильтрации.
-package protocol InspectorCriterionAssociable: Identifiable, Equatable {
-    // periphery:ignore
-    associatedtype Criterion: Equatable
-    // periphery:ignore
-    var criterion: Criterion { get }
-}
-
 /// Общий контракт элемента инспектора, представляющего файл (имя, расширение и подсказка).
 package protocol InspectorFileNamedItem: Sendable {
     var fileName: String { get }
@@ -26,7 +18,7 @@ package extension InspectorFileNamedItem {
 }
 
 /// Контракт синхронизируемого элемента инспектора с сохранением стабильного `UUID` между обновлениями рантайма.
-package protocol InspectorRuntimeSyncableItem: InspectorCriterionAssociable, InspectorFileNamedItem,
+package protocol InspectorRuntimeSyncableItem: Identifiable, Equatable, InspectorFileNamedItem,
     Sendable where ID == UUID {
     var runtimeIdentityKey: String { get }
     func mergingRuntimeState(from updated: Self) -> Self

@@ -4,7 +4,6 @@
 // CONTEXT: Обеспечивает неблокирующую гидратацию и сохранение раскладки Pipeline, поагентного харнесса, пресетов и Keychain-ключей MCP.
 
 import Domain
-import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
@@ -33,62 +32,63 @@ extension LiveOrchestrationAndInspectorPorts {
         let roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
     }
 
+    struct OrchestrationOffloadInput: Sendable {
+        let sessionID: UUID?
+        let authority: WorkspaceAuthority?
+        let selectedAgent: AgentActorTag
+        let homeDirectoryURL: URL
+        let agentCatalogStore: AgentCatalogStore
+        let modelCatalogStore: ModelCatalogStore
+        let sessionEventStore: JSONLSessionEventStore
+        let harnessScanner: WorkspaceHarnessScanner
+        let contextGraphScanner: any WorkspaceContextGraphScanning
+        let turnOrchestrator: RuntimeTurnOrchestrator
+        let mcpSessionPool: MCPSessionPool
+        let mcpKeychainStore: any MCPKeychainStoring
+        let kernel: AgentKernel
+    }
+
     @concurrent
-    // swiftlint:disable:next function_parameter_count
     static func loadOrchestrationPayloadOffMainActor(
-        sessionID: UUID?,
-        authority: WorkspaceAuthority?,
-        selectedAgent: AgentActorTag,
-        homeDirectoryURL: URL,
-        agentCatalogStore: AgentCatalogStore,
-        modelCatalogStore: ModelCatalogStore,
-        sessionEventStore: JSONLSessionEventStore,
-        harnessScanner: WorkspaceHarnessScanner,
-        contextGraphScanner: WorkspaceContextGraphScanner,
-        turnOrchestrator: RuntimeTurnOrchestrator,
-        mcpSessionPool: MCPSessionPool,
-        mcpKeychainStore: any MCPKeychainStoring,
-        kernel: AgentKernel
+        _ input: OrchestrationOffloadInput
     ) async -> OrchestrationOffloadedPayload {
         let harnessProvider = DefaultSystemHarnessProvider.shared
         var (agentCatalog, modelChains) = loadBaseCatalogs(
-            agentCatalogStore: agentCatalogStore,
-            modelCatalogStore: modelCatalogStore,
+            agentCatalogStore: input.agentCatalogStore,
+            modelCatalogStore: input.modelCatalogStore,
             declaredAgents: harnessProvider.declaredSquadAgents
         )
         let sessionOverrides = await loadSessionWorkspaceOverrides(
-            sessionID: sessionID,
-            sessionEventStore: sessionEventStore,
+            sessionID: input.sessionID,
+            sessionEventStore: input.sessionEventStore,
             modelChains: &modelChains
         )
         let roleSpecsByTag = Dictionary(
             uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map { ($0.actorTag, $0) }
         )
 
-        let harness = buildOrchestrationHarnessContext(
-            authority: authority,
-            homeDirectoryURL: homeDirectoryURL,
-            agentCatalogStore: agentCatalogStore,
-            harnessScanner: harnessScanner,
-            turnOrchestrator: turnOrchestrator,
-            disabledHarnessIDsByAgent: sessionOverrides.disabledHarnessIDsByAgent,
-            agentCatalog: &agentCatalog
+        let harnessInput = HarnessContextBuildInput(
+            authority: input.authority, homeDirectoryURL: input.homeDirectoryURL,
+            agentCatalogStore: input.agentCatalogStore, harnessScanner: input.harnessScanner,
+            turnOrchestrator: input.turnOrchestrator,
+            disabledHarnessIDsByAgent: sessionOverrides.disabledHarnessIDsByAgent
         )
+        let harness = buildOrchestrationHarnessContext(harnessInput, agentCatalog: &agentCatalog)
 
-        let contextGraph = contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
-        let mcpSnapshots = await mcpSessionPool.currentSnapshots()
+        let contextGraph = input.contextGraphScanner.scanContextGraph(workspaceAuthority: input.authority)
+        let mcpSnapshots = await input.mcpSessionPool.currentSnapshots()
         let configuredMCPSecretKeysByServerID = loadConfiguredMCPSecrets(
             mcpSnapshots: mcpSnapshots,
-            mcpKeychainStore: mcpKeychainStore
+            mcpKeychainStore: input.mcpKeychainStore
         )
         let squad = await loadSquadTelemetry(
-            sessionID: sessionID, authority: authority, contextGraph: contextGraph,
-            turnOrchestrator: turnOrchestrator, kernel: kernel
+            sessionID: input.sessionID, authority: input.authority, contextGraph: contextGraph,
+            turnOrchestrator: input.turnOrchestrator, kernel: input.kernel
         )
 
         return OrchestrationOffloadedPayload(
-            activeManifest: agentCatalog.manifest(for: selectedAgent)
-                ?? AgentManifestDescriptor.defaultManifest(for: selectedAgent),
+            activeManifest: agentCatalog.manifest(for: input.selectedAgent)
+                ?? AgentManifestDescriptor.defaultManifest(for: input.selectedAgent),
             agentCatalog: agentCatalog,
             modelChains: modelChains,
             lifecycleStates: squad.lifecycleStates,
@@ -211,36 +211,39 @@ extension LiveOrchestrationAndInspectorPorts {
         return (squad.lifecycleStates, squad.workingContexts, telemetry)
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct HarnessContextBuildInput {
+        let authority: WorkspaceAuthority?
+        let homeDirectoryURL: URL
+        let agentCatalogStore: AgentCatalogStore
+        let harnessScanner: WorkspaceHarnessScanner
+        let turnOrchestrator: RuntimeTurnOrchestrator
+        let disabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
+    }
+
     private nonisolated static func buildOrchestrationHarnessContext(
-        authority: WorkspaceAuthority?,
-        homeDirectoryURL: URL,
-        agentCatalogStore: AgentCatalogStore,
-        harnessScanner: WorkspaceHarnessScanner,
-        turnOrchestrator: RuntimeTurnOrchestrator,
-        disabledHarnessIDsByAgent: [AgentActorTag: Set<String>],
+        _ input: HarnessContextBuildInput,
         agentCatalog: inout AgentCatalogConfiguration
     ) -> (
         harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>,
         roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
     ) {
-        let harnessCatalog = harnessScanner.scanHarness(
-            workspaceAuthority: authority,
-            homeDirectoryURL: homeDirectoryURL
+        let harnessCatalog = input.harnessScanner.scanHarness(
+            workspaceAuthority: input.authority,
+            homeDirectoryURL: input.homeDirectoryURL
         )
-        let roleDefaults = (try? agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
+        let roleDefaults = (try? input.agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
         let disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: .mainAgent,
             catalog: harnessCatalog,
-            sessionDisabledByAgent: disabledHarnessIDsByAgent,
+            sessionDisabledByAgent: input.disabledHarnessIDsByAgent,
             roleDefaultDisabledByAgent: roleDefaults
         )
         syncAgentHarnessOverrides(
-            disabledHarnessIDsByAgent: disabledHarnessIDsByAgent,
+            disabledHarnessIDsByAgent: input.disabledHarnessIDsByAgent,
             disabledHarnessIDs: disabledHarnessIDs,
             harnessCatalog: harnessCatalog,
-            turnOrchestrator: turnOrchestrator,
+            turnOrchestrator: input.turnOrchestrator,
             agentCatalog: &agentCatalog
         )
         return (harnessCatalog, disabledHarnessIDs, roleDefaults)
@@ -368,7 +371,7 @@ extension LiveOrchestrationAndInspectorPorts {
 
     @concurrent
     static func scanContextGraphOffMainActor(
-        scanner: WorkspaceContextGraphScanner,
+        scanner: any WorkspaceContextGraphScanning,
         authority: WorkspaceAuthority?
     ) async -> ContextGraphSnapshot {
         scanner.scanContextGraph(workspaceAuthority: authority)
@@ -376,7 +379,7 @@ extension LiveOrchestrationAndInspectorPorts {
 
     @concurrent
     static func scanWorkspaceChangesOffMainActor(
-        scanner: WorkspaceChangesScanner,
+        scanner: any WorkspaceChangesScanning,
         authority: WorkspaceAuthority
     ) async -> WorkspaceChangesScanResult {
         await scanner.scanChanges(for: authority)
@@ -384,7 +387,7 @@ extension LiveOrchestrationAndInspectorPorts {
 
     @concurrent
     static func buildDiffOffMainActor(
-        diffProvider: WorkspaceFileDiffProvider,
+        diffProvider: any WorkspaceFileDiffProviding,
         fileItem: AgentChangedFileItem,
         authority: WorkspaceAuthority
     ) async -> AgentFileDiffDocument {
@@ -397,7 +400,7 @@ extension LiveOrchestrationAndInspectorPorts {
         authority: WorkspaceAuthority?,
         catalogService: SessionCatalogService,
         sessionEventStore: JSONLSessionEventStore,
-        artifactStore: SessionArtifactStore
+        artifactStore: any SessionArtifactStoring
     ) async -> (logs: [AgentRuntimeLogRecord], artifacts: [AgentArtifactItem]) {
         let clearedAfter = await (try? sessionEventStore.loadManifest(sessionID: sessionID))?.logsClearedAt
         let logs = await (try? catalogService.loadSessionLogRecords(
@@ -407,7 +410,8 @@ extension LiveOrchestrationAndInspectorPorts {
         let recordedArtifacts = await (try? catalogService.loadSessionArtifacts(sessionID: sessionID)) ?? []
         let scannedArtifacts = artifactStore.scanSessionArtifacts(
             sessionID: sessionID,
-            workspaceAuthority: authority
+            workspaceAuthority: authority,
+            actorTag: .mainAgent
         ).acceptedArtifacts
 
         var seenKeys: Set<String> = []

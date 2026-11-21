@@ -214,7 +214,6 @@ package final class InMemoryKeychainStore: LLMKeychainStoring, MCPKeychainStorin
         "\(serverID)\(KeychainServiceTokens.mcpAccountSeparator)\(keyName)"
     }
 
-    // periphery:ignore
     package func reset() {
         llmStorage.withLock { $0.removeAll() }
         mcpStorage.withLock { $0.removeAll() }
@@ -311,7 +310,6 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
         }
     }
 
-    // periphery:ignore
     package static func clearRuntimeCache() {
         coordinatorLock.withLock { _ in
             unlockedVaultCache.withLock { $0.removeAll() }

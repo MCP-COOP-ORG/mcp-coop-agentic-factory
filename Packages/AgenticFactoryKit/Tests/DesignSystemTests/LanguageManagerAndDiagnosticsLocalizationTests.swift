@@ -18,7 +18,6 @@ private final class InMemoryProfileStoreStub: AppProfileStoring {
         var contextGraphMode: AgentContextGraphMode = .enabled
         var apiRateLimitMode: AgentAPIRateLimitMode = .unlimited
         var sandboxRoutingPolicy: SandboxRoutingPolicy = .autoHybrid
-        var trustedHookDigests: Set<String> = []
         var lastActiveSessionID: UUID?
         var autoCleanEmptyScratchSessions = true
         var externalIDE: ExternalIDESelection?
@@ -60,11 +59,6 @@ private final class InMemoryProfileStoreStub: AppProfileStoring {
         set { state.withLock { $0.sandboxRoutingPolicy = newValue } }
     }
 
-    nonisolated var trustedHookDigests: Set<String> {
-        get { state.withLock { $0.trustedHookDigests } }
-        set { state.withLock { $0.trustedHookDigests = newValue } }
-    }
-
     nonisolated var lastActiveSessionID: UUID? {
         get { state.withLock { $0.lastActiveSessionID } }
         set { state.withLock { $0.lastActiveSessionID = newValue } }
@@ -78,18 +72,6 @@ private final class InMemoryProfileStoreStub: AppProfileStoring {
     nonisolated var externalIDE: ExternalIDESelection? {
         get { state.withLock { $0.externalIDE } }
         set { state.withLock { $0.externalIDE = newValue } }
-    }
-
-    nonisolated func isHookDigestTrusted(_ sha256Hex: String) -> Bool {
-        state.withLock { $0.trustedHookDigests.contains(sha256Hex) }
-    }
-
-    nonisolated func trustHookDigest(_ sha256Hex: String) {
-        state.withLock { _ = $0.trustedHookDigests.insert(sha256Hex) }
-    }
-
-    nonisolated func resetToDefaults() {
-        state.withLock { $0 = State() }
     }
 }
 

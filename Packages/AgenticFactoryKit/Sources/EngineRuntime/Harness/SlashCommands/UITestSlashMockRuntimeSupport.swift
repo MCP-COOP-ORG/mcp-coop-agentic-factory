@@ -8,7 +8,6 @@ package import Foundation
 import CommonFoundation
 
 /// Реестр идентификаторов и фикстур детерминированного UI-тестового сценария Slash-команд.
-// periphery:ignore
 package enum UITestSlashMockTokens: Sendable {
     package static let mockModelUUIDString = "00000000-0000-4000-8000-0000000051A5"
     package static let mockModelTitle = "UI Test Mock Model"
@@ -57,7 +56,6 @@ package final class UITestInMemoryLLMKeychainStore: LLMKeychainStoring, Sendable
 }
 
 /// Фабрика предзаполнения каталога моделей и ключей для чистого тестового профиля.
-// periphery:ignore
 package enum UITestSlashMockBootstrap: Sendable {
     package static var mockModelID: UUID {
         UUID(uuidString: UITestSlashMockTokens.mockModelUUIDString) ?? UUID()

@@ -349,10 +349,8 @@ package enum HarnessMCPOrderEngine {
 
 /// Чистый движок 3-группового порядка сущностей харнесса (`Rules`, `Skills`, `Hooks`): `Pinned → Active → Inactive`.
 package enum HarnessEntityOrderEngine {
-    // periphery:ignore:parameters enabledIDs
     package static func orderedEntities(
         from entities: [HarnessEntityDescriptor],
-        enabledIDs: Set<String>,
         ribbonSnapshot: SessionTileListSnapshot?
     ) -> [HarnessEntityDescriptor] {
         if entities.allSatisfy({ $0.kind == .hookEvent }) {
@@ -385,12 +383,10 @@ package enum HarnessEntityOrderEngine {
         return event.lifecycleSortOrder
     }
 
-    // periphery:ignore:parameters enabledIDs
     package static func togglePin(
         entityID: String,
         in ribbonSnapshot: SessionTileListSnapshot?,
-        entities: [HarnessEntityDescriptor],
-        enabledIDs: Set<String> = []
+        entities: [HarnessEntityDescriptor]
     ) -> SessionTileListSnapshot {
         HarnessThreeGroupOrderEngine.togglePin(
             itemID: entityID,
@@ -402,13 +398,11 @@ package enum HarnessEntityOrderEngine {
         )
     }
 
-    // periphery:ignore:parameters enabledIDs
     package static func reorder(
         sourceID: String,
         before targetID: String,
         in ribbonSnapshot: SessionTileListSnapshot?,
-        entities: [HarnessEntityDescriptor],
-        enabledIDs: Set<String> = []
+        entities: [HarnessEntityDescriptor]
     ) -> SessionTileListSnapshot {
         HarnessThreeGroupOrderEngine.reorder(
             move: .init(sourceID: sourceID, targetID: targetID),

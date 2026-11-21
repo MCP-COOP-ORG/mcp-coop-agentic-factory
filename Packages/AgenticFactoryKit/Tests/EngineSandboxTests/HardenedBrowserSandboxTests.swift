@@ -372,17 +372,8 @@ private actor MockEgressProxyService: SandboxEgressProxying {
         endpoint
     }
 
-    func setDomainAuthorizationHandler(_ handler: SandboxDomainAuthorizationHandler?) async {}
     func allowDomainForSession(_ domain: String) async {
         domains.insert(domain)
-    }
-
-    func clearAllowedSessionDomains() async {
-        domains.removeAll()
-    }
-
-    func allowedSessionDomains() async -> Set<String> {
-        domains
     }
 
     func updateAllowedLoopbackPorts(_ updatedPorts: Set<UInt16>) async {

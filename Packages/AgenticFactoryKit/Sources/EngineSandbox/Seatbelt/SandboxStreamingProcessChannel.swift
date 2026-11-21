@@ -215,7 +215,6 @@ package final class SandboxStreamingProcessChannel: Sendable {
         return stderrState.withLock { Array($0.lines) }
     }
 
-    // periphery:ignore
     package var isRunning: Bool {
         process.isRunning
     }

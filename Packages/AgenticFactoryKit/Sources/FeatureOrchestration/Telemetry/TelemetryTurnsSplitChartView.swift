@@ -385,7 +385,7 @@ struct TelemetryTurnsSplitChartView: View {
         let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
         hoveredAnchorX = spaceFrame.minX + location.x
         hoveredAnchorTopY = spaceFrame.minY + location.y
-        hoveredSegment = TelemetrySegmentHoverPayload(turnLabel: turn.label, segment: segment)
+        hoveredSegment = TelemetrySegmentHoverPayload(segment: segment)
     }
 
     private func handleTurnsTap(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {

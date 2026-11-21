@@ -92,12 +92,6 @@ package extension SandboxTokens {
     static let loopbackIPv4Address = SandboxEgressProxyEndpoint.defaultLoopbackHost
 
     static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
-    // periphery:ignore
-    static let envKeyTestPickProjectPath = "MCP_COOP_TEST_PICK_PROJECT_PATH"
-    // periphery:ignore
-    static let envKeyTestPickContextFiles = "MCP_COOP_TEST_PICK_CONTEXT_FILES"
-    // periphery:ignore
-    static let envKeyTestPickExternalIDEPath = "MCP_COOP_TEST_PICK_EXTERNAL_IDE_PATH"
     static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
     static let envKeyXCTestBundlePath = "XCTestBundlePath"
     static let unitTestDefaultProfileFolderPrefix = "mcp-coop-unittest-profile-"

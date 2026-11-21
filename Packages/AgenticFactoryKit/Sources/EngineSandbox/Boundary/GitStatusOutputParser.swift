@@ -18,13 +18,10 @@ enum GitStatusParserTokens: Sendable {
 
 /// Разобранная запись одного файла из вывода `git status --porcelain=v1 -z`.
 package struct GitPorcelainStatusEntry: Sendable, Equatable {
-    // periphery:ignore
-    package let statusCode: String
     package let relativePath: String
     package let kind: AgentChangeKind
 
-    package init(statusCode: String, relativePath: String, kind: AgentChangeKind) {
-        self.statusCode = statusCode
+    package init(relativePath: String, kind: AgentChangeKind) {
         self.relativePath = relativePath
         self.kind = kind
     }
@@ -75,7 +72,6 @@ package enum GitStatusOutputParser: Sendable {
 
             entries.append(
                 GitPorcelainStatusEntry(
-                    statusCode: xy,
                     relativePath: rawRelativePath,
                     kind: resolveChangeKind(fromStatusCode: xy)
                 )

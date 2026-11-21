@@ -2,16 +2,16 @@
 id: "graph:index"
 entityType: "GraphIndex"
 title: "MCP COOP — Architecture Context Index"
-summary: "Native macOS 26+ Swift 6.2 agentic IDE and harness orchestrator built on a 17-target modular SPM package."
+summary: "Native macOS 27.0+ Swift 6.4 agentic IDE and harness orchestrator built on a 17-target modular SPM package with strict memory safety."
 layer: "CrossCutting"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-21"
 tags: ["architecture-map", "hexagonal-kit"]
 workspace:
   source_roots: ["App", "Packages/AgenticFactoryKit/Sources"]
   test_roots: ["Packages/AgenticFactoryKit/Tests", "UITests"]
   code_extensions: [".swift"]
-  ignored_dirs: [".build", "DerivedData", "agentic-factory", "agentic-factoryTests", "agentic-factoryUITests"]
+  ignored_dirs: [".build", "DerivedData"]
   forbidden_tags: ["swift", "swift6", "swiftui", "macos", "apple", "spm", "xcode"]
 relations:
   - type: "CONTAINS"
@@ -30,7 +30,7 @@ relations:
 
 # MCP COOP (`AgenticFactoryKit`) — Architecture Context Root
 
-Native macOS 26+ agentic development environment (`MCP COOP.app`, scheme `AgenticFactoryApp`) engineered as a thin Xcode entry shell over a single multi-target Swift 6.2 package (`Packages/AgenticFactoryKit`: `17` source targets + `10` instant `Swift Testing` targets).
+Native macOS 27.0+ agentic development environment (`MCP COOP.app`, schemes `AgenticFactoryApp` / `AgenticFactoryApp-Verify` / `AgenticFactoryApp-Release`) engineered as a thin Xcode entry shell over a single multi-target Swift 6.4 package (`Packages/AgenticFactoryKit`: `17` source targets + `10` parallel `Swift Testing` targets, `.strictMemorySafety()` `SE-0458`).
 
 ## 1. Level-1 Architectural Systems (`5` Radial Branches)
 
@@ -47,5 +47,21 @@ Native macOS 26+ agentic development environment (`MCP COOP.app`, scheme `Agenti
 - **Strict Engine / UI Decoupling:** `Feature*`, `DesignSystem`, and `PresentationState` NEVER import `Engine*` or `PlatformServices`; cross-layer calls traverse `*ActionPort` struct witnesses bound exclusively in `AppComposition`.
 - **Narrow Visibility & SDK Encapsulation:** `0` `public` declarations exist outside `AppComposition`; third-party SDKs are isolated via `internal import` (`MCP` in `EngineRuntime`, `SwiftTerm` in `FeatureTerminal`, `STTextView` in `FeatureSourceControl`).
 - **Non-Blocking Main Thread (`SE-0461`):** Every disk I/O, Git, Keychain, or AST call invoked from `AppComposition` MUST run inside `@concurrent` background helpers (`LivePorts+BackgroundExecution`).
-- **Zero-Hardcode & Cohesive Modularity:** `100%` of colors, metrics, typography, SF Symbols (`AppSymbols`), and EN/RU strings (`Localizable.xcstrings`) live in `DesignSystem`; every `.swift` file stays strictly `< 500` lines.
-- **Authoritative Quality Gate:** `make verify` (`make audit` + `swift test` + `xcodebuild`) MUST pass with `0` issues and `0` warnings.
+- **Zero-Hardcode & Cohesive Modularity:** `100%` of colors, metrics, typography, SF Symbols (`AppSymbols`), and EN/RU strings (`Localizable.xcstrings`) live in `DesignSystem`; every `.swift` file stays strictly `<= 500` lines (`function_body_length <= 55`).
+- **Authoritative 6-Contour Quality Gate:** `make verify` (`kit_audit_engine` + `03-context-check --strict` + `SwiftFormat --lint` + `SwiftLint --strict` + `swift test` across `10` targets + `xcodebuild` `0` strict warnings + `Periphery --strict`) MUST pass with `0` issues and `0` warnings.
+
+## 3. Compiler, Complexity & Zero-Bypass Standards
+
+- **Swift 6.4 Strict Flags:** `.strictMemorySafety()` (`SE-0458`), `ExistentialAny`, `InternalImportsByDefault`, `NonisolatedNonsendingByDefault` (`SE-0461`); localize `unsafe` to minimal C/POSIX calls and wrap `~Copyable` `Mutex` in `Sendable` box classes across escaping/`async` boundaries.
+- **Hard Ceilings & Anti-Cheat:** `<= 500` lines/file, `function_body_length <= 55`, `closure_body_length <= 45`, `cyclomatic_complexity <= 10`, `function_parameter_count <= 5` (use typed `*Request`/`*Context` structs), `0` `// periphery:ignore`, and `0` quality-rule `// swiftlint:disable` in `App/` and `Sources/` (enforced by `scripts/kit_audit_engine.py`).
+- **Staged Retention:** `EngineSandbox/MicroVM/**` is engine-tested and explicitly retained in `.periphery.yml` pending `FeatureSettings` UI & entitlement wiring (`spec/microvm-settings-integration-sdd.md`); legacy archives live outside the repo in `../agentic-factory-archive/`.
+
+## 4. AI Navigation Map (Task -> Entry Node)
+
+| Engineering Task | Start Here |
+| :--- | :--- |
+| UI screens, theming, EN/RU copy, AppKit panels | `sys-features`, `sys-presentation` (`DesignSystem`, `PresentationState`) |
+| Cross-layer `UI <-> Engine` port wiring & bootstrap | `sys-foundation` (`mod-domain-ports`), `sys-app` (`mod-app-composition`) |
+| Agent loop `[THK]⇄[DEC]→[EXC]`, LLM, MCP, telemetry | `sys-engine` (`mod-engine-runtime-*`, `mod-engine-context-*`) |
+| Sandbox, Seatbelt, Git/APFS shadow diffs, Micro-VM | `sys-engine` (`mod-engine-sandbox-*`), `spec/microvm-settings-integration-sdd.md` |
+| Quality gates, build scripts, Swift 6.4 policy | `AGENTS.md`, `spec/swift64-six-contour-quality-gate-sdd.md`, `Makefile` |

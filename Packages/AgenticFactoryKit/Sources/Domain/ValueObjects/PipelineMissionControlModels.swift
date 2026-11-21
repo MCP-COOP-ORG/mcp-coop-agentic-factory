@@ -69,7 +69,6 @@ package enum PipelineSlotDegradationKind: String, Sendable, Equatable, Hashable 
 
 /// Чистая проекция разрешённого состояния когнитивного модуля `[THK]`, `[DEC]` или `[EXC]`.
 package struct PipelineSlotResolutionSummary: Sendable, Equatable, Hashable {
-    // periphery:ignore
     package let slot: AgentModelModuleKind
     package let resolvedModelIDs: [UUID]
     package let isSessionOverride: Bool
@@ -88,6 +87,14 @@ package struct PipelineSlotResolutionSummary: Sendable, Equatable, Hashable {
         self.isSessionOverride = isSessionOverride
         self.showsDefaultFallbackBadge = showsDefaultFallbackBadge
         self.degradationHint = degradationHint
+    }
+
+    package func hash(into hasher: inout Hasher) {
+        hasher.combine(slot)
+        hasher.combine(resolvedModelIDs)
+        hasher.combine(isSessionOverride)
+        hasher.combine(showsDefaultFallbackBadge)
+        hasher.combine(degradationHint)
     }
 
     /// Детерминированно вычисляет состояние слота с учётом изоляции `[DEC]` и режима инженерии.

@@ -20,7 +20,6 @@ struct NetworkAndShellInspectionTests {
         static let homePath = "/Users/developer"
         static let allowedTestDomain = "allowed.example.test"
         static let wildcardPattern = "*.sub.example.test"
-        static let wildcardMatchDomain = "api.sub.example.test"
         static let deniedTestDomain = "denied.example.test"
         static let publicIPv4 = "93.184.216.34"
         static let publicIPv6 = "2606:2800:220:1:248:1893:25c8:1946"
@@ -42,7 +41,8 @@ struct NetworkAndShellInspectionTests {
         try SandboxTokens.bootstrapUserProfileHierarchy(homeDirectoryURL: tempHomeURL)
         let profileRoot = SandboxTokens.userProfileRootURL(homeDirectoryURL: tempHomeURL)
         var dirStat = Darwin.stat()
-        #expect(Darwin.lstat(profileRoot.path, &dirStat) == 0)
+        let lstatStatus = unsafe Darwin.lstat(profileRoot.path, &dirStat)
+        #expect(lstatStatus == 0)
         #expect((dirStat.st_mode & Fixtures.permissionMask) == mode_t(SandboxTokens.ownerOnlyDirectoryPermissions))
 
         let sampleData = Data("agentic-factory-sha256".utf8)

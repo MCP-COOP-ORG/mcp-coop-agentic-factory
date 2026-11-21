@@ -9,7 +9,6 @@ import Domain
 import EngineRuntime
 import EngineSandbox
 import Foundation
-import PlatformServices
 
 /// Слабая ссылка на `WorkbenchStateContainer`, устраняющая циклическую зависимость при сборке портов.
 package final class WorkbenchCoordinatorBox {

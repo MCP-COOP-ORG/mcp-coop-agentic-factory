@@ -30,7 +30,6 @@ package enum MCPSessionPoolError: Error, LocalizedError, Sendable, Equatable {
 enum MCPSessionPoolTokens: Sendable {
     static let clientName = "AgenticFactory"
     static let clientVersion = "1.0.0"
-    // periphery:ignore
     static let fallbackResourceFileName = "resource.bin"
     static let notMCPServerError = "Not an MCP server entity"
     static let missingSecretsPrefix = "Missing secrets in Keychain: "
@@ -79,16 +78,6 @@ package actor MCPSessionPool: MCPSessionPooling {
         self.toolCallTimeoutMilliseconds = toolCallTimeoutMilliseconds
         self.escalationHandler = escalationHandler
         self.egressProxyEndpointProvider = egressProxyEndpointProvider
-    }
-
-    // periphery:ignore
-    package func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) {
-        self.escalationHandler = handler
-    }
-
-    // periphery:ignore
-    package func setEgressProxyEndpointProvider(_ provider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?) {
-        self.egressProxyEndpointProvider = provider
     }
 
     // swiftlint:disable:next async_without_await
@@ -189,7 +178,6 @@ package actor MCPSessionPool: MCPSessionPooling {
         }
     }
 
-    // periphery:ignore
     package func disconnectAll() async {
         for serverID in Array(sessions.keys) {
             await disconnectServer(serverID: serverID)
@@ -200,8 +188,7 @@ package actor MCPSessionPool: MCPSessionPooling {
     package func callTool(
         serverID: String,
         toolName: String,
-        argumentsJSON: String,
-        workspaceAuthority: WorkspaceAuthority?
+        argumentsJSON: String
     ) async throws -> AgentToolExecutionOutput {
         guard let (client, transport) = sessions[serverID] else {
             throw MCPSessionPoolError.serverNotConnected(serverID: serverID)
@@ -259,11 +246,9 @@ package actor MCPSessionPool: MCPSessionPooling {
         )
     }
 
-    // periphery:ignore
     package func readResource(
         serverID: String,
-        uri: String,
-        workspaceAuthority: WorkspaceAuthority?
+        uri: String
     ) async throws -> MCPResourceReadPayload {
         guard let (client, transport) = sessions[serverID] else {
             throw MCPSessionPoolError.serverNotConnected(serverID: serverID)
@@ -299,7 +284,6 @@ package actor MCPSessionPool: MCPSessionPooling {
         }
 
         return MCPResourceReadPayload(
-            serverID: serverID,
             uri: uri,
             suggestedFileName: suggestedName,
             mimeType: content.mimeType,

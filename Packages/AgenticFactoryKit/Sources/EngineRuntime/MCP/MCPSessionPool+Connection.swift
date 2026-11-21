@@ -131,9 +131,7 @@ extension MCPSessionPool {
                 server: server,
                 transportKind: transportKind,
                 envKeys: envKeys,
-                tools: tools,
-                resources: resources,
-                transport: transport
+                sessionData: ConnectedSessionData(tools: tools, resources: resources, transport: transport)
             )
             sessions[server.id] = (client, transport)
             snapshots[server.id] = snapshot
@@ -156,19 +154,22 @@ extension MCPSessionPool {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct ConnectedSessionData {
+        let tools: [Tool]
+        let resources: [Resource]
+        let transport: any Transport
+    }
+
     private func buildConnectedSnapshot(
         server: HarnessEntityDescriptor,
         transportKind: HarnessMCPTransportKind,
         envKeys: [String],
-        tools: [Tool],
-        resources: [Resource],
-        transport: any Transport
+        sessionData: ConnectedSessionData
     ) async -> MCPServerSessionSnapshot {
-        let discoveredTools = tools.map {
+        let discoveredTools = sessionData.tools.map {
             schemaAdapter.makeDiscoveredDescriptor(from: $0, serverID: server.id, serverTitle: server.title)
         }
-        let discoveredResources = resources.map { res in
+        let discoveredResources = sessionData.resources.map { res in
             MCPDiscoveredResourceDescriptor(
                 serverID: server.id,
                 serverTitle: server.title,
@@ -178,7 +179,7 @@ extension MCPSessionPool {
                 mimeType: res.mimeType
             )
         }
-        let recentStderr = await (transport as? MCPSandboxStdioTransport)?.recentStderrLines() ?? []
+        let recentStderr = await (sessionData.transport as? MCPSandboxStdioTransport)?.recentStderrLines() ?? []
         return MCPServerSessionSnapshot(
             serverID: server.id,
             serverTitle: server.title,

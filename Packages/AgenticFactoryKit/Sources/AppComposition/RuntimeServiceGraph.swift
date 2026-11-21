@@ -5,11 +5,11 @@
 
 package import DesignSystem
 package import Domain
-package import EngineContext
 package import EngineRuntime
 package import EngineSandbox
 package import Foundation
-package import PlatformServices
+import EngineContext
+import PlatformServices
 
 /// Доменные ошибки связующего слоя боевых адаптеров `AppComposition`.
 enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equatable {
@@ -95,43 +95,27 @@ package enum CompositionEnvironmentTokens {
 /// Сборочный контейнер боевых сервисов Фаз 1–2 и координатор активной сессии `AgentKernel`.
 package final class RuntimeServiceGraph {
     package let homeDirectoryURL: URL
-    // periphery:ignore
-    package let profileRootURL: URL
-    package let profileStore: AppProfileStore
+    package let profileStore: any AppProfileStoring
     package let languageManager: LanguageManager
     package let llmKeychainStore: any LLMKeychainStoring
     package let mcpKeychainStore: any MCPKeychainStoring
-    package let speechService: SpeechAnalyzerService
-    package let workspaceSystem: WorkspaceSystemService
+    package let speechService: any SpeechTranscribing
+    package let workspaceSystem: any WorkspaceSystemIntegrating
     package let modelCatalogStore: ModelCatalogStore
     package let agentCatalogStore: AgentCatalogStore
     package let projectConfigStore: ProjectConfigStore
     package let eventBus: AgentEventBus
     package let sessionEventStore: JSONLSessionEventStore
-    // periphery:ignore
-    package let telemetryStore: JSONLTelemetryStore
-    package let artifactStore: SessionArtifactStore
-    // periphery:ignore
-    package let scratchProvider: ScratchWorkspaceProvider
-    // periphery:ignore
-    package let snapshotService: WorkspaceSnapshotService
-    package let changesScanner: WorkspaceChangesScanner
-    package let diffProvider: WorkspaceFileDiffProvider
-    // periphery:ignore
-    package let revertService: WorkspaceChangesRevertService
+    package let artifactStore: any SessionArtifactStoring
+    package let changesScanner: any WorkspaceChangesScanning
+    package let diffProvider: any WorkspaceFileDiffProviding
     package let shadowDryRunService: ShadowWorkspaceDryRunService
     package let sandboxRunner: SandboxProcessRunner
     package let egressProxyService: SandboxEgressProxyService
     package let browserSessionRegistry: BrowserSessionRegistry
-    package let contextGraphScanner: WorkspaceContextGraphScanner
+    package let contextGraphScanner: any WorkspaceContextGraphScanning
     package let harnessScanner: WorkspaceHarnessScanner
     package let mcpSessionPool: MCPSessionPool
-    // periphery:ignore
-    package let llmClient: URLSessionLLMStreamingClient
-    // periphery:ignore
-    package let decisionsClient: URLSessionLLMDecisionsClient
-    // periphery:ignore
-    package let compactionService: SessionContextCompactionService
     package let catalogService: SessionCatalogService
     package let kernel: AgentKernel
     package let turnOrchestrator: RuntimeTurnOrchestrator
@@ -159,7 +143,6 @@ package final class RuntimeServiceGraph {
             environmentOverride: environmentOverride
         )
         self.homeDirectoryURL = core.homeURL
-        self.profileRootURL = core.profileRootURL
         self.profileStore = core.profileStore
         self.languageManager = core.languageManager
         self.llmKeychainStore = core.llmKeychain
@@ -173,13 +156,9 @@ package final class RuntimeServiceGraph {
         self.projectConfigStore = ws.projectConfigStore
         self.eventBus = ws.eventBus
         self.sessionEventStore = ws.sessionEventStore
-        self.telemetryStore = ws.telemetryStore
         self.artifactStore = ws.artifactStore
-        self.scratchProvider = ws.scratchProvider
-        self.snapshotService = ws.snapshotService
         self.changesScanner = ws.changesScanner
         self.diffProvider = ws.diffProvider
-        self.revertService = ws.revertService
         self.shadowDryRunService = ws.shadowDryRunService
         self.sandboxRunner = ws.sandboxRunner
         self.egressProxyService = ws.egressProxyService
@@ -189,17 +168,12 @@ package final class RuntimeServiceGraph {
 
         let exec = Self.makeExecutionBundle(
             ws: ws,
-            keychains: (core.llmKeychain, core.mcpKeychain),
-            profileStore: core.profileStore,
-            bridge: self.escalationBridge,
-            homeURL: core.homeURL
+            core: core,
+            bridge: self.escalationBridge
         )
         self.mcpSessionPool = exec.mcpSessionPool
-        self.llmClient = exec.llmClient
-        self.decisionsClient = exec.decisionsClient
         self.catalogService = exec.catalogService
         self.kernel = exec.kernel
-        self.compactionService = exec.compactionService
         self.sandboxPolicyService = exec.sandboxPolicyService
         self.mcpManagementService = exec.mcpManagementService
         self.slashAndMentionService = exec.slashAndMentionService

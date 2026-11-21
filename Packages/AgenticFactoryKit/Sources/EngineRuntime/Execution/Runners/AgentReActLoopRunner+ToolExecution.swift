@@ -87,8 +87,7 @@ extension AgentReActLoopRunner {
             }
 
             callIndex = await executeLoopWorkspaceChunk(
-                toolCalls: toolCalls,
-                callIndex: callIndex,
+                slice: ToolCallSlice(toolCalls: toolCalls, callIndex: callIndex),
                 toolContext: toolContext,
                 state: &state,
                 context: context,
@@ -99,15 +98,20 @@ extension AgentReActLoopRunner {
         return (nil, iterationWorkspaceToolResults)
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct ToolCallSlice {
+        let toolCalls: [AgentToolCall]
+        let callIndex: Int
+    }
+
     private func executeLoopWorkspaceChunk(
-        toolCalls: [AgentToolCall],
-        callIndex: Int,
+        slice: ToolCallSlice,
         toolContext: AgentToolExecutionContext,
         state: inout LoopToolMutableState,
         context: LoopToolContext,
         iterationWorkspaceToolResults: inout [AgentToolResult]
     ) async -> Int {
+        let toolCalls = slice.toolCalls
+        let callIndex = slice.callIndex
         let stepToolContext = toolContext.withCognitiveRouting(
             moduleKind: context.activeModule,
             isExecutionModuleActive: context.hasSeparateExecutionChain
@@ -127,11 +131,13 @@ extension AgentReActLoopRunner {
                         systemHarnessProvider: systemHarnessProvider
                     ) == nil
             },
-            onStepStarted: context.onStepStarted,
-            onStepCompleted: context.onStepCompleted,
-            onCaptureFileCheckpoint: context.onCaptureFileCheckpoint,
-            onLogEmitted: context.onLogEmitted,
-            onWorkspaceToolCompleted: context.onWorkspaceToolCompleted
+            callbacks: CognitiveNodeChainExecutor.WorkspaceChunkCallbacks(
+                onStepStarted: context.onStepStarted,
+                onStepCompleted: context.onStepCompleted,
+                onCaptureFileCheckpoint: context.onCaptureFileCheckpoint,
+                onLogEmitted: context.onLogEmitted,
+                onWorkspaceToolCompleted: context.onWorkspaceToolCompleted
+            )
         )
 
         for (toolResult, completedStep) in chunkOutcome.outcomes {
@@ -156,18 +162,22 @@ extension AgentReActLoopRunner {
         context: LoopToolContext
     ) async -> AgentReActLoopOutcome? {
         let consultationOutcome = await consultationCoordinator.consult(
-            sessionID: context.sessionID,
-            actorTag: context.actorTag,
-            returnModule: context.activeModule,
-            toolCall: call,
-            decisionSystemPrompt: context.decisionSystemPrompt,
-            decisionChain: context.decisionChain,
-            isReadOnlyMode: context.blocksMutatingTools,
+            DecisionConsultationCoordinator.ConsultationRequest(
+                sessionID: context.sessionID,
+                actorTag: context.actorTag,
+                returnModule: context.activeModule,
+                toolCall: call,
+                decisionSystemPrompt: context.decisionSystemPrompt,
+                decisionChain: context.decisionChain,
+                isReadOnlyMode: context.blocksMutatingTools
+            ),
             onActiveModuleChanged: context.onActiveModuleChanged,
-            onStepStarted: context.onStepStarted,
-            onStepCompleted: context.onStepCompleted,
-            onLogEmitted: context.onLogEmitted,
-            onStepTelemetryEmitted: context.onStepTelemetryEmitted
+            callbacks: CognitiveDecisionNodeRunner.Callbacks(
+                onStepStarted: context.onStepStarted,
+                onStepCompleted: context.onStepCompleted,
+                onLogEmitted: context.onLogEmitted,
+                onStepTelemetryEmitted: context.onStepTelemetryEmitted
+            )
         )
 
         switch consultationOutcome {
@@ -178,11 +188,13 @@ extension AgentReActLoopRunner {
                 using: context.loopClock
             )
             return await DecisionConsultationCoordinator.applyShortCircuitEscalation(
-                escalationText: escalationText,
-                priorAccumulatedResponse: state.totalAccumulatedResponse,
-                executedSteps: state.executedSteps,
-                modifiedRelativePaths: state.allModifiedRelativePaths,
-                totalDurationMilliseconds: finalDuration,
+                DecisionConsultationCoordinator.ShortCircuitEscalationInput(
+                    escalationText: escalationText,
+                    priorAccumulatedResponse: state.totalAccumulatedResponse,
+                    executedSteps: state.executedSteps,
+                    modifiedRelativePaths: state.allModifiedRelativePaths,
+                    totalDurationMilliseconds: finalDuration
+                ),
                 onChunkEmitted: context.onChunkEmitted,
                 onTurnCheckpointUpdated: context.onTurnCheckpointUpdated
             )

@@ -157,7 +157,6 @@ final class ContextGraphLayoutEngine {
         }
     }
 
-    // periphery:ignore
     func isPinned(_ nodeID: String) -> Bool {
         pinnedNodeIDs.contains(nodeID)
     }

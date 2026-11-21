@@ -191,7 +191,7 @@ package struct AgentArtifactItem: InspectorRuntimeSyncableItem, Sendable, Equata
 }
 
 /// Группа файлов-артефактов, объединённых общей категорией сортировки.
-package struct AgentArtifactCategoryGroup: InspectorCriterionAssociable, Sendable, Equatable, Hashable, Codable {
+package struct AgentArtifactCategoryGroup: Identifiable, Sendable, Equatable, Hashable, Codable {
     package var id: AgentArtifactKind {
         kind
     }

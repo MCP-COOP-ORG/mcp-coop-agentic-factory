@@ -101,10 +101,6 @@ private final class MockWebViewSession: HardenedWebViewSessionControlling {
         )
     }
 
-    func stageUploadFiles(_ fileURLs: [URL]) throws -> [URL] {
-        fileURLs
-    }
-
     // swiftlint:disable:next async_without_await
     func setHorizonMode(_ mode: BrowserNetworkHorizonMode) async throws {
         hostFacts = BrowserHostFactsSnapshot(horizonMode: mode, currentURL: hostFacts.currentURL)
@@ -113,8 +109,6 @@ private final class MockWebViewSession: HardenedWebViewSessionControlling {
     func setInteractiveTakeoverEnabled(_ isEnabled: Bool) {
         isInteractiveTakeoverEnabled = isEnabled
     }
-
-    func clearPendingHandoff() {}
 }
 
 extension CommandContextAndDispatcherToolsTests {

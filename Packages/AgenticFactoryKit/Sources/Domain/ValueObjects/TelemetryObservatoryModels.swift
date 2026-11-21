@@ -59,7 +59,6 @@ package struct TelemetryBarSegment: Identifiable, Sendable, Equatable, Hashable 
     package let displayName: String
     package let tokens: Int
     package let shareRatio: Double
-    // periphery:ignore
     package let estimatedCostUSD: Double?
 
     package init(
@@ -109,7 +108,6 @@ package struct TelemetryLegendItem: Identifiable, Sendable, Equatable, Hashable 
 package struct TelemetryTurnBarProjection: Identifiable, Sendable, Equatable, Hashable {
     package let id: UUID
     package let turnID: UUID
-    // periphery:ignore
     package let turnIndex: Int
     package let label: String
     package let promptPreview: String
@@ -124,7 +122,6 @@ package struct TelemetryTurnBarProjection: Identifiable, Sendable, Equatable, Ha
     package let segments: [TelemetryBarSegment]
     package let stepsCount: Int
     package let toolCallsCount: Int
-    // periphery:ignore
     package let failedStepsCount: Int
     package let averageSystemPromptTokens: Int
     package let isHighlightedByModelFilter: Bool
@@ -181,7 +178,6 @@ package struct TelemetrySummaryBarProjection: Sendable, Equatable, Hashable {
     package let tokensPerSecond: Double
     package let totalDurationMilliseconds: Int
     package let segments: [TelemetryBarSegment]
-    // periphery:ignore
     package let turnsCount: Int
     package let stepsCount: Int
     package let totalToolCallsCount: Int
@@ -220,10 +216,8 @@ package struct TelemetrySummaryBarProjection: Sendable, Equatable, Hashable {
 package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatable, Hashable {
     package let id: String
     package let modelKey: String
-    // periphery:ignore
     package let modelID: String
     package let modelDisplayName: String
-    // periphery:ignore
     package let providerKind: String
     package let boundSlots: [AgentModelModuleKind]
     package let outerRingRatio: Double
@@ -233,14 +227,10 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
     package let outerRingDetailLabel: String
     package let cacheHitRatio: Double
     package let cacheHitPercentage: Int
-    // periphery:ignore
     package let totalTokensUsed: Int
-    // periphery:ignore
     package let estimatedCostUSD: Double?
-    // periphery:ignore
     package let averageTTFTMilliseconds: Int
     package let cooldownRemainingSeconds: Int?
-    // periphery:ignore
     package let failoverCount: Int
     package let isActiveInSession: Bool
     package let isPinned: Bool
@@ -308,7 +298,6 @@ package struct TelemetryObservatorySnapshot: Sendable, Equatable, Hashable {
     package let fiveContourCache: TelemetryFiveContourCacheProjection
     package let performanceAndReliability: TelemetryPerformanceAndReliabilityProjection
     package let selectedTurnSteps: [TelemetryStepTraceRow]
-    // periphery:ignore
     package let isEmptySession: Bool
 
     package init(

@@ -25,7 +25,6 @@ package struct LLMModelTokenPricing: Sendable, Equatable, Hashable, Codable {
     package let outputUSD: Double
     package let reasoningOutputUSD: Double?
 
-    // periphery:ignore
     package init(
         uncachedInputUSD: Double,
         cacheReadInputUSD: Double,
@@ -70,7 +69,6 @@ package struct LLMModelTelemetryMetadata: Codable, Sendable, Equatable, Hashable
     package var rateLimitTokensPerMinute: Int?
     package var pricingPerMillionTokens: LLMModelTokenPricing?
 
-    // periphery:ignore
     package init(
         contextWindowTokens: Int? = nil,
         rateLimitRequestsPerMinute: Int? = nil,

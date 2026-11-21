@@ -5,7 +5,7 @@ title: "EngineRuntime — Caching"
 summary: "Five-contour prompt and tool caching subsystem managing 5m server KV-prefix pinning, SHA-256 read deduplication, and observation masking compaction."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-21"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -19,6 +19,7 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentCachingAndCompactorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EngineRuntimeTestHelpers.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/RuntimeOrchestrationFacadesTests+Fixtures.swift"
 relations:
   - type: "CONTAINS"
     target: "[[con-five-contour-kv-caching-and-telemetry]]"

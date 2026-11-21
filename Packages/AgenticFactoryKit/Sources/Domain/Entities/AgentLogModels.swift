@@ -31,7 +31,7 @@ package enum AgentLogCategory: String, Sendable, Equatable, Hashable, Codable, C
 
 /// Доменная модель отдельной записи в потоке логов работы ИИ-агента, разделяющая единую схему с
 /// `AgentRuntimeLogRecord`.
-package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable {
+package struct AgentLogEntry: Identifiable, Sendable, Equatable {
     package let runtimeRecord: AgentRuntimeLogRecord
 
     package var id: UUID {
@@ -50,21 +50,6 @@ package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable 
         runtimeRecord.message
     }
 
-    // periphery:ignore
-    package var timestamp: Date {
-        runtimeRecord.timestamp
-    }
-
-    // periphery:ignore
-    package var turnID: UUID? {
-        runtimeRecord.turnID
-    }
-
-    // periphery:ignore
-    package var category: AgentLogCategory {
-        runtimeRecord.category
-    }
-
     package var diagnosticCode: RuntimeDiagnosticCode? {
         runtimeRecord.diagnosticCode
     }
@@ -75,11 +60,6 @@ package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable 
 
     package var durationMilliseconds: Int? {
         runtimeRecord.durationMilliseconds
-    }
-
-    // periphery:ignore
-    package var criterion: AgentLogLevel {
-        runtimeRecord.level
     }
 
     /// Признак наличия раскрываемых технических подробностей для Progressive Disclosure.
@@ -93,7 +73,6 @@ package struct AgentLogEntry: InspectorCriterionAssociable, Sendable, Equatable 
         self.runtimeRecord = runtimeRecord
     }
 
-    // periphery:ignore
     package init(
         id: UUID = UUID(),
         level: AgentLogLevel,

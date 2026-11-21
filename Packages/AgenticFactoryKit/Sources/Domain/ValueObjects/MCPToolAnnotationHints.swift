@@ -19,7 +19,6 @@ package struct MCPToolAnnotationHints: Codable, Sendable, Equatable, Hashable {
         openWorldHint: true
     )
 
-    // periphery:ignore
     package static let readOnlySafe = MCPToolAnnotationHints(
         readOnlyHint: true,
         destructiveHint: false,

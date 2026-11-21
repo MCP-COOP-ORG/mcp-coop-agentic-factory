@@ -67,9 +67,6 @@ package struct ChatSessionActionPort {
     package typealias GrillSubmitHandler = @MainActor (
         _ sessionID: UUID, _ actorTag: AgentActorTag, _ selectedOptionID: String, _ customAnswer: String?
     ) async throws -> ChatTimelineSnapshot
-    package typealias CompactHandler = @MainActor (
-        _ sessionID: UUID, _ actorTag: AgentActorTag, _ focusInstruction: String?
-    ) async throws -> ChatTimelineSnapshot
     package typealias RateAgentTurnHandler = @MainActor (
         _ sessionID: UUID, _ messageID: UUID, _ actorTag: AgentActorTag, _ rating: AgentTurnTaskRating?
     ) async throws -> Void
@@ -86,8 +83,6 @@ package struct ChatSessionActionPort {
     package var submitGrillAnswers: GrillSubmitHandler
     package var acceptLearnProposal: @MainActor (_ sessionID: UUID, _ proposal: HarnessLearnProposal) async throws
         -> URL?
-    // periphery:ignore
-    package var compactSession: CompactHandler
     package var dismissStickyMode: @MainActor (_ sessionID: UUID) async -> Void
     package var revealInFinder: @MainActor (_ filePath: String) -> Void
     package var openLiveBrowser: @MainActor () -> Void
@@ -105,7 +100,6 @@ package struct ChatSessionActionPort {
         submitGrillAnswers: @escaping GrillSubmitHandler = { _, _, _, _ in .empty },
         acceptLearnProposal: @escaping @MainActor (_ sessionID: UUID, _ proposal: HarnessLearnProposal) async throws
             -> URL? = { _, _ in nil },
-        compactSession: @escaping CompactHandler = { _, _, _ in .empty },
         dismissStickyMode: @escaping @MainActor (_ sessionID: UUID) async -> Void = { _ in },
         revealInFinder: @escaping @MainActor (_ filePath: String) -> Void = { _ in },
         openLiveBrowser: @escaping @MainActor () -> Void = {},
@@ -120,7 +114,6 @@ package struct ChatSessionActionPort {
         self.rollbackToUserPrompt = rollbackToUserPrompt
         self.submitGrillAnswers = submitGrillAnswers
         self.acceptLearnProposal = acceptLearnProposal
-        self.compactSession = compactSession
         self.dismissStickyMode = dismissStickyMode
         self.revealInFinder = revealInFinder
         self.openLiveBrowser = openLiveBrowser
@@ -153,8 +146,7 @@ package struct ChatSessionActionPort {
             next.events.removeAll { $0.id == userEventID }
             return next
         },
-        submitGrillAnswers: { _, _, _, _ in .previewSample },
-        compactSession: { _, _, _ in .previewSample }
+        submitGrillAnswers: { _, _, _, _ in .previewSample }
     )
 }
 
@@ -322,22 +314,8 @@ package final class ChatSessionStore {
                     actorTag: event.actorTag
                 )
             )
-        case let .agentResponseEmitted(
-            responsePreview, _, steps, totalDurationMilliseconds, hasFileChangesInTurn, grillQuestion,
-            hasActionablePlan,
-            actorRoleTitle, interactiveOutcome
-        ):
-            appendAgentResponseEvent(
-                event,
-                responsePreview: responsePreview,
-                steps: steps,
-                totalDurationMilliseconds: totalDurationMilliseconds,
-                hasFileChangesInTurn: hasFileChangesInTurn,
-                grillQuestion: grillQuestion,
-                hasActionablePlan: hasActionablePlan,
-                actorRoleTitle: actorRoleTitle,
-                interactiveOutcome: interactiveOutcome
-            )
+        case .agentResponseEmitted:
+            appendAgentResponseEvent(event)
         case let .contextCompacted(summary):
             messages.append(
                 ConversationMessage(
@@ -354,18 +332,11 @@ package final class ChatSessionStore {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private func appendAgentResponseEvent(
-        _ event: AgentSessionEvent,
-        responsePreview: String,
-        steps: [ConversationAgentStepItem],
-        totalDurationMilliseconds: Int?,
-        hasFileChangesInTurn: Bool,
-        grillQuestion: InteractiveGrillQuestionPayload?,
-        hasActionablePlan: Bool,
-        actorRoleTitle: String?,
-        interactiveOutcome: ConversationInteractiveOutcome?
-    ) {
+    private func appendAgentResponseEvent(_ event: AgentSessionEvent) {
+        guard case let .agentResponseEmitted(
+            responsePreview, _, steps, totalDurationMilliseconds, hasFileChangesInTurn,
+            grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
+        ) = event.payload else { return }
         messages.append(
             ConversationMessage(
                 id: event.id,

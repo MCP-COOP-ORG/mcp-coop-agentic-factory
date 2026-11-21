@@ -15,6 +15,7 @@ tags: ["composition-root", "live-ports", "background-wiring"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/AppEnvironmentContainer.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts+Execution.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts+ExecutionHelpers.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+Inspector.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts.swift"

@@ -5,7 +5,6 @@
 
 internal import AppKit
 
-// periphery:ignore
 internal import SwiftTerm
 import DesignSystem
 import Foundation
@@ -126,13 +125,6 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
         }
     }
 
-    // periphery:ignore
-    func terminateSession() {
-        isTerminatedIntentionally = true
-        isShellRunning = false
-        terminalView.process?.terminate()
-    }
-
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
@@ -216,23 +208,6 @@ final class TerminalSessionPool {
         controllersBySessionID[sessionID] = created
         activeSessionIDs.insert(sessionID)
         return created
-    }
-
-    // periphery:ignore
-    func removeSession(for sessionID: UUID) {
-        guard let removed = controllersBySessionID.removeValue(forKey: sessionID) else { return }
-        activeSessionIDs.remove(sessionID)
-        removed.terminateSession()
-    }
-
-    // periphery:ignore
-    func removeAllSessions() {
-        let allControllers = Array(controllersBySessionID.values)
-        controllersBySessionID.removeAll()
-        activeSessionIDs.removeAll()
-        for controller in allControllers {
-            controller.terminateSession()
-        }
     }
 }
 

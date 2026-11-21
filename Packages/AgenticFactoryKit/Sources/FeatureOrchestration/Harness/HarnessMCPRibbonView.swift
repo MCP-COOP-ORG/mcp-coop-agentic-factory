@@ -154,25 +154,27 @@ struct HarnessMCPRibbonView: View {
             itemID: snapshot.serverID,
             isHovered: isHovered,
             isDropTarget: isDropTarget,
-            coordinateSpaceName: coordinateSpaceName,
-            onTap: { popoverServerID = snapshot.serverID },
-            onHoverChanged: { hovering, rect in
-                hoveredServerID = hovering ? snapshot
-                    .serverID : (hoveredServerID == snapshot.serverID ? nil : hoveredServerID)
-                onHoverMCPChanged(hovering ? (snapshot, rect) : nil)
-            },
-            onDropTargetChanged: { targeted in
-                if targeted {
-                    dropTargetServerID = snapshot.serverID
-                } else if dropTargetServerID == snapshot.serverID {
-                    dropTargetServerID = nil
+            interaction: HarnessRibbonCardInteraction(
+                coordinateSpaceName: coordinateSpaceName,
+                onTap: { popoverServerID = snapshot.serverID },
+                onHoverChanged: { hovering, rect in
+                    hoveredServerID = hovering ? snapshot
+                        .serverID : (hoveredServerID == snapshot.serverID ? nil : hoveredServerID)
+                    onHoverMCPChanged(hovering ? (snapshot, rect) : nil)
+                },
+                onDropTargetChanged: { targeted in
+                    if targeted {
+                        dropTargetServerID = snapshot.serverID
+                    } else if dropTargetServerID == snapshot.serverID {
+                        dropTargetServerID = nil
+                    }
+                },
+                onDropItem: { sourceID in
+                    Task {
+                        await orchestrationStore.reorderMCPServer(sourceID, before: snapshot.serverID)
+                    }
                 }
-            },
-            onDropItem: { sourceID in
-                Task {
-                    await orchestrationStore.reorderMCPServer(sourceID, before: snapshot.serverID)
-                }
-            }
+            )
         )
         .popover(
             isPresented: mcpPopoverBinding(for: snapshot.serverID),

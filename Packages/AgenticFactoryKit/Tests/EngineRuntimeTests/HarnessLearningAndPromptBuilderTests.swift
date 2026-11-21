@@ -17,7 +17,6 @@ struct HarnessLearningAndPromptBuilderTests {
         static let skillSlug = "swift-glass-audit"
         static let skillTitle = "Swift Glass Audit"
         static let skillSummary = "Checklist for liquid glass layout."
-        static let ruleSlug = "concurrency-guardrails"
         static let ruleTitle = "Concurrency Guardrails"
         static let ruleSummary = "Always isolate mutable state."
         static let maliciousSlug = "../../evil/../../escape"

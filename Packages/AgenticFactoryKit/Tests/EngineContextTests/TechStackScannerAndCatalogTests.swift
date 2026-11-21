@@ -16,7 +16,6 @@ struct TechStackScannerAndCatalogTests {
         static let swiftID = "swift"
         static let swiftUIID = "swiftui"
         static let swiftTermID = "swiftterm"
-        static let dockerfileID = "dockerfile-lang"
         static let pythonID = "python"
 
         static let packageResolvedV2 = """

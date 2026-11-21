@@ -84,13 +84,11 @@ public final class AppEnvironmentContainer {
     }
 
     /// Ожидает завершения текущей фоновой догрузки выбранной сессии (используется в интеграционных тестах).
-    // periphery:ignore
     public func waitForPendingSessionHydration() async {
         await eventBinder.waitForPendingSessionReload()
     }
 
     /// Корректно останавливает фоновые потоки событий, MCP-пул, прокси и `AgentKernel`.
-    // periphery:ignore
     public func shutdown() async {
         eventBinder.stop()
         workbench.modalRouter.cancelAllEscalations()

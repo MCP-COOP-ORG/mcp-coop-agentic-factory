@@ -85,8 +85,7 @@ private actor MockMCPSessionPool: MCPSessionPooling {
     func callTool(
         serverID: String,
         toolName: String,
-        argumentsJSON: String,
-        workspaceAuthority: WorkspaceAuthority?
+        argumentsJSON: String
         // swiftlint:disable:next async_without_await
     ) async throws -> AgentToolExecutionOutput {
         recordedCalls.append((serverID, toolName, argumentsJSON))
@@ -99,8 +98,7 @@ private actor MockMCPSessionPool: MCPSessionPooling {
 
     func readResource(
         serverID: String,
-        uri: String,
-        workspaceAuthority: WorkspaceAuthority?
+        uri: String
         // swiftlint:disable:next async_without_await
     ) async throws -> MCPResourceReadPayload {
         guard let payload = resourcesByURI[uri] else {
@@ -111,8 +109,6 @@ private actor MockMCPSessionPool: MCPSessionPooling {
 
     // swiftlint:disable:next async_without_await
     func updateActiveRoots(_ roots: [URL]) async {}
-    // swiftlint:disable:next async_without_await
-    func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async {}
 }
 
 @Suite("MCP Schema, Progressive Disclosure & Session Pool")
@@ -305,8 +301,7 @@ struct MCPSchemaAndSessionPoolTests {
             _ = try await pool.callTool(
                 serverID: "gh-1",
                 toolName: "ping",
-                argumentsJSON: "{}",
-                workspaceAuthority: nil
+                argumentsJSON: "{}"
             )
         }
 
@@ -319,7 +314,6 @@ struct MCPSchemaAndSessionPoolTests {
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
         let payload = MCPResourceReadPayload(
-            serverID: "docs",
             uri: "file:///specs/plan.md",
             suggestedFileName: "../../implementation_plan.md",
             mimeType: "text/markdown",
@@ -373,8 +367,7 @@ struct MCPSchemaAndSessionPoolTests {
             toolName: "mcp__db__drop_table",
             argumentsJSON: "{}",
             moduleKind: .execution,
-            isExecutionModuleActive: true,
-            workspaceAuthority: nil
+            isExecutionModuleActive: true
         )
         #expect(blockedMutating.isError)
 
@@ -382,8 +375,7 @@ struct MCPSchemaAndSessionPoolTests {
             toolName: MCPDomainTokens.lazyBridgeToolName,
             argumentsJSON: #"{"server_id":"db","tool_name":"query","arguments_json":"{\"sql\":\"SELECT 1\"}"}"#,
             moduleKind: .thinking,
-            isExecutionModuleActive: true,
-            workspaceAuthority: nil
+            isExecutionModuleActive: true
         )
         #expect(!allowedRead.isError)
         #expect(allowedRead.content == "ok:db::query")

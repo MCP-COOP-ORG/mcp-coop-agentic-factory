@@ -11,7 +11,6 @@ package enum InfoTileSyntaxTokens: Sendable {
     package static let codeClosingBracket = "]"
     package static let tagValueColon = ":"
     package static let tooltipBulletPrefix = "• "
-    // periphery:ignore
     package static let tooltipLineSeparator = "\n"
 
     /// Нормализует короткий код сущности в формат `[CODE]` (`MA` -> `[MA]`, `[MCP]` -> `[MCP]`).
@@ -49,7 +48,6 @@ package enum InfoTileKind: String, Sendable, Equatable, Hashable, CaseIterable {
 /// Режим управления булавкой закрепления (`Pin`) в левой рельсе плитки.
 package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     /// Плитка не использует булавку.
-    // periphery:ignore
     case none
     /// Жёстко закреплённая наверху плитка с заблокированной булавкой.
     case pinnedLocked
@@ -57,7 +55,6 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     case configurable(isPinned: Bool)
 
     /// Признак того, что плитка закреплена в верхней зоне списка.
-    // periphery:ignore
     package var isPinned: Bool {
         switch self {
         case .none:
@@ -70,7 +67,6 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     }
 
     /// Признак жёсткой блокировки позиции.
-    // periphery:ignore
     package var isLocked: Bool {
         if case .pinnedLocked = self {
             return true
@@ -79,7 +75,6 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     }
 
     /// Признак интерактивности булавки.
-    // periphery:ignore
     package var isInteractive: Bool {
         if case .configurable = self {
             return true
@@ -88,7 +83,6 @@ package enum InfoTilePinMode: Sendable, Equatable, Hashable {
     }
 
     /// Переключает состояние булавки для `.configurable`.
-    // periphery:ignore
     package func toggled() -> InfoTilePinMode {
         switch self {
         case .none, .pinnedLocked:

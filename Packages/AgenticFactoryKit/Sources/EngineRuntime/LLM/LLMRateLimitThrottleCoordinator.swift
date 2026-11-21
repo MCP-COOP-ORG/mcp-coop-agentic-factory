@@ -220,14 +220,12 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         }
     }
 
-    // periphery:ignore
     package func recordedEntriesCount(for model: LLMModelDescriptor) -> Int {
         withPrunedModelState(for: model) { states, key, _ in
             states[key]?.entries.count ?? 0
         }
     }
 
-    // periphery:ignore
     package func recordedWindowTokens(for model: LLMModelDescriptor) -> Int {
         withPrunedModelState(for: model) { states, key, _ in
             states[key]?.entries.reduce(0) { $0 + $1.tokens } ?? 0

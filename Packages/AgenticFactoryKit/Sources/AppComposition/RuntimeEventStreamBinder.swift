@@ -243,15 +243,8 @@ package final class RuntimeEventStreamBinder {
             )
         case let .artifactRemoved(fileName, kind):
             workbench.diagnostics.removeArtifact(fileName: fileName, kind: kind)
-        case let .fileChanged(directoryPath, fileName, kind, addedLines, deletedLines):
-            handleFileChangedEvent(
-                event,
-                directoryPath: directoryPath,
-                fileName: fileName,
-                kind: kind,
-                addedLines: addedLines,
-                deletedLines: deletedLines
-            )
+        case .fileChanged:
+            handleFileChangedEvent(event)
         case let .hookExecuted(decision, _) where decision.shouldDisplayInChatTimeline:
             var activity = workbench.orchestration.liveActivity
             activity.activeHarnessCategories.insert(.hooks)
@@ -264,15 +257,10 @@ package final class RuntimeEventStreamBinder {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private func handleFileChangedEvent(
-        _ event: AgentSessionEvent,
-        directoryPath: String,
-        fileName: String,
-        kind: AgentChangeKind,
-        addedLines: Int,
-        deletedLines: Int
-    ) {
+    private func handleFileChangedEvent(_ event: AgentSessionEvent) {
+        guard case let .fileChanged(
+            directoryPath, fileName, kind, addedLines, deletedLines
+        ) = event.payload else { return }
         let rootPath = workbench.projects.selectedSession?.authority.rootDirectoryURL.path ?? ""
         workbench.sourceControl.upsertChangedFile(
             AgentChangedFileItem(

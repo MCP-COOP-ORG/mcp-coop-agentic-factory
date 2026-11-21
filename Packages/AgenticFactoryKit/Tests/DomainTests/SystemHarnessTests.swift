@@ -68,9 +68,9 @@ struct BundledSystemHarnessDatasetLoaderTests {
         #expect(tools[.runCommand] != nil)
         #expect(tools[.queryContext] != nil)
 
-        let readFileTool = tools[.readFile]
-        #expect(readFileTool?.name == AgentToolKind.readFile.rawValue)
-        #expect(try !#require(readFileTool?.properties.isEmpty))
+        let readFileTool = try #require(tools[.readFile])
+        #expect(readFileTool.name == AgentToolKind.readFile.rawValue)
+        #expect(!readFileTool.properties.isEmpty)
     }
 
     @Test

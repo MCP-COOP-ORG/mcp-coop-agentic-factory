@@ -5,7 +5,6 @@
 
 import CommonFoundation
 import Domain
-import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
@@ -355,35 +354,29 @@ struct SubagentOrchestrationRuntimeTests {
         )
 
         let rejectedMA = await service.executeDelegation(
-            callID: Fixtures.callIDOne,
-            rawAgentIdentifier: Fixtures.mainAgentCode,
-            objective: Fixtures.sampleObjective,
-            targetContextNodeIDs: [],
-            allowedRelativePaths: [],
-            resetContext: false,
-            parentContext: parentContext
+            SubagentDelegationCommand(
+                callID: Fixtures.callIDOne, rawAgentIdentifier: Fixtures.mainAgentCode,
+                objective: Fixtures.sampleObjective, targetContextNodeIDs: [],
+                allowedRelativePaths: [], resetContext: false, parentContext: parentContext
+            )
         )
         #expect(rejectedMA.isError == true)
 
         let rejectedUnknown = await service.executeDelegation(
-            callID: Fixtures.callIDTwo,
-            rawAgentIdentifier: Fixtures.unknownSlug,
-            objective: Fixtures.sampleObjective,
-            targetContextNodeIDs: [],
-            allowedRelativePaths: [],
-            resetContext: false,
-            parentContext: parentContext
+            SubagentDelegationCommand(
+                callID: Fixtures.callIDTwo, rawAgentIdentifier: Fixtures.unknownSlug,
+                objective: Fixtures.sampleObjective, targetContextNodeIDs: [],
+                allowedRelativePaths: [], resetContext: false, parentContext: parentContext
+            )
         )
         #expect(rejectedUnknown.isError == true)
 
         let explorerResult = await service.executeDelegation(
-            callID: Fixtures.callIDOne,
-            rawAgentIdentifier: Fixtures.explorerSlug,
-            objective: Fixtures.sampleObjective,
-            targetContextNodeIDs: [Fixtures.sampleNodeModRuntime],
-            allowedRelativePaths: ["Sources"],
-            resetContext: true,
-            parentContext: parentContext
+            SubagentDelegationCommand(
+                callID: Fixtures.callIDOne, rawAgentIdentifier: Fixtures.explorerSlug,
+                objective: Fixtures.sampleObjective, targetContextNodeIDs: [Fixtures.sampleNodeModRuntime],
+                allowedRelativePaths: ["Sources"], resetContext: true, parentContext: parentContext
+            )
         )
         #expect(explorerResult.isError == false)
         #expect(explorerResult.content.contains("Explorer found SampleFile version 1."))

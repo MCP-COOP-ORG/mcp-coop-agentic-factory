@@ -99,9 +99,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
         let stepClock = ContinuousClock()
         for (index, model) in prioritizedChain.enumerated() {
             if let outcome = await executeModelAttempts(
-                model: model,
-                index: index,
-                prioritizedChain: prioritizedChain,
+                target: ChainAttemptTarget(model: model, index: index, prioritizedChain: prioritizedChain),
                 estimatedInputTokens: estimatedInputTokens,
                 stepClock: stepClock,
                 callbacks: callbacks,
@@ -133,11 +131,14 @@ package struct LLMModelFailoverChainRunner: Sendable {
         return .failure(errorMessage: noModelMessage, isCancelled: false)
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct ChainAttemptTarget {
+        let model: LLMModelDescriptor
+        let index: Int
+        let prioritizedChain: [LLMModelDescriptor]
+    }
+
     private func executeModelAttempts<Value: Sendable>(
-        model: LLMModelDescriptor,
-        index: Int,
-        prioritizedChain: [LLMModelDescriptor],
+        target: ChainAttemptTarget,
         estimatedInputTokens: Int,
         stepClock: ContinuousClock,
         callbacks: ChainCallbacks,
@@ -149,7 +150,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
                 return .failure(errorMessage: callbacks.cancelledMessage, isCancelled: true)
             }
             if await waitForPacingSlot(
-                model: model,
+                model: target.model,
                 estimatedInputTokens: estimatedInputTokens,
                 callbacks: callbacks
             ) {
@@ -157,8 +158,8 @@ package struct LLMModelFailoverChainRunner: Sendable {
             }
             let stepStartTime = stepClock.now
             let attemptContext = LLMChainAttemptContext(
-                model: model,
-                modelIndex: index,
+                model: target.model,
+                modelIndex: target.index,
                 cooldownRetryAttempt: cooldownRetryAttempt,
                 stepStartTime: stepStartTime,
                 clock: stepClock
@@ -166,22 +167,23 @@ package struct LLMModelFailoverChainRunner: Sendable {
             do {
                 let success = try await attemptOperation(attemptContext)
                 let durationMs = Self.elapsedMilliseconds(from: stepStartTime, using: stepClock)
-                rateLimitCoordinator.recordCompletedUsage(for: model, actualTotalTokens: success.usage.totalTokens)
+                rateLimitCoordinator.recordCompletedUsage(
+                    for: target.model,
+                    actualTotalTokens: success.usage.totalTokens
+                )
                 if let report = success.telemetryReport {
                     await callbacks.onStepTelemetryEmitted?(report)
                 }
                 return .success(
                     value: success.value,
-                    model: model,
+                    model: target.model,
                     durationMilliseconds: durationMs,
-                    didFallback: index > 0
+                    didFallback: target.index > 0
                 )
             } catch {
                 let action: FailureAction<Value> = await handleAttemptError(
                     error: error,
-                    model: model,
-                    index: index,
-                    prioritizedChain: prioritizedChain,
+                    target: target,
                     cooldownRetryAttempt: &cooldownRetryAttempt,
                     durationMs: Self.elapsedMilliseconds(from: stepStartTime, using: stepClock),
                     callbacks: callbacks
@@ -225,16 +227,14 @@ package struct LLMModelFailoverChainRunner: Sendable {
         return false
     }
 
-    // swiftlint:disable:next function_parameter_count
     private func handleAttemptError<Value: Sendable>(
         error: any Error,
-        model: LLMModelDescriptor,
-        index: Int,
-        prioritizedChain: [LLMModelDescriptor],
+        target: ChainAttemptTarget,
         cooldownRetryAttempt: inout Int,
         durationMs: Int,
         callbacks: ChainCallbacks
     ) async -> FailureAction<Value> {
+        let model = target.model
         let isCancelled = Task.isCancelled || Self.isCancellationError(error)
         let reason = Self.describeError(error)
         let isRateLimitError = if case .rateLimitedOrQuotaExhausted = error as? LLMRuntimeError {
@@ -243,7 +243,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
             false
         }
         let canFallback = !isCancelled && ((error as? LLMRuntimeError)?.shouldTriggerFallback ?? true)
-        let hasNextModelInChain = (index + 1 < prioritizedChain.count)
+        let hasNextModelInChain = (target.index + 1 < target.prioritizedChain.count)
         let canRetrySameModelOnCooldown = isRateLimitError && rateLimitMode.isRateLimited
             && !hasNextModelInChain && cooldownRetryAttempt < LLMRateLimitTokens
             .maxCooldownRetriesPerStep && !isCancelled
@@ -251,7 +251,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
 
         let failureContext = LLMChainFailureContext(
             model: model,
-            modelIndex: index,
+            modelIndex: target.index,
             durationMilliseconds: durationMs,
             reason: reason,
             isCancelled: isCancelled,
@@ -277,7 +277,7 @@ package struct LLMModelFailoverChainRunner: Sendable {
         if willFallbackToNext {
             return await triggerFallbackToNextModel(
                 failedModel: model,
-                nextModel: prioritizedChain[index + 1],
+                nextModel: target.prioritizedChain[target.index + 1],
                 reason: reason,
                 callbacks: callbacks
             )
@@ -303,7 +303,6 @@ package struct LLMModelFailoverChainRunner: Sendable {
             level: .info,
             actorTag: callbacks.actorTag,
             code: .llmFallbackTriggered(failedModel: failedModel.title, nextModel: nextModel.title, reason: reason),
-            category: .llmResilience,
             details: reason,
             onLogEmitted: callbacks.onLogEmitted
         )
@@ -321,7 +320,6 @@ package struct LLMModelFailoverChainRunner: Sendable {
             level: .error,
             actorTag: callbacks.actorTag,
             code: failedCode,
-            category: .agentError,
             details: reason,
             onLogEmitted: callbacks.onLogEmitted
         )
@@ -345,7 +343,6 @@ package struct LLMModelFailoverChainRunner: Sendable {
                 attempt: cooldownRetryAttempt,
                 maxAttempts: LLMRateLimitTokens.maxCooldownRetriesPerStep
             ),
-            category: .llmResilience,
             onLogEmitted: callbacks.onLogEmitted
         )
         do {
@@ -392,12 +389,10 @@ package struct LLMModelFailoverChainRunner: Sendable {
         return String(describing: error)
     }
 
-    // periphery:ignore:parameters category
     private static func emitLog(
         level: AgentLogLevel,
         actorTag: AgentActorTag,
         code: RuntimeDiagnosticCode,
-        category: AgentLogCategory = .llmResilience,
         details: String? = nil,
         onLogEmitted: (@Sendable (AgentRuntimeLogRecord) async -> Void)?
     ) async {

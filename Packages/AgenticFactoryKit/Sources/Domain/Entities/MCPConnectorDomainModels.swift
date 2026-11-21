@@ -19,8 +19,6 @@ package enum MCPDomainTokens: Sendable {
     package static let searchQueryParam = "query"
     package static let readOnlyBadge = "[Read-Only]"
     package static let destructiveBadge = "[Destructive]"
-    // periphery:ignore
-    package static let defaultOAuthCallbackScheme = "mcp-coop"
     package static let oauthCallbackPath = "://oauth/callback"
     package static let httpAuthorizationHeader = "Authorization"
     package static let httpBearerPrefix = "Bearer "
@@ -189,21 +187,6 @@ package struct MCPOAuthConfiguration: Codable, Sendable, Equatable, Hashable {
     package let clientID: String
     package let scopes: [String]
     package let callbackScheme: String
-
-    // periphery:ignore
-    package init(
-        authorizationEndpoint: String,
-        tokenEndpoint: String,
-        clientID: String,
-        scopes: [String] = [],
-        callbackScheme: String = MCPDomainTokens.defaultOAuthCallbackScheme
-    ) {
-        self.authorizationEndpoint = authorizationEndpoint
-        self.tokenEndpoint = tokenEndpoint
-        self.clientID = clientID
-        self.scopes = scopes
-        self.callbackScheme = callbackScheme
-    }
 }
 
 /// Описание преднастроенного коннектора в витрине настроек.

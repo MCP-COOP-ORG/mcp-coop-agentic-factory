@@ -235,17 +235,6 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         )
     }
 
-    /// Формирует компактную XML-шапку `<context_graph_index>` (`Stage 0`, `treeDepth <= 2`) для системного промпта.
-    // periphery:ignore
-    package static func buildSystemPromptIndexBlock(
-        from snapshot: ContextGraphSnapshot,
-        tocInstruction: String? = nil
-    ) -> String {
-        snapshot.systemPromptIndexXMLBlock(
-            tocInstruction: tocInstruction ?? ContextGraphScannerTokens.contextIndexTOCInstruction
-        )
-    }
-
     private static func resolveScopedBoundary(
         seedIdentifiers: Set<String>,
         maxDepth: Int,

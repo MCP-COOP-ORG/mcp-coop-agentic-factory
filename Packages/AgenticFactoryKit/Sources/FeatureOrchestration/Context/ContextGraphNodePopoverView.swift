@@ -28,11 +28,8 @@ struct ContextGraphNodePopoverView: View {
     let onSelectRelationTarget: (String) -> Void
     let onDismiss: () -> Void
 
-    // periphery:ignore
     @State private var isIssuesExpanded = true
-    // periphery:ignore
     @State private var isFilesExpanded = false
-    // periphery:ignore
     @State private var isRelationsExpanded = false
     @State private var bodyContentHeight: CGFloat = 0
 
@@ -212,7 +209,7 @@ struct ContextGraphNodePopoverView: View {
                             manager: languageManager
                         ),
                         titleColor: node.worstValidationStatus == .error ? theme.statusError : theme.statusWarning,
-                        isExpanded: $isIssuesExpanded
+                        isExpanded: Binding(get: { isIssuesExpanded }, set: { isIssuesExpanded = $0 })
                     ) {
                         VStack(alignment: .leading, spacing: DSSpacing.xxs) {
                             ForEach(Array(node.validationIssues.enumerated()), id: \.offset) { _, issue in
@@ -229,7 +226,7 @@ struct ContextGraphNodePopoverView: View {
                     collapsibleSection(
                         title: AppStrings.ContextGraph.nodeFilesAndTests(totalFiles, manager: languageManager),
                         titleColor: theme.textPrimary,
-                        isExpanded: $isFilesExpanded
+                        isExpanded: Binding(get: { isFilesExpanded }, set: { isFilesExpanded = $0 })
                     ) {
                         filesListContent(groupedFiles: groupedFiles, missingFiles: missingFiles)
                     }
@@ -239,7 +236,7 @@ struct ContextGraphNodePopoverView: View {
                     collapsibleSection(
                         title: AppStrings.Orchestration.contextRelationsHeader(manager: languageManager),
                         titleColor: theme.textPrimary,
-                        isExpanded: $isRelationsExpanded
+                        isExpanded: Binding(get: { isRelationsExpanded }, set: { isRelationsExpanded = $0 })
                     ) {
                         relationsListContent
                     }

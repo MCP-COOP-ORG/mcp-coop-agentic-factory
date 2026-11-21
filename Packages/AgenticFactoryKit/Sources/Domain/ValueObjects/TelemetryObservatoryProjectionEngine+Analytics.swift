@@ -366,13 +366,15 @@ extension TelemetryObservatoryProjectionEngine {
 
         let defaultSorted = modelsByKey.values.map { acc in
             buildModelRingCard(
-                acc: acc,
-                steps: stepsByModelKey[acc.modelKey] ?? [],
-                totalSessionTokens: totalSessionTokens,
-                metadataByModelKey: metadataByModelKey,
-                rateLimitsByModelKey: rateLimitsByModelKey,
-                isPinned: pinnedSet.contains(acc.modelKey),
-                referenceDate: layout.referenceDate
+                ModelRingCardContext(
+                    acc: acc,
+                    steps: stepsByModelKey[acc.modelKey] ?? [],
+                    totalSessionTokens: totalSessionTokens,
+                    metadataByModelKey: metadataByModelKey,
+                    rateLimitsByModelKey: rateLimitsByModelKey,
+                    isPinned: pinnedSet.contains(acc.modelKey),
+                    referenceDate: layout.referenceDate
+                )
             )
         }
         .sorted { lhs, rhs in
@@ -395,35 +397,36 @@ extension TelemetryObservatoryProjectionEngine {
         return resolvedOrder.compactMap { byKey[$0] }
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private static func buildModelRingCard(
-        acc: ModelSlotAccumulator,
-        steps: [AgentTelemetryStepRecord],
-        totalSessionTokens: Int,
-        metadataByModelKey: [String: LLMModelTelemetryMetadata],
-        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot],
-        isPinned: Bool,
-        referenceDate: Date
-    ) -> TelemetryModelRingCardProjection {
-        let metadata = metadataByModelKey[acc.modelKey]
-        let usage = aggregateUsage(steps)
-        let rateLimit = rateLimitsByModelKey[acc.modelKey]
+    private struct ModelRingCardContext {
+        let acc: ModelSlotAccumulator
+        let steps: [AgentTelemetryStepRecord]
+        let totalSessionTokens: Int
+        let metadataByModelKey: [String: LLMModelTelemetryMetadata]
+        let rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot]
+        let isPinned: Bool
+        let referenceDate: Date
+    }
+
+    private static func buildModelRingCard(_ context: ModelRingCardContext) -> TelemetryModelRingCardProjection {
+        let metadata = context.metadataByModelKey[context.acc.modelKey]
+        let usage = aggregateUsage(context.steps)
+        let rateLimit = context.rateLimitsByModelKey[context.acc.modelKey]
         let outer = resolveOuterRingMetrics(
             metadata: metadata,
-            steps: steps,
+            steps: context.steps,
             modelTokens: usage.totalTokens,
-            totalSessionTokens: totalSessionTokens,
+            totalSessionTokens: context.totalSessionTokens,
             rateLimit: rateLimit
         )
-        let failoverFromSteps = steps.filter { $0.wasFailoverAttempt == true }.count
+        let failoverFromSteps = context.steps.filter { $0.wasFailoverAttempt == true }.count
         let totalFailover = max(rateLimit?.failoverCount ?? 0, failoverFromSteps)
 
         return TelemetryModelRingCardProjection(
-            modelKey: acc.modelKey,
-            modelID: acc.modelID,
-            modelDisplayName: acc.modelDisplayName,
-            providerKind: acc.providerKind,
-            boundSlots: acc.boundSlots,
+            modelKey: context.acc.modelKey,
+            modelID: context.acc.modelID,
+            modelDisplayName: context.acc.modelDisplayName,
+            providerKind: context.acc.providerKind,
+            boundSlots: context.acc.boundSlots,
             outerRingRatio: outer.ratio,
             outerRingHealth: outer.health,
             outerRingSource: outer.source,
@@ -432,12 +435,12 @@ extension TelemetryObservatoryProjectionEngine {
             cacheHitRatio: usage.cacheHitRate,
             cacheHitPercentage: usage.cacheHitPercentage,
             totalTokensUsed: usage.totalTokens,
-            estimatedCostUSD: estimateTotalCost(for: steps, metadataByModelKey: metadataByModelKey),
-            averageTTFTMilliseconds: averageTTFT(for: steps),
-            cooldownRemainingSeconds: rateLimit?.cooldownRemainingSeconds(at: referenceDate),
+            estimatedCostUSD: estimateTotalCost(for: context.steps, metadataByModelKey: context.metadataByModelKey),
+            averageTTFTMilliseconds: averageTTFT(for: context.steps),
+            cooldownRemainingSeconds: rateLimit?.cooldownRemainingSeconds(at: context.referenceDate),
             failoverCount: totalFailover,
-            isActiveInSession: !steps.isEmpty,
-            isPinned: isPinned
+            isActiveInSession: !context.steps.isEmpty,
+            isPinned: context.isPinned
         )
     }
 }

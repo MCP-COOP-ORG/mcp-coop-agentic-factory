@@ -19,7 +19,6 @@ enum ContextGraphCameraAction: Equatable {
 
 /// Запрос команды камеры с уникальным токеном для реакции через `.onChange`.
 struct ContextGraphCameraCommand: Equatable {
-    // periphery:ignore
     let id: UUID
     let action: ContextGraphCameraAction
 

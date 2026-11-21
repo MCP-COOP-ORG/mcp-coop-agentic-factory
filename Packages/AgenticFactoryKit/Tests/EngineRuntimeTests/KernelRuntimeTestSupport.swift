@@ -87,10 +87,6 @@ final class ScriptedTestLLMClient: LLMStreamingClientProtocol, LLMDecisionsClien
         scriptedStreams.withLock { $0.append(events) }
     }
 
-    var capturedRequests: [LLMChatRequest] {
-        recordedRequests.value
-    }
-
     func streamChat(request: LLMChatRequest) -> AsyncThrowingStream<String, any Error> {
         let eventStream = streamChatEvents(request: request)
         return AsyncThrowingStream { continuation in
@@ -152,7 +148,6 @@ final class ScriptedTestLLMClient: LLMStreamingClientProtocol, LLMDecisionsClien
 
 actor StubMCPSessionPool: MCPSessionPooling {
     private var snapshots: [String: MCPServerSessionSnapshot] = [:]
-    private var activeRoots: [URL] = []
 
     func synchronizeCatalog(
         servers: [HarnessEntityDescriptor],
@@ -210,8 +205,7 @@ actor StubMCPSessionPool: MCPSessionPooling {
     func callTool(
         serverID: String,
         toolName: String,
-        argumentsJSON: String,
-        workspaceAuthority: WorkspaceAuthority?
+        argumentsJSON: String
         // swiftlint:disable:next async_without_await
     ) async throws -> AgentToolExecutionOutput {
         AgentToolExecutionOutput(content: "mcp-ok:\(serverID):\(toolName)")
@@ -219,12 +213,10 @@ actor StubMCPSessionPool: MCPSessionPooling {
 
     func readResource(
         serverID: String,
-        uri: String,
-        workspaceAuthority: WorkspaceAuthority?
+        uri: String
         // swiftlint:disable:next async_without_await
     ) async throws -> MCPResourceReadPayload {
         MCPResourceReadPayload(
-            serverID: serverID,
             uri: uri,
             suggestedFileName: "resource.md",
             mimeType: "text/markdown",
@@ -233,10 +225,5 @@ actor StubMCPSessionPool: MCPSessionPooling {
     }
 
     // swiftlint:disable:next async_without_await
-    func updateActiveRoots(_ roots: [URL]) async {
-        activeRoots = roots
-    }
-
-    // swiftlint:disable:next async_without_await
-    func setEscalationHandler(_ handler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?) async {}
+    func updateActiveRoots(_ roots: [URL]) async {}
 }

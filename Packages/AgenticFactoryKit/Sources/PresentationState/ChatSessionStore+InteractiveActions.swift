@@ -7,7 +7,6 @@ package import Domain
 package import Foundation
 
 package extension ChatSessionStore {
-    // periphery:ignore
     func prepareUndoConfirmation(for messageID: UUID) {
         guard let index = messages.firstIndex(where: { $0.id == messageID && $0.role == .user }) else {
             return
@@ -23,7 +22,6 @@ package extension ChatSessionStore {
         )
     }
 
-    // periphery:ignore
     @discardableResult
     func confirmPendingUndo() async -> ConversationUndoConfirmationState? {
         guard let confirmation = pendingUndoConfirmation else { return nil }

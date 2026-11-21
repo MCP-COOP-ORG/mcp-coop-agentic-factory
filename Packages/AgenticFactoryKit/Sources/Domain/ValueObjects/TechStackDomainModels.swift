@@ -16,31 +16,18 @@ package enum TechStackTokens: Sendable {
     package static let singleFileEvidenceSuffix = " file"
     package static let importsEvidencePrefix = "import "
     package static let manifestEvidencePrefix = "manifest: "
-    // periphery:ignore
     package static let packageResolvedName = "Package.resolved"
-    // periphery:ignore
     package static let packageJSONName = "package.json"
-    // periphery:ignore
     package static let pinsKey = "pins"
-    // periphery:ignore
     package static let objectKey = "object"
-    // periphery:ignore
     package static let identityKey = "identity"
-    // periphery:ignore
     package static let locationKey = "location"
-    // periphery:ignore
     package static let stateKey = "state"
-    // periphery:ignore
     package static let versionKey = "version"
-    // periphery:ignore
     package static let branchKey = "branch"
-    // periphery:ignore
     package static let dependenciesKey = "dependencies"
-    // periphery:ignore
     package static let devDependenciesKey = "devDependencies"
-    // periphery:ignore
     package static let gitSuffix = ".git"
-    // periphery:ignore
     package static let versionPrefix = "v"
 
     package static let xmlTechStackOpenTag = "  <tech_stack>"
@@ -124,39 +111,12 @@ package struct TechStackSignatureRule: Codable, Sendable, Equatable, Hashable, I
     package let pathSuffixes: [String]
     package let imports: [String]
     package let packageKeywords: [String]
-
-    // periphery:ignore
-    package init(
-        id: String,
-        name: String,
-        category: TechStackCategory,
-        extensions: [String] = [],
-        filenames: [String] = [],
-        pathSuffixes: [String] = [],
-        imports: [String] = [],
-        packageKeywords: [String] = []
-    ) {
-        self.id = id
-        self.name = name
-        self.category = category
-        self.extensions = extensions
-        self.filenames = filenames
-        self.pathSuffixes = pathSuffixes
-        self.imports = imports
-        self.packageKeywords = packageKeywords
-    }
 }
 
 /// DTO встроенного каталога сигнатур технологического стека.
 package struct TechStackCatalogDTO: Codable, Sendable, Equatable {
     package let version: String
     package let signatures: [TechStackSignatureRule]
-
-    // periphery:ignore
-    package init(version: String, signatures: [TechStackSignatureRule]) {
-        self.version = version
-        self.signatures = signatures
-    }
 }
 
 /// Дескриптор обнаруженной технологии проекта.

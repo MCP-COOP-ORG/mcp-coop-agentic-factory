@@ -23,6 +23,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/SeatbeltProfileTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ShadowWorkspaceDryRunService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceChangesRevertService.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceChangesScanner+Enumeration.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceChangesScanner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceFileDiffProvider.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceSafeFileWalker.swift"

@@ -209,11 +209,6 @@ package final class DiagnosticsStore {
         }
     }
 
-    // periphery:ignore
-    package func clearLogs() {
-        logs.removeAll()
-    }
-
     /// Очищает ленту логов в памяти и персистентно фиксирует отметку очистки в `manifest.json` активной сессии.
     package func clearLogsPersisting() async {
         logs.removeAll()

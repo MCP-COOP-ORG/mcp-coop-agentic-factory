@@ -19,19 +19,6 @@ struct OrchestrationAndSourceControlStoresTests {
         static let customMCPEnvKey = "CUSTOM_API_KEY"
         static let customMCPSecretValue = "secret-token-123"
         static let simulatedFailureText = "Simulated port failure"
-        static let dirSources = "Sources/PresentationState"
-        static let dirTests = "Tests/PresentationStateTests"
-        static let fileAlpha = "AlphaStore.swift"
-        static let fileBeta = "BetaStore.swift"
-        static let fileTests = "AlphaStoreTests.swift"
-        static let linePrefix = "let line"
-        static let updatedHeader = "package let line0 = 1"
-        static let updatedFooter = "package let line39 = 99"
-        static let dryRunCommand = "swift build --target PresentationState"
-        static let shadowRootPath = "/tmp/mcp-coop-shadow-test"
-        static let shadowStdout = "Build complete!"
-        static let branchMain = "main"
-        static let branchIsolated = "mcp-coop/worktree-1"
     }
 
     private struct SimulatedPortError: LocalizedError {

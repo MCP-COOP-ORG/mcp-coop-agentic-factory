@@ -32,7 +32,6 @@ package struct ExternalScriptHookRunner: Sendable {
 
     /// Инициализатор с фиксированным набором доверенных `SHA-256` дайджестов для детерминированного модульного
     /// тестирования.
-    // periphery:ignore
     package init(
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
         boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),

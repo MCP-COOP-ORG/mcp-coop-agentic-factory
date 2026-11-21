@@ -4,55 +4,57 @@
 // CONTEXT: Выделенное расширение фонового исполнения для удержания размера файлов AppComposition в пределах лимита.
 
 import Domain
-import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
 import SystemHarness
 
 extension LiveChatAndComposerPorts {
+    struct AutocompleteOffloadInput: Sendable {
+        let authority: WorkspaceAuthority?
+        let homeDirectoryURL: URL
+        let cachedHarness: HarnessCatalogSnapshot?
+        let cachedContextGraph: ContextGraphSnapshot?
+        let disabledIDs: Set<String>
+        let contextGraphMode: AgentContextGraphMode
+        let changedFiles: [AgentChangedFileItem]
+        let unpushedCommits: [AgentUnpushedCommitItem]
+        let sessionArtifacts: [AgentArtifactItem]
+        let mcpResources: [MCPDiscoveredResourceDescriptor]
+        let harnessScanner: WorkspaceHarnessScanner
+        let contextGraphScanner: any WorkspaceContextGraphScanning
+        let slashAndMentionService: RuntimeSlashAndMentionService
+    }
+
     @concurrent
-    // swiftlint:disable:next function_parameter_count
     static func buildAutocompleteOffMainActor(
-        authority: WorkspaceAuthority?,
-        homeDirectoryURL: URL,
-        cachedHarness: HarnessCatalogSnapshot?,
-        cachedContextGraph: ContextGraphSnapshot?,
-        disabledIDs: Set<String>,
-        contextGraphMode: AgentContextGraphMode,
-        changedFiles: [AgentChangedFileItem],
-        unpushedCommits: [AgentUnpushedCommitItem],
-        sessionArtifacts: [AgentArtifactItem],
-        mcpResources: [MCPDiscoveredResourceDescriptor],
-        harnessScanner: WorkspaceHarnessScanner,
-        contextGraphScanner: WorkspaceContextGraphScanner,
-        slashAndMentionService: RuntimeSlashAndMentionService
+        _ input: AutocompleteOffloadInput
     ) async -> (
         slashCommands: [SlashCommandDescriptor],
         atMentions: [AtMentionCandidateDescriptor]
     ) {
-        let harnessCatalog = cachedHarness ?? harnessScanner.scanHarness(
-            workspaceAuthority: authority,
-            homeDirectoryURL: homeDirectoryURL
+        let harnessCatalog = input.cachedHarness ?? input.harnessScanner.scanHarness(
+            workspaceAuthority: input.authority,
+            homeDirectoryURL: input.homeDirectoryURL
         )
-        let slashCommands = slashAndMentionService.availableSlashCommands(
+        let slashCommands = input.slashAndMentionService.availableSlashCommands(
             harnessCatalog: harnessCatalog,
-            disabledHarnessIDs: disabledIDs
+            disabledHarnessIDs: input.disabledIDs
         )
-        let contextGraph = cachedContextGraph
-            ?? contextGraphScanner.scanContextGraph(workspaceAuthority: authority)
+        let contextGraph = input.cachedContextGraph
+            ?? input.contextGraphScanner.scanContextGraph(workspaceAuthority: input.authority)
 
         let catalogInput = AtMentionCatalogInput(
-            workspaceAuthority: authority,
-            contextGraphMode: contextGraphMode,
+            workspaceAuthority: input.authority,
+            contextGraphMode: input.contextGraphMode,
             contextGraphSnapshot: contextGraph,
-            changedFiles: changedFiles,
-            unpushedCommits: unpushedCommits,
-            sessionArtifacts: sessionArtifacts,
-            mcpResources: mcpResources,
+            changedFiles: input.changedFiles,
+            unpushedCommits: input.unpushedCommits,
+            sessionArtifacts: input.sessionArtifacts,
+            mcpResources: input.mcpResources,
             squadSpecs: DefaultSystemHarnessProvider.shared.declaredSquadSpecs
         )
-        let mentionSnapshot = slashAndMentionService.buildAtMentionCatalog(input: catalogInput)
+        let mentionSnapshot = input.slashAndMentionService.buildAtMentionCatalog(input: catalogInput)
         return (slashCommands, mentionSnapshot.allCandidates)
     }
 

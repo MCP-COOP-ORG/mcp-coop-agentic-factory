@@ -29,7 +29,6 @@ package final class MutexBox<Value: Sendable>: Sendable {
     }
 
     /// Модифицирует состояние под блокировкой и возвращает результат замыкания.
-    // periphery:ignore
     package func mutate<R>(_ body: (inout sending Value) throws -> sending R) rethrows -> R {
         try storage.withLock { value in
             try body(&value)
@@ -71,7 +70,6 @@ package final class AtomicCounter: Sendable {
     }
 
     /// Декрементирует счётчик на единицу и возвращает обновлённое значение.
-    // periphery:ignore
     @discardableResult
     package func decrement() -> Int {
         storage.withLock { value in
@@ -81,7 +79,6 @@ package final class AtomicCounter: Sendable {
     }
 
     /// Прибавляет произвольное дельта-значение и возвращает новое состояние счётчика.
-    // periphery:ignore
     @discardableResult
     package func add(_ delta: Int) -> Int {
         storage.withLock { value in
@@ -91,7 +88,6 @@ package final class AtomicCounter: Sendable {
     }
 
     /// Сбрасывает счётчик в указанное значение и возвращает прежнее значение.
-    // periphery:ignore
     @discardableResult
     package func reset(to newValue: Int = 0) -> Int {
         storage.withLock { value in
@@ -102,7 +98,6 @@ package final class AtomicCounter: Sendable {
     }
 
     /// Текущее значение счётчика.
-    // periphery:ignore
     package var value: Int {
         storage.withLock { $0 }
     }
