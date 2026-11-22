@@ -84,39 +84,39 @@ package extension AppStrings {
         }
 
         package static func zoneAgentsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.zoneAgentsTitle, default: "Agents", manager: manager)
+            AppStrings.tr(Keys.zoneAgentsTitle, manager: manager)
         }
 
         package static func zoneRulesTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.zoneRulesTitle, default: "Rules", manager: manager)
+            AppStrings.tr(Keys.zoneRulesTitle, manager: manager)
         }
 
         package static func zoneSkillsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.zoneSkillsTitle, default: "Skills", manager: manager)
+            AppStrings.tr(Keys.zoneSkillsTitle, manager: manager)
         }
 
         package static func zoneHooksTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.zoneHooksTitle, default: "Hooks", manager: manager)
+            AppStrings.tr(Keys.zoneHooksTitle, manager: manager)
         }
 
         package static func zoneMCPTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.zoneMCPTitle, default: "MCP Servers", manager: manager)
+            AppStrings.tr(Keys.zoneMCPTitle, manager: manager)
         }
 
         package static func emptyRules(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.emptyRules, default: "No Rules discovered (AGENTS.md)", manager: manager)
+            AppStrings.tr(Keys.emptyRules, manager: manager)
         }
 
         package static func emptySkills(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.emptySkills, default: "No Skills discovered (SKILL.md)", manager: manager)
+            AppStrings.tr(Keys.emptySkills, manager: manager)
         }
 
         package static func emptyHooks(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.emptyHooks, default: "No Hooks discovered (hooks.json)", manager: manager)
+            AppStrings.tr(Keys.emptyHooks, manager: manager)
         }
 
         package static func emptyMCP(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.emptyMCP, default: "No MCP servers configured", manager: manager)
+            AppStrings.tr(Keys.emptyMCP, manager: manager)
         }
 
         package static func agentSummaryCounters(
@@ -128,7 +128,6 @@ package extension AppStrings {
         ) -> String {
             AppStrings.trFormat(
                 Keys.agentSummaryCountersFormat,
-                default: "R:%lld S:%lld H:%lld M:%lld",
                 manager: manager,
                 rules,
                 skills,
@@ -138,13 +137,12 @@ package extension AppStrings {
         }
 
         package static func agentRuleTokens(_ tokens: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.agentRuleTokensFormat, default: "~%lld tok", manager: manager, tokens)
+            AppStrings.trFormat(Keys.agentRuleTokensFormat, manager: manager, tokens)
         }
 
         package static func agentMCPEager(toolsCount: Int, limit: Int, manager: LanguageManager? = nil) -> String {
             AppStrings.trFormat(
                 Keys.agentMCPEagerFormat,
-                default: "Eager %lld/%lld",
                 manager: manager,
                 toolsCount,
                 limit
@@ -152,211 +150,210 @@ package extension AppStrings {
         }
 
         package static func agentMCPLazy(toolsCount: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.agentMCPLazyFormat, default: "Lazy %lld", manager: manager, toolsCount)
+            AppStrings.trFormat(Keys.agentMCPLazyFormat, manager: manager, toolsCount)
         }
 
         package static func agentWriteAllowed(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentWriteAllowed, default: "Write", manager: manager)
+            AppStrings.tr(Keys.agentWriteAllowed, manager: manager)
         }
 
         package static func agentReadOnly(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentReadOnly, default: "RO", manager: manager)
+            AppStrings.tr(Keys.agentReadOnly, manager: manager)
         }
 
         package static func agentOverrideBadge(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentOverrideBadge, default: "Override", manager: manager)
+            AppStrings.tr(Keys.agentOverrideBadge, manager: manager)
         }
 
         package static func agentSaveDefault(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentSaveDefault, default: "Save Default", manager: manager)
+            AppStrings.tr(Keys.agentSaveDefault, manager: manager)
         }
 
         package static func agentResetDefault(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentResetDefault, default: "Reset", manager: manager)
+            AppStrings.tr(Keys.agentResetDefault, manager: manager)
         }
 
         package static func agentPinTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentPinTooltip, default: "Pin", manager: manager)
+            AppStrings.tr(Keys.agentPinTooltip, manager: manager)
         }
 
         package static func agentPinnedLockedTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentPinnedLockedTooltip, default: "Main agent is always pinned", manager: manager)
+            AppStrings.tr(Keys.agentPinnedLockedTooltip, manager: manager)
         }
 
         package static func scopeLocal(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.scopeLocal, default: "Local", manager: manager)
+            AppStrings.tr(Keys.scopeLocal, manager: manager)
         }
 
         package static func scopeGlobal(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.scopeGlobal, default: "Global", manager: manager)
+            AppStrings.tr(Keys.scopeGlobal, manager: manager)
         }
 
         package static func tokensShort(_ tokens: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.tokensShortFormat, default: "~%lldt", manager: manager, tokens)
+            AppStrings.trFormat(Keys.tokensShortFormat, manager: manager, tokens)
         }
 
         package static func sectionsCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.sectionsCountFormat, default: "%lld sec", manager: manager, count)
+            AppStrings.trFormat(Keys.sectionsCountFormat, manager: manager, count)
         }
 
         package static func scriptsCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.scriptsCountFormat, default: "%lld scripts", manager: manager, count)
+            AppStrings.trFormat(Keys.scriptsCountFormat, manager: manager, count)
         }
 
         package static func referencesCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.referencesCountFormat, default: "%lld refs", manager: manager, count)
+            AppStrings.trFormat(Keys.referencesCountFormat, manager: manager, count)
         }
 
         package static func commandsCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.commandsCountFormat, default: "%lld cmd", manager: manager, count)
+            AppStrings.trFormat(Keys.commandsCountFormat, manager: manager, count)
         }
 
         package static func toolsCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.toolsCountFormat, default: "%lld tools", manager: manager, count)
+            AppStrings.trFormat(Keys.toolsCountFormat, manager: manager, count)
         }
 
         package static func resourcesCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.resourcesCountFormat, default: "%lld res", manager: manager, count)
+            AppStrings.trFormat(Keys.resourcesCountFormat, manager: manager, count)
         }
 
         package static func popoverOpenFile(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverOpenFile, default: "Open File", manager: manager)
+            AppStrings.tr(Keys.popoverOpenFile, manager: manager)
         }
 
         package static func popoverOpenHooksFile(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverOpenHooksFile, default: "Open hooks.json", manager: manager)
+            AppStrings.tr(Keys.popoverOpenHooksFile, manager: manager)
         }
 
         package static func popoverMention(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverMention, default: "@Mention", manager: manager)
+            AppStrings.tr(Keys.popoverMention, manager: manager)
         }
 
         package static func popoverHeadingsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverHeadingsTitle, default: "Sections", manager: manager)
+            AppStrings.tr(Keys.popoverHeadingsTitle, manager: manager)
         }
 
         package static func popoverAllowedToolsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverAllowedToolsTitle, default: "Allowed Tools", manager: manager)
+            AppStrings.tr(Keys.popoverAllowedToolsTitle, manager: manager)
         }
 
         package static func popoverScriptsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverScriptsTitle, default: "Scripts", manager: manager)
+            AppStrings.tr(Keys.popoverScriptsTitle, manager: manager)
         }
 
         package static func popoverReferencesTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverReferencesTitle, default: "References", manager: manager)
+            AppStrings.tr(Keys.popoverReferencesTitle, manager: manager)
         }
 
         package static func popoverCommandsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverCommandsTitle, default: "Commands", manager: manager)
+            AppStrings.tr(Keys.popoverCommandsTitle, manager: manager)
         }
 
         package static func popoverMatchersTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverMatchersTitle, default: "Matchers", manager: manager)
+            AppStrings.tr(Keys.popoverMatchersTitle, manager: manager)
         }
 
         package static func popoverInvocationPolicy(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverInvocationPolicy, default: "Invocation Policy", manager: manager)
+            AppStrings.tr(Keys.popoverInvocationPolicy, manager: manager)
         }
 
         package static func popoverHookTrustHint(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(
                 Keys.popoverHookTrustHint,
-                default: "External hook scripts require SHA-256 verification before execution.",
                 manager: manager
             )
         }
 
         package static func popoverEnabledForAgent(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverEnabledForAgent, default: "Enabled for Agent", manager: manager)
+            AppStrings.tr(Keys.popoverEnabledForAgent, manager: manager)
         }
 
         package static func popoverDisabledForAgent(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.popoverDisabledForAgent, default: "Disabled for Agent", manager: manager)
+            AppStrings.tr(Keys.popoverDisabledForAgent, manager: manager)
         }
 
         package static func mcpAddServer(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpAddServer, default: "Add", manager: manager)
+            AppStrings.tr(Keys.mcpAddServer, manager: manager)
         }
 
         package static func mcpSyncTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpSyncTooltip, default: "Sync MCP servers", manager: manager)
+            AppStrings.tr(Keys.mcpSyncTooltip, manager: manager)
         }
 
         package static func mcpHealthCheck(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpHealthCheck, default: "Health Check", manager: manager)
+            AppStrings.tr(Keys.mcpHealthCheck, manager: manager)
         }
 
         package static func mcpCheckingHealth(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpCheckingHealth, default: "Checking...", manager: manager)
+            AppStrings.tr(Keys.mcpCheckingHealth, manager: manager)
         }
 
         package static func mcpOAuthSignIn(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpOAuthSignIn, default: "OAuth 2.1 Sign In", manager: manager)
+            AppStrings.tr(Keys.mcpOAuthSignIn, manager: manager)
         }
 
         package static func mcpAuthenticating(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpAuthenticating, default: "Signing in...", manager: manager)
+            AppStrings.tr(Keys.mcpAuthenticating, manager: manager)
         }
 
         package static func mcpToolsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpToolsTitle, default: "Tools", manager: manager)
+            AppStrings.tr(Keys.mcpToolsTitle, manager: manager)
         }
 
         package static func mcpResourcesTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpResourcesTitle, default: "Resources", manager: manager)
+            AppStrings.tr(Keys.mcpResourcesTitle, manager: manager)
         }
 
         package static func mcpSecretsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpSecretsTitle, default: "Keychain Secrets", manager: manager)
+            AppStrings.tr(Keys.mcpSecretsTitle, manager: manager)
         }
 
         package static func mcpSecretSaved(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpSecretSaved, default: "Saved in Keychain", manager: manager)
+            AppStrings.tr(Keys.mcpSecretSaved, manager: manager)
         }
 
         package static func mcpSecretMissing(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpSecretMissing, default: "Missing", manager: manager)
+            AppStrings.tr(Keys.mcpSecretMissing, manager: manager)
         }
 
         package static func mcpSaveSecret(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpSaveSecret, default: "Save", manager: manager)
+            AppStrings.tr(Keys.mcpSaveSecret, manager: manager)
         }
 
         package static func mcpDeleteSecret(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpDeleteSecret, default: "Remove from Keychain", manager: manager)
+            AppStrings.tr(Keys.mcpDeleteSecret, manager: manager)
         }
 
         package static func mcpBadgeReadOnly(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpBadgeReadOnly, default: "RO", manager: manager)
+            AppStrings.tr(Keys.mcpBadgeReadOnly, manager: manager)
         }
 
         package static func mcpBadgeDestructive(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpBadgeDestructive, default: "Destructive", manager: manager)
+            AppStrings.tr(Keys.mcpBadgeDestructive, manager: manager)
         }
 
         package static func mcpEdit(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpEdit, default: "Edit", manager: manager)
+            AppStrings.tr(Keys.mcpEdit, manager: manager)
         }
 
         package static func mcpDelete(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpDelete, default: "Delete", manager: manager)
+            AppStrings.tr(Keys.mcpDelete, manager: manager)
         }
 
         package static func mcpPresetsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpPresetsTitle, default: "Presets", manager: manager)
+            AppStrings.tr(Keys.mcpPresetsTitle, manager: manager)
         }
 
         package static func mcpAddEnvKey(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpAddEnvKey, default: "Add Variable", manager: manager)
+            AppStrings.tr(Keys.mcpAddEnvKey, manager: manager)
         }
 
         package static func mcpEnvKeyPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpEnvKeyPlaceholder, default: "ENV_VAR_NAME", manager: manager)
+            AppStrings.tr(Keys.mcpEnvKeyPlaceholder, manager: manager)
         }
 
         package static func mcpSecretValuePlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.mcpSecretValuePlaceholder, default: "Secret value", manager: manager)
+            AppStrings.tr(Keys.mcpSecretValuePlaceholder, manager: manager)
         }
 
         package static func skillInvocationPolicySummary(
@@ -364,11 +361,10 @@ package extension AppStrings {
             modelEnabled: Bool,
             manager: LanguageManager? = nil
         ) -> String {
-            let onText = AppStrings.tr(Keys.skillPolicyStateOn, default: "on", manager: manager)
-            let offText = AppStrings.tr(Keys.skillPolicyStateOff, default: "off", manager: manager)
+            let onText = AppStrings.tr(Keys.skillPolicyStateOn, manager: manager)
+            let offText = AppStrings.tr(Keys.skillPolicyStateOff, manager: manager)
             return AppStrings.trFormat(
                 Keys.skillPolicySummary,
-                default: "AAIF · user:%@ · model:%@",
                 manager: manager,
                 userInvocable ? onText : offText,
                 modelEnabled ? onText : offText
@@ -376,7 +372,7 @@ package extension AppStrings {
         }
 
         package static func hookTimeoutShort(_ seconds: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat(Keys.hookTimeoutShort, default: "%ds", manager: manager, seconds)
+            AppStrings.trFormat(Keys.hookTimeoutShort, manager: manager, seconds)
         }
     }
 }

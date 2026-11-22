@@ -51,168 +51,161 @@ package extension AppStrings {
         }
 
         package static func allTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.allTitle, default: "All", manager: manager)
+            tr(Keys.allTitle, manager: manager)
         }
 
         package static func allTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Keys.allTooltip, default: "Show All (Reset Sort)", manager: manager)
+            tr(Keys.allTooltip, manager: manager)
         }
 
         package static func logsTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.logsTitle, default: "Logs", manager: manager)
+            tr(Keys.logsTitle, manager: manager)
         }
 
         package static func logsClearButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.logsClearButton, default: "Clear", manager: manager)
+            tr(Keys.logsClearButton, manager: manager)
         }
 
         package static func logsClearConfirmTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.logsClearConfirmTitle, default: "Clear Runtime Logs?", manager: manager)
+            tr(Keys.logsClearConfirmTitle, manager: manager)
         }
 
         package static func logsClearConfirmMessage(_ count: Int, manager: LanguageManager? = nil) -> String {
             trFormat(
                 Keys.logsClearConfirmMessage,
-                default: "Remove %lld log entry(ies) from this session view?",
                 manager: manager,
                 count
             )
         }
 
         package static func logsEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.logsEmptyTitle, default: "No Runtime Logs", manager: manager)
+            tr(Keys.logsEmptyTitle, manager: manager)
         }
 
         package static func logsEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.logsEmptySubtitle,
-                default: "Agent execution, tool calls, and sandbox events will stream here.",
                 manager: manager
             )
         }
 
         package static func logsErrorTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.logsErrorTitle, default: "Diagnostics Error", manager: manager)
+            tr(Keys.logsErrorTitle, manager: manager)
         }
 
         package static func artifactsTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsTitle, default: "Artifacts", manager: manager)
+            tr(Keys.artifactsTitle, manager: manager)
         }
 
         package static func artifactsEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsEmptyTitle, default: "No Artifacts Yet", manager: manager)
+            tr(Keys.artifactsEmptyTitle, manager: manager)
         }
 
         package static func artifactsEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.artifactsEmptySubtitle,
-                default: "Generated plans, walkthroughs, screenshots, and attachments appear here.",
                 manager: manager
             )
         }
 
         package static func artifactsRevealTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsRevealTooltip, default: "Reveal in Finder", manager: manager)
+            tr(Keys.artifactsRevealTooltip, manager: manager)
         }
 
         package static func artifactsDeleteTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsDeleteTooltip, default: "Delete Artifact", manager: manager)
+            tr(Keys.artifactsDeleteTooltip, manager: manager)
         }
 
         package static func artifactsDeleteConfirmTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsDeleteConfirmTitle, default: "Delete Artifact?", manager: manager)
+            tr(Keys.artifactsDeleteConfirmTitle, manager: manager)
         }
 
         package static func artifactsDeleteConfirmMessage(_ fileName: String,
                                                           manager: LanguageManager? = nil) -> String {
             trFormat(
                 Keys.artifactsDeleteConfirmMessage,
-                default: "Delete %@ permanently? This cannot be undone.",
                 manager: manager,
                 fileName
             )
         }
 
         package static func artifactsDeleteConfirmAction(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsDeleteConfirmAction, default: "Delete", manager: manager)
+            tr(Keys.artifactsDeleteConfirmAction, manager: manager)
         }
 
         package static func artifactsDeleteCancelAction(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsDeleteCancelAction, default: "Cancel", manager: manager)
+            tr(Keys.artifactsDeleteCancelAction, manager: manager)
         }
 
         package static func artifactsSecurityBadge(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsSecurityBadge, default: "Quarantined", manager: manager)
+            tr(Keys.artifactsSecurityBadge, manager: manager)
         }
 
         package static func artifactsFilterTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsFilterTooltip, default: "Filter & Sort Artifacts", manager: manager)
+            tr(Keys.artifactsFilterTooltip, manager: manager)
         }
 
         package static func artifactsSortNewest(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsSortNewest, default: "Newest First", manager: manager)
+            tr(Keys.artifactsSortNewest, manager: manager)
         }
 
         package static func artifactsSortName(manager: LanguageManager? = nil) -> String {
-            tr(Keys.artifactsSortName, default: "By Name", manager: manager)
+            tr(Keys.artifactsSortName, manager: manager)
         }
 
         package static func browserModalTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserModalTitle, default: "[SA-4] Hardened Browser", manager: manager)
+            tr(Keys.browserModalTitle, manager: manager)
         }
 
         package static func browserCloseTooltip(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserCloseTooltip, default: "Close Browser Viewer (Esc)", manager: manager)
+            tr(Keys.browserCloseTooltip, manager: manager)
         }
 
         package static func browserAddressPlaceholder(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserAddressPlaceholder, default: "about:blank — Waiting for [SA-4] navigation", manager: manager)
+            tr(Keys.browserAddressPlaceholder, manager: manager)
         }
 
         package static func browserEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserEmptyTitle, default: "Ephemeral Browser Session Ready", manager: manager)
+            tr(Keys.browserEmptyTitle, manager: manager)
         }
 
         package static func browserEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.browserEmptySubtitle,
-                default: "Non-persistent WKWebView sandbox with isolated DOM world and Split-Horizon network shield.",
                 manager: manager
             )
         }
 
         package static func browserTakeoverToggle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserTakeoverToggle, default: "Interactive Takeover", manager: manager)
+            tr(Keys.browserTakeoverToggle, manager: manager)
         }
 
         package static func browserTakeoverHint(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.browserTakeoverHint,
-                default: "Enable mouse and keyboard input to complete login, payment, or anti-bot verification.",
                 manager: manager
             )
         }
 
         package static func browserInteractiveActiveLabel(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserInteractiveActiveLabel, default: "User Control Active", manager: manager)
+            tr(Keys.browserInteractiveActiveLabel, manager: manager)
         }
 
         package static func browserReadOnlyShieldLabel(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserReadOnlyShieldLabel, default: "Read-Only Viewport", manager: manager)
+            tr(Keys.browserReadOnlyShieldLabel, manager: manager)
         }
 
         package static func browserHostFactsVisited(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.browserHostFactsVisitedFormat, default: "Visited origins: %d", manager: manager, count)
+            trFormat(Keys.browserHostFactsVisitedFormat, manager: manager, count)
         }
 
         package static func browserHostFactsBlocked(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.browserHostFactsBlockedFormat, default: "Blocked: %d", manager: manager, count)
+            trFormat(Keys.browserHostFactsBlockedFormat, manager: manager, count)
         }
 
         package static func browserHostFactsDownloads(_ count: Int, manager: LanguageManager? = nil) -> String {
             trFormat(
                 Keys.browserHostFactsDownloadsFormat,
-                default: "Quarantined downloads: %d",
                 manager: manager,
                 count
             )
@@ -221,18 +214,17 @@ package extension AppStrings {
         package static func browserHostFactsInjection(_ count: Int, manager: LanguageManager? = nil) -> String {
             trFormat(
                 Keys.browserHostFactsInjectionFormat,
-                default: "Injection signals blocked: %d",
                 manager: manager,
                 count
             )
         }
 
         package static func browserHandoffBannerTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserHandoffBannerTitle, default: "Browser Paused — Human Takeover Required", manager: manager)
+            tr(Keys.browserHandoffBannerTitle, manager: manager)
         }
 
         package static func browserCloseSessionButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.browserCloseSessionButton, default: "End Browser Session", manager: manager)
+            tr(Keys.browserCloseSessionButton, manager: manager)
         }
     }
 }

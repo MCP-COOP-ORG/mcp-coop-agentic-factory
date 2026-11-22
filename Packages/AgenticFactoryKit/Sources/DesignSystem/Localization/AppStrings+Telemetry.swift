@@ -68,194 +68,191 @@ package extension AppStrings {
         }
 
         package static func observatoryTitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.observatoryTitle, default: "Telemetry Observatory", manager: manager)
+            AppStrings.tr(Keys.observatoryTitle, manager: manager)
         }
 
         package static func groupingByAgent(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.groupingByAgent, default: "Agents", manager: manager)
+            AppStrings.tr(Keys.groupingByAgent, manager: manager)
         }
 
         package static func groupingByModel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.groupingByModel, default: "Models", manager: manager)
+            AppStrings.tr(Keys.groupingByModel, manager: manager)
         }
 
         package static func summaryLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.summaryLabel, default: "Summary", manager: manager)
+            AppStrings.tr(Keys.summaryLabel, manager: manager)
         }
 
         package static func zeroStateHint(manager: LanguageManager = .shared) -> String {
             AppStrings.tr(
                 Keys.zeroStateHint,
-                default: "Send a prompt to start live turn & token telemetry",
                 manager: manager
             )
         }
 
         package static func activeTurnBadge(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.activeTurnBadge, default: "LIVE", manager: manager)
+            AppStrings.tr(Keys.activeTurnBadge, manager: manager)
         }
 
         package static func allTurnsButton(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.allTurnsButton, default: "All Turns", manager: manager)
+            AppStrings.tr(Keys.allTurnsButton, manager: manager)
         }
 
         package static func clearFilterButton(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.clearFilterButton, default: "Clear Filter", manager: manager)
+            AppStrings.tr(Keys.clearFilterButton, manager: manager)
         }
 
         package static func dashPlaceholder(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.dashPlaceholder, default: "—", manager: manager)
+            AppStrings.tr(Keys.dashPlaceholder, manager: manager)
         }
 
         package static func tooltipTotalTokens(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipTotalTokens, default: "Total", manager: manager)
+            AppStrings.tr(Keys.tooltipTotalTokens, manager: manager)
         }
 
         package static func tooltipUncached(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipUncached, default: "Uncached", manager: manager)
+            AppStrings.tr(Keys.tooltipUncached, manager: manager)
         }
 
         package static func tooltipCacheRead(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipCacheRead, default: "Cache Read", manager: manager)
+            AppStrings.tr(Keys.tooltipCacheRead, manager: manager)
         }
 
         package static func tooltipCacheWrite(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipCacheWrite, default: "Cache Write", manager: manager)
+            AppStrings.tr(Keys.tooltipCacheWrite, manager: manager)
         }
 
         package static func tooltipOutputReasoning(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipOutputReasoning, default: "Out / Reason", manager: manager)
+            AppStrings.tr(Keys.tooltipOutputReasoning, manager: manager)
         }
 
         package static func tooltipTTFT(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipTTFT, default: "TTFT", manager: manager)
+            AppStrings.tr(Keys.tooltipTTFT, manager: manager)
         }
 
         package static func tooltipBreakdown(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipBreakdown, default: "Series Breakdown", manager: manager)
+            AppStrings.tr(Keys.tooltipBreakdown, manager: manager)
         }
 
         package static func tooltipNotAvailable(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipNotAvailable, default: "N/A", manager: manager)
+            AppStrings.tr(Keys.tooltipNotAvailable, manager: manager)
         }
 
         package static func tooltipStepsOps(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipStepsOps, default: "Steps / Ops", manager: manager)
+            AppStrings.tr(Keys.tooltipStepsOps, manager: manager)
         }
 
         package static func tooltipSystemPrompt(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.tooltipSystemPrompt, default: "Sys. Prompt", manager: manager)
+            AppStrings.tr(Keys.tooltipSystemPrompt, manager: manager)
         }
 
         package static func ringsSectionTitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.ringsSectionTitle, default: "Models & Quota Rings", manager: manager)
+            AppStrings.tr(Keys.ringsSectionTitle, manager: manager)
         }
 
         package static func ringsCacheLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.ringsCacheLabel, default: "Cache", manager: manager)
+            AppStrings.tr(Keys.ringsCacheLabel, manager: manager)
         }
 
         package static func ringsCooldown(seconds: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.ringsCooldownFormat, default: "Cooldown %llds", manager: manager, seconds)
+            AppStrings.trFormat(Keys.ringsCooldownFormat, manager: manager, seconds)
         }
 
         package static func ringsSourceHTTP(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.ringsSourceHTTP, default: "Live HTTP Quota", manager: manager)
+            AppStrings.tr(Keys.ringsSourceHTTP, manager: manager)
         }
 
         package static func ringsSourceThrottle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.ringsSourceThrottle, default: "Local Throttle", manager: manager)
+            AppStrings.tr(Keys.ringsSourceThrottle, manager: manager)
         }
 
         package static func ringsSourceContext(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.ringsSourceContext, default: "Context Window", manager: manager)
+            AppStrings.tr(Keys.ringsSourceContext, manager: manager)
         }
 
         package static func ringsSourceShare(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.ringsSourceShare, default: "Session Share", manager: manager)
+            AppStrings.tr(Keys.ringsSourceShare, manager: manager)
         }
 
         package static func ringsEmptyModels(manager: LanguageManager = .shared) -> String {
             AppStrings.tr(
                 Keys.ringsEmptyModels,
-                default: "No models bound to [THK]/[DEC]/[EXC] slots",
                 manager: manager
             )
         }
 
         package static func ringsPinTooltip(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.ringsPinTooltip, default: "Pin or unpin model", manager: manager)
+            AppStrings.tr(Keys.ringsPinTooltip, manager: manager)
         }
 
         package static func economicsTitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.economicsTitle, default: "Tokens & Harness", manager: manager)
+            AppStrings.tr(Keys.economicsTitle, manager: manager)
         }
 
         package static func economicsCostLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.economicsCostLabel, default: "Session Cost", manager: manager)
+            AppStrings.tr(Keys.economicsCostLabel, manager: manager)
         }
 
         package static func economicsSavingsLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.economicsSavingsLabel, default: "Cache Saved", manager: manager)
+            AppStrings.tr(Keys.economicsSavingsLabel, manager: manager)
         }
 
         package static func economicsBurnRateLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.economicsBurnRateLabel, default: "Burn / Turn", manager: manager)
+            AppStrings.tr(Keys.economicsBurnRateLabel, manager: manager)
         }
 
         package static func economicsSystemPromptLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.economicsSystemPromptLabel, default: "System Prompt", manager: manager)
+            AppStrings.tr(Keys.economicsSystemPromptLabel, manager: manager)
         }
 
         package static func economicsToolsUtilLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.economicsToolsUtilLabel, default: "Harness Tools", manager: manager)
+            AppStrings.tr(Keys.economicsToolsUtilLabel, manager: manager)
         }
 
         package static func cacheTitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.cacheTitle, default: "Caching & Prefix Health", manager: manager)
+            AppStrings.tr(Keys.cacheTitle, manager: manager)
         }
 
         package static func cacheHotCold(hot: Int, cold: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.cacheHotColdFormat, default: "Hot %lld / Cold %lld", manager: manager, hot, cold)
+            AppStrings.trFormat(Keys.cacheHotColdFormat, manager: manager, hot, cold)
         }
 
         package static func cacheNoBusts(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.cacheNoBusts, default: "No cache busts", manager: manager)
+            AppStrings.tr(Keys.cacheNoBusts, manager: manager)
         }
 
         package static func perfTitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.perfTitle, default: "Execution & Reliability", manager: manager)
+            AppStrings.tr(Keys.perfTitle, manager: manager)
         }
 
         package static func perfStepsOpsLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.perfStepsOpsLabel, default: "Steps / Ops", manager: manager)
+            AppStrings.tr(Keys.perfStepsOpsLabel, manager: manager)
         }
 
         package static func perfTTFTAvgP95Label(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.perfTTFTAvgP95Label, default: "TTFT Avg / P95", manager: manager)
+            AppStrings.tr(Keys.perfTTFTAvgP95Label, manager: manager)
         }
 
         package static func perfLLMvsToolsLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.perfLLMvsToolsLabel, default: "LLM vs Tools", manager: manager)
+            AppStrings.tr(Keys.perfLLMvsToolsLabel, manager: manager)
         }
 
         package static func perfToolSuccessLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.perfToolSuccessLabel, default: "Tool Success", manager: manager)
+            AppStrings.tr(Keys.perfToolSuccessLabel, manager: manager)
         }
 
         package static func perfStepsPerTurnLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.perfStepsPerTurnLabel, default: "Steps / Turn", manager: manager)
+            AppStrings.tr(Keys.perfStepsPerTurnLabel, manager: manager)
         }
 
         package static func perfFailoverErrorsUndoLabel(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.perfFailoverErrorsUndoLabel, default: "Failover / Err / Undo", manager: manager)
+            AppStrings.tr(Keys.perfFailoverErrorsUndoLabel, manager: manager)
         }
 
         package static func traceTitle(turnLabel: String, stepsCount: Int,
                                        manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(
                 Keys.traceTitleFormat,
-                default: "Turn %@ Steps (%lld)",
                 manager: manager,
                 turnLabel,
                 stepsCount
@@ -263,23 +260,23 @@ package extension AppStrings {
         }
 
         package static func traceTools(emitted: Int, declared: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.traceToolsFormat, default: "Tools %lld/%lld", manager: manager, emitted, declared)
+            AppStrings.trFormat(Keys.traceToolsFormat, manager: manager, emitted, declared)
         }
 
         package static func traceFailoverBadge(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.traceFailoverBadge, default: "FAILOVER", manager: manager)
+            AppStrings.tr(Keys.traceFailoverBadge, manager: manager)
         }
 
         package static func traceInputChip(value: String, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.traceInputChipFormat, default: "In %@", manager: manager, value)
+            AppStrings.trFormat(Keys.traceInputChipFormat, manager: manager, value)
         }
 
         package static func traceCacheHitChip(percentage: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.traceCacheHitChipFormat, default: "Hit %lld%%", manager: manager, percentage)
+            AppStrings.trFormat(Keys.traceCacheHitChipFormat, manager: manager, percentage)
         }
 
         package static func traceOutputChip(value: String, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.traceOutputChipFormat, default: "Out %@", manager: manager, value)
+            AppStrings.trFormat(Keys.traceOutputChipFormat, manager: manager, value)
         }
     }
 }

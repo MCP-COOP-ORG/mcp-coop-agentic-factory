@@ -9,69 +9,34 @@ import Foundation
 package extension AppStrings {
     private enum WorkspaceSettingsDomainTokens {
         static let themeSystemKey = "domain.theme.system.title"
-        static let themeSystemDefault = "System"
         static let themeLightKey = "domain.theme.light.title"
-        static let themeLightDefault = "Light"
         static let themeDarkKey = "domain.theme.dark.title"
-        static let themeDarkDefault = "Warm Graphite"
-
         static let isolationDirectTitleKey = "domain.isolation.directCheckout.title"
-        static let isolationDirectTitleDefault = "Direct Checkout (Branch)"
         static let isolationSnapshotTitleKey = "domain.isolation.isolatedSnapshot.title"
-        static let isolationSnapshotTitleDefault = "Isolated Worktree Snapshot"
         static let isolationDirectBadgeKey = "domain.isolation.directCheckout.badge"
-        static let isolationDirectBadgeDefault = "Branch"
         static let isolationSnapshotBadgeKey = "domain.isolation.isolatedSnapshot.badge"
-        static let isolationSnapshotBadgeDefault = "Worktree"
         static let isolationDirectDescKey = "domain.isolation.directCheckout.description"
-        static let isolationDirectDescDefault = "Applies edits directly inside the active project Git checkout."
         static let isolationSnapshotDescKey = "domain.isolation.isolatedSnapshot.description"
-        static let isolationSnapshotDescDefault = "Executes inside an isolated Git worktree without touching the primary branch."
-
         static let bottomPromptKey = "domain.bottomDock.prompt.title"
-        static let bottomPromptDefault = "Prompt"
         static let bottomTerminalKey = "domain.bottomDock.terminal.title"
-        static let bottomTerminalDefault = "Terminal"
-
         static let attachmentFilesKey = "domain.attachmentMode.files.title"
-        static let attachmentFilesDefault = "Files & Folders"
         static let attachmentImagesKey = "domain.attachmentMode.images.title"
-        static let attachmentImagesDefault = "Images"
         static let attachmentConnectorsKey = "domain.attachmentMode.connectors.title"
-        static let attachmentConnectorsDefault = "MCP Connectors"
-
         static let artifactPlanKey = "domain.artifactKind.plan.title"
-        static let artifactPlanDefault = "Implementation Plan"
         static let artifactWalkthroughKey = "domain.artifactKind.walkthrough.title"
-        static let artifactWalkthroughDefault = "Walkthrough"
         static let artifactImageKey = "domain.artifactKind.image.title"
-        static let artifactImageDefault = "Image"
         static let artifactAttachmentKey = "domain.artifactKind.attachment.title"
-        static let artifactAttachmentDefault = "Attachment"
-
         static let logSuccessKey = "domain.logLevel.success.title"
-        static let logSuccessDefault = "Success"
         static let logInfoKey = "domain.logLevel.info.title"
-        static let logInfoDefault = "Info"
         static let logWarningKey = "domain.logLevel.warning.title"
-        static let logWarningDefault = "Warning"
         static let logErrorKey = "domain.logLevel.error.title"
-        static let logErrorDefault = "Error"
-
         static let ideXcodeKey = "domain.ide.xcode.title"
-        static let ideXcodeDefault = "Xcode"
         static let ideCursorKey = "domain.ide.cursor.title"
-        static let ideCursorDefault = "Cursor"
         static let ideVSCodeKey = "domain.ide.vsCode.title"
-        static let ideVSCodeDefault = "VS Code"
         static let ideWindsurfKey = "domain.ide.windsurf.title"
-        static let ideWindsurfDefault = "Windsurf"
         static let ideZedKey = "domain.ide.zed.title"
-        static let ideZedDefault = "Zed"
         static let ideAntigravityKey = "domain.ide.antigravity.title"
-        static let ideAntigravityDefault = "Antigravity"
         static let ideCustomAppKey = "domain.ide.customApp.label"
-        static let ideCustomAppDefault = "Custom Application…"
     }
 
     // MARK: - AppThemeMode
@@ -81,19 +46,16 @@ package extension AppStrings {
         case .system:
             tr(
                 WorkspaceSettingsDomainTokens.themeSystemKey,
-                default: WorkspaceSettingsDomainTokens.themeSystemDefault,
                 manager: manager
             )
         case .light:
             tr(
                 WorkspaceSettingsDomainTokens.themeLightKey,
-                default: WorkspaceSettingsDomainTokens.themeLightDefault,
                 manager: manager
             )
         case .dark:
             tr(
                 WorkspaceSettingsDomainTokens.themeDarkKey,
-                default: WorkspaceSettingsDomainTokens.themeDarkDefault,
                 manager: manager
             )
         }
@@ -106,13 +68,11 @@ package extension AppStrings {
         case .directCheckout:
             tr(
                 WorkspaceSettingsDomainTokens.isolationDirectTitleKey,
-                default: WorkspaceSettingsDomainTokens.isolationDirectTitleDefault,
                 manager: manager
             )
         case .isolatedSnapshot:
             tr(
                 WorkspaceSettingsDomainTokens.isolationSnapshotTitleKey,
-                default: WorkspaceSettingsDomainTokens.isolationSnapshotTitleDefault,
                 manager: manager
             )
         }
@@ -123,13 +83,11 @@ package extension AppStrings {
         case .directCheckout:
             tr(
                 WorkspaceSettingsDomainTokens.isolationDirectBadgeKey,
-                default: WorkspaceSettingsDomainTokens.isolationDirectBadgeDefault,
                 manager: manager
             )
         case .isolatedSnapshot:
             tr(
                 WorkspaceSettingsDomainTokens.isolationSnapshotBadgeKey,
-                default: WorkspaceSettingsDomainTokens.isolationSnapshotBadgeDefault,
                 manager: manager
             )
         }
@@ -140,13 +98,11 @@ package extension AppStrings {
         case .directCheckout:
             tr(
                 WorkspaceSettingsDomainTokens.isolationDirectDescKey,
-                default: WorkspaceSettingsDomainTokens.isolationDirectDescDefault,
                 manager: manager
             )
         case .isolatedSnapshot:
             tr(
                 WorkspaceSettingsDomainTokens.isolationSnapshotDescKey,
-                default: WorkspaceSettingsDomainTokens.isolationSnapshotDescDefault,
                 manager: manager
             )
         }
@@ -159,13 +115,11 @@ package extension AppStrings {
         case .prompt:
             tr(
                 WorkspaceSettingsDomainTokens.bottomPromptKey,
-                default: WorkspaceSettingsDomainTokens.bottomPromptDefault,
                 manager: manager
             )
         case .terminal:
             tr(
                 WorkspaceSettingsDomainTokens.bottomTerminalKey,
-                default: WorkspaceSettingsDomainTokens.bottomTerminalDefault,
                 manager: manager
             )
         }
@@ -176,19 +130,16 @@ package extension AppStrings {
         case .files:
             tr(
                 WorkspaceSettingsDomainTokens.attachmentFilesKey,
-                default: WorkspaceSettingsDomainTokens.attachmentFilesDefault,
                 manager: manager
             )
         case .images:
             tr(
                 WorkspaceSettingsDomainTokens.attachmentImagesKey,
-                default: WorkspaceSettingsDomainTokens.attachmentImagesDefault,
                 manager: manager
             )
         case .connectors:
             tr(
                 WorkspaceSettingsDomainTokens.attachmentConnectorsKey,
-                default: WorkspaceSettingsDomainTokens.attachmentConnectorsDefault,
                 manager: manager
             )
         }
@@ -201,25 +152,21 @@ package extension AppStrings {
         case .plan:
             tr(
                 WorkspaceSettingsDomainTokens.artifactPlanKey,
-                default: WorkspaceSettingsDomainTokens.artifactPlanDefault,
                 manager: manager
             )
         case .walkthrough:
             tr(
                 WorkspaceSettingsDomainTokens.artifactWalkthroughKey,
-                default: WorkspaceSettingsDomainTokens.artifactWalkthroughDefault,
                 manager: manager
             )
         case .image:
             tr(
                 WorkspaceSettingsDomainTokens.artifactImageKey,
-                default: WorkspaceSettingsDomainTokens.artifactImageDefault,
                 manager: manager
             )
         case .attachment:
             tr(
                 WorkspaceSettingsDomainTokens.artifactAttachmentKey,
-                default: WorkspaceSettingsDomainTokens.artifactAttachmentDefault,
                 manager: manager
             )
         }
@@ -230,25 +177,21 @@ package extension AppStrings {
         case .success:
             tr(
                 WorkspaceSettingsDomainTokens.logSuccessKey,
-                default: WorkspaceSettingsDomainTokens.logSuccessDefault,
                 manager: manager
             )
         case .info:
             tr(
                 WorkspaceSettingsDomainTokens.logInfoKey,
-                default: WorkspaceSettingsDomainTokens.logInfoDefault,
                 manager: manager
             )
         case .warning:
             tr(
                 WorkspaceSettingsDomainTokens.logWarningKey,
-                default: WorkspaceSettingsDomainTokens.logWarningDefault,
                 manager: manager
             )
         case .error:
             tr(
                 WorkspaceSettingsDomainTokens.logErrorKey,
-                default: WorkspaceSettingsDomainTokens.logErrorDefault,
                 manager: manager
             )
         }
@@ -261,37 +204,31 @@ package extension AppStrings {
         case .xcode:
             tr(
                 WorkspaceSettingsDomainTokens.ideXcodeKey,
-                default: WorkspaceSettingsDomainTokens.ideXcodeDefault,
                 manager: manager
             )
         case .cursor:
             tr(
                 WorkspaceSettingsDomainTokens.ideCursorKey,
-                default: WorkspaceSettingsDomainTokens.ideCursorDefault,
                 manager: manager
             )
         case .vsCode:
             tr(
                 WorkspaceSettingsDomainTokens.ideVSCodeKey,
-                default: WorkspaceSettingsDomainTokens.ideVSCodeDefault,
                 manager: manager
             )
         case .windsurf:
             tr(
                 WorkspaceSettingsDomainTokens.ideWindsurfKey,
-                default: WorkspaceSettingsDomainTokens.ideWindsurfDefault,
                 manager: manager
             )
         case .zed:
             tr(
                 WorkspaceSettingsDomainTokens.ideZedKey,
-                default: WorkspaceSettingsDomainTokens.ideZedDefault,
                 manager: manager
             )
         case .antigravity:
             tr(
                 WorkspaceSettingsDomainTokens.ideAntigravityKey,
-                default: WorkspaceSettingsDomainTokens.ideAntigravityDefault,
                 manager: manager
             )
         }
@@ -300,7 +237,6 @@ package extension AppStrings {
     static func customExternalIDELabel(manager: LanguageManager? = nil) -> String {
         tr(
             WorkspaceSettingsDomainTokens.ideCustomAppKey,
-            default: WorkspaceSettingsDomainTokens.ideCustomAppDefault,
             manager: manager
         )
     }

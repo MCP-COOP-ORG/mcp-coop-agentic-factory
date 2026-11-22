@@ -9,84 +9,42 @@ import Foundation
 package extension AppStrings {
     private enum DomainErrorTokens {
         static let llmNoModelKey = "error.llm.noModelConfigured"
-        static let llmNoModelDefault = "No LLM model configured for %@ slot. Add or assign a model in Settings."
         static let llmMissingKeyKey = "error.llm.missingAPIKey"
-        static let llmMissingKeyDefault = "Missing API key in Keychain for model \"%@\"."
         static let llmInvalidEndpointKey = "error.llm.invalidEndpoint"
-        static let llmInvalidEndpointDefault = "Invalid or unsupported LLM provider endpoint: \"%@\"."
         static let llmAuthFailedKey = "error.llm.authenticationFailed"
-        static let llmAuthFailedDefault = "Authentication failed for model \"%@\": %@"
         static let llmRateLimitedKey = "error.llm.rateLimited"
-        static let llmRateLimitedDefault = "API rate limit or quota exhausted (HTTP %d): %@"
         static let llmServerErrorKey = "error.llm.serverError"
-        static let llmServerErrorDefault = "Upstream LLM provider error (HTTP %d): %@"
         static let llmNetworkFailureKey = "error.llm.networkFailure"
-        static let llmNetworkFailureDefault = "Network transport failure while contacting LLM provider: %@"
-
         static let sandboxOutsideBoundaryKey = "error.sandbox.pathOutsideBoundary"
-        static let sandboxOutsideBoundaryDefault = "Blocked path \"%@\" outside workspace boundary \"%@\"."
         static let sandboxSymlinkEscapeKey = "error.sandbox.symlinkEscape"
-        static let sandboxSymlinkEscapeDefault = "Blocked symbolic link escape \"%@\" -> \"%@\"."
         static let sandboxProtectedPathKey = "error.sandbox.protectedPathMutation"
-        static let sandboxProtectedPathDefault = "Blocked write attempt to protected path \"%@\"."
         static let sandboxCapabilityDeniedKey = "error.sandbox.capabilityDenied"
-        static let sandboxCapabilityDeniedDefault = "Operation denied: missing workspace capability (%@)."
         static let hexPrefix = "0x"
         static let hexRadix = 16
         static let sandboxScratchFailedKey = "error.sandbox.scratchCreationFailed"
-        static let sandboxScratchFailedDefault = "Failed to initialize isolated Scratch directory: %@"
         static let sandboxSnapshotFailedKey = "error.sandbox.snapshotCreationFailed"
-        static let sandboxSnapshotFailedDefault = "Failed to create workspace snapshot: %@"
         static let sandboxExecutableNotFoundKey = "error.sandbox.executableNotFound"
-        static let sandboxExecutableNotFoundDefault = "Executable not found at \"%@\"."
         static let sandboxUntrustedHookKey = "error.sandbox.untrustedHookDigest"
-        static let sandboxUntrustedHookDefault = "Blocked untrusted hook script \"%@\" (SHA-256: %@)."
         static let sandboxTimedOutKey = "error.sandbox.timedOut"
-        static let sandboxTimedOutDefault = "Sandboxed command timed out after %d ms."
         static let sandboxProcessLaunchFailedKey = "error.sandbox.processLaunchFailed"
-        static let sandboxProcessLaunchFailedDefault = "Failed to launch sandboxed process: %@"
         static let sandboxMicroVMUnavailableKey = "error.sandbox.microVMUnavailable"
-        static let sandboxMicroVMUnavailableDefault = "Linux Micro-VM runtime is unavailable: %@"
-
         static let toolValidationKey = "error.toolValidation.invalidArguments"
-        static let toolValidationDefault = "Tool validation failed: %@"
-
         static let browserBlockedSchemeKey = "error.browser.blockedScheme"
-        static let browserBlockedSchemeDefault = "Browser blocked disallowed URL scheme \"%@\"."
         static let browserBlockedHorizonKey = "error.browser.blockedHorizonOrigin"
-        static let browserBlockedHorizonDefault = "Split-Horizon shield blocked cross-horizon origin \"%@\"."
         static let browserDownloadLimitKey = "error.browser.downloadExceedsLimit"
-        static let browserDownloadLimitDefault = "Quarantined download rejected: file size (%lld bytes) exceeds safety limit."
         static let browserInvalidRefKey = "error.browser.invalidElementRef"
-        static let browserInvalidRefDefault = "Interactive DOM element reference [%d] is stale or not found."
         static let browserNavigationFailedKey = "error.browser.navigationFailed"
-        static let browserNavigationFailedDefault = "Browser navigation failed: %@"
         static let browserHumanHandoffKey = "error.browser.humanHandoffRequired"
-        static let browserHumanHandoffDefault = "Browser paused on \"%@\" (%@) — human takeover required."
-
         static let harnessMissingResourceKey = "error.harnessDataset.missingResource"
-        static let harnessMissingResourceDefault = "Bundled SystemHarness resource is missing: \"%@\"."
         static let harnessInvalidJSONKey = "error.harnessDataset.invalidJSON"
-        static let harnessInvalidJSONDefault = "Corrupted SystemHarness JSON manifest: %@"
-
         static let voiceMicDeniedKey = "error.voice.microphonePermissionDenied"
-        static let voiceMicDeniedDefault = "Microphone access denied. Grant permission in macOS System Settings."
         static let voiceModelUnavailableKey = "error.voice.speechModelUnavailable"
-        static let voiceModelUnavailableDefault = "On-device speech recognition model is unavailable for the active locale."
         static let voiceCaptureFailedKey = "error.voice.audioCaptureFailed"
-        static let voiceCaptureFailedDefault = "Audio capture stream failed to start or was interrupted."
-
         static let artifactSymlinkKey = "runtime.artifacts.securityWarning.symlink"
-        static let artifactSymlinkDefault = "Security quarantine alert: rejected symbolic link attachment \"%@\""
         static let artifactSecretKey = "runtime.artifacts.securityWarning.secret"
-        static let artifactSecretDefault = "Security policy alert (CVE-2026-48124): blocked protected or secret file attachment \"%@\""
         static let artifactTooLargeKey = "error.artifact.fileTooLargeDetailed"
-        static let artifactTooLargeDefault = "Security resource limit: rejected oversized attachment \"%@\" (%lld bytes exceeds %lld bytes limit)."
         static let artifactInvalidTypeKey = "runtime.artifacts.securityWarning.invalidType"
-        static let artifactInvalidTypeDefault = "Security quarantine alert: skipped unsupported or non-regular file \"%@\""
-
         static let operationCancelledKey = "error.service.cancelled"
-        static let operationCancelledDefault = "Operation was cancelled."
     }
 
     /// Локализует все кейсы ошибки клиентского и сетевого контура LLM (`LLMRuntimeError`).
@@ -95,28 +53,24 @@ package extension AppStrings {
         case let .noModelConfigured(module):
             trFormat(
                 DomainErrorTokens.llmNoModelKey,
-                default: DomainErrorTokens.llmNoModelDefault,
                 manager: manager,
                 module.bracketedBadge
             )
         case let .missingAPIKey(modelTitle):
             trFormat(
                 DomainErrorTokens.llmMissingKeyKey,
-                default: DomainErrorTokens.llmMissingKeyDefault,
                 manager: manager,
                 modelTitle
             )
         case let .invalidEndpoint(provider):
             trFormat(
                 DomainErrorTokens.llmInvalidEndpointKey,
-                default: DomainErrorTokens.llmInvalidEndpointDefault,
                 manager: manager,
                 provider
             )
         case let .authenticationFailed(modelTitle, message):
             trFormat(
                 DomainErrorTokens.llmAuthFailedKey,
-                default: DomainErrorTokens.llmAuthFailedDefault,
                 manager: manager,
                 modelTitle,
                 message
@@ -124,7 +78,6 @@ package extension AppStrings {
         case let .rateLimitedOrQuotaExhausted(statusCode, message):
             trFormat(
                 DomainErrorTokens.llmRateLimitedKey,
-                default: DomainErrorTokens.llmRateLimitedDefault,
                 manager: manager,
                 statusCode,
                 message
@@ -132,7 +85,6 @@ package extension AppStrings {
         case let .serverError(statusCode, message):
             trFormat(
                 DomainErrorTokens.llmServerErrorKey,
-                default: DomainErrorTokens.llmServerErrorDefault,
                 manager: manager,
                 statusCode,
                 message
@@ -140,7 +92,6 @@ package extension AppStrings {
         case let .networkFailure(message):
             trFormat(
                 DomainErrorTokens.llmNetworkFailureKey,
-                default: DomainErrorTokens.llmNetworkFailureDefault,
                 manager: manager,
                 message
             )
@@ -163,7 +114,6 @@ package extension AppStrings {
         case let .pathOutsideBoundary(path, rootPath):
             return trFormat(
                 DomainErrorTokens.sandboxOutsideBoundaryKey,
-                default: DomainErrorTokens.sandboxOutsideBoundaryDefault,
                 manager: manager,
                 path,
                 rootPath
@@ -171,7 +121,6 @@ package extension AppStrings {
         case let .symlinkEscapeDetected(symlinkPath, resolvedTarget):
             return trFormat(
                 DomainErrorTokens.sandboxSymlinkEscapeKey,
-                default: DomainErrorTokens.sandboxSymlinkEscapeDefault,
                 manager: manager,
                 symlinkPath,
                 resolvedTarget
@@ -179,7 +128,6 @@ package extension AppStrings {
         case let .protectedPathMutationAttempt(relativePath):
             return trFormat(
                 DomainErrorTokens.sandboxProtectedPathKey,
-                default: DomainErrorTokens.sandboxProtectedPathDefault,
                 manager: manager,
                 relativePath
             )
@@ -188,7 +136,6 @@ package extension AppStrings {
                 String(required.rawValue, radix: DomainErrorTokens.hexRadix, uppercase: true)
             return trFormat(
                 DomainErrorTokens.sandboxCapabilityDeniedKey,
-                default: DomainErrorTokens.sandboxCapabilityDeniedDefault,
                 manager: manager,
                 capabilityHex
             )
@@ -205,28 +152,24 @@ package extension AppStrings {
         case let .scratchDirectoryCreationFailed(reason):
             trFormat(
                 DomainErrorTokens.sandboxScratchFailedKey,
-                default: DomainErrorTokens.sandboxScratchFailedDefault,
                 manager: manager,
                 reason
             )
         case let .snapshotCreationFailed(reason):
             trFormat(
                 DomainErrorTokens.sandboxSnapshotFailedKey,
-                default: DomainErrorTokens.sandboxSnapshotFailedDefault,
                 manager: manager,
                 reason
             )
         case let .executableNotFound(path):
             trFormat(
                 DomainErrorTokens.sandboxExecutableNotFoundKey,
-                default: DomainErrorTokens.sandboxExecutableNotFoundDefault,
                 manager: manager,
                 path
             )
         case let .untrustedHookScriptDigest(scriptPath, actualSHA256):
             trFormat(
                 DomainErrorTokens.sandboxUntrustedHookKey,
-                default: DomainErrorTokens.sandboxUntrustedHookDefault,
                 manager: manager,
                 scriptPath,
                 actualSHA256
@@ -234,21 +177,18 @@ package extension AppStrings {
         case let .timedOut(milliseconds):
             trFormat(
                 DomainErrorTokens.sandboxTimedOutKey,
-                default: DomainErrorTokens.sandboxTimedOutDefault,
                 manager: manager,
                 milliseconds
             )
         case let .processLaunchFailed(reason):
             trFormat(
                 DomainErrorTokens.sandboxProcessLaunchFailedKey,
-                default: DomainErrorTokens.sandboxProcessLaunchFailedDefault,
                 manager: manager,
                 reason
             )
         case let .microVMRuntimeUnavailable(reason):
             trFormat(
                 DomainErrorTokens.sandboxMicroVMUnavailableKey,
-                default: DomainErrorTokens.sandboxMicroVMUnavailableDefault,
                 manager: manager,
                 reason
             )
@@ -261,7 +201,6 @@ package extension AppStrings {
     static func errorMessage(_ error: AgentToolValidationError, manager: LanguageManager? = nil) -> String {
         trFormat(
             DomainErrorTokens.toolValidationKey,
-            default: DomainErrorTokens.toolValidationDefault,
             manager: manager,
             error.message
         )
@@ -273,35 +212,30 @@ package extension AppStrings {
         case let .blockedScheme(scheme):
             return trFormat(
                 DomainErrorTokens.browserBlockedSchemeKey,
-                default: DomainErrorTokens.browserBlockedSchemeDefault,
                 manager: manager,
                 scheme
             )
         case let .blockedHorizonOrigin(origin):
             return trFormat(
                 DomainErrorTokens.browserBlockedHorizonKey,
-                default: DomainErrorTokens.browserBlockedHorizonDefault,
                 manager: manager,
                 origin
             )
         case let .downloadExceedsSizeLimit(byteCount):
             return trFormat(
                 DomainErrorTokens.browserDownloadLimitKey,
-                default: DomainErrorTokens.browserDownloadLimitDefault,
                 manager: manager,
                 byteCount
             )
         case let .invalidElementReference(refIndex):
             return trFormat(
                 DomainErrorTokens.browserInvalidRefKey,
-                default: DomainErrorTokens.browserInvalidRefDefault,
                 manager: manager,
                 refIndex
             )
         case let .navigationFailed(reason):
             return trFormat(
                 DomainErrorTokens.browserNavigationFailedKey,
-                default: DomainErrorTokens.browserNavigationFailedDefault,
                 manager: manager,
                 reason
             )
@@ -309,7 +243,6 @@ package extension AppStrings {
             let reasonLabel = browserHandoffReasonTitle(state.reason, manager: manager)
             return trFormat(
                 DomainErrorTokens.browserHumanHandoffKey,
-                default: DomainErrorTokens.browserHumanHandoffDefault,
                 manager: manager,
                 state.origin,
                 reasonLabel
@@ -323,14 +256,12 @@ package extension AppStrings {
         case let .missingResource(name):
             trFormat(
                 DomainErrorTokens.harnessMissingResourceKey,
-                default: DomainErrorTokens.harnessMissingResourceDefault,
                 manager: manager,
                 name
             )
         case let .invalidJSON(details):
             trFormat(
                 DomainErrorTokens.harnessInvalidJSONKey,
-                default: DomainErrorTokens.harnessInvalidJSONDefault,
                 manager: manager,
                 details
             )
@@ -341,17 +272,15 @@ package extension AppStrings {
     static func errorMessage(_ reason: VoiceInputFailureReason, manager: LanguageManager? = nil) -> String {
         switch reason {
         case .microphonePermissionDenied:
-            tr(DomainErrorTokens.voiceMicDeniedKey, default: DomainErrorTokens.voiceMicDeniedDefault, manager: manager)
+            tr(DomainErrorTokens.voiceMicDeniedKey, manager: manager)
         case .speechModelUnavailable:
             tr(
                 DomainErrorTokens.voiceModelUnavailableKey,
-                default: DomainErrorTokens.voiceModelUnavailableDefault,
                 manager: manager
             )
         case .audioCaptureFailed:
             tr(
                 DomainErrorTokens.voiceCaptureFailedKey,
-                default: DomainErrorTokens.voiceCaptureFailedDefault,
                 manager: manager
             )
         }
@@ -363,21 +292,18 @@ package extension AppStrings {
         case let .symlinkRejected(path):
             trFormat(
                 DomainErrorTokens.artifactSymlinkKey,
-                default: DomainErrorTokens.artifactSymlinkDefault,
                 manager: manager,
                 path
             )
         case let .protectedOrSecretFileBlocked(path):
             trFormat(
                 DomainErrorTokens.artifactSecretKey,
-                default: DomainErrorTokens.artifactSecretDefault,
                 manager: manager,
                 path
             )
         case let .fileTooLarge(path, byteCount, maxBytes):
             trFormat(
                 DomainErrorTokens.artifactTooLargeKey,
-                default: DomainErrorTokens.artifactTooLargeDefault,
                 manager: manager,
                 path,
                 Int64(byteCount),
@@ -386,7 +312,6 @@ package extension AppStrings {
         case let .invalidFileType(path):
             trFormat(
                 DomainErrorTokens.artifactInvalidTypeKey,
-                default: DomainErrorTokens.artifactInvalidTypeDefault,
                 manager: manager,
                 path
             )
@@ -415,7 +340,6 @@ package extension AppStrings {
         case is CancellationError:
             tr(
                 DomainErrorTokens.operationCancelledKey,
-                default: DomainErrorTokens.operationCancelledDefault,
                 manager: manager
             )
         case let urlError as URLError:

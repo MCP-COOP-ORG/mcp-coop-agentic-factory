@@ -12,84 +12,41 @@ package typealias SandboxExecutionTier = SandboxTier
 package extension AppStrings {
     private enum SubagentSandboxTokens {
         static let actorMainTitleKey = "subagent.actor.main.title"
-        static let actorMainTitleDefault = "Orchestrator"
         static let actorWorkerTitleKey = "subagent.actor.workerFormat.title"
-        static let actorWorkerTitleDefault = "Subagent #%d"
         static let actorMainDescKey = "subagent.actor.main.description"
-        static let actorMainDescDefault = "Primary orchestrator coordinating architecture, tools, and specialist subagents."
         static let actorWorkerDescKey = "subagent.actor.workerFormat.description"
-        static let actorWorkerDescDefault = "Delegated specialist worker #%d operating within a scoped task brief."
-
         static let stateSleepingTitleKey = "workspace.subagent.state.sleeping"
-        static let stateSleepingTitleDefault = "Sleep"
         static let stateWorkingTitleKey = "workspace.subagent.state.working"
-        static let stateWorkingTitleDefault = "Working"
         static let stateStandbyTitleKey = "workspace.subagent.state.standby"
-        static let stateStandbyTitleDefault = "Standby"
         static let stateStoppedTitleKey = "workspace.subagent.state.stopped"
-        static let stateStoppedTitleDefault = "Stopped"
-
         static let stateSleepingDescKey = "subagent.state.sleeping.description"
-        static let stateSleepingDescDefault = "Idle with clean context window; zero memory footprint."
         static let stateWorkingDescKey = "subagent.state.working.description"
-        static let stateWorkingDescDefault = "Actively executing delegated ReAct steps and tools."
         static let stateStandbyDescKey = "subagent.state.standby.description"
-        static let stateStandbyDescDefault = "Paused with warm prefix cache ready for follow-up delegation."
         static let stateStoppedDescKey = "subagent.state.stopped.description"
-        static let stateStoppedDescDefault = "Manually stopped for the active turn."
-
         static let tierSeatbeltTitleKey = "sandbox.tier.seatbelt.title"
-        static let tierSeatbeltTitleDefault = "macOS Seatbelt Sandbox"
         static let tierMicroVMTitleKey = "sandbox.tier.microVM.title"
-        static let tierMicroVMTitleDefault = "Linux Micro-VM Container"
         static let tierSeatbeltBadgeKey = "sandbox.tier.seatbelt.badge"
-        static let tierSeatbeltBadgeDefault = "Seatbelt"
         static let tierMicroVMBadgeKey = "sandbox.tier.microVM.badge"
-        static let tierMicroVMBadgeDefault = "Micro-VM"
         static let tierSeatbeltDescKey = "sandbox.tier.seatbelt.description"
-        static let tierSeatbeltDescDefault = "Kernel-enforced macOS sandbox-exec profile with deny-default path rules."
         static let tierMicroVMDescKey = "sandbox.tier.microVM.description"
-        static let tierMicroVMDescDefault = "Hardware-isolated Virtualization.framework Linux guest with VirtioFS overlay."
-
         static let routingAutoTitleKey = "settings.sandbox.routingPolicy.autoHybrid.title"
-        static let routingAutoTitleDefault = "Auto Hybrid"
         static let routingSeatbeltTitleKey = "settings.sandbox.routingPolicy.seatbeltOnly.title"
-        static let routingSeatbeltTitleDefault = "Seatbelt Only"
         static let routingMicroVMTitleKey = "settings.sandbox.routingPolicy.preferMicroVM.title"
-        static let routingMicroVMTitleDefault = "Prefer Micro-VM"
         static let routingAutoDescKey = "settings.sandbox.routingPolicy.autoHybrid.description"
-        static let routingAutoDescDefault = "Runs native macOS SDK toolchains in Seatbelt and isolates Python, Node, and shell scripts in Micro-VM when installed."
         static let routingSeatbeltDescKey = "settings.sandbox.routingPolicy.seatbeltOnly.description"
-        static let routingSeatbeltDescDefault = "Executes all terminal commands inside the native macOS Seatbelt sandbox without booting Micro-VM."
         static let routingMicroVMDescKey = "settings.sandbox.routingPolicy.preferMicroVM.description"
-        static let routingMicroVMDescDefault = "Routes commands to Micro-VM (except macOS SDK toolchains) and fails closed if the guest image is not installed."
-
         static let permBadgeReviewKey = "workspace.permissions.badge.requestReview"
-        static let permBadgeReviewDefault = "Review"
         static let permBadgeDefaultKey = "workspace.permissions.badge.default"
-        static let permBadgeDefaultDefault = "Default"
         static let permBadgeAutoKey = "workspace.permissions.badge.auto"
-        static let permBadgeAutoDefault = "Auto"
         static let permBadgeTurboKey = "workspace.permissions.badge.turbo"
-        static let permBadgeTurboDefault = "Turbo"
-
         static let permTitleReviewKey = "workspace.permissions.title.requestReview"
-        static let permTitleReviewDefault = "Request Review"
         static let permTitleDefaultKey = "workspace.permissions.title.default"
-        static let permTitleDefaultDefault = "Default"
         static let permTitleAutoKey = "workspace.permissions.title.auto"
-        static let permTitleAutoDefault = "Auto"
         static let permTitleTurboKey = "workspace.permissions.title.turbo"
-        static let permTitleTurboDefault = "Turbo"
-
         static let permDescReviewKey = "workspace.permissions.description.requestReview"
-        static let permDescReviewDefault = "Confirm every terminal command before execution"
         static let permDescDefaultKey = "workspace.permissions.description.default"
-        static let permDescDefaultDefault = "Allow safe workspace reads; confirm mutations & network"
         static let permDescAutoKey = "workspace.permissions.description.auto"
-        static let permDescAutoDefault = "Verify mutations via stateless [DEC] safety audit"
         static let permDescTurboKey = "workspace.permissions.description.turbo"
-        static let permDescTurboDefault = "Auto-run workspace builds; guard destructive operations"
     }
 
     // MARK: - AgentActorTag
@@ -103,13 +60,11 @@ package extension AppStrings {
         case .mainAgent:
             tr(
                 SubagentSandboxTokens.actorMainTitleKey,
-                default: SubagentSandboxTokens.actorMainTitleDefault,
                 manager: manager
             )
         case let .subAgent(index):
             trFormat(
                 SubagentSandboxTokens.actorWorkerTitleKey,
-                default: SubagentSandboxTokens.actorWorkerTitleDefault,
                 manager: manager,
                 index
             )
@@ -121,13 +76,11 @@ package extension AppStrings {
         case .mainAgent:
             tr(
                 SubagentSandboxTokens.actorMainDescKey,
-                default: SubagentSandboxTokens.actorMainDescDefault,
                 manager: manager
             )
         case let .subAgent(index):
             trFormat(
                 SubagentSandboxTokens.actorWorkerDescKey,
-                default: SubagentSandboxTokens.actorWorkerDescDefault,
                 manager: manager,
                 index
             )
@@ -141,25 +94,21 @@ package extension AppStrings {
         case .sleeping:
             tr(
                 SubagentSandboxTokens.stateSleepingTitleKey,
-                default: SubagentSandboxTokens.stateSleepingTitleDefault,
                 manager: manager
             )
         case .working:
             tr(
                 SubagentSandboxTokens.stateWorkingTitleKey,
-                default: SubagentSandboxTokens.stateWorkingTitleDefault,
                 manager: manager
             )
         case .standby:
             tr(
                 SubagentSandboxTokens.stateStandbyTitleKey,
-                default: SubagentSandboxTokens.stateStandbyTitleDefault,
                 manager: manager
             )
         case .stopped:
             tr(
                 SubagentSandboxTokens.stateStoppedTitleKey,
-                default: SubagentSandboxTokens.stateStoppedTitleDefault,
                 manager: manager
             )
         }
@@ -170,25 +119,21 @@ package extension AppStrings {
         case .sleeping:
             tr(
                 SubagentSandboxTokens.stateSleepingDescKey,
-                default: SubagentSandboxTokens.stateSleepingDescDefault,
                 manager: manager
             )
         case .working:
             tr(
                 SubagentSandboxTokens.stateWorkingDescKey,
-                default: SubagentSandboxTokens.stateWorkingDescDefault,
                 manager: manager
             )
         case .standby:
             tr(
                 SubagentSandboxTokens.stateStandbyDescKey,
-                default: SubagentSandboxTokens.stateStandbyDescDefault,
                 manager: manager
             )
         case .stopped:
             tr(
                 SubagentSandboxTokens.stateStoppedDescKey,
-                default: SubagentSandboxTokens.stateStoppedDescDefault,
                 manager: manager
             )
         }
@@ -201,13 +146,11 @@ package extension AppStrings {
         case .seatbeltProcess:
             tr(
                 SubagentSandboxTokens.tierSeatbeltTitleKey,
-                default: SubagentSandboxTokens.tierSeatbeltTitleDefault,
                 manager: manager
             )
         case .microVMContainer:
             tr(
                 SubagentSandboxTokens.tierMicroVMTitleKey,
-                default: SubagentSandboxTokens.tierMicroVMTitleDefault,
                 manager: manager
             )
         }
@@ -218,13 +161,11 @@ package extension AppStrings {
         case .seatbeltProcess:
             tr(
                 SubagentSandboxTokens.tierSeatbeltBadgeKey,
-                default: SubagentSandboxTokens.tierSeatbeltBadgeDefault,
                 manager: manager
             )
         case .microVMContainer:
             tr(
                 SubagentSandboxTokens.tierMicroVMBadgeKey,
-                default: SubagentSandboxTokens.tierMicroVMBadgeDefault,
                 manager: manager
             )
         }
@@ -235,13 +176,11 @@ package extension AppStrings {
         case .seatbeltProcess:
             tr(
                 SubagentSandboxTokens.tierSeatbeltDescKey,
-                default: SubagentSandboxTokens.tierSeatbeltDescDefault,
                 manager: manager
             )
         case .microVMContainer:
             tr(
                 SubagentSandboxTokens.tierMicroVMDescKey,
-                default: SubagentSandboxTokens.tierMicroVMDescDefault,
                 manager: manager
             )
         }
@@ -252,19 +191,16 @@ package extension AppStrings {
         case .autoHybrid:
             tr(
                 SubagentSandboxTokens.routingAutoTitleKey,
-                default: SubagentSandboxTokens.routingAutoTitleDefault,
                 manager: manager
             )
         case .seatbeltOnly:
             tr(
                 SubagentSandboxTokens.routingSeatbeltTitleKey,
-                default: SubagentSandboxTokens.routingSeatbeltTitleDefault,
                 manager: manager
             )
         case .preferMicroVM:
             tr(
                 SubagentSandboxTokens.routingMicroVMTitleKey,
-                default: SubagentSandboxTokens.routingMicroVMTitleDefault,
                 manager: manager
             )
         }
@@ -275,19 +211,16 @@ package extension AppStrings {
         case .autoHybrid:
             tr(
                 SubagentSandboxTokens.routingAutoDescKey,
-                default: SubagentSandboxTokens.routingAutoDescDefault,
                 manager: manager
             )
         case .seatbeltOnly:
             tr(
                 SubagentSandboxTokens.routingSeatbeltDescKey,
-                default: SubagentSandboxTokens.routingSeatbeltDescDefault,
                 manager: manager
             )
         case .preferMicroVM:
             tr(
                 SubagentSandboxTokens.routingMicroVMDescKey,
-                default: SubagentSandboxTokens.routingMicroVMDescDefault,
                 manager: manager
             )
         }
@@ -300,25 +233,21 @@ package extension AppStrings {
         case .requestReview:
             tr(
                 SubagentSandboxTokens.permBadgeReviewKey,
-                default: SubagentSandboxTokens.permBadgeReviewDefault,
                 manager: manager
             )
         case .defaultMode:
             tr(
                 SubagentSandboxTokens.permBadgeDefaultKey,
-                default: SubagentSandboxTokens.permBadgeDefaultDefault,
                 manager: manager
             )
         case .autoApprove:
             tr(
                 SubagentSandboxTokens.permBadgeAutoKey,
-                default: SubagentSandboxTokens.permBadgeAutoDefault,
                 manager: manager
             )
         case .turbo:
             tr(
                 SubagentSandboxTokens.permBadgeTurboKey,
-                default: SubagentSandboxTokens.permBadgeTurboDefault,
                 manager: manager
             )
         }
@@ -329,25 +258,21 @@ package extension AppStrings {
         case .requestReview:
             tr(
                 SubagentSandboxTokens.permTitleReviewKey,
-                default: SubagentSandboxTokens.permTitleReviewDefault,
                 manager: manager
             )
         case .defaultMode:
             tr(
                 SubagentSandboxTokens.permTitleDefaultKey,
-                default: SubagentSandboxTokens.permTitleDefaultDefault,
                 manager: manager
             )
         case .autoApprove:
             tr(
                 SubagentSandboxTokens.permTitleAutoKey,
-                default: SubagentSandboxTokens.permTitleAutoDefault,
                 manager: manager
             )
         case .turbo:
             tr(
                 SubagentSandboxTokens.permTitleTurboKey,
-                default: SubagentSandboxTokens.permTitleTurboDefault,
                 manager: manager
             )
         }
@@ -358,25 +283,21 @@ package extension AppStrings {
         case .requestReview:
             tr(
                 SubagentSandboxTokens.permDescReviewKey,
-                default: SubagentSandboxTokens.permDescReviewDefault,
                 manager: manager
             )
         case .defaultMode:
             tr(
                 SubagentSandboxTokens.permDescDefaultKey,
-                default: SubagentSandboxTokens.permDescDefaultDefault,
                 manager: manager
             )
         case .autoApprove:
             tr(
                 SubagentSandboxTokens.permDescAutoKey,
-                default: SubagentSandboxTokens.permDescAutoDefault,
                 manager: manager
             )
         case .turbo:
             tr(
                 SubagentSandboxTokens.permDescTurboKey,
-                default: SubagentSandboxTokens.permDescTurboDefault,
                 manager: manager
             )
         }

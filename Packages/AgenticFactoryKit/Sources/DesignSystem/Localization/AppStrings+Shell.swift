@@ -8,61 +8,49 @@ import Foundation
 package extension AppStrings {
     private enum ShellTokens {
         static let sidebarConversationsKey = "sidebar.section.conversations.title"
-        static let sidebarConversationsDefault = "Conversations"
         static let sidebarProjectsKey = "sidebar.section.projects.title"
-        static let sidebarProjectsDefault = "Projects"
-
         static let sidebarLogsKey = "inspector.logs.title"
-        static let sidebarLogsDefault = "Logs"
         static let sidebarChangesKey = "inspector.changes.title"
-        static let sidebarChangesDefault = "Changes"
         static let sidebarArtifactsKey = "inspector.artifacts.title"
-        static let sidebarArtifactsDefault = "Artifacts"
-
         static let centerMainChatKey = "workspace.tab.chat.title"
-        static let centerMainChatDefault = "Chat"
         static let centerMainPipelineKey = "workspace.tab.pipeline.title"
-        static let centerMainPipelineDefault = "Pipeline"
         static let centerMainHarnessKey = "workspace.tab.harness.title"
-        static let centerMainHarnessDefault = "Harness"
         static let centerMainContextKey = "workspace.tab.context.title"
-        static let centerMainContextDefault = "Context"
         static let centerMainTelemetryKey = "workspace.tab.telemetry.title"
-        static let centerMainTelemetryDefault = "Telemetry"
     }
 
     static func sidebarTabTitle(_ tab: WorkbenchLeadingSidebarTab, manager: LanguageManager? = nil) -> String {
         switch tab {
         case .conversations:
-            tr(ShellTokens.sidebarConversationsKey, default: ShellTokens.sidebarConversationsDefault, manager: manager)
+            tr(ShellTokens.sidebarConversationsKey, manager: manager)
         case .projects:
-            tr(ShellTokens.sidebarProjectsKey, default: ShellTokens.sidebarProjectsDefault, manager: manager)
+            tr(ShellTokens.sidebarProjectsKey, manager: manager)
         }
     }
 
     static func sidebarTabTitle(_ tab: WorkbenchTrailingSidebarTab, manager: LanguageManager? = nil) -> String {
         switch tab {
         case .logs:
-            tr(ShellTokens.sidebarLogsKey, default: ShellTokens.sidebarLogsDefault, manager: manager)
+            tr(ShellTokens.sidebarLogsKey, manager: manager)
         case .changes:
-            tr(ShellTokens.sidebarChangesKey, default: ShellTokens.sidebarChangesDefault, manager: manager)
+            tr(ShellTokens.sidebarChangesKey, manager: manager)
         case .artifacts:
-            tr(ShellTokens.sidebarArtifactsKey, default: ShellTokens.sidebarArtifactsDefault, manager: manager)
+            tr(ShellTokens.sidebarArtifactsKey, manager: manager)
         }
     }
 
     static func centerMainTabTitle(_ tab: WorkbenchCenterMainTab, manager: LanguageManager? = nil) -> String {
         switch tab {
         case .chat:
-            tr(ShellTokens.centerMainChatKey, default: ShellTokens.centerMainChatDefault, manager: manager)
+            tr(ShellTokens.centerMainChatKey, manager: manager)
         case .pipeline:
-            tr(ShellTokens.centerMainPipelineKey, default: ShellTokens.centerMainPipelineDefault, manager: manager)
+            tr(ShellTokens.centerMainPipelineKey, manager: manager)
         case .harness:
-            tr(ShellTokens.centerMainHarnessKey, default: ShellTokens.centerMainHarnessDefault, manager: manager)
+            tr(ShellTokens.centerMainHarnessKey, manager: manager)
         case .context:
-            tr(ShellTokens.centerMainContextKey, default: ShellTokens.centerMainContextDefault, manager: manager)
+            tr(ShellTokens.centerMainContextKey, manager: manager)
         case .telemetry:
-            tr(ShellTokens.centerMainTelemetryKey, default: ShellTokens.centerMainTelemetryDefault, manager: manager)
+            tr(ShellTokens.centerMainTelemetryKey, manager: manager)
         }
     }
 

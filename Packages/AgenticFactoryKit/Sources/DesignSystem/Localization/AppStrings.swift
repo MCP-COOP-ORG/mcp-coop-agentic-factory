@@ -10,37 +10,33 @@ import Foundation
 package enum AppStrings {
     private enum Tokens {
         static let languageSystemKey = "language.system.title"
-        static let languageSystemDefault = "System Default"
         static let languageEnglishKey = "language.english.title"
-        static let languageEnglishDefault = "English"
         static let languageRussianKey = "language.russian.title"
-        static let languageRussianDefault = "Russian (Русский)"
     }
 
     /// Базовый резолвер ключа из переданного `LanguageManager` или дефолтного `LanguageManager.shared`.
-    package static func tr(_ key: String, default defaultValue: String, manager: LanguageManager? = nil) -> String {
-        (manager ?? .shared).localized(key, defaultValue: defaultValue)
+    package static func tr(_ key: String, manager: LanguageManager? = nil) -> String {
+        (manager ?? .shared).localized(key)
     }
 
     /// Форматирующий резолвер ключа с подстановкой позиционных аргументов `CVarArg`.
     package static func trFormat(
         _ key: String,
-        default defaultValue: String,
         manager: LanguageManager? = nil,
         _ arguments: any CVarArg...
     ) -> String {
-        (manager ?? .shared).localizedFormatArguments(key, defaultValue: defaultValue, arguments: arguments)
+        (manager ?? .shared).localizedFormatArguments(key, arguments: arguments)
     }
 
     /// Возвращает локализованное название режима языка для селекторов настроек.
     package static func languageTitle(_ code: AppLanguageCode, manager: LanguageManager? = nil) -> String {
         switch code {
         case .system:
-            tr(Tokens.languageSystemKey, default: Tokens.languageSystemDefault, manager: manager)
+            tr(Tokens.languageSystemKey, manager: manager)
         case .english:
-            tr(Tokens.languageEnglishKey, default: Tokens.languageEnglishDefault, manager: manager)
+            tr(Tokens.languageEnglishKey, manager: manager)
         case .russian:
-            tr(Tokens.languageRussianKey, default: Tokens.languageRussianDefault, manager: manager)
+            tr(Tokens.languageRussianKey, manager: manager)
         }
     }
 }

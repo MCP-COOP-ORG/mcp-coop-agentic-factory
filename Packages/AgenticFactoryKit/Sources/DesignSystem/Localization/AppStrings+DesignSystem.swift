@@ -6,86 +6,64 @@
 package extension AppStrings {
     private enum DesignSystemKeys {
         static let galleryTitleKey = "ds.gallery.title"
-        static let galleryTitleDefault = "DesignSystem Component Gallery"
         static let gallerySubtitleKey = "ds.gallery.subtitle"
-        static let gallerySubtitleDefault = "Interactive primitives, semantic tones, and composite patterns"
         static let sectionPaletteKey = "ds.gallery.section.palette"
-        static let sectionPaletteDefault = "Semantic Palette & Tones"
         static let sectionButtonsKey = "ds.gallery.section.buttons"
-        static let sectionButtonsDefault = "Buttons, Icon Actions & Popovers"
         static let sectionInputsKey = "ds.gallery.section.inputs"
-        static let sectionInputsDefault = "Inputs, Toggles & Segmented Controls"
         static let sectionBadgesKey = "ds.gallery.section.badges"
-        static let sectionBadgesDefault = "Surfaces, Badges, Chips & Empty States"
         static let sectionPatternsKey = "ds.gallery.section.patterns"
-        static let sectionPatternsDefault = "Info Tiles, Tree Rows & Banners"
         static let searchPlaceholderKey = "ds.gallery.searchPlaceholder"
-        static let searchPlaceholderDefault = "Filter components..."
         static let clearInputTooltipKey = "ds.gallery.clearInputTooltip"
-        static let clearInputTooltipDefault = "Clear input"
         static let demoBannerButtonKey = "ds.gallery.demoBannerButton"
-        static let demoBannerButtonDefault = "Trigger Banner"
         static let demoEscalationButtonKey = "ds.gallery.demoEscalationButton"
-        static let demoEscalationButtonDefault = "Trigger Escalation"
         static let demoModalButtonKey = "ds.gallery.demoModalButton"
-        static let demoModalButtonDefault = "Open Modal"
         static let demoPopoverButtonKey = "ds.gallery.demoPopoverButton"
-        static let demoPopoverButtonDefault = "Open Popover"
     }
 
     private enum ModalKeys {
         static let closeTooltipKey = "ds.modal.closeTooltip"
-        static let closeTooltipDefault = "Close"
         static let closeButtonKey = "ds.modal.closeButton"
-        static let closeButtonDefault = "Close"
         static let escalationTitleKey = "ds.modal.escalation.title"
-        static let escalationTitleDefault = "Security Escalation Required"
         static let escalationQueueFormatKey = "ds.modal.escalation.queueFormat"
-        static let escalationQueueFormatDefault = "+%d in queue"
         static let escalationAllowOnceKey = "ds.modal.escalation.allowOnce"
-        static let escalationAllowOnceDefault = "Allow Once"
         static let escalationAllowSessionKey = "ds.modal.escalation.allowSession"
-        static let escalationAllowSessionDefault = "Allow for Session"
         static let escalationDenyKey = "ds.modal.escalation.deny"
-        static let escalationDenyDefault = "Deny"
         static let bannerDismissTooltipKey = "ds.banner.dismissTooltip"
-        static let bannerDismissTooltipDefault = "Dismiss banner"
     }
 
     /// Локализованные строки для стенда `DesignSystemGalleryView` и переключателя режимов.
     enum DesignSystem {
         package static func title(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.galleryTitleKey, default: DesignSystemKeys.galleryTitleDefault, manager: manager)
+            tr(DesignSystemKeys.galleryTitleKey, manager: manager)
         }
 
         package static func subtitle(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.gallerySubtitleKey, default: DesignSystemKeys.gallerySubtitleDefault, manager: manager)
+            tr(DesignSystemKeys.gallerySubtitleKey, manager: manager)
         }
 
         package static func sectionPalette(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.sectionPaletteKey, default: DesignSystemKeys.sectionPaletteDefault, manager: manager)
+            tr(DesignSystemKeys.sectionPaletteKey, manager: manager)
         }
 
         package static func sectionButtons(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.sectionButtonsKey, default: DesignSystemKeys.sectionButtonsDefault, manager: manager)
+            tr(DesignSystemKeys.sectionButtonsKey, manager: manager)
         }
 
         package static func sectionInputs(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.sectionInputsKey, default: DesignSystemKeys.sectionInputsDefault, manager: manager)
+            tr(DesignSystemKeys.sectionInputsKey, manager: manager)
         }
 
         package static func sectionBadges(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.sectionBadgesKey, default: DesignSystemKeys.sectionBadgesDefault, manager: manager)
+            tr(DesignSystemKeys.sectionBadgesKey, manager: manager)
         }
 
         package static func sectionPatterns(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.sectionPatternsKey, default: DesignSystemKeys.sectionPatternsDefault, manager: manager)
+            tr(DesignSystemKeys.sectionPatternsKey, manager: manager)
         }
 
         package static func searchPlaceholder(manager: LanguageManager? = nil) -> String {
             tr(
                 DesignSystemKeys.searchPlaceholderKey,
-                default: DesignSystemKeys.searchPlaceholderDefault,
                 manager: manager
             )
         }
@@ -93,7 +71,6 @@ package extension AppStrings {
         package static func clearInputTooltip(manager: LanguageManager? = nil) -> String {
             tr(
                 DesignSystemKeys.clearInputTooltipKey,
-                default: DesignSystemKeys.clearInputTooltipDefault,
                 manager: manager
             )
         }
@@ -101,7 +78,6 @@ package extension AppStrings {
         package static func demoBannerButton(manager: LanguageManager? = nil) -> String {
             tr(
                 DesignSystemKeys.demoBannerButtonKey,
-                default: DesignSystemKeys.demoBannerButtonDefault,
                 manager: manager
             )
         }
@@ -109,19 +85,17 @@ package extension AppStrings {
         package static func demoEscalationButton(manager: LanguageManager? = nil) -> String {
             tr(
                 DesignSystemKeys.demoEscalationButtonKey,
-                default: DesignSystemKeys.demoEscalationButtonDefault,
                 manager: manager
             )
         }
 
         package static func demoModalButton(manager: LanguageManager? = nil) -> String {
-            tr(DesignSystemKeys.demoModalButtonKey, default: DesignSystemKeys.demoModalButtonDefault, manager: manager)
+            tr(DesignSystemKeys.demoModalButtonKey, manager: manager)
         }
 
         package static func demoPopoverButton(manager: LanguageManager? = nil) -> String {
             tr(
                 DesignSystemKeys.demoPopoverButtonKey,
-                default: DesignSystemKeys.demoPopoverButtonDefault,
                 manager: manager
             )
         }
@@ -130,40 +104,39 @@ package extension AppStrings {
     /// Локализованные строки для модального хоста, эскалаций безопасности и баннеров.
     enum Modal {
         package static func closeTooltip(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.closeTooltipKey, default: ModalKeys.closeTooltipDefault, manager: manager)
+            tr(ModalKeys.closeTooltipKey, manager: manager)
         }
 
         package static func closeButton(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.closeButtonKey, default: ModalKeys.closeButtonDefault, manager: manager)
+            tr(ModalKeys.closeButtonKey, manager: manager)
         }
 
         package static func escalationTitle(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.escalationTitleKey, default: ModalKeys.escalationTitleDefault, manager: manager)
+            tr(ModalKeys.escalationTitleKey, manager: manager)
         }
 
         package static func escalationQueue(_ remainingCount: Int, manager: LanguageManager? = nil) -> String {
             trFormat(
                 ModalKeys.escalationQueueFormatKey,
-                default: ModalKeys.escalationQueueFormatDefault,
                 manager: manager,
                 remainingCount
             )
         }
 
         package static func escalationAllowOnce(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.escalationAllowOnceKey, default: ModalKeys.escalationAllowOnceDefault, manager: manager)
+            tr(ModalKeys.escalationAllowOnceKey, manager: manager)
         }
 
         package static func escalationAllowSession(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.escalationAllowSessionKey, default: ModalKeys.escalationAllowSessionDefault, manager: manager)
+            tr(ModalKeys.escalationAllowSessionKey, manager: manager)
         }
 
         package static func escalationDeny(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.escalationDenyKey, default: ModalKeys.escalationDenyDefault, manager: manager)
+            tr(ModalKeys.escalationDenyKey, manager: manager)
         }
 
         package static func bannerDismissTooltip(manager: LanguageManager? = nil) -> String {
-            tr(ModalKeys.bannerDismissTooltipKey, default: ModalKeys.bannerDismissTooltipDefault, manager: manager)
+            tr(ModalKeys.bannerDismissTooltipKey, manager: manager)
         }
     }
 }

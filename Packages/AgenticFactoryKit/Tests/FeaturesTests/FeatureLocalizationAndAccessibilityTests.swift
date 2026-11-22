@@ -78,7 +78,7 @@ struct FeatureLocalizationAndAccessibilityTests {
         ]
 
         for key in purgedKeys {
-            let resolved = en.localized(key, defaultValue: Tokens.missingSentinel)
+            let resolved = en.localized(key)
             #expect(resolved == Tokens.missingSentinel)
         }
     }

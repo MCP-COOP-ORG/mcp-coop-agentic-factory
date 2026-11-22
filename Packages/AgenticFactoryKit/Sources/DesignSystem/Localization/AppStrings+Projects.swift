@@ -51,207 +51,206 @@ package extension AppStrings {
         }
 
         package static func newProjectTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.newProjectTooltip, default: "New Project ⌘⇧N", manager: manager)
+            AppStrings.tr(Keys.newProjectTooltip, manager: manager)
         }
 
         package static func searchProjectsPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.searchProjectsPlaceholder, default: "Search Projects", manager: manager)
+            AppStrings.tr(Keys.searchProjectsPlaceholder, manager: manager)
         }
 
         package static func recentProjectsSection(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.recentProjectsSection, default: "Recent", manager: manager)
+            AppStrings.tr(Keys.recentProjectsSection, manager: manager)
         }
 
         package static func newProjectAction(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.newProjectAction, default: "New Project", manager: manager)
+            AppStrings.tr(Keys.newProjectAction, manager: manager)
         }
 
         package static func noProjectsFound(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.noProjectsFound, default: "No projects", manager: manager)
+            AppStrings.tr(Keys.noProjectsFound, manager: manager)
         }
 
         package static func newConversationTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.newConversationTitle, default: "New Conversation", manager: manager)
+            AppStrings.tr(Keys.newConversationTitle, manager: manager)
         }
 
         package static func newConversationTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.newConversationTooltip, default: "New Conversation ⌘N", manager: manager)
+            AppStrings.tr(Keys.newConversationTooltip, manager: manager)
         }
 
         package static func searchPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.searchPlaceholder, default: "Search", manager: manager)
+            AppStrings.tr(Keys.searchPlaceholder, manager: manager)
         }
 
         package static func searchClearTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.searchClearTooltip, default: "Clear Search", manager: manager)
+            AppStrings.tr(Keys.searchClearTooltip, manager: manager)
         }
 
         package static func searchTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.searchTooltip, default: "Search Conversations ⌘F", manager: manager)
+            AppStrings.tr(Keys.searchTooltip, manager: manager)
         }
 
         package static func projectsSectionTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectsSectionTitle, default: "Projects", manager: manager)
+            AppStrings.tr(Keys.projectsSectionTitle, manager: manager)
         }
 
         package static func conversationsSectionTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationsSectionTitle, default: "Conversations", manager: manager)
+            AppStrings.tr(Keys.conversationsSectionTitle, manager: manager)
         }
 
         package static func archivedFolderTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.archivedFolderTitle, default: "Archived", manager: manager)
+            AppStrings.tr(Keys.archivedFolderTitle, manager: manager)
         }
 
         package static func emptyConversations(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.emptyConversations, default: "No conversations yet", manager: manager)
+            AppStrings.tr(Keys.emptyConversations, manager: manager)
         }
 
         package static func projectNewConversationTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectNewConversationTooltip, default: "New Conversation in Project", manager: manager)
+            AppStrings.tr(Keys.projectNewConversationTooltip, manager: manager)
         }
 
         package static func projectMoreActionsTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectMoreActionsTooltip, default: "Project Actions", manager: manager)
+            AppStrings.tr(Keys.projectMoreActionsTooltip, manager: manager)
         }
 
         package static func projectDelete(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectDelete, default: "Delete Project", manager: manager)
+            AppStrings.tr(Keys.projectDelete, manager: manager)
         }
 
         package static func projectCopyName(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectCopyName, default: "Copy Project Name", manager: manager)
+            AppStrings.tr(Keys.projectCopyName, manager: manager)
         }
 
         package static func projectCopyPath(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectCopyPath, default: "Copy Project Path", manager: manager)
+            AppStrings.tr(Keys.projectCopyPath, manager: manager)
         }
 
         package static func projectTrustToggle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectTrustToggle, default: "Trusted Repository", manager: manager)
+            AppStrings.tr(Keys.projectTrustToggle, manager: manager)
         }
 
         package static func conversationMoreActionsTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationMoreActionsTooltip, default: "Conversation Actions", manager: manager)
+            AppStrings.tr(Keys.conversationMoreActionsTooltip, manager: manager)
         }
 
         package static func conversationRename(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationRename, default: "Rename", manager: manager)
+            AppStrings.tr(Keys.conversationRename, manager: manager)
         }
 
         package static func conversationPin(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationPin, default: "Pin", manager: manager)
+            AppStrings.tr(Keys.conversationPin, manager: manager)
         }
 
         package static func conversationUnpin(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationUnpin, default: "Unpin", manager: manager)
+            AppStrings.tr(Keys.conversationUnpin, manager: manager)
         }
 
         package static func conversationArchive(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationArchive, default: "Archive", manager: manager)
+            AppStrings.tr(Keys.conversationArchive, manager: manager)
         }
 
         package static func conversationUnarchive(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationUnarchive, default: "Unarchive", manager: manager)
+            AppStrings.tr(Keys.conversationUnarchive, manager: manager)
         }
 
         package static func conversationMarkRead(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationMarkRead, default: "Mark Read", manager: manager)
+            AppStrings.tr(Keys.conversationMarkRead, manager: manager)
         }
 
         package static func conversationMarkUnread(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationMarkUnread, default: "Mark Unread", manager: manager)
+            AppStrings.tr(Keys.conversationMarkUnread, manager: manager)
         }
 
         package static func conversationMoveToProject(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationMoveToProject, default: "Move to Project", manager: manager)
+            AppStrings.tr(Keys.conversationMoveToProject, manager: manager)
         }
 
         package static func conversationDelete(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationDelete, default: "Delete", manager: manager)
+            AppStrings.tr(Keys.conversationDelete, manager: manager)
         }
 
         package static func timeNow(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.timeNow, default: "now", manager: manager)
+            AppStrings.tr(Keys.timeNow, manager: manager)
         }
 
         package static func pinnedSectionTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.section.pinned.title", default: "Pinned", manager: manager)
+            AppStrings.tr("sidebar.section.pinned.title", manager: manager)
         }
 
         package static func scratchSectionTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.section.scratch.title", default: "Scratch", manager: manager)
+            AppStrings.tr("sidebar.section.scratch.title", manager: manager)
         }
 
         package static func emptyProjectsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.projects.emptyTitle", default: "No projects yet", manager: manager)
+            AppStrings.tr("sidebar.projects.emptyTitle", manager: manager)
         }
 
         package static func emptyProjectsSubtitle(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(
                 "sidebar.projects.emptySubtitle",
-                default: "Add a workspace folder to start organizing sessions.",
                 manager: manager
             )
         }
 
         package static func trustedBadge(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.project.trustedBadge", default: "Trusted", manager: manager)
+            AppStrings.tr("sidebar.project.trustedBadge", manager: manager)
         }
 
         package static func untrustedBadge(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.project.untrustedBadge", default: "Restricted", manager: manager)
+            AppStrings.tr("sidebar.project.untrustedBadge", manager: manager)
         }
 
         package static func unreadBadge(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.conversation.unreadBadge", default: "New", manager: manager)
+            AppStrings.tr("sidebar.conversation.unreadBadge", manager: manager)
         }
 
         package static func errorBannerTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("sidebar.error.title", default: "Catalog Error", manager: manager)
+            AppStrings.tr("sidebar.error.title", manager: manager)
         }
 
         package static func filterTooltip(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.filterTooltip, default: "Sort & Filter", manager: manager)
+            AppStrings.tr(Keys.filterTooltip, manager: manager)
         }
 
         package static func filterSortRecent(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.filterSortRecent, default: "Sort: Recent", manager: manager)
+            AppStrings.tr(Keys.filterSortRecent, manager: manager)
         }
 
         package static func filterSortName(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.filterSortName, default: "Sort: Name", manager: manager)
+            AppStrings.tr(Keys.filterSortName, manager: manager)
         }
 
         package static func filterHideArchived(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.filterHideArchived, default: "Hide Archived", manager: manager)
+            AppStrings.tr(Keys.filterHideArchived, manager: manager)
         }
 
         package static func filterShowArchived(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.filterShowArchived, default: "Show Archived", manager: manager)
+            AppStrings.tr(Keys.filterShowArchived, manager: manager)
         }
 
         package static func projectSettings(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectSettings, default: "Project Settings…", manager: manager)
+            AppStrings.tr(Keys.projectSettings, manager: manager)
         }
 
         package static func projectRevealInFinder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectRevealInFinder, default: "Reveal in Finder", manager: manager)
+            AppStrings.tr(Keys.projectRevealInFinder, manager: manager)
         }
 
         package static func conversationCopyMenu(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationCopyMenu, default: "Copy", manager: manager)
+            AppStrings.tr(Keys.conversationCopyMenu, manager: manager)
         }
 
         package static func conversationCopyName(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationCopyName, default: "Copy Name", manager: manager)
+            AppStrings.tr(Keys.conversationCopyName, manager: manager)
         }
 
         package static func conversationCopyID(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationCopyID, default: "Copy ID", manager: manager)
+            AppStrings.tr(Keys.conversationCopyID, manager: manager)
         }
 
         package static func conversationCopyProjectName(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.conversationCopyProjectName, default: "Copy Project Name", manager: manager)
+            AppStrings.tr(Keys.conversationCopyProjectName, manager: manager)
         }
     }
 }

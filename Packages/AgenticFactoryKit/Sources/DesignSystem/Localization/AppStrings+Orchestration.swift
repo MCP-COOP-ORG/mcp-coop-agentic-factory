@@ -104,299 +104,292 @@ package extension AppStrings {
         }
 
         package static func pipelineSectionTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineSectionTitle, default: "Cognitive Pipeline", manager: manager)
+            tr(Keys.pipelineSectionTitle, manager: manager)
         }
 
         package static func pipelineEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineEmptyTitle, default: "No Active Pipeline", manager: manager)
+            tr(Keys.pipelineEmptyTitle, manager: manager)
         }
 
         package static func pipelineEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.pipelineEmptySubtitle,
-                default: "Start or select a session to configure cognitive model slots.",
                 manager: manager
             )
         }
 
         package static func modelsTagLabel(manager: LanguageManager? = nil) -> String {
-            tr(Keys.modelsTagLabel, default: "Models", manager: manager)
+            tr(Keys.modelsTagLabel, manager: manager)
         }
 
         package static func modelsNotConnected(manager: LanguageManager? = nil) -> String {
-            tr(Keys.modelsNotConnected, default: "Not Connected", manager: manager)
+            tr(Keys.modelsNotConnected, manager: manager)
         }
 
         package static func modelsPrimarySuffix(manager: LanguageManager? = nil) -> String {
-            tr(Keys.modelsPrimarySuffix, default: "Primary", manager: manager)
+            tr(Keys.modelsPrimarySuffix, manager: manager)
         }
 
         package static func modelsFallbackSuffix(manager: LanguageManager? = nil) -> String {
-            tr(Keys.modelsFallbackSuffix, default: "Fallback", manager: manager)
+            tr(Keys.modelsFallbackSuffix, manager: manager)
         }
 
         package static func modelsPopoverSubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.modelsPopoverSubtitle,
-                default: "Select active models for this module (top model is primary, others act as fallback).",
                 manager: manager
             )
         }
 
         package static func modelsPopoverAddModel(manager: LanguageManager? = nil) -> String {
-            tr(Keys.modelsPopoverAddModel, default: "Add Model in Settings…", manager: manager)
+            tr(Keys.modelsPopoverAddModel, manager: manager)
         }
 
         package static func subagentsSectionTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentsSectionTitle, default: "Subagents", manager: manager)
+            tr(Keys.subagentsSectionTitle, manager: manager)
         }
 
         package static func subagentControlSubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.subagentControlSubtitle,
-                default: "Subagents are orchestrated by [MA] via delegate_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle.",
                 manager: manager
             )
         }
 
         package static func subagentSleepResetButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentSleepResetButton, default: "Sleep (Reset Memory)", manager: manager)
+            tr(Keys.subagentSleepResetButton, manager: manager)
         }
 
         package static func subagentStopButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentStopButton, default: "Stop", manager: manager)
+            tr(Keys.subagentStopButton, manager: manager)
         }
 
         package static func subagentBriefTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentBriefTitle, default: "Delegated Task Brief", manager: manager)
+            tr(Keys.subagentBriefTitle, manager: manager)
         }
 
         package static func subagentBriefSubtitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentBriefSubtitle, default: "Scoped task brief from [MA] Orchestrator", manager: manager)
+            tr(Keys.subagentBriefSubtitle, manager: manager)
         }
 
         package static func subagentNoBrief(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentNoBrief, default: "No active task delegated yet.", manager: manager)
+            tr(Keys.subagentNoBrief, manager: manager)
         }
 
         package static func subagentReadTag(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentReadTag, default: "Read", manager: manager)
+            tr(Keys.subagentReadTag, manager: manager)
         }
 
         package static func subagentModifiedTag(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentModifiedTag, default: "Modified", manager: manager)
+            tr(Keys.subagentModifiedTag, manager: manager)
         }
 
         package static func subagentRecommendedTag(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentRecommendedTag, default: "Recommended", manager: manager)
+            tr(Keys.subagentRecommendedTag, manager: manager)
         }
 
         package static func subagentQueriedTag(manager: LanguageManager? = nil) -> String {
-            tr(Keys.subagentQueriedTag, default: "Queried", manager: manager)
+            tr(Keys.subagentQueriedTag, manager: manager)
         }
 
         package static func harnessSectionTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessSectionTitle, default: "Harness Capabilities", manager: manager)
+            tr(Keys.harnessSectionTitle, manager: manager)
         }
 
         package static func harnessRulesGroup(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessRulesGroup, default: "Rules", manager: manager)
+            tr(Keys.harnessRulesGroup, manager: manager)
         }
 
         package static func harnessSkillsGroup(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessSkillsGroup, default: "Skills", manager: manager)
+            tr(Keys.harnessSkillsGroup, manager: manager)
         }
 
         package static func harnessHooksGroup(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessHooksGroup, default: "Hooks", manager: manager)
+            tr(Keys.harnessHooksGroup, manager: manager)
         }
 
         package static func harnessEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessEmptyTitle, default: "No Harness Items", manager: manager)
+            tr(Keys.harnessEmptyTitle, manager: manager)
         }
 
         package static func harnessEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.harnessEmptySubtitle,
-                default: "Rules, AAIF skills, and lifecycle hooks discovered in your workspace will appear here.",
                 manager: manager
             )
         }
 
         package static func mcpSectionTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.mcpSectionTitle, default: "MCP Connectors", manager: manager)
+            tr(Keys.mcpSectionTitle, manager: manager)
         }
 
         package static func mcpSyncButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.mcpSyncButton, default: "Sync", manager: manager)
+            tr(Keys.mcpSyncButton, manager: manager)
         }
 
         package static func mcpAddConnectorButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.mcpAddConnectorButton, default: "Add Connector", manager: manager)
+            tr(Keys.mcpAddConnectorButton, manager: manager)
         }
 
         package static func mcpDeleteConnectorButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.mcpDeleteConnectorButton, default: "Remove", manager: manager)
+            tr(Keys.mcpDeleteConnectorButton, manager: manager)
         }
 
         package static func mcpToolsTag(manager: LanguageManager? = nil) -> String {
-            tr(Keys.mcpToolsTag, default: "Tools", manager: manager)
+            tr(Keys.mcpToolsTag, manager: manager)
         }
 
         package static func mcpEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.mcpEmptyTitle, default: "No MCP Connectors", manager: manager)
+            tr(Keys.mcpEmptyTitle, manager: manager)
         }
 
         package static func mcpEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.mcpEmptySubtitle,
-                default: "Add an MCP server to expose external tools and resources to your agents.",
                 manager: manager
             )
         }
 
         package static func contextSectionTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.contextSectionTitle, default: "Context Graph", manager: manager)
+            tr(Keys.contextSectionTitle, manager: manager)
         }
 
         package static func contextRefreshButton(manager: LanguageManager? = nil) -> String {
-            tr(Keys.contextRefreshButton, default: "Refresh", manager: manager)
+            tr(Keys.contextRefreshButton, manager: manager)
         }
 
         package static func contextEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.contextEmptyTitle, default: "No Context Graph Found", manager: manager)
+            tr(Keys.contextEmptyTitle, manager: manager)
         }
 
         package static func contextEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.contextEmptySubtitle,
-                default: "Refresh to scan .context/ nodes, relations, and AST symbols.",
                 manager: manager
             )
         }
 
         package static func contextTokens(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.contextTokensFormat, default: "%d tok", manager: manager, count)
+            trFormat(Keys.contextTokensFormat, manager: manager, count)
         }
 
         package static func contextIssues(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.contextIssuesFormat, default: "%d issues", manager: manager, count)
+            trFormat(Keys.contextIssuesFormat, manager: manager, count)
         }
 
         package static func contextRelationsHeader(manager: LanguageManager? = nil) -> String {
-            tr(Keys.contextRelationsHeader, default: "Relations", manager: manager)
+            tr(Keys.contextRelationsHeader, manager: manager)
         }
 
         package static func contextTagsHeader(manager: LanguageManager? = nil) -> String {
-            tr(Keys.contextTagsHeader, default: "Tags", manager: manager)
+            tr(Keys.contextTagsHeader, manager: manager)
         }
 
         package static func contextUntracked(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.contextUntrackedFormat, default: "%d untracked Swift files", manager: manager, count)
+            trFormat(Keys.contextUntrackedFormat, manager: manager, count)
         }
 
         package static func telemetrySectionTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetrySectionTitle, default: "LLM & Cache Telemetry", manager: manager)
+            tr(Keys.telemetrySectionTitle, manager: manager)
         }
 
         package static func telemetryEmptyTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryEmptyTitle, default: "No Telemetry Recorded", manager: manager)
+            tr(Keys.telemetryEmptyTitle, manager: manager)
         }
 
         package static func telemetryEmptySubtitle(manager: LanguageManager? = nil) -> String {
             tr(
                 Keys.telemetryEmptySubtitle,
-                default: "Run an agent turn to inspect token usage and KV-cache contour savings.",
                 manager: manager
             )
         }
 
         package static func telemetryInputTokens(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryInputTokens, default: "Input Tokens", manager: manager)
+            tr(Keys.telemetryInputTokens, manager: manager)
         }
 
         package static func telemetryOutputTokens(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryOutputTokens, default: "Output Tokens", manager: manager)
+            tr(Keys.telemetryOutputTokens, manager: manager)
         }
 
         package static func telemetryCacheRead(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryCacheRead, default: "Cache Read", manager: manager)
+            tr(Keys.telemetryCacheRead, manager: manager)
         }
 
         package static func telemetryCacheCreation(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryCacheCreation, default: "Cache Write", manager: manager)
+            tr(Keys.telemetryCacheCreation, manager: manager)
         }
 
         package static func telemetrySavedLocallyPrefix(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetrySavedLocallyPrefix, default: "Saved Locally (Contours #2–#5): ", manager: manager)
+            tr(Keys.telemetrySavedLocallyPrefix, manager: manager)
         }
 
         package static func telemetryContoursHeader(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryContoursHeader, default: "5-Contour KV-Cache Breakdown", manager: manager)
+            tr(Keys.telemetryContoursHeader, manager: manager)
         }
 
         package static func telemetryContourBranch(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryContourBranch, default: "Branch Isolation", manager: manager)
+            tr(Keys.telemetryContourBranch, manager: manager)
         }
 
         package static func telemetryContourProgressive(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryContourProgressive, default: "Progressive Disclosure", manager: manager)
+            tr(Keys.telemetryContourProgressive, manager: manager)
         }
 
         package static func telemetryContourReadCache(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryContourReadCache, default: "SHA-256 Read Cache", manager: manager)
+            tr(Keys.telemetryContourReadCache, manager: manager)
         }
 
         package static func telemetryContourCompaction(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryContourCompaction, default: "Masking Compaction", manager: manager)
+            tr(Keys.telemetryContourCompaction, manager: manager)
         }
 
         package static func telemetryContourPinnedPrompt(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryContourPinnedPrompt, default: "Pinned System Prompt", manager: manager)
+            tr(Keys.telemetryContourPinnedPrompt, manager: manager)
         }
 
         package static func errorTitle(manager: LanguageManager? = nil) -> String {
-            tr(Keys.telemetryErrorTitle, default: "Orchestration Error", manager: manager)
+            tr(Keys.telemetryErrorTitle, manager: manager)
         }
 
         package static func pipelineModeLoop(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineModeLoop, default: "Loop", manager: manager)
+            tr(Keys.pipelineModeLoop, manager: manager)
         }
 
         package static func pipelineModeGraph(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineModeGraph, default: "Graph", manager: manager)
+            tr(Keys.pipelineModeGraph, manager: manager)
         }
 
         package static func pipelineCascadeStop(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineCascadeStop, default: "Stop", manager: manager)
+            tr(Keys.pipelineCascadeStop, manager: manager)
         }
 
         package static func pipelineHarnessSkills(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineHarnessSkills, default: "Skills", manager: manager)
+            tr(Keys.pipelineHarnessSkills, manager: manager)
         }
 
         package static func pipelineHarnessRules(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineHarnessRules, default: "Rules", manager: manager)
+            tr(Keys.pipelineHarnessRules, manager: manager)
         }
 
         package static func pipelineHarnessHooks(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineHarnessHooks, default: "Hooks", manager: manager)
+            tr(Keys.pipelineHarnessHooks, manager: manager)
         }
 
         package static func pipelineHarnessMCP(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineHarnessMCP, default: "MCP", manager: manager)
+            tr(Keys.pipelineHarnessMCP, manager: manager)
         }
 
         package static func pipelineHarnessEmptyCategory(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineHarnessEmptyCategory, default: "No active items in this category.", manager: manager)
+            tr(Keys.pipelineHarnessEmptyCategory, manager: manager)
         }
 
         package static func pipelineHarnessScopeLocal(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineHarnessScopeLocal, default: "Local", manager: manager)
+            tr(Keys.pipelineHarnessScopeLocal, manager: manager)
         }
 
         package static func pipelineHarnessScopeGlobal(manager: LanguageManager? = nil) -> String {
-            tr(Keys.pipelineHarnessScopeGlobal, default: "Global", manager: manager)
+            tr(Keys.pipelineHarnessScopeGlobal, manager: manager)
         }
     }
 }

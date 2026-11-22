@@ -95,18 +95,18 @@ package final class LanguageManager {
 
     /// Возвращает локализованную строку по ключу из `Localizable.xcstrings`, регистрируя чтение `currentLanguage` для
     /// `@Observable`.
-    package func localized(_ key: String, defaultValue: String) -> String {
+    package func localized(_ key: String) -> String {
         _ = currentLanguage
-        return activeBundle.localizedString(forKey: key, value: defaultValue, table: nil)
+        return activeBundle.localizedString(forKey: key, value: nil, table: nil)
     }
 
     /// Возвращает отформатированную локализованную строку с учётом активной локали.
-    package func localizedFormat(_ key: String, defaultValue: String, _ arguments: any CVarArg...) -> String {
-        localizedFormatArguments(key, defaultValue: defaultValue, arguments: arguments)
+    package func localizedFormat(_ key: String, _ arguments: any CVarArg...) -> String {
+        localizedFormatArguments(key, arguments: arguments)
     }
 
-    func localizedFormatArguments(_ key: String, defaultValue: String, arguments: [any CVarArg]) -> String {
-        let format = localized(key, defaultValue: defaultValue)
+    func localizedFormatArguments(_ key: String, arguments: [any CVarArg]) -> String {
+        let format = localized(key)
         // Аргументы CVarArg передаются из типобезопасных обёрток AppStrings и соответствуют плейсхолдерам в
         // Localizable.xcstrings.
         return unsafe String(format: format, locale: activeLocale, arguments: arguments)

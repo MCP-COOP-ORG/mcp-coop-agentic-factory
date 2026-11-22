@@ -85,81 +85,80 @@ package extension AppStrings {
         }
 
         package static func lensArchitecture(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.lensArchitecture, default: Defaults.lensArchitecture, manager: manager)
+            AppStrings.tr(Keys.lensArchitecture, manager: manager)
         }
 
         package static func lensTokens(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.lensTokens, default: Defaults.lensTokens, manager: manager)
+            AppStrings.tr(Keys.lensTokens, manager: manager)
         }
 
         package static func lensHealthAndLive(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.lensHealthAndLive, default: Defaults.lensHealthAndLive, manager: manager)
+            AppStrings.tr(Keys.lensHealthAndLive, manager: manager)
         }
 
         package static func filterButton(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterButton, default: Defaults.filterButton, manager: manager)
+            AppStrings.tr(Keys.filterButton, manager: manager)
         }
 
         package static func filterTitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterTitle, default: Defaults.filterTitle, manager: manager)
+            AppStrings.tr(Keys.filterTitle, manager: manager)
         }
 
         package static func filterSearchPlaceholder(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterSearchPlaceholder, default: Defaults.filterSearchPlaceholder, manager: manager)
+            AppStrings.tr(Keys.filterSearchPlaceholder, manager: manager)
         }
 
         package static func filterEntityTypes(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterEntityTypes, default: Defaults.filterEntityTypes, manager: manager)
+            AppStrings.tr(Keys.filterEntityTypes, manager: manager)
         }
 
         package static func filterOnlyWithIssues(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterOnlyWithIssues, default: Defaults.filterOnlyWithIssues, manager: manager)
+            AppStrings.tr(Keys.filterOnlyWithIssues, manager: manager)
         }
 
         package static func filterMaxDepth(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterMaxDepth, default: Defaults.filterMaxDepth, manager: manager)
+            AppStrings.tr(Keys.filterMaxDepth, manager: manager)
         }
 
         package static func filterAllDepths(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterAllDepths, default: Defaults.filterAllDepths, manager: manager)
+            AppStrings.tr(Keys.filterAllDepths, manager: manager)
         }
 
         package static func filterActorScope(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterActorScope, default: Defaults.filterActorScope, manager: manager)
+            AppStrings.tr(Keys.filterActorScope, manager: manager)
         }
 
         package static func filterAllActors(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterAllActors, default: Defaults.filterAllActors, manager: manager)
+            AppStrings.tr(Keys.filterAllActors, manager: manager)
         }
 
         package static func filterReset(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filterReset, default: Defaults.filterReset, manager: manager)
+            AppStrings.tr(Keys.filterReset, manager: manager)
         }
 
         package static func zoomOut(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.zoomOut, default: Defaults.zoomOut, manager: manager)
+            AppStrings.tr(Keys.zoomOut, manager: manager)
         }
 
         package static func zoomIn(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.zoomIn, default: Defaults.zoomIn, manager: manager)
+            AppStrings.tr(Keys.zoomIn, manager: manager)
         }
 
         package static func fitToScreen(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.fitToScreen, default: Defaults.fitToScreen, manager: manager)
+            AppStrings.tr(Keys.fitToScreen, manager: manager)
         }
 
         package static func modeEnabled(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.modeEnabled, default: Defaults.modeEnabled, manager: manager)
+            AppStrings.tr(Keys.modeEnabled, manager: manager)
         }
 
         package static func modeDisabled(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.modeDisabled, default: Defaults.modeDisabled, manager: manager)
+            AppStrings.tr(Keys.modeDisabled, manager: manager)
         }
 
         package static func exitFocus(_ nodeTitle: String, hops: Int, manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(
                 Keys.exitFocusFormat,
-                default: Defaults.exitFocusFormat,
                 manager: manager,
                 nodeTitle,
                 hops
@@ -169,7 +168,6 @@ package extension AppStrings {
         package static func tokenBudget(turnZero: Int, total: Int, manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(
                 Keys.tokenBudgetFormat,
-                default: Defaults.tokenBudgetFormat,
                 manager: manager,
                 turnZero,
                 total
@@ -179,59 +177,57 @@ package extension AppStrings {
         package static func untrackedPopoverTitle(_ count: Int, manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(
                 Keys.untrackedPopoverTitle,
-                default: Defaults.untrackedPopoverTitle,
                 manager: manager,
                 count
             )
         }
 
         package static func nodeFilesAndTests(_ count: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.nodeFilesAndTests, default: Defaults.nodeFilesAndTests, manager: manager, count)
+            AppStrings.trFormat(Keys.nodeFilesAndTests, manager: manager, count)
         }
 
         package static func nodeOpenInObsidian(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.nodeOpenInObsidian, default: Defaults.nodeOpenInObsidian, manager: manager)
+            AppStrings.tr(Keys.nodeOpenInObsidian, manager: manager)
         }
 
         package static func nodeLocalFocus(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.nodeLocalFocus, default: Defaults.nodeLocalFocus, manager: manager)
+            AppStrings.tr(Keys.nodeLocalFocus, manager: manager)
         }
 
         package static func nodeMention(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.nodeMention, default: Defaults.nodeMention, manager: manager)
+            AppStrings.tr(Keys.nodeMention, manager: manager)
         }
 
         package static func nodeMissingTag(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.nodeMissingTag, default: Defaults.nodeMissingTag, manager: manager)
+            AppStrings.tr(Keys.nodeMissingTag, manager: manager)
         }
 
         package static func nodeQueryTokens(_ count: Int, manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(
                 Keys.nodeQueryTokensFormat,
-                default: Defaults.nodeQueryTokensFormat,
                 manager: manager,
                 count
             )
         }
 
         package static func nodeHits(_ count: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(Keys.nodeHitsFormat, default: Defaults.nodeHitsFormat, manager: manager, count)
+            AppStrings.trFormat(Keys.nodeHitsFormat, manager: manager, count)
         }
 
         package static func nodePinTooltip(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.nodePinTooltip, default: Defaults.nodePinTooltip, manager: manager)
+            AppStrings.tr(Keys.nodePinTooltip, manager: manager)
         }
 
         package static func nodeUnpinTooltip(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.nodeUnpinTooltip, default: Defaults.nodeUnpinTooltip, manager: manager)
+            AppStrings.tr(Keys.nodeUnpinTooltip, manager: manager)
         }
 
         package static func filteredEmptyTitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filteredEmptyTitle, default: Defaults.filteredEmptyTitle, manager: manager)
+            AppStrings.tr(Keys.filteredEmptyTitle, manager: manager)
         }
 
         package static func filteredEmptySubtitle(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.filteredEmptySubtitle, default: Defaults.filteredEmptySubtitle, manager: manager)
+            AppStrings.tr(Keys.filteredEmptySubtitle, manager: manager)
         }
     }
 }
