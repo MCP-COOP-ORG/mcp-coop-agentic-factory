@@ -5,7 +5,7 @@ title: "DesignSystem — Patterns"
 summary: "Reusable multi-part UI molecules including DSCardDragPinRail, DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-22"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -15,6 +15,7 @@ tags: ["ui-molecules", "composite-patterns", "modal-and-tree"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSCardDragPinRail.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSInfoTile.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSModalFrame.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSPopoverAndModal.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSTreeRowAndBanner.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/TabbedCardContainer+AccessoryBars.swift"
@@ -29,7 +30,7 @@ relations: []
 Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer.
 
 ## 1. Architectural Role
-- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, native macOS 26 Liquid Glass popovers (DSPopoverContainer with .nativeGlass default and .card inline fallback), modal frames, and trapezoidal folder-tab cards.
+- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, native macOS 26 Liquid Glass popovers (DSPopoverContainer with .nativeGlass default and .card inline fallback), unified configurable modal frames (DSModalFrame with DSModalConfiguration, DSModalSize/DSModalPlacement presets, Liquid Glass backing, and fineGrainNoise Metal shader), and trapezoidal folder-tab cards.
 - Guarantees uniform interaction rhythm across project trees, context graphs, Git change lists, header breadcrumb menus, and modal dialogs.
 
 ## 2. Hard Invariants & Boundaries

@@ -30,10 +30,6 @@ package struct BrowserTakeoverModalWidget: View {
         DSModalFrame(
             title: AppStrings.Diagnostics.browserModalTitle(manager: languageManager),
             systemImage: AppSymbols.globe,
-            tone: diagnosticsStore.isBrowserTakeoverActive ? .warning : .info,
-            closeTooltip: AppStrings.Diagnostics.browserCloseTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.Diagnostics.browserModal,
-            closeAccessibilityID: AppAccessibilityIDs.Diagnostics.browserCloseButton,
             onClose: {
                 modalRouter.dismissSheet()
             }
@@ -80,28 +76,34 @@ package struct BrowserTakeoverModalWidget: View {
                     await diagnosticsStore.loadDiagnostics(sessionID: sessionID)
                 }
             }
-        } footer: {
-            HStack {
-                DSBadge(
-                    text: diagnosticsStore.isBrowserTakeoverActive
-                        ? AppStrings.Diagnostics.browserInteractiveActiveLabel(manager: languageManager)
-                        : AppStrings.Diagnostics.browserReadOnlyShieldLabel(manager: languageManager),
-                    tone: diagnosticsStore.isBrowserTakeoverActive ? .warning : .info
-                )
 
-                Spacer()
+            DSDivider()
+            modalFooter
+        }
+        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserModal)
+    }
 
-                DSButton(
-                    title: AppStrings.Diagnostics.browserCloseSessionButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.stop,
-                    variant: .destructive,
-                    size: .regular,
-                    accessibilityID: AppAccessibilityIDs.Diagnostics.browserCloseSessionButton
-                ) {
-                    Task {
-                        await diagnosticsStore.closeBrowserSession()
-                        modalRouter.dismissSheet()
-                    }
+    private var modalFooter: some View {
+        HStack {
+            DSBadge(
+                text: diagnosticsStore.isBrowserTakeoverActive
+                    ? AppStrings.Diagnostics.browserInteractiveActiveLabel(manager: languageManager)
+                    : AppStrings.Diagnostics.browserReadOnlyShieldLabel(manager: languageManager),
+                tone: diagnosticsStore.isBrowserTakeoverActive ? .warning : .info
+            )
+
+            Spacer()
+
+            DSButton(
+                title: AppStrings.Diagnostics.browserCloseSessionButton(manager: languageManager),
+                leadingSymbol: AppSymbols.stop,
+                variant: .destructive,
+                size: .regular,
+                accessibilityID: AppAccessibilityIDs.Diagnostics.browserCloseSessionButton
+            ) {
+                Task {
+                    await diagnosticsStore.closeBrowserSession()
+                    modalRouter.dismissSheet()
                 }
             }
         }

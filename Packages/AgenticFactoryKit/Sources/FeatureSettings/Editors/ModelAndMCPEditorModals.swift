@@ -9,10 +9,6 @@ package import SwiftUI
 import DesignSystem
 
 package struct ModelEditorModalWidget: View {
-    private enum LayoutTokens {
-        static let modalWidth: CGFloat = 520
-    }
-
     private let existingModel: LLMModelDescriptor?
 
     @Environment(SettingsStore.self) private var settingsStore
@@ -65,37 +61,38 @@ package struct ModelEditorModalWidget: View {
                 ? AppStrings.Settings.modelsSectionAdd(manager: languageManager)
                 : AppStrings.Settings.modelEditModalTitle(manager: languageManager),
             systemImage: AppSymbols.cpu,
-            width: LayoutTokens.modalWidth,
-            closeTooltip: AppStrings.Settings.closeTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.Settings.modelEditorModal,
             onClose: {
                 modalRouter.dismissSheet()
-            },
-            content: {
+            }
+        ) {
+            VStack(alignment: .leading, spacing: DSSpacing.md) {
                 modalContent
-            },
-            footer: {
-                EditorModalFooter(
-                    cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
-                    saveTitle: AppStrings.Settings.modelsSaveButton(manager: languageManager),
-                    saveAccessibilityID: AppAccessibilityIDs.Settings.modelSaveButton,
-                    isSaveDisabled: !canSave,
-                    onCancel: { modalRouter.dismissSheet() },
-                    onSave: { saveModel() }
-                ) {
-                    if let existingModel, hasConfiguredKey {
-                        DSButton(
-                            title: AppStrings.Settings.removeAPIKeyButton(manager: languageManager),
-                            variant: .destructive,
-                            size: .regular,
-                            accessibilityID: AppAccessibilityIDs.Settings.modelDeleteKeyButton
-                        ) {
-                            Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
+                DSDivider()
+                HStack(spacing: DSSpacing.md) {
+                    Spacer(minLength: 0)
+                    EditorModalFooter(
+                        cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
+                        saveTitle: AppStrings.Settings.modelsSaveButton(manager: languageManager),
+                        saveAccessibilityID: AppAccessibilityIDs.Settings.modelSaveButton,
+                        isSaveDisabled: !canSave,
+                        onCancel: { modalRouter.dismissSheet() },
+                        onSave: { saveModel() }
+                    ) {
+                        if let existingModel, hasConfiguredKey {
+                            DSButton(
+                                title: AppStrings.Settings.removeAPIKeyButton(manager: languageManager),
+                                variant: .destructive,
+                                size: .regular,
+                                accessibilityID: AppAccessibilityIDs.Settings.modelDeleteKeyButton
+                            ) {
+                                Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
+                            }
                         }
                     }
                 }
             }
-        )
+        }
+        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.modelEditorModal)
     }
 
     private var modalContent: some View {

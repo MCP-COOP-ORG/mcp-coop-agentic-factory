@@ -9,7 +9,6 @@ import Domain
 import PresentationState
 
 private enum Metrics {
-    static let modalWidth: CGFloat = 780
     static let bodyHeight: CGFloat = 460
     static let outputMaxHeight: CGFloat = 140
 }
@@ -30,22 +29,21 @@ package struct ShadowDryRunReviewModalWidget: View {
         DSModalFrame(
             title: AppStrings.SourceControl.shadowBannerTitle(manager: languageManager),
             systemImage: AppSymbols.sparkles,
-            tone: .info,
-            width: Metrics.modalWidth,
-            closeTooltip: AppStrings.SourceControl.diffCloseTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.SourceControl.shadowReviewModal,
-            closeAccessibilityID: AppAccessibilityIDs.SourceControl.shadowReviewCloseButton,
             onClose: {
                 modalRouter.dismissSheet()
-            },
-            content: {
+            }
+        ) {
+            VStack(alignment: .leading, spacing: DSSpacing.md) {
                 modalContent
                     .frame(height: Metrics.bodyHeight)
-            },
-            footer: {
-                modalFooter
+                DSDivider()
+                HStack(spacing: DSSpacing.md) {
+                    Spacer(minLength: 0)
+                    modalFooter
+                }
             }
-        )
+        }
+        .optionalAccessibilityIdentifier(AppAccessibilityIDs.SourceControl.shadowReviewModal)
     }
 
     @ViewBuilder

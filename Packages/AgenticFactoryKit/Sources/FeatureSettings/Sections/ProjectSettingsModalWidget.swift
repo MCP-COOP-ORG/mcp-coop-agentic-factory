@@ -47,10 +47,6 @@ package struct ProjectSettingsModalWidget: View {
         DSModalFrame(
             title: "\(AppStrings.Settings.projectSettingsTitle(manager: languageManager)) — \(currentProject.name)",
             systemImage: AppSymbols.settings,
-            width: DSControlMetrics.modalDefaultWidth,
-            closeTooltip: AppStrings.Settings.closeTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.Settings.projectSettingsModal,
-            closeAccessibilityID: AppAccessibilityIDs.Settings.closeButton,
             onClose: { modalRouter.dismissSheet() }
         ) {
             VStack(alignment: .leading, spacing: DSSpacing.lg) {

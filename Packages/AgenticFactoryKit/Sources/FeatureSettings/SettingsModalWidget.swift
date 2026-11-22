@@ -9,7 +9,6 @@ import PresentationState
 
 package struct SettingsModalWidget: View {
     private enum LayoutTokens {
-        static let modalWidth: CGFloat = 680
         static let contentMaxHeight: CGFloat = 480
     }
 
@@ -62,10 +61,7 @@ package struct SettingsModalWidget: View {
         DSModalFrame(
             title: AppStrings.Settings.modalTitle(manager: languageManager),
             systemImage: AppSymbols.settings,
-            width: LayoutTokens.modalWidth,
-            closeTooltip: AppStrings.Settings.closeTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.Settings.modal,
-            closeAccessibilityID: AppAccessibilityIDs.Settings.closeButton,
+            configuration: DSModalConfiguration(size: .large, placement: .center),
             onClose: {
                 modalRouter.dismissSheet()
             }

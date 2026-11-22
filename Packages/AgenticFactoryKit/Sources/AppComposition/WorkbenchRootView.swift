@@ -39,6 +39,9 @@ public struct WorkbenchRootView: View {
 
         WorkbenchShell(
             layout: layoutState,
+            onSearch: {
+                workbench.modalRouter.present(.experimentalModalV2)
+            },
             onSettings: {
                 workbench.modalRouter.present(.settings)
             },

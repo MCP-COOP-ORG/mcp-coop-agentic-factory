@@ -13,7 +13,6 @@ import Testing
 struct FeatureLocalizationAndAccessibilityTests {
     private enum Tokens {
         static let cyrillicPattern = "[\\u0400-\\u04FF]"
-        static let missingSentinel = "__AF_MISSING_KEY__"
     }
 
     @Test
@@ -79,7 +78,7 @@ struct FeatureLocalizationAndAccessibilityTests {
 
         for key in purgedKeys {
             let resolved = en.localized(key)
-            #expect(resolved == Tokens.missingSentinel)
+            #expect(resolved == key)
         }
     }
 }

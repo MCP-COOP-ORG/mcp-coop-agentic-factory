@@ -9,7 +9,6 @@ import Domain
 import PresentationState
 
 private enum Metrics {
-    static let modalWidth: CGFloat = 920
     static let sidebarWidth: CGFloat = 240
     static let bodyHeight: CGFloat = 520
 }
@@ -61,22 +60,22 @@ package struct MultiFileDiffViewerModalWidget: View {
                 manager: languageManager
             ),
             systemImage: AppSymbols.gitBranch,
-            width: Metrics.modalWidth,
-            closeTooltip: AppStrings.SourceControl.diffCloseTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerModal,
-            closeAccessibilityID: AppAccessibilityIDs.SourceControl.diffViewerCloseButton,
             onClose: {
                 sourceControlStore.closeActiveDiff()
                 modalRouter.dismissSheet()
-            },
-            content: {
+            }
+        ) {
+            VStack(alignment: .leading, spacing: DSSpacing.md) {
                 modalContent
                     .frame(height: Metrics.bodyHeight)
-            },
-            footer: {
-                modalFooter
+                DSDivider()
+                HStack(spacing: DSSpacing.md) {
+                    Spacer(minLength: 0)
+                    modalFooter
+                }
             }
-        )
+        }
+        .optionalAccessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerModal)
         .task(id: sessionID) {
             await loadInitialFileIfNeeded()
         }

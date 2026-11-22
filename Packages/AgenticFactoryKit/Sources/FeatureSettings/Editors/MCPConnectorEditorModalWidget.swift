@@ -10,10 +10,6 @@ import Domain
 
 /// Модальный редактор подключения и редактирования MCP-сервера с пресетами и мульти-секретами.
 package struct MCPConnectorEditorModalWidget: View {
-    private enum LayoutTokens {
-        static let modalWidth: CGFloat = 560
-    }
-
     private enum TransportMode: String, CaseIterable, Identifiable, Sendable {
         case stdio
         case streamableHTTP
@@ -110,26 +106,27 @@ package struct MCPConnectorEditorModalWidget: View {
         DSModalFrame(
             title: AppStrings.Settings.connectorEditorTitle(manager: languageManager),
             systemImage: AppSymbols.link,
-            width: LayoutTokens.modalWidth,
-            closeTooltip: AppStrings.Settings.closeTooltip(manager: languageManager),
-            accessibilityID: AppAccessibilityIDs.Settings.mcpEditorModal,
-            onClose: { modalRouter.dismissSheet() },
-            content: {
+            onClose: { modalRouter.dismissSheet() }
+        ) {
+            VStack(alignment: .leading, spacing: DSSpacing.md) {
                 modalContent
-            },
-            footer: {
-                EditorModalFooter(
-                    cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
-                    saveTitle: AppStrings.Settings.connectorSaveButton(manager: languageManager),
-                    saveAccessibilityID: AppAccessibilityIDs.Settings.mcpSaveButton,
-                    isSaveDisabled: !canSave,
-                    onCancel: { modalRouter.dismissSheet() },
-                    onSave: { saveConnector() }
-                ) {
-                    EmptyView()
+                DSDivider()
+                HStack(spacing: DSSpacing.md) {
+                    Spacer(minLength: 0)
+                    EditorModalFooter(
+                        cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
+                        saveTitle: AppStrings.Settings.connectorSaveButton(manager: languageManager),
+                        saveAccessibilityID: AppAccessibilityIDs.Settings.mcpSaveButton,
+                        isSaveDisabled: !canSave,
+                        onCancel: { modalRouter.dismissSheet() },
+                        onSave: { saveConnector() }
+                    ) {
+                        EmptyView()
+                    }
                 }
             }
-        )
+        }
+        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.mcpEditorModal)
     }
 
     private var modalContent: some View {

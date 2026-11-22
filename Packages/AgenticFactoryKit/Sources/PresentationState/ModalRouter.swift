@@ -20,6 +20,7 @@ private enum ModalRouterTokens {
     static let browserTakeoverPrefix = "modal.browser-takeover."
     static let shadowDryRunPrefix = "modal.shadow-dry-run."
     static let projectSettingsPrefix = "modal.project-settings."
+    static let experimentalModalV2ID = "modal.experimental-v2"
     static let separator = ":"
 }
 
@@ -32,6 +33,7 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
     case modelEditor(LLMModelDescriptor?)
     case browserTakeover(sessionID: UUID)
     case shadowDryRunReview(sessionID: UUID)
+    case experimentalModalV2
 
     package var id: String {
         switch self {
@@ -53,6 +55,8 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
             return ModalRouterTokens.browserTakeoverPrefix + sessionID.uuidString
         case let .shadowDryRunReview(sessionID):
             return ModalRouterTokens.shadowDryRunPrefix + sessionID.uuidString
+        case .experimentalModalV2:
+            return ModalRouterTokens.experimentalModalV2ID
         }
     }
 }

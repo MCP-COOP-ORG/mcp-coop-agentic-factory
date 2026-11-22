@@ -14,7 +14,6 @@ import FeatureSourceControl
 private enum ModalHostTokens {
     static let bannerMaxWidth: CGFloat = 620
     static let bannerTopPadding: CGFloat = 52
-    static let escalationModalWidth: CGFloat = 540
     static let detailMaxLines: Int = 4
 }
 
@@ -83,10 +82,7 @@ private struct WorkbenchModalHostModifier: ViewModifier {
     private func escalationModal(_ request: WorkbenchEscalationRequest) -> some View {
         DSModalFrame(
             title: AppStrings.Modal.escalationTitle(manager: manager),
-            systemImage: AppSymbols.securityShield,
-            tone: .warning,
-            width: ModalHostTokens.escalationModalWidth,
-            accessibilityID: AppAccessibilityIDs.Modal.escalationContainer
+            systemImage: AppSymbols.securityShield
         ) {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
                 if router.escalationQueueCount > 1 {
@@ -98,32 +94,36 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 }
 
                 escalationDetails(request.kind)
-            }
-        } footer: {
-            DSButton(
-                title: AppStrings.Modal.escalationDeny(manager: manager),
-                variant: .destructive,
-                accessibilityID: AppAccessibilityIDs.Modal.escalationDenyButton
-            ) {
-                router.resolveActiveEscalation(.deny)
-            }
+                DSDivider()
+                HStack(spacing: DSSpacing.md) {
+                    Spacer(minLength: 0)
+                    DSButton(
+                        title: AppStrings.Modal.escalationDeny(manager: manager),
+                        variant: .destructive,
+                        accessibilityID: AppAccessibilityIDs.Modal.escalationDenyButton
+                    ) {
+                        router.resolveActiveEscalation(.deny)
+                    }
 
-            DSButton(
-                title: AppStrings.Modal.escalationAllowSession(manager: manager),
-                variant: .secondary,
-                accessibilityID: AppAccessibilityIDs.Modal.escalationAllowSessionButton
-            ) {
-                router.resolveActiveEscalation(.allowForProject)
-            }
+                    DSButton(
+                        title: AppStrings.Modal.escalationAllowSession(manager: manager),
+                        variant: .secondary,
+                        accessibilityID: AppAccessibilityIDs.Modal.escalationAllowSessionButton
+                    ) {
+                        router.resolveActiveEscalation(.allowForProject)
+                    }
 
-            DSButton(
-                title: AppStrings.Modal.escalationAllowOnce(manager: manager),
-                variant: .primary,
-                accessibilityID: AppAccessibilityIDs.Modal.escalationAllowOnceButton
-            ) {
-                router.resolveActiveEscalation(.approveOnce)
+                    DSButton(
+                        title: AppStrings.Modal.escalationAllowOnce(manager: manager),
+                        variant: .primary,
+                        accessibilityID: AppAccessibilityIDs.Modal.escalationAllowOnceButton
+                    ) {
+                        router.resolveActiveEscalation(.approveOnce)
+                    }
+                }
             }
         }
+        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Modal.escalationContainer)
     }
 
     @ViewBuilder
@@ -193,6 +193,15 @@ private struct WorkbenchModalHostModifier: ViewModifier {
             ShadowDryRunReviewModalWidget()
         case let .browserTakeover(sessionID):
             BrowserTakeoverModalWidget(sessionID: sessionID)
+        case .experimentalModalV2:
+            DSModalFrame(
+                title: AppStrings.Projects.searchPlaceholder(manager: manager),
+                systemImage: AppSymbols.search,
+                configuration: DSModalConfiguration(size: .adaptive, placement: .top),
+                onClose: { router.dismissSheet() }
+            ) {
+                EmptyView()
+            }
         }
     }
 
