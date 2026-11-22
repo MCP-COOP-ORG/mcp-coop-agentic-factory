@@ -101,26 +101,34 @@ package struct WorkspaceTerminalControlBarView: View {
 
                 Spacer(minLength: DSSpacing.xs)
 
-                DSIconButton(
-                    systemImage: AppSymbols.trash,
-                    tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager),
-                    variant: .ghost,
-                    size: .compact,
-                    iconSize: DSControlMetrics.barIconSize,
-                    accessibilityID: AppAccessibilityIDs.Terminal.clearButton
-                ) {
-                    controller.clearBuffer()
-                }
+                HStack(spacing: DSSpacing.md) {
+                    Button {
+                        controller.clearBuffer()
+                    } label: {
+                        DSButtonLabel(leadingSymbol: AppSymbols.trash)
+                    }
+                    .buttonStyle(.ds(.bare(
+                        tone: .neutral,
+                        size: .m,
+                        behavior: DSButtonBehavior(
+                            tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager)
+                        )
+                    )))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Terminal.clearButton)
 
-                DSIconButton(
-                    systemImage: AppSymbols.refresh,
-                    tooltip: AppStrings.Terminal.restartShellTooltip(manager: languageManager),
-                    variant: .outlined,
-                    size: .compact,
-                    iconSize: DSControlMetrics.barIconSize,
-                    accessibilityID: AppAccessibilityIDs.Terminal.restartButton
-                ) {
-                    controller.restartShell()
+                    Button {
+                        controller.restartShell()
+                    } label: {
+                        DSButtonLabel(leadingSymbol: AppSymbols.refresh)
+                    }
+                    .buttonStyle(.ds(.bare(
+                        tone: .neutral,
+                        size: .m,
+                        behavior: DSButtonBehavior(
+                            tooltip: AppStrings.Terminal.restartShellTooltip(manager: languageManager)
+                        )
+                    )))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Terminal.restartButton)
                 }
             }
             .accessibilityIdentifier(AppAccessibilityIDs.Terminal.statusBar)

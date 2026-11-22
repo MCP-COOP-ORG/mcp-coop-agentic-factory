@@ -79,15 +79,16 @@ struct PipelineMainOrchestratorCardView: View {
             modeSegmentedControl
 
             if orchestrationStore.isPipelineActive {
-                DSButton(
-                    title: AppStrings.Orchestration.pipelineCascadeStop(manager: languageManager),
-                    leadingSymbol: AppSymbols.stop,
-                    variant: .destructive,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.pipelineCascadeStopButton
-                ) {
+                Button {
                     Task { await orchestrationStore.requestCascadeStop() }
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.Orchestration.pipelineCascadeStop(manager: languageManager),
+                        leadingSymbol: AppSymbols.stop
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineCascadeStopButton)
             }
         }
     }

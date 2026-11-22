@@ -180,32 +180,42 @@ package struct MultiFileDiffViewerModalWidget: View {
 
             if let ide = settingsStore.externalIDE, let onOpenInExternalIDE,
                let rootURL = projectsStore.selectedSession?.authority.effectiveRootURL(for: file) {
-                DSIconButton(
-                    systemImage: AppSymbols.openExternalApp,
-                    tooltip: AppStrings.SourceControl.diffOpenFileInIDETooltip(
-                        ide.displayName,
-                        manager: languageManager
-                    ),
-                    variant: .outlined,
-                    size: .compact
-                ) {
+                Button {
                     onOpenInExternalIDE(rootURL.appendingPathComponent(file.relativePath))
+                } label: {
+                    DSButtonLabel(leadingSymbol: AppSymbols.openExternalApp)
                 }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .m,
+                    behavior: DSButtonBehavior(
+                        tooltip: AppStrings.SourceControl.diffOpenFileInIDETooltip(
+                            ide.displayName,
+                            manager: languageManager
+                        )
+                    )
+                )))
             }
 
-            DSButton(
-                title: AppStrings.SourceControl.diffRevertButton(manager: languageManager),
-                leadingSymbol: AppSymbols.undo,
-                variant: .secondary,
-                size: .compact,
-                isLoading: sourceControlStore.isBusy,
-                accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerRevertFileButton
-            ) {
+            Button {
                 Task {
                     await sourceControlStore.revertFile(file)
                 }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.SourceControl.diffRevertButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.undo
+                )
             }
-            .optionalHelp(AppStrings.SourceControl.diffRevertTooltip(manager: languageManager))
+            .buttonStyle(.ds(.pill(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.SourceControl.diffRevertTooltip(manager: languageManager)
+                )
+            )))
+            .disabled(sourceControlStore.isBusy)
+            .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerRevertFileButton)
         }
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.xs)
@@ -213,54 +223,82 @@ package struct MultiFileDiffViewerModalWidget: View {
     }
 
     private var modalFooter: some View {
-        HStack(spacing: DSSpacing.sm) {
-            if let ide = settingsStore.externalIDE {
-                DSButton(
-                    title: AppStrings.SourceControl.diffOpenInIDEButton(ide.displayName, manager: languageManager),
-                    leadingSymbol: AppSymbols.openExternalApp,
-                    variant: .secondary,
-                    size: .regular,
-                    isDisabled: onOpenInExternalIDE == nil || workspaceRootURL == nil,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerOpenIDEButton
-                ) {
-                    if let rootURL = workspaceRootURL {
-                        onOpenInExternalIDE?(rootURL)
-                    }
-                }
-                .optionalHelp(
-                    AppStrings.SourceControl.diffOpenInIDETooltip(ide.displayName, manager: languageManager)
-                )
-            } else {
-                DSButton(
-                    title: AppStrings.SourceControl.diffAddIDEButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.settings,
-                    variant: .secondary,
-                    size: .regular,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerOpenIDEButton
-                ) {
-                    modalRouter.present(.settings)
-                }
-                .optionalHelp(AppStrings.SourceControl.diffAddIDETooltip(manager: languageManager))
-            }
+        HStack(spacing: DSSpacing.md) {
+            externalIDEFooterButton
 
             Spacer(minLength: 0)
 
             if !sourceControlStore.changedFiles.isEmpty {
-                DSButton(
-                    title: AppStrings.SourceControl.diffRevertAllButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.undo,
-                    variant: .destructive,
-                    size: .regular,
-                    isLoading: sourceControlStore.isBusy,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerRevertAllButton
-                ) {
-                    Task {
-                        await sourceControlStore.revertAllChanges()
-                    }
-                }
-                .optionalHelp(AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager))
+                revertAllFooterButton
             }
         }
+    }
+
+    @ViewBuilder
+    private var externalIDEFooterButton: some View {
+        if let ide = settingsStore.externalIDE {
+            Button {
+                if let rootURL = workspaceRootURL {
+                    onOpenInExternalIDE?(rootURL)
+                }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.SourceControl.diffOpenInIDEButton(ide.displayName, manager: languageManager),
+                    leadingSymbol: AppSymbols.openExternalApp
+                )
+            }
+            .buttonStyle(.ds(.pill(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.SourceControl.diffOpenInIDETooltip(
+                        ide.displayName,
+                        manager: languageManager
+                    )
+                )
+            )))
+            .disabled(onOpenInExternalIDE == nil || workspaceRootURL == nil)
+            .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerOpenIDEButton)
+        } else {
+            Button {
+                modalRouter.present(.settings)
+            } label: {
+                DSButtonLabel(
+                    AppStrings.SourceControl.diffAddIDEButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.settings
+                )
+            }
+            .buttonStyle(.ds(.pill(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.SourceControl.diffAddIDETooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerOpenIDEButton)
+        }
+    }
+
+    private var revertAllFooterButton: some View {
+        Button {
+            Task {
+                await sourceControlStore.revertAllChanges()
+            }
+        } label: {
+            DSButtonLabel(
+                AppStrings.SourceControl.diffRevertAllButton(manager: languageManager),
+                leadingSymbol: AppSymbols.undo
+            )
+        }
+        .buttonStyle(.ds(.pill(
+            tone: .danger,
+            size: .m,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager)
+            )
+        )))
+        .disabled(sourceControlStore.isBusy)
+        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerRevertAllButton)
     }
 
     private func loadInitialFileIfNeeded() async {

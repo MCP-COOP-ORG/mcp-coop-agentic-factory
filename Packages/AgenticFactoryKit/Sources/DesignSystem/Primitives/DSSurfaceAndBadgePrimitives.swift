@@ -264,7 +264,10 @@ package struct DSEmptyState: View {
             .frame(maxWidth: Tokens.maxTextWidth)
 
             if let actionTitle, let onAction {
-                DSButton(title: actionTitle, variant: .secondary, size: .compact, action: onAction)
+                Button(action: onAction) {
+                    DSButtonLabel(actionTitle)
+                }
+                .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
             }
         }
         .padding(DSSpacing.xl)

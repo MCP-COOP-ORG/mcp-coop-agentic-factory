@@ -91,18 +91,22 @@ struct HarnessMCPRibbonView: View {
                 isMonospaced: true
             )
             Spacer(minLength: DSSpacing.sm)
-            DSIconButton(
-                systemImage: AppSymbols.refresh,
-                tooltip: AppStrings.HarnessDeck.mcpSyncTooltip(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                isActive: orchestrationStore.isLoading,
-                accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpSync
-            ) {
+            Button {
                 Task {
                     await orchestrationStore.syncMCPServers()
                 }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.refresh)
             }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    isActive: orchestrationStore.isLoading,
+                    tooltip: AppStrings.HarnessDeck.mcpSyncTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpSync)
         }
         .frame(height: headerHeight)
     }

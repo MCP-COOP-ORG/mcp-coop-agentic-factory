@@ -174,32 +174,34 @@ struct PipelineSubagentInspectorPopoverView: View {
     }
 
     private var actionsFooter: some View {
-        HStack(spacing: DSSpacing.sm) {
+        HStack(spacing: DSSpacing.md) {
             Spacer(minLength: .zero)
             if entry.lifecycleState == .working {
-                DSButton(
-                    title: AppStrings.Orchestration.subagentStopButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.stop,
-                    variant: .destructive,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.subagentStopButton
-                ) {
+                Button {
                     Task {
                         await orchestrationStore.setSubagentOverride(.stopped, for: entry.actorTag)
                     }
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.Orchestration.subagentStopButton(manager: languageManager),
+                        leadingSymbol: AppSymbols.stop
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentStopButton)
             } else if entry.lifecycleState == .standby || entry.lifecycleState == .stopped {
-                DSButton(
-                    title: AppStrings.Orchestration.subagentSleepResetButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.memoryChip,
-                    variant: .secondary,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.subagentSleepButton
-                ) {
+                Button {
                     Task {
                         await orchestrationStore.setSubagentOverride(.sleeping, for: entry.actorTag)
                     }
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.Orchestration.subagentSleepResetButton(manager: languageManager),
+                        leadingSymbol: AppSymbols.memoryChip
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentSleepButton)
             }
         }
     }

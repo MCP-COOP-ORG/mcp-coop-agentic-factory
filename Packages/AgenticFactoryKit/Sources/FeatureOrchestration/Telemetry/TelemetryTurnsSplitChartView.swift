@@ -108,16 +108,19 @@ struct TelemetryTurnsSplitChartView: View {
             Spacer(minLength: DSSpacing.sm)
 
             if let selectedModelKey = snapshot.selectedModelKey {
-                DSIconButton(
-                    systemImage: AppSymbols.discardCircle,
-                    tooltip: AppStrings.Telemetry.clearFilterButton(manager: languageManager),
-                    variant: .chromeless,
-                    size: .compact,
-                    tone: .accent,
-                    isActive: true
-                ) {
+                Button {
                     orchestrationStore.toggleTelemetryModelFilter(selectedModelKey)
+                } label: {
+                    DSButtonLabel(leadingSymbol: AppSymbols.discardCircle)
                 }
+                .buttonStyle(.ds(.bare(
+                    tone: .accent,
+                    size: .s,
+                    behavior: DSButtonBehavior(
+                        isActive: true,
+                        tooltip: AppStrings.Telemetry.clearFilterButton(manager: languageManager)
+                    )
+                )))
             }
 
             groupingModeSwitcher

@@ -145,14 +145,15 @@ struct DSInfoTile: View {
     private var leftRail: some View {
         VStack(spacing: DSSpacing.xs) {
             if let onTogglePin {
-                DSIconButton(
-                    systemImage: model.isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
-                    variant: .ghost,
-                    size: .compact,
-                    isActive: model.isPinned,
-                    rotationDegrees: model.isPinned ? Tokens.pinRotationDegrees : 0,
-                    action: onTogglePin
-                )
+                Button(action: onTogglePin) {
+                    DSButtonLabel(leadingSymbol: model.isPinned ? AppSymbols.pinFilled : AppSymbols.pin)
+                        .rotationEffect(.degrees(model.isPinned ? Tokens.pinRotationDegrees : 0))
+                }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .s,
+                    behavior: DSButtonBehavior(isActive: model.isPinned)
+                )))
             } else {
                 Image(systemName: model.isPinned ? AppSymbols.pinFilled : AppSymbols.pin)
                     .font(.system(size: Tokens.gripIconSize, weight: .medium))
@@ -212,12 +213,10 @@ struct DSInfoTile: View {
             Spacer(minLength: DSSpacing.xs)
 
             if let onAccessoryTap {
-                DSIconButton(
-                    systemImage: model.trailingSymbol ?? AppSymbols.infoOutline,
-                    variant: .ghost,
-                    size: .compact,
-                    action: onAccessoryTap
-                )
+                Button(action: onAccessoryTap) {
+                    DSButtonLabel(leadingSymbol: model.trailingSymbol ?? AppSymbols.infoOutline)
+                }
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
             } else if let trailingSymbol = model.trailingSymbol {
                 Image(systemName: trailingSymbol)
                     .font(.system(size: Tokens.gripIconSize, weight: .medium))

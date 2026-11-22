@@ -234,13 +234,12 @@ struct HarnessEntityTileAndPopoverView: View {
                     : AppStrings.HarnessDeck.popoverDisabledForAgent(manager: languageManager),
                 tone: isEnabled ? .success : .neutral
             )
-            DSIconButton(
-                systemImage: AppSymbols.close,
-                variant: .chromeless,
-                size: .compact
-            ) {
+            Button {
                 isPopoverPresented = false
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.close)
             }
+            .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
         }
     }
 
@@ -337,31 +336,23 @@ struct HarnessEntityTileAndPopoverView: View {
     }
 
     private var popoverFooter: some View {
-        HStack(spacing: DSSpacing.xs) {
+        HStack(spacing: DSSpacing.md) {
             let openTitle = entity.kind == .hookEvent
                 ? AppStrings.HarnessDeck.popoverOpenHooksFile(manager: languageManager)
                 : AppStrings.HarnessDeck.popoverOpenFile(manager: languageManager)
-            DSButton(
-                title: openTitle,
-                leadingSymbol: AppSymbols.openExternalApp,
-                variant: .secondary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.HarnessDeck.entityOpenFile
-            ) {
+            Button {
                 orchestrationStore.openHarnessFile(canonicalPath: entity.canonicalFilePath)
                 isPopoverPresented = false
+            } label: {
+                DSButtonLabel(openTitle, leadingSymbol: AppSymbols.openExternalApp)
             }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.entityOpenFile)
 
             Spacer()
 
             if entity.kind != .hookEvent, let promptComposerStore {
-                DSButton(
-                    title: AppStrings.HarnessDeck.popoverMention(manager: languageManager),
-                    leadingSymbol: AppSymbols.mention,
-                    variant: .primary,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.HarnessDeck.entityMention
-                ) {
+                Button {
                     let candidate = AtMentionCandidateDescriptor(
                         id: entity.id,
                         category: .filesAndFolders,
@@ -373,7 +364,14 @@ struct HarnessEntityTileAndPopoverView: View {
                     )
                     promptComposerStore.applyAtMentionCandidate(candidate)
                     isPopoverPresented = false
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.HarnessDeck.popoverMention(manager: languageManager),
+                        leadingSymbol: AppSymbols.mention
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.entityMention)
             }
         }
     }

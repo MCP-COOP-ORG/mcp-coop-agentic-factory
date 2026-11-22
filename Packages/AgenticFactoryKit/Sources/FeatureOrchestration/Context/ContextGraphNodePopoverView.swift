@@ -113,22 +113,26 @@ struct ContextGraphNodePopoverView: View {
                     tone: node.worstValidationStatus == .error ? .danger : .warning
                 )
             }
-            DSIconButton(
-                systemImage: isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
-                tooltip: isPinned
-                    ? AppStrings.ContextGraph.nodeUnpinTooltip(manager: languageManager)
-                    : AppStrings.ContextGraph.nodePinTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                isActive: isPinned,
-                action: onTogglePin
-            )
-            DSIconButton(
-                systemImage: AppSymbols.close,
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                action: onDismiss
-            )
+            HStack(spacing: DSSpacing.md) {
+                Button(action: onTogglePin) {
+                    DSButtonLabel(leadingSymbol: isPinned ? AppSymbols.pinFilled : AppSymbols.pin)
+                }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .m,
+                    behavior: DSButtonBehavior(
+                        isActive: isPinned,
+                        tooltip: isPinned
+                            ? AppStrings.ContextGraph.nodeUnpinTooltip(manager: languageManager)
+                            : AppStrings.ContextGraph.nodePinTooltip(manager: languageManager)
+                    )
+                )))
+
+                Button(action: onDismiss) {
+                    DSButtonLabel(leadingSymbol: AppSymbols.close)
+                }
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+            }
         }
     }
 
@@ -378,41 +382,44 @@ struct ContextGraphNodePopoverView: View {
     }
 
     private var footerActions: some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSButton(
-                title: AppStrings.ContextGraph.nodeOpenInObsidian(manager: languageManager),
-                leadingSymbol: AppSymbols.openInObsidian,
-                variant: .secondary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphOpenObsidianButton
-            ) {
+        HStack(spacing: DSSpacing.md) {
+            Button {
                 orchestrationStore.openContextNodeInObsidian(node)
+            } label: {
+                DSButtonLabel(
+                    AppStrings.ContextGraph.nodeOpenInObsidian(manager: languageManager),
+                    leadingSymbol: AppSymbols.openInObsidian
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphOpenObsidianButton)
 
-            DSButton(
-                title: AppStrings.ContextGraph.nodeLocalFocus(manager: languageManager),
-                leadingSymbol: AppSymbols.localFocus,
-                variant: .secondary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphLocalFocusButton
-            ) {
+            Button {
                 orchestrationStore.focusContextGraphLocally(on: node.id, hops: ContextGraphTokens.defaultQueryDepth)
+            } label: {
+                DSButtonLabel(
+                    AppStrings.ContextGraph.nodeLocalFocus(manager: languageManager),
+                    leadingSymbol: AppSymbols.localFocus
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphLocalFocusButton)
 
             Spacer()
 
             if let promptComposerStore {
-                DSButton(
-                    title: AppStrings.ContextGraph.nodeMention(manager: languageManager),
-                    leadingSymbol: AppSymbols.mention,
-                    variant: .primary,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphMentionButton
-                ) {
+                Button {
                     let candidate = orchestrationStore.makeAtMentionCandidate(for: node)
                     promptComposerStore.applyAtMentionCandidate(candidate)
                     onDismiss()
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.ContextGraph.nodeMention(manager: languageManager),
+                        leadingSymbol: AppSymbols.mention
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphMentionButton)
             }
         }
     }

@@ -38,7 +38,7 @@ package extension ProjectsStore {
             return true
         }
         if projectID == activeProjectID {
-            return true
+            return isActiveProjectExpanded
         }
         return expandedProjectID == projectID
     }

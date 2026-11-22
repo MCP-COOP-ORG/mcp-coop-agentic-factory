@@ -75,42 +75,60 @@ package struct DiagnosticsLogsWidget: View {
 
             Spacer(minLength: 0)
 
-            DSIconMenuButton(
-                systemImage: AppSymbols.actorFilter,
-                tooltip: diagnosticsStore.selectedActorFilter.map(AppStrings.actorBadge)
-                    ?? AppStrings.Diagnostics.allTitle(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                isActive: diagnosticsStore.selectedActorFilter != nil,
-                accessibilityID: AppAccessibilityIDs.Diagnostics.logsActorMenuButton
-            ) {
-                DiagnosticsActorFilterMenuSection(
-                    selectedActor: $store.selectedActorFilter,
-                    languageManager: languageManager,
-                    itemAccessibilityID: { AppAccessibilityIDs.Diagnostics.logsActorFilter($0.code) }
-                )
-            }
+            HStack(spacing: DSSpacing.md) {
+                actorFilterMenu
 
-            if !diagnosticsStore.logs.isEmpty {
-                DSDestructiveConfirmIconButton(
-                    systemImage: AppSymbols.trash,
-                    tooltip: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
-                    confirmTitle: AppStrings.Diagnostics.logsClearConfirmTitle(manager: languageManager),
-                    confirmMessage: AppStrings.Diagnostics.logsClearConfirmMessage(
-                        diagnosticsStore.logs.count,
-                        manager: languageManager
-                    ),
-                    confirmActionTitle: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
-                    cancelTitle: AppStrings.Diagnostics.artifactsDeleteCancelAction(manager: languageManager),
-                    buttonAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearButton,
-                    popoverAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearConfirmPopover,
-                    confirmAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearConfirmButton,
-                    cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearCancelButton
-                ) {
-                    Task {
-                        await diagnosticsStore.clearLogsPersisting()
-                    }
+                if !diagnosticsStore.logs.isEmpty {
+                    clearLogsButton
                 }
+            }
+        }
+    }
+
+    private var actorFilterMenu: some View {
+        @Bindable var store = diagnosticsStore
+
+        return Menu {
+            DiagnosticsActorFilterMenuSection(
+                selectedActor: $store.selectedActorFilter,
+                languageManager: languageManager,
+                itemAccessibilityID: { AppAccessibilityIDs.Diagnostics.logsActorFilter($0.code) }
+            )
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.actorFilter)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: diagnosticsStore.selectedActorFilter != nil,
+                tooltip: diagnosticsStore.selectedActorFilter.map(AppStrings.actorBadge)
+                    ?? AppStrings.Diagnostics.allTitle(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsActorMenuButton)
+    }
+
+    private var clearLogsButton: some View {
+        DSDestructiveConfirmIconButton(
+            systemImage: AppSymbols.trash,
+            tooltip: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
+            confirmTitle: AppStrings.Diagnostics.logsClearConfirmTitle(manager: languageManager),
+            confirmMessage: AppStrings.Diagnostics.logsClearConfirmMessage(
+                diagnosticsStore.logs.count,
+                manager: languageManager
+            ),
+            confirmActionTitle: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
+            cancelTitle: AppStrings.Diagnostics.artifactsDeleteCancelAction(manager: languageManager),
+            buttonAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearButton,
+            popoverAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearConfirmPopover,
+            confirmAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearConfirmButton,
+            cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearCancelButton
+        ) {
+            Task {
+                await diagnosticsStore.clearLogsPersisting()
             }
         }
     }
@@ -206,11 +224,9 @@ private struct DiagnosticsLogRowView: View {
                         isExpanded.toggle()
                     }
                 } label: {
-                    Image(systemName: isExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
-                        .font(DSTypography.microBadge)
-                        .foregroundStyle(theme.textMuted)
+                    DSButtonLabel(leadingSymbol: isExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
                 .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryToggle(entry.id.uuidString))
             }
         }
@@ -225,18 +241,22 @@ private struct DiagnosticsLogRowView: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            DSIconButton(
-                systemImage: didCopyDetails ? AppSymbols.checkmark : AppSymbols.copy,
-                tooltip: didCopyDetails
-                    ? AppStrings.activityLogCopiedTooltip(manager: languageManager)
-                    : AppStrings.activityLogCopyDetailsTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                isActive: didCopyDetails,
-                accessibilityID: AppAccessibilityIDs.Diagnostics.logsEntryCopy(entry.id.uuidString)
-            ) {
+            Button {
                 copyDetailsToPasteboard(details)
+            } label: {
+                DSButtonLabel(leadingSymbol: didCopyDetails ? AppSymbols.checkmark : AppSymbols.copy)
             }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    isActive: didCopyDetails,
+                    tooltip: didCopyDetails
+                        ? AppStrings.activityLogCopiedTooltip(manager: languageManager)
+                        : AppStrings.activityLogCopyDetailsTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryCopy(entry.id.uuidString))
         }
         .padding(DSSpacing.xs)
         .background(

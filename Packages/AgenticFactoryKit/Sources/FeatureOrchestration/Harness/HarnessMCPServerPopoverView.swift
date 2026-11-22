@@ -83,12 +83,10 @@ struct HarnessMCPServerPopoverView: View {
             DSBadge(text: snapshot.transport.shortLabel, tone: .neutral, isMonospaced: true)
             DSBadge(text: snapshot.scope.displayBadgeText, tone: snapshot.scope == .local ? .accent : .neutral)
             Spacer()
-            DSIconButton(
-                systemImage: AppSymbols.close,
-                variant: .chromeless,
-                size: .compact,
-                action: onDismiss
-            )
+            Button(action: onDismiss) {
+                DSButtonLabel(leadingSymbol: AppSymbols.close)
+            }
+            .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
         }
     }
 
@@ -106,20 +104,21 @@ struct HarnessMCPServerPopoverView: View {
                     tone: isEnabledForAgent ? .success : .neutral
                 )
                 Spacer(minLength: DSSpacing.xs)
-                DSButton(
-                    title: isCheckingHealth
-                        ? AppStrings.HarnessDeck.mcpCheckingHealth(manager: languageManager)
-                        : AppStrings.HarnessDeck.mcpHealthCheck(manager: languageManager),
-                    leadingSymbol: AppSymbols.lensHealth,
-                    variant: .secondary,
-                    size: .compact,
-                    isDisabled: isCheckingHealth,
-                    accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpHealthCheck
-                ) {
+                Button {
                     Task {
                         await orchestrationStore.checkMCPServerHealth(snapshot.serverID)
                     }
+                } label: {
+                    DSButtonLabel(
+                        isCheckingHealth
+                            ? AppStrings.HarnessDeck.mcpCheckingHealth(manager: languageManager)
+                            : AppStrings.HarnessDeck.mcpHealthCheck(manager: languageManager),
+                        leadingSymbol: AppSymbols.lensHealth
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                .disabled(isCheckingHealth)
+                .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpHealthCheck)
             }
 
             if let errorMessage = snapshot.status.errorMessage, !errorMessage.isEmpty {
@@ -152,20 +151,21 @@ struct HarnessMCPServerPopoverView: View {
                         .foregroundStyle(theme.textPrimary)
                     Spacer()
                     if supportsOAuth {
-                        DSButton(
-                            title: isAuthenticating
-                                ? AppStrings.HarnessDeck.mcpAuthenticating(manager: languageManager)
-                                : AppStrings.HarnessDeck.mcpOAuthSignIn(manager: languageManager),
-                            leadingSymbol: AppSymbols.link,
-                            variant: .primary,
-                            size: .compact,
-                            isDisabled: isAuthenticating,
-                            accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpOAuth
-                        ) {
+                        Button {
                             Task {
                                 await orchestrationStore.authenticateMCPServerOAuth(snapshot.serverID)
                             }
+                        } label: {
+                            DSButtonLabel(
+                                isAuthenticating
+                                    ? AppStrings.HarnessDeck.mcpAuthenticating(manager: languageManager)
+                                    : AppStrings.HarnessDeck.mcpOAuthSignIn(manager: languageManager),
+                                leadingSymbol: AppSymbols.link
+                            )
                         }
+                        .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+                        .disabled(isAuthenticating)
+                        .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpOAuth)
                     }
                 }
 
@@ -193,17 +193,20 @@ struct HarnessMCPServerPopoverView: View {
             Spacer(minLength: DSSpacing.xxs)
 
             if isSaved {
-                DSIconButton(
-                    systemImage: AppSymbols.trash,
-                    tooltip: AppStrings.HarnessDeck.mcpDeleteSecret(manager: languageManager),
-                    variant: .chromeless,
-                    size: .compact,
-                    tone: .danger
-                ) {
+                Button {
                     Task {
                         await orchestrationStore.deleteMCPSecret(serverID: snapshot.serverID, envKey: envKey)
                     }
+                } label: {
+                    DSButtonLabel(leadingSymbol: AppSymbols.trash)
                 }
+                .buttonStyle(.ds(.bare(
+                    tone: .danger,
+                    size: .s,
+                    behavior: DSButtonBehavior(
+                        tooltip: AppStrings.HarnessDeck.mcpDeleteSecret(manager: languageManager)
+                    )
+                )))
             } else {
                 secretDraftControls(envKey: envKey)
             }
@@ -225,11 +228,7 @@ struct HarnessMCPServerPopoverView: View {
         .padding(.vertical, DSSpacing.xxs)
         .background(theme.surfaceElevated, in: RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
 
-        DSButton(
-            title: AppStrings.HarnessDeck.mcpSaveSecret(manager: languageManager),
-            variant: .secondary,
-            size: .compact
-        ) {
+        Button {
             let value = (secretDraftByKey[envKey] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !value.isEmpty else { return }
             Task {
@@ -240,7 +239,10 @@ struct HarnessMCPServerPopoverView: View {
                 )
                 secretDraftByKey[envKey] = ""
             }
+        } label: {
+            DSButtonLabel(AppStrings.HarnessDeck.mcpSaveSecret(manager: languageManager))
         }
+        .buttonStyle(.ds(.pill(tone: .neutral, size: .s)))
     }
 
     @ViewBuilder
@@ -299,29 +301,24 @@ struct HarnessMCPServerPopoverView: View {
     }
 
     private var footerActions: some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSButton(
-                title: AppStrings.HarnessDeck.mcpDelete(manager: languageManager),
-                leadingSymbol: AppSymbols.trash,
-                variant: .ghost,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpDelete
-            ) {
+        HStack(spacing: DSSpacing.md) {
+            Button {
                 onDismiss()
                 Task {
                     await orchestrationStore.deleteMCPServer(serverID: snapshot.serverID)
                 }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.HarnessDeck.mcpDelete(manager: languageManager),
+                    leadingSymbol: AppSymbols.trash
+                )
             }
+            .buttonStyle(.ds(.bare(tone: .danger, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpDelete)
 
             Spacer()
 
-            DSButton(
-                title: AppStrings.HarnessDeck.mcpEdit(manager: languageManager),
-                leadingSymbol: AppSymbols.pencil,
-                variant: .primary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpEdit
-            ) {
+            Button {
                 let draft = HarnessMCPServerDescriptor(
                     serverKey: snapshot.serverTitle,
                     scope: snapshot.scope,
@@ -330,7 +327,14 @@ struct HarnessMCPServerPopoverView: View {
                 )
                 onDismiss()
                 modalRouter.present(.mcpConnectorEditor(draft))
+            } label: {
+                DSButtonLabel(
+                    AppStrings.HarnessDeck.mcpEdit(manager: languageManager),
+                    leadingSymbol: AppSymbols.pencil
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpEdit)
         }
     }
 }

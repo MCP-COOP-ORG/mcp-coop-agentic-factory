@@ -6,10 +6,6 @@
 package import SwiftUI
 
 private enum BreadcrumbMetrics {
-    static let horizontalPadding: CGFloat = 8
-    static let verticalPadding: CGFloat = 5
-    static let innerSpacing: CGFloat = 6
-    static let chevronSize: CGFloat = 10
     static let ellipsis = "…"
 }
 
@@ -24,16 +20,13 @@ package extension String {
     }
 }
 
-/// Кнопка элемента хлебных крошек в `WorkbenchHeaderBar` с иконкой слева, эллипсисом по лимиту символов и
-/// hover-подсветкой без подложки.
+/// Кнопка элемента хлебных крошек в `WorkbenchHeaderBar` на едином стиле `DSButtonStyle` (`.bare`, `.neutral`, `.m`).
 package struct WorkbenchBreadcrumbButton: View {
-    @Environment(\.theme) private var theme
-    @State private var isHovered = false
-
     private let title: String
     private let iconSource: DSIconSource
     private let characterLimit: Int
     private let isInteractive: Bool
+    private let isActive: Bool
     private let accessibilityID: String
     private let action: () -> Void
 
@@ -42,6 +35,7 @@ package struct WorkbenchBreadcrumbButton: View {
         icon: DSIconSource,
         characterLimit: Int,
         isInteractive: Bool = true,
+        isActive: Bool = false,
         accessibilityID: String,
         action: @escaping () -> Void
     ) {
@@ -49,6 +43,7 @@ package struct WorkbenchBreadcrumbButton: View {
         self.iconSource = icon
         self.characterLimit = characterLimit
         self.isInteractive = isInteractive
+        self.isActive = isActive
         self.accessibilityID = accessibilityID
         self.action = action
     }
@@ -58,6 +53,7 @@ package struct WorkbenchBreadcrumbButton: View {
         systemImage: String,
         characterLimit: Int,
         isInteractive: Bool = true,
+        isActive: Bool = false,
         accessibilityID: String,
         action: @escaping () -> Void
     ) {
@@ -66,6 +62,7 @@ package struct WorkbenchBreadcrumbButton: View {
             icon: .symbol(systemImage),
             characterLimit: characterLimit,
             isInteractive: isInteractive,
+            isActive: isActive,
             accessibilityID: accessibilityID,
             action: action
         )
@@ -75,37 +72,24 @@ package struct WorkbenchBreadcrumbButton: View {
         title.truncatedToCharacterLimit(characterLimit)
     }
 
-    private var contentForegroundColor: Color {
-        isHovered && isInteractive ? theme.textPrimary : theme.textSecondary
-    }
-
     package var body: some View {
         Button(action: action) {
-            HStack(spacing: BreadcrumbMetrics.innerSpacing) {
-                DSIconView(source: iconSource, size: DSControlMetrics.barIconSize)
-                    .foregroundStyle(contentForegroundColor)
-
-                Text(truncated.text)
-                    .font(DSTypography.body.weight(.medium))
-                    .foregroundStyle(contentForegroundColor)
-                    .lineLimit(1)
-
-                if isInteractive {
-                    Image(systemName: AppSymbols.chevronDown)
-                        .font(.system(size: BreadcrumbMetrics.chevronSize, weight: .semibold))
-                        .foregroundStyle(isHovered ? theme.textPrimary : theme.textMuted)
-                }
-            }
-            .padding(.horizontal, BreadcrumbMetrics.horizontalPadding)
-            .padding(.vertical, BreadcrumbMetrics.verticalPadding)
-            .contentShape(.rect)
+            DSButtonLabel(
+                truncated.text,
+                leadingIcon: iconSource,
+                trailingSymbol: isInteractive ? AppSymbols.chevronDown : nil
+            )
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: isActive,
+                tooltip: truncated.isTruncated ? title : ""
+            )
+        )))
         .disabled(!isInteractive)
-        .pointingHandCursor(enabled: isInteractive)
-        .onHover { isHovered = $0 }
-        .optionalHelp(truncated.isTruncated ? title : "")
+        .frame(minHeight: DSControlMetrics.compactHeight, alignment: .center)
         .accessibilityIdentifier(accessibilityID)
     }
 }

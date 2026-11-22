@@ -203,15 +203,14 @@ package struct ChatOperationsStripView: View, Equatable {
         }
 
         if isBrowserStep(step.kind) {
-            DSButton(
-                title: AppStrings.Chat.openLiveBrowser(manager: languageManager),
-                leadingSymbol: AppSymbols.globe,
-                variant: .ghost,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Chat.openLiveBrowserButton
-            ) {
-                onOpenLiveBrowser()
+            Button(action: onOpenLiveBrowser) {
+                DSButtonLabel(
+                    AppStrings.Chat.openLiveBrowser(manager: languageManager),
+                    leadingSymbol: AppSymbols.globe
+                )
             }
+            .buttonStyle(.ds(.bare(tone: .accent, size: .s)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Chat.openLiveBrowserButton)
         }
 
         stepTimingView(step)

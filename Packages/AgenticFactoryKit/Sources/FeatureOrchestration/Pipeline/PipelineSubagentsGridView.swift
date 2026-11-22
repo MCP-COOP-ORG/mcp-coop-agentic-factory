@@ -226,24 +226,29 @@ private struct PipelineSubagentGridCellView: View, Equatable {
     private var hoverActionSlot: some View {
         Group {
             if isHovered, entry.lifecycleState == .working {
-                DSIconButton(
-                    systemImage: AppSymbols.stop,
-                    variant: .ghost,
-                    size: .compact,
+                Button(action: onStop) {
+                    DSButtonLabel(leadingSymbol: AppSymbols.stop)
+                }
+                .buttonStyle(.ds(.bare(
                     tone: .danger,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.subagentStopButton,
-                    action: onStop
-                )
-                .help(AppStrings.Orchestration.subagentStopButton(manager: languageManager))
+                    size: .s,
+                    behavior: DSButtonBehavior(
+                        tooltip: AppStrings.Orchestration.subagentStopButton(manager: languageManager)
+                    )
+                )))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentStopButton)
             } else if isHovered, entry.lifecycleState == .standby || entry.lifecycleState == .stopped {
-                DSIconButton(
-                    systemImage: AppSymbols.memoryChip,
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.subagentSleepButton,
-                    action: onSleep
-                )
-                .help(AppStrings.Orchestration.pipelineSubagentSleepShort(manager: languageManager))
+                Button(action: onSleep) {
+                    DSButtonLabel(leadingSymbol: AppSymbols.memoryChip)
+                }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .s,
+                    behavior: DSButtonBehavior(
+                        tooltip: AppStrings.Orchestration.pipelineSubagentSleepShort(manager: languageManager)
+                    )
+                )))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentSleepButton)
             } else {
                 Color.clear
             }

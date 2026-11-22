@@ -28,7 +28,6 @@ private enum ModalFrameTokens {
     static let innerShadowY: CGFloat = 1
     static let innerShadowOpacity: Double = 0.45
     static let grainIntensity: Float = 0.025
-    static let closeButtonSize: CGFloat = 18
     static let headerIconSize: CGFloat = 14
     static let headerTitleSize: CGFloat = 16
     static let closeBarPadding: CGFloat = 10
@@ -83,7 +82,6 @@ package struct DSModalConfiguration: Sendable {
 /// Унифицированный конфигурируемый модальный контейнер (v2) с Liquid Glass подложкой.
 package struct DSModalFrame<Content: View>: View {
     @Environment(\.theme) private var theme
-    @State private var isCloseHovered = false
 
     private let title: String?
     private let systemImage: String?
@@ -174,18 +172,9 @@ package struct DSModalFrame<Content: View>: View {
                 HStack {
                     Spacer(minLength: 0)
                     Button(action: onClose) {
-                        Image(systemName: AppSymbols.close)
-                            .font(.system(size: ModalFrameTokens.closeButtonSize, weight: .semibold))
-                            .foregroundStyle(isCloseHovered ? theme.textPrimary : theme.textSecondary)
-                            .frame(
-                                width: ModalFrameTokens.closeButtonSize,
-                                height: ModalFrameTokens.closeButtonSize
-                            )
-                            .contentShape(Rectangle())
+                        DSButtonLabel(leadingSymbol: AppSymbols.close)
                     }
-                    .buttonStyle(.plain)
-                    .onHover { isCloseHovered = $0 }
-                    .pointerStyle(.link)
+                    .buttonStyle(.ds(.bare(tone: .neutral, size: .l)))
                 }
             }
         }

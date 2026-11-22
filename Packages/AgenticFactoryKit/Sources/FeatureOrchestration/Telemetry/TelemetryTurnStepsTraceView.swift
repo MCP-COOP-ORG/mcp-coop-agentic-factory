@@ -55,19 +55,22 @@ struct TelemetryTurnStepsTraceView: View {
 
             Spacer(minLength: DSSpacing.sm)
 
-            DSIconButton(
-                systemImage: AppSymbols.discardCircle,
-                tooltip: AppStrings.Telemetry.allTurnsButton(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                tone: .accent,
-                isActive: true,
-                accessibilityID: AppAccessibilityIDs.Orchestration.telemetryTurnTraceClearButton
-            ) {
+            Button {
                 withAnimation(DSAnimation.micro) {
                     orchestrationStore.toggleTelemetryTurnSelection(selectedTurn.turnID)
                 }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.discardCircle)
             }
+            .buttonStyle(.ds(.bare(
+                tone: .accent,
+                size: .s,
+                behavior: DSButtonBehavior(
+                    isActive: true,
+                    tooltip: AppStrings.Telemetry.allTurnsButton(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryTurnTraceClearButton)
         }
     }
 

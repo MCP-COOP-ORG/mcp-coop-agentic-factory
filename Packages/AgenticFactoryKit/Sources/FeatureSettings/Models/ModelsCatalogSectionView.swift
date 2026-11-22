@@ -53,15 +53,16 @@ struct ModelsCatalogSectionView: View {
                     .foregroundStyle(theme.textSecondary)
             }
             Spacer()
-            DSButton(
-                title: AppStrings.Settings.modelsSectionAdd(manager: languageManager),
-                leadingSymbol: AppSymbols.plus,
-                variant: .primary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Settings.addModelButton
-            ) {
+            Button {
                 modalRouter.present(.modelEditor(nil))
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Settings.modelsSectionAdd(manager: languageManager),
+                    leadingSymbol: AppSymbols.plus
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.addModelButton)
         }
     }
 
@@ -115,40 +116,47 @@ struct ModelsCatalogSectionView: View {
     }
 
     private func modelActionsRow(for model: LLMModelDescriptor) -> some View {
-        HStack(spacing: DSSpacing.xs) {
+        HStack(spacing: DSSpacing.md) {
             if !model.isDefault {
-                DSIconButton(
-                    systemImage: AppSymbols.checkmark,
-                    tooltip: AppStrings.Settings.modelsSetDefaultTooltip(manager: languageManager),
-                    variant: .outlined,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Settings.setDefaultModelButton(model.id)
-                ) {
+                Button {
                     var updated = model
                     updated.isDefault = true
                     updated.updatedAt = Date()
                     Task { await settingsStore.upsertModel(updated) }
+                } label: {
+                    DSButtonLabel(leadingSymbol: AppSymbols.checkmark)
                 }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .m,
+                    behavior: DSButtonBehavior(
+                        tooltip: AppStrings.Settings.modelsSetDefaultTooltip(manager: languageManager)
+                    )
+                )))
+                .accessibilityIdentifier(AppAccessibilityIDs.Settings.setDefaultModelButton(model.id))
             }
 
-            DSButton(
-                title: AppStrings.Settings.modelEditButton(manager: languageManager),
-                variant: .secondary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Settings.editModelButton(model.id)
-            ) {
+            Button {
                 modalRouter.present(.modelEditor(model))
+            } label: {
+                DSButtonLabel(AppStrings.Settings.modelEditButton(manager: languageManager))
             }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.editModelButton(model.id))
 
-            DSIconButton(
-                systemImage: AppSymbols.trash,
-                tooltip: AppStrings.Settings.modelsDeleteTooltip(manager: languageManager),
-                variant: .ghost,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Settings.deleteModelButton(model.id)
-            ) {
+            Button {
                 Task { await settingsStore.deleteModel(id: model.id) }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.trash)
             }
+            .buttonStyle(.ds(.bare(
+                tone: .danger,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Settings.modelsDeleteTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.deleteModelButton(model.id))
         }
     }
 

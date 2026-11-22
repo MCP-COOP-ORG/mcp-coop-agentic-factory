@@ -44,7 +44,6 @@ package struct SourceControlChangesWidget: View {
                 systemImage: changeKindSymbol(kind),
                 tooltip: AppStrings.SourceControl.changeKindTitle(kind, manager: languageManager),
                 tone: changeKindTone(kind),
-                usesPaletteCutout: kind != .modified,
                 accessibilityID: AppAccessibilityIDs.SourceControl.filterKind(kind.rawValue)
             )
         }
@@ -97,16 +96,18 @@ package struct SourceControlChangesWidget: View {
 
             Spacer(minLength: 0)
 
-            sortAndIsolationMenu
-            refreshChangesButton
+            HStack(spacing: DSSpacing.md) {
+                sortAndIsolationMenu
+                refreshChangesButton
 
-            if !sourceControlStore.changedFiles.isEmpty {
-                RevertConfirmButton(
-                    target: .all(sourceControlStore.changedFiles.count),
-                    languageManager: languageManager
-                ) {
-                    Task {
-                        await sourceControlStore.revertAllChanges()
+                if !sourceControlStore.changedFiles.isEmpty {
+                    RevertConfirmButton(
+                        target: .all(sourceControlStore.changedFiles.count),
+                        languageManager: languageManager
+                    ) {
+                        Task {
+                            await sourceControlStore.revertAllChanges()
+                        }
                     }
                 }
             }
@@ -114,14 +115,7 @@ package struct SourceControlChangesWidget: View {
     }
 
     private var sortAndIsolationMenu: some View {
-        DSIconMenuButton(
-            systemImage: AppSymbols.actorFilter,
-            tooltip: AppStrings.SourceControl.filterMenuTooltip(manager: languageManager),
-            variant: .chromeless,
-            iconSize: DSControlMetrics.barIconSize,
-            isActive: sourceControlStore.sortOrder != .path,
-            accessibilityID: AppAccessibilityIDs.SourceControl.filterMenuButton
-        ) {
+        Menu {
             DSMenuOptionButton(
                 title: AppStrings.SourceControl.sortByPath(manager: languageManager),
                 isSelected: sourceControlStore.sortOrder == .path
@@ -151,21 +145,38 @@ package struct SourceControlChangesWidget: View {
                     }
                 }
             }
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.actorFilter)
         }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: sourceControlStore.sortOrder != .path,
+                tooltip: AppStrings.SourceControl.filterMenuTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.filterMenuButton)
     }
 
     private var refreshChangesButton: some View {
-        DSIconButton(
-            systemImage: AppSymbols.refresh,
-            tooltip: AppStrings.SourceControl.refreshTooltip(manager: languageManager),
-            variant: .chromeless,
-            iconSize: DSControlMetrics.barIconSize,
-            accessibilityID: AppAccessibilityIDs.SourceControl.refreshButton
-        ) {
+        Button {
             Task {
                 await sourceControlStore.scanChanges()
             }
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.refresh)
         }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.SourceControl.refreshTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.refreshButton)
     }
 
     // MARK: - Незакоммиченные файлы (плоский список)
@@ -196,17 +207,24 @@ package struct SourceControlChangesWidget: View {
 
             Spacer(minLength: 0)
 
-            DSButton(
-                title: AppStrings.SourceControl.commitButtonTitle(manager: languageManager),
-                leadingSymbol: AppSymbols.checkmark,
-                variant: .success,
-                size: .compact,
-                isLoading: sourceControlStore.isBusy,
-                accessibilityID: AppAccessibilityIDs.SourceControl.commitButton
-            ) {
+            Button {
                 isCommitPopoverPresented.toggle()
+            } label: {
+                DSButtonLabel(
+                    AppStrings.SourceControl.commitButtonTitle(manager: languageManager),
+                    leadingSymbol: AppSymbols.checkmark
+                )
             }
-            .optionalHelp(AppStrings.SourceControl.commitButtonTooltip(manager: languageManager))
+            .buttonStyle(.ds(.pill(
+                tone: .success,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    isActive: isCommitPopoverPresented,
+                    tooltip: AppStrings.SourceControl.commitButtonTooltip(manager: languageManager)
+                )
+            )))
+            .disabled(sourceControlStore.isBusy)
+            .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitButton)
             .popover(isPresented: $isCommitPopoverPresented, arrowEdge: .bottom) {
                 commitConfirmPopover
             }
@@ -255,19 +273,7 @@ package struct SourceControlChangesWidget: View {
 
                 Spacer(minLength: 0)
 
-                DSButton(
-                    title: AppStrings.SourceControl.pushButtonTitle(manager: languageManager),
-                    leadingSymbol: AppSymbols.push,
-                    variant: .warning,
-                    size: .compact,
-                    isLoading: sourceControlStore.isBusy,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.pushButton
-                ) {
-                    Task {
-                        await sourceControlStore.pushCurrentBranch()
-                    }
-                }
-                .optionalHelp(AppStrings.SourceControl.pushButtonTooltip(manager: languageManager))
+                pushBranchButton
             }
 
             ScrollView(.vertical) {
@@ -300,6 +306,28 @@ package struct SourceControlChangesWidget: View {
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.unpushedCommitsSection)
     }
 
+    private var pushBranchButton: some View {
+        Button {
+            Task {
+                await sourceControlStore.pushCurrentBranch()
+            }
+        } label: {
+            DSButtonLabel(
+                AppStrings.SourceControl.pushButtonTitle(manager: languageManager),
+                leadingSymbol: AppSymbols.push
+            )
+        }
+        .buttonStyle(.ds(.pill(
+            tone: .warning,
+            size: .m,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.SourceControl.pushButtonTooltip(manager: languageManager)
+            )
+        )))
+        .disabled(sourceControlStore.isBusy)
+        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.pushButton)
+    }
+
     // MARK: - Поповер коммита и баннеры
 
     private var commitConfirmPopover: some View {
@@ -321,26 +349,23 @@ package struct SourceControlChangesWidget: View {
                     onSubmit: submitCommit
                 )
 
-                HStack(spacing: DSSpacing.xs) {
+                HStack(spacing: DSSpacing.md) {
                     Spacer(minLength: 0)
 
-                    DSButton(
-                        title: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
-                        variant: .secondary,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.SourceControl.commitCancelButton
-                    ) {
+                    Button {
                         isCommitPopoverPresented = false
+                    } label: {
+                        DSButtonLabel(AppStrings.SourceControl.revertAllCancelAction(manager: languageManager))
                     }
+                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitCancelButton)
 
-                    DSButton(
-                        title: AppStrings.SourceControl.commitButtonTitle(manager: languageManager),
-                        variant: .success,
-                        size: .compact,
-                        isDisabled: trimmedCommitMessage.isEmpty || sourceControlStore.isBusy,
-                        accessibilityID: AppAccessibilityIDs.SourceControl.commitConfirmButton,
-                        action: submitCommit
-                    )
+                    Button(action: submitCommit) {
+                        DSButtonLabel(AppStrings.SourceControl.commitButtonTitle(manager: languageManager))
+                    }
+                    .buttonStyle(.ds(.pill(tone: .success, size: .m)))
+                    .disabled(trimmedCommitMessage.isEmpty || sourceControlStore.isBusy)
+                    .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitConfirmButton)
                 }
             }
             .padding(DSSpacing.xs)
@@ -385,16 +410,15 @@ package struct SourceControlChangesWidget: View {
                     ),
                     accessibilityID: AppAccessibilityIDs.SourceControl.shadowBanner,
                     actions: {
-                        DSButton(
-                            title: AppStrings.SourceControl.shadowInspectDiffButton(manager: languageManager),
-                            variant: .secondary,
-                            size: .compact,
-                            accessibilityID: AppAccessibilityIDs.SourceControl.shadowInspectButton
-                        ) {
+                        Button {
                             if let sessionID = sourceControlStore.activeSessionID {
                                 modalRouter.present(.shadowDryRunReview(sessionID: sessionID))
                             }
+                        } label: {
+                            DSButtonLabel(AppStrings.SourceControl.shadowInspectDiffButton(manager: languageManager))
                         }
+                        .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.shadowInspectButton)
                     }
                 )
             }

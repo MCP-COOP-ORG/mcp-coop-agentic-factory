@@ -100,13 +100,12 @@ package struct ProjectSettingsModalWidget: View {
                     onSubmit: addDomain
                 )
 
-                DSButton(
-                    title: AppStrings.Settings.projectSettingsAddDomain(manager: languageManager),
-                    variant: .primary,
-                    accessibilityID: AppAccessibilityIDs.Settings.projectAddAllowedDomainButton,
-                    action: addDomain
-                )
+                Button(action: addDomain) {
+                    DSButtonLabel(AppStrings.Settings.projectSettingsAddDomain(manager: languageManager))
+                }
+                .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
                 .disabled(newDomainText.trimmedNonEmpty == nil)
+                .accessibilityIdentifier(AppAccessibilityIDs.Settings.projectAddAllowedDomainButton)
             }
 
             if currentProject.allowedNetworkDomains.isEmpty {
@@ -135,15 +134,13 @@ package struct ProjectSettingsModalWidget: View {
 
             Spacer()
 
-            DSIconButton(
-                systemImage: AppSymbols.trash,
-                variant: .chromeless,
-                size: .compact,
-                iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.Settings.projectRemoveAllowedDomainButton(domain)
-            ) {
+            Button {
                 Task { await projectsStore.removeAllowedNetworkDomain(domain, projectID: currentProject.id) }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.trash)
             }
+            .buttonStyle(.ds(.bare(tone: .danger, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.projectRemoveAllowedDomainButton(domain))
         }
         .padding(.horizontal, DSSpacing.sm)
         .padding(.vertical, DSSpacing.xs)

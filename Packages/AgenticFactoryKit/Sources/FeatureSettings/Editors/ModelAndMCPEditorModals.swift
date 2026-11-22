@@ -79,14 +79,13 @@ package struct ModelEditorModalWidget: View {
                         onSave: { saveModel() }
                     ) {
                         if let existingModel, hasConfiguredKey {
-                            DSButton(
-                                title: AppStrings.Settings.removeAPIKeyButton(manager: languageManager),
-                                variant: .destructive,
-                                size: .regular,
-                                accessibilityID: AppAccessibilityIDs.Settings.modelDeleteKeyButton
-                            ) {
+                            Button {
                                 Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
+                            } label: {
+                                DSButtonLabel(AppStrings.Settings.removeAPIKeyButton(manager: languageManager))
                             }
+                            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                            .accessibilityIdentifier(AppAccessibilityIDs.Settings.modelDeleteKeyButton)
                         }
                     }
                 }
@@ -237,23 +236,20 @@ struct EditorModalFooter<LeadingAccessory: View>: View {
     @ViewBuilder let leadingAccessory: () -> LeadingAccessory
 
     var body: some View {
-        HStack(spacing: DSSpacing.sm) {
+        HStack(spacing: DSSpacing.md) {
             leadingAccessory()
             Spacer()
-            DSButton(
-                title: cancelTitle,
-                variant: .ghost,
-                size: .regular,
-                action: onCancel
-            )
-            DSButton(
-                title: saveTitle,
-                variant: .primary,
-                size: .regular,
-                isDisabled: isSaveDisabled,
-                accessibilityID: saveAccessibilityID,
-                action: onSave
-            )
+            Button(action: onCancel) {
+                DSButtonLabel(cancelTitle)
+            }
+            .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+
+            Button(action: onSave) {
+                DSButtonLabel(saveTitle)
+            }
+            .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+            .disabled(isSaveDisabled)
+            .optionalAccessibilityIdentifier(saveAccessibilityID)
         }
     }
 }

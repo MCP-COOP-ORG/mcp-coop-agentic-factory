@@ -40,7 +40,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
     }
 
     package var body: some View {
-        HStack(spacing: DSSpacing.xs) {
+        HStack(spacing: DSSpacing.md) {
             attachmentButton
 
             if let stickyMode = chatSession.activeStickyMode {
@@ -59,26 +59,29 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
 
             Spacer(minLength: DSSpacing.xs)
 
-            permissionModeButton
-
-            voiceButton
-
-            sendStopButton
+            HStack(spacing: DSSpacing.md) {
+                permissionModeButton
+                voiceButton
+                sendStopButton
+            }
         }
     }
 
     private var attachmentButton: some View {
-        DSIconButton(
-            systemImage: AppSymbols.paperclip,
-            tooltip: AppStrings.PromptComposer.addContextTooltip(manager: languageManager),
-            variant: .chromeless,
-            size: .compact,
-            iconSize: DSControlMetrics.barIconSize,
-            isActive: showAttachmentPopover,
-            accessibilityID: AppAccessibilityIDs.PromptComposer.addContextButton
-        ) {
+        Button {
             showAttachmentPopover.toggle()
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.paperclip)
         }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: showAttachmentPopover,
+                tooltip: AppStrings.PromptComposer.addContextTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.addContextButton)
         .popover(isPresented: $showAttachmentPopover, arrowEdge: .top) {
             DSPopoverContainer(width: ControlBarPopoverTokens.attachmentWidth) {
                 VStack(alignment: .leading, spacing: DSSpacing.xxs) {
@@ -111,15 +114,29 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
     }
 
     private var permissionModeButton: some View {
-        WorkbenchBreadcrumbButton(
-            title: AppStrings.permissionModeBadge(composerStore.localPermissionMode, manager: languageManager),
-            systemImage: composerStore.localPermissionMode.symbolName,
-            characterLimit: DSControlMetrics.barTitleCharacterLimit,
-            accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeChip
-        ) {
+        let mode = composerStore.localPermissionMode
+        let badgeTitle = AppStrings.permissionModeBadge(mode, manager: languageManager)
+            .truncatedToCharacterLimit(DSControlMetrics.barTitleCharacterLimit)
+            .text
+
+        return Button {
             showPermissionPopover.toggle()
+        } label: {
+            DSButtonLabel(
+                badgeTitle,
+                leadingSymbol: mode.symbolName,
+                trailingSymbol: AppSymbols.chevronDown
+            )
         }
-        .optionalHelp(AppStrings.PromptComposer.permissionsSelectorTooltip(manager: languageManager))
+        .buttonStyle(.ds(.bare(
+            tone: permissionTone(mode),
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: showPermissionPopover,
+                tooltip: AppStrings.PromptComposer.permissionsSelectorTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.permissionModeChip)
         .popover(isPresented: $showPermissionPopover, arrowEdge: .top) {
             DSPopoverContainer {
                 VStack(alignment: .leading, spacing: DSSpacing.xs) {
@@ -165,16 +182,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             return AppStrings.PromptComposer.voiceTooltip(manager: languageManager)
         }()
 
-        return DSIconButton(
-            systemImage: isRecording ? AppSymbols.stop : AppSymbols.microphone,
-            tooltip: tooltip,
-            variant: .chromeless,
-            size: .compact,
-            iconSize: DSControlMetrics.barIconSize,
-            tone: isRecording ? .danger : nil,
-            isActive: isRecording,
-            accessibilityID: AppAccessibilityIDs.PromptComposer.voiceButton
-        ) {
+        return Button {
             Task {
                 if isRecording {
                     await composerStore.stopVoiceRecording()
@@ -182,23 +190,20 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                     await composerStore.startVoiceRecording()
                 }
             }
+        } label: {
+            DSButtonLabel(leadingSymbol: isRecording ? AppSymbols.stop : AppSymbols.microphone)
         }
+        .buttonStyle(.ds(.bare(
+            tone: isRecording ? .danger : .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(isActive: isRecording, tooltip: tooltip)
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.voiceButton)
     }
 
     private var sendStopButton: some View {
         let isInFlight = chatSession.isTurnInFlight
-        return DSIconButton(
-            systemImage: isInFlight ? AppSymbols.stop : AppSymbols.send,
-            tooltip: isInFlight
-                ? AppStrings.PromptComposer.stopTooltip(manager: languageManager)
-                : AppStrings.PromptComposer.sendTooltip(manager: languageManager),
-            variant: .chromeless,
-            size: .compact,
-            iconSize: DSControlMetrics.barIconSize,
-            tone: isInFlight ? .danger : nil,
-            isActive: isInFlight || composerStore.canSubmit,
-            accessibilityID: AppAccessibilityIDs.PromptComposer.sendStopButton
-        ) {
+        return Button {
             if isInFlight {
                 Task {
                     await chatSession.cancelTurn()
@@ -208,8 +213,21 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             } else {
                 composerStore.submitCurrentDraft(to: chatSession)
             }
+        } label: {
+            DSButtonLabel(leadingSymbol: isInFlight ? AppSymbols.stop : AppSymbols.send)
         }
+        .buttonStyle(.ds(.bare(
+            tone: isInFlight ? .danger : .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: isInFlight || composerStore.canSubmit,
+                tooltip: isInFlight
+                    ? AppStrings.PromptComposer.stopTooltip(manager: languageManager)
+                    : AppStrings.PromptComposer.sendTooltip(manager: languageManager)
+            )
+        )))
         .disabled(!isInFlight && !composerStore.canSubmit)
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.sendStopButton)
     }
 
     private func permissionTone(_ mode: AgentLocalPermissionMode) -> DSTone {

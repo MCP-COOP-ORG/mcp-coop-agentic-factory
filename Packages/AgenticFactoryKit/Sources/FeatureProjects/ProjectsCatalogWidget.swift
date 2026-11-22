@@ -65,7 +65,7 @@ package struct ProjectsCatalogWidget: View {
     }
 
     private func headerControlsRow(store: Bindable<ProjectsStore>) -> some View {
-        HStack(spacing: DSSpacing.xs) {
+        HStack(spacing: DSSpacing.md) {
             DSTextField(
                 placeholder: AppStrings.Projects.searchPlaceholder(manager: languageManager),
                 text: store.searchQuery,
@@ -76,29 +76,27 @@ package struct ProjectsCatalogWidget: View {
             )
             .focused($isSearchFocused)
 
-            headerPrimaryActionButton
-            headerFilterMenu
+            HStack(spacing: DSSpacing.md) {
+                headerPrimaryActionButton
+                headerFilterMenu
+            }
         }
     }
 
     @ViewBuilder
     private var headerPrimaryActionButton: some View {
         if activeTab == .conversations {
-            DSIconButton(
+            headerActionButton(
                 systemImage: AppSymbols.newConversation,
                 tooltip: AppStrings.Projects.newConversationTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
                 accessibilityID: AppAccessibilityIDs.Projects.newConversationButton
             ) {
                 Task { await projectsStore.createScratchSession() }
             }
         } else {
-            DSIconButton(
+            headerActionButton(
                 systemImage: AppSymbols.newFolder,
                 tooltip: AppStrings.Projects.newProjectTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
                 accessibilityID: AppAccessibilityIDs.Projects.addProjectButton
             ) {
                 Task { await projectsStore.pickAndAddProject() }
@@ -106,14 +104,25 @@ package struct ProjectsCatalogWidget: View {
         }
     }
 
+    private func headerActionButton(
+        systemImage: String,
+        tooltip: String,
+        accessibilityID: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            DSButtonLabel(leadingSymbol: systemImage)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(tooltip: tooltip)
+        )))
+        .accessibilityIdentifier(accessibilityID)
+    }
+
     private var headerFilterMenu: some View {
-        DSIconMenuButton(
-            systemImage: AppSymbols.actorFilter,
-            tooltip: AppStrings.Projects.filterTooltip(manager: languageManager),
-            variant: .chromeless,
-            iconSize: DSControlMetrics.barIconSize,
-            accessibilityID: AppAccessibilityIDs.Projects.filterMenuButton
-        ) {
+        Menu {
             DSMenuOptionButton(
                 title: AppStrings.Projects.filterSortRecent(manager: languageManager),
                 isSelected: projectsStore.sortOrder == .recent
@@ -140,7 +149,17 @@ package struct ProjectsCatalogWidget: View {
                     systemImage: AppSymbols.archive
                 )
             }
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.actorFilter)
         }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(tooltip: AppStrings.Projects.filterTooltip(manager: languageManager))
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Projects.filterMenuButton)
     }
 }
 

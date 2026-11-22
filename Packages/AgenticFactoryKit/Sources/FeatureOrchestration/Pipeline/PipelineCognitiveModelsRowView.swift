@@ -111,16 +111,17 @@ struct PipelineCognitiveModelsRowView: View {
 
                 DSDivider()
 
-                DSButton(
-                    title: AppStrings.Orchestration.modelsPopoverAddModel(manager: languageManager),
-                    leadingSymbol: AppSymbols.plus,
-                    variant: .secondary,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.pipelineAddModelButton
-                ) {
+                Button {
                     activePopoverSlot = nil
                     modalRouter.present(.settings)
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.Orchestration.modelsPopoverAddModel(manager: languageManager),
+                        leadingSymbol: AppSymbols.plus
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineAddModelButton)
             }
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineSlotPopover(slot.rawValue))
@@ -139,15 +140,16 @@ struct PipelineCognitiveModelsRowView: View {
                 .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: .zero)
             if isSessionOverride {
-                DSButton(
-                    title: AppStrings.Orchestration.pipelineSlotResetToGlobal(manager: languageManager),
-                    leadingSymbol: AppSymbols.resetOverride,
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Orchestration.pipelineSlotResetButton(slot.rawValue)
-                ) {
+                Button {
                     Task { await orchestrationStore.resetSlotToGlobalDefault(slot: slot) }
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.Orchestration.pipelineSlotResetToGlobal(manager: languageManager),
+                        leadingSymbol: AppSymbols.resetOverride
+                    )
                 }
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineSlotResetButton(slot.rawValue))
             }
         }
     }
@@ -316,48 +318,59 @@ struct PipelineCognitiveModelsRowView: View {
         totalCount: Int,
         slot: AgentModelModuleKind
     ) -> some View {
-        HStack(spacing: DSSpacing.xxs) {
+        HStack(spacing: DSSpacing.md) {
             if index > 0 {
-                DSIconButton(
+                moveModelButton(
                     systemImage: AppSymbols.arrowUp,
-                    variant: .ghost,
-                    size: .compact,
+                    tooltip: AppStrings.Orchestration.pipelineSlotMoveUp(manager: languageManager),
                     accessibilityID: AppAccessibilityIDs.Orchestration
                         .pipelineModelMoveUpButton(modelID.uuidString)
                 ) {
-                    Task {
-                        await orchestrationStore.moveModelInSlot(
-                            slot: slot,
-                            fromIndex: index,
-                            toIndex: index - 1,
-                            catalogModels: settingsStore.models,
-                            engineeringMode: settingsStore.engineeringMode
-                        )
-                    }
+                    await orchestrationStore.moveModelInSlot(
+                        slot: slot,
+                        fromIndex: index,
+                        toIndex: index - 1,
+                        catalogModels: settingsStore.models,
+                        engineeringMode: settingsStore.engineeringMode
+                    )
                 }
-                .help(AppStrings.Orchestration.pipelineSlotMoveUp(manager: languageManager))
             }
             if index < totalCount - 1 {
-                DSIconButton(
+                moveModelButton(
                     systemImage: AppSymbols.arrowDown,
-                    variant: .ghost,
-                    size: .compact,
+                    tooltip: AppStrings.Orchestration.pipelineSlotMoveDown(manager: languageManager),
                     accessibilityID: AppAccessibilityIDs.Orchestration
                         .pipelineModelMoveDownButton(modelID.uuidString)
                 ) {
-                    Task {
-                        await orchestrationStore.moveModelInSlot(
-                            slot: slot,
-                            fromIndex: index,
-                            toIndex: index + 1,
-                            catalogModels: settingsStore.models,
-                            engineeringMode: settingsStore.engineeringMode
-                        )
-                    }
+                    await orchestrationStore.moveModelInSlot(
+                        slot: slot,
+                        fromIndex: index,
+                        toIndex: index + 1,
+                        catalogModels: settingsStore.models,
+                        engineeringMode: settingsStore.engineeringMode
+                    )
                 }
-                .help(AppStrings.Orchestration.pipelineSlotMoveDown(manager: languageManager))
             }
         }
+    }
+
+    private func moveModelButton(
+        systemImage: String,
+        tooltip: String,
+        accessibilityID: String,
+        action: @escaping @MainActor () async -> Void
+    ) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            DSButtonLabel(leadingSymbol: systemImage)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .s,
+            behavior: DSButtonBehavior(tooltip: tooltip)
+        )))
+        .accessibilityIdentifier(accessibilityID)
     }
 
     private func degradationLabel(for kind: PipelineSlotDegradationKind) -> String {

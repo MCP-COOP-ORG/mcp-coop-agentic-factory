@@ -39,6 +39,7 @@ struct ProjectsFolderTreeView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .animation(DSAnimation.listReorder, value: projects.map(\.id))
             .animation(DSAnimation.panelSpring, value: projectsStore.activeProjectID)
+            .animation(DSAnimation.panelSpring, value: projectsStore.isActiveProjectExpanded)
             .animation(DSAnimation.panelSpring, value: projectsStore.expandedProjectID)
             .animation(DSAnimation.panelSpring, value: projectsStore.expandedArchivedProjectIDs)
         }

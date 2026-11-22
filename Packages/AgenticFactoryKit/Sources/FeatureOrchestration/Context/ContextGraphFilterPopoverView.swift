@@ -67,13 +67,12 @@ struct ContextGraphFilterPopoverView: View {
                         .foregroundStyle(theme.textPrimary)
                     Spacer()
                     if orchestrationStore.contextGraphFilter.isActive {
-                        DSButton(
-                            title: AppStrings.ContextGraph.filterReset(manager: languageManager),
-                            variant: .ghost,
-                            size: .compact
-                        ) {
+                        Button {
                             orchestrationStore.resetContextGraphFilters()
+                        } label: {
+                            DSButtonLabel(AppStrings.ContextGraph.filterReset(manager: languageManager))
                         }
+                        .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
                     }
                 }
 

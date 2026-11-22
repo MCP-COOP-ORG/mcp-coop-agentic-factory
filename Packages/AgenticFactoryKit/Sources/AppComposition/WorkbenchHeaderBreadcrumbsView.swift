@@ -12,7 +12,6 @@ private enum HeaderBreadcrumbTokens {
     static let branchCharLimit = 10
     static let projectCharLimit = 20
     static let chatCharLimit = 20
-    static let breadcrumbGroupSpacing: CGFloat = 1
     static let maxVisibleBranches = 5
     static let maxVisibleChats = 3
     static let maxVisibleProjects = 6
@@ -82,7 +81,7 @@ struct WorkbenchHeaderBreadcrumbsView: View {
     }
 
     var body: some View {
-        HStack(spacing: HeaderBreadcrumbTokens.breadcrumbGroupSpacing) {
+        HStack(alignment: .center, spacing: DSSpacing.xl) {
             if !isScratchSession, sourceControlStore.isGitRepository || sourceControlStore.branchName != nil {
                 gitBranchBreadcrumb
             }
@@ -100,6 +99,7 @@ struct WorkbenchHeaderBreadcrumbsView: View {
             title: activeBranchTitle,
             icon: .gitBranch,
             characterLimit: HeaderBreadcrumbTokens.branchCharLimit,
+            isActive: isBranchPopoverPresented,
             accessibilityID: AppAccessibilityIDs.Shell.headerGitBranchButton
         ) {
             isBranchPopoverPresented.toggle()
@@ -183,6 +183,7 @@ struct WorkbenchHeaderBreadcrumbsView: View {
             title: activeProjectTitle,
             systemImage: AppSymbols.folder,
             characterLimit: HeaderBreadcrumbTokens.projectCharLimit,
+            isActive: isProjectPopoverPresented,
             accessibilityID: AppAccessibilityIDs.Shell.headerProjectButton
         ) {
             projectSearchQuery = ""
@@ -262,6 +263,7 @@ struct WorkbenchHeaderBreadcrumbsView: View {
             systemImage: AppSymbols.chatBubble,
             characterLimit: HeaderBreadcrumbTokens.chatCharLimit,
             isInteractive: !chats.isEmpty,
+            isActive: isChatPopoverPresented,
             accessibilityID: AppAccessibilityIDs.Shell.headerChatButton
         ) {
             isChatPopoverPresented.toggle()

@@ -2,10 +2,10 @@
 id: "mod:design-system.primitives"
 entityType: "Module"
 title: "DesignSystem — Primitives"
-summary: "Foundational .plain-styled atomic controls (DSActivityRing, DSButton, DSIconButton, DSIconMenuButton, DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
+summary: "Foundational atomic controls built on unified DSButtonStyle (Bare/Pill x S/M/L x DSTone) and DSButtonLabel (DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-23"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -14,24 +14,25 @@ allowed_deps: []
 tags: ["atomic-controls", "plain-styling", "surface-atoms"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSActivityRing.swift"
-  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonPrimitives+IconSlotAndModifiers.swift"
-  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonPrimitives.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonStyle.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSButtonStyleTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSChatPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSConcentricRingsView.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSGitBranchIcon.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSIconFilterBar.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSInputAndSelectionPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSSurfaceAndBadgePrimitives.swift"
-test_files: []
+test_files:
+  - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/DSButtonStyleResolverTests.swift"
 relations: []
 ---
 # DesignSystem — Primitives
 
-Foundational .plain-styled atomic controls (DSButton, DSIconButton, DSIconMenuButton, DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider).
+Foundational atomic controls built on unified DSButtonStyle (Bare/Pill x S/M/L x DSTone), DSButtonLabel, and DSButtonTokenResolver, plus DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, and DSDivider.
 
 ## 1. Architectural Role
-- Implements the core interactive and surface building blocks of the UI kit over ThemePalette, DSTypography, and DesignSystem scale tokens.
-- Resets legacy system Aqua bezels via .buttonStyle(.plain), .textFieldStyle(.plain), .focusEffectDisabled(), rectangular hit targets, and unified pointer hover.
+- Implements the single-source-of-truth native ButtonStyle strategy (`DSButtonStyle` + `DSButtonTokenResolver`) and core surface/input atoms over ThemePalette, DSTypography, PointerHoverBridge, and DesignSystem scale tokens.
+- Eliminates system Aqua bezels via `.buttonStyle(.ds(...))` for all interactive buttons and `.buttonStyle(.plain)` strictly for structural containers/toggles/segments, with `.focusEffectDisabled()`, native press feedback, tooltips, and unified pointer hover.
 
 ## 2. Hard Invariants & Boundaries
 - Forbids .bordered/.borderedProminent styles, magic layout numbers, domain entity imports, and store dependencies.

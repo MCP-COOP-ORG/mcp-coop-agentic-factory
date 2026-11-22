@@ -103,26 +103,36 @@ struct CompactProjectRowView: View {
     }
 
     private var projectHoverActions: some View {
-        HStack(spacing: DSSpacing.xxs) {
-            DSIconButton(
-                systemImage: AppSymbols.plus,
-                tooltip: AppStrings.Projects.projectNewConversationTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.Projects.projectAddSessionButton(project.id)
-            ) {
+        HStack(spacing: DSSpacing.md) {
+            Button {
                 Task { await projectsStore.createProjectSession(projectID: project.id) }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.plus)
             }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Projects.projectNewConversationTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Projects.projectAddSessionButton(project.id))
 
-            DSIconMenuButton(
-                systemImage: AppSymbols.gripDots,
-                tooltip: AppStrings.Projects.projectMoreActionsTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.Projects.projectActionsButton(project.id)
-            ) {
+            Menu {
                 projectMenuItems
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.gripDots)
             }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Projects.projectMoreActionsTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Projects.projectActionsButton(project.id))
         }
     }
 

@@ -66,20 +66,27 @@ struct ChatInteractiveOverlayView: View {
 
             Spacer(minLength: 0)
 
-            DSIconButton(
-                systemImage: chatSession.isInteractiveOverlayMinimized ? AppSymbols.chevronUp : AppSymbols.chevronDown,
-                tooltip: chatSession.isInteractiveOverlayMinimized
-                    ? AppStrings.Chat.overlayExpand(manager: languageManager)
-                    : AppStrings.Chat.overlayMinimize(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                iconSize: DSControlMetrics.barIconSize,
-                accessibilityID: AppAccessibilityIDs.Chat.overlayMinimizeButton
-            ) {
+            Button {
                 withAnimation(DSAnimation.micro) {
                     chatSession.setInteractiveOverlayMinimized(!chatSession.isInteractiveOverlayMinimized)
                 }
+            } label: {
+                DSButtonLabel(
+                    leadingSymbol: chatSession.isInteractiveOverlayMinimized
+                        ? AppSymbols.chevronUp
+                        : AppSymbols.chevronDown
+                )
             }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: chatSession.isInteractiveOverlayMinimized
+                        ? AppStrings.Chat.overlayExpand(manager: languageManager)
+                        : AppStrings.Chat.overlayMinimize(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Chat.overlayMinimizeButton)
         }
         .frame(minHeight: chatSession.isInteractiveOverlayMinimized ? DSChatMetrics.overlayMinimizedHeight : nil)
     }
@@ -142,12 +149,7 @@ struct ChatInteractiveOverlayView: View {
                 text: $customGrillAnswer,
                 accessibilityID: AppAccessibilityIDs.Chat.grillCustomAnswerField
             )
-            DSButton(
-                title: AppStrings.Chat.undoConfirm(manager: languageManager),
-                variant: .primary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Chat.grillSubmitButton
-            ) {
+            Button {
                 let answer = customGrillAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !answer.isEmpty else { return }
                 customGrillAnswer = ""
@@ -157,7 +159,11 @@ struct ChatInteractiveOverlayView: View {
                         customAnswer: answer
                     )
                 }
+            } label: {
+                DSButtonLabel(AppStrings.Chat.undoConfirm(manager: languageManager))
             }
+            .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Chat.grillSubmitButton)
         }
     }
 
@@ -170,28 +176,27 @@ struct ChatInteractiveOverlayView: View {
 
             DSCodeScrollSurface(text: proposal.markdownContent)
 
-            HStack(spacing: DSSpacing.xs) {
+            HStack(spacing: DSSpacing.md) {
                 Spacer(minLength: 0)
-                DSButton(
-                    title: AppStrings.Chat.learnDismissButton(manager: languageManager),
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Chat.learnDismissButton
-                ) {
+                Button {
                     chatSession.dismissLearnProposal()
+                } label: {
+                    DSButtonLabel(AppStrings.Chat.learnDismissButton(manager: languageManager))
                 }
-                DSButton(
-                    title: AppStrings.Chat.learnSaveButton(manager: languageManager),
-                    variant: .primary,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.Chat.learnSaveButton
-                ) {
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Chat.learnDismissButton)
+
+                Button {
                     var updated = proposal
                     updated.recommendedScope = editableLearnScope
                     Task {
                         _ = await chatSession.acceptLearnProposal(updated)
                     }
+                } label: {
+                    DSButtonLabel(AppStrings.Chat.learnSaveButton(manager: languageManager))
                 }
+                .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+                .accessibilityIdentifier(AppAccessibilityIDs.Chat.learnSaveButton)
             }
         }
         .onAppear {
@@ -207,19 +212,21 @@ struct ChatInteractiveOverlayView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            DSButton(
-                title: AppStrings.Chat.planProceedButton(manager: languageManager),
-                leadingSymbol: AppSymbols.wandAndStars,
-                variant: .primary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Chat
-                    .planProceedButton(chatSession.pendingPlanConfirmationMessageID ?? UUID())
-            ) {
+            Button {
                 let prompt = AppStrings.Chat.planProceedPrompt(manager: languageManager)
                 Task {
                     await chatSession.confirmPlanProceed(prompt: prompt)
                 }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Chat.planProceedButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.wandAndStars
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+            .accessibilityIdentifier(
+                AppAccessibilityIDs.Chat.planProceedButton(chatSession.pendingPlanConfirmationMessageID ?? UUID())
+            )
         }
     }
 

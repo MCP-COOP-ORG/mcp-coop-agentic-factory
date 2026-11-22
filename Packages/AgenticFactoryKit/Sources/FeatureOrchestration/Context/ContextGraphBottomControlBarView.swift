@@ -46,18 +46,22 @@ struct ContextGraphBottomControlBarView: View {
             DSDivider(axis: .vertical)
                 .frame(height: Tokens.dividerHeight)
 
-            DSIconButton(
-                systemImage: AppSymbols.refresh,
-                tooltip: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextRefreshButton
-            ) {
+            Button {
                 Task {
                     await orchestrationStore.refreshContextGraph()
                 }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.refresh)
             }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Orchestration.contextRefreshButton(manager: languageManager)
+                )
+            )))
             .disabled(orchestrationStore.isLoading)
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextRefreshButton)
 
             contextModeToggleChip
         }
@@ -79,37 +83,44 @@ struct ContextGraphBottomControlBarView: View {
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphBottomBar)
     }
 
-    @ViewBuilder
     private var cameraControlButtons: some View {
-        DSIconButton(
-            systemImage: AppSymbols.zoomOut,
-            tooltip: AppStrings.ContextGraph.zoomOut(manager: languageManager),
-            variant: .chromeless,
-            size: .compact,
-            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomOutButton
-        ) {
-            onCameraAction(.zoomOut)
+        HStack(spacing: DSSpacing.md) {
+            cameraButton(
+                systemImage: AppSymbols.zoomOut,
+                tooltip: AppStrings.ContextGraph.zoomOut(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomOutButton,
+                action: { onCameraAction(.zoomOut) }
+            )
+            cameraButton(
+                systemImage: AppSymbols.fitToScreen,
+                tooltip: AppStrings.ContextGraph.fitToScreen(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphFitButton,
+                action: { onCameraAction(.fitToScreen) }
+            )
+            cameraButton(
+                systemImage: AppSymbols.zoomIn,
+                tooltip: AppStrings.ContextGraph.zoomIn(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomInButton,
+                action: { onCameraAction(.zoomIn) }
+            )
         }
+    }
 
-        DSIconButton(
-            systemImage: AppSymbols.fitToScreen,
-            tooltip: AppStrings.ContextGraph.fitToScreen(manager: languageManager),
-            variant: .chromeless,
-            size: .compact,
-            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphFitButton
-        ) {
-            onCameraAction(.fitToScreen)
+    private func cameraButton(
+        systemImage: String,
+        tooltip: String,
+        accessibilityID: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            DSButtonLabel(leadingSymbol: systemImage)
         }
-
-        DSIconButton(
-            systemImage: AppSymbols.zoomIn,
-            tooltip: AppStrings.ContextGraph.zoomIn(manager: languageManager),
-            variant: .chromeless,
-            size: .compact,
-            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphZoomInButton
-        ) {
-            onCameraAction(.zoomIn)
-        }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(tooltip: tooltip)
+        )))
+        .accessibilityIdentifier(accessibilityID)
     }
 
     private var lensMenu: some View {
@@ -143,17 +154,20 @@ struct ContextGraphBottomControlBarView: View {
     private var filterButton: some View {
         let isFilterActive = orchestrationStore.contextGraphFilter.isActive
         return ZStack(alignment: .topTrailing) {
-            DSIconButton(
-                systemImage: AppSymbols.filter,
-                tooltip: AppStrings.ContextGraph.filterButton(manager: languageManager),
-                variant: .chromeless,
-                size: .compact,
-                tone: (isFilterActive || isFilterPopoverPresented) ? .accent : nil,
-                isActive: isFilterActive || isFilterPopoverPresented,
-                accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphFilterButton
-            ) {
+            Button {
                 isFilterPopoverPresented.toggle()
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.filter)
             }
+            .buttonStyle(.ds(.bare(
+                tone: (isFilterActive || isFilterPopoverPresented) ? .accent : .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    isActive: isFilterActive || isFilterPopoverPresented,
+                    tooltip: AppStrings.ContextGraph.filterButton(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphFilterButton)
 
             if isFilterActive {
                 Circle()

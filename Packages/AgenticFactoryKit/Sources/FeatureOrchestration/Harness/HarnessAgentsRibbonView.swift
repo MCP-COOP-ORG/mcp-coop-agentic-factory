@@ -316,30 +316,32 @@ struct HarnessAgentsRibbonView: View {
             Spacer(minLength: DSSpacing.xxs)
 
             if summary.hasSessionOverride {
-                DSButton(
-                    title: AppStrings.HarnessDeck.agentResetDefault(manager: languageManager),
-                    leadingSymbol: AppSymbols.resetOverride,
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: AppAccessibilityIDs.HarnessDeck.agentResetDefault(actorTag.code)
-                ) {
+                Button {
                     Task {
                         await orchestrationStore.resetHarnessToRoleDefaults(for: actorTag)
                     }
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.HarnessDeck.agentResetDefault(manager: languageManager),
+                        leadingSymbol: AppSymbols.resetOverride
+                    )
                 }
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
+                .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.agentResetDefault(actorTag.code))
             }
 
-            DSButton(
-                title: AppStrings.HarnessDeck.agentSaveDefault(manager: languageManager),
-                leadingSymbol: AppSymbols.save,
-                variant: .secondary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.HarnessDeck.agentSaveDefault(actorTag.code)
-            ) {
+            Button {
                 Task {
                     await orchestrationStore.saveCurrentHarnessAsRoleDefaults(for: actorTag)
                 }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.HarnessDeck.agentSaveDefault(manager: languageManager),
+                    leadingSymbol: AppSymbols.save
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .s)))
+            .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.agentSaveDefault(actorTag.code))
         }
     }
 }

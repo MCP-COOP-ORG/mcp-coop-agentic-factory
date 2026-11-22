@@ -262,14 +262,15 @@ package struct DSBanner<ActionsContent: View, DetailContent: View>: View {
             Spacer(minLength: DSSpacing.sm)
 
             if let onDismiss {
-                DSIconButton(
-                    systemImage: AppSymbols.close,
-                    tooltip: dismissTooltip,
-                    variant: .ghost,
-                    size: .compact,
-                    accessibilityID: dismissAccessibilityID,
-                    action: onDismiss
-                )
+                Button(action: onDismiss) {
+                    DSButtonLabel(leadingSymbol: AppSymbols.close)
+                }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .m,
+                    behavior: DSButtonBehavior(tooltip: dismissTooltip)
+                )))
+                .optionalAccessibilityIdentifier(dismissAccessibilityID)
             }
         }
         .padding(DSSpacing.lg)

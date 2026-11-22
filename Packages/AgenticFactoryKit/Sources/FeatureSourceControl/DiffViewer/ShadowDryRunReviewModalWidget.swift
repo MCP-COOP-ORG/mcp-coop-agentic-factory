@@ -169,36 +169,38 @@ package struct ShadowDryRunReviewModalWidget: View {
     @ViewBuilder
     private var modalFooter: some View {
         if sourceControlStore.shadowDryRunOutcome != nil {
-            HStack(spacing: DSSpacing.sm) {
-                DSButton(
-                    title: AppStrings.SourceControl.shadowDiscardButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.discardCircle,
-                    variant: .destructive,
-                    size: .regular,
-                    isLoading: sourceControlStore.isBusy,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.shadowReviewDiscardButton
-                ) {
+            HStack(spacing: DSSpacing.md) {
+                Button {
                     Task {
                         await sourceControlStore.discardShadowDryRun()
                         modalRouter.dismissSheet()
                     }
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.SourceControl.shadowDiscardButton(manager: languageManager),
+                        leadingSymbol: AppSymbols.discardCircle
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                .disabled(sourceControlStore.isBusy)
+                .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.shadowReviewDiscardButton)
 
                 Spacer(minLength: 0)
 
-                DSButton(
-                    title: AppStrings.SourceControl.shadowApplyButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.approveCircle,
-                    variant: .primary,
-                    size: .regular,
-                    isLoading: sourceControlStore.isBusy,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.shadowReviewApplyButton
-                ) {
+                Button {
                     Task {
                         await sourceControlStore.applyShadowDryRun()
                         modalRouter.dismissSheet()
                     }
+                } label: {
+                    DSButtonLabel(
+                        AppStrings.SourceControl.shadowApplyButton(manager: languageManager),
+                        leadingSymbol: AppSymbols.approveCircle
+                    )
                 }
+                .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+                .disabled(sourceControlStore.isBusy)
+                .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.shadowReviewApplyButton)
             }
         }
     }

@@ -86,15 +86,7 @@ package struct DiagnosticsArtifactsWidget: View {
 
             Spacer(minLength: 0)
 
-            DSIconMenuButton(
-                systemImage: AppSymbols.actorFilter,
-                tooltip: AppStrings.Diagnostics.artifactsFilterTooltip(manager: languageManager),
-                variant: .chromeless,
-                iconSize: DSControlMetrics.barIconSize,
-                isActive: diagnosticsStore.selectedArtifactActorFilter != nil
-                    || diagnosticsStore.artifactSortOrder != .newest,
-                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsFilterMenuButton
-            ) {
+            Menu {
                 DSMenuOptionButton(
                     title: AppStrings.Diagnostics.artifactsSortNewest(manager: languageManager),
                     isSelected: diagnosticsStore.artifactSortOrder == .newest
@@ -115,7 +107,21 @@ package struct DiagnosticsArtifactsWidget: View {
                     selectedActor: $store.selectedArtifactActorFilter,
                     languageManager: languageManager
                 )
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.actorFilter)
             }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    isActive: diagnosticsStore.selectedArtifactActorFilter != nil
+                        || diagnosticsStore.artifactSortOrder != .newest,
+                    tooltip: AppStrings.Diagnostics.artifactsFilterTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.artifactsFilterMenuButton)
         }
     }
 
@@ -253,15 +259,17 @@ private struct ArtifactItemRowView: View {
     }
 
     private var revealIconButton: some View {
-        DSIconButton(
-            systemImage: AppSymbols.revealInFinder,
-            tooltip: AppStrings.Diagnostics.artifactsRevealTooltip(manager: languageManager),
-            variant: .chromeless,
-            size: .compact,
-            iconSize: DSControlMetrics.barIconSize,
-            accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsRevealButton(item.fileName),
-            action: onReveal
-        )
+        Button(action: onReveal) {
+            DSButtonLabel(leadingSymbol: AppSymbols.revealInFinder)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.Diagnostics.artifactsRevealTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.artifactsRevealButton(item.fileName))
     }
 
     private var deleteConfirmButton: some View {

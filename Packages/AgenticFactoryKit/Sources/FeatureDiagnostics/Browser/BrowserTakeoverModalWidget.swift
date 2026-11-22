@@ -94,18 +94,19 @@ package struct BrowserTakeoverModalWidget: View {
 
             Spacer()
 
-            DSButton(
-                title: AppStrings.Diagnostics.browserCloseSessionButton(manager: languageManager),
-                leadingSymbol: AppSymbols.stop,
-                variant: .destructive,
-                size: .regular,
-                accessibilityID: AppAccessibilityIDs.Diagnostics.browserCloseSessionButton
-            ) {
+            Button {
                 Task {
                     await diagnosticsStore.closeBrowserSession()
                     modalRouter.dismissSheet()
                 }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Diagnostics.browserCloseSessionButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.stop
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserCloseSessionButton)
         }
     }
 

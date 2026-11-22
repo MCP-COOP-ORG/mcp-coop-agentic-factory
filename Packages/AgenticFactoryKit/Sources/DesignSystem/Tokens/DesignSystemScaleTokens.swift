@@ -62,6 +62,11 @@ package nonisolated enum DSControlMetrics {
     package static let codeLineHeight: CGFloat = 20
     package static let barIconSize: CGFloat = 14
     package static let barTitleCharacterLimit: Int = 24
+    package static let buttonSizeS: CGFloat = 10
+    package static let buttonSizeM: CGFloat = 14
+    package static let buttonSizeL: CGFloat = 18
+    package static let trailingChevronScale: CGFloat = 0.72
+    package static let pressedScale: CGFloat = 0.98
 }
 
 /// Семантические стили типографики дизайн-системы.

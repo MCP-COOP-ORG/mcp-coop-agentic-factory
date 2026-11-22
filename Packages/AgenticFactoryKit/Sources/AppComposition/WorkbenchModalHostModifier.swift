@@ -97,29 +97,29 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 DSDivider()
                 HStack(spacing: DSSpacing.md) {
                     Spacer(minLength: 0)
-                    DSButton(
-                        title: AppStrings.Modal.escalationDeny(manager: manager),
-                        variant: .destructive,
-                        accessibilityID: AppAccessibilityIDs.Modal.escalationDenyButton
-                    ) {
+                    Button {
                         router.resolveActiveEscalation(.deny)
+                    } label: {
+                        DSButtonLabel(AppStrings.Modal.escalationDeny(manager: manager))
                     }
+                    .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationDenyButton)
 
-                    DSButton(
-                        title: AppStrings.Modal.escalationAllowSession(manager: manager),
-                        variant: .secondary,
-                        accessibilityID: AppAccessibilityIDs.Modal.escalationAllowSessionButton
-                    ) {
+                    Button {
                         router.resolveActiveEscalation(.allowForProject)
+                    } label: {
+                        DSButtonLabel(AppStrings.Modal.escalationAllowSession(manager: manager))
                     }
+                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowSessionButton)
 
-                    DSButton(
-                        title: AppStrings.Modal.escalationAllowOnce(manager: manager),
-                        variant: .primary,
-                        accessibilityID: AppAccessibilityIDs.Modal.escalationAllowOnceButton
-                    ) {
+                    Button {
                         router.resolveActiveEscalation(.approveOnce)
+                    } label: {
+                        DSButtonLabel(AppStrings.Modal.escalationAllowOnce(manager: manager))
                     }
+                    .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowOnceButton)
                 }
             }
         }

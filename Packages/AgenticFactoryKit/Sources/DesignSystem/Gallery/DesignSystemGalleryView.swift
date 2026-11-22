@@ -144,37 +144,57 @@ package struct DesignSystemGalleryView: View {
     }
 
     private var buttonVariantsRow: some View {
-        HStack(spacing: DSSpacing.sm) {
-            DSButton(title: "Primary", leadingSymbol: AppSymbols.sparkles, variant: .primary) {}
-            DSButton(title: "Secondary", variant: .secondary) {}
-            DSButton(title: "Ghost", variant: .ghost) {}
-            DSButton(title: "Destructive", variant: .destructive) {}
-            DSButton(title: "Loading", variant: .secondary, isLoading: true) {}
+        HStack(spacing: DSSpacing.md) {
+            demoButton("Primary", leadingSymbol: AppSymbols.sparkles, .pill(tone: .accent, size: .m))
+            demoButton("Secondary", .pill(tone: .neutral, size: .m))
+            demoButton("Ghost", .bare(tone: .neutral, size: .m))
+            demoButton("Destructive", .pill(tone: .danger, size: .m))
+            demoButton("Disabled", .pill(tone: .neutral, size: .m))
+                .disabled(true)
         }
     }
 
     private var buttonSizesAndPopoverRow: some View {
-        HStack(spacing: DSSpacing.sm) {
-            DSButton(title: "Compact", variant: .secondary, size: .compact) {}
-            DSButton(title: "Regular", variant: .secondary, size: .regular) {}
-            DSButton(title: "Large", variant: .secondary, size: .large) {}
+        HStack(spacing: DSSpacing.md) {
+            demoButton("Small", .pill(tone: .neutral, size: .s))
+            demoButton("Medium", .pill(tone: .neutral, size: .m))
+            demoButton("Large", .pill(tone: .neutral, size: .l))
 
-            DSIconButton(systemImage: AppSymbols.settings, tooltip: "Settings", variant: .outlined) {}
-            DSIconButton(systemImage: AppSymbols.pinFilled, tooltip: "Pinned", variant: .ghost, isActive: true) {}
+            Button {} label: { DSButtonLabel(leadingSymbol: AppSymbols.settings) }
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .m, behavior: DSButtonBehavior(tooltip: "Settings"))))
 
-            DSButton(
-                title: AppStrings.DesignSystem.demoPopoverButton(manager: manager),
-                leadingSymbol: AppSymbols.chevronDown,
-                variant: .secondary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.DesignSystem.demoPopoverButton
-            ) {
+            Button {} label: { DSButtonLabel(leadingSymbol: AppSymbols.pinFilled) }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .m,
+                    behavior: DSButtonBehavior(isActive: true, tooltip: "Pinned")
+                )))
+
+            Button {
                 isPopoverPresented.toggle()
+            } label: {
+                DSButtonLabel(
+                    AppStrings.DesignSystem.demoPopoverButton(manager: manager),
+                    trailingSymbol: AppSymbols.chevronDown
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m, behavior: DSButtonBehavior(isActive: isPopoverPresented))))
+            .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoPopoverButton)
             .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
                 popoverDemoContent
             }
         }
+    }
+
+    private func demoButton(
+        _ title: String,
+        leadingSymbol: String? = nil,
+        _ configuration: DSButtonConfiguration
+    ) -> some View {
+        Button {} label: {
+            DSButtonLabel(title, leadingSymbol: leadingSymbol)
+        }
+        .buttonStyle(.ds(configuration))
     }
 
     private var popoverDemoContent: some View {
@@ -206,36 +226,36 @@ package struct DesignSystemGalleryView: View {
     @ViewBuilder
     private var overlayTriggersRow: some View {
         if onTriggerBanner != nil || onTriggerEscalation != nil || onTriggerModal != nil {
-            HStack(spacing: DSSpacing.sm) {
+            HStack(spacing: DSSpacing.md) {
                 if let onTriggerBanner {
-                    DSButton(
-                        title: AppStrings.DesignSystem.demoBannerButton(manager: manager),
-                        leadingSymbol: AppSymbols.statusInfo,
-                        variant: .secondary,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.DesignSystem.demoBannerButton,
-                        action: onTriggerBanner
-                    )
+                    Button(action: onTriggerBanner) {
+                        DSButtonLabel(
+                            AppStrings.DesignSystem.demoBannerButton(manager: manager),
+                            leadingSymbol: AppSymbols.statusInfo
+                        )
+                    }
+                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoBannerButton)
                 }
                 if let onTriggerEscalation {
-                    DSButton(
-                        title: AppStrings.DesignSystem.demoEscalationButton(manager: manager),
-                        leadingSymbol: AppSymbols.securityShield,
-                        variant: .destructive,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.DesignSystem.demoEscalationButton,
-                        action: onTriggerEscalation
-                    )
+                    Button(action: onTriggerEscalation) {
+                        DSButtonLabel(
+                            AppStrings.DesignSystem.demoEscalationButton(manager: manager),
+                            leadingSymbol: AppSymbols.securityShield
+                        )
+                    }
+                    .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoEscalationButton)
                 }
                 if let onTriggerModal {
-                    DSButton(
-                        title: AppStrings.DesignSystem.demoModalButton(manager: manager),
-                        leadingSymbol: AppSymbols.openExternalApp,
-                        variant: .primary,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.DesignSystem.demoModalButton,
-                        action: onTriggerModal
-                    )
+                    Button(action: onTriggerModal) {
+                        DSButtonLabel(
+                            AppStrings.DesignSystem.demoModalButton(manager: manager),
+                            leadingSymbol: AppSymbols.openExternalApp
+                        )
+                    }
+                    .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoModalButton)
                 }
             }
         }
@@ -316,9 +336,12 @@ package struct DesignSystemGalleryView: View {
                 )
             }
             if visibleChips.isEmpty {
-                DSButton(title: "Reset Chips", variant: .ghost, size: .compact) {
+                Button {
                     visibleChips = ["Swift 6.2", "MainActor", "Liquid Glass"]
+                } label: {
+                    DSButtonLabel("Reset Chips")
                 }
+                .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
             }
         }
     }

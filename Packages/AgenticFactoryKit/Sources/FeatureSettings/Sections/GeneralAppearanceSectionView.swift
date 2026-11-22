@@ -149,29 +149,35 @@ struct GeneralAppearanceSectionView: View {
     }
 
     private var externalIDEHeader: some View {
-        HStack(alignment: .center, spacing: DSSpacing.sm) {
+        HStack(alignment: .center, spacing: DSSpacing.md) {
             Text(AppStrings.Settings.externalIDELabel(manager: languageManager))
                 .font(DSTypography.cardTitle)
                 .foregroundStyle(theme.textPrimary)
             Spacer()
-            DSIconButton(
-                systemImage: AppSymbols.refresh,
-                tooltip: AppStrings.Settings.refreshIDEsButton(manager: languageManager),
-                variant: .ghost,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Settings.refreshIDEsButton
-            ) {
+            Button {
                 Task { await settingsStore.refreshInstalledIDEs() }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.refresh)
             }
-            DSButton(
-                title: AppStrings.Settings.externalIDEChooseApp(manager: languageManager),
-                leadingSymbol: AppSymbols.openExternalApp,
-                variant: .secondary,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.Settings.chooseCustomIDEButton
-            ) {
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Settings.refreshIDEsButton(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.refreshIDEsButton)
+
+            Button {
                 Task { await settingsStore.pickAndSelectCustomIDE() }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Settings.externalIDEChooseApp(manager: languageManager),
+                    leadingSymbol: AppSymbols.openExternalApp
+                )
             }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.chooseCustomIDEButton)
         }
     }
 

@@ -10,4 +10,14 @@ package extension View {
     func pointingHandCursor() -> some View {
         pointerStyle(.link)
     }
+
+    /// Включает курсор руки при наведении, когда контрол интерактивен.
+    @ViewBuilder
+    func pointingHandCursor(enabled: Bool) -> some View {
+        if enabled {
+            pointingHandCursor()
+        } else {
+            self
+        }
+    }
 }

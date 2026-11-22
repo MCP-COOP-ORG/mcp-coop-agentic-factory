@@ -5,6 +5,52 @@
 
 package import SwiftUI
 
+/// Стандартная размерная сетка интерактивных контролов `DesignSystem`.
+package nonisolated enum DSControlSize: String, CaseIterable, Sendable {
+    case compact
+    case regular
+    case large
+
+    var height: CGFloat {
+        switch self {
+        case .compact: DSControlMetrics.compactHeight
+        case .regular: DSControlMetrics.regularHeight
+        case .large: DSControlMetrics.largeHeight
+        }
+    }
+
+    var horizontalPadding: CGFloat {
+        switch self {
+        case .compact: DSSpacing.md
+        case .regular: DSSpacing.lg
+        case .large: DSSpacing.xl
+        }
+    }
+
+    private enum IconPointSizeTokens {
+        static let compact: CGFloat = 11
+        static let regular: CGFloat = 12
+        static let large: CGFloat = 13
+    }
+
+    var iconPointSize: CGFloat {
+        switch self {
+        case .compact: IconPointSizeTokens.compact
+        case .regular: IconPointSizeTokens.regular
+        case .large: IconPointSizeTokens.large
+        }
+    }
+
+    @MainActor
+    var font: Font {
+        switch self {
+        case .compact: DSTypography.captionMedium
+        case .regular: DSTypography.callout.weight(.medium)
+        case .large: DSTypography.bodyMedium
+        }
+    }
+}
+
 /// Однострочное поле ввода с поддержкой поиска, кнопки очистки и фокусного контура `ThemePalette`.
 package struct DSTextField: View {
     private enum Tokens {
@@ -81,14 +127,16 @@ package struct DSTextField: View {
             .optionalAccessibilityIdentifier(accessibilityID)
 
             if isSearch, !text.isEmpty {
-                DSIconButton(
-                    systemImage: AppSymbols.clearText,
-                    tooltip: clearTooltip,
-                    variant: .ghost,
-                    size: .compact
-                ) {
+                Button {
                     text = ""
+                } label: {
+                    DSButtonLabel(leadingSymbol: AppSymbols.clearText)
                 }
+                .buttonStyle(.ds(.bare(
+                    tone: .neutral,
+                    size: .s,
+                    behavior: DSButtonBehavior(tooltip: clearTooltip)
+                )))
             }
         }
         .padding(.horizontal, DSSpacing.md)

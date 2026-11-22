@@ -137,43 +137,7 @@ struct SessionTreeRowView: View {
     @ViewBuilder
     private var trailingAccessory: some View {
         if isHovered {
-            HStack(spacing: DSSpacing.xxs) {
-                DSIconMenuButton(
-                    systemImage: AppSymbols.gripDots,
-                    tooltip: AppStrings.Projects.conversationMoreActionsTooltip(manager: languageManager),
-                    variant: .chromeless,
-                    iconSize: DSControlMetrics.barIconSize
-                ) {
-                    contextMenuItems
-                }
-
-                DSIconButton(
-                    systemImage: session.isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
-                    tooltip: session.isPinned
-                        ? AppStrings.Projects.conversationUnpin(manager: languageManager)
-                        : AppStrings.Projects.conversationPin(manager: languageManager),
-                    variant: .chromeless,
-                    iconSize: DSControlMetrics.barIconSize,
-                    isActive: session.isPinned,
-                    accessibilityID: AppAccessibilityIDs.Projects.sessionPinButton(session.sessionID)
-                ) {
-                    Task { await projectsStore.setSessionPinned(id: session.sessionID, isPinned: !session.isPinned) }
-                }
-
-                DSIconButton(
-                    systemImage: session.isArchived ? AppSymbols.unarchive : AppSymbols.archive,
-                    tooltip: session.isArchived
-                        ? AppStrings.Projects.conversationUnarchive(manager: languageManager)
-                        : AppStrings.Projects.conversationArchive(manager: languageManager),
-                    variant: .chromeless,
-                    iconSize: DSControlMetrics.barIconSize,
-                    accessibilityID: AppAccessibilityIDs.Projects.sessionArchiveButton(session.sessionID)
-                ) {
-                    Task {
-                        await projectsStore.setSessionArchived(id: session.sessionID, isArchived: !session.isArchived)
-                    }
-                }
-            }
+            hoverActionButtons
         } else {
             HStack(spacing: DSSpacing.xs) {
                 if session.isPinned {
@@ -187,6 +151,66 @@ struct SessionTreeRowView: View {
                     .foregroundStyle(theme.textMuted)
             }
         }
+    }
+
+    private var hoverActionButtons: some View {
+        HStack(spacing: DSSpacing.md) {
+            Menu {
+                contextMenuItems
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.gripDots)
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Projects.conversationMoreActionsTooltip(manager: languageManager)
+                )
+            )))
+
+            hoverIconButton(
+                systemImage: session.isPinned ? AppSymbols.pinFilled : AppSymbols.pin,
+                isActive: session.isPinned,
+                tooltip: session.isPinned
+                    ? AppStrings.Projects.conversationUnpin(manager: languageManager)
+                    : AppStrings.Projects.conversationPin(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Projects.sessionPinButton(session.sessionID)
+            ) {
+                await projectsStore.setSessionPinned(id: session.sessionID, isPinned: !session.isPinned)
+            }
+
+            hoverIconButton(
+                systemImage: session.isArchived ? AppSymbols.unarchive : AppSymbols.archive,
+                tooltip: session.isArchived
+                    ? AppStrings.Projects.conversationUnarchive(manager: languageManager)
+                    : AppStrings.Projects.conversationArchive(manager: languageManager),
+                accessibilityID: AppAccessibilityIDs.Projects.sessionArchiveButton(session.sessionID)
+            ) {
+                await projectsStore.setSessionArchived(id: session.sessionID, isArchived: !session.isArchived)
+            }
+        }
+    }
+
+    private func hoverIconButton(
+        systemImage: String,
+        isActive: Bool = false,
+        tooltip: String,
+        accessibilityID: String,
+        action: @escaping @MainActor () async -> Void
+    ) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            DSButtonLabel(leadingSymbol: systemImage)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(isActive: isActive, tooltip: tooltip)
+        )))
+        .accessibilityIdentifier(accessibilityID)
     }
 
     @ViewBuilder

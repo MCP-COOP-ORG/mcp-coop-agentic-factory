@@ -23,6 +23,7 @@ package final class ProjectsStore {
     package private(set) var selectedSessionID: UUID?
     package var searchQuery: String = ""
     package var expandedProjectID: UUID?
+    package var isActiveProjectExpanded: Bool = true
     package var sortOrder: ProjectSortOrder = .recent
     package var showArchived: Bool = true
     package var expandedArchivedProjectIDs: Set<UUID> = []
@@ -59,8 +60,12 @@ package final class ProjectsStore {
 
     package func selectSession(_ sessionID: UUID?) {
         let previous = selectedSessionID
+        let previousActiveProjectID = activeProjectID
         selectedSessionID = sessionID
         if let projectID = Self.resolveProjectID(forSessionID: sessionID, in: sessions, projects: projects) {
+            if projectID != previousActiveProjectID {
+                isActiveProjectExpanded = true
+            }
             expandedProjectID = projectID
         }
         if previous != sessionID {
@@ -70,6 +75,7 @@ package final class ProjectsStore {
 
     package func toggleProjectExpansion(_ projectID: UUID) {
         if projectID == activeProjectID {
+            isActiveProjectExpanded.toggle()
             return
         }
         expandedProjectID = (expandedProjectID == projectID) ? nil : projectID
@@ -111,8 +117,8 @@ package final class ProjectsStore {
             selectSession(firstAvailableActiveSessionID())
         }
 
-        let isExpandedValid = expandedProjectID.map { id in projects.contains(where: { $0.id == id }) } ?? false
-        if !isExpandedValid {
+        if let currentExpanded = expandedProjectID,
+           !projects.contains(where: { $0.id == currentExpanded }) {
             expandedProjectID = Self.resolveProjectID(
                 forSessionID: selectedSessionID,
                 in: sessions,

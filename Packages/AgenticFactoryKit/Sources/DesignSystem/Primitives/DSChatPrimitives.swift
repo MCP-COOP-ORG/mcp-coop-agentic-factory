@@ -212,23 +212,25 @@ package struct DSCopyIconButton: View {
     }
 
     package var body: some View {
-        DSIconButton(
-            systemImage: isCopied ? AppSymbols.checkmark : AppSymbols.copy,
-            tooltip: isCopied ? copiedTooltip : tooltip,
-            variant: .chromeless,
-            size: .compact,
-            iconSize: DSControlMetrics.barIconSize,
-            tone: isCopied ? .success : nil,
-            isActive: isCopied,
-            accessibilityID: accessibilityID
-        ) {
+        Button {
             onCopy()
             isCopied = true
             Task {
                 try? await Task.sleep(for: .seconds(Tokens.resetDelaySeconds))
                 isCopied = false
             }
+        } label: {
+            DSButtonLabel(leadingSymbol: isCopied ? AppSymbols.checkmark : AppSymbols.copy)
         }
+        .buttonStyle(.ds(.bare(
+            tone: isCopied ? .success : .neutral,
+            size: .s,
+            behavior: DSButtonBehavior(
+                isActive: isCopied,
+                tooltip: isCopied ? copiedTooltip : tooltip
+            )
+        )))
+        .accessibilityIdentifier(accessibilityID)
     }
 }
 
@@ -261,32 +263,30 @@ package struct DSAgentTaskRatingBar: View {
         let isPositive = rating == .positive
         let isNegative = rating == .negative
 
-        HStack(spacing: DSSpacing.xxs) {
-            DSIconButton(
-                systemImage: isPositive ? AppSymbols.thumbsUpFill : AppSymbols.thumbsUp,
-                tooltip: positiveTooltip,
-                variant: .chromeless,
-                size: .compact,
-                iconSize: DSControlMetrics.barIconSize,
-                tone: isPositive ? .success : nil,
-                isActive: isPositive,
-                accessibilityID: positiveAccessibilityID
-            ) {
+        HStack(spacing: DSSpacing.md) {
+            Button {
                 onSelect(.positive)
+            } label: {
+                DSButtonLabel(leadingSymbol: isPositive ? AppSymbols.thumbsUpFill : AppSymbols.thumbsUp)
             }
+            .buttonStyle(.ds(.bare(
+                tone: isPositive ? .success : .neutral,
+                size: .s,
+                behavior: DSButtonBehavior(isActive: isPositive, tooltip: positiveTooltip)
+            )))
+            .accessibilityIdentifier(positiveAccessibilityID)
 
-            DSIconButton(
-                systemImage: isNegative ? AppSymbols.thumbsDownFill : AppSymbols.thumbsDown,
-                tooltip: negativeTooltip,
-                variant: .chromeless,
-                size: .compact,
-                iconSize: DSControlMetrics.barIconSize,
-                tone: isNegative ? .danger : nil,
-                isActive: isNegative,
-                accessibilityID: negativeAccessibilityID
-            ) {
+            Button {
                 onSelect(.negative)
+            } label: {
+                DSButtonLabel(leadingSymbol: isNegative ? AppSymbols.thumbsDownFill : AppSymbols.thumbsDown)
             }
+            .buttonStyle(.ds(.bare(
+                tone: isNegative ? .danger : .neutral,
+                size: .s,
+                behavior: DSButtonBehavior(isActive: isNegative, tooltip: negativeTooltip)
+            )))
+            .accessibilityIdentifier(negativeAccessibilityID)
         }
     }
 }

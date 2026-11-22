@@ -51,19 +51,21 @@ struct STUnifiedDiffTextViewBridge: View {
                         )
 
                 case let .collapsed(range):
-                    DSButton(
-                        title: AppStrings.SourceControl.diffExpandLinesButton(
-                            range.hiddenLineCount,
-                            manager: languageManager
-                        ),
-                        leadingSymbol: AppSymbols.expandLines,
-                        variant: .ghost,
-                        size: .compact,
-                        accessibilityID: AppAccessibilityIDs.SourceControl
-                            .diffViewerExpandRangeButton(range.id.uuidString)
-                    ) {
+                    Button {
                         onExpandRange(range.id)
+                    } label: {
+                        DSButtonLabel(
+                            AppStrings.SourceControl.diffExpandLinesButton(
+                                range.hiddenLineCount,
+                                manager: languageManager
+                            ),
+                            leadingSymbol: AppSymbols.expandLines
+                        )
                     }
+                    .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+                    .accessibilityIdentifier(
+                        AppAccessibilityIDs.SourceControl.diffViewerExpandRangeButton(range.id.uuidString)
+                    )
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
             }

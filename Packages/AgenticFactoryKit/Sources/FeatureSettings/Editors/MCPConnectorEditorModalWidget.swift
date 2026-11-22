@@ -267,26 +267,21 @@ package struct MCPConnectorEditorModalWidget: View {
                 .font(DSTypography.captionMedium)
                 .foregroundStyle(theme.textSecondary)
             Spacer()
-            DSButton(
-                title: AppStrings.HarnessDeck.mcpAddEnvKey(manager: languageManager),
-                leadingSymbol: AppSymbols.plus,
-                variant: .ghost,
-                size: .compact,
-                accessibilityID: AppAccessibilityIDs.HarnessDeck.mcpAddSecretRow
-            ) {
+            Button {
                 secretRows.append(EnvSecretRow())
+            } label: {
+                DSButtonLabel(
+                    AppStrings.HarnessDeck.mcpAddEnvKey(manager: languageManager),
+                    leadingSymbol: AppSymbols.plus
+                )
             }
+            .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpAddSecretRow)
         }
     }
 
     private func deleteSecretButton(rowID: UUID, trimmedKey: String, isSaved: Bool) -> some View {
-        DSIconButton(
-            systemImage: AppSymbols.trash,
-            tooltip: AppStrings.HarnessDeck.mcpDeleteSecret(manager: languageManager),
-            variant: .chromeless,
-            size: .compact,
-            tone: .danger
-        ) {
+        Button {
             let keyToRemove = trimmedKey
             let targetServer = serverKey.trimmingCharacters(in: .whitespacesAndNewlines)
             secretRows.removeAll { $0.id == rowID }
@@ -301,7 +296,16 @@ package struct MCPConnectorEditorModalWidget: View {
                     )
                 }
             }
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.trash)
         }
+        .buttonStyle(.ds(.bare(
+            tone: .danger,
+            size: .m,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.HarnessDeck.mcpDeleteSecret(manager: languageManager)
+            )
+        )))
     }
 
     private func applyPreset(_ preset: MCPConnectorPresetDescriptor) {

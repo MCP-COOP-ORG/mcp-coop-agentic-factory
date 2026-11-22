@@ -235,19 +235,32 @@ struct ProjectsStoreSearchAndArchiveTests {
     }
 
     private func assertAccordionExpansionBehavior(store: ProjectsStore, projectAID: UUID, projectBID: UUID) {
-        #expect(store.expandedProjectID == projectAID)
+        // 1. Первичная загрузка: активный проект раскрыт по умолчанию.
         #expect(store.activeProjectID == projectAID)
+        #expect(store.isActiveProjectExpanded)
         #expect(store.isProjectExpanded(projectAID))
         #expect(!store.isProjectExpanded(projectBID))
 
-        store.toggleProjectExpansion(projectAID)
-        #expect(store.isProjectExpanded(projectAID))
-
+        // 2. Раскрытие неактивного проекта не сворачивает активный проект.
         store.toggleProjectExpansion(projectBID)
         #expect(store.expandedProjectID == projectBID)
+        #expect(store.isActiveProjectExpanded)
         #expect(store.isProjectExpanded(projectAID))
         #expect(store.isProjectExpanded(projectBID))
 
+        // 3. Явный клик по активному проекту сворачивает и снова раскрывает его без влияния на аккордеон неактивных.
+        store.toggleProjectExpansion(projectAID)
+        #expect(!store.isActiveProjectExpanded)
+        #expect(!store.isProjectExpanded(projectAID))
+        #expect(store.expandedProjectID == projectBID)
+        #expect(store.isProjectExpanded(projectBID))
+
+        store.toggleProjectExpansion(projectAID)
+        #expect(store.isActiveProjectExpanded)
+        #expect(store.isProjectExpanded(projectAID))
+        #expect(store.expandedProjectID == projectBID)
+
+        // Сворачивание неактивного проекта.
         store.toggleProjectExpansion(projectBID)
         #expect(store.expandedProjectID == nil)
         #expect(store.isProjectExpanded(projectAID))
