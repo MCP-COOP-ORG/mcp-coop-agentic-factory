@@ -5,7 +5,7 @@ title: "Harness Control Deck 5-Ribbon Agent Configuration, Role Defaults & MCP C
 summary: "Governs the 5-ribbon Harness Control Deck: per-agent inheritance ([MA] default-on, [SA] default-off, Role Defaults + Session Overrides), 3-row horizontal cards with DSCardDragPinRail, chronological Hooks, 3-group MCP ordering, and coordinate-anchored Progressive Disclosure."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-23"
 tags: ["harness-control-deck", "agent-configuration", "role-defaults", "mcp-connectors"]
 relations: []
 ---
@@ -14,7 +14,7 @@ relations: []
 Governs the 5-ribbon AAIF agent configuration deck shared across `mod-domain-value-objects`, `mod-domain-entities`, `mod-engine-sandbox-persistence`, `mod-engine-runtime-kernel`, `mod-presentation-state`, `mod-design-system-patterns`, `mod-feature-orchestration-harness`, `mod-feature-settings`, and `mod-app-composition`.
 
 ## 1. Scope & Boundary
-- Defines the per-agent configuration deck for the `.harness` tab of `OrchestrationDeckWidget` and the preset-driven `MCPConnectorEditorModalWidget`.
+- Defines the per-agent configuration deck for the `.harness` tab of `OrchestrationDeckWidget` and deep-linked preset-driven MCP configuration in `SettingsModalWidget` (`.settings(.connectors(...))`, `ConnectorsSectionView` + `MCPConnectorFormView`).
 - Keeps UI targets strictly decoupled from `Engine*` and `PlatformServices`; all `agents.json`, `manifest.json`, Keychain, and `MCPSessionPool` operations execute off `@MainActor` inside `@concurrent` helpers in `mod-app-composition`.
 
 ## 2. Contract Guarantees
@@ -23,4 +23,4 @@ Governs the 5-ribbon AAIF agent configuration deck shared across `mod-domain-val
 - **C3 (3-Row Full-Readability Cards & Unified `DSCardDragPinRail`):** `Rules`, `Skills`, and `Hooks` size to 5 visible cards across the viewport (`1/5` width, horizontal scroll beyond 5) with a 3-row layout (full title, token/command metrics, `Local`/`Global` badge + bottom-right `DSToggle`) and full `1.0` opacity regardless of toggle state. Draggable cards across `Harness`, `Pipeline`, and `Telemetry` share the `20pt` `DSCardDragPinRail` (`45deg` `Pin` / centered `Lock` + `2x3` 6-dot vertical grip).
 - **C4 (Deterministic Ordering Policies):** `Rules` and `Skills` remain stationary on toggle (`Pinned -> Unpinned` + intra-group horizontal Drag & Drop); `Hooks` render strictly in chronological `HarnessHookLifecycleEvent.lifecycleSortOrder` without Pin/DnD; `MCP Servers` follow 3-group `HarnessMCPOrderEngine` ordering (`Pinned -> Active -> Inactive` + intra-group DnD) with leading and trailing `+ Add` cards (or a single aligned empty-state row at `0` servers).
 - **C5 (Coordinate-Anchored Progressive Disclosure & MCP Passports):** Hovering any card (`200ms` debounce) anchors a `DSBubbleTooltipSurface` directly below (`Agents`) or above (`Rules`/`Skills`/`Hooks`/`MCP`) the card's `CGRect` with metrics only (tokens, sections, scripts/refs, timeouts, tool counts — zero raw file paths). Clicking opens a native `.popover` (`DSPopoverContainer(surface: .nativeGlass)`) exposing full entity details, `Open File` / `@Mention`, and for MCP: `Tools` (`RO`/`Destructive`), `Resources`, `Health Check`, 1-click Keychain/OAuth 2.1 auth, `Edit`, and `Delete`.
-- **C6 (Preset-Driven Multi-Secret MCP Editor):** `MCPConnectorEditorModalWidget` surfaces curated `MCPConnectorPresetCatalog` presets and dynamic multi-key `envKeyNames` Keychain management with zero plaintext secrets persisted to JSON.
+- **C6 (Preset-Driven Multi-Secret MCP Editor):** `ConnectorsSectionView` and inline `MCPConnectorFormView` inside `SettingsModalWidget` (`.settings(.connectors(editingServerKey:))`) surface curated `MCPConnectorPresetCatalog` presets and dynamic multi-key `envKeyNames` Keychain management with zero plaintext secrets persisted to JSON.

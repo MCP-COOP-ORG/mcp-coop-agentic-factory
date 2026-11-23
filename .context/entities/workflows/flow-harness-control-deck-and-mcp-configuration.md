@@ -5,7 +5,7 @@ title: "Harness Control Deck Per-Agent Configuration, Role Defaults & MCP Lifecy
 summary: "End-to-end flow from workspace/global harness discovery and MCP session pooling through per-agent Role Defaults and Session Overrides into the 5-ribbon Harness Control Deck."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-23"
 tags: ["harness-control-deck", "role-defaults", "mcp-connectors", "agent-configuration"]
 relations:
   - type: "ROUTES_TO"
@@ -34,7 +34,7 @@ End-to-end flow linking the 5-ribbon `Harness Control Deck` UI, `OrchestrationSt
 ## 1. Execution Pipeline
 - **Step 1 (Non-Blocking Hydration in `AppComposition` -> `PresentationState`):** `LiveOrchestrationAndInspectorPorts.loadOrchestration` invokes `@concurrent` helpers in `LivePorts+HarnessExecution` to load `HarnessCatalogSnapshot`, `SessionWorkspaceSnapshot` (`disabledHarnessIDsByAgent`, `mcpRibbonSnapshot`, `harnessRibbonSnapshotsByKind`), `AgentCatalogStore.roleDefaultDisabledHarnessIDsByAgent`, `MCPConnectorPresetCatalog.allPresets`, and configured Keychain keys into `OrchestrationStore`.
 - **Step 2 (Deterministic Projection in `Domain`):** `OrchestrationStore+Harness` evaluates `HarnessEffectiveStateResolver` (`Session Override` -> `Role Default` -> `[MA]` default-on / `[SA]` default-off), computes per-agent token budgets and `Eager <= 20` vs `Lazy` MCP disclosure status, and orders ribbons via `HarnessEntityOrderEngine` (`Rules`/`Skills` `Pinned -> Unpinned`, `Hooks` chronological `lifecycleSortOrder`) and `HarnessMCPOrderEngine` (`Pinned -> Active -> Inactive`).
-- **Step 3 (Interactive Mutations, Role Defaults & MCP Operations):** User toggles, `Pin`/Drag-and-Drop reorders, `Save Default` / `Reset`, `Health Check`, Keychain/OAuth 2.1 auth, preset-driven MCP CRUD (`MCPConnectorEditorModalWidget`), and `Open File` dispatch through `OrchestrationActionPort` to `@concurrent` `manifest.json` / `agents.json` / `MacOSKeychainService` / `MCPSessionPool` / `WorkspaceSystemService` handlers.
+- **Step 3 (Interactive Mutations, Role Defaults & MCP Operations):** User toggles, `Pin`/Drag-and-Drop reorders, `Save Default` / `Reset`, `Health Check`, Keychain/OAuth 2.1 auth, deep-linked preset-driven MCP CRUD (`SettingsModalWidget` `.settings(.connectors(...))` -> `ConnectorsSectionView` + `MCPConnectorFormView`), and `Open File` dispatch through `OrchestrationActionPort` to `@concurrent` `manifest.json` / `agents.json` / `MacOSKeychainService` / `MCPSessionPool` / `WorkspaceSystemService` handlers.
 - **Step 4 (Per-Agent Runtime Enforcement in `EngineRuntime`):** On the next turn for `[MA]` or `[SA-N]`, `RuntimeTurnOrchestrator` and `AgentKernel+TurnExecution` resolve that actor's effective disabled harness set via `HarnessEffectiveStateResolver` and apply it to `HarnessSystemPromptBuilder` and `MCPProgressiveDisclosureCompiler`.
 
 ## 2. Behavioral & Failure Guarantees

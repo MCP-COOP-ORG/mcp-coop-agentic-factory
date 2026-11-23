@@ -113,7 +113,7 @@ struct HarnessMCPRibbonView: View {
 
     private func addServerCard(accessibilityID: String) -> some View {
         Button {
-            modalRouter.present(.mcpConnectorEditor(nil))
+            modalRouter.present(.settings(.connectors()))
         } label: {
             VStack(spacing: DSSpacing.xxs) {
                 Image(systemName: AppSymbols.plus)

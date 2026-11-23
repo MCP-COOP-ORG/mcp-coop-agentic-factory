@@ -15,10 +15,14 @@ private enum ModalHostTokens {
     static let bannerMaxWidth: CGFloat = 620
     static let bannerTopPadding: CGFloat = 52
     static let detailMaxLines: Int = 4
+    static let previewGridColumns: Int = 2
+    static let previewEscalationCommand = "git push --force origin main"
+    static let previewEscalationReason = "Preview escalation dialog for manual UI inspection."
 }
 
 private struct WorkbenchModalHostModifier: ViewModifier {
     @Environment(\.theme) private var theme
+    @Environment(ProjectsStore.self) private var projectsStore: ProjectsStore?
 
     let router: ModalRouter
     let manager: LanguageManager
@@ -175,14 +179,8 @@ private struct WorkbenchModalHostModifier: ViewModifier {
     @ViewBuilder
     private func sheetModal(_ destination: WorkbenchModalDestination) -> some View {
         switch destination {
-        case .settings:
-            SettingsModalWidget()
-        case let .projectSettings(project):
-            ProjectSettingsModalWidget(project: project)
-        case let .modelEditor(existingModel):
-            ModelEditorModalWidget(existingModel: existingModel)
-        case let .mcpConnectorEditor(existingServer):
-            MCPConnectorEditorModalWidget(existingServer: existingServer)
+        case let .settings(section):
+            SettingsModalWidget(initialSection: section)
         case let .diffViewer(sessionID, initialFilePath):
             MultiFileDiffViewerModalWidget(
                 sessionID: sessionID,
@@ -200,9 +198,55 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 configuration: DSModalConfiguration(size: .adaptive, placement: .top),
                 onClose: { router.dismissSheet() }
             ) {
-                EmptyView()
+                experimentalModalLauncher
             }
         }
+    }
+
+    private var experimentalModalLauncher: some View {
+        let previewSessionID = projectsStore?.selectedSessionID ?? UUID()
+        let columns = Array(
+            repeating: GridItem(.flexible(), spacing: DSSpacing.sm),
+            count: ModalHostTokens.previewGridColumns
+        )
+
+        return LazyVGrid(columns: columns, spacing: DSSpacing.sm) {
+            modalLauncherButton("1. Settings", symbol: AppSymbols.settings) {
+                router.present(.settings())
+            }
+            modalLauncherButton("2. Diff Viewer", symbol: AppSymbols.gitBranch) {
+                router.present(.diffViewer(sessionID: previewSessionID, initialFilePath: nil))
+            }
+            modalLauncherButton("3. Shadow Dry-Run", symbol: AppSymbols.shieldHalf) {
+                router.present(.shadowDryRunReview(sessionID: previewSessionID))
+            }
+            modalLauncherButton("4. Browser Takeover", symbol: AppSymbols.globe) {
+                router.present(.browserTakeover(sessionID: previewSessionID))
+            }
+            modalLauncherButton("5. Security Escalation", symbol: AppSymbols.securityShield, tone: .danger) {
+                router.dismissSheet()
+                router.enqueueEscalation(
+                    .commandPermission(
+                        sessionID: previewSessionID,
+                        commandLine: ModalHostTokens.previewEscalationCommand,
+                        verdict: .ask(reason: ModalHostTokens.previewEscalationReason)
+                    )
+                )
+            }
+        }
+    }
+
+    private func modalLauncherButton(
+        _ title: String,
+        symbol: String,
+        tone: DSTone = .neutral,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            DSButtonLabel(title, leadingSymbol: symbol)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.ds(.pill(tone: tone, size: .m)))
     }
 
     private func tone(for severity: WorkbenchAlertSeverity) -> DSTone {

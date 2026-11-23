@@ -5,7 +5,7 @@ title: "Sidebar Catalog Navigation, Session Lifecycle & Project Settings Workflo
 summary: "End-to-end flow from App menu commands and FeatureProjects/FeatureSettings UI through ProjectsStore/ProjectsActionPort to @concurrent EngineRuntime and PlatformServices."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-18"
+updated_at: "2026-11-23"
 tags: ["sidebar-navigation", "session-lifecycle", "project-settings", "concurrent-ports"]
 relations:
   - type: "ROUTES_TO"
@@ -35,7 +35,7 @@ End-to-end flow from App menu commands and FeatureProjects/FeatureSettings UI th
 - **Step 2 (Accordion & Encapsulated Projections):** `ProjectsStore` computes `activeProjectID`, recent-first project ordering (keeping `activeProjectID` on top while preserving `updatedAt` on pin), project-encapsulated `isPinned` ordering, and standalone `Conversations` slices with `DSAnimation.panelSpring` / `DSAnimation.listReorder`.
 - **Step 3 (Session Lifecycle & Archive Switch):** Selecting a session clears `isUnread` and syncs `AgentKernel` via `onSessionSelected`; archiving `selectedSessionID` auto-selects the next active session (same project preferred); creating sessions passes `autoCleanEmptyScratchSessions`.
 - **Step 4 (Project Actions & Finder/Pasteboard):** `CompactProjectRowView` and `SessionTreeRowView` dispatch `copyToPasteboard` and `revealProjectInFinder` through `ProjectsActionPort` to `WorkspaceSystemService`.
-- **Step 5 (`Project Settings` Modal & `@concurrent` Domains):** Selecting `Project Settings` presents `WorkbenchModalDestination.projectSettings(project)` via `WorkbenchModalHostModifier`, where `ProjectSettingsModalWidget` updates `isTrusted` and `allowedNetworkDomains` via `@concurrent` helpers in `LiveProjectsAndSettingsPorts`.
+- **Step 5 (`Project Settings` Deep-Link & `@concurrent` Domains):** Selecting `Project Settings` presents `WorkbenchModalDestination.settings(.project(id: project.id))` via `WorkbenchModalHostModifier`, where `SettingsModalWidget` renders `ProjectSettingsSectionView` to update `isTrusted` and `allowedNetworkDomains` via `@concurrent` helpers in `LiveProjectsAndSettingsPorts`.
 
 ## 2. Behavioral & Failure Guarantees
 - **G1 (Zero Main-Thread Blocking & Atomic Sync):** Catalog loads, manifest writes, and `allowedNetworkDomains` updates execute off `@MainActor`; errors surface in `ProjectsStore.lastErrorMessage` (`DSBanner`) without corrupting selection state.

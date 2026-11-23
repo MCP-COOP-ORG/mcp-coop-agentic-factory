@@ -113,7 +113,7 @@ struct PipelineCognitiveModelsRowView: View {
 
                 Button {
                     activePopoverSlot = nil
-                    modalRouter.present(.settings)
+                    modalRouter.present(.settings(.models()))
                 } label: {
                     DSButtonLabel(
                         AppStrings.Orchestration.modelsPopoverAddModel(manager: languageManager),

@@ -1,15 +1,15 @@
-// ABOUTME: FeatureSettings/Editors/MCPConnectorEditorModalWidget.swift
-// ROLE: Модальный редактор MCP-коннектора с полосой готовых пресетов и динамическим списком мульти-секретов Keychain.
-// BOUNDARIES: Чистый SwiftUI View поверх DesignSystem, OrchestrationStore и ModalRouter; 0 секретов в JSON.
-// CONTEXT: Поддерживает создание и редактирование MCP-коннекторов с выбором пресетов и безопасным хранением секретов.
+// ABOUTME: FeatureSettings/Editors/MCPConnectorFormView.swift
+// ROLE: Инлайн-форма создания и редактирования MCP-коннектора MCPConnectorFormView с мульти-секретами Keychain.
+// BOUNDARIES: Чистый SwiftUI View поверх DesignSystem и OrchestrationStore; 0 секретов в JSON.
+// CONTEXT: Поддерживает инлайн-настройку MCP-серверов и предзаполнение из каталога пресетов во вкладке Connectors.
 
-package import PresentationState
-package import SwiftUI
 import DesignSystem
 import Domain
+import PresentationState
+import SwiftUI
 
-/// Модальный редактор подключения и редактирования MCP-сервера с пресетами и мульти-секретами.
-package struct MCPConnectorEditorModalWidget: View {
+/// Инлайн-форма создания и редактирования MCP-коннектора с динамическими секретами Keychain.
+struct MCPConnectorFormView: View {
     private enum TransportMode: String, CaseIterable, Identifiable, Sendable {
         case stdio
         case streamableHTTP
@@ -32,9 +32,11 @@ package struct MCPConnectorEditorModalWidget: View {
     }
 
     private let existingServer: HarnessMCPServerDescriptor?
+    private let appliedPreset: MCPConnectorPresetDescriptor?
+    private let onCancel: () -> Void
+    private let onSaved: () -> Void
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
-    @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -44,10 +46,17 @@ package struct MCPConnectorEditorModalWidget: View {
     @State private var endpoint: String
     @State private var argsText: String
     @State private var secretRows: [EnvSecretRow]
-    @State private var selectedPresetID: String?
 
-    package init(existingServer: HarnessMCPServerDescriptor?) {
+    init(
+        existingServer: HarnessMCPServerDescriptor?,
+        appliedPreset: MCPConnectorPresetDescriptor? = nil,
+        onCancel: @escaping () -> Void,
+        onSaved: @escaping () -> Void
+    ) {
         self.existingServer = existingServer
+        self.appliedPreset = appliedPreset
+        self.onCancel = onCancel
+        self.onSaved = onSaved
         _serverKey = State(initialValue: existingServer?.serverKey ?? "")
         _scope = State(initialValue: existingServer?.scope ?? .local)
 
@@ -93,48 +102,46 @@ package struct MCPConnectorEditorModalWidget: View {
         [
             DSSegmentItem(
                 id: .stdio,
-                title: AppStrings.mcpTransportTitle(.stdio(command: "", args: []), manager: languageManager)
+                title: AppStrings.mcpTransportBadge(.stdio(command: "", args: []), manager: languageManager)
             ),
             DSSegmentItem(
                 id: .streamableHTTP,
-                title: AppStrings.mcpTransportTitle(.streamableHTTP(url: ""), manager: languageManager)
+                title: AppStrings.mcpTransportBadge(.streamableHTTP(url: ""), manager: languageManager)
             )
         ]
     }
 
-    package var body: some View {
-        DSModalFrame(
-            title: AppStrings.Settings.connectorEditorTitle(manager: languageManager),
-            systemImage: AppSymbols.link,
-            onClose: { modalRouter.dismissSheet() }
-        ) {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                modalContent
-                DSDivider()
-                HStack(spacing: DSSpacing.md) {
-                    Spacer(minLength: 0)
-                    EditorModalFooter(
-                        cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
-                        saveTitle: AppStrings.Settings.connectorSaveButton(manager: languageManager),
-                        saveAccessibilityID: AppAccessibilityIDs.Settings.mcpSaveButton,
-                        isSaveDisabled: !canSave,
-                        onCancel: { modalRouter.dismissSheet() },
-                        onSave: { saveConnector() }
-                    ) {
-                        EmptyView()
-                    }
-                }
+    var body: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            formFields
+            DSDivider()
+            EditorModalFooter(
+                cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
+                saveTitle: AppStrings.Settings.connectorSaveButton(manager: languageManager),
+                saveAccessibilityID: AppAccessibilityIDs.Settings.mcpSaveButton,
+                isSaveDisabled: !canSave,
+                onCancel: handleCancel,
+                onSave: saveConnector
+            ) {
+                EmptyView()
             }
         }
-        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.mcpEditorModal)
+        .onChange(of: existingServer) { _, updated in
+            if let updated {
+                syncFields(from: updated)
+            } else if appliedPreset == nil {
+                resetFields()
+            }
+        }
+        .onChange(of: appliedPreset) { _, preset in
+            if let preset {
+                applyPreset(preset)
+            }
+        }
     }
 
-    private var modalContent: some View {
+    private var formFields: some View {
         VStack(alignment: .leading, spacing: DSSpacing.md) {
-            if existingServer == nil, !orchestrationStore.mcpConnectorPresets.isEmpty {
-                presetPickerSection
-            }
-
             EditorFieldRow(label: AppStrings.Settings.connectorFieldName(manager: languageManager)) {
                 DSTextField(
                     placeholder: AppStrings.Settings.connectorFieldNamePlaceholder(manager: languageManager),
@@ -191,35 +198,6 @@ package struct MCPConnectorEditorModalWidget: View {
         }
     }
 
-    private var presetPickerSection: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            Text(AppStrings.HarnessDeck.mcpPresetsTitle(manager: languageManager))
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: DSSpacing.xs) {
-                    ForEach(orchestrationStore.mcpConnectorPresets) { preset in
-                        let isSelected = selectedPresetID == preset.id
-                        Button {
-                            applyPreset(preset)
-                        } label: {
-                            DSChip(
-                                text: preset.title,
-                                systemImage: preset.symbolName,
-                                tone: isSelected ? .accent : .neutral
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .focusEffectDisabled()
-                        .pointingHandCursor()
-                        .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpPresetChip(preset.id))
-                    }
-                }
-            }
-        }
-    }
-
     private var secretsSection: some View {
         let configuredKeys = orchestrationStore.configuredMCPSecretKeysByServerID[
             serverKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -266,7 +244,7 @@ package struct MCPConnectorEditorModalWidget: View {
             Text(AppStrings.HarnessDeck.mcpSecretsTitle(manager: languageManager))
                 .font(DSTypography.captionMedium)
                 .foregroundStyle(theme.textSecondary)
-            Spacer()
+            Spacer(minLength: 0)
             Button {
                 secretRows.append(EnvSecretRow())
             } label: {
@@ -276,6 +254,7 @@ package struct MCPConnectorEditorModalWidget: View {
                 )
             }
             .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpAddSecretRow)
         }
     }
@@ -306,10 +285,42 @@ package struct MCPConnectorEditorModalWidget: View {
                 tooltip: AppStrings.HarnessDeck.mcpDeleteSecret(manager: languageManager)
             )
         )))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func handleCancel() {
+        resetFields()
+        onCancel()
+    }
+
+    private func resetFields() {
+        serverKey = ""
+        scope = .local
+        transportMode = .stdio
+        endpoint = ""
+        argsText = ""
+        secretRows = [EnvSecretRow()]
+    }
+
+    private func syncFields(from server: HarnessMCPServerDescriptor) {
+        serverKey = server.serverKey
+        scope = server.scope
+        switch server.transport {
+        case let .streamableHTTP(url):
+            transportMode = .streamableHTTP
+            endpoint = url
+            argsText = ""
+        case let .stdio(command, args):
+            transportMode = .stdio
+            endpoint = command
+            argsText = args.joined(separator: " ")
+        }
+        secretRows = server.envKeyNames.isEmpty
+            ? [EnvSecretRow()]
+            : server.envKeyNames.map { EnvSecretRow(keyName: $0) }
     }
 
     private func applyPreset(_ preset: MCPConnectorPresetDescriptor) {
-        selectedPresetID = preset.id
         serverKey = preset.id
         switch preset.defaultTransport {
         case let .stdio(command, args):
@@ -362,15 +373,15 @@ package struct MCPConnectorEditorModalWidget: View {
                     secretValue: row.value
                 )
             }
-            modalRouter.dismissSheet()
+            resetFields()
+            onSaved()
         }
     }
 }
 
-#Preview("MCP Connector Editor Modal") {
-    MCPConnectorEditorModalWidget(existingServer: nil)
+#Preview("MCPConnectorFormView") {
+    MCPConnectorFormView(existingServer: nil, onCancel: {}, onSaved: {})
         .environment(OrchestrationStore.previewMock())
-        .environment(ModalRouter.previewMock())
         .environment(LanguageManager.shared)
         .padding()
 }

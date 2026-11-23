@@ -5,7 +5,7 @@ title: "Sidebar Projects & Conversations Catalog, Accordion & Project Settings C
 summary: "Active-pinned single-project accordion, 3-char search auto-expansion, encapsulated project pinning, archive auto-switch, zero-conflict menus, and Project Settings."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-18"
+updated_at: "2026-11-23"
 tags: ["sidebar-catalog", "accordion-state", "project-settings", "navigation-shortcuts"]
 relations: []
 ---
@@ -23,5 +23,5 @@ Active-pinned single-project accordion, 3-char search auto-expansion, encapsulat
 - **C3 (Encapsulated Project Pinning & Tab-Scoped Sorting):** `isPinned` sessions sort first inside their owning project (`updatedAt` descending) without mutating `updatedAt` or pulling the project upward; `sortOrder` (`.recent` / `.name`) sorts projects on `.projects` (with `activeProjectID` pinned to top in `.recent`) and standalone `Scratch` sessions on `.conversations` (`Pinned`, `Scratch`, `Archived`).
 - **C4 (Path Fallback & Default Archive Visibility):** Non-`Scratch` sessions without `projectID` fall back to standardized `projectRootDirectoryPath` matching; `showArchived` defaults to `true` and archive expansion states persist in `ProjectsStore` across tab switches.
 - **C5 (Project Deletion Cascade, Archive Auto-Switch & Empty Session Hygiene):** Removing a project deletes both its config and all owned sessions from disk and `ProjectsStore.sessions` without leaking them to `.conversations`; archiving `selectedSessionID` immediately selects the next active session (preferring the same project); unused empty sessions (both `Scratch` and project-scoped) are auto-cleaned on switch and reused instead of creating duplicate empty chats.
-- **C6 (Project Settings & `@concurrent` Domain Allowlist):** `WorkbenchModalDestination.projectSettings(ProjectResourceConfig)` opens `ProjectSettingsModalWidget` to toggle `isTrusted` and mutate `allowedNetworkDomains` off `@MainActor`.
+- **C6 (Project Settings & `@concurrent` Domain Allowlist):** `WorkbenchModalDestination.settings(.project(id:))` opens `SettingsModalWidget` directly on `ProjectSettingsSectionView` to toggle `isTrusted` and mutate `allowedNetworkDomains` off `@MainActor`.
 - **C7 (Keyboard Command Routing):** `NavigationSearchCommandHandling` (`focusedSceneValue`) and `WorkbenchSidebarCommands` wire `⌘F`, `⌘N`, `⌘⇧N`, `⌥⌘P`, and `⌥⌘A` cleanly from `AgenticFactoryApp`.

@@ -1,6 +1,6 @@
 // ABOUTME: FeatureSettings/Sections/RuntimeSandboxSectionView.swift
-// ROLE: Agent engineering mode, context graph, rate limit, and sandbox routing settings section.
-// BOUNDARIES: Pure SwiftUI view delegating updates to SettingsStore via @Environment.
+// ROLE: Раздел General единого окна настроек: режим инженерии, Context Graph, лимиты API и политика песочницы.
+// BOUNDARIES: Pure SwiftUI поверх SettingsStore и DesignSystem; без блока Micro-VM Guest Image и без AppKit.
 // CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
 
 import DesignSystem
@@ -91,6 +91,10 @@ struct RuntimeSandboxSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.md) {
+            SettingsSectionHeader(
+                title: AppStrings.Settings.generalTitle(manager: languageManager),
+                subtitle: AppStrings.Settings.generalSubtitle(manager: languageManager)
+            )
             engineeringCard
             sandboxCard
         }
@@ -99,24 +103,17 @@ struct RuntimeSandboxSectionView: View {
     private var engineeringCard: some View {
         DSSurfaceCard {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
-                engineeringCardHeader
+                Text(AppStrings.Settings.engineeringSectionTitle(manager: languageManager))
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.textPrimary)
+
                 engineeringModeSection
                 DSDivider()
                 contextGraphModeSection
                 DSDivider()
                 rateLimitModeSection
             }
-        }
-    }
-
-    private var engineeringCardHeader: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            Text(AppStrings.Settings.engineeringSectionTitle(manager: languageManager))
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
-            Text(AppStrings.Settings.generalSubtitle(manager: languageManager))
-                .font(DSTypography.caption)
-                .foregroundStyle(theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -198,6 +195,7 @@ struct RuntimeSandboxSectionView: View {
                     .foregroundStyle(theme.textMuted)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

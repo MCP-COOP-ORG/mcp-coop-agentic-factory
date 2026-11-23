@@ -1,110 +1,111 @@
 // ABOUTME: FeatureSettings/SettingsModalWidget.swift
-// ROLE: Root modal widget for application preferences, runtime/sandbox policies, and LLM models.
-// BOUNDARIES: Pure SwiftUI view reading SettingsStore and ModalRouter via @Environment.
+// ROLE: Корневой двухколоночный виджет единого окна настроек (сайдбар + правая панель с 6 разделами).
+// BOUNDARIES: Pure SwiftUI поверх DesignSystem и @Observable сторов PresentationState; без AppKit и Engine*.
 // CONTEXT: Модуль FeatureSettings пакета AgenticFactoryKit.
 
+package import PresentationState
 package import SwiftUI
 import DesignSystem
-import PresentationState
 
 package struct SettingsModalWidget: View {
-    private enum LayoutTokens {
-        static let contentMaxHeight: CGFloat = 480
-    }
-
-    private enum SectionTab: String, CaseIterable, Identifiable, Sendable {
-        case general
-        case runtime
-        case models
-
-        var id: String {
-            rawValue
-        }
-    }
+    private let initialSection: SettingsSection
 
     @Environment(SettingsStore.self) private var settingsStore
+    @Environment(ProjectsStore.self) private var projectsStore
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
-    @State private var selectedTab: SectionTab = .general
+    @State private var selectedSection: SettingsSection
 
-    package init() {}
+    package init(initialSection: SettingsSection = .general) {
+        self.initialSection = initialSection
+        _selectedSection = State(initialValue: initialSection)
+    }
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
-    }
-
-    private var tabItems: [DSSegmentItem<SectionTab>] {
-        [
-            DSSegmentItem(
-                id: .general,
-                title: AppStrings.Settings.generalTabTitle(manager: languageManager),
-                systemImage: AppSymbols.sliders,
-                accessibilityID: AppAccessibilityIDs.Settings.generalTab
-            ),
-            DSSegmentItem(
-                id: .runtime,
-                title: AppStrings.Settings.runtimeTabTitle(manager: languageManager),
-                systemImage: AppSymbols.shieldHalf,
-                accessibilityID: AppAccessibilityIDs.Settings.runtimeTab
-            ),
-            DSSegmentItem(
-                id: .models,
-                title: AppStrings.Settings.modelsTabTitle(manager: languageManager),
-                systemImage: AppSymbols.cpu,
-                accessibilityID: AppAccessibilityIDs.Settings.modelsTab
-            )
-        ]
     }
 
     package var body: some View {
         DSModalFrame(
             title: AppStrings.Settings.modalTitle(manager: languageManager),
             systemImage: AppSymbols.settings,
-            configuration: DSModalConfiguration(size: .large, placement: .center),
+            configuration: DSModalConfiguration(size: .large, placement: .center, scrollsContent: false),
             onClose: {
                 modalRouter.dismissSheet()
             }
         ) {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                DSSegmentedControl(
-                    items: tabItems,
-                    selection: $selectedTab,
-                    size: .regular,
-                    accessibilityID: AppAccessibilityIDs.Settings.sectionControl
+            HStack(spacing: 0) {
+                SettingsSidebarView(
+                    selection: $selectedSection,
+                    projects: projectsStore.projects
                 )
 
-                if let errorMessage = settingsStore.lastErrorMessage {
-                    DSBanner(
-                        tone: .danger,
-                        leadingSymbol: AppSymbols.statusError,
-                        title: AppStrings.Settings.errorBannerTitle(manager: languageManager),
-                        message: errorMessage,
-                        accessibilityID: AppAccessibilityIDs.Settings.errorBanner,
-                        onDismiss: {
-                            settingsStore.dismissError()
-                        }
-                    )
-                }
+                DSDivider(axis: .vertical)
 
-                ScrollView {
-                    sectionContent
-                        .padding(.vertical, DSSpacing.xs)
-                }
-                .frame(maxHeight: LayoutTokens.contentMaxHeight)
+                detailPane
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.modal)
+        .onChange(of: initialSection) { _, updatedSection in
+            selectedSection = updatedSection
         }
     }
 
+    private var detailPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let errorMessage = settingsStore.lastErrorMessage {
+                DSBanner(
+                    tone: .danger,
+                    leadingSymbol: AppSymbols.statusError,
+                    title: AppStrings.Settings.errorBannerTitle(manager: languageManager),
+                    message: errorMessage,
+                    accessibilityID: AppAccessibilityIDs.Settings.errorBanner,
+                    onDismiss: {
+                        settingsStore.dismissError()
+                    }
+                )
+                .padding(.horizontal, DSSpacing.lg)
+                .padding(.top, DSSpacing.md)
+            }
+
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: true) {
+                    sectionContent(scrollTo: { anchorID in
+                        withAnimation(DSAnimation.panelSpring) {
+                            proxy.scrollTo(anchorID, anchor: .bottom)
+                        }
+                    })
+                    .padding(DSSpacing.lg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     @ViewBuilder
-    private var sectionContent: some View {
-        switch selectedTab {
+    private func sectionContent(scrollTo: @escaping (String) -> Void) -> some View {
+        switch selectedSection {
         case .general:
-            GeneralAppearanceSectionView()
-        case .runtime:
             RuntimeSandboxSectionView()
-        case .models:
-            ModelsCatalogSectionView()
+        case .appearance:
+            GeneralAppearanceSectionView()
+        case let .models(editingModelID):
+            ModelsCatalogSectionView(
+                initialEditingModelID: editingModelID,
+                onScrollToAnchor: scrollTo
+            )
+        case let .connectors(editingServerKey):
+            ConnectorsSectionView(
+                initialEditingServerKey: editingServerKey,
+                onScrollToAnchor: scrollTo
+            )
+        case let .project(projectID):
+            ProjectSettingsSectionView(projectID: projectID)
+        case .conversations:
+            ConversationsSettingsSectionView()
         }
     }
 }
@@ -112,6 +113,8 @@ package struct SettingsModalWidget: View {
 #Preview("Settings Modal") {
     SettingsModalWidget()
         .environment(SettingsStore.previewMock())
+        .environment(ProjectsStore.previewMock())
+        .environment(OrchestrationStore.previewMock())
         .environment(ModalRouter.previewMock())
         .environment(LanguageManager.shared)
         .padding()

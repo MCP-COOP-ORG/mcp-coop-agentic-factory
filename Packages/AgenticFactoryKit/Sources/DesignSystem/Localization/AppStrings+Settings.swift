@@ -20,7 +20,6 @@ package extension AppStrings {
             static let conversationsSubtitle = "settings.conversations.subtitle"
             static let modelsTitle = "settings.models.title"
             static let modelsSubtitle = "settings.models.subtitle"
-            static let modelsSectionAdd = "settings.models.section.add"
             static let modelsSectionCatalog = "settings.models.section.catalog"
             static let modelsEmpty = "settings.models.emptyPlaceholder"
             static let modelsDefaultBadge = "settings.models.defaultBadge"
@@ -45,7 +44,6 @@ package extension AppStrings {
             static let sandboxCardTitle = "settings.sandbox.cardTitle"
             static let sandboxCardSubtitle = "settings.sandbox.cardSubtitle"
             static let sandboxRoutingLabel = "settings.sandbox.routingPolicy.label"
-            static let connectorEditorTitle = "settings.connectors.add.title"
             static let connectorSaveButton = "settings.connectors.saveButton"
             static let connectorFieldName = "settings.connectors.field.name.label"
             static let connectorFieldNamePlaceholder = "settings.connectors.field.name.placeholder"
@@ -55,11 +53,6 @@ package extension AppStrings {
             static let connectorFieldEndpointPlaceholder = "settings.connectors.field.endpoint.placeholder"
             static let connectorFieldArgs = "settings.connectors.field.args.label"
             static let connectorFieldArgsPlaceholder = "settings.connectors.field.args.placeholder"
-            static let connectorFieldEnvKeys = "settings.connectors.field.envKeys.label"
-            static let connectorFieldEnvKeysPlaceholder = "settings.connectors.field.envKeys.placeholder"
-            static let connectorFieldSecretValue = "settings.connectors.field.secretValue.label"
-            static let connectorFieldSecretPlaceholder = "settings.connectors.field.secretValue.placeholder"
-            static let projectSettingsTitle = "settings.project.modalTitle"
             static let projectSettingsTrustSectionTitle = "settings.project.trustSectionTitle"
             static let projectSettingsTrustSubtitle = "settings.project.trustSubtitle"
             static let projectSettingsNetworkSectionTitle = "settings.project.networkSectionTitle"
@@ -75,14 +68,6 @@ package extension AppStrings {
 
         package static func closeTooltip(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(Keys.closeTooltip, manager: manager)
-        }
-
-        package static func generalTabTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("settings.tab.generalAndAppearance", manager: manager)
-        }
-
-        package static func runtimeTabTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("settings.tab.runtimeAndSandbox", manager: manager)
         }
 
         package static func modelsTabTitle(manager: LanguageManager? = nil) -> String {
@@ -195,10 +180,6 @@ package extension AppStrings {
             )
         }
 
-        package static func modelsSectionAdd(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.modelsSectionAdd, manager: manager)
-        }
-
         package static func modelsSectionCatalog(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(Keys.modelsSectionCatalog, manager: manager)
         }
@@ -228,10 +209,6 @@ package extension AppStrings {
 
         package static func modelEditButton(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("settings.models.editButton", manager: manager)
-        }
-
-        package static func modelEditModalTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr("settings.models.editTitle", manager: manager)
         }
 
         package static func keychainConfiguredBadge(manager: LanguageManager? = nil) -> String {
@@ -292,10 +269,6 @@ package extension AppStrings {
             AppStrings.tr(Keys.modelFieldDefault, manager: manager)
         }
 
-        package static func connectorEditorTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.connectorEditorTitle, manager: manager)
-        }
-
         package static func connectorSaveButton(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(Keys.connectorSaveButton, manager: manager)
         }
@@ -338,41 +311,12 @@ package extension AppStrings {
             )
         }
 
-        package static func connectorFieldEnvKeys(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.connectorFieldEnvKeys, manager: manager)
-        }
-
-        package static func connectorFieldEnvKeysPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(
-                Keys.connectorFieldEnvKeysPlaceholder,
-                manager: manager
-            )
-        }
-
-        package static func connectorFieldSecretValue(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(
-                Keys.connectorFieldSecretValue,
-                manager: manager
-            )
-        }
-
-        package static func connectorFieldSecretPlaceholder(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(
-                Keys.connectorFieldSecretPlaceholder,
-                manager: manager
-            )
-        }
-
         package static func cancelButton(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("settings.common.cancel", manager: manager)
         }
 
         package static func errorBannerTitle(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("settings.error.title", manager: manager)
-        }
-
-        package static func projectSettingsTitle(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.projectSettingsTitle, manager: manager)
         }
 
         package static func projectSettingsTrustSectionTitle(manager: LanguageManager? = nil) -> String {

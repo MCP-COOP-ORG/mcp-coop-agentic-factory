@@ -66,14 +66,31 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
     }
 
     private func renderModalWidgets(state: WorkbenchStateContainer, sessionID: UUID) {
-        let project = ProjectsCatalogSnapshot.previewSample.projects[0]
         renderInHost(SettingsModalWidget(), state: state)
-        renderInHost(ProjectSettingsModalWidget(project: project), state: state)
-        renderInHost(ModelEditorModalWidget(existingModel: nil), state: state)
-        renderInHost(MCPConnectorEditorModalWidget(existingServer: nil), state: state)
         renderInHost(MultiFileDiffViewerModalWidget(sessionID: sessionID, initialFilePath: nil), state: state)
         renderInHost(ShadowDryRunReviewModalWidget(), state: state)
         renderInHost(BrowserTakeoverModalWidget(sessionID: sessionID), state: state)
+    }
+
+    @Test
+    func `SettingsModalWidget renders all 6 SettingsSection variants in Light and Dark themes`() {
+        let state = WorkbenchStateContainer.previewMock()
+        let projectID = state.projects.projects.first?.id ?? UUID()
+        let modelID = state.settings.models.first?.id
+        let serverKey = state.orchestration.sortedMCPSnapshots.first?.serverID
+        let sections: [SettingsSection] = [
+            .general,
+            .appearance,
+            .models(editingModelID: modelID),
+            .connectors(editingServerKey: serverKey),
+            .project(id: projectID),
+            .conversations
+        ]
+
+        for section in sections {
+            renderInHost(SettingsModalWidget(initialSection: section), state: state, palette: .light)
+            renderInHost(SettingsModalWidget(initialSection: section), state: state, palette: .warmGraphite)
+        }
     }
 
     @Test

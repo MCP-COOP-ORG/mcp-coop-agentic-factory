@@ -1,6 +1,6 @@
 // ABOUTME: FeatureSettings/Sections/GeneralAppearanceSectionView.swift
-// ROLE: Appearance, language, external IDE, and scratch conversation retention settings section.
-// BOUNDARIES: Pure SwiftUI view over SettingsStore; zero direct persistence or AppKit panels.
+// ROLE: Разделы Appearance (компактная тема, язык, поповер External IDE) и Conversations (очистка scratch-сессий).
+// BOUNDARIES: Pure SwiftUI поверх SettingsStore и DesignSystem; без прямого доступа к AppKit или UserDefaults.
 // CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
 
 import DesignSystem
@@ -8,10 +8,17 @@ import Domain
 import PresentationState
 import SwiftUI
 
+/// Компактный раздел настроек внешнего вида: тема, язык и выбор внешней IDE через поповер.
 struct GeneralAppearanceSectionView: View {
+    private enum LayoutTokens {
+        static let idePopoverWidth: CGFloat = 280
+        static let maxVisibleIDERows: Int = 6
+    }
+
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    @Environment(\.theme) private var theme
+
+    @State private var isIDEPopoverPresented = false
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -35,15 +42,6 @@ struct GeneralAppearanceSectionView: View {
         )
     }
 
-    private var autoCleanBinding: Binding<Bool> {
-        Binding(
-            get: { settingsStore.autoCleanEmptyScratchSessions },
-            set: { isEnabled in
-                Task { await settingsStore.setAutoCleanScratch(isEnabled) }
-            }
-        )
-    }
-
     private var themeItems: [DSSegmentItem<AppThemeMode>] {
         AppThemeMode.pickerOrder.map { mode in
             let symbol: String = switch mode {
@@ -54,11 +52,7 @@ struct GeneralAppearanceSectionView: View {
             case .dark:
                 AppSymbols.themeDark
             }
-            return DSSegmentItem(
-                id: mode,
-                title: AppStrings.themeTitle(mode, manager: languageManager),
-                systemImage: symbol
-            )
+            return DSSegmentItem(id: mode, title: "", systemImage: symbol)
         }
     }
 
@@ -71,104 +65,130 @@ struct GeneralAppearanceSectionView: View {
         }
     }
 
+    private var displayedIDEs: [ExternalIDESelection] {
+        var result = settingsStore.installedIDEs
+        if let current = settingsStore.externalIDE,
+           !result.contains(where: { $0.id == current.id }) {
+            result.append(current)
+        }
+        return result
+    }
+
+    private var currentIDETitle: String {
+        settingsStore.externalIDE?.displayName
+            ?? AppStrings.Settings.externalIDENone(manager: languageManager)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.md) {
-            appearanceCard
-            externalIDECard
-            conversationsCard
-        }
-    }
+            SettingsSectionHeader(
+                title: AppStrings.Settings.appearanceTitle(manager: languageManager),
+                subtitle: AppStrings.Settings.appearanceSubtitle(manager: languageManager)
+            )
 
-    private var appearanceCard: some View {
-        DSSurfaceCard {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    Text(AppStrings.Settings.appearanceTitle(manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                    Text(AppStrings.Settings.appearanceSubtitle(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                }
+            DSSurfaceCard {
+                VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                    SettingsCompactRow(title: AppStrings.Settings.themeLabel(manager: languageManager)) {
+                        DSSegmentedControl(
+                            items: themeItems,
+                            selection: themeBinding,
+                            size: .compact,
+                            accessibilityID: AppAccessibilityIDs.Settings.themeControl
+                        )
+                    }
 
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                    Text(AppStrings.Settings.themeLabel(manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textSecondary)
-                    DSSegmentedControl(
-                        items: themeItems,
-                        selection: themeBinding,
-                        size: .regular,
-                        accessibilityID: AppAccessibilityIDs.Settings.themeControl
-                    )
-                }
+                    DSDivider()
 
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                    Text(AppStrings.Settings.languageLabel(manager: languageManager))
-                        .font(DSTypography.captionMedium)
-                        .foregroundStyle(theme.textSecondary)
-                    DSSegmentedControl(
-                        items: languageItems,
-                        selection: languageBinding,
-                        size: .regular,
-                        accessibilityID: AppAccessibilityIDs.Settings.languageControl
-                    )
+                    SettingsCompactRow(title: AppStrings.Settings.languageLabel(manager: languageManager)) {
+                        DSSegmentedControl(
+                            items: languageItems,
+                            selection: languageBinding,
+                            size: .compact,
+                            accessibilityID: AppAccessibilityIDs.Settings.languageControl
+                        )
+                    }
+
+                    DSDivider()
+
+                    SettingsCompactRow(title: AppStrings.Settings.externalIDELabel(manager: languageManager)) {
+                        externalIDESelectorButton
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    private var externalIDECard: some View {
-        DSSurfaceCard {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                externalIDEHeader
+    private var externalIDESelectorButton: some View {
+        Button {
+            isIDEPopoverPresented.toggle()
+        } label: {
+            DSButtonLabel(
+                currentIDETitle,
+                leadingSymbol: settingsStore.externalIDE == nil ? nil : AppSymbols.externalAppPlaceholder,
+                trailingSymbol: AppSymbols.chevronDown
+            )
+        }
+        .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+        .accessibilityIdentifier(AppAccessibilityIDs.Settings.externalIDEPopoverButton)
+        .popover(isPresented: $isIDEPopoverPresented, arrowEdge: .bottom) {
+            externalIDEPopoverContent
+        }
+    }
 
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+    private var externalIDEPopoverContent: some View {
+        DSPopoverContainer(width: LayoutTokens.idePopoverWidth) {
+            DSScrollablePopoverList(
+                itemCount: displayedIDEs.count + 1,
+                maxVisibleItems: LayoutTokens.maxVisibleIDERows
+            ) {
+                DSPopoverOptionRow(
+                    title: AppStrings.Settings.externalIDENone(manager: languageManager),
+                    isSelected: settingsStore.externalIDE == nil,
+                    accessibilityID: AppAccessibilityIDs.Settings.clearIDEButton
+                ) {
+                    isIDEPopoverPresented = false
+                    Task { await settingsStore.setExternalIDE(nil) }
+                }
+
+                ForEach(displayedIDEs) { ide in
                     DSPopoverOptionRow(
-                        title: AppStrings.Settings.externalIDENone(manager: languageManager),
-                        isSelected: settingsStore.externalIDE == nil,
-                        accessibilityID: AppAccessibilityIDs.Settings.clearIDEButton
+                        title: ide.displayName,
+                        subtitle: ide.applicationPath,
+                        systemImage: AppSymbols.externalAppPlaceholder,
+                        isSelected: settingsStore.externalIDE?.id == ide.id,
+                        accessibilityID: AppAccessibilityIDs.Settings.ideOption(ide.id)
                     ) {
-                        Task { await settingsStore.setExternalIDE(nil) }
-                    }
-
-                    ForEach(displayedIDEs) { ide in
-                        DSPopoverOptionRow(
-                            title: ide.displayName,
-                            subtitle: ide.applicationPath,
-                            systemImage: AppSymbols.externalAppPlaceholder,
-                            isSelected: settingsStore.externalIDE?.id == ide.id,
-                            accessibilityID: AppAccessibilityIDs.Settings.ideOption(ide.id)
-                        ) {
-                            Task { await settingsStore.setExternalIDE(ide) }
-                        }
+                        isIDEPopoverPresented = false
+                        Task { await settingsStore.setExternalIDE(ide) }
                     }
                 }
             }
+
+            DSDivider()
+            idePopoverFooter
         }
+        .accessibilityIdentifier(AppAccessibilityIDs.Settings.externalIDEPopover)
     }
 
-    private var externalIDEHeader: some View {
-        HStack(alignment: .center, spacing: DSSpacing.md) {
-            Text(AppStrings.Settings.externalIDELabel(manager: languageManager))
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
-            Spacer()
+    private var idePopoverFooter: some View {
+        HStack(spacing: DSSpacing.sm) {
             Button {
                 Task { await settingsStore.refreshInstalledIDEs() }
             } label: {
-                DSButtonLabel(leadingSymbol: AppSymbols.refresh)
-            }
-            .buttonStyle(.ds(.bare(
-                tone: .neutral,
-                size: .m,
-                behavior: DSButtonBehavior(
-                    tooltip: AppStrings.Settings.refreshIDEsButton(manager: languageManager)
+                DSButtonLabel(
+                    AppStrings.Settings.refreshIDEsButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.refresh
                 )
-            )))
+            }
+            .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityIdentifier(AppAccessibilityIDs.Settings.refreshIDEsButton)
 
+            Spacer(minLength: 0)
+
             Button {
+                isIDEPopoverPresented = false
                 Task { await settingsStore.pickAndSelectCustomIDE() }
             } label: {
                 DSButtonLabel(
@@ -177,37 +197,46 @@ struct GeneralAppearanceSectionView: View {
                 )
             }
             .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityIdentifier(AppAccessibilityIDs.Settings.chooseCustomIDEButton)
         }
     }
+}
 
-    private var conversationsCard: some View {
-        DSSurfaceCard {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    Text(AppStrings.Settings.generalTitle(manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                    Text(AppStrings.Settings.conversationsSubtitle(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                }
+/// Раздел настроек standalone/scratch-диалогов (группа Not in Project -> Conversations).
+struct ConversationsSettingsSectionView: View {
+    @Environment(SettingsStore.self) private var settingsStore
+    @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
+    private var languageManager: LanguageManager {
+        injectedLanguageManager ?? .shared
+    }
+
+    private var autoCleanBinding: Binding<Bool> {
+        Binding(
+            get: { settingsStore.autoCleanEmptyScratchSessions },
+            set: { isEnabled in
+                Task { await settingsStore.setAutoCleanScratch(isEnabled) }
+            }
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            SettingsSectionHeader(
+                title: AppStrings.Settings.conversationsTabTitle(manager: languageManager),
+                subtitle: AppStrings.Settings.conversationsSubtitle(manager: languageManager)
+            )
+
+            DSSurfaceCard {
                 DSToggle(
                     title: AppStrings.Settings.autoCleanScratchTitle(manager: languageManager),
+                    subtitle: AppStrings.Settings.conversationsSubtitle(manager: languageManager),
                     isOn: autoCleanBinding,
                     accessibilityID: AppAccessibilityIDs.Settings.autoCleanScratchToggle
                 )
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-    }
-
-    private var displayedIDEs: [ExternalIDESelection] {
-        var result = settingsStore.installedIDEs
-        if let current = settingsStore.externalIDE,
-           !result.contains(where: { $0.id == current.id }) {
-            result.append(current)
-        }
-        return result
     }
 }

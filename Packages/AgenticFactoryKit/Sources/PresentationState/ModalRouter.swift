@@ -13,24 +13,26 @@ package typealias HarnessMCPServerDescriptor = MCPServerConfigurationDraft
 private enum ModalRouterTokens {
     static let settingsID = "modal.settings"
     static let diffPrefix = "modal.diff."
-    static let mcpEditorNewID = "modal.mcp.new"
-    static let mcpEditorPrefix = "modal.mcp."
-    static let modelEditorNewID = "modal.model.new"
-    static let modelEditorPrefix = "modal.model."
     static let browserTakeoverPrefix = "modal.browser-takeover."
     static let shadowDryRunPrefix = "modal.shadow-dry-run."
-    static let projectSettingsPrefix = "modal.project-settings."
     static let experimentalModalV2ID = "modal.experimental-v2"
     static let separator = ":"
 }
 
+/// Целевой раздел единого окна настроек для навигации и deep-link переходов.
+package enum SettingsSection: Hashable, Sendable {
+    case general
+    case appearance
+    case models(editingModelID: UUID? = nil)
+    case connectors(editingServerKey: String? = nil)
+    case project(id: UUID)
+    case conversations
+}
+
 /// Декларативный маршрут модального листа верхнего уровня рабочей среды.
 package enum WorkbenchModalDestination: Identifiable, Equatable {
-    case settings
-    case projectSettings(ProjectResourceConfig)
+    case settings(SettingsSection = .general)
     case diffViewer(sessionID: UUID, initialFilePath: String?)
-    case mcpConnectorEditor(HarnessMCPServerDescriptor?)
-    case modelEditor(LLMModelDescriptor?)
     case browserTakeover(sessionID: UUID)
     case shadowDryRunReview(sessionID: UUID)
     case experimentalModalV2
@@ -39,18 +41,9 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
         switch self {
         case .settings:
             return ModalRouterTokens.settingsID
-        case let .projectSettings(project):
-            return ModalRouterTokens.projectSettingsPrefix + project.id.uuidString
         case let .diffViewer(sessionID, initialFilePath):
             let suffix = initialFilePath ?? ""
             return ModalRouterTokens.diffPrefix + sessionID.uuidString + ModalRouterTokens.separator + suffix
-        case let .mcpConnectorEditor(descriptor):
-            guard let descriptor else { return ModalRouterTokens.mcpEditorNewID }
-            return ModalRouterTokens.mcpEditorPrefix + descriptor.scope.rawValue + ModalRouterTokens
-                .separator + descriptor.serverKey
-        case let .modelEditor(model):
-            guard let model else { return ModalRouterTokens.modelEditorNewID }
-            return ModalRouterTokens.modelEditorPrefix + model.id.uuidString
         case let .browserTakeover(sessionID):
             return ModalRouterTokens.browserTakeoverPrefix + sessionID.uuidString
         case let .shadowDryRunReview(sessionID):

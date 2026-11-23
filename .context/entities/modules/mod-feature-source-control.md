@@ -5,7 +5,7 @@ title: "Feature Source Control"
 summary: "Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, flat A/M/D changes list with Commit/Push and Revert All confirmation, checkout switching, and shadow dry-run review."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-19"
+updated_at: "2026-11-23"
 unit: "FeatureSourceControl"
 execution: "main-actor"
 visibility: "package"
@@ -19,7 +19,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/MultiFileDiffViewerModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/STUnifiedDiffTextViewBridge.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/ShadowDryRunReviewModalWidget.swift"
-test_files: []
+test_files:
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/WorkbenchAndFeatureWidgetsSmokeTests.swift"
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"

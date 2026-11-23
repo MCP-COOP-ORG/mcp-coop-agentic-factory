@@ -9,15 +9,20 @@ package extension AppAccessibilityIDs {
     enum Settings {
         package static let modal = scopedID("settings", "modal")
         package static let closeButton = scopedID("settings", "closeButton")
-        package static let sectionControl = scopedID("settings", "sectionControl")
+        package static let sidebar = scopedID("settings", "sidebar")
         package static let generalTab = scopedID("settings", "tabGeneral")
-        package static let runtimeTab = scopedID("settings", "tabRuntime")
+        package static let appearanceTab = scopedID("settings", "tabAppearance")
         package static let modelsTab = scopedID("settings", "tabModels")
+        package static let connectorsTab = scopedID("settings", "tabConnectors")
+        package static let conversationsTab = scopedID("settings", "tabConversations")
         package static let errorBanner = scopedID("settings", "errorBanner")
 
         package static let themeControl = scopedID("settings", "themeControl")
         package static let languageControl = scopedID("settings", "languageControl")
+        package static let externalIDEPopoverButton = scopedID("settings", "externalIDEPopoverButton")
+        package static let externalIDEPopover = scopedID("settings", "externalIDEPopover")
         package static let refreshIDEsButton = scopedID("settings", "refreshIDEsButton")
+        package static let refreshConnectorsButton = scopedID("settings", "refreshConnectorsButton")
         package static let chooseCustomIDEButton = scopedID("settings", "chooseCustomIDEButton")
         package static let clearIDEButton = scopedID("settings", "clearIDEButton")
         package static let autoCleanScratchToggle = scopedID("settings", "autoCleanScratchToggle")
@@ -28,7 +33,6 @@ package extension AppAccessibilityIDs {
         package static let sandboxRoutingPolicyControl = scopedID("settings", "sandboxRoutingPolicyControl")
 
         package static let addModelButton = scopedID("settings", "addModelButton")
-        package static let modelEditorModal = scopedID("settings", "modelEditorModal")
         package static let modelTitleField = scopedID("settings", "modelTitleField")
         package static let modelProviderField = scopedID("settings", "modelProviderField")
         package static let modelIdentifierField = scopedID("settings", "modelIdentifierField")
@@ -38,17 +42,13 @@ package extension AppAccessibilityIDs {
         package static let modelSaveButton = scopedID("settings", "modelSaveButton")
         package static let modelDeleteKeyButton = scopedID("settings", "modelDeleteKeyButton")
 
-        package static let mcpEditorModal = scopedID("settings", "mcpEditorModal")
         package static let mcpServerKeyField = scopedID("settings", "mcpServerKeyField")
         package static let mcpScopeControl = scopedID("settings", "mcpScopeControl")
         package static let mcpTransportControl = scopedID("settings", "mcpTransportControl")
         package static let mcpEndpointField = scopedID("settings", "mcpEndpointField")
         package static let mcpArgsField = scopedID("settings", "mcpArgsField")
-        package static let mcpEnvKeyField = scopedID("settings", "mcpEnvKeyField")
-        package static let mcpSecretField = scopedID("settings", "mcpSecretField")
         package static let mcpSaveButton = scopedID("settings", "mcpSaveButton")
 
-        package static let projectSettingsModal = scopedID("settings", "projectSettingsModal")
         package static let projectTrustToggle = scopedID("settings", "projectTrustToggle")
         package static let projectAllowedDomainField = scopedID("settings", "projectAllowedDomainField")
         package static let projectAddAllowedDomainButton = scopedID("settings", "projectAddAllowedDomainButton")
@@ -75,6 +75,30 @@ package extension AppAccessibilityIDs {
 
         package static func deleteModelButton(_ id: UUID) -> String {
             scopedID("settings", "deleteModelButton", item: id.uuidString)
+        }
+
+        package static func projectTab(_ id: UUID) -> String {
+            scopedID("settings", "tabProject", item: id.uuidString)
+        }
+
+        package static func connectorRow(_ serverID: String) -> String {
+            scopedID("settings", "connectorRow", item: serverID)
+        }
+
+        package static func editConnectorButton(_ serverID: String) -> String {
+            scopedID("settings", "editConnectorButton", item: serverID)
+        }
+
+        package static func reconnectConnectorButton(_ serverID: String) -> String {
+            scopedID("settings", "reconnectConnectorButton", item: serverID)
+        }
+
+        package static func deleteConnectorButton(_ serverID: String) -> String {
+            scopedID("settings", "deleteConnectorButton", item: serverID)
+        }
+
+        package static func connectorPresetCard(_ presetID: String) -> String {
+            scopedID("settings", "connectorPresetCard", item: presetID)
         }
     }
 }

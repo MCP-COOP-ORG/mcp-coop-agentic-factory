@@ -28,15 +28,17 @@ package nonisolated enum DSButtonSize: String, CaseIterable, Sendable {
 
     var pillHorizontalPadding: CGFloat {
         switch self {
-        case .s: DSSpacing.sm
-        case .m, .l: DSSpacing.md
+        case .s: DSSpacing.md
+        case .m: DSSpacing.lg
+        case .l: DSSpacing.xl
         }
     }
 
     var pillVerticalPadding: CGFloat {
         switch self {
-        case .s, .m: DSSpacing.xxs
-        case .l: DSSpacing.xs
+        case .s: DSSpacing.xs
+        case .m: DSSpacing.sm
+        case .l: DSSpacing.md
         }
     }
 }

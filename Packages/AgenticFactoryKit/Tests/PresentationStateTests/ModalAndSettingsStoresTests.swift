@@ -105,8 +105,27 @@ struct ModalAndSettingsStoresTests {
         let router = ModalRouter()
         let sessionID = PresentationPreviewSeeds.projectSessionID
 
-        router.present(.settings)
-        #expect(router.activeSheet == .settings)
+        router.present(.settings())
+        #expect(router.activeSheet == .settings())
+        #expect(router.activeSheet == .settings(.general))
+        #expect(router.activeSheet?.id == "modal.settings")
+
+        let modelID = PresentationPreviewSeeds.thinkingModelID
+        let projectID = UUID()
+        let deepLinks: [SettingsSection] = [
+            .general,
+            .appearance,
+            .models(editingModelID: modelID),
+            .connectors(editingServerKey: "git"),
+            .project(id: projectID),
+            .conversations
+        ]
+        for section in deepLinks {
+            let destination = WorkbenchModalDestination.settings(section)
+            router.present(destination)
+            #expect(router.activeSheet == destination)
+            #expect(destination.id == "modal.settings")
+        }
 
         let diffSheet = WorkbenchModalDestination.diffViewer(
             sessionID: sessionID,

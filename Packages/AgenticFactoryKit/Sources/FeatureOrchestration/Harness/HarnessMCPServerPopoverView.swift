@@ -319,14 +319,8 @@ struct HarnessMCPServerPopoverView: View {
             Spacer()
 
             Button {
-                let draft = HarnessMCPServerDescriptor(
-                    serverKey: snapshot.serverTitle,
-                    scope: snapshot.scope,
-                    transport: snapshot.transport,
-                    envKeyNames: snapshot.requiredEnvKeys
-                )
                 onDismiss()
-                modalRouter.present(.mcpConnectorEditor(draft))
+                modalRouter.present(.settings(.connectors(editingServerKey: snapshot.serverID)))
             } label: {
                 DSButtonLabel(
                     AppStrings.HarnessDeck.mcpEdit(manager: languageManager),

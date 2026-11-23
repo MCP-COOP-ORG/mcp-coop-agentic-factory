@@ -57,15 +57,18 @@ package struct DSModalConfiguration: Sendable {
     package var size: DSModalSize
     package var placement: DSModalPlacement
     package var cornerRadius: CGFloat
+    package var scrollsContent: Bool
 
     package init(
         size: DSModalSize = .adaptive,
         placement: DSModalPlacement = .center,
-        cornerRadius: CGFloat = ModalFrameTokens.cornerRadius
+        cornerRadius: CGFloat = ModalFrameTokens.cornerRadius,
+        scrollsContent: Bool = true
     ) {
         self.size = size
         self.placement = placement
         self.cornerRadius = cornerRadius
+        self.scrollsContent = scrollsContent
     }
 }
 
@@ -165,9 +168,17 @@ package struct DSModalFrame<Content: View>: View {
         let padding2 = ModalFrameTokens.contentPadding * 2
         Group {
             if let fixed = configuration.size.fixedSize {
-                ScrollView {
-                    content()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if configuration.scrollsContent {
+                        ScrollView {
+                            content()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } else {
+                        content()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .clipped()
+                    }
                 }
                 .padding(ModalFrameTokens.innerPadding)
                 .frame(width: fixed.width - padding2, height: fixed.height - padding2)

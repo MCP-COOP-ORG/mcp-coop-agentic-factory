@@ -2,10 +2,10 @@
 id: "mod:feature-settings"
 entityType: "Module"
 title: "Feature Settings"
-summary: "Application preferences and modal editor suite covering appearance/locale, external IDEs, runtime/sandbox policies, LLM model chains, and MCP connectors."
+summary: "Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, inline Models and MCP Connectors catalogs, per-project trust/egress, and scratch Conversations."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-23"
 unit: "FeatureSettings"
 execution: "main-actor"
 visibility: "package"
@@ -13,15 +13,16 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["preferences-ui", "model-catalog", "mcp-configuration"]
 source_files:
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/MCPConnectorEditorModalWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelAndMCPEditorModals.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/MCPConnectorFormView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelEditorFormView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Models/ModelsCatalogSectionView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ConnectorsSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/GeneralAppearanceSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectSettingsModalWidget.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectSettingsSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/RuntimeSandboxSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/SettingsModalWidget.swift"
-test_files:
-  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/WorkbenchAndFeatureWidgetsSmokeTests.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Shared/SettingsSharedComponents.swift"
+test_files: []
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"
@@ -38,14 +39,14 @@ relations:
 ---
 # Feature Settings
 
-Application preferences and modal editor suite covering appearance/locale, external IDEs, runtime/sandbox policies, LLM model chains, and MCP connectors.
+Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, inline Models and MCP Connectors catalogs, per-project trust/egress, and scratch Conversations.
 
 ## 1. Architectural Role
-- Provides SettingsModalWidget alongside ModelEditorModalWidget and MCPConnectorEditorModalWidget inside DSModalFrame.
-- Configures theme/language overrides, engineering/rate-limit/sandbox modes, Keychain-backed LLM model descriptors, and MCP server presets.
+- Provides the unified two-column `SettingsModalWidget` inside `DSModalFrame(.large, scrollsContent: false)` with deep-link `SettingsSection` navigation (`General`, `Appearance`, `Models`, `Connectors`, `Projects`, `Conversations`).
+- Embeds inline `ModelEditorFormView`, `MCPConnectorFormView` (with horizontal `Popular Connectors Catalog`), and `ProjectSettingsSectionView` with shared `SettingsSharedComponents`.
 
 ## 2. Hard Invariants & Boundaries
-- Consumes SettingsStore, OrchestrationStore, and ModalRouter via environment; forbids direct UserDefaults, Keychain, file panel, or Engine* calls.
+- Consumes `SettingsStore`, `ProjectsStore`, `OrchestrationStore`, and `ModalRouter` via environment; forbids direct `UserDefaults`, Keychain, `NSOpenPanel`, `AppKit`, or `Engine*` imports.
 
 ## 3. State & Data Rules
-- Manages local form draft buffers inside modal editors and commits validated changes via store action ports.
+- Manages ephemeral local form drafts inside inline editors (auto-scrolling on edit/preset selection and resetting silently on tab switch or close) and commits validated mutations via store action ports.

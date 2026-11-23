@@ -261,7 +261,7 @@ package struct MultiFileDiffViewerModalWidget: View {
             .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerOpenIDEButton)
         } else {
             Button {
-                modalRouter.present(.settings)
+                modalRouter.present(.settings(.appearance))
             } label: {
                 DSButtonLabel(
                     AppStrings.SourceControl.diffAddIDEButton(manager: languageManager),

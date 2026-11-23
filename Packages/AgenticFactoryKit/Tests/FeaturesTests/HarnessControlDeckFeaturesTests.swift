@@ -1,5 +1,5 @@
 // ABOUTME: FeaturesTests/HarnessControlDeckFeaturesTests.swift
-// ROLE: Smoke-тесты рендера 5-зонного HarnessAndMCPWidget и модального редактора MCPConnectorEditorModalWidget.
+// ROLE: Smoke-тесты рендера 5-зонного HarnessAndMCPWidget и раздела Connectors в SettingsModalWidget.
 // BOUNDARIES: Тесты SwiftUI через NSHostingView без запуска сетевых сервисов и дискового I/O.
 // CONTEXT: Гарантирует корректную инициализацию и раскладку новых представлений в light/dark и пустом состоянии.
 
@@ -32,15 +32,17 @@ struct HarnessControlDeckFeaturesTests {
     }
 
     @Test
-    func `MCPConnectorEditorModalWidget renders cleanly with presets`() {
+    func `SettingsModalWidget Connectors section renders cleanly with presets`() {
         let store = OrchestrationStore(initialSnapshot: .previewSample)
-        let view = MCPConnectorEditorModalWidget(existingServer: nil)
+        let view = SettingsModalWidget(initialSection: .connectors())
+            .environment(SettingsStore.previewMock())
+            .environment(ProjectsStore.previewMock())
             .environment(store)
             .environment(ModalRouter.previewMock())
             .environment(LanguageManager.shared)
 
         let host = NSHostingView(rootView: view)
-        host.frame = NSRect(x: 0, y: 0, width: 640, height: 640)
+        host.frame = NSRect(x: 0, y: 0, width: 1000, height: 740)
         host.layoutSubtreeIfNeeded()
         #expect(host.fittingSize.width >= 0)
     }

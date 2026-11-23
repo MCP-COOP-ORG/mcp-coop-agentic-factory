@@ -153,7 +153,7 @@ struct CompactProjectRowView: View {
         Divider()
 
         Button {
-            modalRouter.present(.projectSettings(project))
+            modalRouter.present(.settings(.project(id: project.id)))
         } label: {
             Label(AppStrings.Projects.projectSettings(manager: languageManager), systemImage: AppSymbols.settings)
         }

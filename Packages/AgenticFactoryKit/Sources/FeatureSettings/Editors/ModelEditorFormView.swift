@@ -1,18 +1,20 @@
-// ABOUTME: FeatureSettings/Editors/ModelAndMCPEditorModals.swift
-// ROLE: Модальный редактор модели LLM и общие вспомогательные компоненты форм редакторов настроек.
-// BOUNDARIES: Чистые SwiftUI-формы внутри DSModalFrame; делегирует сохранение в SettingsStore и ModalRouter.
-// CONTEXT: Обеспечивает редактирование и добавление LLMModelDescriptor, а также переиспользуемые EditorFieldRow и EditorModalFooter.
+// ABOUTME: FeatureSettings/Editors/ModelEditorFormView.swift
+// ROLE: Инлайн-форма редактирования модели LLM ModelEditorFormView и общие вспомогательные поля форм настроек.
+// BOUNDARIES: Чистые SwiftUI-формы поверх DesignSystem и SettingsStore; без импортов Engine* или AppKit.
+// CONTEXT: Обеспечивает инлайн-создание и редактирование LLMModelDescriptor, а также общие EditorFieldRow и EditorModalFooter.
 
-package import Domain
-package import PresentationState
-package import SwiftUI
 import DesignSystem
+import Domain
+import PresentationState
+import SwiftUI
 
-package struct ModelEditorModalWidget: View {
+/// Инлайн-форма создания и редактирования модели LLM для раздела Models единого окна настроек.
+struct ModelEditorFormView: View {
     private let existingModel: LLMModelDescriptor?
+    private let onCancel: () -> Void
+    private let onSaved: () -> Void
 
     @Environment(SettingsStore.self) private var settingsStore
-    @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
     @State private var title: String
@@ -22,8 +24,14 @@ package struct ModelEditorModalWidget: View {
     @State private var isDefault: Bool
     @State private var apiKey: String = ""
 
-    package init(existingModel: LLMModelDescriptor?) {
+    init(
+        existingModel: LLMModelDescriptor?,
+        onCancel: @escaping () -> Void,
+        onSaved: @escaping () -> Void
+    ) {
         self.existingModel = existingModel
+        self.onCancel = onCancel
+        self.onSaved = onSaved
         _title = State(initialValue: existingModel?.title ?? "")
         _provider = State(initialValue: existingModel?.provider ?? LLMProviderPreset.openRouter.rawValue)
         _modelIdentifier = State(initialValue: existingModel?.modelIdentifier ?? "")
@@ -55,48 +63,37 @@ package struct ModelEditorModalWidget: View {
         }
     }
 
-    package var body: some View {
-        DSModalFrame(
-            title: existingModel == nil
-                ? AppStrings.Settings.modelsSectionAdd(manager: languageManager)
-                : AppStrings.Settings.modelEditModalTitle(manager: languageManager),
-            systemImage: AppSymbols.cpu,
-            onClose: {
-                modalRouter.dismissSheet()
-            }
-        ) {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                modalContent
-                DSDivider()
-                HStack(spacing: DSSpacing.md) {
-                    Spacer(minLength: 0)
-                    EditorModalFooter(
-                        cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
-                        saveTitle: AppStrings.Settings.modelsSaveButton(manager: languageManager),
-                        saveAccessibilityID: AppAccessibilityIDs.Settings.modelSaveButton,
-                        isSaveDisabled: !canSave,
-                        onCancel: { modalRouter.dismissSheet() },
-                        onSave: { saveModel() }
-                    ) {
-                        if let existingModel, hasConfiguredKey {
-                            Button {
-                                Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
-                            } label: {
-                                DSButtonLabel(AppStrings.Settings.removeAPIKeyButton(manager: languageManager))
-                            }
-                            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-                            .accessibilityIdentifier(AppAccessibilityIDs.Settings.modelDeleteKeyButton)
-                        }
+    var body: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            formFields
+            DSDivider()
+            EditorModalFooter(
+                cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
+                saveTitle: AppStrings.Settings.modelsSaveButton(manager: languageManager),
+                saveAccessibilityID: AppAccessibilityIDs.Settings.modelSaveButton,
+                isSaveDisabled: !canSave,
+                onCancel: handleCancel,
+                onSave: saveModel
+            ) {
+                if let existingModel, hasConfiguredKey {
+                    Button {
+                        Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
+                    } label: {
+                        DSButtonLabel(AppStrings.Settings.removeAPIKeyButton(manager: languageManager))
                     }
+                    .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Settings.modelDeleteKeyButton)
                 }
             }
         }
-        .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.modelEditorModal)
+        .onChange(of: existingModel) { _, updatedModel in
+            syncFields(from: updatedModel)
+        }
     }
 
-    private var modalContent: some View {
+    private var formFields: some View {
         VStack(alignment: .leading, spacing: DSSpacing.md) {
-            fieldRow(label: AppStrings.Settings.modelFieldTitle(manager: languageManager)) {
+            EditorFieldRow(label: AppStrings.Settings.modelFieldTitle(manager: languageManager)) {
                 DSTextField(
                     placeholder: AppStrings.Settings.modelFieldTitlePlaceholder(manager: languageManager),
                     text: $title,
@@ -106,7 +103,7 @@ package struct ModelEditorModalWidget: View {
 
             providerFieldRow
 
-            fieldRow(label: AppStrings.Settings.modelFieldModelID(manager: languageManager)) {
+            EditorFieldRow(label: AppStrings.Settings.modelFieldModelID(manager: languageManager)) {
                 DSTextField(
                     placeholder: AppStrings.Settings.modelFieldModelIDPlaceholder(manager: languageManager),
                     text: $modelIdentifier,
@@ -114,7 +111,7 @@ package struct ModelEditorModalWidget: View {
                 )
             }
 
-            fieldRow(label: AppStrings.Settings.modelFieldTag(manager: languageManager)) {
+            EditorFieldRow(label: AppStrings.Settings.modelFieldTag(manager: languageManager)) {
                 DSSegmentedControl(
                     items: tagItems,
                     selection: $recommendedTag,
@@ -123,7 +120,7 @@ package struct ModelEditorModalWidget: View {
                 )
             }
 
-            fieldRow(label: AppStrings.Settings.modelFieldAPIKey(manager: languageManager)) {
+            EditorFieldRow(label: AppStrings.Settings.modelFieldAPIKey(manager: languageManager)) {
                 DSTextField(
                     placeholder: AppStrings.Settings.modelFieldAPIKeyPlaceholder(manager: languageManager),
                     text: $apiKey,
@@ -141,7 +138,7 @@ package struct ModelEditorModalWidget: View {
     }
 
     private var providerFieldRow: some View {
-        fieldRow(label: AppStrings.Settings.modelFieldProvider(manager: languageManager)) {
+        EditorFieldRow(label: AppStrings.Settings.modelFieldProvider(manager: languageManager)) {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: DSSpacing.xs) {
@@ -157,8 +154,7 @@ package struct ModelEditorModalWidget: View {
                     }
                 }
                 DSTextField(
-                    placeholder: AppStrings.Settings
-                        .modelFieldProviderPlaceholder(manager: languageManager),
+                    placeholder: AppStrings.Settings.modelFieldProviderPlaceholder(manager: languageManager),
                     text: $provider,
                     accessibilityID: AppAccessibilityIDs.Settings.modelProviderField
                 )
@@ -166,8 +162,18 @@ package struct ModelEditorModalWidget: View {
         }
     }
 
-    private func fieldRow(label: String, @ViewBuilder field: () -> some View) -> some View {
-        EditorFieldRow(label: label, content: field())
+    private func handleCancel() {
+        syncFields(from: nil)
+        onCancel()
+    }
+
+    private func syncFields(from model: LLMModelDescriptor?) {
+        title = model?.title ?? ""
+        provider = model?.provider ?? LLMProviderPreset.openRouter.rawValue
+        modelIdentifier = model?.modelIdentifier ?? ""
+        recommendedTag = model?.recommendedTag ?? .thinking
+        isDefault = model?.isDefault ?? false
+        apiKey = ""
     }
 
     private func saveModel() {
@@ -188,15 +194,15 @@ package struct ModelEditorModalWidget: View {
                 descriptor,
                 apiKey: trimmedKey.isEmpty ? nil : trimmedKey
             )
-            modalRouter.dismissSheet()
+            syncFields(from: nil)
+            onSaved()
         }
     }
 }
 
-#Preview("Model Editor Modal") {
-    ModelEditorModalWidget(existingModel: nil)
+#Preview("ModelEditorFormView") {
+    ModelEditorFormView(existingModel: nil, onCancel: {}, onSaved: {})
         .environment(SettingsStore.previewMock())
-        .environment(ModalRouter.previewMock())
         .environment(LanguageManager.shared)
         .padding()
 }
@@ -204,17 +210,7 @@ package struct ModelEditorModalWidget: View {
 struct EditorFieldRow<Field: View>: View {
     @Environment(\.theme) private var theme
     let label: String
-    let content: Field
-
-    init(label: String, content: Field) {
-        self.label = label
-        self.content = content
-    }
-
-    init(label: String, @ViewBuilder content: () -> Field) {
-        self.label = label
-        self.content = content()
-    }
+    @ViewBuilder let content: Field
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.xs) {
@@ -238,17 +234,19 @@ struct EditorModalFooter<LeadingAccessory: View>: View {
     var body: some View {
         HStack(spacing: DSSpacing.md) {
             leadingAccessory()
-            Spacer()
+            Spacer(minLength: 0)
             Button(action: onCancel) {
                 DSButtonLabel(cancelTitle)
             }
-            .buttonStyle(.ds(.bare(tone: .neutral, size: .m)))
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .fixedSize(horizontal: true, vertical: false)
 
             Button(action: onSave) {
                 DSButtonLabel(saveTitle)
             }
             .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
             .disabled(isSaveDisabled)
+            .fixedSize(horizontal: true, vertical: false)
             .optionalAccessibilityIdentifier(saveAccessibilityID)
         }
     }

@@ -84,8 +84,8 @@ struct ModalHostAndShowcaseTests {
         #expect(resolutions == [.approveOnce, .deny])
 
         // 3. Модальный лист
-        router.present(.settings)
-        #expect(router.activeSheet == .settings)
+        router.present(.settings())
+        #expect(router.activeSheet == .settings())
         router.dismissSheet()
         #expect(router.activeSheet == nil)
     }

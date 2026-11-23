@@ -43,7 +43,7 @@ public struct WorkbenchRootView: View {
                 workbench.modalRouter.present(.experimentalModalV2)
             },
             onSettings: {
-                workbench.modalRouter.present(.settings)
+                workbench.modalRouter.present(.settings())
             },
             headerCenter: {
                 WorkbenchHeaderBreadcrumbsView()

@@ -8160,13 +8160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No MCP connectors configured yet. Pick a preset above or add a custom server below."
+            "value": "No MCP connectors configured yet. Pick a preset or add your own server below."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "MCP-коннекторы ещё не настроены. Выберите готовый пресет выше или добавьте свой сервер ниже."
+            "value": "MCP-коннекторы ещё не настроены. Выберите готовый пресет или добавьте свой сервер ниже."
           }
         }
       }
@@ -8203,6 +8203,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить коннектор"
+          }
+        }
+      }
+    },
+    "settings.connectors.edit.title": {
+      "comment": "Heading for inline MCP connector form when editing an existing server",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit MCP Connector"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редактировать MCP-коннектор"
           }
         }
       }
@@ -8279,42 +8297,6 @@
         }
       }
     },
-    "settings.connectors.field.envKeys.label": {
-      "comment": "Label for the comma-separated secret environment variable names",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Required Secret Keys (Keychain)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ключи секретов (Keychain)"
-          }
-        }
-      }
-    },
-    "settings.connectors.field.envKeys.placeholder": {
-      "comment": "Placeholder for the secret environment variable names",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GITHUB_PERSONAL_ACCESS_TOKEN"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GITHUB_PERSONAL_ACCESS_TOKEN"
-          }
-        }
-      }
-    },
     "settings.connectors.field.name.label": {
       "comment": "Label for the server key field in Connectors settings",
       "extractionState": "manual",
@@ -8365,42 +8347,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Область конфигурации"
-          }
-        }
-      }
-    },
-    "settings.connectors.field.secretValue.label": {
-      "comment": "Label for the primary secret value SecureField",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Secret / API Token (Saved in Keychain)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Секрет / API-токен (в связке ключей Keychain)"
-          }
-        }
-      }
-    },
-    "settings.connectors.field.secretValue.placeholder": {
-      "comment": "Placeholder for the primary secret value SecureField",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stored securely in macOS Keychain (never written to disk)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Безопасно хранится в macOS Keychain (не пишется на диск)"
           }
         }
       }
@@ -8729,6 +8675,24 @@
         }
       }
     },
+    "settings.connectors.toolsCountFormat": {
+      "comment": "Compact badge showing discovered MCP tools count on a server row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tools"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld инстр."
+          }
+        }
+      }
+    },
     "settings.conversations.autoCleanTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -8760,6 +8724,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настройте параметры отдельных диалогов и хранение истории."
+          }
+        }
+      }
+    },
+    "settings.conversations.title": {
+      "comment": "Title for the Conversations section in the unified settings sidebar and header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversations"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диалоги"
           }
         }
       }
@@ -9583,23 +9565,6 @@
         }
       }
     },
-    "settings.project.modalTitle": {
-      "comment": "Modal title for project settings",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Project Settings"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройки проекта"
-          }
-        }
-      }
-    },
     "settings.project.networkSectionTitle": {
       "comment": "Section title for allowed network domains",
       "localizations": {
@@ -10045,36 +10010,38 @@
         }
       }
     },
-    "settings.tab.generalAndAppearance": {
+    "settings.sidebar.emptyProjectsPlaceholder": {
+      "comment": "Muted placeholder in the settings sidebar when no projects exist",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "General & Appearance"
+            "value": "No projects yet"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Общие и оформление"
+            "value": "Нет проектов"
           }
         }
       }
     },
-    "settings.tab.runtimeAndSandbox": {
+    "settings.sidebar.projectsGroup": {
+      "comment": "Header title for the Projects subgroup in the unified settings sidebar",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Runtime & Sandbox"
+            "value": "Projects"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Рантайм и песочница"
+            "value": "Проекты"
           }
         }
       }
