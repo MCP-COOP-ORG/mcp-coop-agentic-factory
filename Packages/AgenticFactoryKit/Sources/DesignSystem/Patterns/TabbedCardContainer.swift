@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Patterns/TabbedCardContainer.swift
-// ROLE: Универсальный составной паттерн карточки с трапециевидными вкладками, внутренней рамкой и слотами контролов.
-// BOUNDARIES: Полностью независим от WorkbenchShell и бизнес-сторов; запрещены статические свойства внутри generic-типов.
-// CONTEXT: Ключевой карточный контейнер DesignSystem/Patterns для встраивания в слоты WorkbenchShell.
+// ROLE: Универсальный карточный паттерн с Liquid Glass рамкой, бесшовными трапециевидными вкладками и утопленной областью.
+// BOUNDARIES: Полностью независим от WorkbenchShell и бизнес-сторов; без PreferenceKey/GeometryReader для синхронной анимации.
+// CONTEXT: Ключевой карточный контейнер DesignSystem/Patterns для встраивания в четыре слота WorkbenchShell.
 
 package import SwiftUI
 
@@ -21,24 +21,16 @@ package nonisolated enum TabbedCardTabPlacement: Sendable, Equatable {
     }
 }
 
-/// Токены геометрии и тени универсального паттерна `TabbedCardContainer`.
+/// Токены геометрии универсального паттерна `TabbedCardContainer`.
 package nonisolated enum TabbedCardMetrics {
-    package static let bodyPadding: CGFloat = 10
+    package static let bodyPadding: CGFloat = 18
+    package static let sidebarInnerPadding: CGFloat = 10
     package static let accessoryBarPadding: CGFloat = 5
     package static let innerContentPadding: CGFloat = 5.5
-    package static let innerBorderWidth: CGFloat = 0.5
-    package static let innerBorderOpacity: Double = 0.8
-    package static let innerCornerRadius: CGFloat = 6
-    package static let innerShadowRadius: CGFloat = 2
-    package static let innerShadowOpacity: Double = 0.14
-    package static let innerShadowOffsetY: CGFloat = 1
-    package static let bodyCornerRadius: CGFloat = 10
+    package static let innerCornerRadius: CGFloat = DSRadius.sm
+    package static let bodyCornerRadius: CGFloat = DSRadius.lg
     package static let bodyTabEdgeCornerRadius: CGFloat = 1
-    package static let tabTopCornerRadius: CGFloat = 8
-    package static let borderWidth: CGFloat = DSStroke.strong
-    package static let shadowRadius: CGFloat = 10
-    package static let shadowOpacity: Double = 0.22
-    package static let shadowOffsetY: CGFloat = 4
+    package static let tabTopCornerRadius: CGFloat = DSRadius.md
     package static let tabRowZIndex: Double = 1
     package static let activeTabZIndex: Double = 100
     package static let tabHeight: CGFloat = 30
@@ -47,9 +39,9 @@ package nonisolated enum TabbedCardMetrics {
     package static let tabSlantWidth: CGFloat = 6
     package static let tabHorizontalPadding: CGFloat = 20
     package static let tabSpacing: CGFloat = -10
-    package static let tabContentSpacing: CGFloat = 6
+    package static let tabContentSpacing: CGFloat = DSSpacing.sm
     package static let tabRowEdgeInset: CGFloat = 0
-    package static let inactiveTabUnderlap: CGFloat = 6
+    static let inactiveTabSeamBleed: CGFloat = 12
 }
 
 /// Дескриптор вкладки для `TabbedCardContainer`.
@@ -67,27 +59,8 @@ package struct TabbedCardItem<ID: Hashable & Sendable>: Identifiable, Sendable {
     }
 }
 
-private struct TabbedCardBoundsValue<ID: Hashable & Sendable> {
-    var tabAnchors: [ID: Anchor<CGRect>] = [:]
-    var innerFrameAnchor: Anchor<CGRect>?
-}
-
-private struct TabbedCardBoundsPreferenceKey<ID: Hashable & Sendable>: PreferenceKey {
-    static var defaultValue: TabbedCardBoundsValue<ID> {
-        TabbedCardBoundsValue()
-    }
-
-    static func reduce(value: inout TabbedCardBoundsValue<ID>, nextValue: () -> TabbedCardBoundsValue<ID>) {
-        let next = nextValue()
-        value.tabAnchors.merge(next.tabAnchors, uniquingKeysWith: { _, latest in latest })
-        if let inner = next.innerFrameAnchor {
-            value.innerFrameAnchor = inner
-        }
-    }
-}
-
-/// Универсальный составной паттерн с папочными вкладками (сверху или снизу), управляемый как через внешний `Binding`,
-/// так и автономно.
+/// Универсальный составной паттерн с папочными Liquid Glass вкладками (сверху или снизу), управляемый как через внешний
+/// `Binding`, так и автономно.
 package struct TabbedCardContainer<
     ID: Hashable & Sendable,
     Content: View,
@@ -95,8 +68,8 @@ package struct TabbedCardContainer<
     BottomBar: View,
     LeadingGutter: View
 >: View {
-    @Environment(\.theme) private var theme
     @State private var internalSelectedTab: ID
+    @State private var tabWidths: [ID: CGFloat] = [:]
 
     private let externalSelection: Binding<ID>?
     private let items: [TabbedCardItem<ID>]
@@ -200,7 +173,7 @@ package struct TabbedCardContainer<
         )
     }
 
-    /// Подключает кастомный слот в левый гаттер карточки между внешним бордером и внутренней рамкой.
+    /// Подключает кастомный слот в левый гаттер карточки между внешним краем и внутренней рамкой.
     package func leadingGutter<G: View>(
         @ViewBuilder _ gutter: @escaping (ID) -> G
     ) -> TabbedCardContainer<ID, Content, TopBar, BottomBar, G> {
@@ -224,6 +197,7 @@ package struct TabbedCardContainer<
         let currentTab = activeSelection
         let showsTopBar = barVisibility.showsTop(currentTab, TopBar.self != EmptyView.self)
         let showsBottomBar = barVisibility.showsBottom(currentTab, BottomBar.self != EmptyView.self)
+        let activeMetrics = activeTabLayoutMetrics(for: currentTab)
 
         VStack(spacing: .zero) {
             if !tabPlacement.isBottom {
@@ -255,91 +229,96 @@ package struct TabbedCardContainer<
                 interactiveTabRow(currentTab: currentTab)
             }
         }
-        .backgroundPreferenceValue(TabbedCardBoundsPreferenceKey<ID>.self) { bounds in
-            GeometryReader { proxy in
-                let innerCutoutRect = surfaceConfig.hasRadialFade
-                    ? bounds.innerFrameAnchor.map { proxy[$0] }
-                    : nil
-                ZStack {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        if item.id != currentTab, let anchor = bounds.tabAnchors[item.id] {
-                            let rect = proxy[anchor]
-                            let inactiveZ = tabPlacement.isLeading
-                                ? Double(items.count - index)
-                                : Double(index + 1)
-                            InactiveTabStyledShape(
-                                shape: InactiveFolderTabShape(
-                                    underlap: TabbedCardMetrics.inactiveTabUnderlap,
-                                    isBottom: tabPlacement.isBottom
-                                ),
-                                borderWidth: TabbedCardMetrics.borderWidth
-                            )
-                            .frame(width: rect.width, height: rect.height)
-                            .position(x: rect.midX, y: rect.midY)
-                            .zIndex(inactiveZ)
-                        }
-                    }
+        .background {
+            ZStack(alignment: tabPlacement.isBottom ? .bottom : .top) {
+                inactiveTabsBackgroundRow(currentTab: currentTab)
+                    .zIndex(TabbedCardMetrics.tabRowZIndex)
 
-                    styledShape(
-                        UnifiedFolderCardShape(
-                            activeTabRect: bounds.tabAnchors[currentTab].map { proxy[$0] } ?? .zero,
+                Color.clear
+                    .dsLiquidGlassSurface(
+                        in: UnifiedFolderCardShape(
+                            activeTabEdgeOffset: activeMetrics.edgeOffset,
+                            activeTabWidth: activeMetrics.width,
                             placement: tabPlacement
-                        ),
-                        innerCutoutRect: innerCutoutRect
+                        )
                     )
                     .zIndex(TabbedCardMetrics.activeTabZIndex)
-                }
             }
             .allowsHitTesting(false)
         }
-        .overlayPreferenceValue(TabbedCardBoundsPreferenceKey<ID>.self) { bounds in
-            if LeadingGutter.self != EmptyView.self {
-                GeometryReader { proxy in
-                    if let anchor = bounds.innerFrameAnchor {
-                        let innerRect = proxy[anchor]
-                        leadingGutter(currentTab)
-                            .frame(width: TabbedCardMetrics.bodyPadding, height: innerRect.height)
-                            .position(
-                                x: TabbedCardMetrics.bodyPadding / 2,
-                                y: innerRect.midY
-                            )
-                    }
-                }
-            }
-        }
-        .compositingGroup()
-        .shadow(
-            color: theme.cardShadowColor.opacity(TabbedCardMetrics.shadowOpacity),
-            radius: TabbedCardMetrics.shadowRadius,
-            x: .zero,
-            y: TabbedCardMetrics.shadowOffsetY
-        )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func inactiveTabsBackgroundRow(currentTab: ID) -> some View {
+        let bleed = TabbedCardMetrics.inactiveTabSeamBleed
+        let tabShape = InactiveFolderTabShape(isBottom: tabPlacement.isBottom, seamBleed: bleed)
+        return HStack(
+            alignment: tabPlacement.isBottom ? .top : .bottom,
+            spacing: TabbedCardMetrics.tabSpacing
+        ) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                let width = tabWidths[item.id] ?? .zero
+                let inactiveZ = tabPlacement.isLeading ? Double(items.count - index) : Double(index + 1)
+                if item.id == currentTab || width <= .zero {
+                    Color.clear
+                        .frame(width: width, height: TabbedCardMetrics.tabHeight)
+                } else {
+                    Color.clear
+                        .frame(width: width, height: TabbedCardMetrics.tabHeight + bleed)
+                        .dsLiquidGlassSurface(in: tabShape, tintOpacity: DSOpacity.glassTintSubtle)
+                        .frame(
+                            width: width,
+                            height: TabbedCardMetrics.tabHeight,
+                            alignment: tabPlacement.isBottom ? .bottom : .top
+                        )
+                        .clipped()
+                        .zIndex(inactiveZ)
+                }
+            }
+        }
+        .padding(.horizontal, TabbedCardMetrics.tabRowEdgeInset)
+        .frame(maxWidth: .infinity, alignment: tabPlacement.isLeading ? .leading : .trailing)
+    }
+
+    private func activeTabLayoutMetrics(for currentTab: ID) -> (edgeOffset: CGFloat, width: CGFloat) {
+        let activeWidth = tabWidths[currentTab] ?? .zero
+        guard let activeIndex = items.firstIndex(where: { $0.id == currentTab }) else {
+            return (.zero, activeWidth)
+        }
+
+        var offset = TabbedCardMetrics.tabRowEdgeInset
+        if tabPlacement.isLeading {
+            for index in 0 ..< activeIndex {
+                offset += (tabWidths[items[index].id] ?? .zero) + TabbedCardMetrics.tabSpacing
+            }
+        } else {
+            for index in (activeIndex + 1) ..< items.count {
+                offset += (tabWidths[items[index].id] ?? .zero) + TabbedCardMetrics.tabSpacing
+            }
+        }
+        return (offset, activeWidth)
+    }
+
     private func innerContentSurface(currentTab: ID) -> some View {
-        content(currentTab)
+        let shape = RoundedRectangle(cornerRadius: TabbedCardMetrics.innerCornerRadius, style: .continuous)
+        return content(currentTab)
             .padding(.horizontal, innerHorizontalPadding)
             .padding(.vertical, innerVerticalPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 TabbedCardInnerSurface(
                     config: surfaceConfig,
-                    cornerRadius: TabbedCardMetrics.innerCornerRadius,
-                    innerShadowRadius: TabbedCardMetrics.innerShadowRadius,
-                    innerShadowOpacity: TabbedCardMetrics.innerShadowOpacity,
-                    innerShadowOffsetY: TabbedCardMetrics.innerShadowOffsetY
+                    cornerRadius: TabbedCardMetrics.innerCornerRadius
                 )
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: TabbedCardMetrics.innerCornerRadius, style: .continuous)
-                    .strokeBorder(
-                        theme.borderStrong.opacity(TabbedCardMetrics.innerBorderOpacity),
-                        lineWidth: TabbedCardMetrics.innerBorderWidth
-                    )
-            )
-            .anchorPreference(key: TabbedCardBoundsPreferenceKey<ID>.self, value: .bounds) {
-                TabbedCardBoundsValue(innerFrameAnchor: $0)
+            .clipShape(shape)
+            .overlay(alignment: .leading) {
+                if LeadingGutter.self != EmptyView.self {
+                    leadingGutter(currentTab)
+                        .frame(width: TabbedCardMetrics.bodyPadding)
+                        .frame(maxHeight: .infinity)
+                        .offset(x: -TabbedCardMetrics.bodyPadding)
+                }
             }
     }
 
@@ -349,25 +328,6 @@ package struct TabbedCardContainer<
         } else {
             internalSelectedTab = id
         }
-    }
-
-    private func styledShape(_ shape: some Shape, innerCutoutRect: CGRect? = nil) -> some View {
-        EvenOddCutoutShape(
-            base: shape,
-            cutoutRect: innerCutoutRect,
-            cutoutCornerRadius: TabbedCardMetrics.innerCornerRadius
-        )
-        .fill(theme.surfaceContent, style: FillStyle(eoFill: true))
-        .overlay(
-            shape.stroke(
-                theme.borderStrong,
-                style: StrokeStyle(
-                    lineWidth: TabbedCardMetrics.borderWidth,
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-        )
     }
 
     private func interactiveTabRow(currentTab: ID) -> some View {
@@ -386,12 +346,17 @@ package struct TabbedCardContainer<
                     accessibilityID: item.accessibilityID,
                     action: { selectTab(item.id) }
                 )
-                .anchorPreference(key: TabbedCardBoundsPreferenceKey<ID>.self, value: .bounds) {
-                    TabbedCardBoundsValue(tabAnchors: [item.id: $0])
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    if tabWidths[item.id] != newWidth {
+                        tabWidths[item.id] = newWidth
+                    }
                 }
                 .zIndex(isActive ? TabbedCardMetrics.activeTabZIndex : inactiveZ)
             }
         }
+        .padding(.horizontal, TabbedCardMetrics.tabRowEdgeInset)
         .frame(maxWidth: .infinity, alignment: tabPlacement.isLeading ? .leading : .trailing)
         .zIndex(TabbedCardMetrics.tabRowZIndex)
     }
@@ -432,13 +397,14 @@ private struct FolderTabButton: View {
     let action: () -> Void
 
     var body: some View {
+        let shape = InactiveFolderTabShape(isBottom: isBottom)
         Button(action: action) {
             FolderTabLabelView(
                 title: title,
                 systemImage: systemImage,
                 isHighlighted: isActive || isHovered
             )
-            .contentShape(InactiveFolderTabShape(underlap: .zero, isBottom: isBottom))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()

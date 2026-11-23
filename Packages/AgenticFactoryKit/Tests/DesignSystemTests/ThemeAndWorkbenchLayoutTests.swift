@@ -34,15 +34,15 @@ private enum TestLayoutTokens {
     static let settingsID = "af.shell.settings"
     static let swapTrailingID = "af.shell.swapSidebarsTrailing"
     static let toggleRightID = "af.shell.toggleRightSidebar"
-    static let slotPadding: CGFloat = 20
+    static let slotPadding: CGFloat = 12
     static let centerVerticalOverlapPadding: CGFloat = -8
 }
 
 private enum TestTabbedCardTokens {
-    static let bodyPadding: CGFloat = 10
+    static let bodyPadding: CGFloat = 18
+    static let sidebarInnerPadding: CGFloat = 10
     static let bodyCornerRadius: CGFloat = 10
     static let tabTopCornerRadius: CGFloat = 8
-    static let borderWidth: CGFloat = 2
     static let tabRowEdgeInset: CGFloat = 0
     static let conversationsSymbol = "bubble.left.and.bubble.right"
     static let projectsSymbol = "folder"
@@ -224,9 +224,9 @@ struct WorkbenchLayoutStateTests {
     func `Verifies tabbed card metrics, sidebar tab descriptors, SF Symbols, and accessibility IDs`() {
         #expect(WorkbenchLayoutMetrics.slotPadding == TestLayoutTokens.slotPadding)
         #expect(TabbedCardMetrics.bodyPadding == TestTabbedCardTokens.bodyPadding)
+        #expect(TabbedCardMetrics.sidebarInnerPadding == TestTabbedCardTokens.sidebarInnerPadding)
         #expect(TabbedCardMetrics.bodyCornerRadius == TestTabbedCardTokens.bodyCornerRadius)
         #expect(TabbedCardMetrics.tabTopCornerRadius == TestTabbedCardTokens.tabTopCornerRadius)
-        #expect(TabbedCardMetrics.borderWidth == TestTabbedCardTokens.borderWidth)
 
         #expect(WorkbenchLeadingSidebarTab.allCases == [.projects, .conversations])
         #expect(WorkbenchLeadingSidebarTab.conversations.systemImage == TestTabbedCardTokens.conversationsSymbol)

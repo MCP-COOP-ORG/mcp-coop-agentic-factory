@@ -19,6 +19,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSChatPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSConcentricRingsView.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSGitBranchIcon.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSGlassSurfacePrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSIconFilterBar.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSInputAndSelectionPrimitives.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Primitives/DSSurfaceAndBadgePrimitives.swift"
@@ -31,7 +32,7 @@ relations: []
 Foundational atomic controls built on unified DSButtonStyle (Bare/Pill x S/M/L x DSTone), DSButtonLabel, and DSButtonTokenResolver, plus DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, and DSDivider.
 
 ## 1. Architectural Role
-- Implements the single-source-of-truth native ButtonStyle strategy (`DSButtonStyle` + `DSButtonTokenResolver`), shared Liquid Glass surface modifiers (`.dsLiquidGlassSurface`, `.dsGlassHeaderPill`), and core surface/input atoms over ThemePalette, DSTypography, PointerHoverBridge, and DesignSystem scale tokens.
+- Implements the single-source-of-truth native ButtonStyle strategy (`DSButtonStyle` + `DSButtonTokenResolver`), unified Liquid Glass and recessed Metal-grain surface primitives (`DSGlassSurfacePrimitives`: `.dsLiquidGlassSurface` with optional matte backing for thin bars, `DSRecessedSurfaceBackground` / `.dsRecessedSurface`), and core surface/input atoms over ThemePalette, DSTypography, PointerHoverBridge, and DesignSystem scale tokens.
 - Eliminates system Aqua bezels via `.buttonStyle(.ds(...))` for all interactive buttons and `.buttonStyle(.plain)` strictly for structural containers/toggles/segments, with `.focusEffectDisabled()`, native press feedback, tooltips, and unified pointer hover.
 
 ## 2. Hard Invariants & Boundaries

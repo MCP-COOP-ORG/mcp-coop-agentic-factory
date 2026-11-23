@@ -22,11 +22,6 @@ private enum ModalFrameTokens {
     static let largeSize = CGSize(width: largeWidth, height: largeHeight)
     static let contentPadding: CGFloat = 20
     static let innerPadding: CGFloat = 5
-    static let innerCornerRadius: CGFloat = DSRadius.sm
-    static let innerShadowRadius: CGFloat = 3
-    static let innerShadowY: CGFloat = 1
-    static let innerShadowOpacity: Double = 0.45
-    static let grainIntensity: Float = 0.025
     static let headerIconSize: CGFloat = 14
     static let headerTitleSize: CGFloat = 16
     static let closeBarPadding: CGFloat = 10
@@ -149,7 +144,6 @@ package struct DSModalFrame<Content: View>: View {
                             .lineLimit(1)
                     }
                 }
-                .dsGlassHeaderPill()
             }
 
             if let onClose {
@@ -193,24 +187,6 @@ package struct DSModalFrame<Content: View>: View {
                 )
             }
         }
-        .background(
-            RoundedRectangle(cornerRadius: ModalFrameTokens.innerCornerRadius, style: .continuous)
-                .fill(
-                    theme.surfaceContent.shadow(
-                        .inner(
-                            color: Color(red: 0, green: 0, blue: 0).opacity(ModalFrameTokens.innerShadowOpacity),
-                            radius: ModalFrameTokens.innerShadowRadius,
-                            x: 0,
-                            y: ModalFrameTokens.innerShadowY
-                        )
-                    )
-                )
-                .colorEffect(
-                    ShaderLibrary.bundle(.module).fineGrainNoise(
-                        .float(ModalFrameTokens.grainIntensity)
-                    )
-                )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: ModalFrameTokens.innerCornerRadius, style: .continuous))
+        .dsRecessedSurface()
     }
 }

@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Patterns/TabbedCardSurfaceStyle.swift
-// ROLE: Конфигурация внутренней поверхности карточек TabbedCardContainer, радиальная маска и процедурная текстура сепии.
-// BOUNDARIES: Содержит исключительно визуальные токены, маску прозрачности и генерацию тайла шума в памяти.
-// CONTEXT: Используется в TabbedCardContainer и WorkbenchRootView для настройки фактуры и прозрачности слотов.
+// ROLE: Конфигурация внутренней поверхности TabbedCardContainer и эллиптическая маска прозрачности поверх DSRecessedSurfaceBackground.
+// BOUNDARIES: Содержит исключительно визуальную конфигурацию и маску прозрачности без бизнес-логики и CPU-генерации шума.
+// CONTEXT: Используется в TabbedCardContainer и WorkbenchRootView для настройки сепии и радиального просветления слотов.
 
 package import SwiftUI
 
@@ -31,7 +31,7 @@ package nonisolated struct TabbedCardSurfaceConfig: Sendable, Equatable {
         self.edgeOpacity = edgeOpacity
     }
 
-    /// Тёплый матовый оттенок сепии с минимальной бумажной текстурой (по умолчанию).
+    /// Тёплый матовый оттенок сепии с Metal-зерном (по умолчанию).
     package static let sepia = TabbedCardSurfaceConfig(
         hasSepiaGrain: true,
         centerOpacity: PresetTokens.opaqueOpacity,
@@ -89,195 +89,25 @@ struct TabbedCardRadialFadeMask: View {
     }
 }
 
-/// Переиспользуемый слой сепия-оттенка и процедурного бумажного зерна (DRY для карточек и неактивных вкладок).
-struct SepiaGrainLayer: View {
-    private enum GrainTokens {
-        static let grainTileScale: CGFloat = 0.5
-        static let tileSize: Int = 128
-        static let bitsPerComponent: Int = 8
-        static let bytesPerPixel: Int = 1
-        static let baseLuminance: UInt8 = 128
-        static let grainAmplitude: UInt64 = 72
-        static let halfAmplitude: Int = 36
-        static let prngSeed: UInt64 = 0x9E37_79B9_7F4A_7C15
-        static let shiftA: UInt64 = 13
-        static let shiftB: UInt64 = 7
-        static let shiftC: UInt64 = 17
-        static let unitDisplayScale: CGFloat = 1
-    }
-
-    private static let cachedGrainImage: Image = makeGrainImage()
-
-    private let tintHex: UInt32
-    private let tintOpacity: Double
-    private let grainOpacity: Double
-
-    init(tintHex: UInt32, tintOpacity: Double, grainOpacity: Double) {
-        self.tintHex = tintHex
-        self.tintOpacity = tintOpacity
-        self.grainOpacity = grainOpacity
-    }
-
-    var body: some View {
-        ZStack {
-            Color(hex: tintHex)
-                .opacity(tintOpacity)
-
-            Rectangle()
-                .fill(
-                    ImagePaint(
-                        image: Self.cachedGrainImage,
-                        scale: GrainTokens.grainTileScale
-                    )
-                )
-                .blendMode(.softLight)
-                .opacity(grainOpacity)
-        }
-        .allowsHitTesting(false)
-    }
-
-    private static func makeGrainImage() -> Image {
-        let size = GrainTokens.tileSize
-        let count = size * size
-        var pixels = [UInt8](repeating: GrainTokens.baseLuminance, count: count)
-        var state = GrainTokens.prngSeed
-
-        for index in pixels.indices {
-            state ^= state << GrainTokens.shiftA
-            state ^= state >> GrainTokens.shiftB
-            state ^= state << GrainTokens.shiftC
-            let delta = Int(state % GrainTokens.grainAmplitude) - GrainTokens.halfAmplitude
-            let value = Int(GrainTokens.baseLuminance) + delta
-            pixels[index] = UInt8(clamping: value)
-        }
-
-        let data = Data(pixels)
-        let colorSpace = CGColorSpaceCreateDeviceGray()
-        // Параметр decode передаётся как nil; буфер пикселей и CGDataProvider полностью владеют данными в текущем
-        // скоупе.
-        guard
-            let provider = CGDataProvider(data: data as CFData),
-            let cgImage = unsafe CGImage(
-                width: size,
-                height: size,
-                bitsPerComponent: GrainTokens.bitsPerComponent,
-                bitsPerPixel: GrainTokens.bitsPerComponent,
-                bytesPerRow: size * GrainTokens.bytesPerPixel,
-                space: colorSpace,
-                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
-                provider: provider,
-                decode: nil,
-                shouldInterpolate: false,
-                intent: .defaultIntent
-            )
-        else {
-            return Image(size: CGSize(width: size, height: size)) { _ in }
-        }
-
-        return Image(
-            decorative: cgImage,
-            scale: GrainTokens.unitDisplayScale,
-            orientation: .up
-        )
-    }
-}
-
-private enum InactiveTabTokens {
-    static let baseFillOpacity: Double = 0.72
-    static let whiteSepiaTintHex: UInt32 = 0xF2EDE4
-    static let whiteSepiaTintOpacity: Double = 0.08
-    static let grainOpacity: Double = 0.10
-    static let borderOpacity: Double = 0.72
-}
-
-/// Полупрозрачная «белая сепия» с зерном и мягким контуром для неактивных вкладок `TabbedCardContainer`.
-struct InactiveTabStyledShape<TabShape: Shape>: View {
-    @Environment(\.theme) private var theme
-
-    private let shape: TabShape
-    private let borderWidth: CGFloat
-
-    init(shape: TabShape, borderWidth: CGFloat) {
-        self.shape = shape
-        self.borderWidth = borderWidth
-    }
-
-    var body: some View {
-        ZStack {
-            shape.fill(theme.surfaceContent.opacity(InactiveTabTokens.baseFillOpacity))
-            SepiaGrainLayer(
-                tintHex: InactiveTabTokens.whiteSepiaTintHex,
-                tintOpacity: InactiveTabTokens.whiteSepiaTintOpacity,
-                grainOpacity: InactiveTabTokens.grainOpacity
-            )
-        }
-        .clipShape(shape)
-        .overlay(
-            shape.stroke(
-                theme.borderStrong.opacity(InactiveTabTokens.borderOpacity),
-                style: StrokeStyle(
-                    lineWidth: borderWidth,
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-        )
-    }
-}
-
-/// Внутренняя подложка рабочей области карточки с опциональной сепией, зерном и радиальной прозрачностью.
+/// Внутренняя утопленная подложка рабочей области карточки поверх единого `DSRecessedSurfaceBackground`.
 struct TabbedCardInnerSurface: View {
-    private enum SurfaceTokens {
-        static let sepiaTintHex: UInt32 = 0xD4B88C
-        static let sepiaTintOpacity: Double = 0.035
-        static let grainOpacity: Double = 0.08
-    }
-
-    @Environment(\.theme) private var theme
-
     private let config: TabbedCardSurfaceConfig
     private let cornerRadius: CGFloat
-    private let innerShadowRadius: CGFloat
-    private let innerShadowOpacity: Double
-    private let innerShadowOffsetY: CGFloat
 
     init(
         config: TabbedCardSurfaceConfig,
-        cornerRadius: CGFloat,
-        innerShadowRadius: CGFloat,
-        innerShadowOpacity: Double,
-        innerShadowOffsetY: CGFloat
+        cornerRadius: CGFloat
     ) {
         self.config = config
         self.cornerRadius = cornerRadius
-        self.innerShadowRadius = innerShadowRadius
-        self.innerShadowOpacity = innerShadowOpacity
-        self.innerShadowOffsetY = innerShadowOffsetY
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        ZStack {
-            shape.fill(
-                theme.surfaceContent.shadow(
-                    .inner(
-                        color: theme.cardShadowColor.opacity(innerShadowOpacity),
-                        radius: innerShadowRadius,
-                        x: .zero,
-                        y: innerShadowOffsetY
-                    )
-                )
-            )
-
-            if config.hasSepiaGrain {
-                SepiaGrainLayer(
-                    tintHex: SurfaceTokens.sepiaTintHex,
-                    tintOpacity: SurfaceTokens.sepiaTintOpacity,
-                    grainOpacity: SurfaceTokens.grainOpacity
-                )
-            }
-        }
-        .clipShape(shape)
+        DSRecessedSurfaceBackground(
+            cornerRadius: cornerRadius,
+            hasSepiaTint: config.hasSepiaGrain
+        )
         .mask {
             if config.hasRadialFade {
                 TabbedCardRadialFadeMask(
@@ -288,30 +118,5 @@ struct TabbedCardInnerSurface: View {
                 shape
             }
         }
-    }
-}
-
-/// Вырезает скруглённый прямоугольник внутренней области из базовой формы для заполнения по правилу even-odd.
-struct EvenOddCutoutShape<Base: Shape>: Shape {
-    private let base: Base
-    private let cutoutRect: CGRect?
-    private let cutoutCornerRadius: CGFloat
-
-    init(base: Base, cutoutRect: CGRect?, cutoutCornerRadius: CGFloat) {
-        self.base = base
-        self.cutoutRect = cutoutRect
-        self.cutoutCornerRadius = cutoutCornerRadius
-    }
-
-    nonisolated func path(in rect: CGRect) -> Path {
-        var path = base.path(in: rect)
-        if let cutoutRect, cutoutRect.width > .zero, cutoutRect.height > .zero {
-            path.addRoundedRect(
-                in: cutoutRect,
-                cornerSize: CGSize(width: cutoutCornerRadius, height: cutoutCornerRadius),
-                style: .continuous
-            )
-        }
-        return path
     }
 }

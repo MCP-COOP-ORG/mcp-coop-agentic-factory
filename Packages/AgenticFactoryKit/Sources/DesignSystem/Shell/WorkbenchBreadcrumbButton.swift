@@ -79,7 +79,6 @@ package struct WorkbenchBreadcrumbButton: View {
                 leadingIcon: iconSource,
                 trailingSymbol: isInteractive ? AppSymbols.chevronDown : nil
             )
-            .dsGlassHeaderPill()
         }
         .buttonStyle(.ds(.bare(
             tone: .neutral,

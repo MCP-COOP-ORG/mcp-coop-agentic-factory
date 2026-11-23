@@ -53,8 +53,8 @@ public struct WorkbenchRootView: View {
                     items: WorkbenchLeadingSidebarTab.cardItems(manager: manager),
                     initialSelection: .projects,
                     tabPlacement: .topLeading,
-                    innerHorizontalPadding: TabbedCardMetrics.bodyPadding,
-                    innerVerticalPadding: TabbedCardMetrics.bodyPadding
+                    innerHorizontalPadding: TabbedCardMetrics.sidebarInnerPadding,
+                    innerVerticalPadding: TabbedCardMetrics.sidebarInnerPadding
                 ) { activeTab in
                     ProjectsCatalogWidget(activeTab: activeTab)
                 }
@@ -114,8 +114,8 @@ public struct WorkbenchRootView: View {
                     items: WorkbenchTrailingSidebarTab.cardItems(manager: manager),
                     initialSelection: .logs,
                     tabPlacement: .topLeading,
-                    innerHorizontalPadding: TabbedCardMetrics.bodyPadding,
-                    innerVerticalPadding: TabbedCardMetrics.bodyPadding
+                    innerHorizontalPadding: TabbedCardMetrics.sidebarInnerPadding,
+                    innerVerticalPadding: TabbedCardMetrics.sidebarInnerPadding
                 ) { activeTab in
                     switch activeTab {
                     case .logs:

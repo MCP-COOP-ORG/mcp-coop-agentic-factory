@@ -30,8 +30,8 @@ relations: []
 Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer.
 
 ## 1. Architectural Role
-- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, native macOS 26 Liquid Glass popovers (DSPopoverContainer with .nativeGlass default and .card inline fallback), unified configurable modal frames (DSModalFrame with DSModalConfiguration, DSModalSize/DSModalPlacement presets, Liquid Glass backing, and fineGrainNoise Metal shader), and trapezoidal folder-tab cards.
-- Guarantees uniform interaction rhythm across project trees, context graphs, Git change lists, header breadcrumb menus, and modal dialogs.
+- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, native macOS 26 Liquid Glass popovers (DSPopoverContainer with .nativeGlass default and .card inline fallback), unified configurable modal frames (DSModalFrame with DSModalConfiguration and DSModalSize/DSModalPlacement presets), and Liquid Glass trapezoidal folder-tab cards (TabbedCardContainer with edge-anchored .onGeometryChange tab widths for lag-free sidebar animations).
+- Both DSModalFrame and TabbedCardContainer share `.dsLiquidGlassSurface` outer frames and `DSRecessedSurfaceBackground` (inner shadow + GPU `fineGrainNoise` shader, plus optional sepia tint and radial fade mask on cards).
 
 ## 2. Hard Invariants & Boundaries
 - Accepts pure presentation props and ViewBuilder slots only; forbids direct coupling to PresentationState stores, ModalRouter, or WorkbenchShell.

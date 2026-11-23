@@ -11,7 +11,7 @@ package enum WorkbenchLayoutMetrics {
     package static let sidebarWidth: CGFloat = 360
     package static let bottomAreaHeight: CGFloat = 300
     package static let dividerThickness: CGFloat = 1
-    package static let slotPadding: CGFloat = 20
+    package static let slotPadding: CGFloat = 12
     package static let centerVerticalOverlapPadding: CGFloat = -8
 }
 

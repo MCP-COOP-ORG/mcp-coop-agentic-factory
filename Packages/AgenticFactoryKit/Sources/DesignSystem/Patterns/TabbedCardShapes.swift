@@ -1,74 +1,75 @@
 // ABOUTME: DesignSystem/Patterns/TabbedCardShapes.swift
-// ROLE: Векторные формы SwiftUI Shape для неактивных вкладок и единого контура карточки TabbedCardContainer.
+// ROLE: Векторные формы SwiftUI Shape для скошенных неактивных вкладок и единого бесшовного контура TabbedCardContainer.
 // BOUNDARIES: Содержит исключительно геометрию Path без состояния, цветов и бизнес-логики.
-// CONTEXT: Вынесено из TabbedCardContainer.swift для соблюдения лимита размера файла (< 500 строк).
+// CONTEXT: Используется с .dsLiquidGlassSurface(in:) для единого стекла активной вкладки и тела карточки без шва.
 
-package import SwiftUI
+import SwiftUI
 
-struct InactiveFolderTabShape: Shape {
-    private nonisolated enum GeometryTokens {
-        static let halfDivisor: CGFloat = 2
-        static let maxSlantWidthRatio: CGFloat = 0.28
-        static let flipScaleY: CGFloat = -1
-        static let unitScaleX: CGFloat = 1
-    }
+private nonisolated enum FolderTabGeometry {
+    static let halfDivisor: CGFloat = 2
+    static let maxSlantWidthRatio: CGFloat = 0.28
+    static let edgeSnapTolerance: CGFloat = 2
+    static let flipScaleY: CGFloat = -1
+    static let unitScaleX: CGFloat = 1
 
-    let underlap: CGFloat
-    let isBottom: Bool
-
-    nonisolated func path(in rect: CGRect) -> Path {
-        let inset = TabbedCardMetrics.borderWidth / GeometryTokens.halfDivisor
-        let slant = min(TabbedCardMetrics.tabSlantWidth, rect.width * GeometryTokens.maxSlantWidthRatio)
-        let radius = min(
-            TabbedCardMetrics.tabTopCornerRadius,
-            (rect.width - TabbedCardMetrics.borderWidth - slant * GeometryTokens.halfDivisor) / GeometryTokens
-                .halfDivisor,
-            rect.height - inset
-        )
-        let seamY = rect.maxY + inset
-        let underlapY = seamY + underlap
-        let topY = rect.minY + inset
-
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + inset, y: underlapY))
-        path.addLine(to: CGPoint(x: rect.minX + inset, y: seamY))
-        path.addArc(
-            tangent1End: CGPoint(x: rect.minX + inset + slant, y: topY),
-            tangent2End: CGPoint(x: rect.midX, y: topY),
-            radius: radius
-        )
-        path.addArc(
-            tangent1End: CGPoint(x: rect.maxX - inset - slant, y: topY),
-            tangent2End: CGPoint(x: rect.maxX - inset, y: seamY),
-            radius: radius
-        )
-        path.addLine(to: CGPoint(x: rect.maxX - inset, y: seamY))
-        path.addLine(to: CGPoint(x: rect.maxX - inset, y: underlapY))
-        path.closeSubpath()
-
+    static func flipVerticallyIfNeeded(_ path: Path, in rect: CGRect, isBottom: Bool) -> Path {
         guard isBottom else { return path }
         let flip = CGAffineTransform(translationX: .zero, y: rect.minY + rect.maxY)
-            .scaledBy(x: GeometryTokens.unitScaleX, y: GeometryTokens.flipScaleY)
+            .scaledBy(x: unitScaleX, y: flipScaleY)
         return path.applying(flip)
     }
 }
 
-struct UnifiedFolderCardShape: Shape {
-    private nonisolated enum GeometryTokens {
-        static let halfDivisor: CGFloat = 2
-        static let maxSlantWidthRatio: CGFloat = 0.28
-        static let edgeSnapTolerance: CGFloat = 2
-        static let flipScaleY: CGFloat = -1
-        static let unitScaleX: CGFloat = 1
+/// Трапециевидная форма неактивной вкладки (верхняя или нижняя ориентация).
+struct InactiveFolderTabShape: Shape {
+    let isBottom: Bool
+    let seamBleed: CGFloat
+
+    init(isBottom: Bool, seamBleed: CGFloat = .zero) {
+        self.isBottom = isBottom
+        self.seamBleed = seamBleed
     }
 
-    let activeTabRect: CGRect
+    nonisolated func path(in rect: CGRect) -> Path {
+        let slant = min(TabbedCardMetrics.tabSlantWidth, rect.width * FolderTabGeometry.maxSlantWidthRatio)
+        let seamY = rect.maxY - seamBleed
+        let radius = min(
+            TabbedCardMetrics.tabTopCornerRadius,
+            (rect.width - slant * FolderTabGeometry.halfDivisor) / FolderTabGeometry.halfDivisor,
+            max(.zero, seamY - rect.minY)
+        )
+
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: seamY))
+        path.addArc(
+            tangent1End: CGPoint(x: rect.minX + slant, y: rect.minY),
+            tangent2End: CGPoint(x: rect.midX, y: rect.minY),
+            radius: radius
+        )
+        path.addArc(
+            tangent1End: CGPoint(x: rect.maxX - slant, y: rect.minY),
+            tangent2End: CGPoint(x: rect.maxX, y: seamY),
+            radius: radius
+        )
+        path.addLine(to: CGPoint(x: rect.maxX, y: seamY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+
+        return FolderTabGeometry.flipVerticallyIfNeeded(path, in: rect, isBottom: isBottom)
+    }
+}
+
+/// Единый бесшовный контур «активная трапециевидная вкладка + тело карточки» с привязкой к ведущему или ведомому краю.
+struct UnifiedFolderCardShape: Shape {
+    let activeTabEdgeOffset: CGFloat
+    let activeTabWidth: CGFloat
     let placement: TabbedCardTabPlacement
 
     nonisolated func path(in rect: CGRect) -> Path {
         let metrics = makeTopEdgeMetrics(in: rect)
         var path = Path()
-        path.move(to: CGPoint(x: metrics.left, y: (metrics.top + metrics.bottom) / GeometryTokens.halfDivisor))
+        path.move(to: CGPoint(x: metrics.left, y: (metrics.top + metrics.bottom) / FolderTabGeometry.halfDivisor))
         appendTopEdgeWithTab(to: &path, metrics: metrics)
         path.addArc(
             tangent1End: CGPoint(x: metrics.right, y: metrics.bottom),
@@ -81,33 +82,39 @@ struct UnifiedFolderCardShape: Shape {
             radius: metrics.bodyRadius
         )
         path.closeSubpath()
-        return flippedIfNeeded(path, in: rect)
+        return FolderTabGeometry.flipVerticallyIfNeeded(path, in: rect, isBottom: placement.isBottom)
     }
 
     private nonisolated func makeTopEdgeMetrics(in rect: CGRect) -> TopEdgeMetrics {
-        let inset = TabbedCardMetrics.borderWidth / GeometryTokens.halfDivisor
-        let bodyLeft = rect.minX + inset
-        let bodyRight = rect.maxX - inset
-        let bodyTop = rect.minY + TabbedCardMetrics.tabHeight + inset
-        let bodyBottom = rect.maxY - inset
+        let bodyLeft = rect.minX
+        let bodyRight = rect.maxX
+        let bodyTop = rect.minY + TabbedCardMetrics.tabHeight
+        let bodyBottom = rect.maxY
         let bodyRadius = TabbedCardMetrics.bodyCornerRadius
         let edgeRadius = TabbedCardMetrics.bodyTabEdgeCornerRadius
 
-        let hasActiveTab = activeTabRect.width > TabbedCardMetrics.borderWidth
+        let hasActiveTab = activeTabWidth > .zero
         let slant = hasActiveTab
-            ? min(TabbedCardMetrics.tabSlantWidth, activeTabRect.width * GeometryTokens.maxSlantWidthRatio)
+            ? min(TabbedCardMetrics.tabSlantWidth, activeTabWidth * FolderTabGeometry.maxSlantWidthRatio)
             : .zero
         let tRadius = hasActiveTab
             ? min(
                 TabbedCardMetrics.tabTopCornerRadius,
-                (activeTabRect.width - TabbedCardMetrics.borderWidth - slant * GeometryTokens.halfDivisor) /
-                    GeometryTokens.halfDivisor,
-                TabbedCardMetrics.tabHeight - inset
+                (activeTabWidth - slant * FolderTabGeometry.halfDivisor) / FolderTabGeometry.halfDivisor,
+                TabbedCardMetrics.tabHeight
             )
             : .zero
 
-        let rawTabLeft = max(bodyLeft, activeTabRect.minX + inset)
-        let rawTabRight = min(bodyRight, activeTabRect.maxX - inset)
+        let rawTabLeft: CGFloat
+        let rawTabRight: CGFloat
+        if placement.isLeading {
+            rawTabLeft = max(bodyLeft, bodyLeft + activeTabEdgeOffset)
+            rawTabRight = min(bodyRight, rawTabLeft + activeTabWidth)
+        } else {
+            rawTabRight = min(bodyRight, bodyRight - activeTabEdgeOffset)
+            rawTabLeft = max(bodyLeft, rawTabRight - activeTabWidth)
+        }
+
         return TopEdgeMetrics(
             left: bodyLeft,
             right: bodyRight,
@@ -117,9 +124,9 @@ struct UnifiedFolderCardShape: Shape {
             trRadius: placement.isLeading ? bodyRadius : edgeRadius,
             bodyRadius: bodyRadius,
             tabActive: hasActiveTab,
-            tabLeft: abs(rawTabLeft - bodyLeft) <= GeometryTokens.edgeSnapTolerance ? bodyLeft : rawTabLeft,
-            tabRight: abs(rawTabRight - bodyRight) <= GeometryTokens.edgeSnapTolerance ? bodyRight : rawTabRight,
-            tabTopY: rect.minY + inset,
+            tabLeft: abs(rawTabLeft - bodyLeft) <= FolderTabGeometry.edgeSnapTolerance ? bodyLeft : rawTabLeft,
+            tabRight: abs(rawTabRight - bodyRight) <= FolderTabGeometry.edgeSnapTolerance ? bodyRight : rawTabRight,
+            tabTopY: rect.minY,
             slant: slant,
             tabRadius: tRadius
         )
@@ -159,7 +166,7 @@ struct UnifiedFolderCardShape: Shape {
             path.addArc(
                 tangent1End: CGPoint(x: metrics.tabLeft + metrics.slant, y: metrics.tabTopY),
                 tangent2End: CGPoint(
-                    x: (metrics.tabLeft + metrics.tabRight) / GeometryTokens.halfDivisor,
+                    x: (metrics.tabLeft + metrics.tabRight) / FolderTabGeometry.halfDivisor,
                     y: metrics.tabTopY
                 ),
                 radius: metrics.tabRadius
@@ -181,12 +188,5 @@ struct UnifiedFolderCardShape: Shape {
                 radius: metrics.trRadius
             )
         }
-    }
-
-    private nonisolated func flippedIfNeeded(_ path: Path, in rect: CGRect) -> Path {
-        guard placement.isBottom else { return path }
-        let flip = CGAffineTransform(translationX: .zero, y: rect.minY + rect.maxY)
-            .scaledBy(x: GeometryTokens.unitScaleX, y: GeometryTokens.flipScaleY)
-        return path.applying(flip)
     }
 }

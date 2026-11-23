@@ -92,7 +92,7 @@ struct WorkbenchHeaderBar<CenterContent: View>: View {
                     handleHeaderDoubleClick()
                 }
         }
-        .dsLiquidGlassSurface(in: Rectangle())
+        .dsLiquidGlassSurface(in: Rectangle(), hasMatteBacking: true)
     }
 
     private var leadingControls: some View {
