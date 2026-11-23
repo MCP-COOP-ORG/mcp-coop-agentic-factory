@@ -28,7 +28,7 @@ relations: []
 Slot-based four-zone WorkbenchShell window container, header toolbar, typed slot tab enums, resizable split state, and tiled SVG window background.
 
 ## 1. Architectural Role
-- Provides WorkbenchShell (leading sidebar, center main, center bottom, trailing sidebar), WorkbenchHeaderBar (with 2px bottom border, injected centerContent slot, native double-click zoom/minimize respecting AppleActionOnDoubleClick, and DSButtonStyle-backed toolbar/breadcrumb buttons), and AppBackgroundPatternView loaded from Bundle.module.
+- Provides WorkbenchShell (leading sidebar, center main, center bottom, trailing sidebar), WorkbenchHeaderBar (Liquid Glass surface matching DSModalFrame, injected centerContent slot, native double-click zoom/minimize respecting AppleActionOnDoubleClick, and DSButtonStyle-backed toolbar/breadcrumb buttons), and AppBackgroundPatternView loaded from Bundle.module.
 - Manages collapsible sidebars, center/bottom slot swap, divider geometry, and typed tab metadata without knowing which feature widgets occupy each slot.
 
 ## 2. Hard Invariants & Boundaries

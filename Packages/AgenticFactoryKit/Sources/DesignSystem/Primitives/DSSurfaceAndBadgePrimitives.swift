@@ -5,6 +5,59 @@
 
 package import SwiftUI
 
+private struct DSLiquidGlassSurfaceModifier<SurfaceShape: Shape>: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    let shape: SurfaceShape
+    let containerSpacing: CGFloat
+
+    func body(content: Content) -> some View {
+        GlassEffectContainer(spacing: containerSpacing) {
+            content
+                .glassEffect(
+                    .clear.tint(theme.surfaceContent.opacity(DSOpacity.glassTint)),
+                    in: shape
+                )
+        }
+    }
+}
+
+private struct DSGlassHeaderPillModifier: ViewModifier {
+    private enum Tokens {
+        static let shadowOpacity: Double = 0.25
+        static let shadowRadius: CGFloat = 1.5
+        static let shadowY: CGFloat = 1
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .shadow(
+                color: Color(red: 0, green: 0, blue: 0).opacity(Tokens.shadowOpacity),
+                radius: Tokens.shadowRadius,
+                x: 0,
+                y: Tokens.shadowY
+            )
+            .padding(.horizontal, DSSpacing.md)
+            .padding(.vertical, DSSpacing.xxs)
+            .background(.thinMaterial, in: Capsule())
+    }
+}
+
+package extension View {
+    /// Оборачивает представление в единую Liquid Glass подложку (`GlassEffectContainer` + `.clear.tint`).
+    func dsLiquidGlassSurface(
+        in shape: some Shape,
+        containerSpacing: CGFloat = DSSpacing.md
+    ) -> some View {
+        modifier(DSLiquidGlassSurfaceModifier(shape: shape, containerSpacing: containerSpacing))
+    }
+
+    /// Оформляет элемент заголовка или хлебной крошки в полупрозрачную капсулу `.thinMaterial` с мягкой тенью.
+    func dsGlassHeaderPill() -> some View {
+        modifier(DSGlassHeaderPillModifier())
+    }
+}
+
 /// Вложенная карточка-контейнер на фоне `surfaceElevated` с тонкой обводкой `1pt`.
 package struct DSSurfaceCard<Content: View>: View {
     @Environment(\.theme) private var theme

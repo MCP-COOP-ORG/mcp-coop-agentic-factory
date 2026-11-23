@@ -55,10 +55,8 @@ struct WorkbenchToolbarIconButton: View {
     }
 }
 
-/// Верхняя панель окна вровень со стандартными системными кнопками `🔴🟡🟢` (`hiddenTitleBar`) и фоном активной темы.
+/// Верхняя панель окна вровень со стандартными системными кнопками `🔴🟡🟢` (`hiddenTitleBar`) на Liquid Glass подложке.
 struct WorkbenchHeaderBar<CenterContent: View>: View {
-    @Environment(\.theme) private var theme
-
     private let layout: WorkbenchLayoutState
     private let onSearch: () -> Void
     private let onSettings: () -> Void
@@ -78,71 +76,71 @@ struct WorkbenchHeaderBar<CenterContent: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: .zero) {
-            HStack(alignment: .center, spacing: WorkbenchToolbarMetrics.itemSpacing) {
-                WorkbenchToolbarIconButton(
-                    systemImage: layout.leftSidebarSymbol,
-                    accessibilityID: AppAccessibilityIDs.Shell.toggleLeftSidebar,
-                    action: { layout.toggleLeftSidebar() }
-                )
-
-                WorkbenchToolbarIconButton(
-                    systemImage: layout.swapSidebarsSymbol,
-                    accessibilityID: AppAccessibilityIDs.Shell.swapSidebarsLeading,
-                    action: { layout.swapSidebars() }
-                )
-
-                WorkbenchToolbarIconButton(
-                    systemImage: layout.searchSymbol,
-                    accessibilityID: AppAccessibilityIDs.Shell.search,
-                    action: onSearch
-                )
-            }
-            .padding(.leading, WorkbenchToolbarMetrics.trafficLightsLeadingInset)
-            .frame(maxHeight: .infinity, alignment: .center)
-
+            leadingControls
             Spacer(minLength: WorkbenchToolbarMetrics.itemSpacing)
-
             centerContent
                 .frame(maxHeight: .infinity, alignment: .center)
-
             Spacer(minLength: WorkbenchToolbarMetrics.itemSpacing)
-
-            HStack(alignment: .center, spacing: WorkbenchToolbarMetrics.itemSpacing) {
-                WorkbenchToolbarIconButton(
-                    systemImage: layout.settingsSymbol,
-                    accessibilityID: AppAccessibilityIDs.Shell.settings,
-                    action: onSettings
-                )
-
-                WorkbenchToolbarIconButton(
-                    systemImage: layout.swapSidebarsSymbol,
-                    accessibilityID: AppAccessibilityIDs.Shell.swapSidebarsTrailing,
-                    action: { layout.swapSidebars() }
-                )
-
-                WorkbenchToolbarIconButton(
-                    systemImage: layout.rightSidebarSymbol,
-                    accessibilityID: AppAccessibilityIDs.Shell.toggleRightSidebar,
-                    action: { layout.toggleRightSidebar() }
-                )
-            }
-            .padding(.trailing, WorkbenchToolbarMetrics.trailingEdgePadding)
-            .frame(maxHeight: .infinity, alignment: .center)
+            trailingControls
         }
         .frame(height: WorkbenchToolbarMetrics.headerHeight, alignment: .center)
         .frame(maxWidth: .infinity)
         .background {
-            theme.surfaceContent
+            Color.clear
                 .contentShape(.rect)
                 .onTapGesture(count: 2) {
                     handleHeaderDoubleClick()
                 }
         }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(theme.borderStrong)
-                .frame(height: DSStroke.strong)
+        .dsLiquidGlassSurface(in: Rectangle())
+    }
+
+    private var leadingControls: some View {
+        HStack(alignment: .center, spacing: WorkbenchToolbarMetrics.itemSpacing) {
+            WorkbenchToolbarIconButton(
+                systemImage: layout.leftSidebarSymbol,
+                accessibilityID: AppAccessibilityIDs.Shell.toggleLeftSidebar,
+                action: { layout.toggleLeftSidebar() }
+            )
+
+            WorkbenchToolbarIconButton(
+                systemImage: layout.swapSidebarsSymbol,
+                accessibilityID: AppAccessibilityIDs.Shell.swapSidebarsLeading,
+                action: { layout.swapSidebars() }
+            )
+
+            WorkbenchToolbarIconButton(
+                systemImage: layout.searchSymbol,
+                accessibilityID: AppAccessibilityIDs.Shell.search,
+                action: onSearch
+            )
         }
+        .padding(.leading, WorkbenchToolbarMetrics.trafficLightsLeadingInset)
+        .frame(maxHeight: .infinity, alignment: .center)
+    }
+
+    private var trailingControls: some View {
+        HStack(alignment: .center, spacing: WorkbenchToolbarMetrics.itemSpacing) {
+            WorkbenchToolbarIconButton(
+                systemImage: layout.settingsSymbol,
+                accessibilityID: AppAccessibilityIDs.Shell.settings,
+                action: onSettings
+            )
+
+            WorkbenchToolbarIconButton(
+                systemImage: layout.swapSidebarsSymbol,
+                accessibilityID: AppAccessibilityIDs.Shell.swapSidebarsTrailing,
+                action: { layout.swapSidebars() }
+            )
+
+            WorkbenchToolbarIconButton(
+                systemImage: layout.rightSidebarSymbol,
+                accessibilityID: AppAccessibilityIDs.Shell.toggleRightSidebar,
+                action: { layout.toggleRightSidebar() }
+            )
+        }
+        .padding(.trailing, WorkbenchToolbarMetrics.trailingEdgePadding)
+        .frame(maxHeight: .infinity, alignment: .center)
     }
 
     private func handleHeaderDoubleClick() {

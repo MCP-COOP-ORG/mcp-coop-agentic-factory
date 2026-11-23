@@ -43,6 +43,7 @@ package nonisolated enum DSOpacity {
     package static let cardShadow: Double = 0.35
     package static let popoverShadow: Double = 0.24
     package static let modalBackdrop: Double = 0.42
+    package static let glassTint: Double = 0.35
 }
 
 /// Фиксированные геометрические метрики интерактивных контролов, плиток, деревьев и модальных окон.

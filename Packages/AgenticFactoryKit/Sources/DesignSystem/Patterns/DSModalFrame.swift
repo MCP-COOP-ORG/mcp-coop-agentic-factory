@@ -20,7 +20,6 @@ private enum ModalFrameTokens {
     static let smallSize = CGSize(width: smallWidth, height: smallHeight)
     static let mediumSize = CGSize(width: mediumWidth, height: mediumHeight)
     static let largeSize = CGSize(width: largeWidth, height: largeHeight)
-    static let glassTintOpacity: Double = 0.35
     static let contentPadding: CGFloat = 20
     static let innerPadding: CGFloat = 5
     static let innerCornerRadius: CGFloat = DSRadius.sm
@@ -31,11 +30,7 @@ private enum ModalFrameTokens {
     static let headerIconSize: CGFloat = 14
     static let headerTitleSize: CGFloat = 16
     static let closeBarPadding: CGFloat = 10
-    static let glassContainerSpacing: CGFloat = 8
     static let edgePlacementInset: CGFloat = 48
-    static let headerShadowOpacity: Double = 0.25
-    static let headerShadowRadius: CGFloat = 1.5
-    static let headerShadowY: CGFloat = 1
 }
 
 /// Пресеты размеров модального контейнера `DSModalFrame`.
@@ -119,25 +114,22 @@ package struct DSModalFrame<Content: View>: View {
     }
 
     private var modalCard: some View {
-        GlassEffectContainer(spacing: ModalFrameTokens.glassContainerSpacing) {
-            VStack(alignment: .trailing, spacing: ModalFrameTokens.closeBarPadding) {
-                if title != nil || systemImage != nil || onClose != nil {
-                    headerBar
-                }
-
-                innerContentBlock
-                    .padding(.horizontal, ModalFrameTokens.contentPadding)
-                    .padding(.bottom, ModalFrameTokens.contentPadding)
-                    .padding(
-                        .top,
-                        (title == nil && systemImage == nil && onClose == nil) ? ModalFrameTokens.contentPadding : 0
-                    )
+        VStack(alignment: .trailing, spacing: ModalFrameTokens.closeBarPadding) {
+            if title != nil || systemImage != nil || onClose != nil {
+                headerBar
             }
-            .glassEffect(
-                .clear.tint(theme.surfaceContent.opacity(ModalFrameTokens.glassTintOpacity)),
-                in: RoundedRectangle(cornerRadius: configuration.cornerRadius, style: .continuous)
-            )
+
+            innerContentBlock
+                .padding(.horizontal, ModalFrameTokens.contentPadding)
+                .padding(.bottom, ModalFrameTokens.contentPadding)
+                .padding(
+                    .top,
+                    (title == nil && systemImage == nil && onClose == nil) ? ModalFrameTokens.contentPadding : 0
+                )
         }
+        .dsLiquidGlassSurface(
+            in: RoundedRectangle(cornerRadius: configuration.cornerRadius, style: .continuous)
+        )
         .fixedSize()
     }
 
@@ -157,15 +149,7 @@ package struct DSModalFrame<Content: View>: View {
                             .lineLimit(1)
                     }
                 }
-                .shadow(
-                    color: Color(red: 0, green: 0, blue: 0).opacity(ModalFrameTokens.headerShadowOpacity),
-                    radius: ModalFrameTokens.headerShadowRadius,
-                    x: 0,
-                    y: ModalFrameTokens.headerShadowY
-                )
-                .padding(.horizontal, DSSpacing.md)
-                .padding(.vertical, DSSpacing.xxs)
-                .background(.thinMaterial, in: Capsule())
+                .dsGlassHeaderPill()
             }
 
             if let onClose {
