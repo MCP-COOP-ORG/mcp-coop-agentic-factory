@@ -271,7 +271,7 @@ package struct DSEmptyState: View {
             }
         }
         .padding(DSSpacing.xl)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .optionalAccessibilityIdentifier(accessibilityID)
     }
 }

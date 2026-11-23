@@ -30,49 +30,52 @@ struct ConversationsListView: View {
                 title: AppStrings.Projects.emptyConversations(manager: languageManager),
                 accessibilityID: AppAccessibilityIDs.Projects.emptyState
             )
-            .frame(maxWidth: .infinity)
-            .padding(.top, DSSpacing.xl)
         } else {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                if !pinned.isEmpty {
-                    conversationSection(
-                        title: AppStrings.Projects.pinnedSectionTitle(manager: languageManager),
-                        sessions: pinned,
-                        accessibilityID: AppAccessibilityIDs.Projects.pinnedSection
-                    )
-                }
-
-                if !scratch.isEmpty {
-                    conversationSection(
-                        title: AppStrings.Projects.scratchSectionTitle(manager: languageManager),
-                        sessions: scratch,
-                        accessibilityID: AppAccessibilityIDs.Projects.scratchSection
-                    )
-                }
-
-                if showsArchived {
-                    ArchivedSessionsDisclosureSection(
-                        sessions: archived,
-                        projectName: nil,
-                        isExpanded: projectsStore.isConversationsArchivedExpanded(),
-                        headerLeadingPadding: DSSpacing.xs,
-                        rowLeadingIndent: DSSpacing.md,
-                        showsLeadingIcon: true,
-                        toggleAccessibilityID: nil
-                    ) {
-                        withAnimation(DSAnimation.panelSpring) {
-                            projectsStore.toggleStandaloneArchivedExpansion()
-                        }
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                    if !pinned.isEmpty {
+                        conversationSection(
+                            title: AppStrings.Projects.pinnedSectionTitle(manager: languageManager),
+                            sessions: pinned,
+                            accessibilityID: AppAccessibilityIDs.Projects.pinnedSection
+                        )
                     }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AppAccessibilityIDs.Projects.archivedSection)
+
+                    if !scratch.isEmpty {
+                        conversationSection(
+                            title: AppStrings.Projects.scratchSectionTitle(manager: languageManager),
+                            sessions: scratch,
+                            accessibilityID: AppAccessibilityIDs.Projects.scratchSection
+                        )
+                    }
+
+                    if showsArchived {
+                        ArchivedSessionsDisclosureSection(
+                            sessions: archived,
+                            projectName: nil,
+                            isExpanded: projectsStore.isConversationsArchivedExpanded(),
+                            headerLeadingPadding: DSSpacing.xs,
+                            rowLeadingIndent: DSSpacing.md,
+                            showsLeadingIcon: true,
+                            toggleAccessibilityID: nil
+                        ) {
+                            withAnimation(DSAnimation.panelSpring) {
+                                projectsStore.toggleStandaloneArchivedExpansion()
+                            }
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier(AppAccessibilityIDs.Projects.archivedSection)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .animation(DSAnimation.listReorder, value: pinned.map(\.sessionID))
+                .animation(DSAnimation.listReorder, value: scratch.map(\.sessionID))
+                .animation(DSAnimation.listReorder, value: archived.map(\.sessionID))
+                .animation(DSAnimation.panelSpring, value: projectsStore.isStandaloneArchivedExpanded)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .animation(DSAnimation.listReorder, value: pinned.map(\.sessionID))
-            .animation(DSAnimation.listReorder, value: scratch.map(\.sessionID))
-            .animation(DSAnimation.listReorder, value: archived.map(\.sessionID))
-            .animation(DSAnimation.panelSpring, value: projectsStore.isStandaloneArchivedExpanded)
+            .scrollBounceBehavior(.basedOnSize)
+            .compositingGroup()
+            .clipShape(Rectangle())
         }
     }
 

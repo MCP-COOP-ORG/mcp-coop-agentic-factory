@@ -49,7 +49,7 @@ package enum WorkbenchTrailingSidebarTab: String, CaseIterable, Identifiable, Se
     private enum Tokens {
         static let logsSymbol = "text.alignleft"
         static let changesSymbol = "arrow.triangle.branch"
-        static let artifactsSymbol = "shippingbox"
+        static let artifactsSymbol = AppSymbols.artifactsAll
     }
 
     case logs

@@ -123,7 +123,6 @@ package struct HarnessAndMCPWidget: View {
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(theme.surfaceContent)
         .coordinateSpace(name: LayoutTokens.deckCoordinateSpace)
         .overlay(alignment: .topLeading) {
             if let activeHoverTarget {

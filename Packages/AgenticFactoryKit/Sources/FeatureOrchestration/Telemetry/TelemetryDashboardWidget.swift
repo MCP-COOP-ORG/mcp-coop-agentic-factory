@@ -12,7 +12,6 @@ import PresentationState
 package struct TelemetryDashboardWidget: View {
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(SettingsStore.self) private var settingsStore
-    @Environment(\.theme) private var theme
 
     package init() {}
 
@@ -39,6 +38,5 @@ package struct TelemetryDashboardWidget: View {
             }
             .padding(DSSpacing.md)
         }
-        .background(theme.surfaceContent)
     }
 }

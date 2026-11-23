@@ -13,7 +13,6 @@ package struct OrchestrationDeckWidget: View {
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    @Environment(\.theme) private var theme
 
     package init(activeTab: WorkbenchCenterMainTab) {
         self.activeTab = activeTab
@@ -43,7 +42,6 @@ package struct OrchestrationDeckWidget: View {
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(activeTab == .pipeline ? Color.clear : theme.surfaceContent)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.deckRoot)
     }
 

@@ -42,17 +42,12 @@ package struct ProjectsCatalogWidget: View {
                 )
             }
 
-            ScrollView(.vertical) {
-                switch activeTab {
-                case .projects:
-                    ProjectsFolderTreeView()
-                case .conversations:
-                    ConversationsListView()
-                }
+            switch activeTab {
+            case .projects:
+                ProjectsFolderTreeView()
+            case .conversations:
+                ConversationsListView()
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .compositingGroup()
-            .clipShape(Rectangle())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {

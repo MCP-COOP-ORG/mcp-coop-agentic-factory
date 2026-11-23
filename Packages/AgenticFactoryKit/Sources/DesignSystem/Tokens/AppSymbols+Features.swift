@@ -66,7 +66,7 @@ package nonisolated extension AppSymbols {
     static let save = "square.and.arrow.down"
 
     // Диагностика и браузер
-    static let artifactsAll = "shippingbox"
+    static let artifactsAll = "tray"
     static let artifactPlan = "map"
     static let artifactWalkthrough = "text.badge.checkmark"
     static let artifactImage = "photo.on.rectangle"

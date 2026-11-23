@@ -48,7 +48,7 @@ private enum TestTabbedCardTokens {
     static let projectsSymbol = "folder"
     static let logsSymbol = "text.alignleft"
     static let changesSymbol = "arrow.triangle.branch"
-    static let artifactsSymbol = "shippingbox"
+    static let artifactsSymbol = "tray"
     static let conversationsID = "af.shell.leadingSidebar.tab.conversations"
     static let projectsID = "af.shell.leadingSidebar.tab.projects"
     static let logsID = "af.shell.trailingSidebar.tab.logs"

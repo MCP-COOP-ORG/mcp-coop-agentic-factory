@@ -108,7 +108,7 @@ package struct WorkspaceTerminalControlBarView: View {
                         DSButtonLabel(leadingSymbol: AppSymbols.trash)
                     }
                     .buttonStyle(.ds(.bare(
-                        tone: .neutral,
+                        tone: .danger,
                         size: .m,
                         behavior: DSButtonBehavior(
                             tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager)

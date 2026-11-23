@@ -28,20 +28,23 @@ struct ProjectsFolderTreeView: View {
                 subtitle: AppStrings.Projects.emptyProjectsSubtitle(manager: languageManager),
                 accessibilityID: AppAccessibilityIDs.Projects.emptyState
             )
-            .frame(maxWidth: .infinity)
-            .padding(.top, DSSpacing.xl)
         } else {
-            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                ForEach(projects) { project in
-                    projectSection(project)
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                    ForEach(projects) { project in
+                        projectSection(project)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .animation(DSAnimation.listReorder, value: projects.map(\.id))
+                .animation(DSAnimation.panelSpring, value: projectsStore.activeProjectID)
+                .animation(DSAnimation.panelSpring, value: projectsStore.isActiveProjectExpanded)
+                .animation(DSAnimation.panelSpring, value: projectsStore.expandedProjectID)
+                .animation(DSAnimation.panelSpring, value: projectsStore.expandedArchivedProjectIDs)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .animation(DSAnimation.listReorder, value: projects.map(\.id))
-            .animation(DSAnimation.panelSpring, value: projectsStore.activeProjectID)
-            .animation(DSAnimation.panelSpring, value: projectsStore.isActiveProjectExpanded)
-            .animation(DSAnimation.panelSpring, value: projectsStore.expandedProjectID)
-            .animation(DSAnimation.panelSpring, value: projectsStore.expandedArchivedProjectIDs)
+            .scrollBounceBehavior(.basedOnSize)
+            .compositingGroup()
+            .clipShape(Rectangle())
         }
     }
 
