@@ -14,6 +14,7 @@ private enum NativeEditorTokens {
 
 struct PromptNativeTextEditor: NSViewRepresentable {
     @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
 
     let text: String
     let cursorUTF16Offset: Int?
@@ -41,7 +42,7 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
 
-        let textView = NSTextView()
+        let textView = PromptComposerTextView()
         textView.delegate = context.coordinator
         textView.isRichText = false
         textView.importsGraphics = false
@@ -63,6 +64,7 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         textView.setAccessibilityIdentifier(accessibilityID)
 
         applyAppearance(to: textView)
+        applyEnabledState(to: textView)
         textView.string = text
 
         scrollView.documentView = textView
@@ -75,6 +77,7 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         guard let textView = context.coordinator.textView else { return }
 
         applyAppearance(to: textView)
+        applyEnabledState(to: textView)
         textView.setAccessibilityIdentifier(accessibilityID)
 
         guard !textView.hasMarkedText() else { return }
@@ -109,9 +112,29 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         ]
     }
 
+    private func applyEnabledState(to textView: PromptComposerTextView) {
+        guard textView.isInteractionEnabled != isEnabled
+            || textView.isEditable != isEnabled
+            || textView.isSelectable != isEnabled else {
+            return
+        }
+        textView.isInteractionEnabled = isEnabled
+        textView.isEditable = isEnabled
+        textView.isSelectable = isEnabled
+        if !isEnabled {
+            textView.discardCursorRects()
+            // Безопасно: NSView.window помечено unowned(unsafe) в AppKit SDK.
+            if let window = unsafe textView.window, window.firstResponder === textView {
+                window.makeFirstResponder(nil)
+            }
+        }
+        // Безопасно: NSView.window помечено unowned(unsafe) в AppKit SDK.
+        unsafe textView.window?.invalidateCursorRects(for: textView)
+    }
+
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: PromptNativeTextEditor
-        weak var textView: NSTextView?
+        fileprivate weak var textView: PromptComposerTextView?
         var isProgrammaticUpdate = false
 
         init(parent: PromptNativeTextEditor) {
@@ -166,5 +189,29 @@ struct PromptNativeTextEditor: NSViewRepresentable {
 
             return false
         }
+    }
+}
+
+/// Подкласс `NSTextView`, уважающий SwiftUI `@Environment(\.isEnabled)` и не регистрирующий `I-beam`, когда редактор
+/// отключён.
+private final class PromptComposerTextView: NSTextView {
+    var isInteractionEnabled = true
+
+    override func resetCursorRects() {
+        guard isInteractionEnabled else {
+            discardCursorRects()
+            return
+        }
+        super.resetCursorRects()
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        guard isInteractionEnabled else { return }
+        super.cursorUpdate(with: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard isInteractionEnabled else { return }
+        super.mouseMoved(with: event)
     }
 }

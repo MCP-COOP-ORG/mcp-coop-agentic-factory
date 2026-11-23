@@ -164,4 +164,24 @@ struct DesignSystemVisualKitTests {
         #expect(ThemePalette.light.modalBackdrop != .clear)
         #expect(ThemePalette.warmGraphite.modalBackdrop != .clear)
     }
+
+    @Test
+    func `DSModalConfiguration defaults and custom close tone presets are consistent`() {
+        let defaultConfig = DSModalConfiguration()
+        #expect(defaultConfig.size == .adaptive)
+        #expect(defaultConfig.placement == .center)
+        #expect(defaultConfig.scrollsContent)
+        #expect(defaultConfig.closeButtonTone == .neutral)
+
+        let escalationConfig = DSModalConfiguration(
+            size: .extraLarge,
+            placement: .top,
+            scrollsContent: false,
+            closeButtonTone: .danger
+        )
+        #expect(escalationConfig.size == .extraLarge)
+        #expect(escalationConfig.placement == .top)
+        #expect(!escalationConfig.scrollsContent)
+        #expect(escalationConfig.closeButtonTone == .danger)
+    }
 }

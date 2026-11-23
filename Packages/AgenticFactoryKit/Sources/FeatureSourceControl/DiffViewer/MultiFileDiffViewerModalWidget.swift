@@ -10,7 +10,6 @@ import PresentationState
 
 private enum Metrics {
     static let sidebarWidth: CGFloat = 240
-    static let bodyHeight: CGFloat = 520
 }
 
 package struct MultiFileDiffViewerModalWidget: View {
@@ -54,25 +53,27 @@ package struct MultiFileDiffViewerModalWidget: View {
     }
 
     package var body: some View {
+        let hasFiles = !sourceControlStore.changedFiles.isEmpty
         DSModalFrame(
             title: AppStrings.SourceControl.diffModalTitle(
                 sourceControlStore.changedFiles.count,
                 manager: languageManager
             ),
             systemImage: AppSymbols.gitBranch,
+            configuration: DSModalConfiguration(
+                size: hasFiles ? .extraLarge : .adaptive,
+                scrollsContent: !hasFiles
+            ),
             onClose: {
                 sourceControlStore.closeActiveDiff()
                 modalRouter.dismissSheet()
             }
         ) {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
                 modalContent
-                    .frame(height: Metrics.bodyHeight)
-                DSDivider()
-                HStack(spacing: DSSpacing.md) {
-                    Spacer(minLength: 0)
-                    modalFooter
-                }
+                modalFooter
+                    .padding(.horizontal, DSSpacing.md)
+                    .padding(.bottom, DSSpacing.xs)
             }
         }
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerModal)
@@ -88,7 +89,6 @@ package struct MultiFileDiffViewerModalWidget: View {
                 systemImage: AppSymbols.gitBranch,
                 title: AppStrings.SourceControl.workingTreeClean(manager: languageManager)
             )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             HStack(spacing: 0) {
                 fileSidebar
@@ -99,6 +99,7 @@ package struct MultiFileDiffViewerModalWidget: View {
                 diffDetailPane
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxHeight: .infinity)
         }
     }
 
@@ -106,32 +107,34 @@ package struct MultiFileDiffViewerModalWidget: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
                 ForEach(sourceControlStore.changedFiles) { file in
-                    DSTreeRow(
-                        title: file.fileName,
-                        subtitle: file.directoryPath.isEmpty ? nil : file.directoryPath,
-                        systemImage: AppSymbols.document,
+                    ChangedFileRowView(
+                        file: file,
+                        languageManager: languageManager,
                         isSelected: selectedFile?.id == file.id,
-                        badgeText: "+\(file.addedLines)/-\(file.deletedLines)",
-                        tone: tone(for: file.kind),
-                        accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerFileRow(file.relativePath)
-                    ) {
-                        selectedFileID = file.id
-                        Task {
-                            await sourceControlStore.loadFileDiff(for: file)
+                        accessibilityID: AppAccessibilityIDs.SourceControl.diffViewerFileRow(file.relativePath),
+                        onSelect: {
+                            selectedFileID = file.id
+                            Task {
+                                await sourceControlStore.loadFileDiff(for: file)
+                            }
+                        },
+                        onRevert: {
+                            Task {
+                                await sourceControlStore.revertFile(file)
+                                await handlePostRevertSelection()
+                            }
                         }
-                    }
+                    )
                 }
             }
             .padding(DSSpacing.sm)
         }
-        .background(theme.surfaceElevated)
     }
 
     private var diffDetailPane: some View {
         VStack(spacing: 0) {
             if let file = selectedFile {
                 fileHeaderBar(file: file)
-                DSDivider()
             }
 
             if let document = sourceControlStore.activeDiffDocument {
@@ -155,7 +158,8 @@ package struct MultiFileDiffViewerModalWidget: View {
                         ) { rangeID in
                             sourceControlStore.expandCollapsedDiffRange(id: rangeID)
                         }
-                        .padding(DSSpacing.md)
+                        .padding(.horizontal, DSSpacing.md)
+                        .padding(.vertical, DSSpacing.sm)
                     }
                 }
             } else {
@@ -166,15 +170,17 @@ package struct MultiFileDiffViewerModalWidget: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(theme.surfaceContent)
     }
 
     private func fileHeaderBar(file: AgentChangedFileItem) -> some View {
         HStack(spacing: DSSpacing.sm) {
-            Text(file.relativePath)
-                .font(DSTypography.monoCaption)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
+            DSFileNameLabel(
+                fileName: file.relativePath,
+                baseColor: theme.textPrimary
+            )
+            .font(DSTypography.monoBody)
+            .lineLimit(1)
+            .truncationMode(.middle)
 
             Spacer(minLength: 0)
 
@@ -196,30 +202,9 @@ package struct MultiFileDiffViewerModalWidget: View {
                     )
                 )))
             }
-
-            Button {
-                Task {
-                    await sourceControlStore.revertFile(file)
-                }
-            } label: {
-                DSButtonLabel(
-                    AppStrings.SourceControl.diffRevertButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.undo
-                )
-            }
-            .buttonStyle(.ds(.pill(
-                tone: .neutral,
-                size: .m,
-                behavior: DSButtonBehavior(
-                    tooltip: AppStrings.SourceControl.diffRevertTooltip(manager: languageManager)
-                )
-            )))
-            .disabled(sourceControlStore.isBusy)
-            .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerRevertFileButton)
         }
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.xs)
-        .background(theme.surfaceElevated)
     }
 
     private var modalFooter: some View {
@@ -280,25 +265,35 @@ package struct MultiFileDiffViewerModalWidget: View {
     }
 
     private var revertAllFooterButton: some View {
-        Button {
+        RevertConfirmButton(
+            target: .all(sourceControlStore.changedFiles.count),
+            languageManager: languageManager,
+            buttonTitle: AppStrings.SourceControl.diffRevertAllButton(manager: languageManager),
+            buttonAccessibilityIDOverride: AppAccessibilityIDs.SourceControl.diffViewerRevertAllButton
+        ) {
             Task {
                 await sourceControlStore.revertAllChanges()
+                dismissIfNoChangesRemaining()
             }
-        } label: {
-            DSButtonLabel(
-                AppStrings.SourceControl.diffRevertAllButton(manager: languageManager),
-                leadingSymbol: AppSymbols.undo
-            )
         }
-        .buttonStyle(.ds(.pill(
-            tone: .danger,
-            size: .m,
-            behavior: DSButtonBehavior(
-                tooltip: AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager)
-            )
-        )))
         .disabled(sourceControlStore.isBusy)
-        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerRevertAllButton)
+    }
+
+    private func handlePostRevertSelection() async {
+        if sourceControlStore.changedFiles.isEmpty {
+            dismissIfNoChangesRemaining()
+            return
+        }
+        if let nextFile = selectedFile {
+            selectedFileID = nextFile.id
+            await sourceControlStore.loadFileDiff(for: nextFile)
+        }
+    }
+
+    private func dismissIfNoChangesRemaining() {
+        guard sourceControlStore.changedFiles.isEmpty else { return }
+        sourceControlStore.closeActiveDiff()
+        modalRouter.dismissSheet()
     }
 
     private func loadInitialFileIfNeeded() async {
@@ -313,14 +308,6 @@ package struct MultiFileDiffViewerModalWidget: View {
         guard let target else { return }
         selectedFileID = target.id
         await sourceControlStore.loadFileDiff(for: target)
-    }
-
-    private func tone(for kind: AgentChangeKind) -> DSTone {
-        switch kind {
-        case .added: .success
-        case .modified: .warning
-        case .deleted: .danger
-        }
     }
 }
 

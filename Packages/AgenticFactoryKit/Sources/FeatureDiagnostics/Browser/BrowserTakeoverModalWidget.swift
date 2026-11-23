@@ -55,8 +55,6 @@ package struct BrowserTakeoverModalWidget: View {
                     )
                 }
 
-                DSDivider()
-
                 DSToggle(
                     title: AppStrings.Diagnostics.browserTakeoverToggle(manager: languageManager),
                     subtitle: AppStrings.Diagnostics.browserTakeoverHint(manager: languageManager),
@@ -70,15 +68,14 @@ package struct BrowserTakeoverModalWidget: View {
                     ),
                     accessibilityID: AppAccessibilityIDs.Diagnostics.browserTakeoverToggle
                 )
+
+                modalFooter
             }
             .task(id: sessionID) {
                 if diagnosticsStore.activeSessionID != sessionID {
                     await diagnosticsStore.loadDiagnostics(sessionID: sessionID)
                 }
             }
-
-            DSDivider()
-            modalFooter
         }
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserModal)
     }

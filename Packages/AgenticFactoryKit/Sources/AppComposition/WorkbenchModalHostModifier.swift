@@ -29,7 +29,9 @@ private struct WorkbenchModalHostModifier: ViewModifier {
     let onOpenInExternalIDE: ((URL) -> Void)?
 
     func body(content: Content) -> some View {
+        let isModalPresented = router.pendingEscalation != nil || router.activeSheet != nil
         content
+            .disabled(isModalPresented)
             .overlay(alignment: .top) {
                 if let banner = router.activeBanner {
                     DSBanner(
@@ -86,7 +88,11 @@ private struct WorkbenchModalHostModifier: ViewModifier {
     private func escalationModal(_ request: WorkbenchEscalationRequest) -> some View {
         DSModalFrame(
             title: AppStrings.Modal.escalationTitle(manager: manager),
-            systemImage: AppSymbols.securityShield
+            systemImage: AppSymbols.securityShield,
+            configuration: DSModalConfiguration(closeButtonTone: .danger),
+            onClose: {
+                router.resolveActiveEscalation(.deny)
+            }
         ) {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
                 if router.escalationQueueCount > 1 {
@@ -98,7 +104,6 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 }
 
                 escalationDetails(request.kind)
-                DSDivider()
                 HStack(spacing: DSSpacing.md) {
                     Spacer(minLength: 0)
                     Button {

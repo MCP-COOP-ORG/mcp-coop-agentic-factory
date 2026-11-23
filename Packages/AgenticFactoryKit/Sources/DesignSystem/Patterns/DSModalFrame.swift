@@ -17,14 +17,18 @@ private enum ModalFrameTokens {
     static let mediumHeight: CGFloat = 520
     static let largeWidth: CGFloat = 920
     static let largeHeight: CGFloat = 680
+    static let extraLargeWidth: CGFloat = 1160
+    static let extraLargeHeight: CGFloat = 740
     static let smallSize = CGSize(width: smallWidth, height: smallHeight)
     static let mediumSize = CGSize(width: mediumWidth, height: mediumHeight)
     static let largeSize = CGSize(width: largeWidth, height: largeHeight)
+    static let extraLargeSize = CGSize(width: extraLargeWidth, height: extraLargeHeight)
     static let contentPadding: CGFloat = 20
     static let innerPadding: CGFloat = 5
     static let headerIconSize: CGFloat = 14
     static let headerTitleSize: CGFloat = 16
     static let closeBarPadding: CGFloat = 10
+    static let closeButtonReserve: CGFloat = DSControlMetrics.buttonSizeL + DSSpacing.sm
     static let edgePlacementInset: CGFloat = 48
 }
 
@@ -34,6 +38,7 @@ package enum DSModalSize: Sendable, Equatable {
     case small
     case medium
     case large
+    case extraLarge
 
     var fixedSize: CGSize? {
         switch self {
@@ -41,6 +46,7 @@ package enum DSModalSize: Sendable, Equatable {
         case .small: ModalFrameTokens.smallSize
         case .medium: ModalFrameTokens.mediumSize
         case .large: ModalFrameTokens.largeSize
+        case .extraLarge: ModalFrameTokens.extraLargeSize
         }
     }
 }
@@ -58,17 +64,20 @@ package struct DSModalConfiguration: Sendable {
     package var placement: DSModalPlacement
     package var cornerRadius: CGFloat
     package var scrollsContent: Bool
+    package var closeButtonTone: DSTone
 
     package init(
         size: DSModalSize = .adaptive,
         placement: DSModalPlacement = .center,
         cornerRadius: CGFloat = ModalFrameTokens.cornerRadius,
-        scrollsContent: Bool = true
+        scrollsContent: Bool = true,
+        closeButtonTone: DSTone = .neutral
     ) {
         self.size = size
         self.placement = placement
         self.cornerRadius = cornerRadius
         self.scrollsContent = scrollsContent
+        self.closeButtonTone = closeButtonTone
     }
 }
 
@@ -112,23 +121,20 @@ package struct DSModalFrame<Content: View>: View {
     }
 
     private var modalCard: some View {
-        VStack(alignment: .trailing, spacing: ModalFrameTokens.closeBarPadding) {
-            if title != nil || systemImage != nil || onClose != nil {
+        let hasHeader = title != nil || systemImage != nil || onClose != nil
+        return ModalCardLayout(spacing: ModalFrameTokens.closeBarPadding) {
+            if hasHeader {
                 headerBar
             }
 
             innerContentBlock
                 .padding(.horizontal, ModalFrameTokens.contentPadding)
                 .padding(.bottom, ModalFrameTokens.contentPadding)
-                .padding(
-                    .top,
-                    (title == nil && systemImage == nil && onClose == nil) ? ModalFrameTokens.contentPadding : 0
-                )
+                .padding(.top, hasHeader ? 0 : ModalFrameTokens.contentPadding)
         }
         .dsLiquidGlassSurface(
             in: RoundedRectangle(cornerRadius: configuration.cornerRadius, style: .continuous)
         )
-        .fixedSize()
     }
 
     private var headerBar: some View {
@@ -145,8 +151,10 @@ package struct DSModalFrame<Content: View>: View {
                             .font(.system(size: ModalFrameTokens.headerTitleSize, weight: .semibold))
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
+                .padding(.horizontal, onClose != nil ? ModalFrameTokens.closeButtonReserve : 0)
             }
 
             if let onClose {
@@ -155,7 +163,7 @@ package struct DSModalFrame<Content: View>: View {
                     Button(action: onClose) {
                         DSButtonLabel(leadingSymbol: AppSymbols.close)
                     }
-                    .buttonStyle(.ds(.bare(tone: .neutral, size: .l)))
+                    .buttonStyle(.ds(.bare(tone: configuration.closeButtonTone, size: .l)))
                 }
             }
         }
@@ -181,23 +189,151 @@ package struct DSModalFrame<Content: View>: View {
                     }
                 }
                 .padding(ModalFrameTokens.innerPadding)
-                .frame(width: fixed.width - padding2, height: fixed.height - padding2)
+                .frame(maxWidth: fixed.width - padding2, maxHeight: fixed.height - padding2)
             } else {
-                VStack {
-                    content()
-                }
-                .padding(ModalFrameTokens.innerPadding)
-                .frame(
+                AdaptiveModalContentLayout(
                     minWidth: ModalFrameTokens.adaptiveMinWidth - padding2,
-                    minHeight: ModalFrameTokens.adaptiveMinHeight - padding2
-                )
-                .fixedSize(horizontal: true, vertical: true)
-                .frame(
                     maxWidth: ModalFrameTokens.adaptiveMaxWidth - padding2,
+                    minHeight: ModalFrameTokens.adaptiveMinHeight - padding2,
                     maxHeight: ModalFrameTokens.adaptiveMaxHeight - padding2
-                )
+                ) {
+                    adaptiveContent
+                }
             }
         }
         .dsRecessedSurface()
+    }
+
+    @ViewBuilder
+    private var adaptiveContent: some View {
+        if configuration.scrollsContent {
+            ViewThatFits(in: .vertical) {
+                adaptiveContentStack
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ScrollView(.vertical) {
+                    adaptiveContentStack
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        } else {
+            adaptiveContentStack
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var adaptiveContentStack: some View {
+        VStack {
+            content()
+        }
+        .padding(ModalFrameTokens.innerPadding)
+    }
+}
+
+/// Двухфазный Layout для карточки модального окна: сначала измеряет контент, затем подгоняет шапку точно под его
+/// ширину.
+private nonisolated struct ModalCardLayout: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout ()
+    ) -> CGSize {
+        guard let contentView = subviews.last else { return .zero }
+        let hasHeader = subviews.count > 1
+
+        let preliminaryHeaderHeight: CGFloat = if hasHeader {
+            subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)).height + spacing
+        } else {
+            0
+        }
+
+        let contentHeightProposal = proposal.height.map { max(0, $0 - preliminaryHeaderHeight) }
+        let contentSize = contentView.sizeThatFits(
+            ProposedViewSize(width: proposal.width, height: contentHeightProposal)
+        )
+
+        guard hasHeader else { return contentSize }
+
+        let headerSize = subviews[0].sizeThatFits(
+            ProposedViewSize(width: contentSize.width, height: nil)
+        )
+        return CGSize(
+            width: contentSize.width,
+            height: headerSize.height + spacing + contentSize.height
+        )
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout ()
+    ) {
+        guard let contentView = subviews.last else { return }
+        let hasHeader = subviews.count > 1
+        var currentY = bounds.minY
+
+        if hasHeader {
+            let headerView = subviews[0]
+            let headerSize = headerView.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            headerView.place(
+                at: CGPoint(x: bounds.minX, y: currentY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: bounds.width, height: headerSize.height)
+            )
+            currentY += headerSize.height + spacing
+        }
+
+        let remainingHeight = max(0, bounds.maxY - currentY)
+        contentView.place(
+            at: CGPoint(x: bounds.minX, y: currentY),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width, height: remainingHeight)
+        )
+    }
+}
+
+/// Двухфазный Layout адаптивного контента: сначала вычисляет ширину, затем перемеряет точную высоту с учётом переносов
+/// строк.
+private nonisolated struct AdaptiveModalContentLayout: Layout {
+    let minWidth: CGFloat
+    let maxWidth: CGFloat
+    let minHeight: CGFloat
+    let maxHeight: CGFloat
+
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout ()
+    ) -> CGSize {
+        guard let subview = subviews.first else {
+            return CGSize(width: minWidth, height: minHeight)
+        }
+        let upperWidth = min(maxWidth, proposal.width ?? maxWidth)
+        let upperHeight = min(maxHeight, proposal.height ?? maxHeight)
+
+        let idealSize = subview.sizeThatFits(ProposedViewSize(width: nil, height: upperHeight))
+        let resolvedWidth = min(max(idealSize.width, minWidth), upperWidth)
+
+        let finalSize = subview.sizeThatFits(ProposedViewSize(width: resolvedWidth, height: upperHeight))
+        let resolvedHeight = min(max(finalSize.height, minHeight), upperHeight)
+
+        return CGSize(width: resolvedWidth, height: resolvedHeight)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal _: ProposedViewSize,
+        subviews: Subviews,
+        cache _: inout ()
+    ) {
+        guard let subview = subviews.first else { return }
+        subview.place(
+            at: CGPoint(x: bounds.midX, y: bounds.midY),
+            anchor: .center,
+            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+        )
     }
 }

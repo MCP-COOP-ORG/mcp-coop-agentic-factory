@@ -17,24 +17,27 @@ enum RevertTarget {
     case file(AgentChangedFileItem)
 }
 
-/// Единая красная `.chromeless`-кнопка отката с подтверждающим поповером поверх `DSDestructiveConfirmIconButton`
-/// (`DRY`).
+/// Единая красная кнопка отката с подтверждающим поповером поверх `DSDestructiveConfirmIconButton` (`DRY`).
 struct RevertConfirmButton: View {
     let target: RevertTarget
     let languageManager: LanguageManager
+    var buttonTitle: String?
+    var buttonAccessibilityIDOverride: String?
     let onConfirm: () -> Void
 
     var body: some View {
         switch target {
         case let .all(count):
             DSDestructiveConfirmIconButton(
+                title: buttonTitle,
                 systemImage: AppSymbols.undo,
                 tooltip: AppStrings.SourceControl.diffRevertAllTooltip(manager: languageManager),
                 confirmTitle: AppStrings.SourceControl.revertAllConfirmTitle(manager: languageManager),
                 confirmMessage: AppStrings.SourceControl.revertAllConfirmMessage(count, manager: languageManager),
                 confirmActionTitle: AppStrings.SourceControl.revertAllConfirmAction(manager: languageManager),
                 cancelTitle: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
-                buttonAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllButton,
+                buttonAccessibilityID: buttonAccessibilityIDOverride ?? AppAccessibilityIDs.SourceControl
+                    .revertAllButton,
                 popoverAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllConfirmPopover,
                 confirmAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllConfirmButton,
                 cancelAccessibilityID: AppAccessibilityIDs.SourceControl.revertAllCancelButton,
@@ -42,6 +45,7 @@ struct RevertConfirmButton: View {
             )
         case let .file(file):
             DSDestructiveConfirmIconButton(
+                title: buttonTitle,
                 systemImage: AppSymbols.undo,
                 tooltip: AppStrings.SourceControl.diffRevertTooltip(manager: languageManager),
                 confirmTitle: AppStrings.SourceControl.revertFileConfirmTitle(manager: languageManager),
@@ -51,7 +55,8 @@ struct RevertConfirmButton: View {
                 ),
                 confirmActionTitle: AppStrings.SourceControl.revertFileConfirmAction(manager: languageManager),
                 cancelTitle: AppStrings.SourceControl.revertAllCancelAction(manager: languageManager),
-                buttonAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileButton(file.relativePath),
+                buttonAccessibilityID: buttonAccessibilityIDOverride
+                    ?? AppAccessibilityIDs.SourceControl.revertFileButton(file.relativePath),
                 popoverAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileConfirmPopover(file.relativePath),
                 confirmAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileConfirmButton(file.relativePath),
                 cancelAccessibilityID: AppAccessibilityIDs.SourceControl.revertFileCancelButton(file.relativePath),
@@ -62,25 +67,27 @@ struct RevertConfirmButton: View {
 }
 
 /// Компактная строка изменённого файла: статус-иконка A/M/D, имя файла с оранжевым расширением, дельта строк и кнопка
-/// отката.
+/// отката. Единый компонент для панели изменений и сайдбара Diff Viewer.
 struct ChangedFileRowView: View {
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
     let file: AgentChangedFileItem
     let languageManager: LanguageManager
+    var isSelected = false
+    var accessibilityID: String?
     let onSelect: () -> Void
     let onRevert: () -> Void
 
     var body: some View {
-        HStack(spacing: DSSpacing.xs) {
+        HStack(spacing: 0) {
             Button(action: onSelect) {
                 HStack(spacing: DSSpacing.sm) {
                     ChangeKindStatusIcon(kind: file.kind)
 
                     DSFileNameLabel(
                         fileName: file.fileName,
-                        baseColor: isHovered ? theme.textPrimary : theme.textSecondary
+                        baseColor: (isSelected || isHovered) ? theme.textPrimary : theme.textSecondary
                     )
                     .font(DSTypography.callout)
                     .lineLimit(1)
@@ -90,6 +97,8 @@ struct ChangedFileRowView: View {
 
                     DiffLineDeltaView(added: file.addedLines, deleted: file.deletedLines)
                 }
+                .padding(.horizontal, DSSpacing.xs)
+                .frame(maxWidth: .infinity, minHeight: DSControlMetrics.treeRowHeight, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -101,11 +110,14 @@ struct ChangedFileRowView: View {
                 languageManager: languageManager,
                 onConfirm: onRevert
             )
+            .padding(.trailing, DSSpacing.xs)
+            .frame(minHeight: DSControlMetrics.treeRowHeight)
+            .contentShape(.rect)
+            .pointingHandCursor()
         }
-        .frame(minHeight: DSControlMetrics.treeRowHeight)
         .background(
             RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                .fill(isHovered ? theme.surfaceHover : .clear)
+                .fill(isSelected ? theme.surfaceSelected : (isHovered ? theme.surfaceHover : .clear))
         )
         .onHover { hovering in
             withAnimation(DSAnimation.hover) {
@@ -113,7 +125,7 @@ struct ChangedFileRowView: View {
             }
         }
         .optionalHelp(file.relativePath)
-        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.fileRow(file.relativePath))
+        .accessibilityIdentifier(accessibilityID ?? AppAccessibilityIDs.SourceControl.fileRow(file.relativePath))
     }
 }
 

@@ -9,7 +9,6 @@ import Domain
 import PresentationState
 
 private enum Metrics {
-    static let bodyHeight: CGFloat = 460
     static let outputMaxHeight: CGFloat = 140
 }
 
@@ -26,19 +25,21 @@ package struct ShadowDryRunReviewModalWidget: View {
     }
 
     package var body: some View {
+        let hasOutcome = sourceControlStore.shadowDryRunOutcome != nil
         DSModalFrame(
             title: AppStrings.SourceControl.shadowBannerTitle(manager: languageManager),
             systemImage: AppSymbols.sparkles,
+            configuration: DSModalConfiguration(
+                size: hasOutcome ? .medium : .adaptive,
+                scrollsContent: !hasOutcome
+            ),
             onClose: {
                 modalRouter.dismissSheet()
             }
         ) {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
                 modalContent
-                    .frame(height: Metrics.bodyHeight)
-                DSDivider()
-                HStack(spacing: DSSpacing.md) {
-                    Spacer(minLength: 0)
+                if hasOutcome {
                     modalFooter
                 }
             }
@@ -67,13 +68,12 @@ package struct ShadowDryRunReviewModalWidget: View {
                 }
                 .padding(DSSpacing.md)
             }
-            .background(theme.surfaceContent)
+            .frame(maxHeight: .infinity)
         } else {
             DSEmptyState(
                 systemImage: AppSymbols.sparkles,
                 title: AppStrings.SourceControl.shadowNoOutcomeTitle(manager: languageManager)
             )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

@@ -16,6 +16,7 @@ private enum DiffMetrics {
     static let codeLineHeight: CGFloat = DSControlMetrics.codeLineHeight
     static let verticalCenterRatio: CGFloat = 0.5
     static let minViewportHeight: CGFloat = 44
+    static let horizontalTrailingPadding: CGFloat = DSSpacing.lg
     static let lineFillOpacity: Double = 0.14
     static let padCharacter: Character = " "
     static let columnSeparator = " "
@@ -38,17 +39,22 @@ struct STUnifiedDiffTextViewBridge: View {
                         DiffMetrics.minViewportHeight,
                         CGFloat(max(1, lines.count)) * DiffMetrics.codeLineHeight
                     )
-                    STDiffTextViewRepresentable(lines: lines, theme: theme)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: contentHeight)
-                        .padding(.horizontal, DSSpacing.sm)
-                        .padding(.vertical, DSSpacing.xs)
-                        .background(theme.surfaceContent)
-                        .clipShape(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                                .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
-                        )
+                    let contentWidth = DiffTextThemeAdapter.maxLineWidth(for: lines)
+                    ScrollView(.horizontal, showsIndicators: true) {
+                        STDiffTextViewRepresentable(lines: lines, theme: theme)
+                            .containerRelativeFrame(.horizontal, alignment: .leading) { viewportWidth, _ in
+                                max(viewportWidth, contentWidth)
+                            }
+                            .frame(height: contentHeight)
+                    }
+                    .padding(.horizontal, DSSpacing.sm)
+                    .padding(.vertical, DSSpacing.xs)
+                    .background(theme.surfaceContent)
+                    .clipShape(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                            .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
+                    )
 
                 case let .collapsed(range):
                     Button {
@@ -230,6 +236,24 @@ private enum DiffTextThemeAdapter {
             result.append(NSAttributedString(string: code, attributes: codeAttributes))
             return result
         }
+    }
+
+    static func maxLineWidth(for lines: [AgentDiffLine]) -> CGFloat {
+        let font = NSFont.monospacedSystemFont(ofSize: DiffMetrics.codeFontSize, weight: .regular)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let widest = lines.reduce(CGFloat.zero) { partial, line in
+            let fullText = formattedPlainLine(for: line)
+            return max(partial, ceil((fullText as NSString).size(withAttributes: attributes).width))
+        }
+        return widest + DiffMetrics.horizontalTrailingPadding
+    }
+
+    private static func formattedPlainLine(for line: AgentDiffLine) -> String {
+        let oldText = formatLineNumber(line.oldLineNumber, width: DiffMetrics.lineNumberDigitsWidth)
+        let newText = formatLineNumber(line.newLineNumber, width: DiffMetrics.lineNumberDigitsWidth)
+        let gutter = "\(oldText)\(DiffMetrics.columnSeparator)\(newText)\(DiffMetrics.columnSeparator)"
+        let code = "\(line.kind.prefixSymbol)\(DiffMetrics.prefixTrailingSeparator)\(line.text)"
+        return gutter + code
     }
 
     static func lineFillColor(for kind: AgentDiffLineKind, in theme: ThemePalette) -> NSColor? {

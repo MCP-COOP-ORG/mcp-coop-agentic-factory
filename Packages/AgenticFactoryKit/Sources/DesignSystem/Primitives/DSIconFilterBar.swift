@@ -114,6 +114,7 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
     @Environment(\.theme) private var theme
     @State private var isPresented = false
 
+    private let title: String?
     private let systemImage: String
     private let tooltip: String
     private let confirmTitle: String
@@ -129,6 +130,7 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
     private let onConfirm: () -> Void
 
     package init(
+        title: String? = nil,
         systemImage: String,
         tooltip: String,
         confirmTitle: String,
@@ -143,6 +145,7 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
         @ViewBuilder extraContent: @escaping () -> ExtraContent,
         onConfirm: @escaping () -> Void
     ) {
+        self.title = title
         self.systemImage = systemImage
         self.tooltip = tooltip
         self.confirmTitle = confirmTitle
@@ -159,6 +162,7 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
     }
 
     package init(
+        title: String? = nil,
         systemImage: String,
         tooltip: String,
         confirmTitle: String,
@@ -172,6 +176,7 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
         onConfirm: @escaping () -> Void
     ) where ExtraContent == EmptyView {
         self.init(
+            title: title,
             systemImage: systemImage,
             tooltip: tooltip,
             confirmTitle: confirmTitle,
@@ -189,15 +194,21 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
     }
 
     package var body: some View {
+        let presentation: DSButtonPresentation = title == nil ? .bare : .pill
         Button {
             if !isPresented {
                 onPopoverWillOpen?()
             }
             isPresented.toggle()
         } label: {
-            DSButtonLabel(leadingSymbol: systemImage)
+            if let title {
+                DSButtonLabel(title, leadingSymbol: systemImage)
+            } else {
+                DSButtonLabel(leadingSymbol: systemImage)
+            }
         }
-        .buttonStyle(.ds(.bare(
+        .buttonStyle(.ds(DSButtonConfiguration(
+            presentation: presentation,
             tone: .danger,
             size: .m,
             behavior: DSButtonBehavior(isActive: isPresented, tooltip: tooltip)
@@ -254,6 +265,7 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
 package struct DSFileNameLabel: View {
     private enum Tokens {
         static let extensionDot: Character = "."
+        static let pathSeparator: Character = "/"
     }
 
     @Environment(\.theme) private var theme
@@ -267,8 +279,10 @@ package struct DSFileNameLabel: View {
     }
 
     private var splitName: (stem: String, ext: String) {
-        guard let dotIndex = fileName.lastIndex(of: Tokens.extensionDot),
-              dotIndex != fileName.startIndex else {
+        let searchStart = fileName.lastIndex(of: Tokens.pathSeparator)
+            .map { fileName.index(after: $0) } ?? fileName.startIndex
+        guard let dotIndex = fileName[searchStart...].lastIndex(of: Tokens.extensionDot),
+              dotIndex != searchStart else {
             return (fileName, "")
         }
         return (String(fileName[..<dotIndex]), String(fileName[dotIndex...]))
