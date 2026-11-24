@@ -17,6 +17,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+TimelineFeatures.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+Browser.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+SecurityAudit.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ModalRouter.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore+ContextGraph.swift"
@@ -34,6 +35,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore+Autocomplete.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+ZeroTrustSandbox.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore.swift"
@@ -54,6 +56,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreSearchAndArchiveTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ZeroTrustSandboxStoresTests.swift"
 relations:
   - type: "CONTAINS"
     target: "[[con-sidebar-projects-and-conversations]]"

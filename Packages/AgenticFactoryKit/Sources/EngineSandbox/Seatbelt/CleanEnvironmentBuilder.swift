@@ -68,14 +68,15 @@ package struct CleanEnvironmentBuilder: Sendable {
 
     // MARK: - Формирование стерильного окружения
 
-    /// Собирает стерильный словарь переменных окружения с опциональной передачей `scopedServerSecrets` и
-    /// `egressProxyEndpoint`.
+    /// Собирает стерильный словарь переменных окружения с опциональной передачей `scopedServerSecrets`,
+    /// `zeroSecretEnvironment` и `egressProxyEndpoint`.
     package func buildEnvironment(
         for authority: WorkspaceAuthority,
         actorTag: AgentActorTag = .mainAgent,
         sessionTempDirectoryURL: URL? = nil,
         additionalEnvironment: [String: String] = [:],
         scopedServerSecrets: [String: String] = [:],
+        zeroSecretEnvironment: [String: String] = [:],
         egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
     ) -> [String: String] {
         let sandboxHomePath = "\(authority.rootDirectoryPath)\(SandboxTokens.pathSeparator)\(SandboxTokens.sandboxHomeSubfolderName)"
@@ -116,11 +117,8 @@ package struct CleanEnvironmentBuilder: Sendable {
             environment[trimmedKey] = value
         }
 
-        for (rawKey, value) in scopedServerSecrets {
-            let trimmedKey = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard Self.isAllowedScopedSecretKey(trimmedKey) else { continue }
-            environment[trimmedKey] = value
-        }
+        Self.applyScopedVariables(scopedServerSecrets, to: &environment)
+        Self.applyScopedVariables(zeroSecretEnvironment, to: &environment)
 
         if let egressProxyEndpoint {
             let proxyURL = egressProxyEndpoint.proxyURLString
@@ -135,6 +133,14 @@ package struct CleanEnvironmentBuilder: Sendable {
         }
 
         return environment
+    }
+
+    private static func applyScopedVariables(_ source: [String: String], to environment: inout [String: String]) {
+        for (rawKey, value) in source {
+            let trimmedKey = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard isAllowedScopedSecretKey(trimmedKey) else { continue }
+            environment[trimmedKey] = value
+        }
     }
 
     /// Разрешает плейсхолдеры вида `${SECRET_KEY}` в строке на значения из словаря секретов.

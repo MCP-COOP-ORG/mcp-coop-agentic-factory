@@ -20,6 +20,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserSecurityAuditPopover.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserTakeoverModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Logs/DiagnosticsLogsWidget.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Logs/SecurityAuditLogView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Shared/DiagnosticsSidebarScaffold.swift"
 test_files: []
 relations:

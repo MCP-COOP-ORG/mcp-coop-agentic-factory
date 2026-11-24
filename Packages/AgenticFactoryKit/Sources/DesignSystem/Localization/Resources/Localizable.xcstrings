@@ -1585,6 +1585,244 @@
         }
       }
     },
+    "diagnostics.securityAudit.clearButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Audit Log"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить журнал аудита"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.emptyState": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No security audit events recorded yet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "События аудита безопасности пока отсутствуют."
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.browserPolicyBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser Policy Blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировка политикой браузера"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.browserPromptInjectionStripped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prompt Injection Stripped"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалена DOM-инъекция"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.dlpSecretRedacted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output DLP Redacted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маскирование секрета DLP"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.egressDomainBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Egress Domain Blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокирован внешний домен"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.microVMFailClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Micro-VM Fail-Closed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отказ Micro-VM (fail-closed)"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.pathBoundaryBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Path Boundary Blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выход за границу проекта"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.protectedPathBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected Path Blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокирован защищённый путь"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.quotaExceeded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resource Quota Exceeded"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Превышена квота ресурсов"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.secretExfiltrationAttempt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secret Exfiltration Blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировка утечки секрета"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.ssrfBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSRF Attempt Blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокирована попытка SSRF"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.kind.tierFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sandbox Tier Fallback"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откат контура песочницы"
+          }
+        }
+      }
+    },
+    "diagnostics.securityAudit.tabTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Security Audit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аудит безопасности"
+          }
+        }
+      }
+    },
     "diffViewer.card.binaryPlaceholder": {
       "comment": "Placeholder message in diff card when a changed file is binary",
       "extractionState": "manual",
@@ -9973,6 +10211,176 @@
         }
       }
     },
+    "settings.project.browser.allowedDomainsLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed Domains"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешённые домены"
+          }
+        }
+      }
+    },
+    "settings.project.browser.blockedDomainsLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocked Domains"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокированные домены"
+          }
+        }
+      }
+    },
+    "settings.project.browser.download.denyAll.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel all file downloads before writing to disk."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменять все загрузки до записи на диск."
+          }
+        }
+      }
+    },
+    "settings.project.browser.download.denyAll.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deny All"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запретить все"
+          }
+        }
+      }
+    },
+    "settings.project.browser.download.quarantineApproval.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quarantine downloads (0o600, <= 10 MB) and ask approval."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помещать в карантин (0o600, <= 10 МБ) с подтверждением."
+          }
+        }
+      }
+    },
+    "settings.project.browser.download.quarantineApproval.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quarantine with Approval"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карантин с подтверждением"
+          }
+        }
+      }
+    },
+    "settings.project.browser.download.quarantineAuto.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically quarantine downloads (0o600, <= 10 MB)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически помещать загрузки в карантин (0o600, <= 10 МБ)."
+          }
+        }
+      }
+    },
+    "settings.project.browser.download.quarantineAuto.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto Quarantine"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматический карантин"
+          }
+        }
+      }
+    },
+    "settings.project.browser.downloadPolicyLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download Policy"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Политика скачивания"
+          }
+        }
+      }
+    },
+    "settings.project.browser.sectionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser URL & Download Policy"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Политика URL и загрузок браузера"
+          }
+        }
+      }
+    },
     "settings.project.domainPlaceholder": {
       "comment": "Placeholder for domain input field",
       "localizations": {
@@ -10309,6 +10717,312 @@
         }
       }
     },
+    "settings.sandbox.oci.pullButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download Image"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать образ"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.removeButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Image"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить образ"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.sectionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OCI Micro-VM Runtime"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Среда OCI Micro-VM"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.status.failedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка: %@"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.status.notInstalled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not installed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не установлен"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.status.pullingFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading %lld%%"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка %lld%%"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.status.readyFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready (%@)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готов (%@)"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.status.unavailableFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недоступен: %@"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.concurrentLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concurrent Sandboxes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параллельные песочницы"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.cpuLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU Cores"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ядра CPU"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.memoryGBFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld GB"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ГБ"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.memoryLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory Limit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит памяти"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.memoryMBFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld MB"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld МБ"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.outputKBFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld KB"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld КБ"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.outputLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max Output"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Макс. вывод"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.outputMBFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld MB"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld МБ"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.sectionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resource Quotas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Квоты ресурсов"
+          }
+        }
+      }
+    },
+    "settings.sandbox.quotas.timeoutLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Timeout (s)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таймаут команды (с)"
+          }
+        }
+      }
+    },
     "settings.sandbox.routingPolicy.autoHybrid.description": {
       "comment": "Short description for Auto Hybrid sandbox routing policy",
       "extractionState": "manual",
@@ -10435,6 +11149,74 @@
         }
       }
     },
+    "settings.sandbox.zeroSecret.configuredBadge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain Bound"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ привязан"
+          }
+        }
+      }
+    },
+    "settings.sandbox.zeroSecret.emptyState": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Zero-Secret service bindings configured."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет настроенных сервисов Zero-Secret."
+          }
+        }
+      }
+    },
+    "settings.sandbox.zeroSecret.missingBadge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing Secret"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет ключа"
+          }
+        }
+      }
+    },
+    "settings.sandbox.zeroSecret.sectionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zero-Secret Gateway Services"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервисы Zero-Secret шлюза"
+          }
+        }
+      }
+    },
     "settings.sidebar.emptyProjectsPlaceholder": {
       "comment": "Muted placeholder in the settings sidebar when no projects exist",
       "extractionState": "manual",
@@ -10503,6 +11285,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Настройки ⌘,"
+          }
+        }
+      }
+    },
+    "shell.contourBadge.shadowDryRun": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shadow Dry-Run"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теневой прогон Shadow"
+          }
+        }
+      }
+    },
+    "shell.contourBadge.threatsBlockedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировано: %lld"
           }
         }
       }
@@ -15070,24 +15886,6 @@
         }
       }
     },
-    "workspace.permissions.badge.auto": {
-      "comment": "Short pill badge label for Auto permission mode",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Авто"
-          }
-        }
-      }
-    },
     "workspace.permissions.badge.default": {
       "comment": "Short pill badge label for Default permission mode",
       "extractionState": "manual",
@@ -15142,24 +15940,6 @@
         }
       }
     },
-    "workspace.permissions.description.auto": {
-      "comment": "Short description for Auto local permission mode",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verify mutations via stateless [DEC] safety audit"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверять мутации изолированным аудитором безопасности [DEC]"
-          }
-        }
-      }
-    },
     "workspace.permissions.description.default": {
       "comment": "Short description for Default local permission mode",
       "extractionState": "manual",
@@ -15167,13 +15947,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow safe workspace reads; confirm mutations & network"
+            "value": "Auto-read, verify edits"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разрешать безопасное чтение; подтверждать мутации и сеть"
+            "value": "Чтение сразу, правки с проверкой"
           }
         }
       }
@@ -15185,13 +15965,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm every terminal command before execution"
+            "value": "Confirm every command"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Запрашивать подтверждение перед каждой командой терминала"
+            "value": "Подтверждать каждую команду"
           }
         }
       }
@@ -15203,13 +15983,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto-run workspace builds; guard destructive operations"
+            "value": "Auto-run inside sandbox"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Автозапуск сборок воркспейса; защита от разрушительных команд"
+            "value": "Всё автоматически в песочнице"
           }
         }
       }
@@ -15246,24 +16026,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Локальный режим разрешений терминала"
-          }
-        }
-      }
-    },
-    "workspace.permissions.title.auto": {
-      "comment": "Option title for Auto (AI safety classifier) local permission mode",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Авто (ИИ-аудит)"
           }
         }
       }

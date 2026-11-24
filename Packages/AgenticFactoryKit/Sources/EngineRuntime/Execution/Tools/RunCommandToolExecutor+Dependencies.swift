@@ -1,0 +1,93 @@
+// ABOUTME: EngineRuntime/Execution/Tools/RunCommandToolExecutor+Dependencies.swift
+// ROLE: Конфигурация зависимостей и политик безопасности RunCommandToolDependencies для RunCommandToolExecutor.
+// BOUNDARIES: Без логики исполнения команд; только типизированный контейнер Sendable-портов.
+// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+
+package import Domain
+package import EngineSandbox
+import Foundation
+
+/// Контейнер Zero-Trust сервисов, передаваемый из `AppComposition` в оркестратор и диспетчер инструментов.
+package struct ZeroTrustRuntimeDependencies: Sendable {
+    package var seatbeltRuntime: any SandboxRuntimePort?
+    package var microVMRuntime: any SandboxRuntimePort?
+    package var dlpScrubber: any OutputDLPScrubbing?
+    package var zeroSecretGateway: ZeroSecretGatewayService?
+    package var auditLogger: any SecurityAuditLogging?
+
+    package init(
+        seatbeltRuntime: any SandboxRuntimePort? = nil,
+        microVMRuntime: any SandboxRuntimePort? = nil,
+        dlpScrubber: any OutputDLPScrubbing? = nil,
+        zeroSecretGateway: ZeroSecretGatewayService? = nil,
+        auditLogger: any SecurityAuditLogging? = nil
+    ) {
+        self.seatbeltRuntime = seatbeltRuntime
+        self.microVMRuntime = microVMRuntime
+        self.dlpScrubber = dlpScrubber
+        self.zeroSecretGateway = zeroSecretGateway
+        self.auditLogger = auditLogger
+    }
+}
+
+/// Инкапсулирует зависимости исполнения и контуры безопасности для `RunCommandToolExecutor`.
+package struct RunCommandToolDependencies: Sendable {
+    package var sandboxExecutor: any SandboxExecuting
+    package var seatbeltRuntime: any SandboxRuntimePort?
+    package var microVMRuntime: any SandboxRuntimePort?
+    package var boundaryValidator: any WorkspaceBoundaryValidating
+    package var permissionGate: any CommandPermissionGating?
+    package var egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider?
+    package var tierRouter: any SandboxTierRouting?
+    package var routingContextProvider: RunCommandToolExecutor.RoutingContextProvider?
+    package var shadowDryRunService: any ShadowWorkspaceDryRunning?
+    package var onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler?
+    package var onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler?
+    package var readCacheStore: ToolOutputReadCacheStore?
+    package var zeroSecretGateway: ZeroSecretGatewayService?
+    package var zeroSecretEnvironmentProvider: RunCommandToolExecutor.ZeroSecretEnvironmentProvider?
+    package var dlpScrubber: any OutputDLPScrubbing?
+    package var quotaProvider: RunCommandToolExecutor.QuotaProvider?
+    package var onContourBadgeUpdated: RunCommandToolExecutor.ContourBadgeHandler?
+    package var auditLogger: any SecurityAuditLogging?
+
+    package init(
+        sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
+        seatbeltRuntime: any SandboxRuntimePort? = nil,
+        microVMRuntime: any SandboxRuntimePort? = nil,
+        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        permissionGate: any CommandPermissionGating? = nil,
+        egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
+        tierRouter: any SandboxTierRouting? = nil,
+        routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
+        shadowDryRunService: any ShadowWorkspaceDryRunning? = nil,
+        onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
+        onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
+        readCacheStore: ToolOutputReadCacheStore? = nil,
+        zeroSecretGateway: ZeroSecretGatewayService? = nil,
+        zeroSecretEnvironmentProvider: RunCommandToolExecutor.ZeroSecretEnvironmentProvider? = nil,
+        dlpScrubber: any OutputDLPScrubbing? = OutputDLPScrubber(),
+        quotaProvider: RunCommandToolExecutor.QuotaProvider? = nil,
+        onContourBadgeUpdated: RunCommandToolExecutor.ContourBadgeHandler? = nil,
+        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
+    ) {
+        self.sandboxExecutor = sandboxExecutor
+        self.seatbeltRuntime = seatbeltRuntime
+        self.microVMRuntime = microVMRuntime
+        self.boundaryValidator = boundaryValidator
+        self.permissionGate = permissionGate
+        self.egressProxyEndpointProvider = egressProxyEndpointProvider
+        self.tierRouter = tierRouter
+        self.routingContextProvider = routingContextProvider
+        self.shadowDryRunService = shadowDryRunService
+        self.onShadowDeltaStaged = onShadowDeltaStaged
+        self.onShadowDeltaAutoCommitted = onShadowDeltaAutoCommitted
+        self.readCacheStore = readCacheStore
+        self.zeroSecretGateway = zeroSecretGateway
+        self.zeroSecretEnvironmentProvider = zeroSecretEnvironmentProvider
+        self.dlpScrubber = dlpScrubber
+        self.quotaProvider = quotaProvider
+        self.onContourBadgeUpdated = onContourBadgeUpdated
+        self.auditLogger = auditLogger
+    }
+}

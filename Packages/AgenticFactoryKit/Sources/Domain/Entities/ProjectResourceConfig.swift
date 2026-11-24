@@ -14,8 +14,14 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
     package var capabilities: WorkspaceCapability
     package var isWorkspaceOnly: Bool
     package var isTrusted: Bool
-    package var allowedNetworkDomains: [String]
+    package var projectSecurityPolicy: ProjectSecurityPolicy
     package var updatedAt: Date
+
+    /// Единый источник истины — `projectSecurityPolicy.allowedEgressDomains`.
+    package var allowedNetworkDomains: [String] {
+        get { projectSecurityPolicy.allowedEgressDomains }
+        set { projectSecurityPolicy.allowedEgressDomains = LocalPermissionTokens.normalizeDomainList(newValue) }
+    }
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -26,6 +32,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         case isWorkspaceOnly
         case isTrusted
         case allowedNetworkDomains
+        case projectSecurityPolicy
         case updatedAt
     }
 
@@ -37,9 +44,11 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         isWorkspaceOnly: Bool = true,
         isTrusted: Bool = false,
         allowedNetworkDomains: [String] = [],
+        projectSecurityPolicy: ProjectSecurityPolicy? = nil,
         updatedAt: Date = Date()
     ) {
         let canonicalURL = rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let normalizedDomains = LocalPermissionTokens.normalizeDomainList(allowedNetworkDomains)
         self.id = id
         self.name = name ?? canonicalURL.lastPathComponent
         self.folderURI = canonicalURL.absoluteString
@@ -47,7 +56,17 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         self.capabilities = capabilities
         self.isWorkspaceOnly = isWorkspaceOnly
         self.isTrusted = isTrusted
-        self.allowedNetworkDomains = LocalPermissionTokens.normalizeDomainList(allowedNetworkDomains)
+        if var explicitPolicy = projectSecurityPolicy {
+            if explicitPolicy.allowedEgressDomains.isEmpty, !normalizedDomains.isEmpty {
+                explicitPolicy.allowedEgressDomains = normalizedDomains
+            }
+            self.projectSecurityPolicy = explicitPolicy
+        } else {
+            self.projectSecurityPolicy = ProjectSecurityPolicy(
+                allowedEgressDomains: normalizedDomains,
+                browserDownloadPolicy: isTrusted ? .defaultForTrusted : .defaultForUntrusted
+            )
+        }
         self.updatedAt = updatedAt
     }
 
@@ -59,9 +78,24 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         self.rootDirectoryPath = try container.decode(String.self, forKey: .rootDirectoryPath)
         self.capabilities = try container.decode(WorkspaceCapability.self, forKey: .capabilities)
         self.isWorkspaceOnly = try container.decode(Bool.self, forKey: .isWorkspaceOnly)
-        self.isTrusted = try container.decodeIfPresent(Bool.self, forKey: .isTrusted) ?? false
-        let decodedDomains = try container.decodeIfPresent([String].self, forKey: .allowedNetworkDomains) ?? []
-        self.allowedNetworkDomains = LocalPermissionTokens.normalizeDomainList(decodedDomains)
+        let decodedTrusted = try container.decodeIfPresent(Bool.self, forKey: .isTrusted) ?? false
+        self.isTrusted = decodedTrusted
+        let legacyDomains = try container.decodeIfPresent([String].self, forKey: .allowedNetworkDomains) ?? []
+        let normalizedLegacy = LocalPermissionTokens.normalizeDomainList(legacyDomains)
+        if var decodedPolicy = try container.decodeIfPresent(
+            ProjectSecurityPolicy.self,
+            forKey: .projectSecurityPolicy
+        ) {
+            if decodedPolicy.allowedEgressDomains.isEmpty, !normalizedLegacy.isEmpty {
+                decodedPolicy.allowedEgressDomains = normalizedLegacy
+            }
+            self.projectSecurityPolicy = decodedPolicy
+        } else {
+            self.projectSecurityPolicy = ProjectSecurityPolicy(
+                allowedEgressDomains: normalizedLegacy,
+                browserDownloadPolicy: decodedTrusted ? .defaultForTrusted : .defaultForUntrusted
+            )
+        }
         self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 
@@ -74,7 +108,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         try container.encode(capabilities, forKey: .capabilities)
         try container.encode(isWorkspaceOnly, forKey: .isWorkspaceOnly)
         try container.encode(isTrusted, forKey: .isTrusted)
-        try container.encode(allowedNetworkDomains, forKey: .allowedNetworkDomains)
+        try container.encode(projectSecurityPolicy, forKey: .projectSecurityPolicy)
         try container.encode(updatedAt, forKey: .updatedAt)
     }
 }

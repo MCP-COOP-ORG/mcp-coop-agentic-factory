@@ -11,7 +11,6 @@ retain_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/**"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Accessibility/**"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/**"
-  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/**"
 index_exclude:
   - "**/.build/**"
   - "**/SourcePackages/checkouts/**"

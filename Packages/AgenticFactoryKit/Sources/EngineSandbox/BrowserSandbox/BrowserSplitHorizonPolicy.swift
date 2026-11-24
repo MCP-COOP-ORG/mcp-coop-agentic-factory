@@ -165,6 +165,46 @@ package enum BrowserSplitHorizonPolicy: Sendable {
 
     // MARK: - Детерминированная валидация URL, схем и Split-Horizon границ
 
+    /// Проверяет допустимость схемы (`https`, `http`, `about:blank`), соответствие `Split-Horizon` и
+    /// `ProjectSecurityPolicy` (blocklist / allowlist).
+    package static func validateNavigationURL(
+        _ url: URL,
+        horizonMode: BrowserNetworkHorizonMode,
+        securityPolicy: ProjectSecurityPolicy
+    ) -> Result<URL, BrowserSandboxError> {
+        let baseResult = validateNavigationURL(url, horizonMode: horizonMode)
+        guard case .success = baseResult,
+              case .externalWeb = horizonMode,
+              let host = url.host,
+              !host.isEmpty else {
+            return baseResult
+        }
+        let normalizedHost = SandboxEgressProxyService.normalizeDomain(host)
+        if matchesAnyDomainPattern(securityPolicy.browserBlockedDomains, candidate: normalizedHost) {
+            return .failure(.navigationFailed("Navigation blocked by project browser blocklist: '\(normalizedHost)'."))
+        }
+        if !securityPolicy.browserAllowedDomains.isEmpty,
+           !matchesAnyDomainPattern(securityPolicy.browserAllowedDomains, candidate: normalizedHost) {
+            return .failure(.navigationFailed("Navigation blocked: '\(normalizedHost)' is not in browser allowlist."))
+        }
+        return .success(url)
+    }
+
+    private static func matchesAnyDomainPattern(_ patterns: [String], candidate: String) -> Bool {
+        patterns.contains { rawPattern in
+            let pattern = LocalPermissionTokens.normalizeDomain(rawPattern)
+            guard !pattern.isEmpty else { return false }
+            if pattern == candidate {
+                return true
+            }
+            if pattern.hasPrefix("*.") {
+                let suffix = String(pattern.dropFirst(1))
+                return candidate.hasSuffix(suffix) && candidate.count > suffix.count
+            }
+            return false
+        }
+    }
+
     /// Проверяет допустимость схемы (`https`, `http`, `about:blank`) и соответствие целевого хоста/порта активному
     /// режиму `Split-Horizon`.
     package static func validateNavigationURL(

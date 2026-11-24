@@ -175,6 +175,8 @@ package final class ChatSessionStore {
     package var activeVisibleUserMessageID: UUID?
     package var scrollRequestTargetID: UUID?
     package var scrollRequestNonce: Int = 0
+    package private(set) var activeSandboxContourBadge: ActiveSandboxContourBadge = .initial
+    package private(set) var blockedSecurityEventsCount: Int = 0
     package internal(set) var lastErrorMessage: String?
 
     @ObservationIgnored let port: ChatSessionActionPort
@@ -224,6 +226,8 @@ package final class ChatSessionStore {
         expandedStepGroupMessageIDs.removeAll()
         expandedStepIDs.removeAll()
         activeVisibleUserMessageID = nil
+        activeSandboxContourBadge = .initial
+        blockedSecurityEventsCount = 0
         lastErrorMessage = nil
         resetStreamingState()
     }
@@ -375,6 +379,32 @@ package final class ChatSessionStore {
 
     package func setActiveModuleSlot(_ slot: AgentModelModuleKind?) {
         activeModuleSlot = slot
+    }
+
+    // MARK: - Живой бейдж активного контура песочницы
+
+    package func updateSandboxContourBadge(_ badge: ActiveSandboxContourBadge) {
+        activeSandboxContourBadge = badge
+        blockedSecurityEventsCount = badge.blockedThreatsCount
+    }
+
+    package func updateActiveSandboxTier(_ tier: SandboxTier, isShadowDryRunActive: Bool = false) {
+        activeSandboxContourBadge = ActiveSandboxContourBadge(
+            tier: tier,
+            isShadowDryRunActive: isShadowDryRunActive,
+            blockedThreatsCount: blockedSecurityEventsCount,
+            latestEventKind: activeSandboxContourBadge.latestEventKind
+        )
+    }
+
+    package func recordBlockedSecurityEvent(kind: SecurityAuditEventKind? = nil) {
+        blockedSecurityEventsCount += 1
+        activeSandboxContourBadge = ActiveSandboxContourBadge(
+            tier: activeSandboxContourBadge.tier,
+            isShadowDryRunActive: activeSandboxContourBadge.isShadowDryRunActive,
+            blockedThreatsCount: blockedSecurityEventsCount,
+            latestEventKind: kind ?? activeSandboxContourBadge.latestEventKind
+        )
     }
 
     package func resetStreamingState() {

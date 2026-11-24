@@ -31,6 +31,20 @@ package extension AppAccessibilityIDs {
         package static let contextGraphModeControl = scopedID("settings", "contextGraphModeControl")
         package static let rateLimitModeControl = scopedID("settings", "rateLimitModeControl")
         package static let sandboxRoutingPolicyControl = scopedID("settings", "sandboxRoutingPolicyControl")
+        package static let ociStatusBadge = scopedID("settings", "ociStatusBadge")
+        package static let ociPullImageButton = scopedID("settings", "ociPullImageButton")
+        package static let ociRemoveImageButton = scopedID("settings", "ociRemoveImageButton")
+        package static let quotaCPUStepper = scopedID("settings", "quotaCPUStepper")
+        package static let quotaMemoryStepper = scopedID("settings", "quotaMemoryStepper")
+        package static let quotaTimeoutStepper = scopedID("settings", "quotaTimeoutStepper")
+        package static let quotaOutputStepper = scopedID("settings", "quotaOutputStepper")
+        package static let quotaConcurrentStepper = scopedID("settings", "quotaConcurrentStepper")
+        package static let zeroSecretSection = scopedID("settings", "zeroSecretSection")
+        package static let browserAllowedDomainField = scopedID("settings", "browserAllowedDomainField")
+        package static let browserAddAllowedDomainButton = scopedID("settings", "browserAddAllowedDomainButton")
+        package static let browserBlockedDomainField = scopedID("settings", "browserBlockedDomainField")
+        package static let browserAddBlockedDomainButton = scopedID("settings", "browserAddBlockedDomainButton")
+        package static let browserDownloadPolicyControl = scopedID("settings", "browserDownloadPolicyControl")
 
         package static let addModelButton = scopedID("settings", "addModelButton")
         package static let modelTitleField = scopedID("settings", "modelTitleField")
@@ -55,6 +69,18 @@ package extension AppAccessibilityIDs {
 
         package static func projectRemoveAllowedDomainButton(_ domain: String) -> String {
             scopedID("settings", "projectRemoveAllowedDomain", item: domain)
+        }
+
+        package static func zeroSecretServiceRow(_ serviceID: String) -> String {
+            scopedID("settings", "zeroSecretServiceRow", item: serviceID)
+        }
+
+        package static func browserRemoveAllowedDomainButton(_ domain: String) -> String {
+            scopedID("settings", "browserRemoveAllowedDomain", item: domain)
+        }
+
+        package static func browserRemoveBlockedDomainButton(_ domain: String) -> String {
+            scopedID("settings", "browserRemoveBlockedDomain", item: domain)
         }
 
         package static func ideOption(_ id: String) -> String {

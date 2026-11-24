@@ -34,6 +34,9 @@ package final class BrowserSessionRegistry {
         egressProxyService: any SandboxEgressProxying? = nil,
         egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
+        dlpScrubber: OutputDLPScrubber = OutputDLPScrubber(),
+        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
+        securityPolicyProvider: (@MainActor () -> ProjectSecurityPolicy)? = nil,
         sessionFactory: SessionFactory? = nil
     ) {
         self.egressProxyService = egressProxyService
@@ -51,7 +54,10 @@ package final class BrowserSessionRegistry {
                 initialHorizonMode: mode,
                 proxyEndpoint: endpoint,
                 domainAuthorizer: authorizer,
-                artifactStore: store
+                artifactStore: store,
+                dlpScrubber: dlpScrubber,
+                auditLogger: auditLogger,
+                securityPolicyProvider: securityPolicyProvider
             )
         }
     }

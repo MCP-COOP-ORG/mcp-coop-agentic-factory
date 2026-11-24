@@ -186,15 +186,10 @@ struct SeatbeltAndProcessRunnerTests {
         try initGitRepo(at: workspaceURL)
 
         let authority = makeProjectAuthority(rootURL: workspaceURL, readOnly: false)
-        let emptyStore = MicroVMImageStore(vmDirectoryURL: rootURL.appendingPathComponent(
-            "empty-vm",
-            isDirectory: true
-        ))
         let runner = SandboxProcessRunner(
             environmentBuilder: CleanEnvironmentBuilder(
                 userHomeDirectoryURL: rootURL.appendingPathComponent("empty-host-home", isDirectory: true)
-            ),
-            microVMBackend: MicroVMSandboxBackend(imageStore: emptyStore)
+            )
         )
 
         // 1. Stdin/Stdout/Stderr + sterile ENV inside Seatbelt

@@ -166,7 +166,31 @@ extension LiveOrchestrationAndInspectorPorts {
         port.closeBrowserSession = { sessionID in
             await services.sandboxPolicyService.cleanupBrowserSession(sessionID)
         }
+        attachSecurityAuditHandlers(to: &port, services: services)
         return port
+    }
+
+    private static func attachSecurityAuditHandlers(
+        to port: inout DiagnosticsActionPort,
+        services: RuntimeServiceGraph
+    ) {
+        port.loadSecurityAuditEvents = { sessionID in
+            let logger = services.auditLogger
+            return await loadSecurityAuditEventsConcurrently(logger: logger, sessionID: sessionID)
+        }
+        port.clearSecurityAuditEvents = { _ in
+            // Append-only журнал не удаляется с диска; очистка затрагивает только UI-буфер стора.
+        }
+    }
+
+    @concurrent
+    private nonisolated static func loadSecurityAuditEventsConcurrently(
+        logger: SecurityAuditLedgerStore,
+        sessionID: UUID?
+    ) async -> [SecurityAuditEvent] {
+        let events = await logger.loadRecentEvents()
+        guard let sessionID else { return events }
+        return events.filter { $0.sessionID == nil || $0.sessionID == sessionID }
     }
 
     private static func handleRevertFile(

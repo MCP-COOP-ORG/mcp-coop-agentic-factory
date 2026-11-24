@@ -71,6 +71,8 @@ package struct SandboxExecutionResult: Sendable, Equatable, Hashable, Codable {
     package let durationMilliseconds: Int
     /// Флаг принудительного завершения по таймауту.
     package let wasTimedOut: Bool
+    /// Флаг обрезки stdout/stderr при превышении квоты вывода.
+    package let wasOutputTruncated: Bool
 
     /// Текстовое представление stdout в кодировке UTF-8.
     package var stdoutUTF8: String {
@@ -82,18 +84,39 @@ package struct SandboxExecutionResult: Sendable, Equatable, Hashable, Codable {
         String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case exitCode
+        case stdout
+        case stderr
+        case durationMilliseconds
+        case wasTimedOut
+        case wasOutputTruncated
+    }
+
     package init(
         exitCode: Int32,
         stdout: Data = Data(),
         stderr: Data = Data(),
         durationMilliseconds: Int = 0,
-        wasTimedOut: Bool = false
+        wasTimedOut: Bool = false,
+        wasOutputTruncated: Bool = false
     ) {
         self.exitCode = exitCode
         self.stdout = stdout
         self.stderr = stderr
         self.durationMilliseconds = max(0, durationMilliseconds)
         self.wasTimedOut = wasTimedOut
+        self.wasOutputTruncated = wasOutputTruncated
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.exitCode = try container.decode(Int32.self, forKey: .exitCode)
+        self.stdout = try container.decode(Data.self, forKey: .stdout)
+        self.stderr = try container.decode(Data.self, forKey: .stderr)
+        self.durationMilliseconds = try max(0, container.decode(Int.self, forKey: .durationMilliseconds))
+        self.wasTimedOut = try container.decode(Bool.self, forKey: .wasTimedOut)
+        self.wasOutputTruncated = try container.decodeIfPresent(Bool.self, forKey: .wasOutputTruncated) ?? false
     }
 }
 

@@ -236,8 +236,6 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             .warning
         case .defaultMode:
             .neutral
-        case .autoApprove:
-            .info
         case .turbo:
             .danger
         }

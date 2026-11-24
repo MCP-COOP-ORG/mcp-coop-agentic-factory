@@ -67,6 +67,12 @@ extension RuntimeServiceGraph {
         let revertService: WorkspaceChangesRevertService
         let shadowDryRunService: ShadowWorkspaceDryRunService
         let sandboxRunner: SandboxProcessRunner
+        let seatbeltRuntime: SeatbeltSandboxRuntime
+        let appleContainerRuntime: AppleContainerSandboxRuntime
+        let ociImageManager: OCIImageManager
+        let auditLogger: SecurityAuditLedgerStore
+        let dlpScrubber: OutputDLPScrubber
+        let zeroSecretGateway: ZeroSecretGatewayService
         let egressProxyService: SandboxEgressProxyService
         let browserSessionRegistry: BrowserSessionRegistry
         let contextGraphScanner: WorkspaceContextGraphScanner
@@ -105,6 +111,8 @@ extension RuntimeServiceGraph {
 
     static func makeWorkspaceServices(
         homeURL: URL,
+        mcpKeychain: any MCPKeychainStoring,
+        profileStore: AppProfileStore,
         environmentOverride: [String: String]?
     ) -> WorkspaceServicesBundle {
         let sessionsRootURL = SandboxTokens.sessionsRootURL(homeDirectoryURL: homeURL)
@@ -113,9 +121,9 @@ extension RuntimeServiceGraph {
         let scratchRootURL = SandboxTokens.scratchRootURL(homeDirectoryURL: homeURL)
         let worktreesRootURL = SandboxTokens.worktreesRootURL(homeDirectoryURL: homeURL)
         let shadowRootURL = SandboxTokens.shadowWorkspacesRootURL(homeDirectoryURL: homeURL)
-
         let artifactStore = SessionArtifactStore(sessionsRootURL: sessionsRootURL)
         let egressProxyService = SandboxEgressProxyService()
+        let zeroTrust = makeZeroTrustServices(homeURL: homeURL, mcpKeychain: mcpKeychain)
         return WorkspaceServicesBundle(
             speechService: SpeechAnalyzerService(),
             workspaceSystem: WorkspaceSystemService(environmentOverride: environmentOverride),
@@ -135,14 +143,68 @@ extension RuntimeServiceGraph {
             diffProvider: WorkspaceFileDiffProvider(),
             revertService: WorkspaceChangesRevertService(),
             shadowDryRunService: ShadowWorkspaceDryRunService(shadowWorkspacesRootURL: shadowRootURL),
-            sandboxRunner: SandboxProcessRunner(),
+            sandboxRunner: zeroTrust.sandboxRunner,
+            seatbeltRuntime: zeroTrust.seatbeltRuntime,
+            appleContainerRuntime: zeroTrust.appleContainerRuntime,
+            ociImageManager: zeroTrust.ociImageManager,
+            auditLogger: zeroTrust.auditLogger,
+            dlpScrubber: zeroTrust.dlpScrubber,
+            zeroSecretGateway: zeroTrust.zeroSecretGateway,
             egressProxyService: egressProxyService,
             browserSessionRegistry: BrowserSessionRegistry(
                 egressProxyService: egressProxyService,
-                artifactStore: artifactStore
+                artifactStore: artifactStore,
+                dlpScrubber: zeroTrust.dlpScrubber,
+                auditLogger: zeroTrust.auditLogger,
+                securityPolicyProvider: { profileStore.projectSecurityPolicy }
             ),
             contextGraphScanner: WorkspaceContextGraphScanner(),
             harnessScanner: WorkspaceHarnessScanner()
+        )
+    }
+
+    private struct ZeroTrustServicesBundle {
+        let sandboxRunner: SandboxProcessRunner
+        let seatbeltRuntime: SeatbeltSandboxRuntime
+        let appleContainerRuntime: AppleContainerSandboxRuntime
+        let ociImageManager: OCIImageManager
+        let auditLogger: SecurityAuditLedgerStore
+        let dlpScrubber: OutputDLPScrubber
+        let zeroSecretGateway: ZeroSecretGatewayService
+    }
+
+    private static func makeZeroTrustServices(
+        homeURL: URL,
+        mcpKeychain: any MCPKeychainStoring
+    ) -> ZeroTrustServicesBundle {
+        let securityAuditURL = SandboxTokens.securityAuditFileURL(homeDirectoryURL: homeURL)
+        let auditLogger = SecurityAuditLedgerStore(fileURL: securityAuditURL)
+        let ociImageManager = OCIImageManager()
+        let dlpScrubber = OutputDLPScrubber(auditLogger: auditLogger)
+        let sandboxRunner = SandboxProcessRunner(auditLogger: auditLogger)
+        let seatbeltRuntime = SeatbeltSandboxRuntime(processRunner: sandboxRunner)
+        let appleContainerRuntime = AppleContainerSandboxRuntime(
+            imageManager: ociImageManager,
+            auditLogger: auditLogger
+        )
+        let defaultBindings = ZeroSecretGatewayService.defaultServiceBindings { account in
+            (try? mcpKeychain.loadServerSecret(serverID: account, keyName: account))?.isEmpty == false
+        }
+        let zeroSecretGateway = ZeroSecretGatewayService(
+            bindings: defaultBindings,
+            secretProvider: { account in
+                try? mcpKeychain.loadServerSecret(serverID: account, keyName: account)
+            },
+            auditLogger: auditLogger
+        )
+        return ZeroTrustServicesBundle(
+            sandboxRunner: sandboxRunner,
+            seatbeltRuntime: seatbeltRuntime,
+            appleContainerRuntime: appleContainerRuntime,
+            ociImageManager: ociImageManager,
+            auditLogger: auditLogger,
+            dlpScrubber: dlpScrubber,
+            zeroSecretGateway: zeroSecretGateway
         )
     }
 
@@ -176,6 +238,7 @@ extension RuntimeServiceGraph {
         )
         let sandboxPolicyService = RuntimeSandboxPolicyService(
             egressProxyService: ws.egressProxyService, shadowDryRunService: ws.shadowDryRunService,
+            ociImageManager: ws.ociImageManager,
             browserSessionRegistry: ws.browserSessionRegistry, revertService: ws.revertService,
             homeDirectoryURL: core.homeURL
         )
@@ -191,7 +254,8 @@ extension RuntimeServiceGraph {
             TurnOrchestratorInputs(
                 ws: ws, kernel: kernel, llmKeychain: core.llmKeychain, llmClient: llmClient,
                 decisionsClient: decisionsClient, hookDispatcher: hookDispatcher, mcpSessionPool: mcpSessionPool,
-                bridge: bridge, sandboxPolicyService: sandboxPolicyService, homeURL: core.homeURL
+                bridge: bridge, sandboxPolicyService: sandboxPolicyService,
+                profileStore: core.profileStore, homeURL: core.homeURL
             )
         )
         return RuntimeExecutionBundle(
@@ -215,12 +279,15 @@ extension RuntimeServiceGraph {
         let mcpSessionPool: MCPSessionPool
         let bridge: RuntimeEscalationBridge
         let sandboxPolicyService: RuntimeSandboxPolicyService
+        let profileStore: AppProfileStore
         let homeURL: URL
     }
 
     private static func makeTurnOrchestrator(_ inputs: TurnOrchestratorInputs) -> RuntimeTurnOrchestrator {
         let bridge = inputs.bridge
         let sandboxPolicyService = inputs.sandboxPolicyService
+        let profileStore = inputs.profileStore
+        let ociImageManager = inputs.ws.ociImageManager
         return RuntimeTurnOrchestrator(
             kernel: inputs.kernel,
             keychainStore: inputs.llmKeychain,
@@ -235,11 +302,23 @@ extension RuntimeServiceGraph {
             egressProxyEndpointProvider: { @Sendable [sandboxPolicyService] in
                 await sandboxPolicyService.ensureEgressProxyEndpoint()
             },
+            routingContextProvider: { @Sendable [profileStore, ociImageManager] in
+                let policy = profileStore.sandboxRoutingPolicy
+                let isReady = await ociImageManager.currentStatus().isReady
+                return (policy, isReady)
+            },
             shadowDryRunService: inputs.ws.shadowDryRunService,
             onShadowDeltaStaged: { @Sendable [weak bridge] delta in
                 await bridge?.handleShadowDeltaStaged(delta)
             },
             browserSessionRegistry: inputs.ws.browserSessionRegistry,
+            zeroTrustDependencies: ZeroTrustRuntimeDependencies(
+                seatbeltRuntime: inputs.ws.seatbeltRuntime,
+                microVMRuntime: inputs.ws.appleContainerRuntime,
+                dlpScrubber: inputs.ws.dlpScrubber,
+                zeroSecretGateway: inputs.ws.zeroSecretGateway,
+                auditLogger: inputs.ws.auditLogger
+            ),
             homeDirectoryURL: inputs.homeURL
         )
     }

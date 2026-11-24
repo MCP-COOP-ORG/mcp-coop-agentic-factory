@@ -283,6 +283,40 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
     }
 
     @Test
+    func `Zero-Trust Sandbox v2 localizers produce distinct EN and RU output`() {
+        for policy in BrowserDownloadPolicy.allCases {
+            assertBilingualDistinct { AppStrings.ZeroTrust.browserDownloadPolicyTitle(policy, manager: $0) }
+            assertBilingualDistinct { AppStrings.ZeroTrust.browserDownloadPolicyDescription(policy, manager: $0) }
+        }
+
+        for kind in SecurityAuditEventKind.allCases {
+            assertBilingualDistinct { AppStrings.ZeroTrust.securityAuditEventKindTitle(kind, manager: $0) }
+        }
+
+        let ociStatuses: [OCIImageStatusSnapshot] = [
+            .notInstalled,
+            .pulling(progress: 0.42),
+            .ready(reference: "alpine:3.20", digest: "sha256:abc", totalBytes: 1024),
+            .unavailable(reason: "Virtualization disabled"),
+            .failed(message: "Network timeout")
+        ]
+        for status in ociStatuses {
+            assertBilingualDistinct { AppStrings.ZeroTrust.ociStatusTitle(status, manager: $0) }
+        }
+
+        assertBilingualDistinct { AppStrings.ZeroTrust.contourBadgeTitle(.initial, manager: $0) }
+        assertBilingualDistinct {
+            AppStrings.ZeroTrust.contourBadgeTitle(
+                ActiveSandboxContourBadge(tier: .seatbeltProcess, isShadowDryRunActive: true),
+                manager: $0
+            )
+        }
+        assertBilingualDistinct { AppStrings.ZeroTrust.contourThreatsBlocked(3, manager: $0) }
+        assertBilingualDistinct { AppStrings.ZeroTrust.formattedMemoryMB(1024, manager: $0) }
+        assertBilingualDistinct { AppStrings.ZeroTrust.formattedOutputBytes(524_288, manager: $0) }
+    }
+
+    @Test
     func `Models, MCP, Slash, and @-Mention localizers produce distinct EN and RU output`() {
         for mode in AgentEngineeringMode.allCases {
             assertBilingualDistinct { AppStrings.engineeringModeTitle(mode, manager: $0) }

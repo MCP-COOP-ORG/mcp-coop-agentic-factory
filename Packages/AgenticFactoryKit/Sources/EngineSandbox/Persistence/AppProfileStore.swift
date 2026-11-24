@@ -20,6 +20,8 @@ package final class AppProfileStore: AppProfileStoring {
         case contextGraphMode = "app.profile.contextGraphMode"
         case apiRateLimitMode = "app.profile.apiRateLimitMode"
         case sandboxRoutingPolicy = "app.profile.sandboxRoutingPolicy"
+        case sandboxResourceQuota = "app.profile.sandboxResourceQuota"
+        case projectSecurityPolicy = "app.profile.projectSecurityPolicy"
         case trustedHookDigests = "app.profile.trustedHookDigests"
         case lastActiveSessionID = "app.profile.lastActiveSessionID"
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
@@ -84,6 +86,16 @@ package final class AppProfileStore: AppProfileStoring {
     package var sandboxRoutingPolicy: SandboxRoutingPolicy {
         get { readRawRepresentable(forKey: .sandboxRoutingPolicy, default: .autoHybrid) }
         set { writeRawRepresentable(newValue, forKey: .sandboxRoutingPolicy) }
+    }
+
+    package var sandboxResourceQuota: SandboxResourceQuota {
+        get { readCodable(forKey: .sandboxResourceQuota, default: SandboxResourceQuota.defaultValue).clamped() }
+        set { writeCodable(newValue.clamped(), forKey: .sandboxResourceQuota) }
+    }
+
+    package var projectSecurityPolicy: ProjectSecurityPolicy {
+        get { readCodable(forKey: .projectSecurityPolicy, default: ProjectSecurityPolicy.defaultValue) }
+        set { writeCodable(newValue, forKey: .projectSecurityPolicy) }
     }
 
     package var trustedHookDigests: Set<String> {
@@ -178,6 +190,24 @@ package final class AppProfileStore: AppProfileStoring {
         lock.withLock { _ in
             for key in StorageKey.allCases {
                 handle.defaults.removeObject(forKey: key.rawValue)
+            }
+        }
+    }
+
+    private func readCodable<T: Decodable & Sendable>(forKey key: StorageKey, default defaultValue: T) -> T {
+        lock.withLock { _ in
+            guard let data = handle.defaults.data(forKey: key.rawValue),
+                  let decoded = try? JSONDecoder().decode(T.self, from: data) else {
+                return defaultValue
+            }
+            return decoded
+        }
+    }
+
+    private func writeCodable(_ value: some Encodable & Sendable, forKey key: StorageKey) {
+        lock.withLock { _ in
+            if let encoded = try? JSONEncoder().encode(value) {
+                handle.defaults.set(encoded, forKey: key.rawValue)
             }
         }
     }

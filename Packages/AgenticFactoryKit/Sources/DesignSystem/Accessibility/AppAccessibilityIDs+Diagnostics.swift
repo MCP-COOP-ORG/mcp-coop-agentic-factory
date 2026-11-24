@@ -55,6 +55,11 @@ package extension AppAccessibilityIDs {
             static let browserScreenshotButton = "browser.screenshotButton"
             static let browserOpenExternalButton = "browser.openExternalButton"
             static let browserResumeAgentButton = "browser.resumeAgentButton"
+
+            static let securityAuditRoot = "securityAudit.root"
+            static let securityAuditFilterMenu = "securityAudit.filterMenu"
+            static let securityAuditClearButton = "securityAudit.clearButton"
+            static let securityAuditEventRow = "securityAudit.event"
         }
 
         package static let logsRoot = scopedID(Tokens.scope, Tokens.logsRoot)
@@ -89,6 +94,14 @@ package extension AppAccessibilityIDs {
         package static let browserScreenshotButton = scopedID(Tokens.scope, Tokens.browserScreenshotButton)
         package static let browserOpenExternalButton = scopedID(Tokens.scope, Tokens.browserOpenExternalButton)
         package static let browserResumeAgentButton = scopedID(Tokens.scope, Tokens.browserResumeAgentButton)
+
+        package static let securityAuditRoot = scopedID(Tokens.scope, Tokens.securityAuditRoot)
+        package static let securityAuditFilterMenu = scopedID(Tokens.scope, Tokens.securityAuditFilterMenu)
+        package static let securityAuditClearButton = scopedID(Tokens.scope, Tokens.securityAuditClearButton)
+
+        package static func securityAuditEventRow(_ eventID: String) -> String {
+            scopedID(Tokens.scope, Tokens.securityAuditEventRow, item: eventID)
+        }
 
         package static func logsLevelFilter(_ rawLevel: String) -> String {
             scopedID(Tokens.scope, Tokens.logsLevelFilter, item: rawLevel)

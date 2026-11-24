@@ -97,6 +97,9 @@ struct RuntimeSandboxSectionView: View {
             )
             engineeringCard
             sandboxCard
+            SettingsMicroVMCardView()
+            SettingsQuotasCardView()
+            SettingsNetworkAndBrowserCardView()
         }
     }
 

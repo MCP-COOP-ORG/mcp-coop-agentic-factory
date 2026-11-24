@@ -49,6 +49,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         browserSessionRegistry: BrowserSessionRegistry? = nil,
+        zeroTrustDependencies: ZeroTrustRuntimeDependencies = ZeroTrustRuntimeDependencies(),
         allowedToolKinds: Set<AgentToolKind>? = nil,
         readCacheStore: ToolOutputReadCacheStore? = nil,
         onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async
@@ -60,15 +61,22 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             EditFileToolExecutor(readCacheStore: readCacheStore),
             SearchCodebaseToolExecutor(),
             RunCommandToolExecutor(
-                sandboxExecutor: sandboxExecutor,
-                permissionGate: permissionGate,
-                egressProxyEndpointProvider: egressProxyEndpointProvider,
-                tierRouter: tierRouter,
-                routingContextProvider: routingContextProvider,
-                shadowDryRunService: shadowDryRunService,
-                onShadowDeltaStaged: onShadowDeltaStaged,
-                onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
-                readCacheStore: readCacheStore
+                dependencies: RunCommandToolDependencies(
+                    sandboxExecutor: sandboxExecutor,
+                    seatbeltRuntime: zeroTrustDependencies.seatbeltRuntime,
+                    microVMRuntime: zeroTrustDependencies.microVMRuntime,
+                    permissionGate: permissionGate,
+                    egressProxyEndpointProvider: egressProxyEndpointProvider,
+                    tierRouter: tierRouter,
+                    routingContextProvider: routingContextProvider,
+                    shadowDryRunService: shadowDryRunService,
+                    onShadowDeltaStaged: onShadowDeltaStaged,
+                    onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
+                    readCacheStore: readCacheStore,
+                    zeroSecretGateway: zeroTrustDependencies.zeroSecretGateway,
+                    dlpScrubber: zeroTrustDependencies.dlpScrubber ?? OutputDLPScrubber(),
+                    auditLogger: zeroTrustDependencies.auditLogger
+                )
             ),
             QueryContextToolExecutor()
         ]
@@ -88,24 +96,31 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             )
         }
         let unfilteredExecutors: [any AgentToolExecuting] = executors ?? defaultExecutors
+        let registry = Self.buildExecutorRegistry(from: unfilteredExecutors, allowedToolKinds: allowedToolKinds)
+        self.executorsByName = registry.executorsByName
+        self.orderedDefinitions = registry.definitions
+        self.hookDispatcher = hookDispatcher
+        self.mcpToolExecutor = mcpToolExecutor
+        self.readCacheStore = readCacheStore
+        self.onContextNodeQueried = onContextNodeQueried
+    }
+
+    private static func buildExecutorRegistry(
+        from unfilteredExecutors: [any AgentToolExecuting],
+        allowedToolKinds: Set<AgentToolKind>?
+    ) -> (executorsByName: [String: any AgentToolExecuting], definitions: [AgentToolDefinition]) {
         let resolvedExecutors: [any AgentToolExecuting] = if let allowedToolKinds {
             unfilteredExecutors.filter { allowedToolKinds.contains($0.kind) }
         } else {
             unfilteredExecutors
         }
-
         var map: [String: any AgentToolExecuting] = [:]
         var defs: [AgentToolDefinition] = []
         for executor in resolvedExecutors {
             map[executor.kind.rawValue] = executor
             defs.append(executor.definition)
         }
-        self.executorsByName = map
-        self.orderedDefinitions = defs
-        self.hookDispatcher = hookDispatcher
-        self.mcpToolExecutor = mcpToolExecutor
-        self.readCacheStore = readCacheStore
-        self.onContextNodeQueried = onContextNodeQueried
+        return (map, defs)
     }
 
     package var registeredDefinitions: [AgentToolDefinition] {

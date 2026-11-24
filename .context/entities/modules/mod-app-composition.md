@@ -24,6 +24,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+BackgroundExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+ChatExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+HarnessExecution.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts+ZeroTrust.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeEventStreamBinder.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph+Bootstrap.swift"
@@ -39,6 +40,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/HeaderBreadcrumbsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ModalHostAndShowcaseTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/PipelineLivePortsAndBinderTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ZeroTrustCompositionIntegrationTests.swift"
 relations:
   - type: "CONTAINS"
     target: "[[flow-harness-control-deck-and-mcp-configuration]]"

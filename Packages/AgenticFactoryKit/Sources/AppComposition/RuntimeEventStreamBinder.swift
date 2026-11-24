@@ -29,6 +29,7 @@ package final class RuntimeEventStreamBinder {
     private var eventStreamTask: Task<Void, Never>?
     private var contextPulseStreamTask: Task<Void, Never>?
     private var modelRateLimitStreamTask: Task<Void, Never>?
+    private var securityAuditStreamTask: Task<Void, Never>?
     private var sessionReloadTask: Task<Void, Never>?
     private var hookPulseResetTask: Task<Void, Never>?
     private var contextPulseResetTasksByNodeID: [String: Task<Void, Never>] = [:]
@@ -121,6 +122,24 @@ package final class RuntimeEventStreamBinder {
                 self.workbench.orchestration.applyModelRateLimit(snapshot)
             }
         }
+
+        let auditStream = services.auditLogger.observeEvents()
+        securityAuditStreamTask = Task { [weak self] in
+            for await auditEvent in auditStream {
+                guard !Task.isCancelled, let self else { break }
+                self.workbench.diagnostics.appendSecurityAuditEvent(auditEvent)
+                let current = self.workbench.chatSession.activeSandboxContourBadge
+                let nextCount = self.workbench.chatSession.blockedSecurityEventsCount + 1
+                self.workbench.chatSession.updateSandboxContourBadge(
+                    ActiveSandboxContourBadge(
+                        tier: auditEvent.tier ?? current.tier,
+                        isShadowDryRunActive: current.isShadowDryRunActive,
+                        blockedThreatsCount: nextCount,
+                        latestEventKind: auditEvent.kind
+                    )
+                )
+            }
+        }
     }
 
     /// Останавливает фоновое чтение потока `AgentEventBus` и отменяет незавершённую перезагрузку сессии.
@@ -131,6 +150,8 @@ package final class RuntimeEventStreamBinder {
         contextPulseStreamTask = nil
         modelRateLimitStreamTask?.cancel()
         modelRateLimitStreamTask = nil
+        securityAuditStreamTask?.cancel()
+        securityAuditStreamTask = nil
         sessionReloadTask?.cancel()
         sessionReloadTask = nil
         hookPulseResetTask?.cancel()
@@ -213,6 +234,22 @@ package final class RuntimeEventStreamBinder {
         guard !Task.isCancelled else { return }
 
         await workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
+        let isMicroVMReady = await services.ociImageManager.currentStatus().isReady
+        let activeTier: SandboxTier = switch services.profileStore.sandboxRoutingPolicy {
+        case .preferMicroVM:
+            isMicroVMReady ? .microVMContainer : .seatbeltProcess
+        case .autoHybrid, .seatbeltOnly:
+            .seatbeltProcess
+        }
+        let currentBadge = workbench.chatSession.activeSandboxContourBadge
+        workbench.chatSession.updateSandboxContourBadge(
+            ActiveSandboxContourBadge(
+                tier: activeTier,
+                isShadowDryRunActive: currentBadge.isShadowDryRunActive,
+                blockedThreatsCount: workbench.chatSession.blockedSecurityEventsCount,
+                latestEventKind: currentBadge.latestEventKind
+            )
+        )
     }
 
     // MARK: - Маршрутизация доменных событий шины

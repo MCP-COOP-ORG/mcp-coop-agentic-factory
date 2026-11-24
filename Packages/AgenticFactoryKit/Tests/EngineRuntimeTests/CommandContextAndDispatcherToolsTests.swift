@@ -121,7 +121,9 @@ struct CommandContextAndDispatcherToolsTests {
             stickyReadOnlyChecker: { _ in true },
             escalationHandler: { _ in .deny }
         )
-        let executor = RunCommandToolExecutor(sandboxExecutor: sandbox, permissionGate: gate)
+        let executor = RunCommandToolExecutor(
+            dependencies: RunCommandToolDependencies(sandboxExecutor: sandbox, permissionGate: gate)
+        )
         let stickyContext = makeContext(rootURL: tempRoot).withLocalPermissions(
             mode: .turbo,
             blocksMutatingTools: true,
@@ -137,7 +139,9 @@ struct CommandContextAndDispatcherToolsTests {
         #expect(launchCounter.value == 0)
 
         let openGate = CommandPermissionExecutionGate(permissionModeProvider: { .turbo })
-        let allowedExecutor = RunCommandToolExecutor(sandboxExecutor: sandbox, permissionGate: openGate)
+        let allowedExecutor = RunCommandToolExecutor(
+            dependencies: RunCommandToolDependencies(sandboxExecutor: sandbox, permissionGate: openGate)
+        )
         let normalContext = makeContext(rootURL: tempRoot)
         let succeeded = await allowedExecutor.execute(
             callID: "cmd-2",

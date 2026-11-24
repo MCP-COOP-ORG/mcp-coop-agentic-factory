@@ -67,19 +67,25 @@ package final class IsolatedDOMSnapshotBridge {
     package let maxLabelCharacters: Int
     package let maxValuePreviewCharacters: Int
     package let maxVisibleTextCharacters: Int
+    private let dlpScrubber: OutputDLPScrubber
+    private let auditLogger: any SecurityAuditLogging?
 
     package init(
         contentWorldName: String = SandboxTokens.browserAgentContentWorldName,
         maxInteractiveElements: Int = SandboxTokens.browserDOMMaxInteractiveElements,
         maxLabelCharacters: Int = SandboxTokens.browserDOMMaxLabelCharacters,
         maxValuePreviewCharacters: Int = SandboxTokens.browserDOMMaxValuePreviewCharacters,
-        maxVisibleTextCharacters: Int = SandboxTokens.browserDOMMaxVisibleTextCharacters
+        maxVisibleTextCharacters: Int = SandboxTokens.browserDOMMaxVisibleTextCharacters,
+        dlpScrubber: OutputDLPScrubber = OutputDLPScrubber(),
+        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
     ) {
         self.contentWorld = WKContentWorld.world(name: contentWorldName)
         self.maxInteractiveElements = max(BridgeTokens.minimumInteractiveElements, maxInteractiveElements)
         self.maxLabelCharacters = max(BridgeTokens.minimumLabelCharacters, maxLabelCharacters)
         self.maxValuePreviewCharacters = max(BridgeTokens.minimumValueCharacters, maxValuePreviewCharacters)
         self.maxVisibleTextCharacters = max(BridgeTokens.minimumVisibleTextCharacters, maxVisibleTextCharacters)
+        self.dlpScrubber = dlpScrubber
+        self.auditLogger = auditLogger
     }
 
     /// Извлекает видимый текст и интерактивные элементы `[ref=N]` в изолированном `WKContentWorld`, отбрасывая скрытые
@@ -106,19 +112,18 @@ package final class IsolatedDOMSnapshotBridge {
             throw BrowserSandboxError.navigationFailed(BridgeTokens.invalidSnapshotPayloadMessage)
         }
 
-        let elements = decoded.elements.map {
-            BrowserDOMElementRef(
-                refIndex: $0.refIndex,
-                role: $0.role,
-                label: $0.label,
-                tagName: $0.tagName,
-                valuePreview: $0.valuePreview,
-                isDisabled: $0.isDisabled
-            )
-        }
+        let scrubbedElements = await scrubElements(decoded.elements)
+        let scrubbedTitle = await dlpScrubber.scrubAndAudit(
+            decoded.title,
+            source: "browser.dom.title"
+        ).text
+        let scrubbedVisibleText = await dlpScrubber.scrubAndAudit(
+            decoded.visibleText,
+            source: "browser.dom.visibleText"
+        ).text
 
-        var inspectionSegments: [String] = [decoded.title, decoded.visibleText]
-        for element in elements {
+        var inspectionSegments: [String] = [scrubbedTitle, scrubbedVisibleText]
+        for element in scrubbedElements {
             inspectionSegments.append(element.label)
             if let valuePreview = element.valuePreview {
                 inspectionSegments.append(valuePreview)
@@ -129,14 +134,49 @@ package final class IsolatedDOMSnapshotBridge {
             ? (webView.url?.absoluteString ?? SandboxTokens.browserAboutBlankURLString)
             : decoded.url
 
+        if !injectionSignals.isEmpty, let auditLogger {
+            await auditLogger.record(
+                SecurityAuditEvent(
+                    kind: .browserPromptInjectionStripped,
+                    summary: "Detected \(injectionSignals.count) prompt-injection signal(s) in DOM snapshot.",
+                    target: resolvedURL,
+                    tier: nil
+                )
+            )
+        }
+
         return BrowserDOMSnapshot(
             url: resolvedURL,
-            title: decoded.title,
+            title: scrubbedTitle,
             horizonMode: horizonMode,
-            interactiveElements: elements,
-            visibleTextExcerpt: decoded.visibleText,
+            interactiveElements: scrubbedElements,
+            visibleTextExcerpt: scrubbedVisibleText,
             detectedInjectionSignals: injectionSignals
         )
+    }
+
+    private func scrubElements(_ rawElements: [RawElementDTO]) async -> [BrowserDOMElementRef] {
+        var elements: [BrowserDOMElementRef] = []
+        elements.reserveCapacity(rawElements.count)
+        for element in rawElements {
+            let label = await dlpScrubber.scrubAndAudit(element.label, source: "browser.dom.label").text
+            let preview: String? = if let rawPreview = element.valuePreview {
+                await dlpScrubber.scrubAndAudit(rawPreview, source: "browser.dom.value").text
+            } else {
+                nil
+            }
+            elements.append(
+                BrowserDOMElementRef(
+                    refIndex: element.refIndex,
+                    role: element.role,
+                    label: label,
+                    tagName: element.tagName,
+                    valuePreview: preview,
+                    isDisabled: element.isDisabled
+                )
+            )
+        }
+        return elements
     }
 
     /// Выполняет `click`, `fill`, `select` или `scroll` внутри изолированного `WKContentWorld` по сохранённому

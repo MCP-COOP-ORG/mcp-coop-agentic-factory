@@ -86,6 +86,9 @@ package nonisolated extension AppSymbols {
     static let externalAppPlaceholder = "app.dashed"
     static let sliders = "slider.horizontal.3"
     static let shieldHalf = "shield.lefthalf.filled"
+    static let shieldCheck = "checkmark.shield.fill"
+    static let downloadCircle = "arrow.down.circle"
+    static let network = "network"
 
     // Контроль версий и диффы
     static let changeAdded = "a.square.fill"
@@ -121,7 +124,7 @@ package nonisolated extension AppSymbols {
         artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
         artifactsEmpty, actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,
-        key, externalAppPlaceholder, sliders, shieldHalf,
+        key, externalAppPlaceholder, sliders, shieldHalf, shieldCheck, downloadCircle, network,
         push, binaryDocument, expandLines, approveCircle, discardCircle
     ]
 }

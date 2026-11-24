@@ -23,8 +23,11 @@ private enum HeaderBreadcrumbTokens {
 struct WorkbenchHeaderBreadcrumbsView: View {
     @Environment(SourceControlStore.self) private var sourceControlStore
     @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(ChatSessionStore.self) private var chatSessionStore: ChatSessionStore?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
+
+    var onOpenSecurityAudit: (() -> Void)?
 
     @State private var isBranchPopoverPresented = false
     @State private var isProjectPopoverPresented = false
@@ -89,7 +92,36 @@ struct WorkbenchHeaderBreadcrumbsView: View {
             projectBreadcrumb
 
             chatBreadcrumb
+
+            if let chatSessionStore {
+                sandboxContourBadge(for: chatSessionStore.activeSandboxContourBadge)
+            }
         }
+    }
+
+    private func sandboxContourBadge(for badge: ActiveSandboxContourBadge) -> some View {
+        let title = AppStrings.ZeroTrust.contourBadgeTitle(badge, manager: languageManager)
+        let threatsSuffix = badge.blockedThreatsCount > 0
+            ? " · \(AppStrings.ZeroTrust.contourThreatsBlocked(badge.blockedThreatsCount, manager: languageManager))"
+            : ""
+        let tone: DSTone = if badge.blockedThreatsCount > 0 {
+            .warning
+        } else if badge.tier == .microVMContainer {
+            .teal
+        } else {
+            .neutral
+        }
+        return Button {
+            onOpenSecurityAudit?()
+        } label: {
+            DSBadge(
+                text: "\(title)\(threatsSuffix)",
+                systemImage: AppSymbols.shieldCheck,
+                tone: tone,
+                accessibilityID: AppAccessibilityIDs.Shell.headerSandboxContourBadge
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Git-селектор (ветки + Worktree)

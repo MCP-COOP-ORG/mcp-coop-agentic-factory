@@ -5,7 +5,7 @@ title: "EngineSandbox — Network Guard"
 summary: "Per-session loopback HTTP/CONNECT egress proxy enforcing project domain allowlists and post-DNS PrivateIPRangeGuard anti-SSRF protection."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-24"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -16,6 +16,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/PrivateIPRangeGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService+NetworkIO.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService+NetworkIO.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService.swift"
 test_files: []
 relations:
   - type: "IMPLEMENTS"

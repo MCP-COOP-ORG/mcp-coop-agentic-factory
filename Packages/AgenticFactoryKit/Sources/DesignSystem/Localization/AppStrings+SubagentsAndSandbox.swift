@@ -37,15 +37,12 @@ package extension AppStrings {
         static let routingMicroVMDescKey = "settings.sandbox.routingPolicy.preferMicroVM.description"
         static let permBadgeReviewKey = "workspace.permissions.badge.requestReview"
         static let permBadgeDefaultKey = "workspace.permissions.badge.default"
-        static let permBadgeAutoKey = "workspace.permissions.badge.auto"
         static let permBadgeTurboKey = "workspace.permissions.badge.turbo"
         static let permTitleReviewKey = "workspace.permissions.title.requestReview"
         static let permTitleDefaultKey = "workspace.permissions.title.default"
-        static let permTitleAutoKey = "workspace.permissions.title.auto"
         static let permTitleTurboKey = "workspace.permissions.title.turbo"
         static let permDescReviewKey = "workspace.permissions.description.requestReview"
         static let permDescDefaultKey = "workspace.permissions.description.default"
-        static let permDescAutoKey = "workspace.permissions.description.auto"
         static let permDescTurboKey = "workspace.permissions.description.turbo"
     }
 
@@ -240,11 +237,6 @@ package extension AppStrings {
                 SubagentSandboxTokens.permBadgeDefaultKey,
                 manager: manager
             )
-        case .autoApprove:
-            tr(
-                SubagentSandboxTokens.permBadgeAutoKey,
-                manager: manager
-            )
         case .turbo:
             tr(
                 SubagentSandboxTokens.permBadgeTurboKey,
@@ -265,11 +257,6 @@ package extension AppStrings {
                 SubagentSandboxTokens.permTitleDefaultKey,
                 manager: manager
             )
-        case .autoApprove:
-            tr(
-                SubagentSandboxTokens.permTitleAutoKey,
-                manager: manager
-            )
         case .turbo:
             tr(
                 SubagentSandboxTokens.permTitleTurboKey,
@@ -288,11 +275,6 @@ package extension AppStrings {
         case .defaultMode:
             tr(
                 SubagentSandboxTokens.permDescDefaultKey,
-                manager: manager
-            )
-        case .autoApprove:
-            tr(
-                SubagentSandboxTokens.permDescAutoKey,
                 manager: manager
             )
         case .turbo:

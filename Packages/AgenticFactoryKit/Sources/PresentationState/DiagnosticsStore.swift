@@ -19,15 +19,18 @@ package struct DiagnosticsSnapshot: Equatable {
     package var logs: [AgentRuntimeLogRecord]
     package var artifacts: [AgentArtifactItem]
     package var browserHostFacts: BrowserHostFactsSnapshot?
+    package var securityAuditEvents: [SecurityAuditEvent]
 
     package init(
         logs: [AgentRuntimeLogRecord] = [],
         artifacts: [AgentArtifactItem] = [],
-        browserHostFacts: BrowserHostFactsSnapshot? = nil
+        browserHostFacts: BrowserHostFactsSnapshot? = nil,
+        securityAuditEvents: [SecurityAuditEvent] = []
     ) {
         self.logs = logs
         self.artifacts = artifacts
         self.browserHostFacts = browserHostFacts
+        self.securityAuditEvents = securityAuditEvents
     }
 
     package static let empty = Self()
@@ -65,6 +68,8 @@ package struct DiagnosticsActionPort {
     package var openBrowserInDefaultBrowser: @MainActor (_ url: URL) async -> Void
     package var resetBrowserEphemeralSession: @MainActor (_ sessionID: UUID) async -> BrowserHostFactsSnapshot?
     package var resumeBrowserFromHandoff: @MainActor (_ sessionID: UUID) async throws -> BrowserHostFactsSnapshot?
+    package var loadSecurityAuditEvents: @MainActor (_ sessionID: UUID?) async throws -> [SecurityAuditEvent]
+    package var clearSecurityAuditEvents: @MainActor (_ sessionID: UUID?) async throws -> Void
 
     package init(
         loadDiagnostics: @escaping @MainActor (_ sessionID: UUID) async throws -> DiagnosticsSnapshot = { _ in
@@ -104,7 +109,13 @@ package struct DiagnosticsActionPort {
         ) async -> BrowserHostFactsSnapshot? = { _ in nil },
         resumeBrowserFromHandoff: @escaping @MainActor (
             _ sessionID: UUID
-        ) async throws -> BrowserHostFactsSnapshot? = { _ in nil }
+        ) async throws -> BrowserHostFactsSnapshot? = { _ in nil },
+        loadSecurityAuditEvents: @escaping @MainActor (
+            _ sessionID: UUID?
+        ) async throws -> [SecurityAuditEvent] = { _ in [] },
+        clearSecurityAuditEvents: @escaping @MainActor (
+            _ sessionID: UUID?
+        ) async throws -> Void = { _ in }
     ) {
         self.loadDiagnostics = loadDiagnostics
         self.clearLogs = clearLogs
@@ -121,6 +132,8 @@ package struct DiagnosticsActionPort {
         self.openBrowserInDefaultBrowser = openBrowserInDefaultBrowser
         self.resetBrowserEphemeralSession = resetBrowserEphemeralSession
         self.resumeBrowserFromHandoff = resumeBrowserFromHandoff
+        self.loadSecurityAuditEvents = loadSecurityAuditEvents
+        self.clearSecurityAuditEvents = clearSecurityAuditEvents
     }
 
     package static let noop = Self()
@@ -153,6 +166,8 @@ package final class DiagnosticsStore {
     package internal(set) var browserPageTelemetry: BrowserPageTelemetrySnapshot = .init()
     package internal(set) var browserViewportPreset: BrowserViewportPreset = .desktop
     package internal(set) var browserScreenshotSavedBannerVisible: Bool = false
+    package internal(set) var securityAuditEvents: [SecurityAuditEvent] = []
+    package var selectedSecurityAuditKindFilter: SecurityAuditEventKind?
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
 
@@ -243,6 +258,7 @@ package final class DiagnosticsStore {
         logs = orderedRecords
         artifacts = AgentArtifactItem.sortDeterministically(snapshot.artifacts)
         browserHostFacts = snapshot.browserHostFacts
+        securityAuditEvents = sortAndLimitSecurityAuditEvents(snapshot.securityAuditEvents)
     }
 
     package func appendLog(_ record: AgentRuntimeLogRecord) {

@@ -53,7 +53,7 @@ package enum LiveProjectsAndSettingsPorts {
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
     ) -> SettingsActionPort {
-        SettingsActionPort(
+        var port = SettingsActionPort(
             loadSettings: {
                 await buildSettingsSnapshot(services: services)
             },
@@ -95,18 +95,17 @@ package enum LiveProjectsAndSettingsPorts {
                 }
             },
             saveAPIKey: { modelID, apiKey in
-                let store = services.llmKeychainStore
-                try await saveAPIKeyOffMainActor(store: store, modelID: modelID, apiKey: apiKey)
+                try await saveAPIKeyOffMainActor(store: services.llmKeychainStore, modelID: modelID, apiKey: apiKey)
             },
             deleteAPIKey: { modelID in
-                let store = services.llmKeychainStore
-                try await deleteAPIKeyOffMainActor(store: store, modelID: modelID)
+                try await deleteAPIKeyOffMainActor(store: services.llmKeychainStore, modelID: modelID)
             },
             hasAPIKey: { modelID in
-                let store = services.llmKeychainStore
-                return await hasAPIKeyOffMainActor(store: store, modelID: modelID)
+                await hasAPIKeyOffMainActor(store: services.llmKeychainStore, modelID: modelID)
             }
         )
+        attachZeroTrustSettingsHandlers(to: &port, services: services, coordinator: coordinator)
+        return port
     }
 
     private static func buildSettingsSnapshot(services: RuntimeServiceGraph) async -> SettingsSnapshot {
@@ -118,6 +117,7 @@ package enum LiveProjectsAndSettingsPorts {
             modelCatalogStore: services.modelCatalogStore,
             llmKeychainStore: services.llmKeychainStore
         )
+        let ociStatus = await loadOCIImageStatusConcurrently(manager: services.ociImageManager)
 
         return SettingsSnapshot(
             themeMode: profile.themeMode,
@@ -126,6 +126,9 @@ package enum LiveProjectsAndSettingsPorts {
             contextGraphMode: profile.contextGraphMode,
             apiRateLimitMode: profile.apiRateLimitMode,
             sandboxRoutingPolicy: profile.sandboxRoutingPolicy,
+            ociImageStatus: ociStatus,
+            sandboxResourceQuota: profile.sandboxResourceQuota,
+            projectSecurityPolicy: profile.projectSecurityPolicy,
             autoCleanEmptyScratchSessions: profile.autoCleanEmptyScratchSessions,
             externalIDE: profile.externalIDE,
             installedIDEs: installedIDEs,

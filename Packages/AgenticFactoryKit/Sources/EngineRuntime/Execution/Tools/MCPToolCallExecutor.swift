@@ -4,6 +4,7 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
+package import EngineSandbox
 import Foundation
 
 /// Исполнитель вызовов MCP-инструментов (`mcp__<server>__<tool>`, `call_mcp_tool`, `search_mcp_tools`).
@@ -29,15 +30,21 @@ package struct MCPToolCallExecutor: Sendable {
     private let sessionPool: any MCPSessionPooling
     private let disclosureCompiler: MCPProgressiveDisclosureCompiler
     private let mcpAccessPolicy: SubagentMCPAccessPolicy
+    private let dlpScrubber: any OutputDLPScrubbing?
+    private let sessionSecretsProvider: (@Sendable () async -> [String])?
 
     package init(
         sessionPool: any MCPSessionPooling,
         disclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
-        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited
+        mcpAccessPolicy: SubagentMCPAccessPolicy = .inherited,
+        dlpScrubber: any OutputDLPScrubbing? = OutputDLPScrubber(),
+        sessionSecretsProvider: (@Sendable () async -> [String])? = nil
     ) {
         self.sessionPool = sessionPool
         self.disclosureCompiler = disclosureCompiler
         self.mcpAccessPolicy = mcpAccessPolicy
+        self.dlpScrubber = dlpScrubber
+        self.sessionSecretsProvider = sessionSecretsProvider
     }
 
     /// Проверяет, относится ли инструмент к контуру MCP при текущей ролевой политике доступа.
@@ -140,11 +147,22 @@ package struct MCPToolCallExecutor: Sendable {
         }
 
         do {
-            return try await sessionPool.callTool(
+            let output = try await sessionPool.callTool(
                 serverID: target.serverID,
                 toolName: target.toolName,
                 argumentsJSON: target.innerArgsJSON
             )
+            guard let dlpScrubber else { return output }
+            let secrets = await sessionSecretsProvider?() ?? []
+            let scrubbed = await dlpScrubber.scrubAndAudit(
+                output.content,
+                sessionSecrets: secrets,
+                sessionID: nil,
+                source: "mcp.\(target.serverID).\(target.toolName)",
+                tier: nil
+            )
+            guard scrubbed.didRedact else { return output }
+            return AgentToolExecutionOutput(content: scrubbed.text, isError: output.isError)
         } catch {
             return AgentToolExecutionOutput(content: error.localizedDescription, isError: true)
         }

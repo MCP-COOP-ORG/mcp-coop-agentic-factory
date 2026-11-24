@@ -5,6 +5,7 @@
 
 package import Domain
 package import Foundation
+import EngineSandbox
 import SystemHarness
 
 package extension RuntimeTurnOrchestrator {
@@ -241,7 +242,8 @@ extension RuntimeTurnOrchestrator {
             hookDispatcher: hookDispatcher,
             mcpToolExecutor: MCPToolCallExecutor(
                 sessionPool: mcpSessionPool,
-                disclosureCompiler: mcpDisclosureCompiler
+                disclosureCompiler: mcpDisclosureCompiler,
+                dlpScrubber: zeroTrustDependencies.dlpScrubber ?? OutputDLPScrubber()
             ),
             subagentOrchestrator: subagentOrchestrator,
             systemHarnessProvider: systemHarnessProvider,
@@ -253,6 +255,7 @@ extension RuntimeTurnOrchestrator {
             onShadowDeltaStaged: onShadowDeltaStaged,
             onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
             browserSessionRegistry: browserSessionRegistry,
+            zeroTrustDependencies: zeroTrustDependencies,
             readCacheStore: kernel.readCacheStore,
             onContextNodeQueried: { [eventBus = kernel.eventBus] sessionID, actorTag, nodeID in
                 eventBus.publishContextQueryPulse(

@@ -9,16 +9,40 @@ import DesignSystem
 import Domain
 import PresentationState
 
-/// Отображает фильтруемый поток активности агентов с плоской иконочной шапкой в стиле правого сайдбара.
+/// Отображает фильтруемый поток активности агентов и вкладку Security Audit с плоской иконочной шапкой.
 package struct DiagnosticsLogsWidget: View {
+    private enum LogsSubtab: String, CaseIterable, Identifiable {
+        case activityLogs
+        case securityAudit
+
+        var id: String {
+            rawValue
+        }
+    }
+
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
+
+    @State private var selectedSubtab: LogsSubtab = .activityLogs
 
     package init() {}
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
+    }
+
+    private var subtabItems: [DSSegmentItem<LogsSubtab>] {
+        [
+            DSSegmentItem(
+                id: .activityLogs,
+                title: AppStrings.Diagnostics.logsTitle(manager: languageManager)
+            ),
+            DSSegmentItem(
+                id: .securityAudit,
+                title: AppStrings.ZeroTrust.securityAuditTabTitle(manager: languageManager)
+            )
+        ]
     }
 
     private var levelFilterItems: [DSIconFilterItem<AgentLogLevel>] {
@@ -34,6 +58,23 @@ package struct DiagnosticsLogsWidget: View {
     }
 
     package var body: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            DSSegmentedControl(
+                items: subtabItems,
+                selection: $selectedSubtab,
+                size: .compact
+            )
+
+            switch selectedSubtab {
+            case .activityLogs:
+                activityLogsScaffold
+            case .securityAudit:
+                SecurityAuditLogView()
+            }
+        }
+    }
+
+    private var activityLogsScaffold: some View {
         DiagnosticsSidebarScaffold(
             rootAccessibilityID: AppAccessibilityIDs.Diagnostics.logsRoot,
             errorBannerTitle: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),

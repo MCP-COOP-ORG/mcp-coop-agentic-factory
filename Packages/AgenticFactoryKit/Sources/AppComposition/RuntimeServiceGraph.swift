@@ -111,6 +111,9 @@ package final class RuntimeServiceGraph {
     package let diffProvider: any WorkspaceFileDiffProviding
     package let shadowDryRunService: ShadowWorkspaceDryRunService
     package let sandboxRunner: SandboxProcessRunner
+    package let ociImageManager: OCIImageManager
+    package let auditLogger: SecurityAuditLedgerStore
+    package let zeroSecretGateway: ZeroSecretGatewayService
     package let egressProxyService: SandboxEgressProxyService
     package let browserSessionRegistry: BrowserSessionRegistry
     package let contextGraphScanner: any WorkspaceContextGraphScanning
@@ -148,7 +151,12 @@ package final class RuntimeServiceGraph {
         self.llmKeychainStore = core.llmKeychain
         self.mcpKeychainStore = core.mcpKeychain
 
-        let ws = Self.makeWorkspaceServices(homeURL: core.homeURL, environmentOverride: environmentOverride)
+        let ws = Self.makeWorkspaceServices(
+            homeURL: core.homeURL,
+            mcpKeychain: core.mcpKeychain,
+            profileStore: core.profileStore,
+            environmentOverride: environmentOverride
+        )
         self.speechService = ws.speechService
         self.workspaceSystem = ws.workspaceSystem
         self.modelCatalogStore = ws.modelCatalogStore
@@ -161,6 +169,9 @@ package final class RuntimeServiceGraph {
         self.diffProvider = ws.diffProvider
         self.shadowDryRunService = ws.shadowDryRunService
         self.sandboxRunner = ws.sandboxRunner
+        self.ociImageManager = ws.ociImageManager
+        self.auditLogger = ws.auditLogger
+        self.zeroSecretGateway = ws.zeroSecretGateway
         self.egressProxyService = ws.egressProxyService
         self.browserSessionRegistry = ws.browserSessionRegistry
         self.contextGraphScanner = ws.contextGraphScanner

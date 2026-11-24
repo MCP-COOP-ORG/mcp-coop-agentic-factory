@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Execution/Permissions/CommandPermissionExecutionGate.swift
-// ROLE: Единый локальный гейт разрешений shell-команд (Sticky Read-Only, AST-анализ, 4 режима разрешений, [DEC] и эскалация).
+// ROLE: Единый локальный гейт разрешений shell-команд (Sticky Read-Only, AST-анализ, 3 режима разрешений, [DEC] и эскалация).
 // BOUNDARIES: Запрещены мутации определений инструментов (100% инвариантность серверного KV-кеша), исполнение процессов и UI.
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
@@ -117,19 +117,6 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             switch assessment {
             case .safeReadOrTest:
                 return .allow
-            case let .ambiguousMutationOrNetwork(reasons),
-                 let .criticalDestructive(reasons):
-                return await requestUserConfirmation(
-                    commandLine: commandLine,
-                    reasons: reasons,
-                    actorTag: context.actorTag
-                )
-            }
-
-        case .autoApprove:
-            switch assessment {
-            case .safeReadOrTest:
-                return .allow
             case let .criticalDestructive(reasons):
                 return await requestUserConfirmation(
                     commandLine: commandLine,
@@ -137,7 +124,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
                     actorTag: context.actorTag
                 )
             case let .ambiguousMutationOrNetwork(staticReasons):
-                return await evaluateAmbiguousInAutoMode(
+                return await evaluateAmbiguousInDefaultMode(
                     commandLine: commandLine,
                     staticReasons: staticReasons,
                     context: context
@@ -145,20 +132,11 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
             }
 
         case .turbo:
-            switch assessment {
-            case .safeReadOrTest, .ambiguousMutationOrNetwork:
-                return .allow
-            case let .criticalDestructive(reasons):
-                return await requestUserConfirmation(
-                    commandLine: commandLine,
-                    reasons: reasons,
-                    actorTag: context.actorTag
-                )
-            }
+            return .allow
         }
     }
 
-    private func evaluateAmbiguousInAutoMode(
+    private func evaluateAmbiguousInDefaultMode(
         commandLine: String,
         staticReasons: [String],
         context: AgentToolExecutionContext

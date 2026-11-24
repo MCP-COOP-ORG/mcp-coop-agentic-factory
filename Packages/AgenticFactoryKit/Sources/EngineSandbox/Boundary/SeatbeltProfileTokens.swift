@@ -112,7 +112,6 @@ package extension SandboxTokens {
     static let mcpProcessTerminationPollMilliseconds: Int = 25
     static let wildcardHostname = "*"
 
-    static let millisecondsPerSecondCount: Int = 1000
     static let minimumDurationMilliseconds: Int = 1
 
     private static let millisecondsPerSecondInt64: Int64 = 1000

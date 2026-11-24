@@ -73,6 +73,21 @@ package struct ProjectConfigStore: ProjectConfigStoring, Sendable {
         }
     }
 
+    @discardableResult
+    package func updateProjectSecurityPolicy(
+        _ policy: ProjectSecurityPolicy,
+        for projectID: UUID
+    ) throws -> ProjectResourceConfig? {
+        guard var config = try loadProjectConfig(id: projectID) else {
+            return nil
+        }
+        config.projectSecurityPolicy = policy
+        config.allowedNetworkDomains = policy.allowedEgressDomains
+        config.updatedAt = Date()
+        try saveProjectConfig(config)
+        return config
+    }
+
     private static func normalizedDirectoryPath(_ path: String) -> String {
         URL(fileURLWithPath: path, isDirectory: true)
             .resolvingSymlinksInPath()

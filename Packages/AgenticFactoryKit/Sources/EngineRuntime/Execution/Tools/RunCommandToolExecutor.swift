@@ -4,7 +4,7 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
-package import EngineSandbox
+import EngineSandbox
 import Foundation
 import SystemHarness
 
@@ -14,6 +14,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         static let exitCodeLinePrefix = "exit_code: "
         static let durationLinePrefix = "duration_ms: "
         static let timedOutLinePrefix = "timed_out: "
+        static let truncatedLinePrefix = "output_truncated: "
         static let shadowStagedPrefix = "shadow_dry_run: staged (+"
         static let shadowModifiedInfix = " ~"
         static let shadowDeletedInfix = " -"
@@ -30,41 +31,87 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         isMicroVMReady: Bool
     )
     package typealias ShadowDeltaHandler = @Sendable (ShadowExecutionDelta) async -> Void
+    package typealias QuotaProvider = @Sendable () async -> SandboxResourceQuota
+    package typealias ZeroSecretEnvironmentProvider = @Sendable () async -> [String: String]
+    package typealias ContourBadgeHandler = @Sendable (ActiveSandboxContourBadge) async -> Void
 
     package let kind: AgentToolKind = .runCommand
-    private let sandboxExecutor: any SandboxExecuting
-    private let boundaryValidator: any WorkspaceBoundaryValidating
-    private let permissionGate: any CommandPermissionGating?
-    private let egressProxyEndpointProvider: EgressProxyEndpointProvider?
-    private let tierRouter: any SandboxTierRouting?
-    private let routingContextProvider: RoutingContextProvider?
-    private let shadowDryRunService: any ShadowWorkspaceDryRunning?
-    private let onShadowDeltaStaged: ShadowDeltaHandler?
-    private let onShadowDeltaAutoCommitted: ShadowDeltaHandler?
-    private let readCacheStore: ToolOutputReadCacheStore?
+    private let dependencies: RunCommandToolDependencies
 
-    package init(
-        sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
-        permissionGate: any CommandPermissionGating? = nil,
-        egressProxyEndpointProvider: EgressProxyEndpointProvider? = nil,
-        tierRouter: any SandboxTierRouting? = nil,
-        routingContextProvider: RoutingContextProvider? = nil,
-        shadowDryRunService: any ShadowWorkspaceDryRunning? = nil,
-        onShadowDeltaStaged: ShadowDeltaHandler? = nil,
-        onShadowDeltaAutoCommitted: ShadowDeltaHandler? = nil,
-        readCacheStore: ToolOutputReadCacheStore? = nil
-    ) {
-        self.sandboxExecutor = sandboxExecutor
-        self.boundaryValidator = boundaryValidator
-        self.permissionGate = permissionGate
-        self.egressProxyEndpointProvider = egressProxyEndpointProvider
-        self.tierRouter = tierRouter
-        self.routingContextProvider = routingContextProvider
-        self.shadowDryRunService = shadowDryRunService
-        self.onShadowDeltaStaged = onShadowDeltaStaged
-        self.onShadowDeltaAutoCommitted = onShadowDeltaAutoCommitted
-        self.readCacheStore = readCacheStore
+    private var sandboxExecutor: any SandboxExecuting {
+        dependencies.sandboxExecutor
+    }
+
+    private var seatbeltRuntime: any SandboxRuntimePort? {
+        dependencies.seatbeltRuntime
+    }
+
+    private var microVMRuntime: any SandboxRuntimePort? {
+        dependencies.microVMRuntime
+    }
+
+    private var boundaryValidator: any WorkspaceBoundaryValidating {
+        dependencies.boundaryValidator
+    }
+
+    private var permissionGate: any CommandPermissionGating? {
+        dependencies.permissionGate
+    }
+
+    private var egressProxyEndpointProvider: EgressProxyEndpointProvider? {
+        dependencies.egressProxyEndpointProvider
+    }
+
+    private var tierRouter: any SandboxTierRouting? {
+        dependencies.tierRouter
+    }
+
+    private var routingContextProvider: RoutingContextProvider? {
+        dependencies.routingContextProvider
+    }
+
+    private var shadowDryRunService: any ShadowWorkspaceDryRunning? {
+        dependencies.shadowDryRunService
+    }
+
+    private var onShadowDeltaStaged: ShadowDeltaHandler? {
+        dependencies.onShadowDeltaStaged
+    }
+
+    private var onShadowDeltaAutoCommitted: ShadowDeltaHandler? {
+        dependencies.onShadowDeltaAutoCommitted
+    }
+
+    private var readCacheStore: ToolOutputReadCacheStore? {
+        dependencies.readCacheStore
+    }
+
+    private var zeroSecretGateway: ZeroSecretGatewayService? {
+        dependencies.zeroSecretGateway
+    }
+
+    private var zeroSecretEnvironmentProvider: ZeroSecretEnvironmentProvider? {
+        dependencies.zeroSecretEnvironmentProvider
+    }
+
+    private var dlpScrubber: any OutputDLPScrubbing? {
+        dependencies.dlpScrubber
+    }
+
+    private var quotaProvider: QuotaProvider? {
+        dependencies.quotaProvider
+    }
+
+    private var onContourBadgeUpdated: ContourBadgeHandler? {
+        dependencies.onContourBadgeUpdated
+    }
+
+    private var auditLogger: any SecurityAuditLogging? {
+        dependencies.auditLogger
+    }
+
+    package init(dependencies: RunCommandToolDependencies = RunCommandToolDependencies()) {
+        self.dependencies = dependencies
     }
 
     package func execute(
@@ -122,48 +169,129 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             }
         }
 
-        let selectedTier = await resolveSandboxTier(for: command)
+        let selectedTier = await resolveSandboxTier(for: command, sessionID: context.sessionID)
+        let quota = await quotaProvider?() ?? .defaultValue
+        let zeroSecretEnv = await zeroSecretEnvironmentProvider?() ?? [:]
         let spec = SandboxCommandSpec(
             executablePath: AgentToolTokens.defaultShellExecutablePath,
             arguments: [AgentToolTokens.shellCommandFlag, command],
             workingDirectoryURL: workingDirectoryURL,
+            additionalEnvironment: zeroSecretEnv,
             timeoutMilliseconds: clampedTimeout,
             tier: selectedTier
         )
         let proxyEndpoint = await egressProxyEndpointProvider?()
 
         do {
-            let (executionResult, stagedNotice) = try await runCommandWithOptionalShadow(
+            let (rawResult, stagedNotice) = try await runCommandWithOptionalShadow(
                 spec: spec,
                 commandLine: command,
                 workdirURL: workingDirectoryURL,
                 authority: context.workspaceAuthority,
-                proxyEndpoint: proxyEndpoint
+                proxyEndpoint: proxyEndpoint,
+                quota: quota,
+                zeroSecretEnv: zeroSecretEnv
             )
-
-            readCacheStore?.invalidateBranchOnCommandOrCompaction(
-                sessionID: context.sessionID,
-                actorTag: context.actorTag,
-                moduleKind: context.activeModuleKind ?? .thinking
+            return await buildFinalToolResult(
+                callID: callID,
+                rawResult: rawResult,
+                stagedNotice: stagedNotice,
+                selectedTier: selectedTier,
+                context: context
             )
-
-            let formatted = Self.formatCommandOutput(executionResult: executionResult, stagedNotice: stagedNotice)
-            if executionResult.exitCode != Tokens.successExitCode || executionResult.wasTimedOut {
-                return errorResult(callID: callID, content: formatted)
-            }
-            return successResult(callID: callID, content: formatted)
         } catch {
             return errorResult(callID: callID, content: "\(Tokens.sandboxErrorPrefix)\(error)")
         }
     }
 
-    private func resolveSandboxTier(for command: String) async -> SandboxTier {
+    private func buildFinalToolResult(
+        callID: String,
+        rawResult: SandboxExecutionResult,
+        stagedNotice: String?,
+        selectedTier: SandboxTier,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolResult {
+        let executionResult = await scrubExecutionResult(
+            rawResult,
+            sessionID: context.sessionID,
+            tier: selectedTier
+        )
+        await onContourBadgeUpdated?(
+            ActiveSandboxContourBadge(
+                tier: selectedTier,
+                isShadowDryRunActive: stagedNotice != nil,
+                blockedThreatsCount: 0,
+                latestEventKind: nil
+            )
+        )
+        readCacheStore?.invalidateBranchOnCommandOrCompaction(
+            sessionID: context.sessionID,
+            actorTag: context.actorTag,
+            moduleKind: context.activeModuleKind ?? .thinking
+        )
+        let formatted = Self.formatCommandOutput(executionResult: executionResult, stagedNotice: stagedNotice)
+        if executionResult.exitCode != Tokens.successExitCode || executionResult.wasTimedOut {
+            return errorResult(callID: callID, content: formatted)
+        }
+        return successResult(callID: callID, content: formatted)
+    }
+
+    private func resolveSandboxTier(for command: String, sessionID: UUID) async -> SandboxTier {
         guard let tierRouter else { return .seatbeltProcess }
         let routingContext = await routingContextProvider?() ?? (.defaultValue, false)
-        return tierRouter.selectTier(
+        let selected = tierRouter.selectTier(
             for: command,
             policy: routingContext.policy,
             isMicroVMReady: routingContext.isMicroVMReady
+        )
+        if routingContext.policy == .autoHybrid,
+           !routingContext.isMicroVMReady,
+           selected == .seatbeltProcess,
+           tierRouter.selectTier(for: command, policy: .autoHybrid, isMicroVMReady: true) == .microVMContainer {
+            await auditLogger?.record(
+                SecurityAuditEvent(
+                    sessionID: sessionID,
+                    kind: .tierFallback,
+                    summary: "Auto-Hybrid fell back to Tier 1 Seatbelt because OCI Micro-VM is not ready.",
+                    target: command,
+                    tier: .seatbeltProcess
+                )
+            )
+        }
+        return selected
+    }
+
+    private func scrubExecutionResult(
+        _ result: SandboxExecutionResult,
+        sessionID: UUID,
+        tier: SandboxTier
+    ) async -> SandboxExecutionResult {
+        guard let dlpScrubber else { return result }
+        let sessionSecrets = await zeroSecretGateway?.activeSessionSecrets() ?? []
+        let stdoutText = String(decoding: result.stdout, as: UTF8.self)
+        let stderrText = String(decoding: result.stderr, as: UTF8.self)
+        let scrubbedOut = await dlpScrubber.scrubAndAudit(
+            stdoutText,
+            sessionSecrets: sessionSecrets,
+            sessionID: sessionID,
+            source: "run_command.stdout",
+            tier: tier
+        )
+        let scrubbedErr = await dlpScrubber.scrubAndAudit(
+            stderrText,
+            sessionSecrets: sessionSecrets,
+            sessionID: sessionID,
+            source: "run_command.stderr",
+            tier: tier
+        )
+        guard scrubbedOut.didRedact || scrubbedErr.didRedact else { return result }
+        return SandboxExecutionResult(
+            exitCode: result.exitCode,
+            stdout: scrubbedOut.didRedact ? Data(scrubbedOut.text.utf8) : result.stdout,
+            stderr: scrubbedErr.didRedact ? Data(scrubbedErr.text.utf8) : result.stderr,
+            durationMilliseconds: result.durationMilliseconds,
+            wasTimedOut: result.wasTimedOut,
+            wasOutputTruncated: result.wasOutputTruncated
         )
     }
 
@@ -176,6 +304,9 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             "\(Tokens.durationLinePrefix)\(executionResult.durationMilliseconds)",
             "\(Tokens.timedOutLinePrefix)\(executionResult.wasTimedOut)"
         ]
+        if executionResult.wasOutputTruncated {
+            lines.append("\(Tokens.truncatedLinePrefix)true")
+        }
         if let stagedNotice {
             lines.append(stagedNotice)
         }
@@ -195,13 +326,17 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         commandLine: String,
         workdirURL: URL,
         authority: WorkspaceAuthority,
-        proxyEndpoint: SandboxEgressProxyEndpoint?
+        proxyEndpoint: SandboxEgressProxyEndpoint?,
+        quota: SandboxResourceQuota = .defaultValue,
+        zeroSecretEnv: [String: String] = [:]
     ) async throws -> (SandboxExecutionResult, String?) {
         guard let shadowDryRunService else {
-            let direct = try await sandboxExecutor.execute(
-                command: spec,
+            let direct = try await executeDirectCommand(
+                spec: spec,
                 authority: authority,
-                egressProxyEndpoint: proxyEndpoint
+                proxyEndpoint: proxyEndpoint,
+                quota: quota,
+                zeroSecretEnv: zeroSecretEnv
             )
             return (direct, nil)
         }
@@ -213,10 +348,12 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             workingDirectoryURL: workdirURL
         )
         guard shadowPlan.shouldRunInShadow else {
-            let direct = try await sandboxExecutor.execute(
-                command: spec,
+            let direct = try await executeDirectCommand(
+                spec: spec,
                 authority: authority,
-                egressProxyEndpoint: proxyEndpoint
+                proxyEndpoint: proxyEndpoint,
+                quota: quota,
+                zeroSecretEnv: zeroSecretEnv
             )
             return (direct, nil)
         }
@@ -229,9 +366,20 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             egressProxyEndpoint: proxyEndpoint,
             forceManualReview: shadowPlan.forceManualReview
         )
+        return try await processShadowDryRunOutcome(
+            dryRun,
+            shadowDryRunService: shadowDryRunService,
+            authority: authority
+        )
+    }
+
+    private func processShadowDryRunOutcome(
+        _ dryRun: ShadowDryRunOutcome,
+        shadowDryRunService: any ShadowWorkspaceDryRunning,
+        authority: WorkspaceAuthority
+    ) async throws -> (SandboxExecutionResult, String?) {
         let executionResult = dryRun.executionResult
         let succeeded = (executionResult.exitCode == Tokens.successExitCode && !executionResult.wasTimedOut)
-
         guard !dryRun.delta.isEmpty else {
             return (executionResult, nil)
         }
@@ -239,7 +387,6 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             await shadowDryRunService.discardShadowWorkspace(dryRun.delta)
             return (executionResult, nil)
         }
-
         if dryRun.delta.requiresManualReview {
             await onShadowDeltaStaged?(dryRun.delta)
             let notice = "\(Tokens.shadowStagedPrefix)\(dryRun.delta.createdCount)"
@@ -247,12 +394,50 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 + "\(Tokens.shadowDeletedInfix)\(dryRun.delta.deletedCount)\(Tokens.shadowStagedSuffix)"
             return (executionResult, notice)
         }
-
         try await shadowDryRunService.commitDeltaToWorkspace(
             dryRun.delta,
             liveWorkspaceRootURL: authority.rootDirectoryURL
         )
         await onShadowDeltaAutoCommitted?(dryRun.delta)
         return (executionResult, nil)
+    }
+
+    private func executeDirectCommand(
+        spec: SandboxCommandSpec,
+        authority: WorkspaceAuthority,
+        proxyEndpoint: SandboxEgressProxyEndpoint?,
+        quota: SandboxResourceQuota,
+        zeroSecretEnv: [String: String]
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        let runtime: any SandboxRuntimePort? = switch spec.tier {
+        case .seatbeltProcess:
+            seatbeltRuntime
+        case .microVMContainer:
+            microVMRuntime
+        }
+        guard let runtime else {
+            return try await sandboxExecutor.execute(
+                command: spec,
+                authority: authority,
+                egressProxyEndpoint: proxyEndpoint
+            )
+        }
+        let sessionRequest = SandboxSessionCreateRequest(
+            workspaceAuthority: authority,
+            resourceQuota: quota,
+            egressProxyEndpoint: proxyEndpoint,
+            zeroSecretEnvironment: zeroSecretEnv
+        )
+        let handle = try await runtime.createSession(sessionRequest)
+        do {
+            let result = try await runtime.execute(
+                SandboxExecRequest(sessionID: handle.sessionID, commandSpec: spec, resourceQuota: quota)
+            )
+            await runtime.destroySession(sessionID: handle.sessionID)
+            return result
+        } catch {
+            await runtime.destroySession(sessionID: handle.sessionID)
+            throw error
+        }
     }
 }

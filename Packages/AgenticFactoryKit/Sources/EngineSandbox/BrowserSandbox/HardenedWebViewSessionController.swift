@@ -47,10 +47,13 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     package let domBridge: IsolatedDOMSnapshotBridge
     package let downloadHandler: QuarantinedWebDownloadHandler
 
+    private let sessionID: UUID
     private let artifactStore: any SessionArtifactStoring
     private let uploadStagingDirectoryURL: URL
     private let viewportSize: CGSize
     private let domainAuthorizer: SandboxDomainAuthorizationHandler?
+    private let securityPolicyProvider: (@MainActor () -> ProjectSecurityPolicy)?
+    private let auditLogger: any SecurityAuditLogging?
     var proxyEndpoint: SandboxEgressProxyEndpoint?
     var activeHorizonMode: BrowserNetworkHorizonMode
     var appliedPolicyHorizonMode: BrowserNetworkHorizonMode?
@@ -101,17 +104,23 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         domainAuthorizer: SandboxDomainAuthorizationHandler? = nil,
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
         domBridge: IsolatedDOMSnapshotBridge? = nil,
+        dlpScrubber: OutputDLPScrubber = OutputDLPScrubber(),
+        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
+        securityPolicyProvider: (@MainActor () -> ProjectSecurityPolicy)? = nil,
         viewportSize: CGSize = CGSize(
             width: SandboxTokens.browserDefaultViewportWidth,
             height: SandboxTokens.browserDefaultViewportHeight
         )
     ) {
+        self.sessionID = sessionID
         self.actorTag = actorTag
         self.activeHorizonMode = initialHorizonMode
         self.proxyEndpoint = proxyEndpoint
         self.domainAuthorizer = domainAuthorizer
+        self.securityPolicyProvider = securityPolicyProvider
+        self.auditLogger = auditLogger
         self.artifactStore = artifactStore
-        self.domBridge = domBridge ?? IsolatedDOMSnapshotBridge()
+        self.domBridge = domBridge ?? IsolatedDOMSnapshotBridge(dlpScrubber: dlpScrubber, auditLogger: auditLogger)
         self.viewportSize = viewportSize
         self.uploadStagingDirectoryURL = SandboxTokens.browserUploadStagingDirectoryURL(sessionID: sessionID)
 
@@ -135,7 +144,9 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         self.downloadHandler = QuarantinedWebDownloadHandler(
             sessionID: sessionID,
             actorTag: actorTag,
+            downloadPolicy: securityPolicyProvider?().browserDownloadPolicy ?? .quarantineWithApproval,
             artifactStore: artifactStore,
+            auditLogger: auditLogger,
             redirectValidator: { url in
                 weakOwner?
                     .validateAndRecordURLPolicy(url) ?? .failure(.navigationFailed(SessionTokens.sessionClosedMessage))
@@ -374,7 +385,12 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     }
 
     func validateAndRecordURLPolicy(_ url: URL) -> Result<URL, BrowserSandboxError> {
-        let validation = BrowserSplitHorizonPolicy.validateNavigationURL(url, horizonMode: activeHorizonMode)
+        let policy = securityPolicyProvider?() ?? .defaultValue
+        let validation = BrowserSplitHorizonPolicy.validateNavigationURL(
+            url,
+            horizonMode: activeHorizonMode,
+            securityPolicy: policy
+        )
         if case let .failure(error) = validation {
             switch error {
             case let .blockedHorizonOrigin(origin): appendUnique(origin, to: &blockedOriginsOrdered)
@@ -383,6 +399,22 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
                     to: &blockedOriginsOrdered
                 )
             default: break
+            }
+            if let auditLogger {
+                let targetSessionID = sessionID
+                let targetString = url.absoluteString
+                let summary = error.localizedDescription
+                Task {
+                    await auditLogger.record(
+                        SecurityAuditEvent(
+                            sessionID: targetSessionID,
+                            kind: .browserPolicyBlocked,
+                            summary: summary,
+                            target: targetString,
+                            tier: nil
+                        )
+                    )
+                }
             }
         }
         return validation

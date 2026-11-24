@@ -135,6 +135,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
     let onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler?
     let onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler?
     let browserSessionRegistry: BrowserSessionRegistry?
+    let zeroTrustDependencies: ZeroTrustRuntimeDependencies
     let homeDirectoryURL: URL
 
     package init(
@@ -156,6 +157,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
         onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         onShadowDeltaAutoCommitted: RunCommandToolExecutor.ShadowDeltaHandler? = nil,
         browserSessionRegistry: BrowserSessionRegistry? = nil,
+        zeroTrustDependencies: ZeroTrustRuntimeDependencies = ZeroTrustRuntimeDependencies(),
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) {
         self.kernel = kernel
@@ -176,6 +178,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
         self.onShadowDeltaStaged = onShadowDeltaStaged
         self.onShadowDeltaAutoCommitted = onShadowDeltaAutoCommitted
         self.browserSessionRegistry = browserSessionRegistry
+        self.zeroTrustDependencies = zeroTrustDependencies
         self.homeDirectoryURL = homeDirectoryURL
     }
 

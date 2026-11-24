@@ -46,7 +46,10 @@ public struct WorkbenchRootView: View {
                 workbench.modalRouter.present(.settings())
             },
             headerCenter: {
-                WorkbenchHeaderBreadcrumbsView()
+                WorkbenchHeaderBreadcrumbsView {
+                    layoutState.isRightSidebarOpen = true
+                    Task { await workbench.diagnostics.loadSecurityAuditEvents() }
+                }
             },
             leadingSidebar: {
                 TabbedCardContainer(

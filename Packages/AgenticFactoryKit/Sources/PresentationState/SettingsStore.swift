@@ -15,6 +15,10 @@ package struct SettingsSnapshot: Equatable {
     package var contextGraphMode: AgentContextGraphMode
     package var apiRateLimitMode: AgentAPIRateLimitMode
     package var sandboxRoutingPolicy: SandboxRoutingPolicy
+    package var ociImageStatus: OCIImageStatusSnapshot
+    package var sandboxResourceQuota: SandboxResourceQuota
+    package var projectSecurityPolicy: ProjectSecurityPolicy
+    package var zeroSecretBindings: [ZeroSecretServiceBinding]
     package var autoCleanEmptyScratchSessions: Bool
     package var externalIDE: ExternalIDESelection?
     package var installedIDEs: [ExternalIDESelection]
@@ -28,6 +32,10 @@ package struct SettingsSnapshot: Equatable {
         contextGraphMode: AgentContextGraphMode = .enabled,
         apiRateLimitMode: AgentAPIRateLimitMode = .unlimited,
         sandboxRoutingPolicy: SandboxRoutingPolicy = .defaultValue,
+        ociImageStatus: OCIImageStatusSnapshot = .notInstalled,
+        sandboxResourceQuota: SandboxResourceQuota = .defaultValue,
+        projectSecurityPolicy: ProjectSecurityPolicy = .defaultValue,
+        zeroSecretBindings: [ZeroSecretServiceBinding] = [],
         autoCleanEmptyScratchSessions: Bool = true,
         externalIDE: ExternalIDESelection? = nil,
         installedIDEs: [ExternalIDESelection] = [],
@@ -40,6 +48,10 @@ package struct SettingsSnapshot: Equatable {
         self.contextGraphMode = contextGraphMode
         self.apiRateLimitMode = apiRateLimitMode
         self.sandboxRoutingPolicy = sandboxRoutingPolicy
+        self.ociImageStatus = ociImageStatus
+        self.sandboxResourceQuota = sandboxResourceQuota.clamped()
+        self.projectSecurityPolicy = projectSecurityPolicy
+        self.zeroSecretBindings = zeroSecretBindings
         self.autoCleanEmptyScratchSessions = autoCleanEmptyScratchSessions
         self.externalIDE = externalIDE
         self.installedIDEs = installedIDEs
@@ -84,6 +96,14 @@ package struct SettingsActionPort {
     package var saveAPIKey: @MainActor (_ modelID: UUID, _ apiKey: String) async throws -> Void
     package var deleteAPIKey: @MainActor (_ modelID: UUID) async throws -> Void
     package var hasAPIKey: @MainActor (_ modelID: UUID) async -> Bool
+    package var loadOCIImageStatus: @MainActor () async -> OCIImageStatusSnapshot
+    package var pullOCIImage: @MainActor (_ onProgress: @escaping @MainActor @Sendable (Double) -> Void) async throws
+        -> OCIImageStatusSnapshot
+    package var removeOCIImage: @MainActor () async throws -> OCIImageStatusSnapshot
+    package var saveSandboxResourceQuota: @MainActor (SandboxResourceQuota) async throws -> Void
+    package var saveProjectSecurityPolicy: @MainActor (ProjectSecurityPolicy) async throws -> Void
+    package var revokeEgressDomain: @MainActor (_ domain: String) async throws -> Void
+    package var loadZeroSecretBindings: @MainActor () async -> [ZeroSecretServiceBinding]
 
     package init(
         loadSettings: @escaping @MainActor () async throws -> SettingsSnapshot = { .empty },
@@ -100,7 +120,15 @@ package struct SettingsActionPort {
         saveModelCatalog: @escaping @MainActor (LLMModelCatalogConfiguration) async throws -> Void = { _ in },
         saveAPIKey: @escaping @MainActor (_ modelID: UUID, _ apiKey: String) async throws -> Void = { _, _ in },
         deleteAPIKey: @escaping @MainActor (_ modelID: UUID) async throws -> Void = { _ in },
-        hasAPIKey: @escaping @MainActor (_ modelID: UUID) async -> Bool = { _ in false }
+        hasAPIKey: @escaping @MainActor (_ modelID: UUID) async -> Bool = { _ in false },
+        loadOCIImageStatus: @escaping @MainActor () async -> OCIImageStatusSnapshot = { .notInstalled },
+        pullOCIImage: @escaping @MainActor (_ onProgress: @escaping @MainActor @Sendable (Double) -> Void) async throws
+            -> OCIImageStatusSnapshot = { _ in .notInstalled },
+        removeOCIImage: @escaping @MainActor () async throws -> OCIImageStatusSnapshot = { .notInstalled },
+        saveSandboxResourceQuota: @escaping @MainActor (SandboxResourceQuota) async throws -> Void = { _ in },
+        saveProjectSecurityPolicy: @escaping @MainActor (ProjectSecurityPolicy) async throws -> Void = { _ in },
+        revokeEgressDomain: @escaping @MainActor (_ domain: String) async throws -> Void = { _ in },
+        loadZeroSecretBindings: @escaping @MainActor () async -> [ZeroSecretServiceBinding] = { [] }
     ) {
         self.loadSettings = loadSettings
         self.saveThemeMode = saveThemeMode
@@ -117,6 +145,13 @@ package struct SettingsActionPort {
         self.saveAPIKey = saveAPIKey
         self.deleteAPIKey = deleteAPIKey
         self.hasAPIKey = hasAPIKey
+        self.loadOCIImageStatus = loadOCIImageStatus
+        self.pullOCIImage = pullOCIImage
+        self.removeOCIImage = removeOCIImage
+        self.saveSandboxResourceQuota = saveSandboxResourceQuota
+        self.saveProjectSecurityPolicy = saveProjectSecurityPolicy
+        self.revokeEgressDomain = revokeEgressDomain
+        self.loadZeroSecretBindings = loadZeroSecretBindings
     }
 
     package static let noop = SettingsActionPort()
@@ -140,16 +175,21 @@ package final class SettingsStore {
     package private(set) var contextGraphMode: AgentContextGraphMode
     package private(set) var apiRateLimitMode: AgentAPIRateLimitMode
     package private(set) var sandboxRoutingPolicy: SandboxRoutingPolicy
+    package internal(set) var ociImageStatus: OCIImageStatusSnapshot
+    package internal(set) var isOCIOperationInFlight: Bool = false
+    package internal(set) var sandboxResourceQuota: SandboxResourceQuota
+    package internal(set) var projectSecurityPolicy: ProjectSecurityPolicy
+    package internal(set) var zeroSecretBindings: [ZeroSecretServiceBinding]
     package private(set) var autoCleanEmptyScratchSessions: Bool
     package private(set) var externalIDE: ExternalIDESelection?
     package private(set) var installedIDEs: [ExternalIDESelection]
     package private(set) var modelCatalog: LLMModelCatalogConfiguration
     package private(set) var configuredAPIKeyModelIDs: Set<UUID>
     package private(set) var isLoading: Bool = false
-    package private(set) var lastErrorMessage: String?
+    package internal(set) var lastErrorMessage: String?
 
-    @ObservationIgnored private let port: SettingsActionPort
-    @ObservationIgnored private let formatError: PresentationErrorFormatter
+    @ObservationIgnored let port: SettingsActionPort
+    @ObservationIgnored let formatError: PresentationErrorFormatter
 
     package var models: [LLMModelDescriptor] {
         modelCatalog.models
@@ -166,6 +206,10 @@ package final class SettingsStore {
         self.contextGraphMode = initialSnapshot.contextGraphMode
         self.apiRateLimitMode = initialSnapshot.apiRateLimitMode
         self.sandboxRoutingPolicy = initialSnapshot.sandboxRoutingPolicy
+        self.ociImageStatus = initialSnapshot.ociImageStatus
+        self.sandboxResourceQuota = initialSnapshot.sandboxResourceQuota.clamped()
+        self.projectSecurityPolicy = initialSnapshot.projectSecurityPolicy
+        self.zeroSecretBindings = initialSnapshot.zeroSecretBindings
         self.autoCleanEmptyScratchSessions = initialSnapshot.autoCleanEmptyScratchSessions
         self.externalIDE = initialSnapshot.externalIDE
         self.installedIDEs = initialSnapshot.installedIDEs
@@ -197,6 +241,10 @@ package final class SettingsStore {
         contextGraphMode = snapshot.contextGraphMode
         apiRateLimitMode = snapshot.apiRateLimitMode
         sandboxRoutingPolicy = snapshot.sandboxRoutingPolicy
+        ociImageStatus = snapshot.ociImageStatus
+        sandboxResourceQuota = snapshot.sandboxResourceQuota.clamped()
+        projectSecurityPolicy = snapshot.projectSecurityPolicy
+        zeroSecretBindings = snapshot.zeroSecretBindings
         autoCleanEmptyScratchSessions = snapshot.autoCleanEmptyScratchSessions
         externalIDE = snapshot.externalIDE
         installedIDEs = snapshot.installedIDEs
@@ -365,7 +413,7 @@ package final class SettingsStore {
         return exists
     }
 
-    private func persistOrRollback(
+    func persistOrRollback(
         restore: () -> Void,
         operation: () async throws -> Void
     ) async {

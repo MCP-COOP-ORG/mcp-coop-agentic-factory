@@ -16,6 +16,8 @@ package protocol AppProfileStoring: AnyObject, Sendable {
     var contextGraphMode: AgentContextGraphMode { get set }
     var apiRateLimitMode: AgentAPIRateLimitMode { get set }
     var sandboxRoutingPolicy: SandboxRoutingPolicy { get set }
+    var sandboxResourceQuota: SandboxResourceQuota { get set }
+    var projectSecurityPolicy: ProjectSecurityPolicy { get set }
     var lastActiveSessionID: UUID? { get set }
     var autoCleanEmptyScratchSessions: Bool { get set }
     var externalIDE: ExternalIDESelection? { get set }
@@ -54,6 +56,16 @@ package extension AppProfileStoring {
 
     var sandboxRoutingPolicy: SandboxRoutingPolicy {
         get { .autoHybrid }
+        set { _ = newValue }
+    }
+
+    var sandboxResourceQuota: SandboxResourceQuota {
+        get { .defaultValue }
+        set { _ = newValue }
+    }
+
+    var projectSecurityPolicy: ProjectSecurityPolicy {
+        get { .defaultValue }
         set { _ = newValue }
     }
 }

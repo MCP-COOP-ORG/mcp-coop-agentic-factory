@@ -46,6 +46,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/PipelineMissionControlModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/RuntimeDiagnosticCode.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SandboxExecutionModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SandboxSecurityPolicies.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SandboxSecurityTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SessionBlobReference.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ShadowExecutionModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SpeechTranscriptionModels.swift"
@@ -64,6 +66,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DomainTests/PipelineMissionControlModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SystemHarnessTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/TelemetryObservatoryProjectionTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/ZeroTrustSandboxPoliciesTests.swift"
 relations:
   - type: "USES"
     target: "[[mod-common-foundation]]"

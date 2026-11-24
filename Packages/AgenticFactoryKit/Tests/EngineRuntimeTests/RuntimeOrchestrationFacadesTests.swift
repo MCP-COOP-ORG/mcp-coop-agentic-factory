@@ -351,16 +351,29 @@ struct RuntimeOrchestrationFacadesTests {
         )
     }
 
+    private struct UnavailableCLIRunner: OCIContainerCLIRunning {
+        func resolveBinaryPath() -> String? {
+            nil
+        }
+
+        func run(
+            arguments: [String],
+            timeoutSeconds: Int,
+            maxOutputBytes: Int
+        ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+            await Task.yield()
+            throw .microVMRuntimeUnavailable(reason: "Test stub")
+        }
+    }
+
     private func makeSandboxPolicyService(env: SubagentTestEnvironment) -> RuntimeSandboxPolicyService {
         RuntimeSandboxPolicyService(
             shadowDryRunService: ShadowWorkspaceDryRunService(
                 shadowWorkspacesRootURL: env.rootURL.appendingPathComponent("shadow-staging", isDirectory: true)
             ),
-            microVMImageStore: MicroVMImageStore(
-                vmDirectoryURL: env.rootURL.appendingPathComponent("microvm", isDirectory: true)
-            ),
-            microVMStandbyPool: MicroVMStandbyPool(
-                overlaysRootURL: env.rootURL.appendingPathComponent("microvm-overlays", isDirectory: true)
+            ociImageManager: OCIImageManager(
+                cliRunner: UnavailableCLIRunner(),
+                isVirtualizationSupported: { false }
             ),
             revertService: StubWorkspaceRevertService(),
             homeDirectoryURL: env.rootURL
@@ -427,9 +440,10 @@ struct RuntimeOrchestrationFacadesTests {
         #expect(await service.applyShadowDelta(delta, authority: authority, kernel: env.kernel) == true)
         #expect(try String(contentsOf: trackedFile, encoding: .utf8) == "let v = 2\n")
 
-        let vmSnap = await service.microVMStatusSnapshot()
-        #expect(vmSnap.status == .notInstalled)
-        #expect(vmSnap.warmInstanceCount == 0)
+        let vmSnap = await service.ociImageStatusSnapshot()
+        if case .unavailable = vmSnap {} else {
+            Issue.record("Expected unavailable OCI snapshot when virtualization is disabled in stub")
+        }
 
         let changedItem = AgentChangedFileItem(directoryPath: "", fileName: "App.swift", kind: .modified)
         let revertOutcome = await service.revertChangedFile(changedItem, authority: authority, kernel: env.kernel)

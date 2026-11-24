@@ -81,8 +81,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
 
     package let egressProxyService: any SandboxEgressProxying
     package let shadowDryRunService: any ShadowWorkspaceDryRunning
-    package let microVMImageStore: any MicroVMImageStoring
-    package let microVMStandbyPool: any MicroVMStandbyPooling
+    package let ociImageManager: OCIImageManager
     package let browserSessionRegistry: BrowserSessionRegistry?
     package let gitRunner: SafeGitCommandRunner
     package let revertService: any WorkspaceChangesReverting
@@ -93,8 +92,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     package init(
         egressProxyService: any SandboxEgressProxying = SandboxEgressProxyService(),
         shadowDryRunService: any ShadowWorkspaceDryRunning = ShadowWorkspaceDryRunService.shared,
-        microVMImageStore: any MicroVMImageStoring = MicroVMImageStore.shared,
-        microVMStandbyPool: any MicroVMStandbyPooling = MicroVMStandbyPool.shared,
+        ociImageManager: OCIImageManager = .shared,
         browserSessionRegistry: BrowserSessionRegistry? = nil,
         gitRunner: SafeGitCommandRunner = SafeGitCommandRunner(),
         revertService: any WorkspaceChangesReverting = WorkspaceChangesRevertService(),
@@ -103,8 +101,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     ) {
         self.egressProxyService = egressProxyService
         self.shadowDryRunService = shadowDryRunService
-        self.microVMImageStore = microVMImageStore
-        self.microVMStandbyPool = microVMStandbyPool
+        self.ociImageManager = ociImageManager
         self.browserSessionRegistry = browserSessionRegistry
         self.gitRunner = gitRunner
         self.revertService = revertService
@@ -258,11 +255,9 @@ package final class RuntimeSandboxPolicyService: Sendable {
         }
     }
 
-    /// Возвращает актуальный статус локального образа `Micro-VM` и количество прогретых инстансов в пуле.
-    package func microVMStatusSnapshot() async -> (status: MicroVMRuntimeStatus, warmInstanceCount: Int) {
-        let status = await microVMImageStore.currentStatus()
-        let warmCount = await microVMStandbyPool.warmInstanceCount()
-        return (status, warmCount)
+    /// Возвращает актуальный статус локального OCI-образа `Micro-VM`.
+    package func ociImageStatusSnapshot() async -> OCIImageStatusSnapshot {
+        await ociImageManager.inspectStatus()
     }
 
     /// Очищает изолированную эфемерную сессию `WKWebView` в `BrowserSessionRegistry`.

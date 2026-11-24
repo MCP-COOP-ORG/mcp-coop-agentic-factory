@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/LocalPermissionDomainModels.swift
-// ROLE: Модели 4 режимов локальных разрешений, вердиктов классификатора [DEC] и резолюций эскалации.
+// ROLE: Модели 3 режимов локальных разрешений, вердиктов классификатора [DEC] и резолюций эскалации.
 // BOUNDARIES: Запрещены сервисные гейты исполнения команд и эмиттеры UI-баннеров.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
 
 import Foundation
 
@@ -13,6 +13,8 @@ package enum LocalPermissionTokens: Sendable {
     package static let classifierDefaultTimeoutMilliseconds = 8000
     package static let classifierMaxGoalCharacters = 1200
     package static let classifierMaxCommandCharacters = 4000
+    package static let legacyAutoApproveRawValue = "autoApprove"
+    package static let unsupportedPermissionModePrefix = "Unsupported AgentLocalPermissionMode raw value: "
 
     private static let ipv6OpenBracket = "["
     private static let ipv6CloseBracket = "]"
@@ -45,10 +47,9 @@ package enum LocalPermissionTokens: Sendable {
 }
 
 /// Режим автономности и подтверждения локальных терминальных команд в рамках сессии.
-package enum AgentLocalPermissionMode: String, Codable, CaseIterable, Identifiable, Sendable, Equatable, Hashable {
+package enum AgentLocalPermissionMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable {
     case requestReview
     case defaultMode
-    case autoApprove
     case turbo
 
     package static let defaultValue: Self = .defaultMode
@@ -64,8 +65,6 @@ package enum AgentLocalPermissionMode: String, Codable, CaseIterable, Identifiab
             "Request Review"
         case .defaultMode:
             "Default"
-        case .autoApprove:
-            "Auto-Approve"
         case .turbo:
             "Turbo"
         }
@@ -75,13 +74,11 @@ package enum AgentLocalPermissionMode: String, Codable, CaseIterable, Identifiab
     package var shortSubtitle: String {
         switch self {
         case .requestReview:
-            "Confirm every terminal command before execution"
+            "Confirm every command"
         case .defaultMode:
-            "Allow safe reads; confirm mutations & network"
-        case .autoApprove:
-            "Verify mutations via stateless [DEC] safety audit"
+            "Auto-read, verify edits"
         case .turbo:
-            "Auto-run workspace builds; guard destructive ops"
+            "Auto-run inside sandbox"
         }
     }
 
@@ -92,11 +89,31 @@ package enum AgentLocalPermissionMode: String, Codable, CaseIterable, Identifiab
             "eye.fill"
         case .defaultMode:
             "shield.lefthalf.filled"
-        case .autoApprove:
-            "sparkles"
         case .turbo:
             "bolt.shield.fill"
         }
+    }
+}
+
+extension AgentLocalPermissionMode: Codable {
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        if let exact = Self(rawValue: raw) {
+            self = exact
+        } else if raw == LocalPermissionTokens.legacyAutoApproveRawValue {
+            self = .defaultMode
+        } else {
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "\(LocalPermissionTokens.unsupportedPermissionModePrefix)\(raw)"
+            )
+        }
+    }
+
+    package func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 

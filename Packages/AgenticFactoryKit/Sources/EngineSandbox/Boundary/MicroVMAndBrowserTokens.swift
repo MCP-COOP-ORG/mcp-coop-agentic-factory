@@ -1,60 +1,82 @@
 // ABOUTME: EngineSandbox/Boundary/MicroVMAndBrowserTokens.swift
-// ROLE: Константы образов Linux Micro-VM (VirtioFS/OverlayFS), политики Split-Horizon браузера, лимитов DOM-санитайзера и карантина скачиваний.
+// ROLE: SSOT-токены OCI Micro-VM (apple/container), аудита безопасности, Output DLP и политики Split-Horizon браузера.
 // BOUNDARIES: Запрещены импорты WebKit/AppKit/Virtualization и дублирование модификатора package внутри расширения.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
 
 package import Foundation
 import Domain
 
 package extension SandboxTokens {
-    // MARK: - Ресурсы, пути и контрольные суммы контура Linux Micro-VM
+    // MARK: - Контур OCI Micro-VM (Apple Containerization / apple/container)
 
-    static let vmDirectoryName = "vm"
-    static let microVMManifestFileName = "runtime-manifest.json"
-    static let microVMKernelFileName = "vmlinuz"
-    static let microVMInitramfsFileName = "initramfs.cpio.gz"
-    static let microVMRootfsFileName = "rootfs.img"
-    static let microVMOverlaysFolderName = "overlays"
-    static let microVMOverlayUpperFolderName = "upper"
-    static let microVMOverlaySnapshotPrefix = "snapshot-"
-    static let microVMStagingFolderPrefix = ".staging-"
-    static let microVMDownloadChunkBytes: Int = 65536
-    static let microVMStatusStreamBufferCapacity: Int = 32
-    static let microVMDefaultCPUCount: Int = 2
-    static let microVMDefaultMemoryBytes: UInt64 = 536_870_912
-    static let microVMGuestAgentVsockPort: UInt32 = 10240
-    static let microVMDefaultIdleTimeoutSeconds: TimeInterval = 300
-    static let microVMWorkspaceMountTag = "coop_workspace"
-    static let microVMOverlayUpperMountTag = "coop_overlay_upper"
-    static let microVMGuestWorkspaceMountPath = "/mnt/workspace"
-    static let microVMKernelCommandLine = "console=hvc0 root=/dev/vda ro quiet panic=-1"
-    static let microVMDispatchQueueLabelPrefix = "com.mcp-coop.sandbox.microvm."
-    static let microVMFrameHeaderByteCount: Int = 4
-    static let microVMMaxFramePayloadBytes: Int = 16_777_216
-    static let microVMSocketPollSliceMilliseconds: Int32 = 50
-    static let microVMDefaultImageVersion = "2026.11.1-alpine-arm64"
-    static let microVMDefaultKernelDownloadURLString = "https://releases.mcp-coop.dev/microvm/2026.11.1-alpine-arm64/vmlinuz"
-    static let microVMDefaultInitramfsDownloadURLString = "https://releases.mcp-coop.dev/microvm/2026.11.1-alpine-arm64/initramfs.cpio.gz"
-    static let microVMDefaultRootfsDownloadURLString = "https://releases.mcp-coop.dev/microvm/2026.11.1-alpine-arm64/rootfs.img"
-    static let microVMDefaultKernelExpectedSHA256 = "7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069"
-    static let microVMDefaultInitramfsExpectedSHA256 = "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
-    static let microVMDefaultRootfsExpectedSHA256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    static let ociDefaultImageReference = "ghcr.io/mcp-coop-org/mcp-coop-sandbox:latest"
+    static let ociDefaultImageDigest = "sha256:de4fe7064d8f98419ea6b49190df1abbf43450c1702eeb864fe9ced453c1cc5f"
+    static let ociContainerBinarySearchPaths: [String] = [
+        "/usr/local/bin/container",
+        "/opt/homebrew/bin/container",
+        "/usr/bin/container"
+    ]
+    static let ociGuestWorkspaceMountPath = "/workspace"
+    static let ociSessionContainerPrefix = "mcp-coop-"
+    static let ociDefaultImageSizeBytes: Int64 = 8_388_608
+    static let ociPullHalfwayProgress: Double = 0.5
 
-    /// Возвращает директорию хранения образов и манифеста гостевой микро-VM `~/.mcp-coop/sandbox/vm`.
-    static func microVMRootURL(
+    // MARK: - Квоты процессов Seatbelt и аудит безопасности
+
+    static let processTerminationGraceMilliseconds: Int = 500
+    static let auditDirectoryName = "audit"
+    static let securityAuditFileName = "security-audit.jsonl"
+    static let securityAuditRotatedFilePrefix = "security-audit-"
+    static let securityAuditRotationMaxBytes: Int = 10_485_760
+    static let securityAuditStreamBufferCapacity: Int = 128
+    static let securityAuditDefaultLoadLimit: Int = 200
+
+    /// Возвращает директорию хранения журналов аудита безопасности `~/.mcp-coop/audit`.
+    static func securityAuditDirectoryURL(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
-        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
-            .appendingPathComponent(vmDirectoryName, isDirectory: true)
+        userProfileRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(auditDirectoryName, isDirectory: true)
     }
 
-    /// Возвращает директорию эфемерных `OverlayFS`-слоёв тёплого пула `~/.mcp-coop/sandbox/vm/overlays`.
-    static func microVMOverlaysRootURL(
+    /// Возвращает путь к активному журналу аудита безопасности `~/.mcp-coop/audit/security-audit.jsonl`.
+    static func securityAuditFileURL(
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
-        microVMRootURL(homeDirectoryURL: homeDirectoryURL)
-            .appendingPathComponent(microVMOverlaysFolderName, isDirectory: true)
+        securityAuditDirectoryURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(securityAuditFileName, isDirectory: false)
     }
+
+    // MARK: - Output DLP и Zero-Secret Gateway
+
+    static let dlpRedactedPrefix = "[REDACTED:"
+    static let dlpRedactedSuffix = "]"
+    static let dlpSessionSecretKind = "session-secret"
+    static let dlpPEMPrivateKeyKind = "pem-private-key"
+    static let dlpJWTKind = "jwt"
+    static let dlpMinimumTokenLength: Int = 8
+    static let dlpMinimumSecretLength: Int = 6
+    static let dlpMinimumJWTBodyLength: Int = 4
+    static let dlpMinimumAWSBodyLength: Int = 12
+    static let dlpMinimumJWTSegments: Int = 3
+    static let dlpMetadataCountKey = "count"
+    static let dlpMetadataKindsKey = "kinds"
+    static let zeroSecretGatewayHost = "127.0.0.1"
+    static let zeroSecretGatewayVaultPrefix = "/vault/"
+    static let zeroSecretGatewayURLTemplate = "{GATEWAY_URL}"
+    static let zeroSecretPlaceholderPrefix = "coop-vault-placeholder-"
+    static let zeroSecretPlaceholderHeaderName = "X-Coop-Vault-Token"
+    static let zeroSecretRequestTimeoutSeconds: TimeInterval = 30
+    static let zeroSecretQueueLabel = "com.mcp-coop.sandbox.zero-secret-gateway"
+    static let zeroSecretTokenByteCount: Int = 24
+    static let zeroSecretHexRadix: Int = 16
+    static let zeroSecretDefaultHTTPSPort: UInt16 = 443
+    static let zeroSecretHTTPStatusOK: Int = 200
+    static let zeroSecretHTTPStatusBadRequest: Int = 400
+    static let zeroSecretHTTPStatusForbidden: Int = 403
+    static let zeroSecretHTTPStatusNotFound: Int = 404
+    static let zeroSecretHTTPStatusBadGateway: Int = 502
+    static let zeroSecretMaxHeaderBytes: Int = 65536
 
     // MARK: - Hardened Browser Sandbox, Split-Horizon и DOM-санитайзер
 

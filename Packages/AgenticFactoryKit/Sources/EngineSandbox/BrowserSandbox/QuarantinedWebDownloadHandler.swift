@@ -34,7 +34,9 @@ package final class QuarantinedWebDownloadHandler: NSObject {
     package let sessionID: UUID
     package let actorTag: AgentActorTag
     package let maxDownloadBytes: Int64
+    package let downloadPolicy: BrowserDownloadPolicy
     private let artifactStore: any SessionArtifactStoring
+    private let auditLogger: any SecurityAuditLogging?
     private let stagingDirectoryURL: URL
     private let redirectValidator: @MainActor (URL) -> Result<URL, BrowserSandboxError>
     private let onArtifactQuarantined: @MainActor (AgentArtifactItem) -> Void
@@ -47,7 +49,9 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         sessionID: UUID,
         actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),
         maxDownloadBytes: Int64 = SandboxTokens.maxBrowserDownloadBytes,
+        downloadPolicy: BrowserDownloadPolicy = .quarantineWithApproval,
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
+        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
         stagingDirectoryURL: URL? = nil,
         redirectValidator: @escaping @MainActor (URL) -> Result<URL, BrowserSandboxError>,
         onArtifactQuarantined: @escaping @MainActor (AgentArtifactItem) -> Void,
@@ -56,7 +60,9 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         self.sessionID = sessionID
         self.actorTag = actorTag
         self.maxDownloadBytes = max(DownloadTokens.minimumLimitBytes, maxDownloadBytes)
+        self.downloadPolicy = downloadPolicy
         self.artifactStore = artifactStore
+        self.auditLogger = auditLogger
         self.stagingDirectoryURL = stagingDirectoryURL
             ?? SandboxTokens.browserDownloadStagingDirectoryURL(sessionID: sessionID)
         self.redirectValidator = redirectValidator
@@ -72,6 +78,24 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         expectedContentLength: Int64,
         suggestedFilename: String
     ) -> URL? {
+        if downloadPolicy == .denyAll {
+            recordFailure(.navigationFailed("Browser downloads are blocked by project policy (denyAll)."))
+            if let auditLogger {
+                let targetSessionID = sessionID
+                Task {
+                    await auditLogger.record(
+                        SecurityAuditEvent(
+                            sessionID: targetSessionID,
+                            kind: .browserPolicyBlocked,
+                            summary: "Browser download '\(suggestedFilename)' blocked by denyAll policy.",
+                            target: suggestedFilename,
+                            tier: nil
+                        )
+                    )
+                }
+            }
+            return nil
+        }
         if expectedContentLength > maxDownloadBytes {
             recordFailure(.downloadExceedsSizeLimit(expectedContentLength))
             return nil
