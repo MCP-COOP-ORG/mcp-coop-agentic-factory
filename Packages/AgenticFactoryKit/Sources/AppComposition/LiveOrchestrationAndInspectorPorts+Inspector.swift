@@ -117,56 +117,56 @@ extension LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
     ) -> DiagnosticsActionPort {
-        DiagnosticsActionPort(
-            loadDiagnostics: { sessionID in
-                let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-                let loaded = await loadDiagnosticsOffMainActor(
-                    sessionID: sessionID,
-                    authority: authority,
-                    catalogService: services.catalogService,
-                    sessionEventStore: services.sessionEventStore,
-                    artifactStore: services.artifactStore
-                )
-                return DiagnosticsSnapshot(
-                    logs: loaded.logs,
-                    artifacts: loaded.artifacts,
-                    browserHostFacts: services.browserSessionRegistry.hostFacts(for: sessionID)
-                )
-            },
-            clearLogs: { sessionID in
-                let clearedAt = Date()
-                _ = try await services.kernel.updateSessionManifest(sessionID: sessionID) { manifest in
-                    manifest.logsClearedAt = clearedAt
-                }
-            },
-            revealArtifactInFinder: { _, artifact in
-                guard let path = artifact.artifactFilePath, !path.isEmpty else { return }
-                services.workspaceSystem.revealInFinder(url: URL(fileURLWithPath: path))
-            },
-            deleteArtifact: { sessionID, artifact in
-                guard let sessionID else { return }
-                if services.activeKernelSessionID == sessionID {
-                    _ = try? await services.kernel.removeAttachedArtifact(
-                        fileName: artifact.fileName,
-                        kind: artifact.kind,
-                        actorTag: artifact.actorTag
-                    )
-                } else {
-                    _ = services.artifactStore.removeArtifact(
-                        fileName: artifact.fileName,
-                        kind: artifact.kind,
-                        sessionID: sessionID
-                    )
-                }
-            },
-            setBrowserInteractiveTakeover: { sessionID, isActive in
-                services.browserSessionRegistry.session(for: sessionID)?.setInteractiveTakeoverEnabled(isActive)
-                return services.browserSessionRegistry.hostFacts(for: sessionID)
-            },
-            closeBrowserSession: { sessionID in
-                await services.sandboxPolicyService.cleanupBrowserSession(sessionID)
+        var port = buildBrowserDiagnosticsPort(services: services, coordinator: coordinator)
+        port.loadDiagnostics = { sessionID in
+            let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
+            let loaded = await loadDiagnosticsOffMainActor(
+                sessionID: sessionID,
+                authority: authority,
+                catalogService: services.catalogService,
+                sessionEventStore: services.sessionEventStore,
+                artifactStore: services.artifactStore
+            )
+            return DiagnosticsSnapshot(
+                logs: loaded.logs,
+                artifacts: loaded.artifacts,
+                browserHostFacts: services.browserSessionRegistry.hostFacts(for: sessionID)
+            )
+        }
+        port.clearLogs = { sessionID in
+            let clearedAt = Date()
+            _ = try await services.kernel.updateSessionManifest(sessionID: sessionID) { manifest in
+                manifest.logsClearedAt = clearedAt
             }
-        )
+        }
+        port.revealArtifactInFinder = { _, artifact in
+            guard let path = artifact.artifactFilePath, !path.isEmpty else { return }
+            services.workspaceSystem.revealInFinder(url: URL(fileURLWithPath: path))
+        }
+        port.deleteArtifact = { sessionID, artifact in
+            guard let sessionID else { return }
+            if services.activeKernelSessionID == sessionID {
+                _ = try? await services.kernel.removeAttachedArtifact(
+                    fileName: artifact.fileName,
+                    kind: artifact.kind,
+                    actorTag: artifact.actorTag
+                )
+            } else {
+                _ = services.artifactStore.removeArtifact(
+                    fileName: artifact.fileName,
+                    kind: artifact.kind,
+                    sessionID: sessionID
+                )
+            }
+        }
+        port.setBrowserInteractiveTakeover = { sessionID, isActive in
+            services.browserSessionRegistry.session(for: sessionID)?.setInteractiveTakeoverEnabled(isActive)
+            return services.browserSessionRegistry.hostFacts(for: sessionID)
+        }
+        port.closeBrowserSession = { sessionID in
+            await services.sandboxPolicyService.cleanupBrowserSession(sessionID)
+        }
+        return port
     }
 
     private static func handleRevertFile(

@@ -73,6 +73,13 @@ package nonisolated extension AppSymbols {
     static let artifactsEmpty = "tray"
     static let actorFilter = "line.3.horizontal.decrease.circle"
     static let logsEmpty = "text.alignleft"
+    static let chevronLeft = "chevron.left"
+    static let handRaised = "hand.raised"
+    static let desktopComputer = "desktopcomputer"
+    static let ipad = "ipad"
+    static let iphone = "iphone"
+    static let camera = "camera"
+    static let playFill = "play.fill"
 
     // Настройки и модели
     static let key = "key.fill"
@@ -113,6 +120,7 @@ package nonisolated extension AppSymbols {
         arrowUp, arrowDown, readOnly, memoryChip, resetOverride, lock, save,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
         artifactsEmpty, actorFilter, logsEmpty,
+        chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,
         key, externalAppPlaceholder, sliders, shieldHalf,
         push, binaryDocument, expandLines, approveCircle, discardCircle
     ]

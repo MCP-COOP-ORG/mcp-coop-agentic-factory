@@ -11,6 +11,7 @@ import Observation
 package enum DiagnosticsStoreTokens {
     package static let maxRetainedLogEntries = 1000
     package static let minimumRetainedLogEntries = 1
+    package static let screenshotFeedbackDurationSeconds: UInt64 = 2
 }
 
 /// Срез диагностических данных сессии для гидратации `DiagnosticsStore`.
@@ -55,6 +56,15 @@ package struct DiagnosticsActionPort {
         _ isActive: Bool
     ) async throws -> BrowserHostFactsSnapshot?
     package var closeBrowserSession: @MainActor (_ sessionID: UUID) async throws -> Void
+    package var navigateBrowser: @MainActor (_ sessionID: UUID, _ url: URL) async throws -> BrowserHostFactsSnapshot?
+    package var browserGoBack: @MainActor (_ sessionID: UUID) async -> Void
+    package var browserGoForward: @MainActor (_ sessionID: UUID) async -> Void
+    package var browserReloadOrStop: @MainActor (_ sessionID: UUID) async -> Void
+    package var setBrowserViewportPreset: @MainActor (_ sessionID: UUID, _ preset: BrowserViewportPreset) async -> Void
+    package var captureBrowserScreenshot: @MainActor (_ sessionID: UUID) async throws -> AgentArtifactItem?
+    package var openBrowserInDefaultBrowser: @MainActor (_ url: URL) async -> Void
+    package var resetBrowserEphemeralSession: @MainActor (_ sessionID: UUID) async -> BrowserHostFactsSnapshot?
+    package var resumeBrowserFromHandoff: @MainActor (_ sessionID: UUID) async throws -> BrowserHostFactsSnapshot?
 
     package init(
         loadDiagnostics: @escaping @MainActor (_ sessionID: UUID) async throws -> DiagnosticsSnapshot = { _ in
@@ -73,7 +83,28 @@ package struct DiagnosticsActionPort {
             _ sessionID: UUID,
             _ isActive: Bool
         ) async throws -> BrowserHostFactsSnapshot? = { _, _ in nil },
-        closeBrowserSession: @escaping @MainActor (_ sessionID: UUID) async throws -> Void = { _ in }
+        closeBrowserSession: @escaping @MainActor (_ sessionID: UUID) async throws -> Void = { _ in },
+        navigateBrowser: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ url: URL
+        ) async throws -> BrowserHostFactsSnapshot? = { _, _ in nil },
+        browserGoBack: @escaping @MainActor (_ sessionID: UUID) async -> Void = { _ in },
+        browserGoForward: @escaping @MainActor (_ sessionID: UUID) async -> Void = { _ in },
+        browserReloadOrStop: @escaping @MainActor (_ sessionID: UUID) async -> Void = { _ in },
+        setBrowserViewportPreset: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ preset: BrowserViewportPreset
+        ) async -> Void = { _, _ in },
+        captureBrowserScreenshot: @escaping @MainActor (
+            _ sessionID: UUID
+        ) async throws -> AgentArtifactItem? = { _ in nil },
+        openBrowserInDefaultBrowser: @escaping @MainActor (_ url: URL) async -> Void = { _ in },
+        resetBrowserEphemeralSession: @escaping @MainActor (
+            _ sessionID: UUID
+        ) async -> BrowserHostFactsSnapshot? = { _ in nil },
+        resumeBrowserFromHandoff: @escaping @MainActor (
+            _ sessionID: UUID
+        ) async throws -> BrowserHostFactsSnapshot? = { _ in nil }
     ) {
         self.loadDiagnostics = loadDiagnostics
         self.clearLogs = clearLogs
@@ -81,6 +112,15 @@ package struct DiagnosticsActionPort {
         self.deleteArtifact = deleteArtifact
         self.setBrowserInteractiveTakeover = setBrowserInteractiveTakeover
         self.closeBrowserSession = closeBrowserSession
+        self.navigateBrowser = navigateBrowser
+        self.browserGoBack = browserGoBack
+        self.browserGoForward = browserGoForward
+        self.browserReloadOrStop = browserReloadOrStop
+        self.setBrowserViewportPreset = setBrowserViewportPreset
+        self.captureBrowserScreenshot = captureBrowserScreenshot
+        self.openBrowserInDefaultBrowser = openBrowserInDefaultBrowser
+        self.resetBrowserEphemeralSession = resetBrowserEphemeralSession
+        self.resumeBrowserFromHandoff = resumeBrowserFromHandoff
     }
 
     package static let noop = Self()
@@ -108,15 +148,23 @@ package final class DiagnosticsStore {
     package var selectedArtifactKindFilter: AgentArtifactKind?
     package var selectedArtifactActorFilter: AgentActorTag?
     package var artifactSortOrder: DiagnosticsArtifactSortOrder = .newest
-    package private(set) var browserHostFacts: BrowserHostFactsSnapshot?
-    package private(set) var isBrowserTakeoverActive: Bool
+    package internal(set) var browserHostFacts: BrowserHostFactsSnapshot?
+    package internal(set) var isBrowserTakeoverActive: Bool
+    package internal(set) var browserPageTelemetry: BrowserPageTelemetrySnapshot = .init()
+    package internal(set) var browserViewportPreset: BrowserViewportPreset = .desktop
+    package internal(set) var browserScreenshotSavedBannerVisible: Bool = false
     package private(set) var isLoading: Bool = false
-    package private(set) var lastErrorMessage: String?
+    package internal(set) var lastErrorMessage: String?
+
+    package var browserInteractionMode: BrowserInteractionMode {
+        isBrowserTakeoverActive ? .takeover : .observe
+    }
 
     package let maxRetainedLogEntries: Int
 
-    @ObservationIgnored private let port: DiagnosticsActionPort
-    @ObservationIgnored private let formatError: PresentationErrorFormatter
+    @ObservationIgnored let port: DiagnosticsActionPort
+    @ObservationIgnored let formatError: PresentationErrorFormatter
+    @ObservationIgnored var screenshotFeedbackTask: Task<Void, Never>?
 
     package init(
         activeSessionID: UUID? = nil,
@@ -239,6 +287,9 @@ package final class DiagnosticsStore {
     package func clearActiveSession() {
         activeSessionID = nil
         isBrowserTakeoverActive = false
+        browserPageTelemetry = BrowserPageTelemetrySnapshot()
+        browserViewportPreset = .desktop
+        browserScreenshotSavedBannerVisible = false
         lastErrorMessage = nil
         applySnapshot(.empty)
     }
@@ -303,6 +354,9 @@ package final class DiagnosticsStore {
         guard let activeSessionID else {
             isBrowserTakeoverActive = false
             browserHostFacts = nil
+            browserPageTelemetry = BrowserPageTelemetrySnapshot()
+            browserViewportPreset = .desktop
+            browserScreenshotSavedBannerVisible = false
             return
         }
         lastErrorMessage = nil
@@ -310,6 +364,9 @@ package final class DiagnosticsStore {
             try await port.closeBrowserSession(activeSessionID)
             isBrowserTakeoverActive = false
             browserHostFacts = nil
+            browserPageTelemetry = BrowserPageTelemetrySnapshot()
+            browserViewportPreset = .desktop
+            browserScreenshotSavedBannerVisible = false
         } catch {
             lastErrorMessage = formatError(error)
         }

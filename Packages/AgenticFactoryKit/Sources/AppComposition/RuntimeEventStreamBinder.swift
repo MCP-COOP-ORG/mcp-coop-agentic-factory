@@ -58,6 +58,10 @@ package final class RuntimeEventStreamBinder {
             guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
             self.workbench.diagnostics.applyBrowserHostFacts(facts)
         }
+        services.browserSessionRegistry.onTelemetryUpdated = { [weak self] sessionID, telemetry in
+            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
+            self.workbench.diagnostics.applyBrowserPageTelemetry(telemetry)
+        }
         services.browserSessionRegistry.onArtifactProduced = { [weak self] sessionID, item, _ in
             guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
             self.workbench.diagnostics.upsertArtifact(item)
@@ -139,6 +143,7 @@ package final class RuntimeEventStreamBinder {
         contextPulseResetTasksByNodeID.removeAll()
         workbench.projects.onSessionSelected = nil
         services.browserSessionRegistry.onHostFactsUpdated = nil
+        services.browserSessionRegistry.onTelemetryUpdated = nil
         services.browserSessionRegistry.onArtifactProduced = nil
         services.browserSessionRegistry.onHandoffTriggered = nil
         services.escalationBridge.onCommandEscalation = nil

@@ -1,6 +1,6 @@
 // ABOUTME: FeatureDiagnostics/Browser/BrowserTakeoverModalWidget.swift
-// ROLE: Modal widget for inspecting [SA-4] hardened browser host facts, human handoff banners, and interactive takeover.
-// BOUNDARIES: Pure SwiftUI view reading DiagnosticsStore and ModalRouter inside DSModalFrame; zero WebKit imports.
+// ROLE: XL-модальное окно живого браузера [SA-4] с адаптивным холстом вьюпорта, баннером Human Handoff, Read-Only щитом и слотом для WebView-хоста.
+// BOUNDARIES: Чистый SwiftUI-виджет; не импортирует WebKit, AppKit или EngineSandbox.
 // CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
 
 package import Foundation
@@ -9,17 +9,23 @@ import DesignSystem
 import Domain
 import PresentationState
 
-/// Modal view for the `.browserTakeover` destination displaying Split-Horizon facts and takeover toggle.
-package struct BrowserTakeoverModalWidget: View {
+/// XL-модальное окно живого браузера песочницы для `.browserTakeover` с инъекцией хоста `WKWebView` из
+/// `AppComposition`.
+package struct BrowserTakeoverModalWidget<ViewportContent: View>: View {
     private let sessionID: UUID
+    private let viewportContent: () -> ViewportContent
 
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
-    package init(sessionID: UUID) {
+    package init(
+        sessionID: UUID,
+        @ViewBuilder viewportContent: @escaping () -> ViewportContent
+    ) {
         self.sessionID = sessionID
+        self.viewportContent = viewportContent
     }
 
     private var languageManager: LanguageManager {
@@ -30,46 +36,17 @@ package struct BrowserTakeoverModalWidget: View {
         DSModalFrame(
             title: AppStrings.Diagnostics.browserModalTitle(manager: languageManager),
             systemImage: AppSymbols.globe,
+            configuration: DSModalConfiguration(size: .extraLarge, scrollsContent: false),
             onClose: {
                 modalRouter.dismissSheet()
             }
         ) {
-            VStack(alignment: .leading, spacing: DSSpacing.lg) {
-                if let facts = diagnosticsStore.browserHostFacts {
-                    hostFactsSection(facts)
-
-                    if let handoff = facts.pendingHandoff {
-                        DSBanner(
-                            tone: .warning,
-                            leadingSymbol: AppSymbols.securityShield,
-                            title: AppStrings.Diagnostics.browserHandoffBannerTitle(manager: languageManager),
-                            message: "\(AppStrings.browserHandoffReasonTitle(handoff.reason, manager: languageManager)) · \(handoff.origin)",
-                            accessibilityID: AppAccessibilityIDs.Diagnostics.browserHandoffBanner
-                        )
-                    }
-                } else {
-                    DSEmptyState(
-                        systemImage: AppSymbols.globe,
-                        title: AppStrings.Diagnostics.browserEmptyTitle(manager: languageManager),
-                        subtitle: AppStrings.Diagnostics.browserEmptySubtitle(manager: languageManager)
-                    )
-                }
-
-                DSToggle(
-                    title: AppStrings.Diagnostics.browserTakeoverToggle(manager: languageManager),
-                    subtitle: AppStrings.Diagnostics.browserTakeoverHint(manager: languageManager),
-                    isOn: Binding(
-                        get: { diagnosticsStore.isBrowserTakeoverActive },
-                        set: { newValue in
-                            Task {
-                                await diagnosticsStore.setBrowserInteractiveTakeover(newValue)
-                            }
-                        }
-                    ),
-                    accessibilityID: AppAccessibilityIDs.Diagnostics.browserTakeoverToggle
-                )
-
-                modalFooter
+            VStack(spacing: 0) {
+                BrowserHeaderBarView()
+                statusBanners
+                viewportCanvas
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                BrowserFooterBarView()
             }
             .task(id: sessionID) {
                 if diagnosticsStore.activeSessionID != sessionID {
@@ -80,106 +57,76 @@ package struct BrowserTakeoverModalWidget: View {
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserModal)
     }
 
-    private var modalFooter: some View {
-        HStack {
-            DSBadge(
-                text: diagnosticsStore.isBrowserTakeoverActive
-                    ? AppStrings.Diagnostics.browserInteractiveActiveLabel(manager: languageManager)
-                    : AppStrings.Diagnostics.browserReadOnlyShieldLabel(manager: languageManager),
-                tone: diagnosticsStore.isBrowserTakeoverActive ? .warning : .info
+    @ViewBuilder
+    private var statusBanners: some View {
+        if let errorMessage = diagnosticsStore.lastErrorMessage {
+            DSBanner(
+                tone: .danger,
+                leadingSymbol: AppSymbols.statusError,
+                title: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
+                message: errorMessage,
+                onDismiss: { diagnosticsStore.dismissError() }
             )
+            .padding(.horizontal, DSSpacing.md)
+            .padding(.top, DSSpacing.sm)
+        }
 
-            Spacer()
-
-            Button {
-                Task {
-                    await diagnosticsStore.closeBrowserSession()
-                    modalRouter.dismissSheet()
-                }
-            } label: {
-                DSButtonLabel(
-                    AppStrings.Diagnostics.browserCloseSessionButton(manager: languageManager),
-                    leadingSymbol: AppSymbols.stop
-                )
-            }
-            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-            .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserCloseSessionButton)
+        if let handoff = diagnosticsStore.browserHostFacts?.pendingHandoff {
+            DSBanner(
+                tone: .warning,
+                leadingSymbol: AppSymbols.securityShield,
+                title: AppStrings.Diagnostics.browserHandoffBannerTitle(manager: languageManager),
+                message: "\(AppStrings.browserHandoffReasonTitle(handoff.reason, manager: languageManager)) · \(handoff.origin)",
+                accessibilityID: AppAccessibilityIDs.Diagnostics.browserHandoffBanner
+            )
+            .padding(.horizontal, DSSpacing.md)
+            .padding(.top, DSSpacing.sm)
         }
     }
 
-    private func hostFactsSection(_ facts: BrowserHostFactsSnapshot) -> some View {
-        DSSurfaceCard {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                HStack(spacing: DSSpacing.sm) {
-                    DSBadge(
-                        text: AppStrings.browserHorizonBadge(facts.horizonMode, manager: languageManager),
-                        tone: .info
+    @ViewBuilder
+    private var viewportCanvas: some View {
+        let hasActivePage = diagnosticsStore.browserHostFacts?.currentURL != nil
+            || diagnosticsStore.browserPageTelemetry.isLoading
+        if hasActivePage {
+            let preset = diagnosticsStore.browserViewportPreset
+            let borderColor = diagnosticsStore.isBrowserTakeoverActive
+                ? theme.accentPrimary.opacity(BrowserModalTokens.takeOverBorderOpacity)
+                : theme.borderSubtle.opacity(BrowserModalTokens.readOnlyBorderOpacity)
+
+            ZStack {
+                theme.surfaceContent
+                viewportContent()
+                    .allowsHitTesting(diagnosticsStore.isBrowserTakeoverActive)
+                    .frame(
+                        maxWidth: preset.viewportWidth.map { CGFloat($0) } ?? .infinity,
+                        maxHeight: preset.viewportHeight.map { CGFloat($0) } ?? .infinity
                     )
-                    Spacer()
-                }
-
-                Text(
-                    facts.currentURL
-                        ?? AppStrings.Diagnostics.browserAddressPlaceholder(manager: languageManager)
-                )
-                .font(DSTypography.monoCaption)
-                .foregroundStyle(theme.textPrimary)
-                .textSelection(.enabled)
-
-                hostFactsChipsRow(facts)
+                    .clipShape(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                            .strokeBorder(borderColor, lineWidth: BrowserModalTokens.viewportFrameBorderWidth)
+                            .allowsHitTesting(false)
+                    }
+                    .padding(preset == .desktop ? 0 : BrowserModalTokens.viewportPadding)
             }
-        }
-    }
-
-    private func hostFactsChipsRow(_ facts: BrowserHostFactsSnapshot) -> some View {
-        HStack(spacing: DSSpacing.sm) {
-            DSChip(
-                text: AppStrings.Diagnostics.browserHostFactsVisited(
-                    facts.visitedOrigins.count,
-                    manager: languageManager
-                ),
-                tone: .neutral
+            .help(
+                diagnosticsStore.isBrowserTakeoverActive
+                    ? AppStrings.Diagnostics.browserInteractiveActiveLabel(manager: languageManager)
+                    : AppStrings.Diagnostics.browserReadOnlyShieldLabel(manager: languageManager)
             )
-            DSChip(
-                text: AppStrings.Diagnostics.browserHostFactsBlocked(
-                    facts.blockedOrigins.count,
-                    manager: languageManager
-                ),
-                tone: facts.blockedOrigins.isEmpty ? .neutral : .warning
-            )
-            DSChip(
-                text: AppStrings.Diagnostics.browserHostFactsDownloads(
-                    facts.quarantinedDownloadPaths.count,
-                    manager: languageManager
-                ),
-                tone: .neutral
-            )
-            DSChip(
-                text: AppStrings.Diagnostics.browserHostFactsInjection(
-                    facts.detectedInjectionSignals.count,
-                    manager: languageManager
-                ),
-                tone: facts.detectedInjectionSignals.isEmpty ? .neutral : .danger
+        } else {
+            DSEmptyState(
+                systemImage: AppSymbols.globe,
+                title: AppStrings.Diagnostics.browserEmptyTitle(manager: languageManager),
+                subtitle: AppStrings.Diagnostics.browserEmptySubtitle(manager: languageManager)
             )
         }
     }
 }
 
-#Preview("Diagnostics Widgets") {
-    let diagnosticsStore = DiagnosticsStore.previewMock()
-    let modalRouter = ModalRouter.previewMock()
-
-    TabView {
-        DiagnosticsLogsWidget()
-            .tabItem { Text("Logs") }
-        DiagnosticsArtifactsWidget()
-            .tabItem { Text("Artifacts") }
-        BrowserTakeoverModalWidget(sessionID: UUID())
-            .tabItem { Text("Browser") }
+package extension BrowserTakeoverModalWidget where ViewportContent == EmptyView {
+    init(sessionID: UUID) {
+        self.init(sessionID: sessionID, viewportContent: { EmptyView() })
     }
-    .frame(width: 680, height: 520)
-    .environment(diagnosticsStore)
-    .environment(modalRouter)
-    .environment(LanguageManager.shared)
-    .appAppearanceEnvironment(palette: .light, locale: .current)
 }

@@ -5,7 +5,7 @@ title: "App Composition"
 summary: "Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-24"
 unit: "AppComposition"
 execution: "main-actor"
 visibility: "public"
@@ -14,9 +14,11 @@ allowed_deps: []
 tags: ["composition-root", "live-ports", "background-wiring"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/AppEnvironmentContainer.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/BrowserWebViewHostRepresentable.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts+Execution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts+ExecutionHelpers.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+Browser.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+Inspector.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+BackgroundExecution.swift"
@@ -40,6 +42,8 @@ test_files:
 relations:
   - type: "CONTAINS"
     target: "[[flow-harness-control-deck-and-mcp-configuration]]"
+  - type: "CONTAINS"
+    target: "[[flow-live-browser-handoff-and-navigation]]"
   - type: "USES"
     target: "[[mod-design-system]]"
   - type: "USES"
@@ -78,8 +82,8 @@ relations:
 Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView.
 
 ## 1. Architectural Role
-- Instantiates RuntimeServiceGraph, binds AgentEventBus streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters (including @concurrent Git branch checkout and commit).
-- Composes all seven autonomous Feature* widgets and WorkbenchHeaderBreadcrumbsView (Git branch, project, and chat Liquid Glass menus) into WorkbenchShell (WorkbenchRootView) with centralized modal/escalation hosting and exposes the sole public boundary for App.
+- Instantiates RuntimeServiceGraph, binds AgentEventBus and browser telemetry streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters (including @concurrent Git operations and browser handoff/external-open wiring).
+- Composes all seven autonomous Feature* widgets and WorkbenchHeaderBreadcrumbsView into WorkbenchShell (WorkbenchRootView) with centralized modal/escalation hosting, AppKit-shielded BrowserWebViewHostRepresentable injection, and the sole public boundary for App.
 
 ## 2. Hard Invariants & Boundaries
 - Sole target allowed to declare public symbols (AppEnvironmentContainer, WorkbenchRootView), which must never leak package-internal types.

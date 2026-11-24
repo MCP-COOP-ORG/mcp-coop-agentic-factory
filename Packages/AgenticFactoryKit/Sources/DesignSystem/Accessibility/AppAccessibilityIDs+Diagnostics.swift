@@ -41,6 +41,20 @@ package extension AppAccessibilityIDs {
             static let browserTakeoverToggle = "browser.takeoverToggle"
             static let browserHandoffBanner = "browser.handoffBanner"
             static let browserCloseSessionButton = "browser.closeSessionButton"
+            static let browserBackButton = "browser.backButton"
+            static let browserForwardButton = "browser.forwardButton"
+            static let browserReloadButton = "browser.reloadButton"
+            static let browserAddressField = "browser.addressField"
+            static let browserHorizonBadge = "browser.horizonBadge"
+            static let browserPerformancePill = "browser.performancePill"
+            static let browserAuditShieldButton = "browser.auditShieldButton"
+            static let browserAuditPopover = "browser.auditPopover"
+            static let browserResetSessionButton = "browser.resetSessionButton"
+            static let browserModeSwitcher = "browser.modeSwitcher"
+            static let browserViewportSwitcher = "browser.viewportSwitcher"
+            static let browserScreenshotButton = "browser.screenshotButton"
+            static let browserOpenExternalButton = "browser.openExternalButton"
+            static let browserResumeAgentButton = "browser.resumeAgentButton"
         }
 
         package static let logsRoot = scopedID(Tokens.scope, Tokens.logsRoot)
@@ -61,6 +75,20 @@ package extension AppAccessibilityIDs {
         package static let browserTakeoverToggle = scopedID(Tokens.scope, Tokens.browserTakeoverToggle)
         package static let browserHandoffBanner = scopedID(Tokens.scope, Tokens.browserHandoffBanner)
         package static let browserCloseSessionButton = scopedID(Tokens.scope, Tokens.browserCloseSessionButton)
+        package static let browserBackButton = scopedID(Tokens.scope, Tokens.browserBackButton)
+        package static let browserForwardButton = scopedID(Tokens.scope, Tokens.browserForwardButton)
+        package static let browserReloadButton = scopedID(Tokens.scope, Tokens.browserReloadButton)
+        package static let browserAddressField = scopedID(Tokens.scope, Tokens.browserAddressField)
+        package static let browserHorizonBadge = scopedID(Tokens.scope, Tokens.browserHorizonBadge)
+        package static let browserPerformancePill = scopedID(Tokens.scope, Tokens.browserPerformancePill)
+        package static let browserAuditShieldButton = scopedID(Tokens.scope, Tokens.browserAuditShieldButton)
+        package static let browserAuditPopover = scopedID(Tokens.scope, Tokens.browserAuditPopover)
+        package static let browserResetSessionButton = scopedID(Tokens.scope, Tokens.browserResetSessionButton)
+        package static let browserModeSwitcher = scopedID(Tokens.scope, Tokens.browserModeSwitcher)
+        package static let browserViewportSwitcher = scopedID(Tokens.scope, Tokens.browserViewportSwitcher)
+        package static let browserScreenshotButton = scopedID(Tokens.scope, Tokens.browserScreenshotButton)
+        package static let browserOpenExternalButton = scopedID(Tokens.scope, Tokens.browserOpenExternalButton)
+        package static let browserResumeAgentButton = scopedID(Tokens.scope, Tokens.browserResumeAgentButton)
 
         package static func logsLevelFilter(_ rawLevel: String) -> String {
             scopedID(Tokens.scope, Tokens.logsLevelFilter, item: rawLevel)

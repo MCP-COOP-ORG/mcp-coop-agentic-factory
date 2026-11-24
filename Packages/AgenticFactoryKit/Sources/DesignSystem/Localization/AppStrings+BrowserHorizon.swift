@@ -20,6 +20,31 @@ package extension AppStrings {
         static let handoffAuthDescKey = "browser.handoff.reason.auth.description"
         static let handoffFinancialDescKey = "browser.handoff.reason.financial.description"
         static let handoffAgentDescKey = "browser.handoff.reason.agentRequested.description"
+        static let modeObserveKey = "browser.mode.observe"
+        static let modeTakeoverKey = "browser.mode.takeover"
+        static let modeObserveDescKey = "browser.mode.observe.description"
+        static let modeTakeoverDescKey = "browser.mode.takeover.description"
+        static let viewportDesktopKey = "browser.viewport.desktop"
+        static let viewportTabletKey = "browser.viewport.tablet"
+        static let viewportMobileKey = "browser.viewport.mobile"
+        static let navBackTooltipKey = "browser.nav.backTooltip"
+        static let navForwardTooltipKey = "browser.nav.forwardTooltip"
+        static let navReloadTooltipKey = "browser.nav.reloadTooltip"
+        static let navStopTooltipKey = "browser.nav.stopTooltip"
+        static let footerScreenshotKey = "browser.footer.screenshot"
+        static let footerScreenshotSavedKey = "browser.footer.screenshotSaved"
+        static let footerOpenExternalKey = "browser.footer.openExternal"
+        static let footerResumeAgentKey = "browser.footer.resumeAgent"
+        static let auditTitleKey = "browser.audit.title"
+        static let auditShieldTooltipKey = "browser.audit.shieldTooltip"
+        static let auditVisitedTitleKey = "browser.audit.visitedTitle"
+        static let auditBlockedTitleKey = "browser.audit.blockedTitle"
+        static let auditDownloadsTitleKey = "browser.audit.downloadsTitle"
+        static let auditInjectionsTitleKey = "browser.audit.injectionsTitle"
+        static let auditEmptyValueKey = "browser.audit.emptyValue"
+        static let auditResetSessionKey = "browser.audit.resetSession"
+        static let headerPerformanceFormatKey = "browser.header.performanceFormat"
+        static let headerPerformancePlaceholderKey = "browser.header.performancePlaceholder"
     }
 
     // MARK: - BrowserNetworkHorizonMode & BrowserHumanHandoffReason
@@ -113,5 +138,114 @@ package extension AppStrings {
                 manager: manager
             )
         }
+    }
+
+    // MARK: - XL Live Browser Controls & Audit
+
+    static func browserInteractionModeTitle(
+        _ mode: BrowserInteractionMode,
+        manager: LanguageManager? = nil
+    ) -> String {
+        switch mode {
+        case .observe: tr(BrowserHorizonTokens.modeObserveKey, manager: manager)
+        case .takeover: tr(BrowserHorizonTokens.modeTakeoverKey, manager: manager)
+        }
+    }
+
+    static func browserInteractionModeDescription(
+        _ mode: BrowserInteractionMode,
+        manager: LanguageManager? = nil
+    ) -> String {
+        switch mode {
+        case .observe: tr(BrowserHorizonTokens.modeObserveDescKey, manager: manager)
+        case .takeover: tr(BrowserHorizonTokens.modeTakeoverDescKey, manager: manager)
+        }
+    }
+
+    static func browserViewportPresetTitle(
+        _ preset: BrowserViewportPreset,
+        manager: LanguageManager? = nil
+    ) -> String {
+        switch preset {
+        case .desktop: tr(BrowserHorizonTokens.viewportDesktopKey, manager: manager)
+        case .tablet: tr(BrowserHorizonTokens.viewportTabletKey, manager: manager)
+        case .mobile: tr(BrowserHorizonTokens.viewportMobileKey, manager: manager)
+        }
+    }
+
+    static func browserBackTooltip(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.navBackTooltipKey, manager: manager)
+    }
+
+    static func browserForwardTooltip(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.navForwardTooltipKey, manager: manager)
+    }
+
+    static func browserReloadTooltip(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.navReloadTooltipKey, manager: manager)
+    }
+
+    static func browserStopTooltip(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.navStopTooltipKey, manager: manager)
+    }
+
+    static func browserScreenshotButton(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.footerScreenshotKey, manager: manager)
+    }
+
+    static func browserScreenshotSavedBanner(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.footerScreenshotSavedKey, manager: manager)
+    }
+
+    static func browserOpenExternalButton(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.footerOpenExternalKey, manager: manager)
+    }
+
+    static func browserResumeAgentButton(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.footerResumeAgentKey, manager: manager)
+    }
+
+    static func browserAuditTitle(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditTitleKey, manager: manager)
+    }
+
+    static func browserAuditShieldTooltip(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditShieldTooltipKey, manager: manager)
+    }
+
+    static func browserAuditVisitedTitle(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditVisitedTitleKey, manager: manager)
+    }
+
+    static func browserAuditBlockedTitle(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditBlockedTitleKey, manager: manager)
+    }
+
+    static func browserAuditDownloadsTitle(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditDownloadsTitleKey, manager: manager)
+    }
+
+    static func browserAuditInjectionsTitle(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditInjectionsTitleKey, manager: manager)
+    }
+
+    static func browserAuditEmptyValue(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditEmptyValueKey, manager: manager)
+    }
+
+    static func browserAuditResetButton(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.auditResetSessionKey, manager: manager)
+    }
+
+    static func browserPerformancePill(
+        statusCode: Int,
+        durationMs: Int,
+        manager: LanguageManager? = nil
+    ) -> String {
+        trFormat(BrowserHorizonTokens.headerPerformanceFormatKey, manager: manager, statusCode, durationMs)
+    }
+
+    static func browserPerformancePlaceholder(manager: LanguageManager? = nil) -> String {
+        tr(BrowserHorizonTokens.headerPerformancePlaceholderKey, manager: manager)
     }
 }

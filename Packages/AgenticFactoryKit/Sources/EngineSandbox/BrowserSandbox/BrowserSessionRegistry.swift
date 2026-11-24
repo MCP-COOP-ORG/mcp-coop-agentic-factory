@@ -28,6 +28,7 @@ package final class BrowserSessionRegistry {
     package var onHandoffTriggered: ((UUID, BrowserHumanHandoffState) -> Void)?
     package var onArtifactProduced: ((UUID, AgentArtifactItem, AgentActorTag) -> Void)?
     package var onHostFactsUpdated: ((UUID, BrowserHostFactsSnapshot) -> Void)?
+    package var onTelemetryUpdated: ((UUID, BrowserPageTelemetrySnapshot) -> Void)?
 
     package init(
         egressProxyService: any SandboxEgressProxying? = nil,
@@ -63,6 +64,11 @@ package final class BrowserSessionRegistry {
         sessionsByID[sessionID]?.hostFacts
     }
 
+    /// Гарантирует существование эфемерной сессии при ручном открытии окна браузера пользователем.
+    package func ensureSessionForUser(sessionID: UUID) async throws -> any HardenedWebViewSessionControlling {
+        try await prepareSession(sessionID: sessionID, requestedHorizonMode: nil)
+    }
+
     /// Создаёт или возвращает сессию браузера с применением актуального сетевого горизонта и
     /// `SandboxEgressProxyEndpoint`.
     package func prepareSession(
@@ -88,6 +94,12 @@ package final class BrowserSessionRegistry {
         if let concrete = created as? HardenedWebViewSessionController {
             concrete.onArtifactProduced = { [weak self] item in
                 self?.onArtifactProduced?(sessionID, item, actorTag)
+            }
+            concrete.onTelemetryUpdated = { [weak self] snapshot in
+                self?.onTelemetryUpdated?(sessionID, snapshot)
+            }
+            concrete.onHostFactsUpdated = { [weak self] facts in
+                self?.onHostFactsUpdated?(sessionID, facts)
             }
         }
         sessionsByID[sessionID] = created

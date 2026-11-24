@@ -131,6 +131,7 @@ public struct WorkbenchRootView: View {
         .workbenchModalHost(
             router: workbench.modalRouter,
             manager: manager,
+            browserSessionRegistry: container.services.browserSessionRegistry,
             onOpenInExternalIDE: { targetURL in
                 if let ide = workbench.settings.externalIDE {
                     _ = container.services.workspaceSystem.openInExternalIDE(targetURL: targetURL, ide: ide)

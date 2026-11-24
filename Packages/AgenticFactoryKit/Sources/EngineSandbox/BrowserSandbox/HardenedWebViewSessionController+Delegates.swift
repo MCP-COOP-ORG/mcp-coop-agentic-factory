@@ -46,6 +46,9 @@ extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
                 return
             }
             if navigationResponse.isForMainFrame {
+                if let httpResponse = navigationResponse.response as? HTTPURLResponse {
+                    recordHTTPStatusCode(httpResponse.statusCode)
+                }
                 recordVisitedURL(responseURL)
             }
         }
@@ -66,14 +69,20 @@ extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
         completeInFlightNavigation(with: .success(()))
     }
 
+    package func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        markNavigationStarted()
+    }
+
     package func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         if let activeURL = webView.url {
             recordVisitedURL(activeURL)
         }
+        markNavigationFinished()
         completeInFlightNavigation(with: .success(()))
     }
 
     package func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: any Error) {
+        markNavigationFinished()
         completeInFlightNavigation(with: .failure(BrowserSandboxError.navigationFailed(error.localizedDescription)))
     }
 
@@ -82,6 +91,7 @@ extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
         didFailProvisionalNavigation navigation: WKNavigation?,
         withError error: any Error
     ) {
+        markNavigationFinished()
         completeInFlightNavigation(with: .failure(BrowserSandboxError.navigationFailed(error.localizedDescription)))
     }
 
@@ -111,6 +121,16 @@ extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
         initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void
     ) {
         completionHandler(nil)
+    }
+
+    package func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+    ) {
+        decisionHandler(.deny)
     }
 
     package func webView(

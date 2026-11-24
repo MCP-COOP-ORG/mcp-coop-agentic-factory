@@ -4,6 +4,7 @@
 // CONTEXT: .context/entities/modules/mod-core-sandbox.md
 
 package import Foundation
+import Domain
 
 package extension SandboxTokens {
     // MARK: - Ресурсы, пути и контрольные суммы контура Linux Micro-VM
@@ -58,10 +59,10 @@ package extension SandboxTokens {
     // MARK: - Hardened Browser Sandbox, Split-Horizon и DOM-санитайзер
 
     static let browserAgentContentWorldName = "com.mcp-coop.agentic-factory.browser-agent-world"
-    static let browserSchemeHTTPS = "https"
-    static let browserSchemeHTTP = "http"
+    static let browserSchemeHTTPS = BrowserURLPolicyTokens.schemeHTTPS
+    static let browserSchemeHTTP = BrowserURLPolicyTokens.schemeHTTP
     static let browserAboutBlankURLString = "about:blank"
-    static let browserAllowedNetworkSchemes: Set<String> = [browserSchemeHTTPS, browserSchemeHTTP]
+    static let browserAllowedNetworkSchemes: Set<String> = BrowserURLPolicyTokens.allowedNetworkSchemes
     static let browserDefaultHTTPSPort: UInt16 = 443
     static let browserDefaultHTTPPort: UInt16 = 80
     static let maxBrowserDownloadBytes: Int64 = 10_485_760
@@ -76,11 +77,17 @@ package extension SandboxTokens {
 
     static let browserExternalWebContentRuleListID = "com.mcp-coop.browser.rulelist.external-web"
     static let browserLocalPreviewContentRuleListIDPrefix = "com.mcp-coop.browser.rulelist.local-preview."
-    static let browserLocalhostName = "localhost"
+    static let browserLocalhostName = BrowserURLPolicyTokens.localhostName
+    static let browserLoopbackIPv4Address = BrowserURLPolicyTokens.loopbackIPv4Address
     static let browserLocalhostSubdomainSuffix = ".localhost"
     static let browserBonjourDomainSuffix = ".local"
     static let browserUnspecifiedIPv4Address = "0.0.0.0"
     static let browserLoopbackIPv6Address = "::1"
+
+    static let browserTabletUserAgent = "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    static let browserMobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    static let browserMillisecondsPerSecond: Int64 = 1000
+    static let browserAttosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
 
     static let browserUploadStagingSubfolderName = "upload-staging"
     static let browserDownloadStagingSubfolderName = "browser-download-staging"

@@ -4,6 +4,7 @@
 // CONTEXT: Подключается к корневому WorkbenchShell в AppComposition без прокидывания замыканий по дереву.
 
 package import DesignSystem
+package import EngineSandbox
 package import PresentationState
 package import SwiftUI
 import Domain
@@ -23,9 +24,11 @@ private enum ModalHostTokens {
 private struct WorkbenchModalHostModifier: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(ProjectsStore.self) private var projectsStore: ProjectsStore?
+    @Environment(DiagnosticsStore.self) private var diagnosticsStore: DiagnosticsStore?
 
     let router: ModalRouter
     let manager: LanguageManager
+    let browserSessionRegistry: BrowserSessionRegistry?
     let onOpenInExternalIDE: ((URL) -> Void)?
 
     func body(content: Content) -> some View {
@@ -195,7 +198,16 @@ private struct WorkbenchModalHostModifier: ViewModifier {
         case .shadowDryRunReview:
             ShadowDryRunReviewModalWidget()
         case let .browserTakeover(sessionID):
-            BrowserTakeoverModalWidget(sessionID: sessionID)
+            BrowserTakeoverModalWidget(sessionID: sessionID) {
+                if let browserSessionRegistry {
+                    BrowserWebViewHostRepresentable(
+                        sessionID: sessionID,
+                        registry: browserSessionRegistry,
+                        isInteractive: diagnosticsStore?.isBrowserTakeoverActive ?? false,
+                        cornerRadius: DSRadius.sm
+                    )
+                }
+            }
         case .experimentalModalV2:
             DSModalFrame(
                 title: AppStrings.Projects.searchPlaceholder(manager: manager),
@@ -283,12 +295,14 @@ package extension View {
     func workbenchModalHost(
         router: ModalRouter,
         manager: LanguageManager,
+        browserSessionRegistry: BrowserSessionRegistry? = nil,
         onOpenInExternalIDE: ((URL) -> Void)? = nil
     ) -> some View {
         modifier(
             WorkbenchModalHostModifier(
                 router: router,
                 manager: manager,
+                browserSessionRegistry: browserSessionRegistry,
                 onOpenInExternalIDE: onOpenInExternalIDE
             )
         )

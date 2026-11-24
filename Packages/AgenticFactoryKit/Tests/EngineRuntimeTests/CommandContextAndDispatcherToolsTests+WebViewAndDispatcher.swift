@@ -106,6 +106,25 @@ private final class MockWebViewSession: HardenedWebViewSessionControlling {
         hostFacts = BrowserHostFactsSnapshot(horizonMode: mode, currentURL: hostFacts.currentURL)
     }
 
+    func navigateByUser(to url: URL) async throws {
+        _ = try await navigate(to: url, horizonMode: nil)
+    }
+
+    func goBack() {}
+    func goForward() {}
+    func reloadOrStop() {}
+
+    func setViewportPreset(_ preset: BrowserViewportPreset) {}
+
+    // swiftlint:disable:next async_without_await
+    func resetEphemeralData() async {
+        hostFacts = BrowserHostFactsSnapshot(horizonMode: hostFacts.horizonMode)
+    }
+
+    func resumeFromHandoff() {
+        isInteractiveTakeoverEnabled = false
+    }
+
     func setInteractiveTakeoverEnabled(_ isEnabled: Bool) {
         isInteractiveTakeoverEnabled = isEnabled
     }

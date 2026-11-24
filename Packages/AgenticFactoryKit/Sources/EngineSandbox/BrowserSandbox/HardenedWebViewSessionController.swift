@@ -14,6 +14,14 @@ import Darwin
 @MainActor
 package protocol HardenedWebViewProviding: HardenedWebViewSessionControlling {
     var webView: WKWebView { get }
+    var hostView: NSView { get }
+}
+
+@MainActor
+package extension HardenedWebViewProviding {
+    var hostView: NSView {
+        webView
+    }
 }
 
 /// Боевая реализация эфемерного контроллера браузера для саб-агента `[SA-4] Browser` и интерактивного takeover-окна.
@@ -43,24 +51,33 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
     private let uploadStagingDirectoryURL: URL
     private let viewportSize: CGSize
     private let domainAuthorizer: SandboxDomainAuthorizationHandler?
-    private var proxyEndpoint: SandboxEgressProxyEndpoint?
-    private var activeHorizonMode: BrowserNetworkHorizonMode
-    private var appliedPolicyHorizonMode: BrowserNetworkHorizonMode?
+    var proxyEndpoint: SandboxEgressProxyEndpoint?
+    var activeHorizonMode: BrowserNetworkHorizonMode
+    var appliedPolicyHorizonMode: BrowserNetworkHorizonMode?
     private var inFlightContinuation: CheckedContinuation<Void, any Error>?
     private var isLoadingSyntheticHTML: Bool = false
 
-    private var currentURLString: String?
-    private var currentOriginString: String?
-    private var visitedOriginsOrdered: [String] = []
-    private var blockedOriginsOrdered: [String] = []
-    private var latestScreenshotPath: String?
-    private var quarantinedDownloadsOrdered: [String] = []
-    private var detectedInjectionSignalsOrdered: [String] = []
-    private var pendingHandoffState: BrowserHumanHandoffState?
+    var currentURLString: String?
+    var currentOriginString: String?
+    var visitedOriginsOrdered: [String] = []
+    var blockedOriginsOrdered: [String] = []
+    var latestScreenshotPath: String?
+    var quarantinedDownloadsOrdered: [String] = []
+    var detectedInjectionSignalsOrdered: [String] = []
+    var pendingHandoffState: BrowserHumanHandoffState?
     private var stagedUploadFileURLs: [URL] = []
 
+    var navigationStartInstant: ContinuousClock.Instant?
+    var lastHTTPStatusCode: Int?
+    var lastLoadDurationMs: Int?
+    var kvoObservations: [NSKeyValueObservation] = []
+
     package private(set) var isInteractiveTakeoverEnabled: Bool = false
+    package var pageTelemetry: BrowserPageTelemetrySnapshot = .init()
+    package var activeViewportPreset: BrowserViewportPreset = .desktop
     package var onArtifactProduced: ((AgentArtifactItem) -> Void)?
+    package var onTelemetryUpdated: ((BrowserPageTelemetrySnapshot) -> Void)?
+    package var onHostFactsUpdated: ((BrowserHostFactsSnapshot) -> Void)?
 
     package var hostFacts: BrowserHostFactsSnapshot {
         BrowserHostFactsSnapshot(
@@ -107,6 +124,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         )
         configuration.websiteDataStore = ephemeralStore
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        configuration.preferences.isElementFullscreenEnabled = false
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
         let createdWebView = WKWebView(frame: CGRect(origin: .zero, size: viewportSize), configuration: configuration)
@@ -129,6 +147,11 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         weakOwner = self
         createdWebView.navigationDelegate = self
         createdWebView.uiDelegate = self
+        installTelemetryObservers()
+    }
+
+    isolated deinit {
+        kvoObservations.forEach { $0.invalidate() }
     }
 
     // MARK: - Управление сетевым горизонтом, прокси и режимом Interactive Takeover
@@ -371,6 +394,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         if let origin = currentOriginString {
             appendUnique(origin, to: &visitedOriginsOrdered)
         }
+        onHostFactsUpdated?(hostFacts)
     }
 
     private func recordQuarantinedDownload(_ item: AgentArtifactItem) {

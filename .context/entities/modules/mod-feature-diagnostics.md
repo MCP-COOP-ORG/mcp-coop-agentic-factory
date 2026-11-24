@@ -5,7 +5,7 @@ title: "Feature Diagnostics"
 summary: "Position-independent runtime observability widgets for actor/level-filtered session logs, quarantined artifacts, and hardened [SA-4] browser takeover."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-19"
+updated_at: "2026-11-24"
 unit: "FeatureDiagnostics"
 execution: "main-actor"
 visibility: "package"
@@ -14,6 +14,10 @@ allowed_deps: []
 tags: ["runtime-logs", "quarantined-artifacts", "browser-takeover"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Artifacts/DiagnosticsArtifactsWidget.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserFooterBarView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserHeaderBarView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserModalTokens.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserSecurityAuditPopover.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Browser/BrowserTakeoverModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Logs/DiagnosticsLogsWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureDiagnostics/Shared/DiagnosticsSidebarScaffold.swift"
@@ -35,8 +39,8 @@ relations:
 Position-independent runtime observability widgets for actor/level-filtered session logs, quarantined artifacts, and hardened [SA-4] browser takeover.
 
 ## 1. Architectural Role
-- Exports DiagnosticsLogsWidget, DiagnosticsArtifactsWidget, and BrowserTakeoverModalWidget built over a shared DiagnosticsSidebarScaffold rhythm with flat chromeless DSIconFilterBar controls and DSIconMenuButton actor/sort menus.
-- Displays verified <browser_host_facts>, human handoff alerts (login/CAPTCHA), and Finder/delete actions for quarantined session artifacts.
+- Exports DiagnosticsLogsWidget, DiagnosticsArtifactsWidget, and the XL BrowserTakeoverModalWidget (with BrowserHeaderBarView, BrowserFooterBarView, and BrowserSecurityAuditPopover) over shared DesignSystem primitives.
+- Displays live injected browser viewports with Desktop/Tablet/Mobile framing, fixed-width HTTP/ms telemetry, host-verified security audit details, human handoff banners, and Finder/delete actions for quarantined session artifacts.
 
 ## 2. Hard Invariants & Boundaries
 - Pure declarative views reading DiagnosticsStore and ModalRouter; zero WebKit, FileManager, NSWorkspace, or Engine* imports.
