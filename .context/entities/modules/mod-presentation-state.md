@@ -37,6 +37,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore+Autocomplete.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/SessionScopedStoreGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+ZeroTrustSandbox.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore+Ports.swift"

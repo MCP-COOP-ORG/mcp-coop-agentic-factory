@@ -3,11 +3,10 @@
 // BOUNDARIES: Uses internal import SwiftTerm and AppKit; never exposes SDK/NSView types outside FeatureTerminal.
 // CONTEXT: Shared in-memory pool used by WorkspaceTerminalWidget and WorkspaceTerminalControlBarView across tab switches.
 
+package import Foundation
 internal import AppKit
-
 internal import SwiftTerm
 import DesignSystem
-import Foundation
 import SwiftUI
 
 private enum TerminalRuntimeTokens {
@@ -117,6 +116,14 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
         startShellIfNeeded()
     }
 
+    func terminateProcess() {
+        isTerminatedIntentionally = true
+        if isShellRunning {
+            terminalView.process?.terminate()
+            isShellRunning = false
+        }
+    }
+
     func focus() {
         isFocused = true
         if let window = unsafe terminalView.window, window.firstResponder !== terminalView {
@@ -184,8 +191,8 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 }
 
 @Observable
-final class TerminalSessionPool {
-    static let shared = TerminalSessionPool()
+package final class TerminalSessionPool {
+    package static let shared = TerminalSessionPool()
 
     private(set) var activeSessionIDs: Set<UUID> = []
     private let autoStartProcesses: Bool
@@ -193,6 +200,14 @@ final class TerminalSessionPool {
 
     init(autoStartProcesses: Bool = !TerminalRuntimeTokens.isNonInteractiveHostProcess) {
         self.autoStartProcesses = autoStartProcesses
+    }
+
+    /// Закрывает PTY-процесс и удаляет контроллер терминала для удалённой или закрытой сессии.
+    package func evictSession(_ sessionID: UUID) {
+        activeSessionIDs.remove(sessionID)
+        if let controller = controllersBySessionID.removeValue(forKey: sessionID) {
+            controller.terminateProcess()
+        }
     }
 
     func controller(for sessionID: UUID, workingDirectoryPath: String) -> TerminalSessionController {

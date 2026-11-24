@@ -73,11 +73,12 @@ struct EgressDomainAuthorizationTests {
             return .deny
         }
 
-        let allowed = await graph.authorizeEgressDomain("swift.org", port: 443)
+        let sessionID = try #require(await graph.kernel.sessions.keys.first)
+        let allowed = await graph.authorizeEgressDomain("swift.org", port: 443, sessionID: sessionID)
         #expect(allowed)
         #expect(escalationCount == 0)
 
-        let sessionDomains = await graph.egressProxyService.allowedSessionDomains()
+        let sessionDomains = await graph.egressProxyService.allowedSessionDomains(for: sessionID)
         #expect(sessionDomains.contains("swift.org"))
         #expect(sessionDomains.contains("www.swift.org"))
     }
@@ -97,19 +98,21 @@ struct EgressDomainAuthorizationTests {
             return .deny
         }
 
-        let swiftAllowed = await graph.authorizeEgressDomain("swift.org", port: 443)
+        let sessionID = try #require(await graph.kernel.sessions.keys.first)
+
+        let swiftAllowed = await graph.authorizeEgressDomain("swift.org", port: 443, sessionID: sessionID)
         #expect(swiftAllowed)
         #expect(requestedKinds == [.networkDomainConfirmation(domain: "swift.org", port: 443)])
 
-        let swiftSecondCheck = await graph.authorizeEgressDomain("swift.org", port: 443)
+        let swiftSecondCheck = await graph.authorizeEgressDomain("swift.org", port: 443, sessionID: sessionID)
         #expect(swiftSecondCheck)
         #expect(requestedKinds.count == 1)
 
-        let blockedFirst = await graph.authorizeEgressDomain("blocked.example", port: 443)
+        let blockedFirst = await graph.authorizeEgressDomain("blocked.example", port: 443, sessionID: sessionID)
         #expect(!blockedFirst)
         #expect(requestedKinds.count == 2)
 
-        let blockedSecond = await graph.authorizeEgressDomain("blocked.example", port: 443)
+        let blockedSecond = await graph.authorizeEgressDomain("blocked.example", port: 443, sessionID: sessionID)
         #expect(!blockedSecond)
         #expect(requestedKinds.count == 2)
     }
@@ -119,12 +122,36 @@ struct EgressDomainAuthorizationTests {
         let (graph, projectID, cleanup) = try await makeGraphWithActiveProject()
         defer { cleanup() }
 
+        let sessionID = try #require(await graph.kernel.sessions.keys.first)
         graph.escalationBridge.onCommandEscalation = { _ in .allowForProject }
 
-        let allowed = await graph.authorizeEgressDomain("developer.apple.com", port: 443)
+        let allowed = await graph.authorizeEgressDomain("developer.apple.com", port: 443, sessionID: sessionID)
         #expect(allowed)
 
         let reloaded = try #require(try graph.projectConfigStore.loadProjectConfig(id: projectID))
         #expect(reloaded.allowedNetworkDomains.contains("developer.apple.com"))
+    }
+
+    @Test
+    func `authorizeEgressDomain с sessionID nil не применяет allowlist чужих проектов`() async throws {
+        let (graph, _, cleanup) = try await makeGraphWithActiveProject(allowedDomains: ["project-only.example"])
+        defer { cleanup() }
+
+        let sessionID = try #require(await graph.kernel.sessions.keys.first)
+        graph.escalationBridge.onCommandEscalation = { _ in .deny }
+
+        let allowedForOwner = await graph.authorizeEgressDomain(
+            "project-only.example",
+            port: 443,
+            sessionID: sessionID
+        )
+        #expect(allowedForOwner)
+
+        let allowedWithoutSession = await graph.authorizeEgressDomain(
+            "project-only.example",
+            port: 443,
+            sessionID: nil
+        )
+        #expect(!allowedWithoutSession)
     }
 }

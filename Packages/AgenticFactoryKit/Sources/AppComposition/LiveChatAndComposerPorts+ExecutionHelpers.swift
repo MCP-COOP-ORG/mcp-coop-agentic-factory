@@ -33,22 +33,62 @@ extension LiveChatAndComposerPorts {
         orchestration.applyLiveActivity(activity, for: sessionID)
     }
 
+    struct TurnUISnapshot: Sendable {
+        let harnessCatalog: HarnessCatalogSnapshot?
+        let disabledHarnessIDs: [String]
+        let activeStickyMode: SessionStickySlashMode?
+        let localPermissionMode: AgentLocalPermissionMode?
+        let contextGraph: ContextGraphSnapshot?
+        let mcpSnapshots: [MCPServerSessionSnapshot]
+        let changedFiles: [AgentChangedFileItem]
+        let fallbackProjects: [ProjectResourceConfig]
+    }
+
+    static func captureTurnUISnapshot(
+        coordinator: WorkbenchCoordinatorBox,
+        sessionID: UUID
+    ) -> TurnUISnapshot {
+        let workbench = coordinator.workbench
+        let isSelected = workbench?.projects.selectedSessionID == sessionID
+        let fallbackProjects = workbench?.projects.projects ?? []
+        guard isSelected, let workbench else {
+            return TurnUISnapshot(
+                harnessCatalog: nil,
+                disabledHarnessIDs: [],
+                activeStickyMode: nil,
+                localPermissionMode: nil,
+                contextGraph: nil,
+                mcpSnapshots: [],
+                changedFiles: [],
+                fallbackProjects: fallbackProjects
+            )
+        }
+        return TurnUISnapshot(
+            harnessCatalog: workbench.orchestration.harnessCatalog,
+            disabledHarnessIDs: workbench.orchestration.disabledHarnessIDs.sorted(),
+            activeStickyMode: workbench.chatSession.activeStickyMode,
+            localPermissionMode: workbench.promptComposer.localPermissionMode,
+            contextGraph: workbench.orchestration.contextGraph,
+            mcpSnapshots: Array(workbench.orchestration.mcpSnapshotsByServerID.values),
+            changedFiles: workbench.sourceControl.changedFiles,
+            fallbackProjects: fallbackProjects
+        )
+    }
+
     static func resolveSlashInvocation(
         services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox,
         submission: PromptTurnSubmission,
-        harnessCatalog: HarnessCatalogSnapshot
+        harnessCatalog: HarnessCatalogSnapshot,
+        uiSnapshot: TurnUISnapshot
     ) -> ParsedSlashCommandInvocation {
         if let explicit = submission.invokedSlashCommand {
             return explicit
         }
-        let disabledHarnessIDs = coordinator.workbench?.orchestration.disabledHarnessIDs ?? []
-        let currentSticky = coordinator.workbench?.chatSession.activeStickyMode
         return services.slashAndMentionService.parseSlashInput(
             prompt: submission.prompt,
             harnessCatalog: harnessCatalog,
-            disabledHarnessIDs: disabledHarnessIDs,
-            activeStickyMode: currentSticky
+            disabledHarnessIDs: Set(uiSnapshot.disabledHarnessIDs),
+            activeStickyMode: uiSnapshot.activeStickyMode
         )
     }
 

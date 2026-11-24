@@ -286,7 +286,10 @@ package final class ChatSessionStore {
     // MARK: - Выполнение хода, отмена и интерактивные карточки
 
     package func submitTurn(_ submission: PromptTurnSubmission) async {
-        guard let sessionID = activeManifest?.sessionID else { return }
+        guard let sessionID = activeManifest?.sessionID,
+              liveStateBySessionID[sessionID]?.isTurnInFlight != true else {
+            return
+        }
         mutateLiveState(for: sessionID) { state in
             state.isTurnInFlight = true
             state.turnStartedAt = Date()

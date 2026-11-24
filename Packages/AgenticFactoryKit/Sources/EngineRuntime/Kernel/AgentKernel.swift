@@ -9,9 +9,27 @@ package import Foundation
 import SystemHarness
 
 /// Ошибки конечного автомата ядра рантайма `AgentKernel`.
-package enum AgentKernelError: Error, Sendable, Equatable {
+package enum AgentKernelError: DomainErrorDescribable, Equatable {
     case invalidStateTransition(current: String, expected: String)
     case sessionAlreadyInProjectMode(sessionID: UUID)
+
+    package var userFacingCategory: UserFacingErrorCategory {
+        switch self {
+        case let .invalidStateTransition(current, expected):
+            .operationFailed(detail: "AgentKernel state conflict: \(current) (expected \(expected))")
+        case .sessionAlreadyInProjectMode:
+            .operationFailed(detail: "Session is already bound to a project workspace")
+        }
+    }
+
+    package var technicalErrorDetail: String? {
+        switch self {
+        case let .invalidStateTransition(current, expected):
+            "invalidStateTransition(current: \(current), expected: \(expected))"
+        case let .sessionAlreadyInProjectMode(sessionID):
+            "sessionAlreadyInProjectMode(\(sessionID.uuidString))"
+        }
+    }
 }
 
 /// Центральный актор автономного рантайма агента (`uninitialized -> bootstrappingSession -> ready <-> executingTurn ->
@@ -69,8 +87,10 @@ package actor AgentKernel {
     package nonisolated let eventBus: AgentEventBus
 
     package internal(set) var sessions: [UUID: SessionRuntimeState] = [:]
-    package internal(set) var lastActivatedSessionID: UUID?
+    private var lastBootstrappedSessionID: UUID?
     var bootstrappingSessionIDs: Set<UUID> = []
+    var bootstrappingTasks: [UUID: Task<WorkspaceAuthority, any Error>] = [:]
+    var reservedDirectCheckoutSessionsByRootPath: [String: UUID] = [:]
     var isTerminated: Bool = false
 
     package init(
@@ -164,6 +184,9 @@ package actor AgentKernel {
             )
         }
         let targetSessionID = authority?.sessionID ?? sessionID
+        if let existingBootstrap = bootstrappingTasks[targetSessionID] {
+            return try await existingBootstrap.value
+        }
         let currentState = state(for: targetSessionID)
         switch currentState {
         case .bootstrappingSession, .executingTurn, .terminated:
@@ -175,36 +198,65 @@ package actor AgentKernel {
             break
         }
 
-        if autoCleanPreviousEmptyScratch {
-            await cleanupPreviousEmptyScratchIfNeeded(excluding: targetSessionID)
+        let request = SessionBootstrapRequest(
+            targetSessionID: targetSessionID,
+            title: title,
+            authority: authority,
+            projectID: projectID,
+            activeHookTileIDs: activeHookTileIDs,
+            customHooks: customHooks,
+            autoCleanPreviousEmptyScratch: autoCleanPreviousEmptyScratch
+        )
+        let bootstrapTask = Task<WorkspaceAuthority, any Error> {
+            try await self.performSessionBootstrap(request)
+        }
+        bootstrappingSessionIDs.insert(targetSessionID)
+        bootstrappingTasks[targetSessionID] = bootstrapTask
+        defer {
+            bootstrappingSessionIDs.remove(targetSessionID)
+            bootstrappingTasks.removeValue(forKey: targetSessionID)
+        }
+        return try await bootstrapTask.value
+    }
+
+    private struct SessionBootstrapRequest: Sendable {
+        let targetSessionID: UUID
+        let title: String?
+        let authority: WorkspaceAuthority?
+        let projectID: UUID?
+        let activeHookTileIDs: [String]
+        let customHooks: [AgentHookDescriptor]
+        let autoCleanPreviousEmptyScratch: Bool
+    }
+
+    private func performSessionBootstrap(_ request: SessionBootstrapRequest) async throws -> WorkspaceAuthority {
+        if request.autoCleanPreviousEmptyScratch {
+            await cleanupPreviousEmptyScratchIfNeeded(excluding: request.targetSessionID)
         }
 
-        bootstrappingSessionIDs.insert(targetSessionID)
-        defer { bootstrappingSessionIDs.remove(targetSessionID) }
-
         let bootstrap = try await resolveBootstrapAuthority(
-            authority: authority,
-            targetSessionID: targetSessionID,
-            projectID: projectID
+            authority: request.authority,
+            targetSessionID: request.targetSessionID,
+            projectID: request.projectID
         )
         let manifest = makeBootstrapManifest(
             resolvedAuthority: bootstrap.authority,
             existingManifest: bootstrap.existingManifest,
             persistedProjectID: bootstrap.persistedProjectID,
-            title: title,
-            projectID: projectID
+            title: request.title,
+            projectID: request.projectID
         )
         return try await commitBootstrappedSession(
-            targetSessionID: targetSessionID,
+            targetSessionID: request.targetSessionID,
             authority: bootstrap.authority,
             manifest: manifest,
-            activeHookTileIDs: activeHookTileIDs,
-            customHooks: customHooks
+            activeHookTileIDs: request.activeHookTileIDs,
+            customHooks: request.customHooks
         )
     }
 
     private func cleanupPreviousEmptyScratchIfNeeded(excluding targetSessionID: UUID) async {
-        guard let previousSessionID = lastActivatedSessionID,
+        guard let previousSessionID = lastBootstrappedSessionID,
               previousSessionID != targetSessionID,
               let previousSession = sessions[previousSessionID],
               previousSession.activeExecutingAgents.isEmpty,
@@ -235,7 +287,7 @@ package actor AgentKernel {
         )
         nextSession.turnFileCheckpoints = existingSession?.turnFileCheckpoints ?? [:]
         sessions[targetSessionID] = nextSession
-        lastActivatedSessionID = targetSessionID
+        lastBootstrappedSessionID = targetSessionID
 
         try await recordAndPublish(
             sessionID: authority.sessionID,
@@ -274,8 +326,13 @@ package actor AgentKernel {
     package func shutdown(autoCleanEmptyScratch: Bool = true) async {
         let allSessions = Array(sessions.values)
         sessions.removeAll()
-        lastActivatedSessionID = nil
+        lastBootstrappedSessionID = nil
         bootstrappingSessionIDs.removeAll()
+        for task in bootstrappingTasks.values {
+            task.cancel()
+        }
+        bootstrappingTasks.removeAll()
+        reservedDirectCheckoutSessionsByRootPath.removeAll()
         promptCacheCoordinator.invalidateAll()
         readCacheStore.invalidateAll()
         for session in allSessions {
@@ -313,8 +370,9 @@ package actor AgentKernel {
         }
         try await catalogService.deleteSessionFromDisk(sessionID: sessionID)
         sessions.removeValue(forKey: sessionID)
-        if lastActivatedSessionID == sessionID {
-            lastActivatedSessionID = nil
+        releaseDirectCheckoutReservation(for: sessionID)
+        if lastBootstrappedSessionID == sessionID {
+            lastBootstrappedSessionID = nil
         }
     }
 
@@ -341,107 +399,6 @@ package actor AgentKernel {
         try await sessionStore.saveManifest(session.manifest)
         sessions[sessionID] = session
         return updatedAuthority
-    }
-
-    @discardableResult
-    func persistProjectConfigIfNeeded(
-        for authority: WorkspaceAuthority,
-        preferredProjectID: UUID? = nil
-    ) -> ProjectResourceConfig? {
-        guard !authority.mode.isScratch else { return nil }
-        return try? catalogService.registerOrUpdateProject(
-            at: authority.projectRootDirectoryURL,
-            preferredID: preferredProjectID ?? authority.sessionID,
-            capabilities: authority.capabilities
-        )
-    }
-
-    /// Проверяет, является ли сессия неиспользованной и пустой (без пользовательских промптов, флагов и кастомного
-    /// состояния).
-    package func isSessionUnusedAndEmpty(sessionID: UUID) async -> Bool {
-        if let manifest = try? await sessionStore.loadManifest(sessionID: sessionID),
-           manifest.isArchived || manifest.isPinned || manifest.isCustomTitle || manifest
-               .hasCustomWorkspaceOrInspectorState {
-            return false
-        }
-        let events = await (try? sessionStore.loadEvents(sessionID: sessionID, actorTag: .mainAgent)) ?? []
-        let hasUserPrompts = events.contains {
-            if case .userPromptSubmitted = $0.payload {
-                return true
-            }
-            return false
-        }
-        return !hasUserPrompts
-    }
-
-    func cleanupEmptySessionIfUnused(authority: WorkspaceAuthority) async {
-        guard await isSessionUnusedAndEmpty(sessionID: authority.sessionID) else { return }
-        if authority.mode.isScratch,
-           !scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: authority) {
-            return
-        }
-        try? await sessionStore.deleteSession(sessionID: authority.sessionID)
-    }
-
-    func dispatchAndRecordHooks(
-        eventKind: AgentHookEventKind,
-        authority: WorkspaceAuthority,
-        actorTag: AgentActorTag,
-        activeHookTileIDs: [String],
-        userPrompt: String? = nil,
-        customHooks: [AgentHookDescriptor]
-    ) async throws -> [AgentHookDecision] {
-        let payload = AgentHookPayload(
-            sessionID: authority.sessionID,
-            actorTag: actorTag,
-            eventKind: eventKind,
-            workspaceAuthority: authority,
-            activeHookTileIDs: activeHookTileIDs,
-            userPrompt: userPrompt
-        )
-        let clock = ContinuousClock()
-        let startInstant = clock.now
-        let decisions = try await hookDispatcher.dispatch(
-            payload: payload,
-            authority: authority,
-            customHooks: customHooks
-        )
-        let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
-
-        for decision in decisions {
-            try await recordAndPublish(
-                sessionID: authority.sessionID,
-                actorTag: actorTag,
-                payload: .hookExecuted(decision: decision, durationMilliseconds: durationMs)
-            )
-            for logRecord in decision.emittedLogs {
-                try await recordAndPublish(
-                    sessionID: authority.sessionID,
-                    actorTag: logRecord.actorTag,
-                    payload: .logEmitted(record: logRecord)
-                )
-            }
-        }
-        return decisions
-    }
-
-    func offloadTextIfNeeded(_ text: String,
-                             sessionID: UUID) async throws -> (preview: String, blobReference: SessionBlobReference?) {
-        guard text.utf8.count > SandboxTokens.inlineBlobThresholdBytes else { return (text, nil) }
-        let blobRef = try await sessionStore.offloadBlobIfNeeded(text: text, sessionID: sessionID)
-        return (String(text.prefix(SandboxTokens.previewMaxCharacters)), blobRef)
-    }
-
-    @discardableResult
-    func recordAndPublish(
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        payload: AgentSessionEventPayload
-    ) async throws -> AgentSessionEvent {
-        let event = AgentSessionEvent(sessionID: sessionID, actorTag: actorTag, payload: payload)
-        try await sessionStore.appendEvent(event)
-        await eventBus.publish(event)
-        return event
     }
 
     private func resolveBootstrapAuthority(

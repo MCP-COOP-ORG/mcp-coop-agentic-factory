@@ -46,16 +46,18 @@ package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
         return (serverID: host, resourceURI: path)
     }
 
-    /// Считывает ресурс с подключённого MCP-сервера и сохраняет его в изолированный карантин сессии.
+    /// Считывает ресурс с подключённого MCP-сервера в контексте `workspaceRootPath` и сохраняет его в карантин сессии.
     package func attachResource(
         serverID: String,
         uri: String,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .mainAgent,
+        workspaceRootPath: String? = nil
     ) async throws -> AgentArtifactItem {
         let payload = try await sessionPool.readResource(
             serverID: serverID,
-            uri: uri
+            uri: uri,
+            workspaceRootPath: workspaceRootPath
         )
 
         let resolvedFileName = resolveFileName(from: payload)

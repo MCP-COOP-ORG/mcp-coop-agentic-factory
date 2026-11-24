@@ -115,7 +115,7 @@ package struct PromptComposerActionPort {
 /// Реактивный стор черновика промпта, изолирующий посимвольные обновления от `ChatSessionStore` и `AttributeGraph`
 /// таймлайна.
 @Observable
-package final class PromptComposerStore {
+package final class PromptComposerStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var draftsBySessionID: [UUID: ComposerSessionDraft] = [:]
     package private(set) var draftText: String
@@ -210,17 +210,23 @@ package final class PromptComposerStore {
         recomputeAutocompleteMatches()
     }
 
+    /// Удаляет сохранённый черновик удалённой сессии (и сбрасывает `activeSessionID`, если она была активна).
+    package func evictSession(_ sessionID: UUID) {
+        draftsBySessionID.removeValue(forKey: sessionID)
+        if activeSessionID == sessionID {
+            activeSessionID = nil
+        }
+    }
+
     package func loadAutocompleteCatalogs(for sessionID: UUID? = nil) async {
         activeSessionID = sessionID
         lastErrorMessage = nil
-        do {
-            let catalogs = try await port.loadAutocompleteCatalogs(sessionID)
-            guard activeSessionID == sessionID else { return }
-            applyAutocompleteCatalogs(catalogs)
-        } catch {
-            guard activeSessionID == sessionID else { return }
-            lastErrorMessage = error.localizedDescription
-        }
+        await performIfSessionActive(
+            sessionID,
+            operation: { try await self.port.loadAutocompleteCatalogs(sessionID) },
+            onSuccess: { self.applyAutocompleteCatalogs($0) },
+            onError: { self.lastErrorMessage = $0.localizedDescription }
+        )
     }
 
     package func applyAutocompleteCatalogs(_ catalogs: PromptAutocompleteCatalogs) {

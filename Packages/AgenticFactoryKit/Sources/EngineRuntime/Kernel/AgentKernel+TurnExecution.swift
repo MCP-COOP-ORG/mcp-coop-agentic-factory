@@ -50,7 +50,10 @@ package extension AgentKernel {
             userPrompt: prompt,
             customHooks: customHooks
         )
-        guard decisions.allSatisfy(\.isAllowed) else { return (nil, decisions) }
+        guard decisions.allSatisfy(\.isAllowed) else {
+            releaseDirectCheckoutReservation(for: sessionID)
+            return (nil, decisions)
+        }
 
         let event = try await recordAndPublish(
             sessionID: authority.sessionID,
@@ -211,6 +214,9 @@ extension AgentKernel {
         activeHookTileIDs: [String],
         customHooks: [AgentHookDescriptor]
     ) async throws -> WorkspaceAuthority {
+        if let inFlightBootstrap = bootstrappingTasks[sessionID] {
+            return try await inFlightBootstrap.value
+        }
         let sessionState = state(for: sessionID)
         switch sessionState {
         case .uninitialized:

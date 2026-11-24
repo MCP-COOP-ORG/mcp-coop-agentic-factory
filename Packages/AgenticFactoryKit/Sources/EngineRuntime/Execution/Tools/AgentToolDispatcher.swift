@@ -41,7 +41,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         subagentOrchestrator: any SubagentOrchestrating? = nil,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         permissionGate: any CommandPermissionGating? = nil,
-        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
+        egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
         tierRouter: any SandboxTierRouting? = nil,
         routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
@@ -336,10 +336,19 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             )
         }
         if let mcpToolExecutor {
+            let workspaceRootPath = context.workspaceAuthority.rootDirectoryURL
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+                .path
+            let scope = MCPToolCallExecutor.ExecutionScope(
+                workspaceRootPath: workspaceRootPath,
+                sessionID: context.workspaceAuthority.sessionID
+            )
             return await mcpToolExecutor.execute(
                 call: call,
                 moduleKind: context.activeModuleKind,
-                isExecutionModuleActive: context.isExecutionModuleActive
+                isExecutionModuleActive: context.isExecutionModuleActive,
+                scope: scope
             )
         }
         return AgentToolResult(

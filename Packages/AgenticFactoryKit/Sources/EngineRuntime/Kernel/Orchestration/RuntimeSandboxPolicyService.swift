@@ -169,12 +169,13 @@ package final class RuntimeSandboxPolicyService: Sendable {
         }
     }
 
-    /// Лениво запускает или возвращает активный эндпоинт сессионного loopback-прокси.
-    package func ensureEgressProxyEndpoint() async -> SandboxEgressProxyEndpoint? {
-        if let existing = await egressProxyService.currentEndpoint() {
+    /// Лениво запускает или возвращает активный эндпоинт сессионного loopback-прокси (при наличии `sessionID`
+    /// выдаёт изолированный per-session токен).
+    package func ensureEgressProxyEndpoint(for sessionID: UUID? = nil) async -> SandboxEgressProxyEndpoint? {
+        if let existing = await egressProxyService.currentEndpoint(for: sessionID) {
             return existing
         }
-        return try? await egressProxyService.start()
+        return try? await egressProxyService.start(for: sessionID)
     }
 
     /// Останавливает сессионный loopback-прокси.

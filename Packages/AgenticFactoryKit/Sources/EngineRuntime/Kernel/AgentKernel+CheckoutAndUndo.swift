@@ -90,7 +90,9 @@ package extension AgentKernel {
             .resolvingSymlinksInPath()
             .standardizedFileURL
             .path
-        let hasBusyDirectCheckout = sessions.contains { otherID, otherSession in
+        let isReservedByOther = reservedDirectCheckoutSessionsByRootPath[targetRootPath]
+            .map { $0 != sessionID } ?? false
+        let hasBusyDirectCheckout = isReservedByOther || sessions.contains { otherID, otherSession in
             guard otherID != sessionID,
                   case let .executingTurn(otherAuthority) = otherSession.state,
                   !otherAuthority.mode.isScratch,
@@ -104,10 +106,20 @@ package extension AgentKernel {
             return otherRootPath == targetRootPath
         }
         guard hasBusyDirectCheckout else {
+            reservedDirectCheckoutSessionsByRootPath[targetRootPath] = sessionID
             return nil
         }
         _ = try await setSessionIsolationMode(.isolatedSnapshot, sessionID: sessionID)
         return sessions[sessionID]?.manifest
+    }
+
+    func releaseDirectCheckoutReservation(for sessionID: UUID) {
+        let keysToRemove = reservedDirectCheckoutSessionsByRootPath
+            .filter { $0.value == sessionID }
+            .map(\.key)
+        for key in keysToRemove {
+            reservedDirectCheckoutSessionsByRootPath.removeValue(forKey: key)
+        }
     }
 
     /// Переключает режим изоляции проектной сессии между `.directCheckout` и `.isolatedSnapshot` (`git worktree` / APFS

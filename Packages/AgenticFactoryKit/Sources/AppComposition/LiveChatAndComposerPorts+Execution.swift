@@ -45,6 +45,7 @@ extension LiveChatAndComposerPorts {
         sessionID: UUID,
         submission: PromptTurnSubmission
     ) async throws -> ChatTimelineSnapshot {
+        let uiSnapshot = captureTurnUISnapshot(coordinator: coordinator, sessionID: sessionID)
         guard let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) else {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
@@ -56,16 +57,16 @@ extension LiveChatAndComposerPorts {
             baseManifest: manifest
         )
 
-        let harnessCatalog = coordinator.workbench?.orchestration.harnessCatalog
+        let harnessCatalog = uiSnapshot.harnessCatalog
             ?? services.harnessScanner.scanHarness(
                 workspaceAuthority: effectiveManifest.authority,
                 homeDirectoryURL: services.homeDirectoryURL
             )
         let parsedSlash = resolveSlashInvocation(
             services: services,
-            coordinator: coordinator,
             submission: submission,
-            harnessCatalog: harnessCatalog
+            harnessCatalog: harnessCatalog,
+            uiSnapshot: uiSnapshot
         )
 
         if parsedSlash.explicitDescriptor?.source == .systemHarness(.compact) {
@@ -80,12 +81,12 @@ extension LiveChatAndComposerPorts {
 
         let turnInput = try await buildTurnOrchestrationInput(
             services: services,
-            coordinator: coordinator,
             context: TurnInputBuildContext(
                 manifest: effectiveManifest,
                 submission: submission,
                 harnessCatalog: harnessCatalog,
-                parsedSlash: parsedSlash
+                parsedSlash: parsedSlash,
+                uiSnapshot: uiSnapshot
             )
         )
         return try await runOrchestratedTurn(
@@ -171,17 +172,18 @@ extension LiveChatAndComposerPorts {
         let submission: PromptTurnSubmission
         let harnessCatalog: HarnessCatalogSnapshot
         let parsedSlash: ParsedSlashCommandInvocation
+        let uiSnapshot: TurnUISnapshot
     }
 
     static func buildTurnOrchestrationInput(
         services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox,
         context: TurnInputBuildContext
     ) async throws -> RuntimeTurnOrchestrationInput {
         let manifest = context.manifest
         let submission = context.submission
         let harnessCatalog = context.harnessCatalog
         let parsedSlash = context.parsedSlash
+        let uiSnapshot = context.uiSnapshot
         let ingestedAttachments = try await submission.attachmentURLs.isEmpty
             ? []
             : (services.kernel.attachContextFiles(
@@ -189,18 +191,21 @@ extension LiveChatAndComposerPorts {
                 sessionID: manifest.sessionID,
                 actorTag: submission.actorTag
             )).acceptedArtifacts
-        let disabledHarnessIDs = coordinator.workbench?.orchestration.disabledHarnessIDs ?? []
-        let currentSticky = coordinator.workbench?.chatSession.activeStickyMode
         let agentCatalog = (try? services.agentCatalogStore.loadCatalogConfiguration())
             ?? .defaultSquadConfiguration()
         let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
             ?? LLMModelCatalogConfiguration()
-        let contextGraph = coordinator.workbench?.orchestration.contextGraph
+        let contextGraph = uiSnapshot.contextGraph
             ?? services.contextGraphScanner.scanContextGraph(workspaceAuthority: manifest.authority)
         let project = services.resolveProject(
             for: manifest,
-            fallbackProjects: coordinator.workbench?.projects.projects ?? []
+            fallbackProjects: uiSnapshot.fallbackProjects
         )
+        let mcpSnapshots = if uiSnapshot.mcpSnapshots.isEmpty {
+            await Array(services.mcpSessionPool.currentSnapshots().values)
+        } else {
+            uiSnapshot.mcpSnapshots
+        }
 
         return RuntimeTurnOrchestrationInput(
             sessionID: manifest.sessionID,
@@ -208,25 +213,26 @@ extension LiveChatAndComposerPorts {
             actorTag: submission.actorTag,
             engineeringMode: services.profileStore.engineeringMode,
             rateLimitMode: services.profileStore.apiRateLimitMode,
-            localPermissionMode: coordinator.workbench?.promptComposer.localPermissionMode ?? manifest
-                .workspaceSnapshot?.localPermissionMode ?? .defaultValue,
+            localPermissionMode: uiSnapshot.localPermissionMode
+                ?? manifest.workspaceSnapshot?.localPermissionMode
+                ?? .defaultValue,
             contextGraphMode: services.profileStore.contextGraphMode,
             contextGraph: contextGraph,
             agentCatalog: agentCatalog,
             modelCatalog: modelCatalog,
             harnessCatalog: harnessCatalog,
-            mcpSnapshots: Array((coordinator.workbench?.orchestration.mcpSnapshotsByServerID ?? [:]).values),
+            mcpSnapshots: mcpSnapshots,
             attachments: ingestedAttachments,
             mentions: submission.resolvedMentions,
             contextSupplement: services.artifactStore.buildPromptContextSupplement(for: ingestedAttachments),
             parsedSlashInvocation: parsedSlash,
-            activeStickyModesByAgentCode: currentSticky.map { [submission.actorTag.code: $0] } ?? [:],
-            disabledHarnessIDsByAgentCode: disabledHarnessIDs.isEmpty
+            activeStickyModesByAgentCode: uiSnapshot.activeStickyMode.map { [submission.actorTag.code: $0] } ?? [:],
+            disabledHarnessIDsByAgentCode: uiSnapshot.disabledHarnessIDs.isEmpty
                 ? [:]
-                : [submission.actorTag.code: disabledHarnessIDs.sorted()],
+                : [submission.actorTag.code: uiSnapshot.disabledHarnessIDs],
             projectID: manifest.projectID,
             projectName: project?.name ?? SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
-            existingChangedFiles: coordinator.workbench?.sourceControl.changedFiles ?? []
+            existingChangedFiles: uiSnapshot.changedFiles
         )
     }
 

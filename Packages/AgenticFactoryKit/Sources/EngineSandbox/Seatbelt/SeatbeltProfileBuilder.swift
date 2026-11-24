@@ -61,6 +61,7 @@ package struct SeatbeltProfileBuilder: Sendable {
         static let doubleQuote = "\""
         static let escapedDoubleQuote = "\\\""
         static let lineBreak = "\n"
+        static let gitWorktreesSubdirectory = "worktrees"
     }
 
     package init() {}
@@ -182,6 +183,7 @@ package struct SeatbeltProfileBuilder: Sendable {
                 // временный каталог сессии.
                 lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
             }
+            appendIsolatedWorktreeGitRules(to: &lines, authority: authority)
 
         case let .mcpStdioServer(allowedRoots, workspaceReadOnly, _):
             var allRoots = [canonicalRootPath]
@@ -205,6 +207,39 @@ package struct SeatbeltProfileBuilder: Sendable {
             }
 
             lines.append("\(Directives.allowFileWritePrefix) \(tempClause)\(Directives.closingParenthesis)")
+        }
+    }
+
+    private func appendIsolatedWorktreeGitRules(to lines: inout [String], authority: WorkspaceAuthority) {
+        guard let checkout = authority.checkoutContext,
+              checkout.isGitRepository,
+              checkout.isolationMode == .isolatedSnapshot,
+              let isolatedPath = checkout.isolatedDirectoryPath,
+              !isolatedPath.isEmpty else {
+            return
+        }
+        let projectGitPath = Self.resolveKernelPath(
+            Self.trimmedTrailingSlash(from: checkout.projectRootDirectoryPath)
+                + SandboxTokens.pathSeparator
+                + SandboxTokens.gitDirectoryName
+        )
+        lines.append(Self.makeSingleSubpathRule(
+            prefix: Directives.allowFileReadPrefix,
+            escapedPath: Self.escapePath(projectGitPath)
+        ))
+        if authority.capabilities.contains(.writeWorkspace) {
+            let worktreeName = URL(fileURLWithPath: isolatedPath, isDirectory: true).lastPathComponent
+            if !worktreeName.isEmpty {
+                let worktreeGitAdminPath = projectGitPath
+                    + SandboxTokens.pathSeparator
+                    + Directives.gitWorktreesSubdirectory
+                    + SandboxTokens.pathSeparator
+                    + worktreeName
+                lines.append(Self.makeSingleSubpathRule(
+                    prefix: Directives.allowFileWritePrefix,
+                    escapedPath: Self.escapePath(worktreeGitAdminPath)
+                ))
+            }
         }
     }
 

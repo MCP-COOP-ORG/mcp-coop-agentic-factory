@@ -110,17 +110,20 @@ package protocol MCPSessionPooling: Sendable {
     /// Возвращает актуальные снимки всех зарегистрированных MCP-серверов.
     func currentSnapshots() async -> [String: MCPServerSessionSnapshot]
 
-    /// Вызывает инструмент `toolName` на сервере `serverID` с JSON-аргументами (`tools/call`).
+    /// Вызывает инструмент `toolName` на сервере `serverID` с JSON-аргументами (`tools/call`) в контексте
+    /// `workspaceRootPath`.
     func callTool(
         serverID: String,
         toolName: String,
-        argumentsJSON: String
+        argumentsJSON: String,
+        workspaceRootPath: String?
     ) async throws -> AgentToolExecutionOutput
 
-    /// Читает содержимое ресурса `uri` с сервера `serverID` (`resources/read`).
+    /// Читает содержимое ресурса `uri` с сервера `serverID` (`resources/read`) в контексте `workspaceRootPath`.
     func readResource(
         serverID: String,
-        uri: String
+        uri: String,
+        workspaceRootPath: String?
     ) async throws -> MCPResourceReadPayload
 
     /// Обновляет `MCP Roots` при смене папки проекта, Scratch или git worktree.
@@ -135,6 +138,7 @@ package protocol MCPResourceAttaching: Sendable {
         serverID: String,
         uri: String,
         sessionID: UUID,
-        actorTag: AgentActorTag
+        actorTag: AgentActorTag,
+        workspaceRootPath: String?
     ) async throws -> AgentArtifactItem
 }

@@ -300,4 +300,41 @@ struct AgentKernelMultiSessionIsolationTests {
         try await env.kernel.deleteSession(sessionID: manifestB.sessionID)
         #expect(!FileManager.default.fileExists(atPath: worktreePath))
     }
+
+    @Test
+    func `Резервация directCheckout защищает от гонки двух чатов до старта executingTurn`() async throws {
+        let env = try SubagentTestEnvironment.make()
+        defer { env.cleanup() }
+
+        let gitRepoURL = env.rootURL.appendingPathComponent("reserved-git-repo", isDirectory: true)
+        try FileManager.default.createDirectory(at: gitRepoURL, withIntermediateDirectories: true)
+        try Data("README\n".utf8).write(to: gitRepoURL.appendingPathComponent("README.md"))
+        let runner = SafeGitCommandRunner()
+        _ = runner.runGit(subcommandArguments: ["init", "-q"], in: gitRepoURL)
+        _ = runner.runGit(subcommandArguments: ["config", "user.email", "test@mcp-coop.local"], in: gitRepoURL)
+        _ = runner.runGit(subcommandArguments: ["config", "user.name", "MCP Coop Test"], in: gitRepoURL)
+        _ = runner.runGit(subcommandArguments: ["add", "."], in: gitRepoURL)
+        _ = runner.runGit(subcommandArguments: ["commit", "-q", "-m", "init"], in: gitRepoURL)
+
+        let project = try env.kernel.catalogService.registerOrUpdateProject(at: gitRepoURL)
+        let manifestA = try await env.kernel.catalogService.createProjectSession(for: project, title: "Chat A")
+        let manifestB = try await env.kernel.catalogService.createProjectSession(for: project, title: "Chat B")
+        _ = try await env.kernel.restoreOrBootstrapSession(preferredSessionID: manifestA.sessionID)
+        _ = try await env.kernel.restoreOrBootstrapSession(preferredSessionID: manifestB.sessionID)
+
+        // Первый вызов оставляет A в .directCheckout, но атомарно резервирует корень проекта.
+        let isolatedA = try await env.kernel.ensureIsolatedSnapshotIfProjectCheckoutBusy(
+            sessionID: manifestA.sessionID
+        )
+        #expect(isolatedA == nil)
+
+        // Пока A ещё в .ready (до beginAgentTurnExecution), второй чат B обязан уйти в .isolatedSnapshot.
+        let isolatedB = try await env.kernel.ensureIsolatedSnapshotIfProjectCheckoutBusy(
+            sessionID: manifestB.sessionID
+        )
+        #expect(isolatedB?.authority.checkoutContext?.isolationMode == .isolatedSnapshot)
+
+        await env.kernel.cancelActiveTurnExecutions(sessionID: manifestA.sessionID)
+        try await env.kernel.deleteSession(sessionID: manifestB.sessionID)
+    }
 }

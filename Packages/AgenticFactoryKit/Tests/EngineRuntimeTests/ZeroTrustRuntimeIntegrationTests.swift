@@ -68,13 +68,18 @@ struct ZeroTrustRuntimeIntegrationTests {
         func callTool(
             serverID: String,
             toolName: String,
-            argumentsJSON: String
+            argumentsJSON: String,
+            workspaceRootPath _: String?
         ) async throws -> AgentToolExecutionOutput {
             await Task.yield()
             return AgentToolExecutionOutput(content: outputText, isError: false)
         }
 
-        func readResource(serverID: String, uri: String) async throws -> MCPResourceReadPayload {
+        func readResource(
+            serverID: String,
+            uri: String,
+            workspaceRootPath _: String?
+        ) async throws -> MCPResourceReadPayload {
             await Task.yield()
             return MCPResourceReadPayload(uri: uri, suggestedFileName: "stub", data: Data())
         }

@@ -299,8 +299,8 @@ extension RuntimeServiceGraph {
             escalationHandler: { @Sendable [weak bridge] request in
                 await bridge?.resolveCommandEscalation(request) ?? .deny
             },
-            egressProxyEndpointProvider: { @Sendable [sandboxPolicyService] in
-                await sandboxPolicyService.ensureEgressProxyEndpoint()
+            egressProxyEndpointProvider: { @Sendable [sandboxPolicyService] sessionID in
+                await sandboxPolicyService.ensureEgressProxyEndpoint(for: sessionID)
             },
             tierRouter: SandboxTierRouter(),
             routingContextProvider: { @Sendable [profileStore, ociImageManager] in

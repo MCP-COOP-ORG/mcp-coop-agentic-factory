@@ -45,15 +45,18 @@ package extension AgentKernel {
     /// работу.
     func endAgentTurnExecution(sessionID: UUID, actorTag: AgentActorTag) {
         _ = sessions[sessionID]?.activeExecutingAgents.remove(actorTag)
-        if sessions[sessionID]?.activeExecutingAgents.isEmpty == true,
-           case let .executingTurn(authority) = sessions[sessionID]?.state {
-            sessions[sessionID]?.state = .ready(authority)
+        if sessions[sessionID]?.activeExecutingAgents.isEmpty == true {
+            releaseDirectCheckoutReservation(for: sessionID)
+            if case let .executingTurn(authority) = sessions[sessionID]?.state {
+                sessions[sessionID]?.state = .ready(authority)
+            }
         }
     }
 
     /// Принудительно снимает флаги активного исполнения всех агентов указанной сессии и возвращает её в `.ready`.
     func cancelActiveTurnExecutions(sessionID: UUID) {
         sessions[sessionID]?.activeExecutingAgents.removeAll()
+        releaseDirectCheckoutReservation(for: sessionID)
         if case let .executingTurn(authority) = sessions[sessionID]?.state {
             sessions[sessionID]?.state = .ready(authority)
         }

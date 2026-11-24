@@ -160,10 +160,10 @@ package final class BrowserSessionRegistry {
         if let egressProxyEndpointProvider, let provided = await egressProxyEndpointProvider() {
             return provided
         }
-        if let existing = await egressProxyService?.currentEndpoint() {
+        if let existing = await egressProxyService?.currentEndpoint(for: updatingSessionID) {
             return existing
         }
-        return try? await egressProxyService?.start()
+        return try? await egressProxyService?.start(for: updatingSessionID)
     }
 
     private func refreshAllowedLoopbackPorts() async {

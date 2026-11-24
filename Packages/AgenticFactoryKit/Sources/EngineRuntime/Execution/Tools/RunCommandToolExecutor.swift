@@ -4,8 +4,8 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
+package import Foundation
 import EngineSandbox
-import Foundation
 import SystemHarness
 
 /// Исполнитель запуска терминальных команд в двухконтурной песочнице `SandboxExecuting` (`run_command`).
@@ -25,7 +25,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         static let successExitCode: Int32 = 0
     }
 
-    package typealias EgressProxyEndpointProvider = @Sendable () async -> SandboxEgressProxyEndpoint?
+    package typealias EgressProxyEndpointProvider = @Sendable (UUID?) async -> SandboxEgressProxyEndpoint?
     package typealias RoutingContextProvider = @Sendable () async -> (
         policy: SandboxRoutingPolicy,
         isMicroVMReady: Bool
@@ -187,7 +187,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             timeoutMilliseconds: clampedTimeout,
             tier: selectedTier
         )
-        let proxyEndpoint = await egressProxyEndpointProvider?()
+        let proxyEndpoint = await egressProxyEndpointProvider?(context.workspaceAuthority.sessionID)
 
         do {
             let (rawResult, stagedNotice) = try await runCommandWithOptionalShadow(

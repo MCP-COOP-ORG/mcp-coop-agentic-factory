@@ -152,7 +152,7 @@ package enum DiagnosticsArtifactSortOrder: String, CaseIterable, Sendable, Equat
 
 /// Реактивное хранилище newest-first логов, карантинных артефактов и состояния браузерной песочницы.
 @Observable
-package final class DiagnosticsStore {
+package final class DiagnosticsStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var logs: [AgentLogEntry] = []
     package var selectedActorFilter: AgentActorTag?
@@ -278,12 +278,11 @@ package final class DiagnosticsStore {
         logs.removeAll()
         guard let capturedSessionID = activeSessionID else { return }
         lastErrorMessage = nil
-        do {
-            try await port.clearLogs(capturedSessionID)
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.clearLogs(capturedSessionID) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func upsertArtifact(_ candidate: AgentArtifactItem) {
@@ -332,38 +331,33 @@ package final class DiagnosticsStore {
         lastErrorMessage = nil
         defer { isLoading = false }
 
-        do {
-            let snapshot = try await port.loadDiagnostics(sessionID)
-            guard activeSessionID == sessionID else { return }
-            applySnapshot(snapshot)
-        } catch {
-            guard activeSessionID == sessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            sessionID,
+            operation: { try await self.port.loadDiagnostics(sessionID) },
+            onSuccess: { self.applySnapshot($0) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func revealArtifactInFinder(_ artifact: AgentArtifactItem) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.revealArtifactInFinder(capturedSessionID, artifact)
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.revealArtifactInFinder(capturedSessionID, artifact) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func deleteArtifact(_ artifact: AgentArtifactItem) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.deleteArtifact(capturedSessionID, artifact)
-            guard activeSessionID == capturedSessionID else { return }
-            artifacts.removeAll { $0.runtimeIdentityKey == artifact.runtimeIdentityKey }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.deleteArtifact(capturedSessionID, artifact) },
+            onSuccess: { _ in self.artifacts.removeAll { $0.runtimeIdentityKey == artifact.runtimeIdentityKey } },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func setBrowserInteractiveTakeover(_ isActive: Bool) async {
@@ -372,17 +366,17 @@ package final class DiagnosticsStore {
             return
         }
         lastErrorMessage = nil
-        do {
-            let updatedFacts = try await port.setBrowserInteractiveTakeover(capturedSessionID, isActive)
-            guard activeSessionID == capturedSessionID else { return }
-            isBrowserTakeoverActive = isActive
-            if let updatedFacts {
-                browserHostFacts = updatedFacts
-            }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.setBrowserInteractiveTakeover(capturedSessionID, isActive) },
+            onSuccess: { updatedFacts in
+                self.isBrowserTakeoverActive = isActive
+                if let updatedFacts {
+                    self.browserHostFacts = updatedFacts
+                }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func closeBrowserSession() async {
@@ -392,15 +386,15 @@ package final class DiagnosticsStore {
             return
         }
         lastErrorMessage = nil
-        do {
-            try await port.closeBrowserSession(capturedSessionID)
-            guard activeSessionID == capturedSessionID else { return }
-            browserHostFacts = nil
-            resetBrowserTransientState()
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.closeBrowserSession(capturedSessionID) },
+            onSuccess: { _ in
+                self.browserHostFacts = nil
+                self.resetBrowserTransientState()
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     // MARK: - Фабрика превью

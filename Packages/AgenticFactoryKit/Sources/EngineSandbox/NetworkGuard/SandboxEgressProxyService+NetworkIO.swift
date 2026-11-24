@@ -132,15 +132,22 @@ extension SandboxEgressProxyService {
         return (trimmed, defaultPort)
     }
 
-    nonisolated static func verifyProxyAuthorization(
-        headerValue: String?,
-        endpoint: SandboxEgressProxyEndpoint
-    ) -> Bool {
-        guard let headerValue, headerValue.lowercased().hasPrefix(Wire.basicPrefixLower) else { return false }
+    nonisolated static func extractProxyBasicCredentials(
+        headerValue: String?
+    ) -> (username: String, token: String)? {
+        guard let headerValue, headerValue.lowercased().hasPrefix(Wire.basicPrefixLower) else { return nil }
         let encoded = String(headerValue.dropFirst(Wire.basicPrefixLower.count)).trimmingCharacters(in: .whitespaces)
-        guard let decoded = Data(base64Encoded: encoded) else { return false }
-        let expected = Array("\(endpoint.authUsername):\(endpoint.authToken)".utf8)
-        let actual = Array(decoded)
+        guard let decoded = Data(base64Encoded: encoded),
+              let raw = String(data: decoded, encoding: .utf8),
+              let separatorIndex = raw.firstIndex(of: ":") else { return nil }
+        let username = String(raw[..<separatorIndex])
+        let token = String(raw[raw.index(after: separatorIndex)...])
+        return (username, token)
+    }
+
+    nonisolated static func constantTimeEquals(_ lhs: String, _ rhs: String) -> Bool {
+        let expected = Array(lhs.utf8)
+        let actual = Array(rhs.utf8)
         guard expected.count == actual.count else { return false }
         return zip(expected, actual).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
     }

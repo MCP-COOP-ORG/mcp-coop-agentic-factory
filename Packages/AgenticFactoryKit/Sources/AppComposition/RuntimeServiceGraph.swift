@@ -233,22 +233,15 @@ package final class RuntimeServiceGraph {
         if await kernel.sessions[manifest.sessionID] != nil {
             return nil
         }
-        let previousSessionID = await kernel.lastActivatedSessionID
+        let previousSessionIDs = await Set(kernel.sessions.keys)
         let shouldClean = autoCleanPreviousEmptyScratch ?? profileStore.autoCleanEmptyScratchSessions
         guard await (try? kernel.restoreOrBootstrapSession(
             preferredSessionID: manifest.sessionID,
             title: manifest.title,
             autoCleanPreviousEmptyScratch: shouldClean
-        )) != nil else {
-            return nil
-        }
-        if shouldClean,
-           let previousSessionID,
-           previousSessionID != manifest.sessionID,
-           await (try? sessionEventStore.loadManifest(sessionID: previousSessionID)) == nil {
-            return previousSessionID
-        }
-        return nil
+        )) != nil, shouldClean else { return nil }
+        let remainingSessionIDs = await Set(kernel.sessions.keys)
+        return previousSessionIDs.subtracting(remainingSessionIDs).first
     }
 
     static func isKeychainDisabled(environmentOverride: [String: String]?) -> Bool {

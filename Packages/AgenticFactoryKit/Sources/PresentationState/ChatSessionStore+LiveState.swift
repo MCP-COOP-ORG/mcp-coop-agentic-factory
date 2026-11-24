@@ -25,9 +25,16 @@ package extension ChatSessionStore {
     /// Выполняет мутацию per-session живого состояния для указанной сессии.
     func mutateLiveState(for sessionID: UUID?, _ body: (inout ChatSessionLiveState) -> Void) {
         let targetSessionID = sessionID ?? effectiveLiveStateSessionID
-        var state = liveStateBySessionID[targetSessionID] ?? .idle
-        body(&state)
-        liveStateBySessionID[targetSessionID] = state
+        let current = liveStateBySessionID[targetSessionID] ?? .idle
+        var updated = current
+        body(&updated)
+        guard updated != current else { return }
+        liveStateBySessionID[targetSessionID] = updated
+    }
+
+    /// Удаляет накопленное живое состояние закрытой или удалённой сессии.
+    func evictSession(_ sessionID: UUID) {
+        liveStateBySessionID.removeValue(forKey: sessionID)
     }
 
     // MARK: - Проекции на активную сессию (совместимость с FeatureChat)

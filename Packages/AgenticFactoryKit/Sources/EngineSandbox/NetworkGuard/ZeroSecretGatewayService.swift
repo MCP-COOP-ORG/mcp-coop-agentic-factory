@@ -93,7 +93,6 @@ package actor ZeroSecretGatewayService {
 
     private var listener: NWListener?
     private var endpoint: ZeroSecretGatewayEndpoint?
-    private var placeholderByServiceID: [String: String] = [:]
     private var placeholdersBySessionID: [UUID: [String: String]] = [:]
     private var sessionIDByPlaceholderToken: [String: UUID] = [:]
     var activeTasks: [UUID: Task<Void, Never>] = [:]
@@ -112,9 +111,6 @@ package actor ZeroSecretGatewayService {
 
     package func updateBindings(_ bindings: [ZeroSecretServiceBinding]) {
         bindingsByID = Dictionary(uniqueKeysWithValues: bindings.map { ($0.serviceID, $0) })
-        for binding in bindings where placeholderByServiceID[binding.serviceID] == nil {
-            placeholderByServiceID[binding.serviceID] = Self.generatePlaceholderToken()
-        }
         for sessionID in Array(placeholdersBySessionID.keys) {
             for binding in bindings where placeholdersBySessionID[sessionID]?[binding.serviceID] == nil {
                 let token = Self.generatePlaceholderToken()
@@ -122,25 +118,18 @@ package actor ZeroSecretGatewayService {
                 sessionIDByPlaceholderToken[token] = sessionID
             }
         }
-        if let current = endpoint {
-            endpoint = ZeroSecretGatewayEndpoint(
-                host: current.host,
-                port: current.port,
-                placeholderTokensByServiceID: placeholderByServiceID
-            )
-        }
     }
 
     package func currentEndpoint(for sessionID: UUID? = nil) -> ZeroSecretGatewayEndpoint? {
         guard let current = endpoint else { return nil }
-        if let sessionID, let sessionPlaceholders = placeholdersBySessionID[sessionID] {
-            return ZeroSecretGatewayEndpoint(
-                host: current.host,
-                port: current.port,
-                placeholderTokensByServiceID: sessionPlaceholders
-            )
+        guard let sessionID, let sessionPlaceholders = placeholdersBySessionID[sessionID] else {
+            return current
         }
-        return current
+        return ZeroSecretGatewayEndpoint(
+            host: current.host,
+            port: current.port,
+            placeholderTokensByServiceID: sessionPlaceholders
+        )
     }
 
     package func currentBindings() -> [ZeroSecretServiceBinding] {
@@ -173,12 +162,11 @@ package actor ZeroSecretGatewayService {
 
         let assignedPort = try await awaitListenerReady(nwListener)
         listener = nwListener
-        let globalEndpoint = ZeroSecretGatewayEndpoint(
+        endpoint = ZeroSecretGatewayEndpoint(
             host: SandboxTokens.zeroSecretGatewayHost,
             port: assignedPort,
-            placeholderTokensByServiceID: placeholderByServiceID
+            placeholderTokensByServiceID: [:]
         )
-        endpoint = globalEndpoint
         return ZeroSecretGatewayEndpoint(
             host: SandboxTokens.zeroSecretGatewayHost,
             port: assignedPort,
@@ -190,7 +178,6 @@ package actor ZeroSecretGatewayService {
         listener?.cancel()
         listener = nil
         endpoint = nil
-        placeholderByServiceID.removeAll()
         placeholdersBySessionID.removeAll()
         sessionIDByPlaceholderToken.removeAll()
         for task in activeTasks.values {
@@ -211,7 +198,7 @@ package actor ZeroSecretGatewayService {
     /// Возвращает список реальных секретов активных биндингов (с привязкой к `sessionID`, если указан) для
     /// скраббинга в `OutputDLPScrubber`.
     package func activeSessionSecrets(for sessionID: UUID? = nil) async -> [String] {
-        if let sessionID, placeholdersBySessionID[sessionID] == nil, placeholderByServiceID.isEmpty {
+        if let sessionID, placeholdersBySessionID[sessionID] == nil {
             return []
         }
         var secrets: [String] = []
@@ -359,12 +346,7 @@ package actor ZeroSecretGatewayService {
     }
 
     private func ensurePlaceholders(for sessionID: UUID?) -> [String: String] {
-        guard let sessionID else {
-            for serviceID in bindingsByID.keys where placeholderByServiceID[serviceID] == nil {
-                placeholderByServiceID[serviceID] = Self.generatePlaceholderToken()
-            }
-            return placeholderByServiceID
-        }
+        guard let sessionID else { return [:] }
         var sessionMap = placeholdersBySessionID[sessionID] ?? [:]
         for serviceID in bindingsByID.keys where sessionMap[serviceID] == nil {
             let token = Self.generatePlaceholderToken()
@@ -395,15 +377,12 @@ package actor ZeroSecretGatewayService {
     }
 
     private func matchPlaceholder(for serviceID: String, in normalizedHeaders: [String: String]) -> PlaceholderMatch? {
-        guard let candidate = extractedToken(in: normalizedHeaders) else { return nil }
-        if let sessionID = sessionIDByPlaceholderToken[candidate],
-           placeholdersBySessionID[sessionID]?[serviceID] == candidate {
-            return PlaceholderMatch(sessionID: sessionID)
+        guard let candidate = extractedToken(in: normalizedHeaders),
+              let sessionID = sessionIDByPlaceholderToken[candidate],
+              placeholdersBySessionID[sessionID]?[serviceID] == candidate else {
+            return nil
         }
-        if let globalExpected = placeholderByServiceID[serviceID], candidate == globalExpected {
-            return PlaceholderMatch(sessionID: nil)
-        }
-        return nil
+        return PlaceholderMatch(sessionID: sessionID)
     }
 
     func recordExfiltrationAttempt(sessionID: UUID?, summary: String, target: String) async {

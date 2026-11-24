@@ -8,6 +8,7 @@ public import Observation
 package import DesignSystem
 package import Domain
 package import PresentationState
+import FeatureTerminal
 
 /// Корневой контейнер окружения приложения, связывающий фоновые сервисы и реактивные сторы.
 @Observable
@@ -46,6 +47,7 @@ public final class AppEnvironmentContainer {
             environmentOverride: environmentOverride
         )
         let coordinator = WorkbenchCoordinatorBox()
+        coordinator.onEvictTerminalSession = { TerminalSessionPool.shared.evictSession($0) }
         let workbench = Self.makeWorkbench(services: services, coordinator: coordinator)
         coordinator.workbench = workbench
 

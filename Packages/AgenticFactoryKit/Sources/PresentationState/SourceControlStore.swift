@@ -15,7 +15,7 @@ package enum SourceControlSortOrder: String, CaseIterable, Sendable, Equatable {
 
 /// Реактивное хранилище Git-изменений, дерева директорий, открытого документа диффа и спекулятивного dry-run.
 @Observable
-package final class SourceControlStore {
+package final class SourceControlStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var changedFiles: [AgentChangedFileItem]
     package var selectedChangeKindFilter: AgentChangeKind?
@@ -174,14 +174,12 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.scanChanges(targetSessionID)
-            guard activeSessionID == targetSessionID else { return }
-            applySnapshot(snapshot)
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.scanChanges(targetSessionID) },
+            onSuccess: { self.applySnapshot($0) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func loadFileDiff(for fileItem: AgentChangedFileItem) async {
@@ -190,14 +188,12 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let document = try await port.loadFileDiff(targetSessionID, fileItem)
-            guard activeSessionID == targetSessionID else { return }
-            activeDiffDocument = document
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.loadFileDiff(targetSessionID, fileItem) },
+            onSuccess: { self.activeDiffDocument = $0 },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func revertFile(_ fileItem: AgentChangedFileItem) async {
@@ -206,17 +202,17 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.revertFile(targetSessionID, fileItem)
-            guard activeSessionID == targetSessionID else { return }
-            applySnapshot(snapshot)
-            if activeDiffDocument?.fileItem.runtimeIdentityKey == fileItem.runtimeIdentityKey {
-                activeDiffDocument = nil
-            }
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.revertFile(targetSessionID, fileItem) },
+            onSuccess: { snapshot in
+                self.applySnapshot(snapshot)
+                if self.activeDiffDocument?.fileItem.runtimeIdentityKey == fileItem.runtimeIdentityKey {
+                    self.activeDiffDocument = nil
+                }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func revertAllChanges() async {
@@ -225,15 +221,15 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.revertAllChanges(targetSessionID)
-            guard activeSessionID == targetSessionID else { return }
-            applySnapshot(snapshot)
-            activeDiffDocument = nil
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.revertAllChanges(targetSessionID) },
+            onSuccess: { snapshot in
+                self.applySnapshot(snapshot)
+                self.activeDiffDocument = nil
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func switchIsolationMode(_ mode: WorkspaceIsolationMode) async {
@@ -245,14 +241,12 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.switchIsolationMode(targetSessionID, mode)
-            guard activeSessionID == targetSessionID else { return }
-            applySnapshot(snapshot)
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.switchIsolationMode(targetSessionID, mode) },
+            onSuccess: { self.applySnapshot($0) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func switchBranch(_ branchName: String) async {
@@ -264,14 +258,12 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.switchBranch(targetSessionID, branchName)
-            guard activeSessionID == targetSessionID else { return }
-            applySnapshot(snapshot)
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.switchBranch(targetSessionID, branchName) },
+            onSuccess: { self.applySnapshot($0) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func commitChanges(message: String) async {
@@ -281,15 +273,15 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.commitChanges(targetSessionID, trimmed)
-            guard activeSessionID == targetSessionID else { return }
-            applySnapshot(snapshot)
-            activeDiffDocument = nil
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.commitChanges(targetSessionID, trimmed) },
+            onSuccess: {
+                self.applySnapshot($0)
+                self.activeDiffDocument = nil
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func pushCurrentBranch() async {
@@ -298,14 +290,12 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.pushCurrentBranch(targetSessionID)
-            guard activeSessionID == targetSessionID else { return }
-            applySnapshot(snapshot)
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.pushCurrentBranch(targetSessionID) },
+            onSuccess: { self.applySnapshot($0) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func runShadowDryRun(commandLine: String) async {
@@ -314,14 +304,12 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let outcome = try await port.runShadowDryRun(targetSessionID, commandLine)
-            guard activeSessionID == targetSessionID else { return }
-            shadowDryRunOutcome = outcome
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.runShadowDryRun(targetSessionID, commandLine) },
+            onSuccess: { self.shadowDryRunOutcome = $0 },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func applyShadowDryRun() async {
@@ -330,15 +318,15 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            let snapshot = try await port.applyShadowDryRun(targetSessionID, outcome.delta.id)
-            guard activeSessionID == targetSessionID else { return }
-            shadowDryRunOutcome = nil
-            applySnapshot(snapshot)
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.applyShadowDryRun(targetSessionID, outcome.delta.id) },
+            onSuccess: {
+                self.shadowDryRunOutcome = nil
+                self.applySnapshot($0)
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func discardShadowDryRun() async {
@@ -347,14 +335,12 @@ package final class SourceControlStore {
         lastErrorMessage = nil
         defer { isBusy = false }
 
-        do {
-            try await port.discardShadowDryRun(targetSessionID, outcome.delta.id)
-            guard activeSessionID == targetSessionID else { return }
-            shadowDryRunOutcome = nil
-        } catch {
-            guard activeSessionID == targetSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            targetSessionID,
+            operation: { try await self.port.discardShadowDryRun(targetSessionID, outcome.delta.id) },
+            onSuccess: { _ in self.shadowDryRunOutcome = nil },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     // MARK: - Фабрика превью

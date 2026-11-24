@@ -9,7 +9,7 @@ import Observation
 
 /// Реактивное хранилище топологии агентов, когнитивных слотов `[THK]/[DEC]/[EXC]`, Harness, MCP и телеметрии.
 @Observable
-package final class OrchestrationStore {
+package final class OrchestrationStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var selectedAgentTag: AgentActorTag
     package private(set) var activeAgentManifest: AgentManifestDescriptor?
@@ -205,14 +205,12 @@ package final class OrchestrationStore {
         lastErrorMessage = nil
         defer { isLoading = false }
 
-        do {
-            let snapshot = try await port.loadOrchestration(resolvedSessionID)
-            guard activeSessionID == resolvedSessionID else { return }
-            applyOrchestrationSnapshot(snapshot)
-        } catch {
-            guard activeSessionID == resolvedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            resolvedSessionID,
+            operation: { try await self.port.loadOrchestration(resolvedSessionID) },
+            onSuccess: { self.applyOrchestrationSnapshot($0) },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func assignModelToSlot(
@@ -222,20 +220,20 @@ package final class OrchestrationStore {
     ) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.assignModelToSlot(capturedSessionID, actorTag, slot, modelID)
-            guard activeSessionID == capturedSessionID else { return }
-            var agentSlots = modelChainsByAgent[actorTag] ?? [:]
-            var chain = agentSlots[slot] ?? []
-            if !chain.contains(modelID) {
-                chain.append(modelID)
-            }
-            agentSlots[slot] = chain
-            modelChainsByAgent[actorTag] = agentSlots
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.assignModelToSlot(capturedSessionID, actorTag, slot, modelID) },
+            onSuccess: { _ in
+                var agentSlots = self.modelChainsByAgent[actorTag] ?? [:]
+                var chain = agentSlots[slot] ?? []
+                if !chain.contains(modelID) {
+                    chain.append(modelID)
+                }
+                agentSlots[slot] = chain
+                self.modelChainsByAgent[actorTag] = agentSlots
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func removeModelFromSlot(
@@ -245,24 +243,24 @@ package final class OrchestrationStore {
     ) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.removeModelFromSlot(capturedSessionID, actorTag, slot, modelID)
-            guard activeSessionID == capturedSessionID,
-                  var agentSlots = modelChainsByAgent[actorTag],
-                  var chain = agentSlots[slot] else {
-                return
-            }
-            chain.removeAll { $0 == modelID }
-            if chain.isEmpty {
-                agentSlots.removeValue(forKey: slot)
-            } else {
-                agentSlots[slot] = chain
-            }
-            modelChainsByAgent[actorTag] = agentSlots
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.removeModelFromSlot(capturedSessionID, actorTag, slot, modelID) },
+            onSuccess: { _ in
+                guard var agentSlots = self.modelChainsByAgent[actorTag],
+                      var chain = agentSlots[slot] else {
+                    return
+                }
+                chain.removeAll { $0 == modelID }
+                if chain.isEmpty {
+                    agentSlots.removeValue(forKey: slot)
+                } else {
+                    agentSlots[slot] = chain
+                }
+                self.modelChainsByAgent[actorTag] = agentSlots
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func setHarnessEntityEnabled(_ entityID: String, isEnabled: Bool) async {
@@ -279,15 +277,15 @@ package final class OrchestrationStore {
         lastErrorMessage = nil
         defer { isLoading = false }
 
-        do {
-            let graph = try await port.refreshContextGraph(capturedSessionID)
-            guard activeSessionID == capturedSessionID else { return }
-            contextGraph = graph
-            recomputeProjectedContextGraph()
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.refreshContextGraph(capturedSessionID) },
+            onSuccess: { graph in
+                self.contextGraph = graph
+                self.recomputeProjectedContextGraph()
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func syncMCPServers() async {
@@ -296,64 +294,60 @@ package final class OrchestrationStore {
         lastErrorMessage = nil
         defer { isLoading = false }
 
-        do {
-            let snapshots = try await port.syncMCPServers(capturedSessionID)
-            guard activeSessionID == capturedSessionID else { return }
-            mcpSnapshotsByServerID = snapshots
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.syncMCPServers(capturedSessionID) },
+            onSuccess: { self.mcpSnapshotsByServerID = $0 },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func saveMCPServer(_ draft: HarnessMCPServerDescriptor) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            let snapshot = try await port.saveMCPServer(capturedSessionID, draft)
-            guard activeSessionID == capturedSessionID else { return }
-            mcpSnapshotsByServerID[snapshot.serverID] = snapshot
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.saveMCPServer(capturedSessionID, draft) },
+            onSuccess: { self.mcpSnapshotsByServerID[$0.serverID] = $0 },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func deleteMCPServer(serverID: String) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.deleteMCPServer(capturedSessionID, serverID)
-            guard activeSessionID == capturedSessionID else { return }
-            mcpSnapshotsByServerID.removeValue(forKey: serverID)
-            configuredMCPSecretKeysByServerID.removeValue(forKey: serverID)
-            cleanupDeletedMCPServerState(serverID)
-            if let existingCatalog = harnessCatalog {
-                let filtered = existingCatalog.items.filter { item in
-                    !(item.kind == .mcpServer && (item.id == serverID || item.title == serverID))
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.deleteMCPServer(capturedSessionID, serverID) },
+            onSuccess: { _ in
+                self.mcpSnapshotsByServerID.removeValue(forKey: serverID)
+                self.configuredMCPSecretKeysByServerID.removeValue(forKey: serverID)
+                self.cleanupDeletedMCPServerState(serverID)
+                if let existingCatalog = self.harnessCatalog {
+                    let filtered = existingCatalog.items.filter { item in
+                        !(item.kind == .mcpServer && (item.id == serverID || item.title == serverID))
+                    }
+                    self.harnessCatalog = HarnessCatalogSnapshot(items: filtered)
+                    self.synchronizeHarnessBindingsIfAvailable()
                 }
-                harnessCatalog = HarnessCatalogSnapshot(items: filtered)
-                synchronizeHarnessBindingsIfAvailable()
-            }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func saveMCPSecret(serverID: String, envKey: String, secretValue: String) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.saveMCPSecret(serverID, envKey, secretValue)
-            guard activeSessionID == capturedSessionID else { return }
-            var keys = configuredMCPSecretKeysByServerID[serverID] ?? []
-            keys.insert(envKey)
-            configuredMCPSecretKeysByServerID[serverID] = keys
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.saveMCPSecret(serverID, envKey, secretValue) },
+            onSuccess: { _ in
+                var keys = self.configuredMCPSecretKeysByServerID[serverID] ?? []
+                keys.insert(envKey)
+                self.configuredMCPSecretKeysByServerID[serverID] = keys
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     package func setSubagentOverride(
@@ -362,18 +356,18 @@ package final class OrchestrationStore {
     ) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.setSubagentOverride(capturedSessionID, actorTag, state)
-            guard activeSessionID == capturedSessionID else { return }
-            subagentLifecycleStates[actorTag] = state
-            if state == .stopped {
-                subagentWorkingContexts.removeValue(forKey: actorTag)
-                recomputeProjectedContextGraph()
-            }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.setSubagentOverride(capturedSessionID, actorTag, state) },
+            onSuccess: { _ in
+                self.subagentLifecycleStates[actorTag] = state
+                if state == .stopped {
+                    self.subagentWorkingContexts.removeValue(forKey: actorTag)
+                    self.recomputeProjectedContextGraph()
+                }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     // MARK: - Реактивные приёмники фоновых событий
@@ -413,6 +407,11 @@ package final class OrchestrationStore {
 
     package func applyMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
         mcpSnapshotsByServerID[snapshot.serverID] = snapshot
+    }
+
+    /// Удаляет per-session буфер живой активности удалённой сессии.
+    package func evictSession(_ sessionID: UUID) {
+        liveActivityBySessionID.removeValue(forKey: sessionID)
     }
 
     // MARK: - Детерминированные проекции для UI-слоя

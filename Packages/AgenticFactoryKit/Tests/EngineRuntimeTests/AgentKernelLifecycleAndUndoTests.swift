@@ -197,7 +197,7 @@ struct AgentKernelLifecycleAndUndoTests {
         cancellation: AgentTurnCancellationRegistry,
         hookDispatcher: ScriptedHookDispatcher
     ) async throws {
-        let sessionID = try #require(await kernel.lastActivatedSessionID)
+        let sessionID = try #require(await kernel.sessions.keys.first)
         _ = try await kernel.submitUserPrompt(
             Fixtures.firstPrompt,
             sessionID: sessionID,
@@ -248,7 +248,7 @@ struct AgentKernelLifecycleAndUndoTests {
         llmClient: ScriptedTestLLMClient,
         cancellation: AgentTurnCancellationRegistry
     ) async throws {
-        let sessionID = try #require(await kernel.lastActivatedSessionID)
+        let sessionID = try #require(await kernel.sessions.keys.first)
         _ = try await kernel.submitUserPrompt(
             Fixtures.secondPrompt,
             sessionID: sessionID,

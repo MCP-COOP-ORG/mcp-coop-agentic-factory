@@ -15,6 +15,7 @@ tags: ["agent-kernel", "session-lifecycle", "subagent-squad"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+CheckoutAndUndo.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+EventAndTelemetryRecording.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+SessionHelpers.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+SessionState.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+SubagentLifecycle.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+TurnExecution.swift"

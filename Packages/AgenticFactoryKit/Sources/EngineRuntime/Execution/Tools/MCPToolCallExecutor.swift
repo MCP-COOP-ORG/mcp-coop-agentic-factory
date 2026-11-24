@@ -5,7 +5,7 @@
 
 package import Domain
 package import EngineSandbox
-import Foundation
+package import Foundation
 
 /// Исполнитель вызовов MCP-инструментов (`mcp__<server>__<tool>`, `call_mcp_tool`, `search_mcp_tools`).
 package struct MCPToolCallExecutor: Sendable {
@@ -24,6 +24,19 @@ package struct MCPToolCallExecutor: Sendable {
 
         static func mcpPolicyReadOnlyBlockedError(toolName: String, serverID: String) -> String {
             "\(mcpToolPrefix)\(toolName)\(onServerInfix)\(serverID)\(mcpPolicyReadOnlyBlockedSuffix)"
+        }
+    }
+
+    /// Изолированный контекст рабочей области и сессии для маршрутизации MCP-вызова.
+    package struct ExecutionScope: Sendable {
+        package let workspaceRootPath: String?
+        package let sessionID: UUID?
+
+        package static let empty = ExecutionScope(workspaceRootPath: nil, sessionID: nil)
+
+        package init(workspaceRootPath: String?, sessionID: UUID?) {
+            self.workspaceRootPath = workspaceRootPath
+            self.sessionID = sessionID
         }
     }
 
@@ -60,7 +73,8 @@ package struct MCPToolCallExecutor: Sendable {
         toolName: String,
         argumentsJSON: String,
         moduleKind: AgentModelModuleKind?,
-        isExecutionModuleActive: Bool
+        isExecutionModuleActive: Bool,
+        scope: ExecutionScope = .empty
     ) async -> AgentToolExecutionOutput {
         guard mcpAccessPolicy.allowsMCPAccess else {
             return AgentToolExecutionOutput(content: Tokens.mcpPolicyNoneBlockedError, isError: true)
@@ -83,7 +97,8 @@ package struct MCPToolCallExecutor: Sendable {
                 target: target,
                 snapshots: cachedSnapshots,
                 moduleKind: moduleKind,
-                isExecutionModuleActive: isExecutionModuleActive
+                isExecutionModuleActive: isExecutionModuleActive,
+                scope: scope
             )
         }
 
@@ -96,7 +111,8 @@ package struct MCPToolCallExecutor: Sendable {
             target: (serverID: targetServerID, toolName: actualToolName, innerArgsJSON: argumentsJSON),
             snapshots: cachedSnapshots,
             moduleKind: moduleKind,
-            isExecutionModuleActive: isExecutionModuleActive
+            isExecutionModuleActive: isExecutionModuleActive,
+            scope: scope
         )
     }
 
@@ -104,13 +120,15 @@ package struct MCPToolCallExecutor: Sendable {
     package func execute(
         call: AgentToolCall,
         moduleKind: AgentModelModuleKind?,
-        isExecutionModuleActive: Bool
+        isExecutionModuleActive: Bool,
+        scope: ExecutionScope = .empty
     ) async -> AgentToolResult {
         let output = await execute(
             toolName: call.toolName,
             argumentsJSON: call.argumentsJSON,
             moduleKind: moduleKind,
-            isExecutionModuleActive: isExecutionModuleActive
+            isExecutionModuleActive: isExecutionModuleActive,
+            scope: scope
         )
 
         return AgentToolResult(
@@ -125,7 +143,8 @@ package struct MCPToolCallExecutor: Sendable {
         target: (serverID: String, toolName: String, innerArgsJSON: String),
         snapshots: [MCPServerSessionSnapshot],
         moduleKind: AgentModelModuleKind?,
-        isExecutionModuleActive: Bool
+        isExecutionModuleActive: Bool,
+        scope: ExecutionScope
     ) async -> AgentToolExecutionOutput {
         let discoveredTool = (mcpAccessPolicy == .readOnly || (moduleKind == .thinking && isExecutionModuleActive))
             ? Self.findDiscoveredTool(serverID: target.serverID, toolName: target.toolName, in: snapshots)
@@ -150,14 +169,15 @@ package struct MCPToolCallExecutor: Sendable {
             let output = try await sessionPool.callTool(
                 serverID: target.serverID,
                 toolName: target.toolName,
-                argumentsJSON: target.innerArgsJSON
+                argumentsJSON: target.innerArgsJSON,
+                workspaceRootPath: scope.workspaceRootPath
             )
             guard let dlpScrubber else { return output }
             let secrets = await sessionSecretsProvider?() ?? []
             let scrubbed = await dlpScrubber.scrubAndAudit(
                 output.content,
                 sessionSecrets: secrets,
-                sessionID: nil,
+                sessionID: scope.sessionID,
                 source: "mcp.\(target.serverID).\(target.toolName)",
                 tier: nil
             )

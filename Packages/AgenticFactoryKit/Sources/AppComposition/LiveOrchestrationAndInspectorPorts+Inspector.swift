@@ -280,7 +280,7 @@ extension LiveOrchestrationAndInspectorPorts {
             arguments: [ShellTokens.commandFlag, commandLine],
             workingDirectoryURL: authority.rootDirectoryURL
         )
-        let proxyEndpoint = await services.sandboxPolicyService.ensureEgressProxyEndpoint()
+        let proxyEndpoint = await services.sandboxPolicyService.ensureEgressProxyEndpoint(for: sessionID)
         let outcome = try await services.shadowDryRunService.executeDryRun(
             command: commandSpec,
             commandLine: commandLine,

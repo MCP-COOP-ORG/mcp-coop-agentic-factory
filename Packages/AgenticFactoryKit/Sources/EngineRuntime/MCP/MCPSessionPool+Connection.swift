@@ -6,6 +6,7 @@
 internal import MCP
 import Domain
 import Foundation
+import Synchronization
 
 enum TransportResolutionOutcome {
     case success(any Transport)
@@ -72,7 +73,11 @@ extension MCPSessionPool {
         }
     }
 
-    func makeConfiguredClient(serverID: String, serverTitle: String) async -> Client {
+    func makeConfiguredClient(
+        serverID: String,
+        serverTitle: String,
+        sessionID: UUID? = nil
+    ) async -> Client {
         let client = Client(
             name: MCPSessionPoolTokens.clientName,
             version: MCPSessionPoolTokens.clientVersion,
@@ -95,6 +100,7 @@ extension MCPSessionPool {
             let accepted = await self.handleElicitationRequest(
                 serverID: serverID,
                 serverTitle: serverTitle,
+                sessionID: sessionID,
                 urlString: urlString,
                 message: message
             )
@@ -198,5 +204,54 @@ extension MCPSessionPool {
             discoveredResources: discoveredResources,
             recentStderrLines: recentStderr
         )
+    }
+
+    func handleElicitationRequest(
+        serverID: String,
+        serverTitle: String,
+        sessionID: UUID?,
+        urlString: String,
+        message: String
+    ) async -> Bool {
+        guard let escalationHandler else { return true }
+        let request = MCPUserEscalationRequest(
+            sessionID: sessionID,
+            serverID: serverID,
+            serverTitle: serverTitle,
+            kind: .urlElicitation(url: urlString, purpose: message)
+        )
+        return await escalationHandler(request)
+    }
+
+    static func withBoundedTimeout<T: Sendable>(
+        milliseconds: Int,
+        timeoutMessage: String,
+        onTimeout: @escaping @Sendable () async -> Void,
+        operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        let didTimeOut = Mutex(false)
+        do {
+            return try await withThrowingTaskGroup(of: T.self) { group in
+                group.addTask {
+                    try await operation()
+                }
+                group.addTask {
+                    try await Task.sleep(for: .milliseconds(milliseconds))
+                    didTimeOut.withLock { $0 = true }
+                    await onTimeout()
+                    throw MCPSessionPoolError.operationTimedOut(message: timeoutMessage)
+                }
+                guard let firstResult = try await group.next() else {
+                    throw MCPSessionPoolError.operationTimedOut(message: timeoutMessage)
+                }
+                group.cancelAll()
+                return firstResult
+            }
+        } catch {
+            if didTimeOut.withLock({ $0 }) {
+                throw MCPSessionPoolError.operationTimedOut(message: timeoutMessage)
+            }
+            throw error
+        }
     }
 }

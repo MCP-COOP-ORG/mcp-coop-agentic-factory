@@ -377,7 +377,7 @@ private actor MockEgressProxyService: SandboxEgressProxying {
         ports
     }
 
-    func start() async throws -> SandboxEgressProxyEndpoint {
+    func start(for _: UUID?) async throws -> SandboxEgressProxyEndpoint {
         endpoint
     }
 
@@ -385,11 +385,11 @@ private actor MockEgressProxyService: SandboxEgressProxying {
         ports.removeAll()
     }
 
-    func currentEndpoint() async -> SandboxEgressProxyEndpoint? {
+    func currentEndpoint(for _: UUID?) async -> SandboxEgressProxyEndpoint? {
         endpoint
     }
 
-    func allowDomainForSession(_ domain: String) async {
+    func allowDomainForSession(_ domain: String, sessionID _: UUID?) async {
         domains.insert(domain)
     }
 
@@ -397,7 +397,7 @@ private actor MockEgressProxyService: SandboxEgressProxying {
         ports = updatedPorts
     }
 
-    func authorizeDomain(_ domain: String, port: UInt16) async -> Bool {
+    func authorizeDomain(_ domain: String, port _: UInt16, sessionID _: UUID?) async -> Bool {
         domains.contains(domain)
     }
 }

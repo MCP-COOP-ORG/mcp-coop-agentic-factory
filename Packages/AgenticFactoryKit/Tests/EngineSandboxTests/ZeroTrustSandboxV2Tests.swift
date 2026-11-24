@@ -112,7 +112,8 @@ struct ZeroTrustSandboxV2Tests {
             auditLogger: auditStore
         )
 
-        let endpoint = try await gateway.start(sessionID: UUID())
+        let sessionID = UUID()
+        let endpoint = try await gateway.start(sessionID: sessionID)
         let placeholder = try #require(endpoint.sandboxEnvironmentVariables(for: [binding])["GITHUB_TOKEN"])
         #expect(placeholder.hasPrefix(SandboxTokens.zeroSecretPlaceholderPrefix))
         #expect(!placeholder.contains("REAL_KEYCHAIN_SECRET"))
@@ -132,7 +133,7 @@ struct ZeroTrustSandboxV2Tests {
         )
         #expect(badTokenResponse.statusCode == 403)
         await assertGatewayHostOverrideBlocked(gateway: gateway, placeholder: placeholder)
-        await assertGatewaySSRFBlocked(gateway: gateway, existingBinding: binding)
+        await assertGatewaySSRFBlocked(gateway: gateway, sessionID: sessionID, existingBinding: binding)
         await gateway.stop()
 
         let events = await auditStore.loadRecentEvents(limit: 20)
@@ -177,6 +178,7 @@ struct ZeroTrustSandboxV2Tests {
 
     private func assertGatewaySSRFBlocked(
         gateway: ZeroSecretGatewayService,
+        sessionID: UUID,
         existingBinding: ZeroSecretServiceBinding
     ) async {
         let ssrfBinding = ZeroSecretServiceBinding(
@@ -189,7 +191,7 @@ struct ZeroTrustSandboxV2Tests {
             isKeychainConfigured: true
         )
         await gateway.updateBindings([existingBinding, ssrfBinding])
-        guard let ssrfEndpoint = await gateway.currentEndpoint(),
+        guard let ssrfEndpoint = await gateway.currentEndpoint(for: sessionID),
               let ssrfPlaceholder = ssrfEndpoint.placeholderTokensByServiceID["meta"] else {
             Issue.record("Missing SSRF test endpoint")
             return
@@ -337,8 +339,14 @@ struct ZeroTrustSandboxV2Tests {
         #expect(await proxy.authorizeDomain("api.github.com", port: 443, sessionID: sessionA))
         #expect(await !(proxy.authorizeDomain("api.github.com", port: 443, sessionID: sessionB)))
 
+        let proxyEndpointA = try await proxy.start(for: sessionA)
+        let proxyEndpointB = try await proxy.start(for: sessionB)
+        #expect(proxyEndpointA.authToken != proxyEndpointB.authToken)
+        #expect(proxyEndpointA.port == proxyEndpointB.port)
+
         await proxy.clearSessionAllowedDomains(for: sessionA)
         #expect(await !(proxy.authorizeDomain("api.github.com", port: 443, sessionID: sessionA)))
+        await proxy.stop()
 
         let binding = ZeroSecretServiceBinding(
             serviceID: "github",

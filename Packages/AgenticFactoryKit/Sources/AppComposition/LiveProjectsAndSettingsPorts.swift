@@ -3,16 +3,17 @@
 // BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и прямое хранение состояния вне сервисов.
 // CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
+package import Foundation
 package import PresentationState
 import DesignSystem
 import Domain
 import EngineRuntime
 import EngineSandbox
-import Foundation
 
 /// Слабая ссылка на `WorkbenchStateContainer`, устраняющая циклическую зависимость при сборке портов.
 package final class WorkbenchCoordinatorBox {
     package weak var workbench: WorkbenchStateContainer?
+    package var onEvictTerminalSession: (@MainActor @Sendable (UUID) -> Void)?
 
     package init() {}
 
@@ -148,13 +149,12 @@ package enum LiveProjectsAndSettingsPorts {
                 return try services.catalogService.registerOrUpdateProject(at: selectedURL)
             },
             addProjectAtURL: { try services.catalogService.registerOrUpdateProject(at: $0) },
-            removeProject: { try await removeProjectWithSessions(services: services, projectID: $0) },
-            setProjectTrusted: { try await updateProjectTrust(
-                services: services,
-                coordinator: coordinator,
-                projectID: $0,
-                isTrusted: $1
-            ) },
+            removeProject: {
+                try await removeProjectWithSessions(services: services, coordinator: coordinator, projectID: $0)
+            },
+            setProjectTrusted: {
+                try await updateProjectTrust(services: services, coordinator: coordinator, projectID: $0, isTrusted: $1)
+            },
             createProjectSession: { try await createAndActivateProjectSession(services: services, projectID: $0) },
             createScratchSession: { try await createAndActivateScratchSession(services: services) },
             renameSession: makeRenameSessionHandler(services: services),
@@ -165,7 +165,9 @@ package enum LiveProjectsAndSettingsPorts {
             markSessionRead: { id, unread in
                 try await mutateManifest(services: services, sessionID: id) { $0.isUnread = unread }
             },
-            deleteSession: { try await deleteSessionCompletely(services: services, sessionID: $0) },
+            deleteSession: {
+                try await deleteSessionCompletely(services: services, coordinator: coordinator, sessionID: $0)
+            },
             isSessionEmpty: { await services.kernel.isSessionUnusedAndEmpty(sessionID: $0) },
             promoteScratchToProject: { try await promoteSessionToProject(
                 services: services,
@@ -251,6 +253,7 @@ package enum LiveProjectsAndSettingsPorts {
 
     private static func removeProjectWithSessions(
         services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
         projectID: UUID
     ) async throws {
         let ownedSessionIDs = await collectOwnedProjectSessionIDsOffMainActor(
@@ -259,7 +262,7 @@ package enum LiveProjectsAndSettingsPorts {
             projectID: projectID
         )
         for sessionID in ownedSessionIDs {
-            try await deleteSessionCompletely(services: services, sessionID: sessionID)
+            try await deleteSessionCompletely(services: services, coordinator: coordinator, sessionID: sessionID)
         }
         try await deleteProjectConfigOffMainActor(
             catalogService: services.catalogService,
@@ -355,14 +358,32 @@ package enum LiveProjectsAndSettingsPorts {
 
     private static func deleteSessionCompletely(
         services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
         sessionID: UUID
     ) async throws {
+        let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID)
         services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
         await services.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
+        coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
         services.sandboxPolicyService.clearSessionPermissionRules(for: sessionID)
         await services.egressProxyService.clearSessionAllowedDomains(for: sessionID)
         await services.zeroSecretGateway.evictSession(sessionID)
         await services.appleContainerRuntime.evictSession(chatSessionID: sessionID)
+        if let isolatedPath = manifest?.authority.checkoutContext?.isolatedDirectoryPath, !isolatedPath.isEmpty {
+            await services.mcpSessionPool.disconnectWorkspace(rootPath: isolatedPath)
+        } else if let manifest, manifest.authority.mode.isScratch {
+            await services.mcpSessionPool.disconnectWorkspace(rootPath: manifest.authority.rootDirectoryURL.path)
+        }
+        let staleDeltaIDs = services.stagedShadowDeltasByID
+            .filter { $0.value.sessionID == sessionID }
+            .map(\.key)
+        for deltaID in staleDeltaIDs {
+            services.stagedShadowDeltasByID.removeValue(forKey: deltaID)
+        }
+        coordinator.onEvictTerminalSession?(sessionID)
+        coordinator.workbench?.chatSession.evictSession(sessionID)
+        coordinator.workbench?.promptComposer.evictSession(sessionID)
+        coordinator.workbench?.orchestration.evictSession(sessionID)
         try await services.kernel.deleteSession(sessionID: sessionID)
         if services.profileStore.lastActiveSessionID == sessionID {
             services.profileStore.lastActiveSessionID = nil

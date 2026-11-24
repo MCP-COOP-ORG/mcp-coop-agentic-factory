@@ -190,4 +190,58 @@ struct MultiSessionIsolationTests {
         #expect(sourceControl.activeSessionID == sessionB)
         #expect(sourceControl.activeDiffDocument == nil)
     }
+
+    @Test
+    func `evictSession and ModalRouter.cancelEscalations clean up per-session state`() {
+        let sessionA = UUID()
+        let sessionB = UUID()
+
+        let chatStore = ChatSessionStore()
+        chatStore.appendStreamingChunk("chunk A", sessionID: sessionA)
+        chatStore.appendStreamingChunk("chunk B", sessionID: sessionB)
+        chatStore.evictSession(sessionA)
+        #expect(chatStore.liveStateBySessionID[sessionA] == nil)
+        #expect(chatStore.liveStateBySessionID[sessionB]?.streamingAssistantText == "chunk B")
+
+        let composer = PromptComposerStore()
+        composer.switchSession(from: nil, to: sessionA)
+        composer.updateDraftText("draft A")
+        composer.switchSession(from: sessionA, to: sessionB)
+        composer.updateDraftText("draft B")
+        composer.evictSession(sessionA)
+        #expect(composer.draftsBySessionID[sessionA] == nil)
+
+        let orchestration = OrchestrationStore()
+        orchestration.applyLiveActivity(PipelineLiveActivityState(isMainAgentWorking: true), for: sessionA)
+        orchestration.applyLiveActivity(PipelineLiveActivityState(isMainAgentWorking: true), for: sessionB)
+        orchestration.evictSession(sessionA)
+        #expect(orchestration.liveActivityBySessionID[sessionA] == nil)
+        #expect(orchestration.liveActivityBySessionID[sessionB]?.isMainAgentWorking == true)
+
+        let modalRouter = ModalRouter()
+        var resolvedA: AgentEscalationResolution?
+        var resolvedB: AgentEscalationResolution?
+        modalRouter.enqueueEscalation(
+            .mcp(MCPUserEscalationRequest(
+                sessionID: sessionA,
+                serverID: "s1",
+                serverTitle: "S1",
+                kind: .urlElicitation(url: "https://example.com", purpose: "Auth")
+            ))
+        ) { resolvedA = $0 }
+        modalRouter.enqueueEscalation(
+            .mcp(MCPUserEscalationRequest(
+                sessionID: sessionB,
+                serverID: "s2",
+                serverTitle: "S2",
+                kind: .urlElicitation(url: "https://example.com", purpose: "Auth")
+            ))
+        ) { resolvedB = $0 }
+
+        modalRouter.cancelEscalations(for: sessionA)
+        #expect(resolvedA == .deny)
+        #expect(resolvedB == nil)
+        #expect(modalRouter.escalationQueueCount == 1)
+        #expect(modalRouter.pendingEscalation?.sessionID == sessionB)
+    }
 }

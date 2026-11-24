@@ -142,14 +142,12 @@ package extension OrchestrationStore {
             in: subagentGridSnapshot,
             catalogTags: availableSubagentTags
         )
-        do {
-            try await port.saveSubagentGridSnapshot(capturedSessionID, updated)
-            guard activeSessionID == capturedSessionID else { return }
-            subagentGridSnapshot = updated
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.saveSubagentGridSnapshot(capturedSessionID, updated) },
+            onSuccess: { _ in self.subagentGridSnapshot = updated },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     /// Перемещает субагент `source` перед `target` внутри его группы (`Pinned` / `Unpinned`).
@@ -163,14 +161,12 @@ package extension OrchestrationStore {
             catalogTags: availableSubagentTags
         )
         guard updated != subagentGridSnapshot else { return }
-        do {
-            try await port.saveSubagentGridSnapshot(capturedSessionID, updated)
-            guard activeSessionID == capturedSessionID else { return }
-            subagentGridSnapshot = updated
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.saveSubagentGridSnapshot(capturedSessionID, updated) },
+            onSuccess: { _ in self.subagentGridSnapshot = updated },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     /// Включает или отключает модель в цепочке когнитивного слота (включая честный `[]`).
@@ -212,38 +208,40 @@ package extension OrchestrationStore {
     func resetSlotToGlobalDefault(slot: AgentModelModuleKind) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.resetSlotToGlobalDefault(capturedSessionID, .mainAgent, slot)
-            guard activeSessionID == capturedSessionID else { return }
-            var agentSlots = modelChainsByAgent[.mainAgent] ?? [:]
-            agentSlots.removeValue(forKey: slot)
-            if agentSlots.isEmpty {
-                modelChainsByAgent.removeValue(forKey: .mainAgent)
-            } else {
-                modelChainsByAgent[.mainAgent] = agentSlots
-            }
-            sessionOverriddenSlots.remove(slot)
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.resetSlotToGlobalDefault(capturedSessionID, .mainAgent, slot) },
+            onSuccess: { _ in
+                var agentSlots = self.modelChainsByAgent[.mainAgent] ?? [:]
+                agentSlots.removeValue(forKey: slot)
+                if agentSlots.isEmpty {
+                    self.modelChainsByAgent.removeValue(forKey: .mainAgent)
+                } else {
+                    self.modelChainsByAgent[.mainAgent] = agentSlots
+                }
+                self.sessionOverriddenSlots.remove(slot)
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     /// Каскадно останавливает оркестратор `[MA]` и все работающие субагенты.
     func requestCascadeStop() async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.stopMainAgentCascade(capturedSessionID)
-            resetLiveActivity(for: capturedSessionID)
-            guard activeSessionID == capturedSessionID else { return }
-            for (tag, state) in subagentLifecycleStates where state == .working {
-                subagentLifecycleStates[tag] = .stopped
-            }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: {
+                try await self.port.stopMainAgentCascade(capturedSessionID)
+                self.resetLiveActivity(for: capturedSessionID)
+            },
+            onSuccess: { _ in
+                for (tag, state) in self.subagentLifecycleStates where state == .working {
+                    self.subagentLifecycleStates[tag] = .stopped
+                }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     /// Обновляет эфемерное состояние живой активности пульта Pipeline для указанной (или активной) сессии.
@@ -263,17 +261,17 @@ package extension OrchestrationStore {
     private func persistSlotChain(_ chain: [UUID], slot: AgentModelModuleKind) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
-        do {
-            try await port.setSlotModelChain(capturedSessionID, .mainAgent, slot, chain)
-            guard activeSessionID == capturedSessionID else { return }
-            var agentSlots = modelChainsByAgent[.mainAgent] ?? [:]
-            agentSlots[slot] = chain
-            modelChainsByAgent[.mainAgent] = agentSlots
-            sessionOverriddenSlots.insert(slot)
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.setSlotModelChain(capturedSessionID, .mainAgent, slot, chain) },
+            onSuccess: { _ in
+                var agentSlots = self.modelChainsByAgent[.mainAgent] ?? [:]
+                agentSlots[slot] = chain
+                self.modelChainsByAgent[.mainAgent] = agentSlots
+                self.sessionOverriddenSlots.insert(slot)
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     private func makeCatalogConfiguration(models: [LLMModelDescriptor]) -> LLMModelCatalogConfiguration {

@@ -85,7 +85,8 @@ private actor MockMCPSessionPool: MCPSessionPooling {
     func callTool(
         serverID: String,
         toolName: String,
-        argumentsJSON: String
+        argumentsJSON: String,
+        workspaceRootPath _: String?
         // swiftlint:disable:next async_without_await
     ) async throws -> AgentToolExecutionOutput {
         recordedCalls.append((serverID, toolName, argumentsJSON))
@@ -98,7 +99,8 @@ private actor MockMCPSessionPool: MCPSessionPooling {
 
     func readResource(
         serverID: String,
-        uri: String
+        uri: String,
+        workspaceRootPath _: String?
         // swiftlint:disable:next async_without_await
     ) async throws -> MCPResourceReadPayload {
         guard let payload = resourcesByURI[uri] else {

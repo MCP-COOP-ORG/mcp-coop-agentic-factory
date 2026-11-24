@@ -36,7 +36,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
     let workingContextTracker: SubagentWorkingContextTracker
     let uiBridge: SubagentRuntimeUIBridge
     private let permissionGate: any CommandPermissionGating?
-    private let egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
+    private let egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider?
     private let browserSessionRegistry: BrowserSessionRegistry?
 
     package init(
@@ -53,7 +53,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         workingContextTracker: SubagentWorkingContextTracker,
         uiBridge: SubagentRuntimeUIBridge,
         permissionGate: any CommandPermissionGating? = nil,
-        egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
+        egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
         browserSessionRegistry: BrowserSessionRegistry? = nil
     ) {
         self.kernel = kernel

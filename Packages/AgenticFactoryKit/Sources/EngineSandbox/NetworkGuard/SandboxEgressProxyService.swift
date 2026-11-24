@@ -32,24 +32,12 @@ package typealias SandboxSessionDomainAuthorizationHandler = @Sendable (String, 
 
 /// Протокол управления локальным исходящим прокси сессии.
 package protocol SandboxEgressProxying: Sendable {
-    func start() async throws -> SandboxEgressProxyEndpoint
+    func start(for sessionID: UUID?) async throws -> SandboxEgressProxyEndpoint
     func stop() async
-    func currentEndpoint() async -> SandboxEgressProxyEndpoint?
-    func allowDomainForSession(_ domain: String) async
+    func currentEndpoint(for sessionID: UUID?) async -> SandboxEgressProxyEndpoint?
     func allowDomainForSession(_ domain: String, sessionID: UUID?) async
     func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) async
-    func authorizeDomain(_ domain: String, port: UInt16) async -> Bool
     func authorizeDomain(_ domain: String, port: UInt16, sessionID: UUID?) async -> Bool
-}
-
-package extension SandboxEgressProxying {
-    func allowDomainForSession(_ domain: String, sessionID: UUID?) async {
-        await allowDomainForSession(domain)
-    }
-
-    func authorizeDomain(_ domain: String, port: UInt16, sessionID _: UUID?) async -> Bool {
-        await authorizeDomain(domain, port: port)
-    }
 }
 
 /// Актор локального прокси на `127.0.0.1:<ephemeralPort>`, проверяющий `Proxy-Authorization`, политику доменов и
@@ -71,6 +59,8 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     private var endpoint: SandboxEgressProxyEndpoint?
     private var sessionAllowedDomains: Set<String>
     private var sessionAllowedDomainsBySessionID: [UUID: Set<String>] = [:]
+    private var authTokenBySessionID: [UUID: String] = [:]
+    private var sessionIDByAuthToken: [String: UUID] = [:]
     private var allowedLoopbackPorts: Set<UInt16>
     private var domainAuthorizationHandler: SandboxDomainAuthorizationHandler?
     private var sessionDomainAuthorizationHandler: SandboxSessionDomainAuthorizationHandler?
@@ -92,12 +82,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     }
 
     // swiftlint:disable:next async_without_await
-    package func allowDomainForSession(_ domain: String) async {
-        await allowDomainForSession(domain, sessionID: nil)
-    }
-
-    // swiftlint:disable:next async_without_await
-    package func allowDomainForSession(_ domain: String, sessionID: UUID?) async {
+    package func allowDomainForSession(_ domain: String, sessionID: UUID? = nil) async {
         let normalized = Self.normalizeDomain(domain)
         guard !normalized.isEmpty else { return }
         if let sessionID {
@@ -110,6 +95,9 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     // swiftlint:disable:next async_without_await
     package func clearSessionAllowedDomains(for sessionID: UUID) async {
         sessionAllowedDomainsBySessionID.removeValue(forKey: sessionID)
+        if let token = authTokenBySessionID.removeValue(forKey: sessionID) {
+            sessionIDByAuthToken.removeValue(forKey: token)
+        }
     }
 
     package func allowedSessionDomains(for sessionID: UUID? = nil) -> Set<String> {
@@ -125,21 +113,43 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         allowedLoopbackPorts = ports
     }
 
-    package func authorizeDomain(_ domain: String, port: UInt16) async -> Bool {
-        await authorizeDomain(domain, port: port, sessionID: nil)
-    }
-
-    package func authorizeDomain(_ domain: String, port: UInt16, sessionID: UUID?) async -> Bool {
+    package func authorizeDomain(_ domain: String, port: UInt16, sessionID: UUID? = nil) async -> Bool {
         let normalized = Self.normalizeDomain(domain)
         guard !normalized.isEmpty, port > 0 else { return false }
         return await evaluateDomainPolicy(normalized, port: port, sessionID: sessionID)
     }
 
-    package func currentEndpoint() -> SandboxEgressProxyEndpoint? {
-        endpoint
+    package func currentEndpoint(for sessionID: UUID? = nil) -> SandboxEgressProxyEndpoint? {
+        guard let base = endpoint else { return nil }
+        guard let sessionID else { return base }
+        return scopedEndpoint(from: base, sessionID: sessionID)
     }
 
-    package func start() async throws -> SandboxEgressProxyEndpoint {
+    package func start(for sessionID: UUID? = nil) async throws -> SandboxEgressProxyEndpoint {
+        let base = try await ensureBaseListenerStarted()
+        guard let sessionID else { return base }
+        return scopedEndpoint(from: base, sessionID: sessionID)
+    }
+
+    private func scopedEndpoint(
+        from base: SandboxEgressProxyEndpoint,
+        sessionID: UUID
+    ) -> SandboxEgressProxyEndpoint {
+        let token = authTokenBySessionID[sessionID] ?? {
+            let generated = Self.generateCryptographicAuthToken()
+            authTokenBySessionID[sessionID] = generated
+            sessionIDByAuthToken[generated] = sessionID
+            return generated
+        }()
+        return SandboxEgressProxyEndpoint(
+            host: base.host,
+            port: base.port,
+            authUsername: base.authUsername,
+            authToken: token
+        )
+    }
+
+    private func ensureBaseListenerStarted() async throws -> SandboxEgressProxyEndpoint {
         if let existing = endpoint, listener != nil {
             return existing
         }
@@ -177,6 +187,8 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         listener?.cancel()
         listener = nil
         endpoint = nil
+        authTokenBySessionID.removeAll()
+        sessionIDByAuthToken.removeAll()
         for (_, task) in pendingDomainChecks {
             task.cancel()
         }
@@ -195,14 +207,14 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     // MARK: - Авторизация домена, резолвинг IP и двунаправленный прокси-памп
 
     private func acceptConnection(_ client: NWConnection) {
-        guard let activeEndpoint = endpoint else {
+        guard endpoint != nil else {
             client.cancel()
             return
         }
         let taskID = UUID()
         let queue = networkQueue
         activeTasks[taskID] = Task { [weak self] in
-            await Self.serveClientConnection(client, endpoint: activeEndpoint, queue: queue, service: self)
+            await Self.serveClientConnection(client, queue: queue, service: self)
             await self?.removeActiveTask(id: taskID)
         }
     }
@@ -211,9 +223,35 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         _ = activeTasks.removeValue(forKey: id)
     }
 
-    private func authorizeAndResolveTarget(rawHost: String, port: UInt16) async -> String? {
+    private enum ProxyAuthResolution: Sendable {
+        case unauthorized
+        case authorized(sessionID: UUID?)
+    }
+
+    private func authenticateProxyHeader(_ headerValue: String?) -> ProxyAuthResolution {
+        guard let activeEndpoint = endpoint,
+              let credentials = Self.extractProxyBasicCredentials(headerValue: headerValue),
+              Self.constantTimeEquals(credentials.username, activeEndpoint.authUsername) else {
+            return .unauthorized
+        }
+        for (token, sessionID) in sessionIDByAuthToken where Self.constantTimeEquals(credentials.token, token) {
+            return .authorized(sessionID: sessionID)
+        }
+        if Self.constantTimeEquals(credentials.token, activeEndpoint.authToken) {
+            return .authorized(sessionID: nil)
+        }
+        return .unauthorized
+    }
+
+    private func authorizeAndResolveTarget(
+        rawHost: String,
+        port: UInt16,
+        sessionID: UUID?
+    ) async -> String? {
         let normalizedDomain = Self.normalizeDomain(rawHost)
-        guard !normalizedDomain.isEmpty, port > 0, await evaluateDomainPolicy(normalizedDomain, port: port) else {
+        guard !normalizedDomain.isEmpty,
+              port > 0,
+              await evaluateDomainPolicy(normalizedDomain, port: port, sessionID: sessionID) else {
             return nil
         }
         let loopbackPorts = allowedLoopbackPorts
@@ -262,7 +300,6 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
 
     private nonisolated static func serveClientConnection(
         _ client: NWConnection,
-        endpoint: SandboxEgressProxyEndpoint,
         queue: DispatchQueue,
         service: SandboxEgressProxyService?
     ) async {
@@ -274,14 +311,19 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
                 try? await sendAll(Wire.response400BadRequest, on: client)
                 return
             }
-            guard verifyProxyAuthorization(headerValue: parsed.proxyAuthHeader, endpoint: endpoint) else {
+            guard let service else {
+                try? await sendAll(Wire.response403Forbidden, on: client)
+                return
+            }
+            let authResult = await service.authenticateProxyHeader(parsed.proxyAuthHeader)
+            guard case let .authorized(sessionID) = authResult else {
                 try? await sendAll(Wire.response407AuthRequired, on: client)
                 return
             }
-            guard let service,
-                  let resolvedIP = await service.authorizeAndResolveTarget(
+            guard let resolvedIP = await service.authorizeAndResolveTarget(
                       rawHost: parsed.targetHost,
-                      port: parsed.targetPort
+                      port: parsed.targetPort,
+                      sessionID: sessionID
                   ),
                   let nwPort = NWEndpoint.Port(rawValue: parsed.targetPort) else {
                 try? await sendAll(Wire.response403Forbidden, on: client)

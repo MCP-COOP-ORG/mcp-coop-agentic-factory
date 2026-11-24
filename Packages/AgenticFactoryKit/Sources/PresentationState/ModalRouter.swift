@@ -66,6 +66,16 @@ package struct WorkbenchEscalationRequest: Identifiable, Equatable {
     package let id: UUID
     package let kind: WorkbenchEscalationKind
 
+    package var sessionID: UUID? {
+        switch kind {
+        case let .commandPermission(sessionID, _, _),
+             let .untrustedHook(sessionID, _, _):
+            sessionID
+        case let .mcp(request):
+            request.sessionID
+        }
+    }
+
     package init(
         id: UUID = UUID(),
         kind: WorkbenchEscalationKind
@@ -189,6 +199,29 @@ package final class ModalRouter {
         let completed = escalationQueue.removeFirst()
         syncEscalationHead()
         completed.onResolve(resolution)
+    }
+
+    /// Отменяет все ожидающие эскалации конкретной сессии с переданным вердиктом по умолчанию.
+    package func cancelEscalations(
+        for sessionID: UUID,
+        defaultResolution: AgentEscalationResolution = .deny
+    ) {
+        guard !escalationQueue.isEmpty else { return }
+        var removed: [QueuedEscalation] = []
+        var kept: [QueuedEscalation] = []
+        for entry in escalationQueue {
+            if entry.request.sessionID == sessionID {
+                removed.append(entry)
+            } else {
+                kept.append(entry)
+            }
+        }
+        guard !removed.isEmpty else { return }
+        escalationQueue = kept
+        syncEscalationHead()
+        for entry in removed {
+            entry.onResolve(defaultResolution)
+        }
     }
 
     /// Отменяет все ожидающие эскалации с переданным вердиктом по умолчанию (например, при закрытии сессии).

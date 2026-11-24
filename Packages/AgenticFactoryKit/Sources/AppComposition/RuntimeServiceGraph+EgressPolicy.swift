@@ -149,22 +149,12 @@ extension RuntimeServiceGraph {
     }
 
     private func loadProjectConfigsOffMainActor(for sessionID: UUID?) async -> [ProjectResourceConfig] {
-        var projectIDs: [UUID] = []
-        if let sessionID {
-            if let manifest = await resolveManifest(for: sessionID), let projectID = manifest.projectID {
-                projectIDs = [projectID]
-            }
-        } else {
-            let activeManifests = await kernel.sessions.values.map(\.manifest)
-            let sorted = activeManifests.sorted { $0.updatedAt > $1.updatedAt }
-            for manifest in sorted {
-                if let projectID = manifest.projectID, !projectIDs.contains(projectID) {
-                    projectIDs.append(projectID)
-                }
-            }
+        guard let sessionID,
+              let manifest = await resolveManifest(for: sessionID),
+              let projectID = manifest.projectID else {
+            return []
         }
-        guard !projectIDs.isEmpty else { return [] }
-        return await Self.loadProjectConfigsConcurrently(projectIDs: projectIDs, store: projectConfigStore)
+        return await Self.loadProjectConfigsConcurrently(projectIDs: [projectID], store: projectConfigStore)
     }
 
     private func persistAllowedNetworkDomainOffMainActor(

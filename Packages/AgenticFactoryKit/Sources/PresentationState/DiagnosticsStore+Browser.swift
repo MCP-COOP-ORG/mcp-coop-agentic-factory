@@ -36,16 +36,16 @@ package extension DiagnosticsStore {
         }
 
         lastErrorMessage = nil
-        do {
-            let updatedFacts = try await port.navigateBrowser(capturedSessionID, parsedURL)
-            guard activeSessionID == capturedSessionID else { return }
-            if let updatedFacts {
-                browserHostFacts = updatedFacts
-            }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.navigateBrowser(capturedSessionID, parsedURL) },
+            onSuccess: { updatedFacts in
+                if let updatedFacts {
+                    self.browserHostFacts = updatedFacts
+                }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     func browserGoBack() async {
@@ -68,17 +68,17 @@ package extension DiagnosticsStore {
     func captureBrowserScreenshot() async {
         guard let capturedSessionID = activeSessionID else { return }
         lastErrorMessage = nil
-        do {
-            let artifact = try await port.captureBrowserScreenshot(capturedSessionID)
-            guard activeSessionID == capturedSessionID else { return }
-            if let artifact {
-                upsertArtifact(artifact)
-                showScreenshotSavedFeedback()
-            }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.captureBrowserScreenshot(capturedSessionID) },
+            onSuccess: { artifact in
+                if let artifact {
+                    self.upsertArtifact(artifact)
+                    self.showScreenshotSavedFeedback()
+                }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     var canOpenCurrentURLInDefaultBrowser: Bool {
@@ -110,27 +110,31 @@ package extension DiagnosticsStore {
             return
         }
         lastErrorMessage = nil
-        let updatedFacts = await port.resetBrowserEphemeralSession(capturedSessionID)
-        guard activeSessionID == capturedSessionID else { return }
-        browserHostFacts = updatedFacts
-        browserPageTelemetry = BrowserPageTelemetrySnapshot()
-        isBrowserTakeoverActive = false
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { await self.port.resetBrowserEphemeralSession(capturedSessionID) },
+            onSuccess: { updatedFacts in
+                self.browserHostFacts = updatedFacts
+                self.browserPageTelemetry = BrowserPageTelemetrySnapshot()
+                self.isBrowserTakeoverActive = false
+            }
+        )
     }
 
     func resumeBrowserFromHandoff() async {
         guard let capturedSessionID = activeSessionID else { return }
         lastErrorMessage = nil
-        do {
-            let updatedFacts = try await port.resumeBrowserFromHandoff(capturedSessionID)
-            guard activeSessionID == capturedSessionID else { return }
-            isBrowserTakeoverActive = false
-            if let updatedFacts {
-                browserHostFacts = updatedFacts
-            }
-        } catch {
-            guard activeSessionID == capturedSessionID else { return }
-            lastErrorMessage = formatError(error)
-        }
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.resumeBrowserFromHandoff(capturedSessionID) },
+            onSuccess: { updatedFacts in
+                self.isBrowserTakeoverActive = false
+                if let updatedFacts {
+                    self.browserHostFacts = updatedFacts
+                }
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 
     // MARK: - Вспомогательные методы нормализации и обратной связи

@@ -75,7 +75,7 @@ package actor MCPSessionPool: MCPSessionPooling {
     var snapshotsByKey: [MCPSessionPoolKey: MCPServerSessionSnapshot] = [:]
     var connectedDescriptorsByKey: [MCPSessionPoolKey: HarnessEntityDescriptor] = [:]
     var latestWorkspaceRootPath: String = ""
-    private var escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?
+    var escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?
     var egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
 
     package init(
@@ -159,7 +159,11 @@ package actor MCPSessionPool: MCPSessionPooling {
             return errorSnapshot
         }
 
-        let client = await makeConfiguredClient(serverID: server.id, serverTitle: server.title)
+        let client = await makeConfiguredClient(
+            serverID: server.id,
+            serverTitle: server.title,
+            sessionID: workspaceAuthority?.sessionID
+        )
         return await performHandshakeAndRecordSnapshot(
             server: server,
             transportKind: transportKind,
@@ -183,6 +187,22 @@ package actor MCPSessionPool: MCPSessionPooling {
         }
     }
 
+    package func disconnectWorkspace(rootPath: String) async {
+        let canonical = URL(fileURLWithPath: rootPath, isDirectory: true)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        let matchingKeys = Set(sessions.keys.filter { $0.workspaceRootPath == canonical })
+            .union(snapshotsByKey.keys.filter { $0.workspaceRootPath == canonical })
+        for key in matchingKeys {
+            await disconnectSession(for: key)
+            snapshotsByKey.removeValue(forKey: key)
+        }
+        if latestWorkspaceRootPath == canonical {
+            latestWorkspaceRootPath = ""
+        }
+    }
+
     package func disconnectAll() async {
         for key in Array(sessions.keys) {
             await disconnectSession(for: key)
@@ -194,9 +214,13 @@ package actor MCPSessionPool: MCPSessionPooling {
     package func callTool(
         serverID: String,
         toolName: String,
-        argumentsJSON: String
+        argumentsJSON: String,
+        workspaceRootPath: String? = nil
     ) async throws -> AgentToolExecutionOutput {
-        guard let (client, transport) = resolveActiveSession(for: serverID) else {
+        guard let (client, transport) = resolveActiveSession(
+            for: serverID,
+            workspaceRootPath: workspaceRootPath
+        ) else {
             throw MCPSessionPoolError.serverNotConnected(serverID: serverID)
         }
         let args: [String: Value]? = {
@@ -254,9 +278,13 @@ package actor MCPSessionPool: MCPSessionPooling {
 
     package func readResource(
         serverID: String,
-        uri: String
+        uri: String,
+        workspaceRootPath: String? = nil
     ) async throws -> MCPResourceReadPayload {
-        guard let (client, transport) = resolveActiveSession(for: serverID) else {
+        guard let (client, transport) = resolveActiveSession(
+            for: serverID,
+            workspaceRootPath: workspaceRootPath
+        ) else {
             throw MCPSessionPoolError.serverNotConnected(serverID: serverID)
         }
         let timeoutMs = toolCallTimeoutMilliseconds
@@ -330,12 +358,20 @@ package actor MCPSessionPool: MCPSessionPooling {
         }
     }
 
-    private func resolveActiveSession(for serverID: String) -> (client: Client, transport: any Transport)? {
-        let preferredKey = MCPSessionPoolKey(workspaceRootPath: latestWorkspaceRootPath, serverID: serverID)
-        if let preferred = sessions[preferredKey] {
-            return preferred
+    private func resolveActiveSession(
+        for serverID: String,
+        workspaceRootPath: String?
+    ) -> (client: Client, transport: any Transport)? {
+        if let workspaceRootPath {
+            let canonical = URL(fileURLWithPath: workspaceRootPath, isDirectory: true)
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+                .path
+            if let exact = sessions[MCPSessionPoolKey(workspaceRootPath: canonical, serverID: serverID)] {
+                return exact
+            }
         }
-        return sessions.first(where: { $0.key.serverID == serverID })?.value
+        return sessions[MCPSessionPoolKey(workspaceRootPath: "", serverID: serverID)]
     }
 
     private func snapshots(
@@ -407,52 +443,5 @@ package actor MCPSessionPool: MCPSessionPooling {
         )
         snapshotsByKey[poolKey] = snap
         return snap
-    }
-
-    func handleElicitationRequest(
-        serverID: String,
-        serverTitle: String,
-        urlString: String,
-        message: String
-    ) async -> Bool {
-        guard let escalationHandler else { return true }
-        let request = MCPUserEscalationRequest(
-            serverID: serverID,
-            serverTitle: serverTitle,
-            kind: .urlElicitation(url: urlString, purpose: message)
-        )
-        return await escalationHandler(request)
-    }
-
-    static func withBoundedTimeout<T: Sendable>(
-        milliseconds: Int,
-        timeoutMessage: String,
-        onTimeout: @escaping @Sendable () async -> Void,
-        operation: @escaping @Sendable () async throws -> T
-    ) async throws -> T {
-        let didTimeOut = Mutex(false)
-        do {
-            return try await withThrowingTaskGroup(of: T.self) { group in
-                group.addTask {
-                    try await operation()
-                }
-                group.addTask {
-                    try await Task.sleep(for: .milliseconds(milliseconds))
-                    didTimeOut.withLock { $0 = true }
-                    await onTimeout()
-                    throw MCPSessionPoolError.operationTimedOut(message: timeoutMessage)
-                }
-                guard let firstResult = try await group.next() else {
-                    throw MCPSessionPoolError.operationTimedOut(message: timeoutMessage)
-                }
-                group.cancelAll()
-                return firstResult
-            }
-        } catch {
-            if didTimeOut.withLock({ $0 }) {
-                throw MCPSessionPoolError.operationTimedOut(message: timeoutMessage)
-            }
-            throw error
-        }
     }
 }

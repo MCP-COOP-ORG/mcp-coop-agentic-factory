@@ -205,7 +205,8 @@ actor StubMCPSessionPool: MCPSessionPooling {
     func callTool(
         serverID: String,
         toolName: String,
-        argumentsJSON: String
+        argumentsJSON: String,
+        workspaceRootPath _: String?
         // swiftlint:disable:next async_without_await
     ) async throws -> AgentToolExecutionOutput {
         AgentToolExecutionOutput(content: "mcp-ok:\(serverID):\(toolName)")
@@ -213,7 +214,8 @@ actor StubMCPSessionPool: MCPSessionPooling {
 
     func readResource(
         serverID: String,
-        uri: String
+        uri: String,
+        workspaceRootPath _: String?
         // swiftlint:disable:next async_without_await
     ) async throws -> MCPResourceReadPayload {
         MCPResourceReadPayload(

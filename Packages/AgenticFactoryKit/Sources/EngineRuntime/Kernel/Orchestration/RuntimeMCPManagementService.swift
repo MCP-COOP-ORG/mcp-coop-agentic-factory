@@ -196,11 +196,16 @@ package struct RuntimeMCPManagementService: Sendable {
             try await kernel.bootstrapSession(sessionID: sessionID)
         }
 
+        let workspaceRootPath = authority.rootDirectoryURL
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
         let item = try await resourceAttacher.attachResource(
             serverID: serverID,
             uri: uri,
             sessionID: authority.sessionID,
-            actorTag: actorTag
+            actorTag: actorTag,
+            workspaceRootPath: workspaceRootPath
         )
         try await kernel.recordArtifact(item, sessionID: authority.sessionID, actorTag: actorTag)
         return item

@@ -31,7 +31,7 @@ package final class RuntimeEventStreamBinder {
     private var modelRateLimitStreamTask: Task<Void, Never>?
     private var securityAuditStreamTask: Task<Void, Never>?
     private var sessionReloadTask: Task<Void, Never>?
-    private var hookPulseResetTask: Task<Void, Never>?
+    private var hookPulseResetTasksBySessionID: [UUID: Task<Void, Never>] = [:]
     private var contextPulseResetTasksByNodeID: [String: Task<Void, Never>] = [:]
     private var contextGraphRefreshTask: Task<Void, Never>?
 
@@ -170,8 +170,10 @@ package final class RuntimeEventStreamBinder {
         securityAuditStreamTask = nil
         sessionReloadTask?.cancel()
         sessionReloadTask = nil
-        hookPulseResetTask?.cancel()
-        hookPulseResetTask = nil
+        for task in hookPulseResetTasksBySessionID.values {
+            task.cancel()
+        }
+        hookPulseResetTasksBySessionID.removeAll()
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
         for task in contextPulseResetTasksByNodeID.values {
@@ -192,8 +194,6 @@ package final class RuntimeEventStreamBinder {
     package func handleSessionSelectionChanged(_ sessionID: UUID?) {
         services.profileStore.lastActiveSessionID = sessionID
         sessionReloadTask?.cancel()
-        hookPulseResetTask?.cancel()
-        hookPulseResetTask = nil
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
         for task in contextPulseResetTasksByNodeID.values {
@@ -291,8 +291,11 @@ package final class RuntimeEventStreamBinder {
             workbench.chatSession.applySessionEvent(event)
             workbench.chatSession.applyLiveActivitySignal(from: event)
             applyEventSideEffectsToActiveStores(event)
-        } else if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: event.sessionID) {
-            workbench.projects.upsertSessionManifest(refreshed)
+        } else {
+            workbench.chatSession.applyLiveActivitySignal(from: event)
+            if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: event.sessionID) {
+                workbench.projects.upsertSessionManifest(refreshed)
+            }
         }
     }
 
@@ -375,13 +378,14 @@ package final class RuntimeEventStreamBinder {
     }
 
     private func scheduleHookPulseReset(for sessionID: UUID) {
-        hookPulseResetTask?.cancel()
-        hookPulseResetTask = Task { [weak self] in
+        hookPulseResetTasksBySessionID[sessionID]?.cancel()
+        hookPulseResetTasksBySessionID[sessionID] = Task { [weak self] in
             try? await Task.sleep(for: Tokens.hookPulseDuration)
             guard !Task.isCancelled, let self else { return }
             var activity = self.workbench.orchestration.liveActivity(for: sessionID)
             activity.activeHarnessCategories.remove(.hooks)
             self.workbench.orchestration.applyLiveActivity(activity, for: sessionID)
+            self.hookPulseResetTasksBySessionID.removeValue(forKey: sessionID)
         }
     }
 
