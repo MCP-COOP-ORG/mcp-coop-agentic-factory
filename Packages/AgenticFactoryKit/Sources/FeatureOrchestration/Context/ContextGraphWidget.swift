@@ -36,64 +36,80 @@ package struct ContextGraphWidget: View {
     }
 
     package var body: some View {
-        let graph = orchestrationStore.contextGraph
-        if let graph, !graph.isEmpty {
-            let scene = orchestrationStore.projectedContextGraph
-            ZStack {
-                canvasView(scene: scene)
-
-                if scene.visibleNodes.isEmpty {
-                    filteredEmptyState
-                }
-
-                topLeftOverlay(scene: scene, graph: graph)
-
-                if selectedNodeID == nil,
-                   let hoveredTarget,
-                   let hoveredNode = scene.visibleNodes.first(where: { $0.id == hoveredTarget.nodeID }) {
-                    ContextGraphHoverTooltipView(
-                        node: hoveredNode.node,
-                        targetScreenPoint: hoveredTarget.screenPoint,
-                        nodeRadius: hoveredTarget.nodeRadius,
-                        viewportSize: viewportSize
-                    )
-                }
-
-                if let selectedNodeID,
-                   let projectedSelected = scene.visibleNodes.first(where: { $0.id == selectedNodeID }) {
-                    selectedNodePopoverAnchor(for: projectedSelected, graph: graph)
-                }
-
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        ContextGraphBottomControlBarView { action in
-                            cameraCommand = ContextGraphCameraCommand(action: action)
-                        }
-                    }
-                }
-                .padding(DSSpacing.lg)
+        Group {
+            if let graph = orchestrationStore.contextGraph, !graph.isEmpty {
+                graphContent(graph: graph)
+            } else {
+                emptyGraphView
             }
-            .onChange(of: scene.visibleNodes.map(\.id)) { _, visibleIDs in
-                if let selectedNodeID, !visibleIDs.contains(selectedNodeID) {
-                    self.selectedNodeID = nil
-                    self.selectedNodeScreenPoint = nil
-                }
-            }
-        } else {
-            DSEmptyState(
-                systemImage: AppSymbols.contextGraph,
-                title: AppStrings.Orchestration.contextEmptyTitle(manager: languageManager),
-                subtitle: AppStrings.Orchestration.contextEmptySubtitle(manager: languageManager),
-                actionTitle: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
-                onAction: {
-                    Task {
-                        await orchestrationStore.refreshContextGraph()
-                    }
-                }
-            )
         }
+        .onChange(of: orchestrationStore.activeSessionID) { _, _ in
+            selectedNodeID = nil
+            selectedNodeScreenPoint = nil
+            hoveredTarget = nil
+            pinnedNodeIDs.removeAll()
+            isUntrackedPopoverPresented = false
+        }
+    }
+
+    private func graphContent(graph: ContextGraphSnapshot) -> some View {
+        let scene = orchestrationStore.projectedContextGraph
+        return ZStack {
+            canvasView(scene: scene)
+
+            if scene.visibleNodes.isEmpty {
+                filteredEmptyState
+            }
+
+            topLeftOverlay(scene: scene, graph: graph)
+
+            if selectedNodeID == nil,
+               let hoveredTarget,
+               let hoveredNode = scene.visibleNodes.first(where: { $0.id == hoveredTarget.nodeID }) {
+                ContextGraphHoverTooltipView(
+                    node: hoveredNode.node,
+                    targetScreenPoint: hoveredTarget.screenPoint,
+                    nodeRadius: hoveredTarget.nodeRadius,
+                    viewportSize: viewportSize
+                )
+            }
+
+            if let selectedNodeID,
+               let projectedSelected = scene.visibleNodes.first(where: { $0.id == selectedNodeID }) {
+                selectedNodePopoverAnchor(for: projectedSelected, graph: graph)
+            }
+
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    ContextGraphBottomControlBarView { action in
+                        cameraCommand = ContextGraphCameraCommand(action: action)
+                    }
+                }
+            }
+            .padding(DSSpacing.lg)
+        }
+        .onChange(of: scene.visibleNodes.map(\.id)) { _, visibleIDs in
+            if let selectedNodeID, !visibleIDs.contains(selectedNodeID) {
+                self.selectedNodeID = nil
+                self.selectedNodeScreenPoint = nil
+            }
+        }
+    }
+
+    private var emptyGraphView: some View {
+        DSEmptyState(
+            systemImage: AppSymbols.contextGraph,
+            title: AppStrings.Orchestration.contextEmptyTitle(manager: languageManager),
+            subtitle: AppStrings.Orchestration.contextEmptySubtitle(manager: languageManager),
+            actionTitle: AppStrings.Orchestration.contextRefreshButton(manager: languageManager),
+            onAction: {
+                Task {
+                    await orchestrationStore.refreshContextGraph()
+                }
+            }
+        )
     }
 
     // MARK: - Верхний левый статус-оверлей

@@ -52,4 +52,4 @@ Filesystem confinement boundary enforcing realpath canonicalization, protected p
 - Forbids shell command interpolation, host user git-config leakage during status scans, and any file access outside WorkspaceAuthority roots.
 
 ## 3. State & Data Rules
-- Maintains actor-isolated shadow clone staging directories and produces immutable Git/APFS workspace change snapshots.
+- Maintains actor-isolated shadow clone staging directories, serializes `git worktree add/remove` per `projectRootPath` via `GitWorktreeCoordinator` with `git worktree remove --force` teardown, and produces immutable Git/APFS workspace change snapshots.

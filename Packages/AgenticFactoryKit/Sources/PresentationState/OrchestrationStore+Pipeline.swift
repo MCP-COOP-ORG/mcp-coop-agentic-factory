@@ -135,6 +135,7 @@ package extension OrchestrationStore {
 
     /// Переключает закрепление (`Pin`) субагента и сохраняет раскладку на сессию.
     func toggleSubagentPin(_ actorTag: AgentActorTag) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         let updated = PipelineSubagentGridOrderEngine.togglePin(
             actorTag,
@@ -142,15 +143,18 @@ package extension OrchestrationStore {
             catalogTags: availableSubagentTags
         )
         do {
-            try await port.saveSubagentGridSnapshot(activeSessionID, updated)
+            try await port.saveSubagentGridSnapshot(capturedSessionID, updated)
+            guard activeSessionID == capturedSessionID else { return }
             subagentGridSnapshot = updated
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     /// Перемещает субагент `source` перед `target` внутри его группы (`Pinned` / `Unpinned`).
     func moveSubagent(_ source: AgentActorTag, before target: AgentActorTag) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         let updated = PipelineSubagentGridOrderEngine.reorder(
             source: source,
@@ -160,9 +164,11 @@ package extension OrchestrationStore {
         )
         guard updated != subagentGridSnapshot else { return }
         do {
-            try await port.saveSubagentGridSnapshot(activeSessionID, updated)
+            try await port.saveSubagentGridSnapshot(capturedSessionID, updated)
+            guard activeSessionID == capturedSessionID else { return }
             subagentGridSnapshot = updated
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
@@ -204,9 +210,11 @@ package extension OrchestrationStore {
 
     /// Сбрасывает локальное сессионное переопределение слота к глобальному профилю каталога.
     func resetSlotToGlobalDefault(slot: AgentModelModuleKind) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
-            try await port.resetSlotToGlobalDefault(activeSessionID, .mainAgent, slot)
+            try await port.resetSlotToGlobalDefault(capturedSessionID, .mainAgent, slot)
+            guard activeSessionID == capturedSessionID else { return }
             var agentSlots = modelChainsByAgent[.mainAgent] ?? [:]
             agentSlots.removeValue(forKey: slot)
             if agentSlots.isEmpty {
@@ -216,45 +224,54 @@ package extension OrchestrationStore {
             }
             sessionOverriddenSlots.remove(slot)
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     /// Каскадно останавливает оркестратор `[MA]` и все работающие субагенты.
     func requestCascadeStop() async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
-            try await port.stopMainAgentCascade(activeSessionID)
-            liveActivity = .idle
+            try await port.stopMainAgentCascade(capturedSessionID)
+            resetLiveActivity(for: capturedSessionID)
+            guard activeSessionID == capturedSessionID else { return }
             for (tag, state) in subagentLifecycleStates where state == .working {
                 subagentLifecycleStates[tag] = .stopped
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
-    /// Обновляет эфемерное состояние живой активности пульта Pipeline.
-    func applyLiveActivity(_ state: PipelineLiveActivityState) {
-        liveActivity = state
+    /// Обновляет эфемерное состояние живой активности пульта Pipeline для указанной (или активной) сессии.
+    func applyLiveActivity(_ state: PipelineLiveActivityState, for sessionID: UUID? = nil) {
+        guard let targetSessionID = sessionID ?? activeSessionID else { return }
+        liveActivityBySessionID[targetSessionID] = state
     }
 
-    /// Гарантированно сбрасывает все живые индикаторы активности пульта в `.idle`.
-    func resetLiveActivity() {
-        liveActivity = .idle
+    /// Гарантированно сбрасывает живые индикаторы активности пульта в `.idle` для указанной (или активной) сессии.
+    func resetLiveActivity(for sessionID: UUID? = nil) {
+        guard let targetSessionID = sessionID ?? activeSessionID else { return }
+        liveActivityBySessionID[targetSessionID] = .idle
     }
 
     // MARK: - Приватные хелперы
 
     private func persistSlotChain(_ chain: [UUID], slot: AgentModelModuleKind) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
-            try await port.setSlotModelChain(activeSessionID, .mainAgent, slot, chain)
+            try await port.setSlotModelChain(capturedSessionID, .mainAgent, slot, chain)
+            guard activeSessionID == capturedSessionID else { return }
             var agentSlots = modelChainsByAgent[.mainAgent] ?? [:]
             agentSlots[slot] = chain
             modelChainsByAgent[.mainAgent] = agentSlots
             sessionOverriddenSlots.insert(slot)
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }

@@ -183,6 +183,114 @@ extension ZeroSecretGatewayService {
             body: Data(bodyText.utf8)
         )
     }
+
+    struct ForwardRequestInput {
+        let method: String
+        let baseURL: URL
+        let subpath: String
+        let binding: ZeroSecretServiceBinding
+        let secret: String
+        let normalizedHeaders: [String: String]
+        let body: Data?
+        let sessionID: UUID?
+    }
+
+    private struct ZeroSecretHTTPResponseError: Error {
+        let response: ZeroSecretHTTPResponse
+    }
+
+    func performUpstreamRequest(_ input: ForwardRequestInput) async -> ZeroSecretHTTPResponse {
+        let targetURL: URL
+        switch await resolveValidatedTargetURL(input) {
+        case let .success(resolved):
+            targetURL = resolved
+        case let .failure(errorResponse):
+            return errorResponse.response
+        }
+
+        var request = URLRequest(url: targetURL, timeoutInterval: SandboxTokens.zeroSecretRequestTimeoutSeconds)
+        request.httpMethod = input.method
+        request.httpBody = input.body
+
+        let placeholderHeaderKey = SandboxTokens.zeroSecretPlaceholderHeaderName.lowercased()
+        for (key, value) in input.normalizedHeaders where key != Wire.hostHeader && key != placeholderHeaderKey {
+            if key == Wire.authorizationHeader, value.contains(SandboxTokens.zeroSecretPlaceholderPrefix) {
+                continue
+            }
+            request.setValue(value, forHTTPHeaderField: key)
+        }
+        request.setValue(
+            "\(input.binding.injectionHeaderValuePrefix)\(input.secret)",
+            forHTTPHeaderField: input.binding.injectionHeaderName
+        )
+
+        do {
+            let (data, response) = try await urlSession.data(for: request)
+            let httpResponse = response as? HTTPURLResponse
+            let statusCode = httpResponse?.statusCode ?? SandboxTokens.zeroSecretHTTPStatusOK
+            var responseHeaders: [String: String] = [:]
+            if let contentType = httpResponse?.value(forHTTPHeaderField: Wire.contentTypeHeader) {
+                responseHeaders[Wire.contentTypeHeader] = contentType
+            }
+            return ZeroSecretHTTPResponse(statusCode: statusCode, headers: responseHeaders, body: data)
+        } catch {
+            return ZeroSecretHTTPResponse(
+                statusCode: SandboxTokens.zeroSecretHTTPStatusBadGateway,
+                body: Data("Upstream request failed".utf8)
+            )
+        }
+    }
+
+    private func resolveValidatedTargetURL(
+        _ input: ForwardRequestInput
+    ) async -> Result<URL, ZeroSecretHTTPResponseError> {
+        if input.subpath.hasPrefix(Wire.protocolRelativePrefix) || input.subpath.contains(Wire.schemeDelimiter) {
+            await recordExfiltrationAttempt(
+                sessionID: input.sessionID,
+                summary: "Blocked host override attempt via subpath '\(input.subpath)' for '\(input.binding.serviceID)'.",
+                target: input.subpath
+            )
+            return .failure(
+                ZeroSecretHTTPResponseError(
+                    response: ZeroSecretHTTPResponse(
+                        statusCode: SandboxTokens.zeroSecretHTTPStatusForbidden,
+                        body: Data("Target host override blocked".utf8)
+                    )
+                )
+            )
+        }
+        let cleanSubpath = input.subpath.hasPrefix("/") ? String(input.subpath.dropFirst()) : input.subpath
+        guard let targetURL = cleanSubpath.isEmpty
+            ? input.baseURL
+            : URL(string: cleanSubpath, relativeTo: input.baseURL)?.absoluteURL else {
+            return .failure(
+                ZeroSecretHTTPResponseError(
+                    response: ZeroSecretHTTPResponse(
+                        statusCode: SandboxTokens.zeroSecretHTTPStatusBadRequest,
+                        body: Data("Invalid target path".utf8)
+                    )
+                )
+            )
+        }
+        guard targetURL.scheme?.lowercased() == Wire.httpsScheme,
+              let resolvedHost = targetURL.host,
+              LocalPermissionTokens.normalizeDomain(resolvedHost) == input.binding.allowedHost else {
+            await recordExfiltrationAttempt(
+                sessionID: input.sessionID,
+                summary: "Blocked target host mismatch '\(targetURL.absoluteString)' for '\(input.binding.serviceID)'.",
+                target: targetURL.absoluteString
+            )
+            return .failure(
+                ZeroSecretHTTPResponseError(
+                    response: ZeroSecretHTTPResponse(
+                        statusCode: SandboxTokens.zeroSecretHTTPStatusForbidden,
+                        body: Data("Target host override blocked".utf8)
+                    )
+                )
+            )
+        }
+        return .success(targetURL)
+    }
 }
 
 private final class LockedFlag: Sendable {

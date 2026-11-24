@@ -276,11 +276,12 @@ package final class DiagnosticsStore {
     /// Очищает ленту логов в памяти и персистентно фиксирует отметку очистки в `manifest.json` активной сессии.
     package func clearLogsPersisting() async {
         logs.removeAll()
-        guard let activeSessionID else { return }
+        guard let capturedSessionID = activeSessionID else { return }
         lastErrorMessage = nil
         do {
-            try await port.clearLogs(activeSessionID)
+            try await port.clearLogs(capturedSessionID)
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
@@ -302,12 +303,18 @@ package final class DiagnosticsStore {
 
     package func clearActiveSession() {
         activeSessionID = nil
+        resetBrowserTransientState()
+        lastErrorMessage = nil
+        applySnapshot(.empty)
+    }
+
+    private func resetBrowserTransientState() {
+        screenshotFeedbackTask?.cancel()
+        screenshotFeedbackTask = nil
         isBrowserTakeoverActive = false
         browserPageTelemetry = BrowserPageTelemetrySnapshot()
         browserViewportPreset = .desktop
         browserScreenshotSavedBannerVisible = false
-        lastErrorMessage = nil
-        applySnapshot(.empty)
     }
 
     package func dismissError() {
@@ -317,6 +324,9 @@ package final class DiagnosticsStore {
     // MARK: - Асинхронные операции через порт
 
     package func loadDiagnostics(sessionID: UUID) async {
+        if activeSessionID != sessionID {
+            resetBrowserTransientState()
+        }
         activeSessionID = sessionID
         isLoading = true
         lastErrorMessage = nil
@@ -324,66 +334,71 @@ package final class DiagnosticsStore {
 
         do {
             let snapshot = try await port.loadDiagnostics(sessionID)
+            guard activeSessionID == sessionID else { return }
             applySnapshot(snapshot)
         } catch {
+            guard activeSessionID == sessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func revealArtifactInFinder(_ artifact: AgentArtifactItem) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
-            try await port.revealArtifactInFinder(activeSessionID, artifact)
+            try await port.revealArtifactInFinder(capturedSessionID, artifact)
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func deleteArtifact(_ artifact: AgentArtifactItem) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
-            try await port.deleteArtifact(activeSessionID, artifact)
+            try await port.deleteArtifact(capturedSessionID, artifact)
+            guard activeSessionID == capturedSessionID else { return }
             artifacts.removeAll { $0.runtimeIdentityKey == artifact.runtimeIdentityKey }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func setBrowserInteractiveTakeover(_ isActive: Bool) async {
-        guard let activeSessionID else {
+        guard let capturedSessionID = activeSessionID else {
             isBrowserTakeoverActive = isActive
             return
         }
         lastErrorMessage = nil
         do {
-            let updatedFacts = try await port.setBrowserInteractiveTakeover(activeSessionID, isActive)
+            let updatedFacts = try await port.setBrowserInteractiveTakeover(capturedSessionID, isActive)
+            guard activeSessionID == capturedSessionID else { return }
             isBrowserTakeoverActive = isActive
             if let updatedFacts {
                 browserHostFacts = updatedFacts
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func closeBrowserSession() async {
-        guard let activeSessionID else {
-            isBrowserTakeoverActive = false
+        guard let capturedSessionID = activeSessionID else {
             browserHostFacts = nil
-            browserPageTelemetry = BrowserPageTelemetrySnapshot()
-            browserViewportPreset = .desktop
-            browserScreenshotSavedBannerVisible = false
+            resetBrowserTransientState()
             return
         }
         lastErrorMessage = nil
         do {
-            try await port.closeBrowserSession(activeSessionID)
-            isBrowserTakeoverActive = false
+            try await port.closeBrowserSession(capturedSessionID)
+            guard activeSessionID == capturedSessionID else { return }
             browserHostFacts = nil
-            browserPageTelemetry = BrowserPageTelemetrySnapshot()
-            browserViewportPreset = .desktop
-            browserScreenshotSavedBannerVisible = false
+            resetBrowserTransientState()
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }

@@ -5,7 +5,7 @@ title: "EngineRuntime — MCP"
 summary: "Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP transports, session pooling, progressive tool disclosure, and resource quarantine."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-24"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -42,4 +42,4 @@ Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP tr
 - Stdio child processes always launch through Seatbelt streaming channels with clean environments.
 
 ## 3. State & Data Rules
-- Maintains actor-isolated active session handles in MCPSessionPool and persists OAuth credentials solely via MCPKeychainStoring.
+- Maintains actor-isolated MCP session handles keyed by `(workspaceRootPath, serverID)` in `MCPSessionPool` so switching active chat tabs never disconnects in-flight project servers, and persists OAuth credentials solely via `MCPKeychainStoring`.

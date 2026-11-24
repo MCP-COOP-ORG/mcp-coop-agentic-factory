@@ -48,6 +48,7 @@ struct RuntimeOrchestrationFacadesTests {
         let agentCatalog = makeOrchestratorAgentCatalog(orchestrator: orchestrator, authority: authority)
 
         let offlineOutcome = try await orchestrator.executeTurn(RuntimeTurnOrchestrationInput(
+            sessionID: authority.sessionID,
             prompt: "Offline ping",
             agentCatalog: agentCatalog,
             modelCatalog: LLMModelCatalogConfiguration()
@@ -62,6 +63,7 @@ struct RuntimeOrchestrationFacadesTests {
 
         let modelCatalog = try enqueueSquadOnlineTurn(env: env)
         let onlineOutcome = try await orchestrator.executeTurn(RuntimeTurnOrchestrationInput(
+            sessionID: authority.sessionID,
             prompt: "Run squad inspection",
             agentCatalog: agentCatalog,
             modelCatalog: modelCatalog
@@ -144,11 +146,11 @@ struct RuntimeOrchestrationFacadesTests {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
-        _ = try await env.kernel.bootstrapSession()
+        let scratchAuthority = try await env.kernel.bootstrapSession()
         let projectDir = env.rootURL.appendingPathComponent("MCPProject", isDirectory: true)
         try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
-        _ = try await env.kernel.promoteCurrentScratchSession(to: projectDir)
-        let maybeTrusted = try await env.kernel.setActiveWorkspaceTrust(true)
+        _ = try await env.kernel.promoteCurrentScratchSession(sessionID: scratchAuthority.sessionID, to: projectDir)
+        let maybeTrusted = try await env.kernel.setWorkspaceTrust(true, sessionID: scratchAuthority.sessionID)
         let promotedAuthority = try #require(maybeTrusted)
 
         let mcpPool = StubMCPSessionPool()
@@ -183,12 +185,14 @@ struct RuntimeOrchestrationFacadesTests {
         let directItem = try await service.attachResource(
             serverID: savedServer.id,
             uri: "docs://readme",
+            sessionID: promotedAuthority.sessionID,
             kernel: env.kernel
         )
         #expect(directItem.byteCount > 0)
 
         let maybeCanonicalItem = try await service.attachResourceFromCanonicalURI(
             "mcp://\(Fixtures.mcpServerKey)/docs/readme",
+            sessionID: promotedAuthority.sessionID,
             kernel: env.kernel
         )
         let attachedItem = try #require(maybeCanonicalItem)
@@ -245,8 +249,12 @@ struct RuntimeOrchestrationFacadesTests {
         env: SubagentTestEnvironment,
         authority: WorkspaceAuthority
     ) async throws {
-        _ = try await env.kernel.submitUserPrompt("Initial context message", emitOfflineAcknowledgementLog: false)
-        try await env.kernel.recordAgentResponse("Initial assistant reply")
+        _ = try await env.kernel.submitUserPrompt(
+            "Initial context message",
+            sessionID: authority.sessionID,
+            emitOfflineAcknowledgementLog: false
+        )
+        try await env.kernel.recordAgentResponse("Initial assistant reply", sessionID: authority.sessionID)
         let compactInvocation = service.parseSlashInput(prompt: "/compact focus on APIs", harnessCatalog: .empty)
         let model = LLMModelDescriptor(
             title: Fixtures.modelTitle,
@@ -333,8 +341,11 @@ struct RuntimeOrchestrationFacadesTests {
         let trackedFile = projectDir.appendingPathComponent("App.swift")
         try Data("let v = 1\n".utf8).write(to: trackedFile)
 
-        _ = try await env.kernel.bootstrapSession()
-        let promotedAuthority = try await env.kernel.promoteCurrentScratchSession(to: projectDir)
+        let scratchAuthority = try await env.kernel.bootstrapSession()
+        let promotedAuthority = try await env.kernel.promoteCurrentScratchSession(
+            sessionID: scratchAuthority.sessionID,
+            to: projectDir
+        )
         let projectConfig = try #require(
             try env.kernel.catalogService.projectConfigStore.findProjectConfig(
                 matchingRootPath: promotedAuthority.rootDirectoryURL.standardizedFileURL.path
@@ -369,8 +380,10 @@ struct RuntimeOrchestrationFacadesTests {
         projectID: UUID,
         env: SubagentTestEnvironment
     ) async throws {
+        let sessionID = UUID()
         service.upsertPermissionRule(LocalPermissionRule(
             scope: .session,
+            sessionID: sessionID,
             subject: .commandPrefix("swift test"),
             resolution: .approveOnce
         ))
@@ -382,17 +395,24 @@ struct RuntimeOrchestrationFacadesTests {
         ))
         #expect(service.matchingPermissionResolution(
             for: .commandPrefix("swift test --parallel"),
-            projectID: projectID
+            projectID: projectID,
+            sessionID: sessionID
         ) == .approveOnce)
         #expect(service.matchingPermissionResolution(
             for: .networkDomain("api.github.com"),
-            projectID: projectID
+            projectID: projectID,
+            sessionID: sessionID
         ) == .allowForProject)
-        service.clearSessionPermissionRules()
-        #expect(service.matchingPermissionResolution(for: .commandPrefix("swift test"), projectID: projectID) == nil)
+        service.clearSessionPermissionRules(for: sessionID)
+        #expect(service.matchingPermissionResolution(
+            for: .commandPrefix("swift test"),
+            projectID: projectID,
+            sessionID: sessionID
+        ) == nil)
         #expect(service.matchingPermissionResolution(
             for: .networkDomain("api.github.com"),
-            projectID: projectID
+            projectID: projectID,
+            sessionID: sessionID
         ) == .allowForProject)
 
         let updatedProject = try await service.addAllowedNetworkDomain(

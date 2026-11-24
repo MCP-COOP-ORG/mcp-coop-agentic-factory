@@ -5,6 +5,7 @@
 
 package import Domain
 package import Foundation
+import EngineSandbox
 
 package extension SessionCatalogService {
     /// Обогащает паспорт проектной рабочей области актуальными метаданными Git-ветки и проверки живого `worktree`.
@@ -201,14 +202,58 @@ package extension SessionCatalogService {
         return manifest
     }
 
-    /// Удаляет сессию и её эфемерную `Scratch`-папку, гарантированно сохраняя любую проектную директорию пользователя.
+    /// Удаляет сессию, её эфемерную `Scratch`-папку и изолированные worktree
+    /// `~/.mcp-coop/sandbox/worktrees/<sessionID>-*`,
+    /// гарантированно сохраняя любую проектную директорию пользователя.
     func deleteSessionFromDisk(sessionID: UUID) async throws {
-        if let manifest = try await sessionStore.loadManifest(sessionID: sessionID),
+        let manifest = try await sessionStore.loadManifest(sessionID: sessionID)
+        let fileManager = FileManager.default
+        if let manifest,
            manifest.authority.mode.isScratch,
-           FileManager.default.fileExists(atPath: manifest.authority.rootDirectoryURL.path) {
-            try? FileManager.default.removeItem(at: manifest.authority.rootDirectoryURL)
+           fileManager.fileExists(atPath: manifest.authority.rootDirectoryURL.path) {
+            try? fileManager.removeItem(at: manifest.authority.rootDirectoryURL)
         }
+        await cleanupSessionWorktrees(sessionID: sessionID, manifest: manifest, fileManager: fileManager)
         try await sessionStore.deleteSession(sessionID: sessionID)
+    }
+
+    private func cleanupSessionWorktrees(
+        sessionID: UUID,
+        manifest: AgentSessionManifest?,
+        fileManager: FileManager
+    ) async {
+        let prefix = "\(sessionID.uuidString)\(SandboxTokens.snapshotNameSeparator)"
+        var candidateURLs: [URL] = []
+        if let isolatedPath = manifest?.authority.checkoutContext?.isolatedDirectoryPath {
+            candidateURLs.append(URL(fileURLWithPath: isolatedPath, isDirectory: true))
+        }
+        if let worktreesRoot = snapshotService.configuredWorktreesRootURL,
+           let entries = try? fileManager.contentsOfDirectory(
+               at: worktreesRoot,
+               includingPropertiesForKeys: nil,
+               options: [.skipsHiddenFiles]
+           ) {
+            for entry in entries where entry.lastPathComponent.hasPrefix(prefix) {
+                if !candidateURLs.contains(where: { $0.standardizedFileURL.path == entry.standardizedFileURL.path }) {
+                    candidateURLs.append(entry)
+                }
+            }
+        }
+        let projectRootURL = manifest.flatMap {
+            $0.authority.mode.isScratch ? nil : $0.authority.projectRootDirectoryURL
+        }
+        let mechanism: IsolatedWorkspaceSnapshot.Mechanism =
+            (manifest?.authority.checkoutContext?.isGitRepository == true) ? .gitWorktree : .apfsCopyOnWrite
+        for url in candidateURLs where fileManager.fileExists(atPath: url.path) {
+            let snapshot = IsolatedWorkspaceSnapshot(
+                sessionID: sessionID,
+                actorTag: .mainAgent,
+                snapshotDirectoryURL: url,
+                mechanism: mechanism,
+                sourceProjectRootURL: projectRootURL
+            )
+            try? await snapshotService.removeSnapshot(snapshot)
+        }
     }
 
     /// Промоутирует фоновую `Scratch`-сессию в выбранный проект с переносом файлов и обогащением `Checkout`-метаданных.

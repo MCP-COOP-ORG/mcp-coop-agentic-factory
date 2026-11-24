@@ -22,7 +22,7 @@ extension LiveChatAndComposerPorts {
     ) async throws -> ChatTimelineSnapshot {
         let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID)
         if let manifest {
-            await services.activateSessionInKernel(manifest)
+            await services.ensureSessionBootstrapped(manifest)
         }
         let payload = try await loadTimelinePayloadOffMainActor(
             sessionID: sessionID,
@@ -48,11 +48,17 @@ extension LiveChatAndComposerPorts {
         guard let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) else {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
-        await services.activateSessionInKernel(manifest)
+        await services.ensureSessionBootstrapped(manifest)
+        let effectiveManifest = try await resolveEffectiveTurnManifest(
+            services: services,
+            coordinator: coordinator,
+            sessionID: sessionID,
+            baseManifest: manifest
+        )
 
         let harnessCatalog = coordinator.workbench?.orchestration.harnessCatalog
             ?? services.harnessScanner.scanHarness(
-                workspaceAuthority: manifest.authority,
+                workspaceAuthority: effectiveManifest.authority,
                 homeDirectoryURL: services.homeDirectoryURL
             )
         let parsedSlash = resolveSlashInvocation(
@@ -76,25 +82,39 @@ extension LiveChatAndComposerPorts {
             services: services,
             coordinator: coordinator,
             context: TurnInputBuildContext(
-                manifest: manifest,
+                manifest: effectiveManifest,
                 submission: submission,
                 harnessCatalog: harnessCatalog,
                 parsedSlash: parsedSlash
             )
         )
-        let targetActor = submission.actorTag
+        return try await runOrchestratedTurn(
+            turnInput: turnInput,
+            services: services,
+            coordinator: coordinator,
+            sessionID: sessionID,
+            actorTag: submission.actorTag
+        )
+    }
+
+    private static func runOrchestratedTurn(
+        turnInput: RuntimeTurnOrchestrationInput,
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
+        sessionID: UUID,
+        actorTag: AgentActorTag
+    ) async throws -> ChatTimelineSnapshot {
         let callbacks = makeTurnCallbacks(
             services: services,
             coordinator: coordinator,
             sessionID: sessionID,
-            targetActor: targetActor
+            targetActor: actorTag
         )
-
         var initialActivity = PipelineLiveActivityState(isMainAgentWorking: true)
-        initialActivity.setActiveModule(.thinking, for: targetActor)
-        coordinator.workbench?.orchestration.applyLiveActivity(initialActivity)
+        initialActivity.setActiveModule(.thinking, for: actorTag)
+        coordinator.workbench?.orchestration.applyLiveActivity(initialActivity, for: sessionID)
         defer {
-            coordinator.workbench?.orchestration.resetLiveActivity()
+            coordinator.workbench?.orchestration.resetLiveActivity(for: sessionID)
         }
         let outcome = try await services.turnOrchestrator.executeTurn(turnInput, callbacks: callbacks)
         return try await finalizeTurnOutcome(
@@ -102,8 +122,26 @@ extension LiveChatAndComposerPorts {
             services: services,
             coordinator: coordinator,
             sessionID: sessionID,
-            actorTag: submission.actorTag
+            actorTag: actorTag
         )
+    }
+
+    private static func resolveEffectiveTurnManifest(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
+        sessionID: UUID,
+        baseManifest: AgentSessionManifest
+    ) async throws -> AgentSessionManifest {
+        guard let isolatedManifest = try await services.kernel.ensureIsolatedSnapshotIfProjectCheckoutBusy(
+            sessionID: sessionID
+        ) else {
+            return baseManifest
+        }
+        coordinator.workbench?.projects.upsertSessionManifest(isolatedManifest)
+        if coordinator.workbench?.projects.selectedSessionID == sessionID {
+            await coordinator.workbench?.sourceControl.scanChanges(sessionID: sessionID)
+        }
+        return isolatedManifest
     }
 
     private static func finalizeTurnOutcome(
@@ -115,7 +153,7 @@ extension LiveChatAndComposerPorts {
     ) async throws -> ChatTimelineSnapshot {
         if case let .completedOnline(_, _, turnResult, _) = outcome,
            let proposal = turnResult.extractedOutput?.learnProposal {
-            coordinator.workbench?.chatSession.pendingLearnProposal = proposal
+            coordinator.workbench?.chatSession.setPendingLearnProposal(proposal, sessionID: sessionID)
         }
         if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: sessionID) {
             coordinator.workbench?.projects.upsertSessionManifest(refreshed)
@@ -148,6 +186,7 @@ extension LiveChatAndComposerPorts {
             ? []
             : (services.kernel.attachContextFiles(
                 submission.attachmentURLs,
+                sessionID: manifest.sessionID,
                 actorTag: submission.actorTag
             )).acceptedArtifacts
         let disabledHarnessIDs = coordinator.workbench?.orchestration.disabledHarnessIDs ?? []
@@ -164,6 +203,7 @@ extension LiveChatAndComposerPorts {
         )
 
         return RuntimeTurnOrchestrationInput(
+            sessionID: manifest.sessionID,
             prompt: submission.prompt,
             actorTag: submission.actorTag,
             engineeringMode: services.profileStore.engineeringMode,
@@ -200,33 +240,45 @@ extension LiveChatAndComposerPorts {
             onActiveModuleChanged: { @Sendable [weak coordinator] actor, moduleKind in
                 await MainActor.run {
                     if actor == targetActor {
-                        coordinator?.workbench?.chatSession.setActiveModuleSlot(moduleKind)
+                        coordinator?.workbench?.chatSession.setActiveModuleSlot(moduleKind, sessionID: sessionID)
                     }
                     if let orchestration = coordinator?.workbench?.orchestration {
-                        var activity = orchestration.liveActivity
+                        var activity = orchestration.liveActivity(for: sessionID)
                         activity.isMainAgentWorking = true
                         activity.setActiveModule(moduleKind, for: actor)
-                        orchestration.applyLiveActivity(activity)
+                        orchestration.applyLiveActivity(activity, for: sessionID)
                     }
                 }
             },
             onChunkEmitted: { @Sendable [weak coordinator] actor, chunk in
                 await MainActor.run {
                     guard actor == targetActor else { return }
-                    coordinator?.workbench?.chatSession.appendStreamingChunk(chunk)
+                    coordinator?.workbench?.chatSession.appendStreamingChunk(chunk, sessionID: sessionID)
                 }
             },
             onStepStarted: { @Sendable [weak coordinator] actor, step in
-                await handleStepEvent(coordinator: coordinator, actor: actor, step: step, isStart: true)
+                await handleStepEvent(
+                    coordinator: coordinator,
+                    actor: actor,
+                    step: step,
+                    isStart: true,
+                    sessionID: sessionID
+                )
             },
             onStepCompleted: { @Sendable [weak coordinator] actor, step in
-                await handleStepEvent(coordinator: coordinator, actor: actor, step: step, isStart: false)
+                await handleStepEvent(
+                    coordinator: coordinator,
+                    actor: actor,
+                    step: step,
+                    isStart: false,
+                    sessionID: sessionID
+                )
             },
             onTelemetryUpdated: { @Sendable [weak coordinator, services] _ in
                 let snapshots = await services.kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
                 await MainActor.run {
                     for snapshot in snapshots.values {
-                        coordinator?.workbench?.orchestration.applyTelemetry(snapshot)
+                        coordinator?.workbench?.orchestration.applyTelemetry(snapshot, for: sessionID)
                     }
                 }
             }
@@ -253,9 +305,10 @@ extension LiveChatAndComposerPorts {
         request: RollbackPromptRequest
     ) async throws -> ChatTimelineSnapshot {
         if let manifest = await coordinator.resolveManifest(using: services, sessionID: request.sessionID) {
-            await services.activateSessionInKernel(manifest)
+            await services.ensureSessionBootstrapped(manifest)
         }
         try await services.kernel.rollbackToUserPrompt(
+            sessionID: request.sessionID,
             eventID: request.userEventID,
             actorTag: request.actorTag,
             revertFileChanges: request.revertFileChanges
@@ -378,7 +431,7 @@ extension LiveChatAndComposerPorts {
         guard let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) else {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
-        await services.activateSessionInKernel(manifest)
+        await services.ensureSessionBootstrapped(manifest)
 
         let harnessCatalog = services.harnessScanner.scanHarness(
             workspaceAuthority: manifest.authority,

@@ -101,7 +101,8 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         )
         let promptEventID: UUID
         switch await beginAndRecordSubagentTurn(
-            callID: callID, roleSpec: roleSpec, delegationRequest: delegationRequest, formattedBrief: formattedBrief
+            sessionID: sessionID, callID: callID, roleSpec: roleSpec,
+            delegationRequest: delegationRequest, formattedBrief: formattedBrief
         ) {
         case let .success(recordedPromptID):
             promptEventID = recordedPromptID
@@ -129,7 +130,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
             )
         )
 
-        await kernel.endAgentTurnExecution(targetAgent)
+        await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
         await uiBridge.onTelemetryUpdated(nil)
 
         return await finalizeSubagentTurn(
@@ -313,6 +314,7 @@ extension SubagentOrchestrationService {
     }
 
     private func beginAndRecordSubagentTurn(
+        sessionID: UUID,
         callID: String,
         roleSpec: SystemHarnessAgentRoleSpec,
         delegationRequest: SubagentDelegationRequest,
@@ -320,7 +322,7 @@ extension SubagentOrchestrationService {
     ) async -> Result<UUID, SubagentToolResultError> {
         let targetAgent = roleSpec.actorTag
         do {
-            _ = try await kernel.beginAgentTurnExecution(targetAgent)
+            _ = try await kernel.beginAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
         } catch {
             let busyMsg = "\(Tokens.subagentBusyPrefix)\(targetAgent.bracketedBadge) \(roleSpec.displayName)\(Tokens.subagentBusySuffix)"
             return .failure(SubagentToolResultError(result: AgentToolResult(
@@ -330,11 +332,13 @@ extension SubagentOrchestrationService {
         }
         do {
             let (_, recordedPromptID) = try await kernel.recordSubagentDelegationStart(
-                request: delegationRequest, formattedPrompt: formattedBrief
+                sessionID: sessionID,
+                request: delegationRequest,
+                formattedPrompt: formattedBrief
             )
             return .success(recordedPromptID)
         } catch {
-            await kernel.endAgentTurnExecution(targetAgent)
+            await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
             return .failure(SubagentToolResultError(result: AgentToolResult(
                 toolCallID: callID, toolName: AgentToolTokens.delegateSubagentToolName,
                 content: error.localizedDescription, isError: true

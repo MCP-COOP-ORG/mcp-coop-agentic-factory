@@ -88,13 +88,14 @@ package actor ZeroSecretGatewayService {
     let networkQueue = DispatchQueue(label: SandboxTokens.zeroSecretQueueLabel, qos: .userInitiated)
     private var bindingsByID: [String: ZeroSecretServiceBinding]
     private let secretProvider: ZeroSecretKeychainProvider
-    private let urlSession: URLSession
+    let urlSession: URLSession
     private let auditLogger: any SecurityAuditLogging?
 
     private var listener: NWListener?
     private var endpoint: ZeroSecretGatewayEndpoint?
-    private var activeSessionID: UUID?
     private var placeholderByServiceID: [String: String] = [:]
+    private var placeholdersBySessionID: [UUID: [String: String]] = [:]
+    private var sessionIDByPlaceholderToken: [String: UUID] = [:]
     var activeTasks: [UUID: Task<Void, Never>] = [:]
 
     package init(
@@ -114,6 +115,13 @@ package actor ZeroSecretGatewayService {
         for binding in bindings where placeholderByServiceID[binding.serviceID] == nil {
             placeholderByServiceID[binding.serviceID] = Self.generatePlaceholderToken()
         }
+        for sessionID in Array(placeholdersBySessionID.keys) {
+            for binding in bindings where placeholdersBySessionID[sessionID]?[binding.serviceID] == nil {
+                let token = Self.generatePlaceholderToken()
+                placeholdersBySessionID[sessionID, default: [:]][binding.serviceID] = token
+                sessionIDByPlaceholderToken[token] = sessionID
+            }
+        }
         if let current = endpoint {
             endpoint = ZeroSecretGatewayEndpoint(
                 host: current.host,
@@ -123,8 +131,16 @@ package actor ZeroSecretGatewayService {
         }
     }
 
-    package func currentEndpoint() -> ZeroSecretGatewayEndpoint? {
-        endpoint
+    package func currentEndpoint(for sessionID: UUID? = nil) -> ZeroSecretGatewayEndpoint? {
+        guard let current = endpoint else { return nil }
+        if let sessionID, let sessionPlaceholders = placeholdersBySessionID[sessionID] {
+            return ZeroSecretGatewayEndpoint(
+                host: current.host,
+                port: current.port,
+                placeholderTokensByServiceID: sessionPlaceholders
+            )
+        }
+        return current
     }
 
     package func currentBindings() -> [ZeroSecretServiceBinding] {
@@ -132,12 +148,13 @@ package actor ZeroSecretGatewayService {
     }
 
     package func start(sessionID: UUID? = nil) async throws -> ZeroSecretGatewayEndpoint {
+        let sessionPlaceholders = ensurePlaceholders(for: sessionID)
         if let existing = endpoint, listener != nil {
-            return existing
-        }
-        activeSessionID = sessionID
-        for serviceID in bindingsByID.keys where placeholderByServiceID[serviceID] == nil {
-            placeholderByServiceID[serviceID] = Self.generatePlaceholderToken()
+            return ZeroSecretGatewayEndpoint(
+                host: existing.host,
+                port: existing.port,
+                placeholderTokensByServiceID: sessionPlaceholders
+            )
         }
 
         let parameters = NWParameters.tcp
@@ -156,13 +173,17 @@ package actor ZeroSecretGatewayService {
 
         let assignedPort = try await awaitListenerReady(nwListener)
         listener = nwListener
-        let startedEndpoint = ZeroSecretGatewayEndpoint(
+        let globalEndpoint = ZeroSecretGatewayEndpoint(
             host: SandboxTokens.zeroSecretGatewayHost,
             port: assignedPort,
             placeholderTokensByServiceID: placeholderByServiceID
         )
-        endpoint = startedEndpoint
-        return startedEndpoint
+        endpoint = globalEndpoint
+        return ZeroSecretGatewayEndpoint(
+            host: SandboxTokens.zeroSecretGatewayHost,
+            port: assignedPort,
+            placeholderTokensByServiceID: sessionPlaceholders
+        )
     }
 
     package func stop() {
@@ -170,14 +191,29 @@ package actor ZeroSecretGatewayService {
         listener = nil
         endpoint = nil
         placeholderByServiceID.removeAll()
+        placeholdersBySessionID.removeAll()
+        sessionIDByPlaceholderToken.removeAll()
         for task in activeTasks.values {
             task.cancel()
         }
         activeTasks.removeAll()
     }
 
-    /// Возвращает список реальных секретов активных биндингов для дополнительного скраббинга в `OutputDLPScrubber`.
-    package func activeSessionSecrets() async -> [String] {
+    /// Освобождает per-session placeholder-токены при удалении или завершении сессии.
+    package func evictSession(_ sessionID: UUID) {
+        if let removed = placeholdersBySessionID.removeValue(forKey: sessionID) {
+            for token in removed.values {
+                sessionIDByPlaceholderToken.removeValue(forKey: token)
+            }
+        }
+    }
+
+    /// Возвращает список реальных секретов активных биндингов (с привязкой к `sessionID`, если указан) для
+    /// скраббинга в `OutputDLPScrubber`.
+    package func activeSessionSecrets(for sessionID: UUID? = nil) async -> [String] {
+        if let sessionID, placeholdersBySessionID[sessionID] == nil, placeholderByServiceID.isEmpty {
+            return []
+        }
         var secrets: [String] = []
         for binding in bindingsByID.values where binding.isKeychainConfigured {
             if let value = await secretProvider(binding.keychainAccount), !value.isEmpty {
@@ -198,8 +234,10 @@ package actor ZeroSecretGatewayService {
         let normalizedHeaders = Dictionary(
             uniqueKeysWithValues: headers.map { ($0.key.lowercased(), $0.value) }
         )
+        let requestSessionID = resolveSessionID(in: normalizedHeaders)
         guard let route = parseVaultRoute(path) else {
             await recordExfiltrationAttempt(
+                sessionID: requestSessionID,
                 summary: "Invalid Zero-Secret gateway route '\(path)' blocked.",
                 target: path
             )
@@ -208,9 +246,9 @@ package actor ZeroSecretGatewayService {
                 body: Data("Unknown vault route".utf8)
             )
         }
-        guard let binding = bindingsByID[route.serviceID],
-              let expectedPlaceholder = placeholderByServiceID[route.serviceID] else {
+        guard let binding = bindingsByID[route.serviceID] else {
             await recordExfiltrationAttempt(
+                sessionID: requestSessionID,
                 summary: "Unknown Zero-Secret service '\(route.serviceID)' requested.",
                 target: route.serviceID
             )
@@ -220,8 +258,10 @@ package actor ZeroSecretGatewayService {
             )
         }
 
-        guard matchesPlaceholder(expectedPlaceholder, in: normalizedHeaders) else {
+        let matchedSessionID = matchPlaceholder(for: route.serviceID, in: normalizedHeaders)
+        guard let matchedSessionID else {
             await recordExfiltrationAttempt(
+                sessionID: requestSessionID,
                 summary: "Invalid or missing session placeholder token for '\(route.serviceID)'.",
                 target: route.serviceID
             )
@@ -236,7 +276,8 @@ package actor ZeroSecretGatewayService {
             subpath: route.subpath,
             binding: binding,
             normalizedHeaders: normalizedHeaders,
-            body: body
+            body: body,
+            sessionID: matchedSessionID.sessionID
         )
     }
 
@@ -247,7 +288,8 @@ package actor ZeroSecretGatewayService {
         subpath: String,
         binding: ZeroSecretServiceBinding,
         normalizedHeaders: [String: String],
-        body: Data?
+        body: Data?,
+        sessionID: UUID?
     ) async -> ZeroSecretHTTPResponse {
         guard binding.isValidHTTPS,
               let baseURL = URL(string: binding.targetBaseURL),
@@ -255,6 +297,7 @@ package actor ZeroSecretGatewayService {
               !targetHost.isEmpty,
               LocalPermissionTokens.normalizeDomain(targetHost) == binding.allowedHost else {
             await recordExfiltrationAttempt(
+                sessionID: sessionID,
                 summary: "Zero-Secret target host mismatch or non-HTTPS URL for '\(binding.serviceID)'.",
                 target: binding.targetBaseURL
             )
@@ -269,6 +312,7 @@ package actor ZeroSecretGatewayService {
             _ = try PrivateIPRangeGuard.resolveAndValidateHost(targetHost, port: targetPort)
         } catch {
             await recordAudit(
+                sessionID: sessionID,
                 kind: .ssrfBlocked,
                 summary: "Zero-Secret SSRF guard blocked '\(targetHost)': \(error.localizedDescription)",
                 target: targetHost
@@ -293,114 +337,10 @@ package actor ZeroSecretGatewayService {
             binding: binding,
             secret: secret,
             normalizedHeaders: normalizedHeaders,
-            body: body
+            body: body,
+            sessionID: sessionID
         )
         return await performUpstreamRequest(input)
-    }
-
-    private struct ForwardRequestInput {
-        let method: String
-        let baseURL: URL
-        let subpath: String
-        let binding: ZeroSecretServiceBinding
-        let secret: String
-        let normalizedHeaders: [String: String]
-        let body: Data?
-    }
-
-    private func performUpstreamRequest(_ input: ForwardRequestInput) async -> ZeroSecretHTTPResponse {
-        let targetURL: URL
-        switch await resolveValidatedTargetURL(input) {
-        case let .success(resolved):
-            targetURL = resolved
-        case let .failure(errorResponse):
-            return errorResponse.response
-        }
-
-        var request = URLRequest(url: targetURL, timeoutInterval: SandboxTokens.zeroSecretRequestTimeoutSeconds)
-        request.httpMethod = input.method
-        request.httpBody = input.body
-
-        let placeholderHeaderKey = SandboxTokens.zeroSecretPlaceholderHeaderName.lowercased()
-        for (key, value) in input.normalizedHeaders where key != Wire.hostHeader && key != placeholderHeaderKey {
-            if key == Wire.authorizationHeader, value.contains(SandboxTokens.zeroSecretPlaceholderPrefix) {
-                continue
-            }
-            request.setValue(value, forHTTPHeaderField: key)
-        }
-        request.setValue(
-            "\(input.binding.injectionHeaderValuePrefix)\(input.secret)",
-            forHTTPHeaderField: input.binding.injectionHeaderName
-        )
-
-        do {
-            let (data, response) = try await urlSession.data(for: request)
-            let httpResponse = response as? HTTPURLResponse
-            let statusCode = httpResponse?.statusCode ?? SandboxTokens.zeroSecretHTTPStatusOK
-            var responseHeaders: [String: String] = [:]
-            if let contentType = httpResponse?.value(forHTTPHeaderField: Wire.contentTypeHeader) {
-                responseHeaders[Wire.contentTypeHeader] = contentType
-            }
-            return ZeroSecretHTTPResponse(statusCode: statusCode, headers: responseHeaders, body: data)
-        } catch {
-            return ZeroSecretHTTPResponse(
-                statusCode: SandboxTokens.zeroSecretHTTPStatusBadGateway,
-                body: Data("Upstream request failed".utf8)
-            )
-        }
-    }
-
-    private func resolveValidatedTargetURL(
-        _ input: ForwardRequestInput
-    ) async -> Result<URL, ZeroSecretHTTPResponseError> {
-        if input.subpath.hasPrefix(Wire.protocolRelativePrefix) || input.subpath.contains(Wire.schemeDelimiter) {
-            await recordExfiltrationAttempt(
-                summary: "Blocked host override attempt via subpath '\(input.subpath)' for '\(input.binding.serviceID)'.",
-                target: input.subpath
-            )
-            return .failure(
-                ZeroSecretHTTPResponseError(
-                    response: ZeroSecretHTTPResponse(
-                        statusCode: SandboxTokens.zeroSecretHTTPStatusForbidden,
-                        body: Data("Target host override blocked".utf8)
-                    )
-                )
-            )
-        }
-        let cleanSubpath = input.subpath.hasPrefix("/") ? String(input.subpath.dropFirst()) : input.subpath
-        guard let targetURL = cleanSubpath.isEmpty
-            ? input.baseURL
-            : URL(string: cleanSubpath, relativeTo: input.baseURL)?.absoluteURL else {
-            return .failure(
-                ZeroSecretHTTPResponseError(
-                    response: ZeroSecretHTTPResponse(
-                        statusCode: SandboxTokens.zeroSecretHTTPStatusBadRequest,
-                        body: Data("Invalid target path".utf8)
-                    )
-                )
-            )
-        }
-        guard targetURL.scheme?.lowercased() == Wire.httpsScheme,
-              let resolvedHost = targetURL.host,
-              LocalPermissionTokens.normalizeDomain(resolvedHost) == input.binding.allowedHost else {
-            await recordExfiltrationAttempt(
-                summary: "Blocked target host mismatch '\(targetURL.absoluteString)' for '\(input.binding.serviceID)'.",
-                target: targetURL.absoluteString
-            )
-            return .failure(
-                ZeroSecretHTTPResponseError(
-                    response: ZeroSecretHTTPResponse(
-                        statusCode: SandboxTokens.zeroSecretHTTPStatusForbidden,
-                        body: Data("Target host override blocked".utf8)
-                    )
-                )
-            )
-        }
-        return .success(targetURL)
-    }
-
-    private struct ZeroSecretHTTPResponseError: Error {
-        let response: ZeroSecretHTTPResponse
     }
 
     // MARK: - Вспомогательные парсеры и аудит
@@ -414,27 +354,72 @@ package actor ZeroSecretGatewayService {
         return (String(first), subpath)
     }
 
-    private func matchesPlaceholder(_ expected: String, in normalizedHeaders: [String: String]) -> Bool {
-        if normalizedHeaders[SandboxTokens.zeroSecretPlaceholderHeaderName.lowercased()] == expected {
-            return true
+    private struct PlaceholderMatch {
+        let sessionID: UUID?
+    }
+
+    private func ensurePlaceholders(for sessionID: UUID?) -> [String: String] {
+        guard let sessionID else {
+            for serviceID in bindingsByID.keys where placeholderByServiceID[serviceID] == nil {
+                placeholderByServiceID[serviceID] = Self.generatePlaceholderToken()
+            }
+            return placeholderByServiceID
+        }
+        var sessionMap = placeholdersBySessionID[sessionID] ?? [:]
+        for serviceID in bindingsByID.keys where sessionMap[serviceID] == nil {
+            let token = Self.generatePlaceholderToken()
+            sessionMap[serviceID] = token
+            sessionIDByPlaceholderToken[token] = sessionID
+        }
+        placeholdersBySessionID[sessionID] = sessionMap
+        return sessionMap
+    }
+
+    private func extractedToken(in normalizedHeaders: [String: String]) -> String? {
+        if let headerToken = normalizedHeaders[SandboxTokens.zeroSecretPlaceholderHeaderName.lowercased()],
+           !headerToken.isEmpty {
+            return headerToken
         }
         if let auth = normalizedHeaders[Wire.authorizationHeader] {
-            if auth == expected || auth == "\(Wire.bearerPrefix)\(expected)" {
-                return true
+            if auth.hasPrefix(Wire.bearerPrefix) {
+                return String(auth.dropFirst(Wire.bearerPrefix.count))
             }
+            return auth
         }
-        return false
+        return nil
     }
 
-    private func recordExfiltrationAttempt(summary: String, target: String) async {
-        await recordAudit(kind: .secretExfiltrationAttempt, summary: summary, target: target)
+    private func resolveSessionID(in normalizedHeaders: [String: String]) -> UUID? {
+        guard let token = extractedToken(in: normalizedHeaders) else { return nil }
+        return sessionIDByPlaceholderToken[token]
     }
 
-    private func recordAudit(kind: SecurityAuditEventKind, summary: String, target: String) async {
+    private func matchPlaceholder(for serviceID: String, in normalizedHeaders: [String: String]) -> PlaceholderMatch? {
+        guard let candidate = extractedToken(in: normalizedHeaders) else { return nil }
+        if let sessionID = sessionIDByPlaceholderToken[candidate],
+           placeholdersBySessionID[sessionID]?[serviceID] == candidate {
+            return PlaceholderMatch(sessionID: sessionID)
+        }
+        if let globalExpected = placeholderByServiceID[serviceID], candidate == globalExpected {
+            return PlaceholderMatch(sessionID: nil)
+        }
+        return nil
+    }
+
+    func recordExfiltrationAttempt(sessionID: UUID?, summary: String, target: String) async {
+        await recordAudit(sessionID: sessionID, kind: .secretExfiltrationAttempt, summary: summary, target: target)
+    }
+
+    private func recordAudit(
+        sessionID: UUID?,
+        kind: SecurityAuditEventKind,
+        summary: String,
+        target: String
+    ) async {
         guard let auditLogger else { return }
         await auditLogger.record(
             SecurityAuditEvent(
-                sessionID: activeSessionID,
+                sessionID: sessionID,
                 kind: kind,
                 summary: summary,
                 target: target,

@@ -361,7 +361,7 @@ enum LiveOrchestrationAndInspectorPorts {
     ) async throws {
         guard let sessionID else { return }
         if let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) {
-            await services.activateSessionInKernel(manifest)
+            await services.ensureSessionBootstrapped(manifest)
         }
         switch targetState {
         case .stopped:
@@ -370,6 +370,7 @@ enum LiveOrchestrationAndInspectorPorts {
             _ = await services.turnOrchestrator.putSubagentToSleep(sessionID: sessionID, actorTag: actorTag)
         case .working, .standby:
             _ = try await services.kernel.recordSubagentLifecycleTransition(
+                sessionID: sessionID,
                 actorTag: actorTag,
                 state: targetState
             )

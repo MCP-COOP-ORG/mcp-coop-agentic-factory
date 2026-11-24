@@ -128,7 +128,6 @@ package final class RuntimeServiceGraph {
     package let sandboxPolicyService: RuntimeSandboxPolicyService
 
     let escalationBridge = RuntimeEscalationBridge()
-    package var activeKernelSessionID: UUID?
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
     var activeVoiceTranscriptionTask: Task<Void, Never>?
 
@@ -226,13 +225,15 @@ package final class RuntimeServiceGraph {
     }
 
     @discardableResult
-    package func activateSessionInKernel(
+    package func ensureSessionBootstrapped(
         _ manifest: AgentSessionManifest,
         // swiftlint:disable:next discouraged_optional_boolean
         autoCleanPreviousEmptyScratch: Bool? = nil
     ) async -> UUID? {
-        guard activeKernelSessionID != manifest.sessionID else { return nil }
-        let previousSessionID = activeKernelSessionID
+        if await kernel.sessions[manifest.sessionID] != nil {
+            return nil
+        }
+        let previousSessionID = await kernel.lastActivatedSessionID
         let shouldClean = autoCleanPreviousEmptyScratch ?? profileStore.autoCleanEmptyScratchSessions
         guard await (try? kernel.restoreOrBootstrapSession(
             preferredSessionID: manifest.sessionID,
@@ -241,7 +242,6 @@ package final class RuntimeServiceGraph {
         )) != nil else {
             return nil
         }
-        activeKernelSessionID = manifest.sessionID
         if shouldClean,
            let previousSessionID,
            previousSessionID != manifest.sessionID,

@@ -90,6 +90,7 @@ package extension OrchestrationStore {
     /// Закрепляет или открепляет сущность харнесса (`Rule`/`Skill`) с сохранением порядка.
     func togglePinHarnessEntity(_ entityID: String, kind: HarnessEntityKind) async {
         guard kind != .hookEvent else { return }
+        let capturedSessionID = activeSessionID
         let items = orderedHarnessEntities(kind: kind)
         let updated = HarnessEntityOrderEngine.togglePin(
             entityID: entityID,
@@ -98,8 +99,9 @@ package extension OrchestrationStore {
         )
         harnessRibbonSnapshotsByKind[kind] = updated
         do {
-            try await port.saveHarnessRibbonSnapshot(activeSessionID, kind, updated)
+            try await port.saveHarnessRibbonSnapshot(capturedSessionID, kind, updated)
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
@@ -108,6 +110,7 @@ package extension OrchestrationStore {
     /// `Inactive`).
     func reorderHarnessEntity(_ sourceID: String, before targetID: String, kind: HarnessEntityKind) async {
         guard kind != .hookEvent else { return }
+        let capturedSessionID = activeSessionID
         let items = orderedHarnessEntities(kind: kind)
         let updated = HarnessEntityOrderEngine.reorder(
             sourceID: sourceID,
@@ -117,8 +120,9 @@ package extension OrchestrationStore {
         )
         harnessRibbonSnapshotsByKind[kind] = updated
         do {
-            try await port.saveHarnessRibbonSnapshot(activeSessionID, kind, updated)
+            try await port.saveHarnessRibbonSnapshot(capturedSessionID, kind, updated)
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
@@ -136,6 +140,7 @@ package extension OrchestrationStore {
         for actorTag: AgentActorTag,
         isEnabled: Bool
     ) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         var updatedSet = effectiveDisabledHarnessIDs(for: actorTag)
         if isEnabled {
@@ -145,23 +150,27 @@ package extension OrchestrationStore {
         }
 
         do {
-            try await port.setHarnessEntityEnabled(activeSessionID, actorTag, entityID, isEnabled)
+            try await port.setHarnessEntityEnabled(capturedSessionID, actorTag, entityID, isEnabled)
+            guard activeSessionID == capturedSessionID else { return }
             disabledHarnessIDsByAgent[actorTag] = updatedSet
             if actorTag == .mainAgent {
                 disabledHarnessIDs = updatedSet
                 synchronizeHarnessBindingsIfAvailable()
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     /// Сохраняет текущий эффективный профиль агента как постоянный дефолт роли в `agents.json`.
     func saveCurrentHarnessAsRoleDefaults(for actorTag: AgentActorTag) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         let effectiveDisabled = effectiveDisabledHarnessIDs(for: actorTag)
         do {
             try await port.saveAgentHarnessRoleDefaults(actorTag, effectiveDisabled)
+            guard activeSessionID == capturedSessionID else { return }
             roleDefaultDisabledHarnessIDsByAgent[actorTag] = effectiveDisabled
             disabledHarnessIDsByAgent.removeValue(forKey: actorTag)
             if actorTag == .mainAgent {
@@ -169,21 +178,25 @@ package extension OrchestrationStore {
                 synchronizeHarnessBindingsIfAvailable()
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     /// Сбрасывает сессионные переопределения агента к его сохранённому профилю роли (`Role Default`).
     func resetHarnessToRoleDefaults(for actorTag: AgentActorTag) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
-            try await port.resetAgentHarnessToRoleDefaults(activeSessionID, actorTag)
+            try await port.resetAgentHarnessToRoleDefaults(capturedSessionID, actorTag)
+            guard activeSessionID == capturedSessionID else { return }
             disabledHarnessIDsByAgent.removeValue(forKey: actorTag)
             if actorTag == .mainAgent {
                 disabledHarnessIDs = effectiveDisabledHarnessIDs(for: .mainAgent)
                 synchronizeHarnessBindingsIfAvailable()
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
@@ -229,37 +242,45 @@ package extension OrchestrationStore {
 
     /// Выполняет живую проверку здоровья MCP-сервера и обновляет его снимок.
     func checkMCPServerHealth(_ serverID: String) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         checkingHealthMCPServerIDs.insert(serverID)
         defer { checkingHealthMCPServerIDs.remove(serverID) }
 
         do {
-            let updated = try await port.checkMCPServerHealth(activeSessionID, serverID)
+            let updated = try await port.checkMCPServerHealth(capturedSessionID, serverID)
+            guard activeSessionID == capturedSessionID else { return }
             mcpSnapshotsByServerID[updated.serverID] = updated
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     /// Запускает OAuth 2.1 авторизацию для MCP-сервера и обновляет его снимок.
     func authenticateMCPServerOAuth(_ serverID: String) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         authenticatingMCPServerIDs.insert(serverID)
         defer { authenticatingMCPServerIDs.remove(serverID) }
 
         do {
-            let updated = try await port.authenticateMCPServerOAuth(activeSessionID, serverID)
+            let updated = try await port.authenticateMCPServerOAuth(capturedSessionID, serverID)
+            guard activeSessionID == capturedSessionID else { return }
             mcpSnapshotsByServerID[updated.serverID] = updated
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     /// Удаляет ключ секрета MCP-сервера из Keychain.
     func deleteMCPSecret(serverID: String, envKey: String) async {
+        let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
             try await port.deleteMCPSecret(serverID, envKey)
+            guard activeSessionID == capturedSessionID else { return }
             var keys = configuredMCPSecretKeysByServerID[serverID] ?? []
             keys.remove(envKey)
             if keys.isEmpty {
@@ -268,6 +289,7 @@ package extension OrchestrationStore {
                 configuredMCPSecretKeysByServerID[serverID] = keys
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }

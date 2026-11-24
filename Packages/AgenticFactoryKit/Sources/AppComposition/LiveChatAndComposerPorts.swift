@@ -35,7 +35,7 @@ enum LiveChatAndComposerPorts {
             ) },
             cancelTurn: { sessionID in
                 services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
-                await services.kernel.cancelAllActiveTurnExecutions()
+                await services.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
             },
             rollbackToUserPrompt: makeRollbackHandler(services: services, coordinator: coordinator),
             submitGrillAnswers: makeGrillHandler(services: services, coordinator: coordinator),

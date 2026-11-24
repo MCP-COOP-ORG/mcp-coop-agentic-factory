@@ -50,26 +50,35 @@ package struct IsolatedWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable
     package let actorTag: AgentActorTag
     package let snapshotDirectoryPath: String
     package let mechanism: Mechanism
+    package let sourceProjectRootPath: String?
 
     package var snapshotDirectoryURL: URL {
         URL(fileURLWithPath: snapshotDirectoryPath, isDirectory: true)
+    }
+
+    package var sourceProjectRootURL: URL? {
+        sourceProjectRootPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
     package init(
         sessionID: UUID,
         actorTag: AgentActorTag,
         snapshotDirectoryURL: URL,
-        mechanism: Mechanism
+        mechanism: Mechanism,
+        sourceProjectRootURL: URL? = nil
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
         self.snapshotDirectoryPath = snapshotDirectoryURL.path
         self.mechanism = mechanism
+        self.sourceProjectRootPath = sourceProjectRootURL?.path
     }
 }
 
 /// Контракт создания и очистки изолированных рабочих копий для параллельных агентов.
 package protocol WorkspaceSnapshotting: Sendable {
+    var configuredWorktreesRootURL: URL? { get }
+
     func createSnapshot(
         for actorTag: AgentActorTag,
         authority: WorkspaceAuthority
@@ -83,6 +92,10 @@ package protocol WorkspaceSnapshotting: Sendable {
 }
 
 package extension WorkspaceSnapshotting {
+    var configuredWorktreesRootURL: URL? {
+        nil
+    }
+
     func detectCheckoutMetadata(
         for projectRootURL: URL
     ) -> (isGitRepository: Bool, branchName: String?) {

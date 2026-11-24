@@ -82,6 +82,11 @@ struct TelemetryTurnsSplitChartView: View {
                 splitChartContent(colorMap: colorMap)
             }
         }
+        .onChange(of: orchestrationStore.activeSessionID) { _, _ in
+            hoveredSegment = nil
+            clickedTurnPopover = nil
+            isSummaryPopoverPresented = false
+        }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryChartZone)
     }
 

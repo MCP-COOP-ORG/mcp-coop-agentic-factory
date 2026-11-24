@@ -39,6 +39,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/EgressDomainAuthorizationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/HeaderBreadcrumbsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ModalHostAndShowcaseTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/MultiSessionBinderIsolationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/PipelineLivePortsAndBinderTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ZeroTrustCompositionIntegrationTests.swift"
 relations:
@@ -92,4 +93,4 @@ Hexagonal dependency injection root wiring headless Engine*/PlatformServices bac
 - Every disk, Git, Keychain, or AST/context operation triggered by UI ports executes inside @concurrent helpers off @MainActor.
 
 ## 3. State & Data Rules
-- Coordinates the active runtime session lifecycle, wires SandboxEgressProxyService domain authorization (project allowlist, session rules, and interactive escalation modals off @MainActor), and bridges asynchronous background outcomes back onto main-actor stores.
+- Coordinates multi-session runtime bootstrapping (`ensureSessionBootstrapped`), routes all turn streaming callbacks, security audit events, and egress domain authorizations by explicit `sessionID`, and performs full per-session teardown (turn cancellation, policy/egress/secret/Micro-VM eviction, and worktree removal) on session deletion.

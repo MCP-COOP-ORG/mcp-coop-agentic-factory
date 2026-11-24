@@ -77,9 +77,10 @@ extension AgentKernel {
                 turnID: turnID,
                 technicalReason: errorMessage
             )
-            try? await emitRuntimeLog(failRecord)
+            try? await emitRuntimeLog(failRecord, sessionID: request.sessionID)
         }
         _ = try? await dispatchStopHooks(
+            sessionID: request.sessionID,
             actorTag: request.actorTag,
             activeHookTileIDs: request.activeHookTileIDs,
             customHooks: request.customHooks
@@ -97,12 +98,14 @@ extension AgentKernel {
     ) async -> AgentKernelOnlineTurnResult {
         await recordModifiedPathsForTurn(
             result.modifiedPaths,
+            sessionID: request.sessionID,
             actorTag: request.actorTag,
             steps: result.steps,
             existingChangedFiles: request.existingChangedFiles
         )
         let artifacts: [AgentArtifactItem] = await (try? extractAndRecordResponseArtifacts(
             from: result.response,
+            sessionID: request.sessionID,
             actorTag: request.actorTag
         )) ?? []
         let hasPlanArtifact = artifacts.contains { $0.kind == AgentArtifactKind.plan }
@@ -114,9 +117,14 @@ extension AgentKernel {
         let finalSteps = activationStep.map { [$0] + result.steps } ?? result.steps
         if !result.response.isEmpty || !finalSteps.isEmpty {
             try? await recordAgentResponse(
-                extracted.cleanedMarkdownText, eventID: turnResponseEventID, steps: finalSteps,
-                totalDurationMilliseconds: result.duration, hasFileChangesInTurn: !result.modifiedPaths.isEmpty,
-                grillQuestion: extracted.grillQuestion, hasActionablePlan: extracted.hasActionablePlan,
+                extracted.cleanedMarkdownText,
+                sessionID: request.sessionID,
+                eventID: turnResponseEventID,
+                steps: finalSteps,
+                totalDurationMilliseconds: result.duration,
+                hasFileChangesInTurn: !result.modifiedPaths.isEmpty,
+                grillQuestion: extracted.grillQuestion,
+                hasActionablePlan: extracted.hasActionablePlan,
                 actorTag: request.actorTag
             )
         }
@@ -126,8 +134,9 @@ extension AgentKernel {
             commandCount: result.steps.count,
             durationMilliseconds: result.duration
         )
-        try? await emitRuntimeLog(completedRecord)
+        try? await emitRuntimeLog(completedRecord, sessionID: request.sessionID)
         _ = try? await dispatchStopHooks(
+            sessionID: request.sessionID,
             actorTag: request.actorTag,
             activeHookTileIDs: request.activeHookTileIDs,
             customHooks: request.customHooks
@@ -141,6 +150,7 @@ extension AgentKernel {
 
     func recordModifiedPathsForTurn(
         _ modifiedPaths: [String],
+        sessionID: UUID,
         actorTag: AgentActorTag,
         steps: [ConversationAgentStepItem],
         existingChangedFiles: [AgentChangedFileItem]
@@ -153,7 +163,13 @@ extension AgentKernel {
                 && !steps.contains { isWriteOrEditStep($0, relativePath: relativePath, fileName: fileName) }
             guard !attributedToSubagent else { continue }
             let dir = InspectorFileSyntaxTokens.normalizeDirectoryPath(nsPath.deletingLastPathComponent)
-            try? await recordFileChange(directoryPath: dir, fileName: fileName, kind: .modified, actorTag: actorTag)
+            try? await recordFileChange(
+                sessionID: sessionID,
+                directoryPath: dir,
+                fileName: fileName,
+                kind: .modified,
+                actorTag: actorTag
+            )
         }
     }
 
@@ -177,23 +193,30 @@ extension AgentKernel {
         let turnID = input.turnID
         let turnResponseEventID = input.turnResponseEventID
         let sessionID = input.sessionID
-        let turnIndex = input.turnIndex
         let request = input.request
-        let runningTurn = input.runningTurn
-        let callbacks = input.callbacks
 
         let onLog: @Sendable (AgentRuntimeLogRecord) async -> Void = { [self] record in
             let enriched = activityLogger.attachingTurnID(turnID, to: record)
-            try? await self.emitRuntimeLog(enriched)
+            try? await self.emitRuntimeLog(enriched, sessionID: sessionID)
         }
         let onFileCheckpoint: @Sendable (String) async -> Void = { [self] path in
-            guard let id = await self.lastSubmittedUserPromptEventID else { return }
-            try? await self.captureFileCheckpointIfNeeded(forTurnUserEventID: id, relativePath: path)
+            let checkpointTurnID: UUID? = if let explicitTurnID = request.turnID {
+                explicitTurnID
+            } else {
+                await self.lastSubmittedUserPromptEventID(for: sessionID)
+            }
+            guard let id = checkpointTurnID else { return }
+            try? await self.captureFileCheckpointIfNeeded(
+                sessionID: sessionID,
+                forTurnUserEventID: id,
+                relativePath: path
+            )
         }
         let onTurnCheckpoint: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async
             -> Void = { [self] partial, steps, ms, changed in
                 try? await self.recordAgentResponse(
                     partial,
+                    sessionID: sessionID,
                     eventID: turnResponseEventID,
                     steps: steps,
                     totalDurationMilliseconds: ms,
@@ -201,7 +224,26 @@ extension AgentKernel {
                     actorTag: actorTag
                 )
             }
-        let onTelemetry: @Sendable (CognitiveStepTelemetryReport) async -> Void = { [self] report in
+        let onTelemetry = makeOnlineTelemetryCallback(input: input, stepCounter: stepCounter)
+        return OnlineRunnerCallbacksBundle(
+            onLog: onLog,
+            onFileCheckpoint: onFileCheckpoint,
+            onTurnCheckpoint: onTurnCheckpoint,
+            onTelemetry: onTelemetry
+        )
+    }
+
+    private func makeOnlineTelemetryCallback(
+        input: OnlineTurnRunnerInput,
+        stepCounter: NonisolatedStepIndexCounter
+    ) -> @Sendable (CognitiveStepTelemetryReport) async -> Void {
+        let sessionID = input.sessionID
+        let turnID = input.turnID
+        let turnIndex = input.turnIndex
+        let request = input.request
+        let runningTurn = input.runningTurn
+        let callbacks = input.callbacks
+        return { [self] report in
             let record = AgentTelemetryStepRecord(
                 projectID: request.projectID, projectName: request.projectName, sessionID: sessionID, turnID: turnID,
                 turnIndex: turnIndex, promptPreview: request.fallbackPromptText, stepIndex: stepCounter.next(),
@@ -219,12 +261,6 @@ extension AgentKernel {
             try? await self.recordTelemetryStep(record)
             await callbacks.onTelemetryUpdated(runningTurn)
         }
-        return OnlineRunnerCallbacksBundle(
-            onLog: onLog,
-            onFileCheckpoint: onFileCheckpoint,
-            onTurnCheckpoint: onTurnCheckpoint,
-            onTelemetry: onTelemetry
-        )
     }
 
     private func runReActLoopRunner(
@@ -309,7 +345,11 @@ extension AgentKernel {
                         onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
                         onBranchTurnRecorded: { module, req, resp in
                             try? await self.recordCognitiveBranchTurn(
-                                module: module, requestText: req, responseText: resp, actorTag: actorTag
+                                sessionID: input.sessionID,
+                                module: module,
+                                requestText: req,
+                                responseText: resp,
+                                actorTag: actorTag
                             )
                         },
                         onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,

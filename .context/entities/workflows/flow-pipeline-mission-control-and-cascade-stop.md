@@ -5,7 +5,7 @@ title: "Pipeline Mission Control Live Activity, Grid Persistence & Cascade Stop 
 summary: "End-to-end flow for the 3-tier Pipeline Mission Control console: live [MA]/subagent/cognitive/harness telemetry streaming, session-scoped Pin/Drag-and-Drop and fallback chain persistence, and targeted vs cascading Stop/Sleep execution."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-24"
 tags: ["pipeline-mission-control", "live-activity", "cascade-stop", "grid-persistence"]
 relations:
   - type: "ROUTES_TO"
@@ -36,6 +36,6 @@ End-to-end flow for the 3-tier Pipeline Mission Control console: live `[MA]`/sub
 - **Step 4 (Targeted vs Cascading Stop & Sleep):** Clicking `Stop` on a `.working` subagent cancels only that subagent task via `SubagentOrchestrationService` without aborting `[MA]`; clicking `Sleep` resets its memory and KV branch to `.sleeping`; clicking `[MA]`'s contextual cascade `Stop` cancels `[MA]` and all `.working` subagents together and resets `liveActivity` to `.idle`.
 
 ## 2. Behavioral & Failure Guarantees
-- **G1 (Zero Stuck Activity Indicators):** Turn completion, cancellation, error, or session switch deterministically resets `OrchestrationStore.liveActivity` to `.idle`.
+- **G1 (Zero Stuck Activity Indicators & Scoped Stop):** Live pipeline activity is partitioned per session (`OrchestrationStore.liveActivityBySessionID`); turn completion, error, or targeted/cascading `Stop` resets `liveActivity` and `AgentKernel` execution state strictly for that `sessionID` without interrupting concurrent chats.
 - **G2 (Strict `[DEC]` Isolation & Honest `Models (0)`):** Automatic resolution never substitutes a generative `Default` model into `[DEC]`, and explicitly disabling all models in any slot stores `[]` with explicit `Loop`/`Graph` degradation hints instead of falling back silently.
 - **G3 (Non-Blocking Session Persistence):** All `manifest.json` reads and writes for `Pin`/order and slot chains execute inside `@concurrent` background helpers (`SE-0461`), keeping `@MainActor` free during drag-and-drop and live streaming.

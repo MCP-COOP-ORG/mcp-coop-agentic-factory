@@ -27,14 +27,29 @@ enum SandboxEgressProxyError: Error, LocalizedError, Sendable, Equatable {
 /// Асинхронный делегат авторизации исходящего сетевого домена `(normalizedDomain, port) -> isAllowed`.
 package typealias SandboxDomainAuthorizationHandler = @Sendable (String, UInt16) async -> Bool
 
+/// Асинхронный делегат авторизации исходящего сетевого домена с привязкой к `sessionID`.
+package typealias SandboxSessionDomainAuthorizationHandler = @Sendable (String, UInt16, UUID?) async -> Bool
+
 /// Протокол управления локальным исходящим прокси сессии.
 package protocol SandboxEgressProxying: Sendable {
     func start() async throws -> SandboxEgressProxyEndpoint
     func stop() async
     func currentEndpoint() async -> SandboxEgressProxyEndpoint?
     func allowDomainForSession(_ domain: String) async
+    func allowDomainForSession(_ domain: String, sessionID: UUID?) async
     func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) async
     func authorizeDomain(_ domain: String, port: UInt16) async -> Bool
+    func authorizeDomain(_ domain: String, port: UInt16, sessionID: UUID?) async -> Bool
+}
+
+package extension SandboxEgressProxying {
+    func allowDomainForSession(_ domain: String, sessionID: UUID?) async {
+        await allowDomainForSession(domain)
+    }
+
+    func authorizeDomain(_ domain: String, port: UInt16, sessionID _: UUID?) async -> Bool {
+        await authorizeDomain(domain, port: port)
+    }
 }
 
 /// Актор локального прокси на `127.0.0.1:<ephemeralPort>`, проверяющий `Proxy-Authorization`, политику доменов и
@@ -55,8 +70,10 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     private var listener: NWListener?
     private var endpoint: SandboxEgressProxyEndpoint?
     private var sessionAllowedDomains: Set<String>
+    private var sessionAllowedDomainsBySessionID: [UUID: Set<String>] = [:]
     private var allowedLoopbackPorts: Set<UInt16>
     private var domainAuthorizationHandler: SandboxDomainAuthorizationHandler?
+    private var sessionDomainAuthorizationHandler: SandboxSessionDomainAuthorizationHandler?
     private var pendingDomainChecks: [String: Task<Bool, Never>] = [:]
     private var activeTasks: [UUID: Task<Void, Never>] = [:]
 
@@ -70,19 +87,38 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         self.domainAuthorizationHandler = domainAuthorizationHandler
     }
 
-    package func setDomainAuthorizationHandler(_ handler: SandboxDomainAuthorizationHandler?) {
-        self.domainAuthorizationHandler = handler
+    package func setSessionDomainAuthorizationHandler(_ handler: SandboxSessionDomainAuthorizationHandler?) {
+        self.sessionDomainAuthorizationHandler = handler
     }
 
-    package func allowDomainForSession(_ domain: String) {
+    // swiftlint:disable:next async_without_await
+    package func allowDomainForSession(_ domain: String) async {
+        await allowDomainForSession(domain, sessionID: nil)
+    }
+
+    // swiftlint:disable:next async_without_await
+    package func allowDomainForSession(_ domain: String, sessionID: UUID?) async {
         let normalized = Self.normalizeDomain(domain)
-        if !normalized.isEmpty {
+        guard !normalized.isEmpty else { return }
+        if let sessionID {
+            _ = sessionAllowedDomainsBySessionID[sessionID, default: []].insert(normalized)
+        } else {
             _ = sessionAllowedDomains.insert(normalized)
         }
     }
 
-    package func allowedSessionDomains() -> Set<String> {
-        sessionAllowedDomains
+    // swiftlint:disable:next async_without_await
+    package func clearSessionAllowedDomains(for sessionID: UUID) async {
+        sessionAllowedDomainsBySessionID.removeValue(forKey: sessionID)
+    }
+
+    package func allowedSessionDomains(for sessionID: UUID? = nil) -> Set<String> {
+        if let sessionID {
+            return sessionAllowedDomainsBySessionID[sessionID] ?? []
+        }
+        return sessionAllowedDomains.union(
+            sessionAllowedDomainsBySessionID.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        )
     }
 
     package func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) {
@@ -90,9 +126,13 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     }
 
     package func authorizeDomain(_ domain: String, port: UInt16) async -> Bool {
+        await authorizeDomain(domain, port: port, sessionID: nil)
+    }
+
+    package func authorizeDomain(_ domain: String, port: UInt16, sessionID: UUID?) async -> Bool {
         let normalized = Self.normalizeDomain(domain)
         guard !normalized.isEmpty, port > 0 else { return false }
-        return await evaluateDomainPolicy(normalized, port: port)
+        return await evaluateDomainPolicy(normalized, port: port, sessionID: sessionID)
     }
 
     package func currentEndpoint() -> SandboxEgressProxyEndpoint? {
@@ -184,20 +224,30 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         )
     }
 
-    private func evaluateDomainPolicy(_ normalizedDomain: String, port: UInt16) async -> Bool {
-        if Self.matchesAllowedDomains(normalizedDomain, in: sessionAllowedDomains) {
+    private func evaluateDomainPolicy(
+        _ normalizedDomain: String,
+        port: UInt16,
+        sessionID: UUID? = nil
+    ) async -> Bool {
+        let scopedDomains = sessionID.map { sessionAllowedDomainsBySessionID[$0] ?? [] } ?? sessionAllowedDomains
+        if Self.matchesAllowedDomains(normalizedDomain, in: scopedDomains) {
             return true
         }
-        if let inFlight = pendingDomainChecks[normalizedDomain] {
+        let checkKey = "\(sessionID?.uuidString ?? "global")|\(normalizedDomain)"
+        if let inFlight = pendingDomainChecks[checkKey] {
             return await inFlight.value
         }
-        guard let handler = domainAuthorizationHandler else {
+        let checkTask: Task<Bool, Never>
+        if let sessionHandler = sessionDomainAuthorizationHandler {
+            checkTask = Task<Bool, Never> { await sessionHandler(normalizedDomain, port, sessionID) }
+        } else if let handler = domainAuthorizationHandler {
+            checkTask = Task<Bool, Never> { await handler(normalizedDomain, port) }
+        } else {
             return false
         }
-        let checkTask = Task<Bool, Never> { await handler(normalizedDomain, port) }
-        pendingDomainChecks[normalizedDomain] = checkTask
+        pendingDomainChecks[checkKey] = checkTask
         let approved = await checkTask.value
-        _ = pendingDomainChecks.removeValue(forKey: normalizedDomain)
+        _ = pendingDomainChecks.removeValue(forKey: checkKey)
         return approved
     }
 

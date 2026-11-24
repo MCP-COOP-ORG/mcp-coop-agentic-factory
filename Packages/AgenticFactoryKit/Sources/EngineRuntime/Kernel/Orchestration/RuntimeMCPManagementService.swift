@@ -186,13 +186,14 @@ package struct RuntimeMCPManagementService: Sendable {
     package func attachResource(
         serverID: String,
         uri: String,
+        sessionID: UUID,
         actorTag: AgentActorTag = .mainAgent,
         kernel: AgentKernel
     ) async throws -> AgentArtifactItem {
-        let authority: WorkspaceAuthority = if let active = await kernel.state.activeAuthority {
-            active
+        let authority: WorkspaceAuthority = if let existing = await kernel.authority(for: sessionID) {
+            existing
         } else {
-            try await kernel.bootstrapSession()
+            try await kernel.bootstrapSession(sessionID: sessionID)
         }
 
         let item = try await resourceAttacher.attachResource(
@@ -201,7 +202,7 @@ package struct RuntimeMCPManagementService: Sendable {
             sessionID: authority.sessionID,
             actorTag: actorTag
         )
-        try await kernel.recordArtifact(item, actorTag: actorTag)
+        try await kernel.recordArtifact(item, sessionID: authority.sessionID, actorTag: actorTag)
         return item
     }
 
@@ -209,6 +210,7 @@ package struct RuntimeMCPManagementService: Sendable {
     /// сессии.
     package func attachResourceFromCanonicalURI(
         _ canonicalMCPURI: String,
+        sessionID: UUID,
         actorTag: AgentActorTag = .mainAgent,
         kernel: AgentKernel
     ) async throws -> AgentArtifactItem? {
@@ -218,6 +220,7 @@ package struct RuntimeMCPManagementService: Sendable {
         return try await attachResource(
             serverID: parsed.serverID,
             uri: parsed.resourceURI,
+            sessionID: sessionID,
             actorTag: actorTag,
             kernel: kernel
         )

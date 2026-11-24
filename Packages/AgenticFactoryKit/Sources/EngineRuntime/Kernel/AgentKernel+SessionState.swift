@@ -1,0 +1,105 @@
+// ABOUTME: EngineRuntime/Kernel/AgentKernel+SessionState.swift
+// ROLE: Изолированное per-session состояние AgentKernel (SessionRuntimeState) и хелперы доступа по sessionID.
+// BOUNDARIES: Запрещены @MainActor, SwiftUI, AppKit, @Observable и AppStrings; доступ только внутри модуля EngineRuntime.
+// CONTEXT: Обеспечивает физическую изоляцию состояния, манифестов и чекпоинтов нескольких параллельных чат-сессий.
+
+package import Domain
+package import Foundation
+import EngineSandbox
+
+/// Изолированный срез рантайм-состояния одной чат-сессии внутри `AgentKernel`.
+package struct SessionRuntimeState: Sendable {
+    package var state: AgentKernel.State
+    package var manifest: AgentSessionManifest
+    package var activeExecutingAgents: Set<AgentActorTag>
+    package var activeSnapshotsByAgent: [AgentActorTag: IsolatedWorkspaceSnapshot]
+    package var lastSubmittedUserPromptEventID: UUID?
+    var turnFileCheckpoints: [UUID: [String: AgentKernel.TurnFileBackupEntry]]
+
+    package init(
+        state: AgentKernel.State,
+        manifest: AgentSessionManifest,
+        activeExecutingAgents: Set<AgentActorTag> = [],
+        activeSnapshotsByAgent: [AgentActorTag: IsolatedWorkspaceSnapshot] = [:],
+        lastSubmittedUserPromptEventID: UUID? = nil
+    ) {
+        self.state = state
+        self.manifest = manifest
+        self.activeExecutingAgents = activeExecutingAgents
+        self.activeSnapshotsByAgent = activeSnapshotsByAgent
+        self.lastSubmittedUserPromptEventID = lastSubmittedUserPromptEventID
+        self.turnFileCheckpoints = [:]
+    }
+}
+
+package extension AgentKernel {
+    /// Возвращает текущее состояние конечного автомата для указанной сессии (`.uninitialized`, если не загружена).
+    func state(for sessionID: UUID) -> State {
+        if bootstrappingSessionIDs.contains(sessionID) {
+            return .bootstrappingSession(sessionID)
+        }
+        return sessions[sessionID]?.state ?? .uninitialized
+    }
+
+    /// Возвращает `WorkspaceAuthority` активной сессии, если она находится в состоянии `.ready` или `.executingTurn`.
+    func authority(for sessionID: UUID) -> WorkspaceAuthority? {
+        sessions[sessionID]?.state.activeAuthority
+    }
+
+    /// Возвращает `WorkspaceAuthority` для сессии или выбрасывает `AgentKernelError.invalidStateTransition`.
+    func requireAuthority(for sessionID: UUID) throws(AgentKernelError) -> WorkspaceAuthority {
+        guard let authority = sessions[sessionID]?.state.activeAuthority else {
+            throw AgentKernelError.invalidStateTransition(
+                current: state(for: sessionID).label,
+                expected: State.readyLabel
+            )
+        }
+        return authority
+    }
+
+    /// Возвращает множество активных исполняющихся агентов (`[MA]`, `[SA-N]`) строго для указанной сессии.
+    func activeExecutingAgents(for sessionID: UUID) -> Set<AgentActorTag> {
+        sessions[sessionID]?.activeExecutingAgents ?? []
+    }
+
+    /// Возвращает кэшированный манифест указанной сессии, если он загружен в `AgentKernel`.
+    func manifest(for sessionID: UUID) -> AgentSessionManifest? {
+        sessions[sessionID]?.manifest
+    }
+
+    /// Возвращает `eventID` последнего отправленного пользовательского промпта для указанной сессии.
+    func lastSubmittedUserPromptEventID(for sessionID: UUID) -> UUID? {
+        sessions[sessionID]?.lastSubmittedUserPromptEventID
+    }
+}
+
+extension AgentKernel {
+    func touchSessionManifestTimestamp(sessionID: UUID, autoTitleFromPrompt prompt: String? = nil) async throws {
+        let cachedManifest = sessions[sessionID]?.manifest
+        let fallbackManifest: AgentSessionManifest? = if cachedManifest == nil {
+            try? await sessionStore.loadManifest(sessionID: sessionID)
+        } else {
+            nil
+        }
+        guard var manifest = cachedManifest ?? fallbackManifest else { return }
+        manifest.updatedAt = Date()
+        if let prompt, !manifest.isCustomTitle, let autoTitle = makeAutoTitle(from: prompt) {
+            manifest.title = autoTitle
+            manifest.isCustomTitle = true
+        }
+        try await sessionStore.saveManifest(manifest)
+        if sessions[sessionID] != nil {
+            sessions[sessionID]?.manifest = manifest
+        }
+    }
+
+    func makeAutoTitle(from prompt: String) -> String? {
+        guard let firstLine = prompt
+            .components(separatedBy: .newlines)
+            .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+            .first(where: { !$0.isEmpty }) else { return nil }
+        guard firstLine.count > SandboxTokens.sessionAutoTitleMaxCharacters else { return firstLine }
+        return String(firstLine.prefix(SandboxTokens.sessionAutoTitleMaxCharacters))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

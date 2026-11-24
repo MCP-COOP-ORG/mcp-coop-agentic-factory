@@ -54,15 +54,27 @@ enum MCPSessionPoolTokens: Sendable {
     static let zeroPromptsCount = 0
 }
 
+/// Ключ изоляции MCP-сессии по корню рабочей области и идентификатору сервера.
+struct MCPSessionPoolKey: Hashable, Sendable {
+    let workspaceRootPath: String
+    let serverID: String
+}
+
 /// Управляет пулом живых сессий `MCP.Client` с жёсткими таймаутами рукопожатия и вызовов инструментов.
 package actor MCPSessionPool: MCPSessionPooling {
     let keychain: any MCPKeychainStoring
     let schemaAdapter = MCPToolSchemaAdapter()
     let handshakeTimeoutMilliseconds: Int
     private let toolCallTimeoutMilliseconds: Int
-    var activeRoots: [URL] = []
-    var sessions: [String: (client: Client, transport: any Transport)] = [:]
-    var snapshots: [String: MCPServerSessionSnapshot] = [:]
+    var activeRootsByPath: [String: URL] = [:]
+    var activeRoots: [URL] {
+        activeRootsByPath.keys.sorted().compactMap { activeRootsByPath[$0] }
+    }
+
+    var sessions: [MCPSessionPoolKey: (client: Client, transport: any Transport)] = [:]
+    var snapshotsByKey: [MCPSessionPoolKey: MCPServerSessionSnapshot] = [:]
+    var connectedDescriptorsByKey: [MCPSessionPoolKey: HarnessEntityDescriptor] = [:]
+    var latestWorkspaceRootPath: String = ""
     private var escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)?
     var egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
 
@@ -82,7 +94,7 @@ package actor MCPSessionPool: MCPSessionPooling {
 
     // swiftlint:disable:next async_without_await
     package func currentSnapshots() async -> [String: MCPServerSessionSnapshot] {
-        snapshots
+        snapshots(forWorkspaceRootPath: latestWorkspaceRootPath, includeOtherWorkspacesFallback: true)
     }
 
     package func currentRoots() -> [URL] {
@@ -93,57 +105,53 @@ package actor MCPSessionPool: MCPSessionPooling {
         servers: [HarnessEntityDescriptor],
         workspaceAuthority: WorkspaceAuthority?
     ) async -> [String: MCPServerSessionSnapshot] {
+        let rootPath = Self.normalizedRootPath(for: workspaceAuthority)
+        latestWorkspaceRootPath = rootPath
         let activeIDs = Set(servers.map(\.id))
-        for serverID in Array(sessions.keys) where !activeIDs.contains(serverID) {
-            await disconnectServer(serverID: serverID)
+        let staleKeys = sessions.keys.filter { $0.workspaceRootPath == rootPath && !activeIDs.contains($0.serverID) }
+        for key in staleKeys {
+            await disconnectSession(for: key)
         }
         for server in servers {
             _ = await connectOrCheckServer(server: server, workspaceAuthority: workspaceAuthority)
         }
-        return snapshots
+        return snapshots(forWorkspaceRootPath: rootPath, includeOtherWorkspacesFallback: false)
     }
 
     package func connectOrCheckServer(
         server: HarnessEntityDescriptor,
         workspaceAuthority: WorkspaceAuthority?
     ) async -> MCPServerSessionSnapshot {
+        let rootPath = Self.normalizedRootPath(for: workspaceAuthority)
+        latestWorkspaceRootPath = rootPath
+        let key = MCPSessionPoolKey(workspaceRootPath: rootPath, serverID: server.id)
+
         guard case let .mcpServer(transportKind, envKeys) = server.payload else {
-            let snap = MCPServerSessionSnapshot(
-                serverID: server.id,
-                serverTitle: server.title,
-                scope: server.scope,
-                transport: .stdio(command: "", args: []),
-                status: .error(message: MCPSessionPoolTokens.notMCPServerError)
-            )
-            snapshots[server.id] = snap
-            return snap
+            return recordInvalidMCPServerSnapshot(server: server, poolKey: key)
         }
 
-        let missingKeys = envKeys.filter {
-            (try? keychain.loadServerSecret(serverID: server.id, keyName: $0))?.isEmpty ?? true
-        }
-        if !missingKeys.isEmpty {
-            let reason = "\(MCPSessionPoolTokens.missingSecretsPrefix)\(missingKeys.joined(separator: HarnessTokens.commaSeparator))"
-            let snap = MCPServerSessionSnapshot(
-                serverID: server.id,
-                serverTitle: server.title,
-                scope: server.scope,
-                transport: transportKind,
-                requiredEnvKeys: envKeys,
-                status: .authRequired(reason: reason)
-            )
-            snapshots[server.id] = snap
-            return snap
+        if let cached = cachedConnectedSnapshotIfUnchanged(for: key, server: server) {
+            return cached
         }
 
-        await disconnectServer(serverID: server.id)
+        if let missingSecretSnapshot = checkMissingSecretsSnapshot(
+            server: server,
+            transportKind: transportKind,
+            envKeys: envKeys,
+            poolKey: key
+        ) {
+            return missingSecretSnapshot
+        }
+
+        await disconnectSession(for: key)
 
         let transport: any Transport
         switch await resolveServerTransport(
             server: server,
             transportKind: transportKind,
             envKeys: envKeys,
-            workspaceAuthority: workspaceAuthority
+            workspaceAuthority: workspaceAuthority,
+            poolKey: key
         ) {
         case let .success(resolvedTransport):
             transport = resolvedTransport
@@ -157,32 +165,30 @@ package actor MCPSessionPool: MCPSessionPooling {
             transportKind: transportKind,
             envKeys: envKeys,
             client: client,
-            transport: transport
+            transport: transport,
+            poolKey: key
         )
     }
 
     package func disconnectServer(serverID: String) async {
-        if let entry = sessions.removeValue(forKey: serverID) {
-            await entry.client.disconnect()
-            await entry.transport.disconnect()
+        let preferredKey = MCPSessionPoolKey(workspaceRootPath: latestWorkspaceRootPath, serverID: serverID)
+        if sessions[preferredKey] != nil || snapshotsByKey[preferredKey] != nil {
+            await disconnectSession(for: preferredKey)
+            return
         }
-        if let existing = snapshots[serverID] {
-            snapshots[serverID] = MCPServerSessionSnapshot(
-                serverID: existing.serverID,
-                serverTitle: existing.serverTitle,
-                scope: existing.scope,
-                transport: existing.transport,
-                requiredEnvKeys: existing.requiredEnvKeys,
-                status: .disconnected
-            )
+        let matchingKeys = Set(sessions.keys.filter { $0.serverID == serverID })
+            .union(snapshotsByKey.keys.filter { $0.serverID == serverID })
+        for key in matchingKeys {
+            await disconnectSession(for: key)
         }
     }
 
     package func disconnectAll() async {
-        for serverID in Array(sessions.keys) {
-            await disconnectServer(serverID: serverID)
+        for key in Array(sessions.keys) {
+            await disconnectSession(for: key)
         }
-        snapshots.removeAll()
+        snapshotsByKey.removeAll()
+        connectedDescriptorsByKey.removeAll()
     }
 
     package func callTool(
@@ -190,7 +196,7 @@ package actor MCPSessionPool: MCPSessionPooling {
         toolName: String,
         argumentsJSON: String
     ) async throws -> AgentToolExecutionOutput {
-        guard let (client, transport) = sessions[serverID] else {
+        guard let (client, transport) = resolveActiveSession(for: serverID) else {
             throw MCPSessionPoolError.serverNotConnected(serverID: serverID)
         }
         let args: [String: Value]? = {
@@ -250,7 +256,7 @@ package actor MCPSessionPool: MCPSessionPooling {
         serverID: String,
         uri: String
     ) async throws -> MCPResourceReadPayload {
-        guard let (client, transport) = sessions[serverID] else {
+        guard let (client, transport) = resolveActiveSession(for: serverID) else {
             throw MCPSessionPoolError.serverNotConnected(serverID: serverID)
         }
         let timeoutMs = toolCallTimeoutMilliseconds
@@ -292,10 +298,115 @@ package actor MCPSessionPool: MCPSessionPooling {
     }
 
     package func updateActiveRoots(_ roots: [URL]) async {
-        self.activeRoots = roots
+        var didAddNewRoot = false
+        for root in roots {
+            let canonical = root.resolvingSymlinksInPath().standardizedFileURL
+            if activeRootsByPath[canonical.path] == nil {
+                activeRootsByPath[canonical.path] = canonical
+                didAddNewRoot = true
+            }
+        }
+        guard didAddNewRoot else { return }
         for (_, entry) in sessions {
             try? await entry.client.notifyRootsChanged()
         }
+    }
+
+    private func disconnectSession(for key: MCPSessionPoolKey) async {
+        connectedDescriptorsByKey.removeValue(forKey: key)
+        if let entry = sessions.removeValue(forKey: key) {
+            await entry.client.disconnect()
+            await entry.transport.disconnect()
+        }
+        if let existing = snapshotsByKey[key] {
+            snapshotsByKey[key] = MCPServerSessionSnapshot(
+                serverID: existing.serverID,
+                serverTitle: existing.serverTitle,
+                scope: existing.scope,
+                transport: existing.transport,
+                requiredEnvKeys: existing.requiredEnvKeys,
+                status: .disconnected
+            )
+        }
+    }
+
+    private func resolveActiveSession(for serverID: String) -> (client: Client, transport: any Transport)? {
+        let preferredKey = MCPSessionPoolKey(workspaceRootPath: latestWorkspaceRootPath, serverID: serverID)
+        if let preferred = sessions[preferredKey] {
+            return preferred
+        }
+        return sessions.first(where: { $0.key.serverID == serverID })?.value
+    }
+
+    private func snapshots(
+        forWorkspaceRootPath rootPath: String,
+        includeOtherWorkspacesFallback: Bool
+    ) -> [String: MCPServerSessionSnapshot] {
+        var result: [String: MCPServerSessionSnapshot] = [:]
+        if includeOtherWorkspacesFallback {
+            for (key, snap) in snapshotsByKey where key.workspaceRootPath != rootPath {
+                result[key.serverID] = snap
+            }
+        }
+        for (key, snap) in snapshotsByKey where key.workspaceRootPath == rootPath {
+            result[key.serverID] = snap
+        }
+        return result
+    }
+
+    private static func normalizedRootPath(for workspaceAuthority: WorkspaceAuthority?) -> String {
+        workspaceAuthority?.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL.path ?? ""
+    }
+
+    private func recordInvalidMCPServerSnapshot(
+        server: HarnessEntityDescriptor,
+        poolKey: MCPSessionPoolKey
+    ) -> MCPServerSessionSnapshot {
+        let snap = MCPServerSessionSnapshot(
+            serverID: server.id,
+            serverTitle: server.title,
+            scope: server.scope,
+            transport: .stdio(command: "", args: []),
+            status: .error(message: MCPSessionPoolTokens.notMCPServerError)
+        )
+        snapshotsByKey[poolKey] = snap
+        return snap
+    }
+
+    private func cachedConnectedSnapshotIfUnchanged(
+        for key: MCPSessionPoolKey,
+        server: HarnessEntityDescriptor
+    ) -> MCPServerSessionSnapshot? {
+        guard sessions[key] != nil,
+              connectedDescriptorsByKey[key] == server,
+              let existingSnapshot = snapshotsByKey[key],
+              case .connected = existingSnapshot.status else {
+            return nil
+        }
+        return existingSnapshot
+    }
+
+    private func checkMissingSecretsSnapshot(
+        server: HarnessEntityDescriptor,
+        transportKind: HarnessMCPTransportKind,
+        envKeys: [String],
+        poolKey: MCPSessionPoolKey
+    ) -> MCPServerSessionSnapshot? {
+        let missingKeys = envKeys.filter {
+            (try? keychain.loadServerSecret(serverID: server.id, keyName: $0))?.isEmpty ?? true
+        }
+        guard !missingKeys.isEmpty else { return nil }
+        let reason = "\(MCPSessionPoolTokens.missingSecretsPrefix)\(missingKeys.joined(separator: HarnessTokens.commaSeparator))"
+        let snap = MCPServerSessionSnapshot(
+            serverID: server.id,
+            serverTitle: server.title,
+            scope: server.scope,
+            transport: transportKind,
+            requiredEnvKeys: envKeys,
+            status: .authRequired(reason: reason)
+        )
+        snapshotsByKey[poolKey] = snap
+        return snap
     }
 
     func handleElicitationRequest(

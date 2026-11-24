@@ -127,19 +127,35 @@ package final class RuntimeEventStreamBinder {
         securityAuditStreamTask = Task { [weak self] in
             for await auditEvent in auditStream {
                 guard !Task.isCancelled, let self else { break }
-                self.workbench.diagnostics.appendSecurityAuditEvent(auditEvent)
-                let current = self.workbench.chatSession.activeSandboxContourBadge
-                let nextCount = self.workbench.chatSession.blockedSecurityEventsCount + 1
-                self.workbench.chatSession.updateSandboxContourBadge(
-                    ActiveSandboxContourBadge(
-                        tier: auditEvent.tier ?? current.tier,
-                        isShadowDryRunActive: current.isShadowDryRunActive,
-                        blockedThreatsCount: nextCount,
-                        latestEventKind: auditEvent.kind
-                    )
-                )
+                self.handleSecurityAuditEvent(auditEvent)
             }
         }
+    }
+
+    private func handleSecurityAuditEvent(_ auditEvent: SecurityAuditEvent) {
+        if let eventSessionID = auditEvent.sessionID {
+            workbench.chatSession.recordBlockedSecurityEvent(
+                kind: auditEvent.kind,
+                sessionID: eventSessionID
+            )
+            if let tier = auditEvent.tier {
+                let current = workbench.chatSession.liveStateBySessionID[eventSessionID]?
+                    .activeSandboxContourBadge ?? .initial
+                workbench.chatSession.updateSandboxContourBadge(
+                    ActiveSandboxContourBadge(
+                        tier: tier,
+                        isShadowDryRunActive: current.isShadowDryRunActive,
+                        blockedThreatsCount: current.blockedThreatsCount,
+                        latestEventKind: current.latestEventKind
+                    ),
+                    sessionID: eventSessionID
+                )
+            }
+            guard workbench.projects.selectedSessionID == eventSessionID else { return }
+        } else {
+            workbench.chatSession.recordBlockedSecurityEvent(kind: auditEvent.kind)
+        }
+        workbench.diagnostics.appendSecurityAuditEvent(auditEvent)
     }
 
     /// Останавливает фоновое чтение потока `AgentEventBus` и отменяет незавершённую перезагрузку сессии.
@@ -176,12 +192,23 @@ package final class RuntimeEventStreamBinder {
     package func handleSessionSelectionChanged(_ sessionID: UUID?) {
         services.profileStore.lastActiveSessionID = sessionID
         sessionReloadTask?.cancel()
+        hookPulseResetTask?.cancel()
+        hookPulseResetTask = nil
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
         for task in contextPulseResetTasksByNodeID.values {
             task.cancel()
         }
         contextPulseResetTasksByNodeID.removeAll()
+
+        let previousSessionID = workbench.promptComposer.activeSessionID ?? workbench.chatSession.activeSessionID
+        let defaultPermissionMode = workbench.projects.sessions
+            .first(where: { $0.sessionID == sessionID })?.workspaceSnapshot?.localPermissionMode ?? .defaultValue
+        workbench.promptComposer.switchSession(
+            from: previousSessionID,
+            to: sessionID,
+            defaultPermissionMode: defaultPermissionMode
+        )
 
         guard let sessionID else {
             sessionReloadTask = nil
@@ -220,7 +247,7 @@ package final class RuntimeEventStreamBinder {
                for: sessionID,
                fallbackSessions: workbench.projects.sessions
            ),
-           let cleanedPreviousSessionID = await services.activateSessionInKernel(manifest) {
+           let cleanedPreviousSessionID = await services.ensureSessionBootstrapped(manifest) {
             workbench.projects.removeCleanedEmptySession(id: cleanedPreviousSessionID)
         }
         guard !Task.isCancelled else { return }
@@ -235,20 +262,23 @@ package final class RuntimeEventStreamBinder {
 
         await workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
         let isMicroVMReady = await services.ociImageManager.currentStatus().isReady
+        guard !Task.isCancelled, workbench.projects.selectedSessionID == sessionID else { return }
         let activeTier: SandboxTier = switch services.profileStore.sandboxRoutingPolicy {
         case .preferMicroVM:
             isMicroVMReady ? .microVMContainer : .seatbeltProcess
         case .autoHybrid, .seatbeltOnly:
             .seatbeltProcess
         }
-        let currentBadge = workbench.chatSession.activeSandboxContourBadge
+        let liveState = workbench.chatSession.liveStateBySessionID[sessionID] ?? .idle
+        let currentBadge = liveState.activeSandboxContourBadge
         workbench.chatSession.updateSandboxContourBadge(
             ActiveSandboxContourBadge(
                 tier: activeTier,
                 isShadowDryRunActive: currentBadge.isShadowDryRunActive,
-                blockedThreatsCount: workbench.chatSession.blockedSecurityEventsCount,
+                blockedThreatsCount: liveState.blockedSecurityEventsCount,
                 latestEventKind: currentBadge.latestEventKind
-            )
+            ),
+            sessionID: sessionID
         )
     }
 
@@ -288,10 +318,10 @@ package final class RuntimeEventStreamBinder {
         case .fileChanged:
             handleFileChangedEvent(event)
         case let .hookExecuted(decision, _) where decision.shouldDisplayInChatTimeline:
-            var activity = workbench.orchestration.liveActivity
+            var activity = workbench.orchestration.liveActivity(for: event.sessionID)
             activity.activeHarnessCategories.insert(.hooks)
-            workbench.orchestration.applyLiveActivity(activity)
-            scheduleHookPulseReset()
+            workbench.orchestration.applyLiveActivity(activity, for: event.sessionID)
+            scheduleHookPulseReset(for: event.sessionID)
         case let .subagentStateChanged(state, resetMemory):
             handleSubagentStateChanged(event, state: state, resetMemory: resetMemory)
         default:
@@ -331,9 +361,9 @@ package final class RuntimeEventStreamBinder {
             resetMemory: resetMemory
         )
         if state != .working {
-            var activity = workbench.orchestration.liveActivity
+            var activity = workbench.orchestration.liveActivity(for: event.sessionID)
             activity.clearActiveModule(for: event.actorTag)
-            workbench.orchestration.applyLiveActivity(activity)
+            workbench.orchestration.applyLiveActivity(activity, for: event.sessionID)
         }
         if state == .working,
            let workingContext = services.turnOrchestrator.subagentContextTracker.snapshotsBySubagent(
@@ -344,14 +374,14 @@ package final class RuntimeEventStreamBinder {
         }
     }
 
-    private func scheduleHookPulseReset() {
+    private func scheduleHookPulseReset(for sessionID: UUID) {
         hookPulseResetTask?.cancel()
         hookPulseResetTask = Task { [weak self] in
             try? await Task.sleep(for: Tokens.hookPulseDuration)
             guard !Task.isCancelled, let self else { return }
-            var activity = self.workbench.orchestration.liveActivity
+            var activity = self.workbench.orchestration.liveActivity(for: sessionID)
             activity.activeHarnessCategories.remove(.hooks)
-            self.workbench.orchestration.applyLiveActivity(activity)
+            self.workbench.orchestration.applyLiveActivity(activity, for: sessionID)
         }
     }
 

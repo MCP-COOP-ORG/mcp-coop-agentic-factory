@@ -75,15 +75,23 @@ struct AgentKernelLifecycleAndUndoTests {
 
         let authority = try await kernel.bootstrapSession()
         #expect(authority.mode.isScratch)
-        let manifest = await kernel.currentManifest
+        let manifest = await kernel.manifest(for: authority.sessionID)
         #expect(manifest?.title == RuntimeDiagnosticCode.defaultUntitledSessionTitle.defaultTechnicalMessage)
 
-        let allowed = try await kernel.submitUserPrompt(Fixtures.firstPrompt, emitOfflineAcknowledgementLog: true)
+        let allowed = try await kernel.submitUserPrompt(
+            Fixtures.firstPrompt,
+            sessionID: authority.sessionID,
+            emitOfflineAcknowledgementLog: true
+        )
         #expect(allowed.eventID != nil)
         #expect(allowed.decisions.allSatisfy { $0.isAllowed })
 
         hookDispatcher.blockNextUserPromptReason = "Policy denied"
-        let blocked = try await kernel.submitUserPrompt(Fixtures.blockedPrompt, emitOfflineAcknowledgementLog: true)
+        let blocked = try await kernel.submitUserPrompt(
+            Fixtures.blockedPrompt,
+            sessionID: authority.sessionID,
+            emitOfflineAcknowledgementLog: true
+        )
         #expect(blocked.eventID == nil)
         #expect(blocked.decisions.contains { !$0.isAllowed })
 
@@ -189,7 +197,12 @@ struct AgentKernelLifecycleAndUndoTests {
         cancellation: AgentTurnCancellationRegistry,
         hookDispatcher: ScriptedHookDispatcher
     ) async throws {
-        _ = try await kernel.submitUserPrompt(Fixtures.firstPrompt, emitOfflineAcknowledgementLog: false)
+        let sessionID = try #require(await kernel.lastActivatedSessionID)
+        _ = try await kernel.submitUserPrompt(
+            Fixtures.firstPrompt,
+            sessionID: sessionID,
+            emitOfflineAcknowledgementLog: false
+        )
         llmClient.enqueueEvents([
             .textDelta("Loop answer "),
             .textDelta("complete."),
@@ -205,6 +218,7 @@ struct AgentKernelLifecycleAndUndoTests {
 
         let loopResult = try await kernel.executeOnlineTurn(
             AgentKernelOnlineTurnRequest(
+                sessionID: sessionID,
                 engineeringMode: .loop,
                 thinkingChain: [model],
                 fallbackPromptText: Fixtures.firstPrompt,
@@ -234,7 +248,12 @@ struct AgentKernelLifecycleAndUndoTests {
         llmClient: ScriptedTestLLMClient,
         cancellation: AgentTurnCancellationRegistry
     ) async throws {
-        _ = try await kernel.submitUserPrompt(Fixtures.secondPrompt, emitOfflineAcknowledgementLog: false)
+        let sessionID = try #require(await kernel.lastActivatedSessionID)
+        _ = try await kernel.submitUserPrompt(
+            Fixtures.secondPrompt,
+            sessionID: sessionID,
+            emitOfflineAcknowledgementLog: false
+        )
         llmClient.enqueueEvents([
             .textDelta("Graph architecture verified."),
             .usage(LLMTokenUsage(inputTokens: 90, outputTokens: 22))
@@ -242,6 +261,7 @@ struct AgentKernelLifecycleAndUndoTests {
 
         let graphResult = try await kernel.executeOnlineTurn(
             AgentKernelOnlineTurnRequest(
+                sessionID: sessionID,
                 engineeringMode: .graph,
                 thinkingChain: [model],
                 executionChain: [model],
@@ -278,19 +298,27 @@ struct AgentKernelLifecycleAndUndoTests {
         try Data(Fixtures.originalCode.utf8).write(to: trackedURL)
 
         // Ход 1 (останется в истории)
-        let turn1 = try await env.kernel.submitUserPrompt(Fixtures.firstPrompt, emitOfflineAcknowledgementLog: false)
+        let turn1 = try await env.kernel.submitUserPrompt(
+            Fixtures.firstPrompt,
+            sessionID: authority.sessionID,
+            emitOfflineAcknowledgementLog: false
+        )
         let turn1ID = try #require(turn1.eventID)
-        try await env.kernel.recordAgentResponse("First turn done")
+        try await env.kernel.recordAgentResponse("First turn done", sessionID: authority.sessionID)
 
         // Ход 2 (будет отменён вместе с мутациями файлов, телеметрией и спавном SA-1)
-        let turn2 = try await env.kernel.submitUserPrompt(Fixtures.secondPrompt, emitOfflineAcknowledgementLog: false)
+        let turn2 = try await env.kernel.submitUserPrompt(
+            Fixtures.secondPrompt,
+            sessionID: authority.sessionID,
+            emitOfflineAcknowledgementLog: false
+        )
         let turn2ID = try #require(turn2.eventID)
 
         try await env.kernel.captureFileCheckpointIfNeeded(
-            forTurnUserEventID: turn2ID, relativePath: Fixtures.trackedFile
+            sessionID: authority.sessionID, forTurnUserEventID: turn2ID, relativePath: Fixtures.trackedFile
         )
         try await env.kernel.captureFileCheckpointIfNeeded(
-            forTurnUserEventID: turn2ID, relativePath: Fixtures.newlyCreatedFile
+            sessionID: authority.sessionID, forTurnUserEventID: turn2ID, relativePath: Fixtures.newlyCreatedFile
         )
         try Data(Fixtures.mutatedCode.utf8).write(to: trackedURL)
         try Data(Fixtures.extraCode.utf8).write(to: extraURL)
@@ -299,35 +327,56 @@ struct AgentKernelLifecycleAndUndoTests {
             targetAgent: .subAgent(index: 1), roleSlug: "implementer", objective: "Subagent work during turn 2"
         )
         _ = try await env.kernel.recordSubagentDelegationStart(
+            sessionID: authority.sessionID,
             request: delegation, formattedPrompt: delegation.objective
         )
         try await env.kernel.recordTelemetryStep(makeTurn2TelemetryStep(
             sessionID: authority.sessionID, turnID: turn2ID
         ))
-        try await env.kernel.recordAgentResponse("Second turn mutated files")
+        try await env.kernel.recordAgentResponse("Second turn mutated files", sessionID: authority.sessionID)
 
         // Откат хода 2 с возвратом файлов на диске.
-        try await env.kernel.rollbackToUserPrompt(eventID: turn2ID, revertFileChanges: true)
+        try await env.kernel.rollbackToUserPrompt(
+            sessionID: authority.sessionID,
+            eventID: turn2ID,
+            revertFileChanges: true
+        )
 
+        try await assertRollbackPersistence(
+            env: env,
+            sessionID: authority.sessionID,
+            trackedURL: trackedURL,
+            extraURL: extraURL,
+            turnIDs: (turn1ID, turn2ID)
+        )
+    }
+
+    private func assertRollbackPersistence(
+        env: SubagentTestEnvironment,
+        sessionID: UUID,
+        trackedURL: URL,
+        extraURL: URL,
+        turnIDs: (turn1ID: UUID, turn2ID: UUID)
+    ) async throws {
         let restoredText = try String(contentsOf: trackedURL, encoding: .utf8)
         #expect(restoredText == Fixtures.originalCode)
         #expect(FileManager.default.fileExists(atPath: extraURL.path) == false)
 
         let remainingMAEvents = try await env.kernel.catalogService.sessionStore.loadEvents(
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             actorTag: .mainAgent
         )
-        #expect(remainingMAEvents.contains { $0.id == turn1ID })
-        #expect(!remainingMAEvents.contains { $0.id == turn2ID })
+        #expect(remainingMAEvents.contains { $0.id == turnIDs.turn1ID })
+        #expect(!remainingMAEvents.contains { $0.id == turnIDs.turn2ID })
 
         let remainingSAEvents = try await env.kernel.catalogService.sessionStore.loadEvents(
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             actorTag: .subAgent(index: 1)
         )
         #expect(remainingSAEvents.isEmpty)
 
         let telemetryAfterUndo = await env.kernel.loadSessionTelemetrySnapshots(
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             agents: [.mainAgent]
         )
         #expect(telemetryAfterUndo[.mainAgent]?.turns.isEmpty == true)
@@ -359,16 +408,25 @@ struct AgentKernelLifecycleAndUndoTests {
         let projectDir = env.rootURL.appendingPathComponent("TargetProject", isDirectory: true)
         try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
 
-        let promotedAuthority = try await env.kernel.promoteCurrentScratchSession(to: projectDir)
+        let promotedAuthority = try await env.kernel.promoteCurrentScratchSession(
+            sessionID: scratchAuthority.sessionID,
+            to: projectDir
+        )
         #expect(!promotedAuthority.mode.isScratch)
         #expect(FileManager.default.fileExists(atPath: projectDir.appendingPathComponent("Draft.swift").path))
 
         // Переключение в изолированный снапшот (APFS CoW / worktree) и обратно в живой чекаут проекта.
-        let isolatedAuthority = try await env.kernel.setSessionIsolationMode(.isolatedSnapshot)
+        let isolatedAuthority = try await env.kernel.setSessionIsolationMode(
+            .isolatedSnapshot,
+            sessionID: scratchAuthority.sessionID
+        )
         #expect(isolatedAuthority.checkoutContext?.isolationMode == WorkspaceIsolationMode.isolatedSnapshot)
         #expect(isolatedAuthority.rootDirectoryURL.standardizedFileURL != projectDir.standardizedFileURL)
 
-        let directAuthority = try await env.kernel.setSessionIsolationMode(.directCheckout)
+        let directAuthority = try await env.kernel.setSessionIsolationMode(
+            .directCheckout,
+            sessionID: scratchAuthority.sessionID
+        )
         #expect(directAuthority.checkoutContext?.isolationMode == WorkspaceIsolationMode.directCheckout)
         #expect(directAuthority.rootDirectoryURL.standardizedFileURL == projectDir.standardizedFileURL)
 

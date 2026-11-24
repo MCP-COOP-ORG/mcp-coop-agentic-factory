@@ -5,7 +5,7 @@ title: "EngineRuntime — Kernel"
 summary: "Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecycle orchestrator, turn cancellation registry, and runtime service facades."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-24"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -15,6 +15,7 @@ tags: ["agent-kernel", "session-lifecycle", "subagent-squad"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+CheckoutAndUndo.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+EventAndTelemetryRecording.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+SessionState.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+SubagentLifecycle.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+TurnExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/AgentKernel+TurnModels.swift"
@@ -39,6 +40,7 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentActivityLoggerAndClearWatermarkTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentKernelLifecycleAndUndoTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentKernelMultiSessionIsolationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/GroupChatProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HarnessControlDeckRuntimeTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/KernelRuntimeTestSupport.swift"
@@ -63,12 +65,12 @@ relations:
 Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecycle orchestrator, turn cancellation registry, and runtime service facades.
 
 ## 1. Architectural Role
-- Manages session state machines (Sleep, Working, Standby, Stopped), Scratch-to-Project promotion, Git worktree / APFS CoW checkpoints, and atomic Undo rollbacks.
-- Orchestrates resident subagent squads (Explorer, Implementer, Reviewer, Browser), cascading turn cancellation, and deterministic <subagent_memory_footprint> synthesis.
+- Manages concurrent per-session state machines (`sessions[UUID: SessionRuntimeState]`: Sleep, Working, Standby, Stopped), Scratch-to-Project promotion, auto-isolated Git worktree / APFS CoW snapshots for concurrent same-project turns, and atomic Undo rollbacks.
+- Orchestrates resident subagent squads (Explorer, Implementer, Reviewer, Browser), session-scoped turn cancellation (`cancelActiveTurnExecutions(sessionID:)`), per-session `LocalPermissionRule` scoping, and deterministic `<subagent_memory_footprint>` synthesis.
 
 ## 2. Hard Invariants & Boundaries
-- Strictly nonisolated actor and facade boundary; forbids main-actor isolation, UI frameworks, and localized AppStrings (emits RuntimeDiagnosticCode only).
-- All turn streaming callbacks remain @Sendable async closures decoupled from presentation stores.
+- Strictly nonisolated actor and facade boundary; forbids main-actor isolation, UI frameworks, localized AppStrings (emits RuntimeDiagnosticCode only), and implicit global active-session reads during persistence or hook recording.
+- Every recording, hook, checkpoint, and cancellation call requires an explicit `sessionID` (and explicit `turnID`); `endAgentTurnExecution` runs only after turn finalization.
 
 ## 3. State & Data Rules
-- Reconstructs deterministic session timelines via event-sourced JSONL replay and coordinates per-session cancellation tokens.
+- Reconstructs deterministic session timelines via event-sourced JSONL replay, isolates per-session manifests/snapshots/checkpoints in `AgentKernel.sessions`, and cleans up `.isolatedSnapshot` worktrees on session deletion.

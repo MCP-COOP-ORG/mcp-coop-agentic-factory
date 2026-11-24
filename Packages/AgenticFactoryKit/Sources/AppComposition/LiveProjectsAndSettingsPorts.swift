@@ -279,8 +279,9 @@ package enum LiveProjectsAndSettingsPorts {
         ) else {
             throw LiveCompositionError.projectNotFound(projectID)
         }
-        if coordinator.workbench?.projects.selectedSession?.projectID == projectID {
-            _ = try? await services.kernel.setActiveWorkspaceTrust(isTrusted)
+        if let selectedSessionID = coordinator.workbench?.projects.selectedSessionID,
+           coordinator.workbench?.projects.selectedSession?.projectID == projectID {
+            _ = try? await services.kernel.setWorkspaceTrust(isTrusted, sessionID: selectedSessionID)
         }
         return updated
     }
@@ -293,7 +294,7 @@ package enum LiveProjectsAndSettingsPorts {
             throw LiveCompositionError.projectNotFound(projectID)
         }
         let manifest = try await services.catalogService.createProjectSession(for: project)
-        await services.activateSessionInKernel(
+        await services.ensureSessionBootstrapped(
             manifest,
             autoCleanPreviousEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions
         )
@@ -305,7 +306,7 @@ package enum LiveProjectsAndSettingsPorts {
         services: RuntimeServiceGraph
     ) async throws -> AgentSessionManifest {
         let manifest = try await services.catalogService.createScratchSession()
-        await services.activateSessionInKernel(
+        await services.ensureSessionBootstrapped(
             manifest,
             autoCleanPreviousEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions
         )
@@ -321,17 +322,10 @@ package enum LiveProjectsAndSettingsPorts {
         guard let project = try services.projectConfigStore.loadProjectConfig(id: projectID) else {
             throw LiveCompositionError.projectNotFound(projectID)
         }
-        let promoted: AgentSessionManifest? = if services.activeKernelSessionID == sessionID {
-            try await services.kernel.promoteSessionToProject(
-                sessionID: sessionID,
-                targetProject: project
-            )
-        } else {
-            try await services.catalogService.promoteStoredSessionToProject(
-                sessionID: sessionID,
-                targetProject: project
-            )
-        }
+        let promoted = try await services.kernel.promoteSessionToProject(
+            sessionID: sessionID,
+            targetProject: project
+        )
         guard let promoted else {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
@@ -363,13 +357,13 @@ package enum LiveProjectsAndSettingsPorts {
         services: RuntimeServiceGraph,
         sessionID: UUID
     ) async throws {
-        if services.activeKernelSessionID == sessionID {
-            try await services.kernel.deleteSession(sessionID: sessionID)
-            services.activeKernelSessionID = nil
-        } else {
-            try await services.catalogService.deleteSessionFromDisk(sessionID: sessionID)
-        }
+        services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
+        await services.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
+        services.sandboxPolicyService.clearSessionPermissionRules(for: sessionID)
+        await services.egressProxyService.clearSessionAllowedDomains(for: sessionID)
+        await services.zeroSecretGateway.evictSession(sessionID)
         await services.appleContainerRuntime.evictSession(chatSessionID: sessionID)
+        try await services.kernel.deleteSession(sessionID: sessionID)
         if services.profileStore.lastActiveSessionID == sessionID {
             services.profileStore.lastActiveSessionID = nil
         }
@@ -380,17 +374,10 @@ package enum LiveProjectsAndSettingsPorts {
         sessionID: UUID,
         mutate: @escaping @Sendable (inout AgentSessionManifest) -> Void
     ) async throws -> AgentSessionManifest {
-        let updated: AgentSessionManifest? = if services.activeKernelSessionID == sessionID {
-            try await services.kernel.updateSessionManifest(
-                sessionID: sessionID,
-                mutate: mutate
-            )
-        } else {
-            try await services.catalogService.updateSessionManifest(
-                sessionID: sessionID,
-                mutate: mutate
-            )
-        }
+        let updated = try await services.kernel.updateSessionManifest(
+            sessionID: sessionID,
+            mutate: mutate
+        )
         guard let updated else {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }

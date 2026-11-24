@@ -101,7 +101,6 @@ public final class AppEnvironmentContainer {
         await services.kernel.shutdown(
             autoCleanEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions
         )
-        services.activeKernelSessionID = nil
         isBootstrapped = false
     }
 

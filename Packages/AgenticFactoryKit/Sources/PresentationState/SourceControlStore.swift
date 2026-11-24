@@ -165,6 +165,10 @@ package final class SourceControlStore {
 
     package func scanChanges(sessionID: UUID? = nil) async {
         guard let targetSessionID = sessionID ?? activeSessionID else { return }
+        if activeSessionID != targetSessionID {
+            activeDiffDocument = nil
+            shadowDryRunOutcome = nil
+        }
         activeSessionID = targetSessionID
         isBusy = true
         lastErrorMessage = nil
@@ -172,59 +176,68 @@ package final class SourceControlStore {
 
         do {
             let snapshot = try await port.scanChanges(targetSessionID)
+            guard activeSessionID == targetSessionID else { return }
             applySnapshot(snapshot)
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func loadFileDiff(for fileItem: AgentChangedFileItem) async {
-        guard let activeSessionID else { return }
+        guard let targetSessionID = activeSessionID else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            activeDiffDocument = try await port.loadFileDiff(activeSessionID, fileItem)
+            let document = try await port.loadFileDiff(targetSessionID, fileItem)
+            guard activeSessionID == targetSessionID else { return }
+            activeDiffDocument = document
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func revertFile(_ fileItem: AgentChangedFileItem) async {
-        guard let activeSessionID else { return }
+        guard let targetSessionID = activeSessionID else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            let snapshot = try await port.revertFile(activeSessionID, fileItem)
+            let snapshot = try await port.revertFile(targetSessionID, fileItem)
+            guard activeSessionID == targetSessionID else { return }
             applySnapshot(snapshot)
             if activeDiffDocument?.fileItem.runtimeIdentityKey == fileItem.runtimeIdentityKey {
                 activeDiffDocument = nil
             }
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func revertAllChanges() async {
-        guard let activeSessionID else { return }
+        guard let targetSessionID = activeSessionID else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            let snapshot = try await port.revertAllChanges(activeSessionID)
+            let snapshot = try await port.revertAllChanges(targetSessionID)
+            guard activeSessionID == targetSessionID else { return }
             applySnapshot(snapshot)
             activeDiffDocument = nil
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func switchIsolationMode(_ mode: WorkspaceIsolationMode) async {
-        guard let activeSessionID else {
+        guard let targetSessionID = activeSessionID else {
             isolationMode = mode
             return
         }
@@ -233,15 +246,17 @@ package final class SourceControlStore {
         defer { isBusy = false }
 
         do {
-            let snapshot = try await port.switchIsolationMode(activeSessionID, mode)
+            let snapshot = try await port.switchIsolationMode(targetSessionID, mode)
+            guard activeSessionID == targetSessionID else { return }
             applySnapshot(snapshot)
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func switchBranch(_ branchName: String) async {
-        guard let activeSessionID else {
+        guard let targetSessionID = activeSessionID else {
             self.branchName = branchName
             return
         }
@@ -250,81 +265,94 @@ package final class SourceControlStore {
         defer { isBusy = false }
 
         do {
-            let snapshot = try await port.switchBranch(activeSessionID, branchName)
+            let snapshot = try await port.switchBranch(targetSessionID, branchName)
+            guard activeSessionID == targetSessionID else { return }
             applySnapshot(snapshot)
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func commitChanges(message: String) async {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let activeSessionID, !trimmed.isEmpty else { return }
+        guard let targetSessionID = activeSessionID, !trimmed.isEmpty else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            let snapshot = try await port.commitChanges(activeSessionID, trimmed)
+            let snapshot = try await port.commitChanges(targetSessionID, trimmed)
+            guard activeSessionID == targetSessionID else { return }
             applySnapshot(snapshot)
             activeDiffDocument = nil
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func pushCurrentBranch() async {
-        guard let activeSessionID else { return }
+        guard let targetSessionID = activeSessionID else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            let snapshot = try await port.pushCurrentBranch(activeSessionID)
+            let snapshot = try await port.pushCurrentBranch(targetSessionID)
+            guard activeSessionID == targetSessionID else { return }
             applySnapshot(snapshot)
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func runShadowDryRun(commandLine: String) async {
-        guard let activeSessionID else { return }
+        guard let targetSessionID = activeSessionID else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            shadowDryRunOutcome = try await port.runShadowDryRun(activeSessionID, commandLine)
+            let outcome = try await port.runShadowDryRun(targetSessionID, commandLine)
+            guard activeSessionID == targetSessionID else { return }
+            shadowDryRunOutcome = outcome
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func applyShadowDryRun() async {
-        guard let activeSessionID, let outcome = shadowDryRunOutcome else { return }
+        guard let targetSessionID = activeSessionID, let outcome = shadowDryRunOutcome else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            let snapshot = try await port.applyShadowDryRun(activeSessionID, outcome.delta.id)
+            let snapshot = try await port.applyShadowDryRun(targetSessionID, outcome.delta.id)
+            guard activeSessionID == targetSessionID else { return }
             shadowDryRunOutcome = nil
             applySnapshot(snapshot)
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
 
     package func discardShadowDryRun() async {
-        guard let activeSessionID, let outcome = shadowDryRunOutcome else { return }
+        guard let targetSessionID = activeSessionID, let outcome = shadowDryRunOutcome else { return }
         isBusy = true
         lastErrorMessage = nil
         defer { isBusy = false }
 
         do {
-            try await port.discardShadowDryRun(activeSessionID, outcome.delta.id)
+            try await port.discardShadowDryRun(targetSessionID, outcome.delta.id)
+            guard activeSessionID == targetSessionID else { return }
             shadowDryRunOutcome = nil
         } catch {
+            guard activeSessionID == targetSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }

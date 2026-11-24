@@ -28,7 +28,7 @@ extension SubagentOrchestrationService {
         return AgentReActLoopRunner.LoopCallbacks(
             onActiveModuleChanged: { await bridge.onActiveModuleChanged(targetAgent, $0) },
             onChunkEmitted: streamHandlers.onChunk, onPartialStepReset: streamHandlers.onPartialReset,
-            onLogEmitted: { try? await runtimeKernel.emitRuntimeLog($0) },
+            onLogEmitted: { try? await runtimeKernel.emitRuntimeLog($0, sessionID: sessionID) },
             onStepStarted: streamHandlers.onStepStarted, onStepCompleted: streamHandlers.onStepCompleted,
             onCaptureFileCheckpoint: checkpoints.onCaptureFileCheckpoint,
             onTurnCheckpointUpdated: checkpoints.onTurnCheckpointUpdated,
@@ -93,17 +93,25 @@ extension SubagentOrchestrationService {
         let runtimeKernel = kernel
         let registry = cancellationRegistry
         let onCapture: @Sendable (String) async -> Void = { relativePath in
-            guard let parentEventID = await runtimeKernel.lastSubmittedUserPromptEventID else { return }
+            guard let parentEventID = await runtimeKernel.lastSubmittedUserPromptEventID(for: sessionID) else {
+                return
+            }
             try? await runtimeKernel.captureFileCheckpointIfNeeded(
-                forTurnUserEventID: parentEventID, relativePath: relativePath
+                sessionID: sessionID,
+                forTurnUserEventID: parentEventID,
+                relativePath: relativePath
             )
         }
         let onTurnUpdate: @Sendable (String, [ConversationAgentStepItem], Int, Bool) async
             -> Void = { partial, steps, durationMs, hasChanges in
                 guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
                 try? await runtimeKernel.recordAgentResponse(
-                    partial, eventID: turnResponseEventID, steps: steps,
-                    totalDurationMilliseconds: durationMs, hasFileChangesInTurn: hasChanges,
+                    partial,
+                    sessionID: sessionID,
+                    eventID: turnResponseEventID,
+                    steps: steps,
+                    totalDurationMilliseconds: durationMs,
+                    hasFileChangesInTurn: hasChanges,
                     actorTag: targetAgent
                 )
             }

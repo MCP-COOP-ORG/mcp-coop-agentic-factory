@@ -235,6 +235,7 @@ package enum MCPUserEscalationKind: Codable, Sendable, Equatable, Hashable {
 /// Запрос эскалации от MCP-рантайма к UI рабочей области.
 package struct MCPUserEscalationRequest: Identifiable, Codable, Sendable, Equatable, Hashable {
     package let id: UUID
+    package let sessionID: UUID?
     package let serverID: String
     package let serverTitle: String
     package let kind: MCPUserEscalationKind
@@ -242,12 +243,14 @@ package struct MCPUserEscalationRequest: Identifiable, Codable, Sendable, Equata
 
     package init(
         id: UUID = UUID(),
+        sessionID: UUID? = nil,
         serverID: String,
         serverTitle: String,
         kind: MCPUserEscalationKind,
         createdAt: Date = Date()
     ) {
         self.id = id
+        self.sessionID = sessionID
         self.serverID = serverID
         self.serverTitle = serverTitle
         self.kind = kind

@@ -37,6 +37,8 @@ package struct AgentKernelTurnCallbacks: Sendable {
 
 /// Входной пакет конфигурации онлайн-хода `ReAct` (`.loop`) или `CognitiveGraph` (`.graph`).
 package struct AgentKernelOnlineTurnRequest: Sendable {
+    package var sessionID: UUID
+    package var turnID: UUID?
     package var actorTag: AgentActorTag
     package var engineeringMode: AgentEngineeringMode
     package var thinkingChain: [LLMModelDescriptor]
@@ -62,6 +64,8 @@ package struct AgentKernelOnlineTurnRequest: Sendable {
     package var existingChangedFiles: [AgentChangedFileItem]
 
     package init(
+        sessionID: UUID,
+        turnID: UUID? = nil,
         actorTag: AgentActorTag = .mainAgent,
         engineeringMode: AgentEngineeringMode = .loop,
         thinkingChain: [LLMModelDescriptor],
@@ -86,6 +90,8 @@ package struct AgentKernelOnlineTurnRequest: Sendable {
         projectName: String = SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
         existingChangedFiles: [AgentChangedFileItem] = []
     ) {
+        self.sessionID = sessionID
+        self.turnID = turnID
         self.actorTag = actorTag
         self.engineeringMode = engineeringMode
         self.thinkingChain = thinkingChain

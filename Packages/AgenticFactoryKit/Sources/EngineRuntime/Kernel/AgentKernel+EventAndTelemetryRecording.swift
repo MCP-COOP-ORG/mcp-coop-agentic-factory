@@ -11,6 +11,7 @@ package extension AgentKernel {
     /// событие в `AgentEventBus`.
     func recordAgentResponse(
         _ responseText: String,
+        sessionID: UUID,
         eventID: UUID = UUID(),
         steps: [ConversationAgentStepItem] = [],
         totalDurationMilliseconds: Int? = nil,
@@ -19,14 +20,12 @@ package extension AgentKernel {
         hasActionablePlan: Bool = false,
         actorTag: AgentActorTag = .mainAgent
     ) async throws {
-        guard let authority = state.activeAuthority else {
-            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
-        }
+        _ = try requireAuthority(for: sessionID)
         var offloadedSteps: [ConversationAgentStepItem] = []
         offloadedSteps.reserveCapacity(steps.count)
         for var step in steps {
             if let detail = step.detailContent {
-                let offloaded = try await offloadTextIfNeeded(detail, sessionID: authority.sessionID)
+                let offloaded = try await offloadTextIfNeeded(detail, sessionID: sessionID)
                 step.blobReference = offloaded.blobReference
                 step.detailContent = offloaded.preview
             }
@@ -34,7 +33,7 @@ package extension AgentKernel {
         }
         let event = AgentSessionEvent(
             id: eventID,
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             actorTag: actorTag,
             payload: .agentResponseEmitted(
                 responsePreview: responseText,
@@ -48,42 +47,42 @@ package extension AgentKernel {
         )
         try await sessionStore.upsertEvent(event)
         await eventBus.publish(event)
-        try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+        try await touchSessionManifestTimestamp(sessionID: sessionID)
     }
 
     /// Персистентно записывает чекпоинт сжатия `/compact` и инвалидирует серверные префиксы кэша сессии.
     @discardableResult
     func recordContextCompaction(
         _ summary: ContextCompactionSummaryMetadata,
+        sessionID: UUID,
         actorTag: AgentActorTag = .mainAgent
     ) async throws -> AgentSessionEvent {
-        guard let authority = state.activeAuthority else {
-            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
-        }
-        promptCacheCoordinator.invalidateSession(authority.sessionID)
-        readCacheStore.invalidateSession(authority.sessionID)
+        _ = try requireAuthority(for: sessionID)
+        promptCacheCoordinator.invalidateSession(sessionID)
+        readCacheStore.invalidateSession(sessionID)
         let event = try await recordAndPublish(
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             actorTag: actorTag,
             payload: .contextCompacted(summary: summary)
         )
-        try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
+        try await touchSessionManifestTimestamp(sessionID: sessionID)
         return event
     }
 
     /// Персистентно записывает обмен внутри изолированной когнитивной ветки (`[DEC]` или `[EXC]`) в
     /// `events-<agentCode>.jsonl`.
     func recordCognitiveBranchTurn(
+        sessionID: UUID,
         module: AgentModelModuleKind,
         requestText: String,
         responseText: String,
         actorTag: AgentActorTag = .mainAgent
     ) async throws {
-        guard let authority = state.activeAuthority else { return }
-        let req = try await offloadTextIfNeeded(requestText, sessionID: authority.sessionID)
-        let resp = try await offloadTextIfNeeded(responseText, sessionID: authority.sessionID)
+        guard authority(for: sessionID) != nil else { return }
+        let req = try await offloadTextIfNeeded(requestText, sessionID: sessionID)
+        let resp = try await offloadTextIfNeeded(responseText, sessionID: sessionID)
         try await recordAndPublish(
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             actorTag: actorTag,
             payload: .cognitiveBranchTurnRecorded(
                 module: module,
@@ -97,10 +96,10 @@ package extension AgentKernel {
 
     /// Записывает структурированное диагностическое событие рантайма в `events-<agentCode>.jsonl` и публикует его в
     /// `AgentEventBus`.
-    func emitRuntimeLog(_ record: AgentRuntimeLogRecord) async throws {
-        guard let authority = state.activeAuthority else { return }
+    func emitRuntimeLog(_ record: AgentRuntimeLogRecord, sessionID: UUID) async throws {
+        guard authority(for: sessionID) != nil else { return }
         try await recordAndPublish(
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             actorTag: record.actorTag,
             payload: .logEmitted(record: record)
         )
@@ -108,6 +107,7 @@ package extension AgentKernel {
 
     /// Записывает диагностическое событие рантайма в `events-<agentCode>.jsonl` и публикует его в `AgentEventBus`.
     func emitRuntimeLog(
+        sessionID: UUID,
         level: AgentLogLevel,
         actorTag: AgentActorTag,
         message: String,
@@ -127,7 +127,7 @@ package extension AgentKernel {
             details: details,
             durationMilliseconds: durationMilliseconds
         )
-        try await emitRuntimeLog(record)
+        try await emitRuntimeLog(record, sessionID: sessionID)
     }
 
     /// Персистентно сохраняет запись шага телеметрии в `SessionTelemetryStoring`.

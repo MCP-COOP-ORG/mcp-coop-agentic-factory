@@ -402,4 +402,47 @@ struct BoundaryAndCanonicalizerTests {
         try await service.removeSnapshot(apfsSnapshot)
         #expect(!FileManager.default.fileExists(atPath: apfsSnapshot.snapshotDirectoryURL.path))
     }
+
+    @Test
+    func `WorkspaceSnapshotService serializes concurrent git worktree creation and force removal`() async throws {
+        let worktreesRoot = try Self.makeTempDirectory()
+        let gitRepoURL = try Self.makeTempDirectory()
+        defer {
+            try? FileManager.default.removeItem(at: worktreesRoot)
+            try? FileManager.default.removeItem(at: gitRepoURL)
+        }
+
+        try Data(Fixtures.originalModelContent.utf8).write(
+            to: gitRepoURL.appendingPathComponent(Fixtures.sharedFileName)
+        )
+        Self.initializeGitRepo(at: gitRepoURL)
+
+        let service = WorkspaceSnapshotService(worktreesRootURL: worktreesRoot)
+        let authA = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: gitRepoURL.path),
+            rootDirectoryURL: gitRepoURL,
+            capabilities: .defaultProjectCapabilities
+        )
+        let authB = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: gitRepoURL.path),
+            rootDirectoryURL: gitRepoURL,
+            capabilities: .defaultProjectCapabilities
+        )
+
+        async let snapA = service.createSnapshot(for: .mainAgent, authority: authA)
+        async let snapB = service.createSnapshot(for: .mainAgent, authority: authB)
+        let (resolvedA, resolvedB) = try await (snapA, snapB)
+
+        #expect(resolvedA.mechanism == .gitWorktree)
+        #expect(resolvedB.mechanism == .gitWorktree)
+        #expect(FileManager.default.fileExists(atPath: resolvedA.snapshotDirectoryURL.path))
+        #expect(FileManager.default.fileExists(atPath: resolvedB.snapshotDirectoryURL.path))
+
+        try await service.removeSnapshot(resolvedA)
+        try await service.removeSnapshot(resolvedB)
+        #expect(!FileManager.default.fileExists(atPath: resolvedA.snapshotDirectoryURL.path))
+        #expect(!FileManager.default.fileExists(atPath: resolvedB.snapshotDirectoryURL.path))
+    }
 }

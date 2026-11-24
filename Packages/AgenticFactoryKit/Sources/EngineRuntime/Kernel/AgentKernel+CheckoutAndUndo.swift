@@ -8,15 +8,14 @@ package import Foundation
 import EngineSandbox
 
 package extension AgentKernel {
-    /// Повышает текущую активную `Scratch`-сессию до полноценной проектной директории.
+    /// Повышает указанную `Scratch`-сессию до полноценной проектной директории.
     @discardableResult
     func promoteCurrentScratchSession(
+        sessionID: UUID,
         to targetProjectURL: URL,
         bookmarkData: Data? = nil
     ) async throws -> WorkspaceAuthority {
-        guard let currentAuthority = state.activeAuthority else {
-            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
-        }
+        let currentAuthority = try requireAuthority(for: sessionID)
         guard currentAuthority.mode.isScratch else {
             throw AgentKernelError.sessionAlreadyInProjectMode(sessionID: currentAuthority.sessionID)
         }
@@ -30,14 +29,14 @@ package extension AgentKernel {
         _ = scratchProvider.cleanupEmptyScratchDirectoryIfNeeded(for: currentAuthority)
         let persistedProject = persistProjectConfigIfNeeded(for: promotedAuthority)
         promotedAuthority = promotedAuthority.updatingWorkspaceTrust(persistedProject?.isTrusted ?? false)
-        state = .ready(promotedAuthority)
+        sessions[sessionID]?.state = .ready(promotedAuthority)
 
-        if var manifest = currentManifest {
+        if var manifest = sessions[sessionID]?.manifest {
             manifest.authority = promotedAuthority
             manifest.projectID = persistedProject?.id
             manifest.updatedAt = Date()
             try await sessionStore.saveManifest(manifest)
-            currentManifest = manifest
+            sessions[sessionID]?.manifest = manifest
         }
 
         try await recordAndPublish(
@@ -48,18 +47,20 @@ package extension AgentKernel {
         return promotedAuthority
     }
 
-    /// Перемещает `Scratch`-сессию (активную или фоновую) в указанный проект.
+    /// Перемещает `Scratch`-сессию (активную в ядре или фоновую на диске) в указанный проект.
     @discardableResult
     func promoteSessionToProject(
         sessionID: UUID,
         targetProject: ProjectResourceConfig
     ) async throws -> AgentSessionManifest? {
-        if state.activeAuthority?.sessionID == sessionID,
-           state.activeAuthority?.mode.isScratch == true {
+        if let activeAuthority = authority(for: sessionID),
+           activeAuthority.mode.isScratch {
             let targetProjectURL = URL(fileURLWithPath: targetProject.rootDirectoryPath, isDirectory: true)
-            let promotedAuthority = try await promoteCurrentScratchSession(to: targetProjectURL)
-                .updatingWorkspaceTrust(targetProject.isTrusted)
-            state = .ready(promotedAuthority)
+            let promotedAuthority = try await promoteCurrentScratchSession(
+                sessionID: sessionID,
+                to: targetProjectURL
+            ).updatingWorkspaceTrust(targetProject.isTrusted)
+            sessions[sessionID]?.state = .ready(promotedAuthority)
             return try await updateSessionManifest(sessionID: sessionID) { manifest in
                 manifest.authority = promotedAuthority
                 manifest.projectID = targetProject.id
@@ -70,31 +71,98 @@ package extension AgentKernel {
             sessionID: sessionID,
             targetProject: targetProject
         )
-        if let promoted, currentManifest?.sessionID == sessionID {
-            currentManifest = promoted
+        if let promoted, sessions[sessionID] != nil {
+            sessions[sessionID]?.manifest = promoted
         }
         return promoted
     }
 
-    /// Переключает режим изоляции активной проектной сессии между `.directCheckout` и `.isolatedSnapshot` (`git
-    /// worktree` / APFS CoW).
+    /// Автоматически переводит сессию в `.isolatedSnapshot`, если в том же `projectRootDirectoryPath` уже идёт
+    /// активный ход другой сессии в режиме `.directCheckout`.
     @discardableResult
-    func setSessionIsolationMode(_ mode: WorkspaceIsolationMode) async throws -> WorkspaceAuthority {
-        guard case let .ready(currentAuthority) = state, !currentAuthority.mode.isScratch else {
-            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+    func ensureIsolatedSnapshotIfProjectCheckoutBusy(sessionID: UUID) async throws -> AgentSessionManifest? {
+        guard case let .ready(currentAuthority) = state(for: sessionID),
+              !currentAuthority.mode.isScratch,
+              (currentAuthority.checkoutContext?.isolationMode ?? .directCheckout) == .directCheckout else {
+            return nil
+        }
+        let targetRootPath = currentAuthority.projectRootDirectoryURL
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        let hasBusyDirectCheckout = sessions.contains { otherID, otherSession in
+            guard otherID != sessionID,
+                  case let .executingTurn(otherAuthority) = otherSession.state,
+                  !otherAuthority.mode.isScratch,
+                  (otherAuthority.checkoutContext?.isolationMode ?? .directCheckout) == .directCheckout else {
+                return false
+            }
+            let otherRootPath = otherAuthority.projectRootDirectoryURL
+                .resolvingSymlinksInPath()
+                .standardizedFileURL
+                .path
+            return otherRootPath == targetRootPath
+        }
+        guard hasBusyDirectCheckout else {
+            return nil
+        }
+        _ = try await setSessionIsolationMode(.isolatedSnapshot, sessionID: sessionID)
+        return sessions[sessionID]?.manifest
+    }
+
+    /// Переключает режим изоляции проектной сессии между `.directCheckout` и `.isolatedSnapshot` (`git worktree` / APFS
+    /// CoW).
+    @discardableResult
+    func setSessionIsolationMode(_ mode: WorkspaceIsolationMode, sessionID: UUID) async throws -> WorkspaceAuthority {
+        guard case let .ready(currentAuthority) = state(for: sessionID), !currentAuthority.mode.isScratch else {
+            throw AgentKernelError.invalidStateTransition(
+                current: state(for: sessionID).label,
+                expected: State.readyLabel
+            )
         }
 
+        let updatedAuthority = try await applyIsolationModeTransition(
+            mode: mode,
+            sessionID: sessionID,
+            currentAuthority: currentAuthority
+        )
+
+        sessions[sessionID]?.state = .ready(updatedAuthority)
+        if var manifest = sessions[sessionID]?.manifest {
+            manifest.authority = updatedAuthority
+            manifest.updatedAt = Date()
+            try await sessionStore.saveManifest(manifest)
+            sessions[sessionID]?.manifest = manifest
+        }
+
+        let diagnostic: RuntimeDiagnosticCode = mode == .isolatedSnapshot
+            ? .worktreeIsolationActivated(path: updatedAuthority.rootDirectoryPath)
+            : .directCheckoutRestored(path: updatedAuthority.rootDirectoryPath)
+        try await emitRuntimeLog(
+            sessionID: sessionID,
+            level: .info,
+            actorTag: .mainAgent,
+            message: diagnostic.defaultTechnicalMessage
+        )
+        return updatedAuthority
+    }
+
+    private func applyIsolationModeTransition(
+        mode: WorkspaceIsolationMode,
+        sessionID: UUID,
+        currentAuthority: WorkspaceAuthority
+    ) async throws -> WorkspaceAuthority {
         let projectRootURL = currentAuthority.projectRootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
         let metadata = snapshotService.detectCheckoutMetadata(for: projectRootURL)
         let resolvedBranch = metadata.branchName ?? currentAuthority.checkoutContext?.baseBranchName
-
         var updatedAuthority = currentAuthority
+
         switch mode {
         case .isolatedSnapshot:
             var baseProjectAuthority = currentAuthority
             baseProjectAuthority.rootDirectoryPath = projectRootURL.path
             let snapshot = try await snapshotService.createSnapshot(for: .mainAgent, authority: baseProjectAuthority)
-            activeSnapshotsByAgent[.mainAgent] = snapshot
+            sessions[sessionID]?.activeSnapshotsByAgent[.mainAgent] = snapshot
             updatedAuthority.rootDirectoryPath = snapshot.snapshotDirectoryPath
             updatedAuthority.checkoutContext = WorkspaceCheckoutContext(
                 projectRootDirectoryPath: projectRootURL.path,
@@ -105,7 +173,7 @@ package extension AgentKernel {
             )
 
         case .directCheckout:
-            if let existingSnapshot = activeSnapshotsByAgent.removeValue(forKey: .mainAgent) {
+            if let existingSnapshot = sessions[sessionID]?.activeSnapshotsByAgent.removeValue(forKey: .mainAgent) {
                 try? await snapshotService.removeSnapshot(existingSnapshot)
             } else if let isolatedPath = currentAuthority.checkoutContext?.isolatedDirectoryPath,
                       !isolatedPath.isEmpty, isolatedPath != projectRootURL.path {
@@ -113,7 +181,8 @@ package extension AgentKernel {
                     sessionID: currentAuthority.sessionID,
                     actorTag: .mainAgent,
                     snapshotDirectoryURL: URL(fileURLWithPath: isolatedPath, isDirectory: true),
-                    mechanism: metadata.isGitRepository ? .gitWorktree : .apfsCopyOnWrite
+                    mechanism: metadata.isGitRepository ? .gitWorktree : .apfsCopyOnWrite,
+                    sourceProjectRootURL: projectRootURL
                 )
                 try? await snapshotService.removeSnapshot(fallbackSnapshot)
             }
@@ -126,29 +195,22 @@ package extension AgentKernel {
                 isolatedDirectoryPath: nil
             )
         }
-
-        state = .ready(updatedAuthority)
-        if var manifest = currentManifest {
-            manifest.authority = updatedAuthority
-            manifest.updatedAt = Date()
-            try await sessionStore.saveManifest(manifest)
-            currentManifest = manifest
-        }
-
-        let diagnostic: RuntimeDiagnosticCode = mode == .isolatedSnapshot
-            ? .worktreeIsolationActivated(path: updatedAuthority.rootDirectoryPath)
-            : .directCheckoutRestored(path: updatedAuthority.rootDirectoryPath)
-        try await emitRuntimeLog(level: .info, actorTag: .mainAgent, message: diagnostic.defaultTechnicalMessage)
         return updatedAuthority
     }
 
     /// Фиксирует исходное состояние файла до его первой модификации инструментами в рамках текущего хода пользователя.
-    // swiftlint:disable:next async_without_await
-    func captureFileCheckpointIfNeeded(forTurnUserEventID userEventID: UUID, relativePath: String) async throws {
-        guard let authority = state.activeAuthority else { return }
+    // swiftlint:disable async_without_await
+    func captureFileCheckpointIfNeeded(
+        sessionID: UUID,
+        forTurnUserEventID userEventID: UUID,
+        relativePath: String
+    ) async throws {
+        // swiftlint:enable async_without_await
+        guard let authority = authority(for: sessionID) else { return }
         let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
         let normalizedPath = Self.normalizeCheckpointRelativePath(relativePath, rootURL: rootURL)
-        guard !normalizedPath.isEmpty, turnFileCheckpoints[userEventID]?[normalizedPath] == nil else { return }
+        guard !normalizedPath.isEmpty,
+              sessions[sessionID]?.turnFileCheckpoints[userEventID]?[normalizedPath] == nil else { return }
 
         let fileURL = rootURL.appendingPathComponent(normalizedPath).standardizedFileURL
         let exists = FileManager.default.fileExists(atPath: fileURL.path)
@@ -157,7 +219,7 @@ package extension AgentKernel {
             existedBeforeTurn: exists,
             originalData: exists ? (try? Data(contentsOf: fileURL)) : nil
         )
-        turnFileCheckpoints[userEventID, default: [:]][normalizedPath] = entry
+        sessions[sessionID]?.turnFileCheckpoints[userEventID, default: [:]][normalizedPath] = entry
 
         let turnCheckpointsDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
             .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
@@ -167,7 +229,7 @@ package extension AgentKernel {
             SandboxTokens.checkpointsManifestFileName,
             isDirectory: false
         )
-        if let allEntries = turnFileCheckpoints[userEventID] {
+        if let allEntries = sessions[sessionID]?.turnFileCheckpoints[userEventID] {
             let data = try? JSONEncoder().encode(Array(allEntries.values))
             try? data?.write(to: manifestURL, options: .atomic)
         }
@@ -198,13 +260,12 @@ package extension AgentKernel {
     /// Откатывает сессию до указанного хода пользователя, усекая журнал событий, телеметрию и опционально
     /// восстанавливая файлы из чекпоинтов.
     func rollbackToUserPrompt(
+        sessionID: UUID,
         eventID: UUID,
         actorTag: AgentActorTag = .mainAgent,
         revertFileChanges: Bool
     ) async throws {
-        guard let authority = state.activeAuthority else {
-            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
-        }
+        let authority = try requireAuthority(for: sessionID)
 
         let removedEvents = try await sessionStore.truncateEventsFrom(
             eventID: eventID,
@@ -238,17 +299,19 @@ package extension AgentKernel {
             restoreFileCheckpoints(forTurnIDs: rolledBackTurnIDs, authority: authority)
         }
 
-        activeExecutingAgents.removeAll()
-        state = .ready(authority)
+        sessions[sessionID]?.activeExecutingAgents.removeAll()
+        sessions[sessionID]?.state = .ready(authority)
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
     }
 
     private func restoreFileCheckpoints(forTurnIDs turnIDs: [UUID], authority: WorkspaceAuthority) {
+        let sessionID = authority.sessionID
         let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
-        let checkpointsBaseDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
+        let checkpointsBaseDir = sessionStore.sessionDirectoryURL(for: sessionID)
             .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
 
         let earliestByPath = collectEarliestCheckpoints(
+            sessionID: sessionID,
             forTurnIDs: turnIDs,
             checkpointsBaseDir: checkpointsBaseDir
         )
@@ -266,7 +329,7 @@ package extension AgentKernel {
         }
 
         for turnID in turnIDs {
-            _ = turnFileCheckpoints.removeValue(forKey: turnID)
+            _ = sessions[sessionID]?.turnFileCheckpoints.removeValue(forKey: turnID)
             try? FileManager.default.removeItem(at: checkpointsBaseDir.appendingPathComponent(
                 turnID.uuidString,
                 isDirectory: true
@@ -275,12 +338,17 @@ package extension AgentKernel {
     }
 
     private func collectEarliestCheckpoints(
+        sessionID: UUID,
         forTurnIDs turnIDs: [UUID],
         checkpointsBaseDir: URL
     ) -> [String: TurnFileBackupEntry] {
         var earliestByPath: [String: TurnFileBackupEntry] = [:]
         for turnID in turnIDs {
-            let entries = loadCheckpointEntries(forTurnID: turnID, checkpointsBaseDir: checkpointsBaseDir)
+            let entries = loadCheckpointEntries(
+                sessionID: sessionID,
+                forTurnID: turnID,
+                checkpointsBaseDir: checkpointsBaseDir
+            )
             for (path, entry) in entries where earliestByPath[path] == nil {
                 earliestByPath[path] = entry
             }
@@ -289,10 +357,11 @@ package extension AgentKernel {
     }
 
     private func loadCheckpointEntries(
+        sessionID: UUID,
         forTurnID turnID: UUID,
         checkpointsBaseDir: URL
     ) -> [String: TurnFileBackupEntry] {
-        if let inMemory = turnFileCheckpoints[turnID] {
+        if let inMemory = sessions[sessionID]?.turnFileCheckpoints[turnID] {
             return inMemory
         }
         let manifestURL = checkpointsBaseDir
@@ -308,12 +377,13 @@ package extension AgentKernel {
     /// Записывает событие изменения файла `.fileChanged` в `events-<agentCode>.jsonl` и транслирует его в
     /// `AgentEventBus`.
     func recordFileChange(
+        sessionID: UUID,
         directoryPath: String, fileName: String, kind: AgentChangeKind,
         addedLines: Int = 0, deletedLines: Int = 0, actorTag: AgentActorTag = .mainAgent
     ) async throws {
-        guard let authority = state.activeAuthority else { return }
+        guard authority(for: sessionID) != nil else { return }
         try await recordAndPublish(
-            sessionID: authority.sessionID, actorTag: actorTag,
+            sessionID: sessionID, actorTag: actorTag,
             payload: .fileChanged(
                 directoryPath: directoryPath, fileName: fileName, kind: kind,
                 addedLines: max(0, addedLines), deletedLines: max(0, deletedLines)
@@ -322,10 +392,14 @@ package extension AgentKernel {
     }
 
     /// Записывает событие создания артефакта `.artifactProduced` в `events-<agentCode>.jsonl`.
-    func recordArtifact(_ item: AgentArtifactItem, actorTag: AgentActorTag = .mainAgent) async throws {
-        guard let authority = state.activeAuthority else { return }
+    func recordArtifact(
+        _ item: AgentArtifactItem,
+        sessionID: UUID,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws {
+        guard authority(for: sessionID) != nil else { return }
         try await recordAndPublish(
-            sessionID: authority.sessionID, actorTag: actorTag,
+            sessionID: sessionID, actorTag: actorTag,
             payload: .artifactProduced(
                 fileName: item.fileName, kind: item.kind, artifactFilePath: item.artifactFilePath,
                 byteCount: item.byteCount, sha256Hex: item.sha256Hex
@@ -334,55 +408,66 @@ package extension AgentKernel {
     }
 
     /// Копирует внешние файлы в карантин `SessionArtifactStore` и фиксирует `.artifactProduced`.
-    func attachContextFiles(_ fileURLs: [URL],
-                            actorTag: AgentActorTag = .mainAgent) async throws -> SessionArtifactIngestResult {
-        let authority: WorkspaceAuthority = if let active = state.activeAuthority {
-            active
+    func attachContextFiles(
+        _ fileURLs: [URL],
+        sessionID: UUID,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws -> SessionArtifactIngestResult {
+        let resolvedAuthority: WorkspaceAuthority = if let existing = authority(for: sessionID) {
+            existing
         } else {
-            try await bootstrapSession()
+            try await bootstrapSession(sessionID: sessionID)
         }
         let ingestResult = artifactStore.ingestExternalFiles(
             fileURLs,
-            sessionID: authority.sessionID,
+            sessionID: resolvedAuthority.sessionID,
             actorTag: actorTag
         )
         for item in ingestResult.acceptedArtifacts {
-            try await recordArtifact(item, actorTag: actorTag)
+            try await recordArtifact(item, sessionID: resolvedAuthority.sessionID, actorTag: actorTag)
         }
         return ingestResult
     }
 
     /// Удаляет прикреплённый артефакт из карантина сессии и фиксирует `.artifactRemoved` в `JSONL`.
     @discardableResult
-    func removeAttachedArtifact(fileName: String, kind: AgentArtifactKind,
-                                actorTag: AgentActorTag = .mainAgent) async throws -> Bool {
-        guard let authority = state.activeAuthority else { return false }
+    func removeAttachedArtifact(
+        sessionID: UUID,
+        fileName: String,
+        kind: AgentArtifactKind,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws -> Bool {
         let removedFromDisk = artifactStore.removeArtifact(
             fileName: fileName,
             kind: kind,
-            sessionID: authority.sessionID
+            sessionID: sessionID
         )
-        try await recordAndPublish(
-            sessionID: authority.sessionID,
-            actorTag: actorTag,
-            payload: .artifactRemoved(fileName: fileName, kind: kind)
-        )
+        if authority(for: sessionID) != nil {
+            try await recordAndPublish(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                payload: .artifactRemoved(fileName: fileName, kind: kind)
+            )
+        }
         return removedFromDisk
     }
 
     /// Извлекает выходные артефакты (`Plans`, `Walkthroughs`) из ответа модели, сохраняет в карантин и фиксирует
     /// `.artifactProduced`.
     @discardableResult
-    func extractAndRecordResponseArtifacts(from responseText: String,
-                                           actorTag: AgentActorTag = .mainAgent) async throws -> [AgentArtifactItem] {
-        guard let authority = state.activeAuthority else { return [] }
+    func extractAndRecordResponseArtifacts(
+        from responseText: String,
+        sessionID: UUID,
+        actorTag: AgentActorTag = .mainAgent
+    ) async throws -> [AgentArtifactItem] {
+        guard authority(for: sessionID) != nil else { return [] }
         let extracted = artifactStore.extractAndStoreResponseArtifacts(
             from: responseText,
-            sessionID: authority.sessionID,
+            sessionID: sessionID,
             actorTag: actorTag
         )
         for item in extracted {
-            try await recordArtifact(item, actorTag: actorTag)
+            try await recordArtifact(item, sessionID: sessionID, actorTag: actorTag)
         }
         return extracted
     }

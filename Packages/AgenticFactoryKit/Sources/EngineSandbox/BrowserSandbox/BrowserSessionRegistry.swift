@@ -45,7 +45,7 @@ package final class BrowserSessionRegistry {
         self.sessionFactory = sessionFactory ?? { [egressProxyService] sessionID, actorTag, mode, endpoint, store in
             let authorizer: SandboxDomainAuthorizationHandler? = egressProxyService.map { proxy in
                 { @Sendable domain, port in
-                    await proxy.authorizeDomain(domain, port: port)
+                    await proxy.authorizeDomain(domain, port: port, sessionID: sessionID)
                 }
             }
             return HardenedWebViewSessionController(

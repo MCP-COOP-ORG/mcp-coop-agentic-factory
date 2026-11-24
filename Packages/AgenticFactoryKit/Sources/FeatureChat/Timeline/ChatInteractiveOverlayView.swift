@@ -53,6 +53,10 @@ struct ChatInteractiveOverlayView: View {
         )
         .padding(.horizontal, DSSpacing.md)
         .padding(.bottom, DSSpacing.sm)
+        .onChange(of: chatSession.activeSessionID) { _, _ in
+            customGrillAnswer = ""
+            editableLearnScope = .local
+        }
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.interactiveOverlay)
     }
 

@@ -51,68 +51,85 @@ package extension ChatSessionStore {
     }
 
     /// Обновляет или добавляет живую строку активности актора (`[MA]`, `[SA-1]`, `[SA-4]`) в индикаторе прогресса чата.
-    func upsertLiveActorActivity(actorCode: String, statusText: String, isWarning: Bool = false) {
+    func upsertLiveActorActivity(
+        actorCode: String,
+        statusText: String,
+        isWarning: Bool = false,
+        sessionID: UUID? = nil
+    ) {
         let cleanText = statusText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !actorCode.isEmpty, !cleanText.isEmpty else { return }
         let entry = ChatLiveActorActivity(actorCode: actorCode, statusText: cleanText, isWarning: isWarning)
-        if let index = liveActorActivities.firstIndex(where: { $0.actorCode == actorCode }) {
-            liveActorActivities[index] = entry
-        } else {
-            liveActorActivities.append(entry)
-            let maxVisibleActors = 6
-            if liveActorActivities.count > maxVisibleActors {
-                liveActorActivities.removeFirst(liveActorActivities.count - maxVisibleActors)
+        mutateLiveState(for: sessionID ?? activeSessionID) { state in
+            if let index = state.liveActorActivities.firstIndex(where: { $0.actorCode == actorCode }) {
+                state.liveActorActivities[index] = entry
+            } else {
+                state.liveActorActivities.append(entry)
+                let maxVisibleActors = 6
+                if state.liveActorActivities.count > maxVisibleActors {
+                    state.liveActorActivities.removeFirst(state.liveActorActivities.count - maxVisibleActors)
+                }
             }
         }
     }
 
     /// Удаляет строку активности актора после его выхода из рабочего состояния.
-    func removeLiveActorActivity(actorCode: String) {
-        liveActorActivities.removeAll { $0.actorCode == actorCode }
+    func removeLiveActorActivity(actorCode: String, sessionID: UUID? = nil) {
+        mutateLiveState(for: sessionID ?? activeSessionID) { state in
+            state.liveActorActivities.removeAll { $0.actorCode == actorCode }
+        }
     }
 
     /// Применяет доменное событие шины к живому индикатору «кто и что делает» во время активного хода.
     func applyLiveActivitySignal(from event: AgentSessionEvent) {
-        guard isTurnInFlight else { return }
+        let targetSessionID = activeSessionID == nil ? Self.unboundLiveStateKey : event.sessionID
+        guard liveStateBySessionID[targetSessionID]?.isTurnInFlight == true else { return }
         switch event.payload {
         case let .subagentSpawned(contextSlice):
             upsertLiveActorActivity(
                 actorCode: contextSlice.targetSubagentTag.code,
                 statusText: contextSlice.taskGoal,
-                isWarning: false
+                isWarning: false,
+                sessionID: targetSessionID
             )
         case let .subagentStateChanged(state, _):
             if state != .working {
-                removeLiveActorActivity(actorCode: event.actorTag.code)
+                removeLiveActorActivity(actorCode: event.actorTag.code, sessionID: targetSessionID)
             }
         case let .logEmitted(record):
-            let code = record.actorTag.code
-            switch record.diagnosticCode {
-            case let .llmFallbackTriggered(failedModel, nextModel, _):
-                upsertLiveActorActivity(
-                    actorCode: code,
-                    statusText: "\(failedModel) → \(nextModel)",
-                    isWarning: true
-                )
-            case let .llmRequestFailed(modelTitle, reason):
-                upsertLiveActorActivity(
-                    actorCode: code,
-                    statusText: "\(modelTitle): \(reason)",
-                    isWarning: true
-                )
-            case .toolFailed:
-                upsertLiveActorActivity(actorCode: code, statusText: record.message, isWarning: true)
-            case .toolExecuted:
-                upsertLiveActorActivity(actorCode: code, statusText: record.message, isWarning: false)
-            default:
-                let invokingPrefix = "[TOOL] Invoking "
-                if record.message.hasPrefix(invokingPrefix) {
-                    let detail = String(record.message.dropFirst(invokingPrefix.count))
-                    upsertLiveActorActivity(actorCode: code, statusText: detail, isWarning: false)
-                }
-            }
+            applyLogActivitySignal(record, sessionID: targetSessionID)
         default:
             break
+        }
+    }
+
+    private func applyLogActivitySignal(_ record: AgentRuntimeLogRecord, sessionID: UUID) {
+        let code = record.actorTag.code
+        switch record.diagnosticCode {
+        case let .llmFallbackTriggered(failedModel, nextModel, _):
+            upsertLiveActorActivity(
+                actorCode: code,
+                statusText: "\(failedModel) → \(nextModel)",
+                isWarning: true,
+                sessionID: sessionID
+            )
+        case let .llmRequestFailed(modelTitle, reason):
+            upsertLiveActorActivity(
+                actorCode: code,
+                statusText: "\(modelTitle): \(reason)",
+                isWarning: true,
+                sessionID: sessionID
+            )
+        case .toolFailed:
+            upsertLiveActorActivity(actorCode: code, statusText: record.message, isWarning: true, sessionID: sessionID)
+        case .toolExecuted:
+            upsertLiveActorActivity(actorCode: code, statusText: record.message, isWarning: false, sessionID: sessionID)
+        default:
+            let invokingPrefix = "[TOOL] Invoking "
+            if record.message.hasPrefix(invokingPrefix) {
+                let detail = String(record.message.dropFirst(invokingPrefix.count))
+                upsertLiveActorActivity(actorCode: code, statusText: detail, isWarning: false, sessionID: sessionID)
+            }
         }
     }
 
@@ -133,11 +150,13 @@ package extension ChatSessionStore {
     // MARK: - Живой поток операций и раскрытие шагов (AC-5)
 
     /// Добавляет или обновляет шаг в списке активных потоковых операций.
-    func upsertLiveStreamingStep(_ step: ConversationAgentStepItem) {
-        if let index = liveStreamingSteps.firstIndex(where: { $0.id == step.id }) {
-            liveStreamingSteps[index] = step
-        } else {
-            liveStreamingSteps.append(step)
+    func upsertLiveStreamingStep(_ step: ConversationAgentStepItem, sessionID: UUID? = nil) {
+        mutateLiveState(for: sessionID ?? activeSessionID) { state in
+            if let index = state.liveStreamingSteps.firstIndex(where: { $0.id == step.id }) {
+                state.liveStreamingSteps[index] = step
+            } else {
+                state.liveStreamingSteps.append(step)
+            }
         }
     }
 
@@ -260,8 +279,11 @@ package extension ChatSessionStore {
         do {
             try await port.rateAgentTurn(sessionID, messageID, actorTag, resolvedRating)
         } catch {
-            messages[index].taskRating = previousRating
-            lastErrorMessage = formatError(error)
+            if activeManifest?.sessionID == sessionID,
+               let currentIndex = messages.firstIndex(where: { $0.id == messageID && $0.role == .agent }) {
+                messages[currentIndex].taskRating = previousRating
+            }
+            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
         }
     }
 }

@@ -37,4 +37,4 @@ Per-session loopback HTTP/CONNECT egress proxy enforcing project domain allowlis
 - Enforces Proxy-Authorization per session, prevents DNS-rebinding SSRF before socket connect, and runs strictly nonisolated on Network.framework.
 
 ## 3. State & Data Rules
-- Holds actor-isolated listener endpoints, ephemeral proxy credentials, and active project allowlist rules.
+- Holds actor-isolated listener endpoints, per-session `sessionAllowedDomainsBySessionID` allowlists in `SandboxEgressProxyService`, and per-session `placeholdersBySessionID` / `evictSession` secret bindings in `ZeroSecretGatewayService`.

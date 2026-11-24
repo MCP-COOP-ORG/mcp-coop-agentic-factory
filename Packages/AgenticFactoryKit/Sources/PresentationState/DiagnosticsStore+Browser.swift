@@ -26,7 +26,7 @@ package extension DiagnosticsStore {
     // MARK: - Навигация и управление историей
 
     func navigateBrowser(urlString: String) async {
-        guard let activeSessionID else { return }
+        guard let capturedSessionID = activeSessionID else { return }
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
@@ -37,10 +37,13 @@ package extension DiagnosticsStore {
 
         lastErrorMessage = nil
         do {
-            if let updatedFacts = try await port.navigateBrowser(activeSessionID, parsedURL) {
+            let updatedFacts = try await port.navigateBrowser(capturedSessionID, parsedURL)
+            guard activeSessionID == capturedSessionID else { return }
+            if let updatedFacts {
                 browserHostFacts = updatedFacts
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
@@ -63,14 +66,17 @@ package extension DiagnosticsStore {
     // MARK: - Скриншот, внешний браузер, сброс сессии и Resume Agent
 
     func captureBrowserScreenshot() async {
-        guard let activeSessionID else { return }
+        guard let capturedSessionID = activeSessionID else { return }
         lastErrorMessage = nil
         do {
-            if let artifact = try await port.captureBrowserScreenshot(activeSessionID) {
+            let artifact = try await port.captureBrowserScreenshot(capturedSessionID)
+            guard activeSessionID == capturedSessionID else { return }
+            if let artifact {
                 upsertArtifact(artifact)
                 showScreenshotSavedFeedback()
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }
@@ -97,29 +103,32 @@ package extension DiagnosticsStore {
     }
 
     func resetBrowserEphemeralSession() async {
-        guard let activeSessionID else {
+        guard let capturedSessionID = activeSessionID else {
             browserHostFacts = nil
             browserPageTelemetry = BrowserPageTelemetrySnapshot()
             isBrowserTakeoverActive = false
             return
         }
         lastErrorMessage = nil
-        let updatedFacts = await port.resetBrowserEphemeralSession(activeSessionID)
+        let updatedFacts = await port.resetBrowserEphemeralSession(capturedSessionID)
+        guard activeSessionID == capturedSessionID else { return }
         browserHostFacts = updatedFacts
         browserPageTelemetry = BrowserPageTelemetrySnapshot()
         isBrowserTakeoverActive = false
     }
 
     func resumeBrowserFromHandoff() async {
-        guard let activeSessionID else { return }
+        guard let capturedSessionID = activeSessionID else { return }
         lastErrorMessage = nil
         do {
-            let updatedFacts = try await port.resumeBrowserFromHandoff(activeSessionID)
+            let updatedFacts = try await port.resumeBrowserFromHandoff(capturedSessionID)
+            guard activeSessionID == capturedSessionID else { return }
             isBrowserTakeoverActive = false
             if let updatedFacts {
                 browserHostFacts = updatedFacts
             }
         } catch {
+            guard activeSessionID == capturedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }

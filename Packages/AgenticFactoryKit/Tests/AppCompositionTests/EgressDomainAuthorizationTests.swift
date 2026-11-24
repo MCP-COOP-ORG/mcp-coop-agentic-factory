@@ -53,7 +53,7 @@ struct EgressDomainAuthorizationTests {
             projectID: project.id
         )
         try await graph.sessionEventStore.saveManifest(manifest)
-        _ = await graph.activateSessionInKernel(manifest)
+        _ = await graph.ensureSessionBootstrapped(manifest)
 
         let cleanup: () -> Void = {
             defaults.removePersistentDomain(forName: suiteName)

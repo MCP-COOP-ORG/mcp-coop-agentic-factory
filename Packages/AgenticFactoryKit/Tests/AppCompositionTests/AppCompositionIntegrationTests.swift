@@ -190,12 +190,14 @@ struct AppCompositionIntegrationTests {
         await container.eventBinder.reloadSessionNow(session.sessionID)
 
         try await container.services.kernel.emitRuntimeLog(
+            sessionID: session.sessionID,
             level: .info,
             actorTag: .mainAgent,
             message: TestTokens.sampleLogMessage
         )
         let subagentTag = AgentActorTag.subAgent(index: 1)
         _ = try await container.services.kernel.recordSubagentLifecycleTransition(
+            sessionID: session.sessionID,
             actorTag: subagentTag,
             state: .working
         )
@@ -408,7 +410,8 @@ struct AppCompositionIntegrationTests {
                 isError: false,
                 details: "BeforeClear.swift",
                 durationMilliseconds: 25
-            )
+            ),
+            sessionID: sessionA.sessionID
         )
         _ = await waitUntil { container.workbench.diagnostics.logs.count == 1 }
         await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
@@ -423,10 +426,10 @@ struct AppCompositionIntegrationTests {
         await container.workbench.settings.setAutoCleanScratch(false)
         let sessionB = try #require(await container.workbench.projects.createScratchSession())
         container.workbench.projects.selectSession(sessionB.sessionID)
-        _ = await waitUntil { container.services.activeKernelSessionID == sessionB.sessionID }
+        await container.waitForPendingSessionHydration()
 
         container.workbench.projects.selectSession(sessionA.sessionID)
-        _ = await waitUntil { container.services.activeKernelSessionID == sessionA.sessionID }
+        await container.waitForPendingSessionHydration()
         await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
         #expect(container.workbench.diagnostics.logs.isEmpty)
 
@@ -440,7 +443,8 @@ struct AppCompositionIntegrationTests {
                 isError: false,
                 details: "AfterClear.swift",
                 durationMilliseconds: 18
-            )
+            ),
+            sessionID: sessionA.sessionID
         )
         await container.workbench.diagnostics.loadDiagnostics(sessionID: sessionA.sessionID)
         #expect(container.workbench.diagnostics.logs.count == 1)

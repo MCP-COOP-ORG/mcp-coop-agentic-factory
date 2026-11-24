@@ -145,19 +145,12 @@ extension LiveOrchestrationAndInspectorPorts {
         }
         port.deleteArtifact = { sessionID, artifact in
             guard let sessionID else { return }
-            if services.activeKernelSessionID == sessionID {
-                _ = try? await services.kernel.removeAttachedArtifact(
-                    fileName: artifact.fileName,
-                    kind: artifact.kind,
-                    actorTag: artifact.actorTag
-                )
-            } else {
-                _ = services.artifactStore.removeArtifact(
-                    fileName: artifact.fileName,
-                    kind: artifact.kind,
-                    sessionID: sessionID
-                )
-            }
+            _ = try? await services.kernel.removeAttachedArtifact(
+                sessionID: sessionID,
+                fileName: artifact.fileName,
+                kind: artifact.kind,
+                actorTag: artifact.actorTag
+            )
         }
         port.setBrowserInteractiveTakeover = { sessionID, isActive in
             services.browserSessionRegistry.session(for: sessionID)?.setInteractiveTakeoverEnabled(isActive)
@@ -239,8 +232,8 @@ extension LiveOrchestrationAndInspectorPorts {
         guard let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID) else {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
-        await services.activateSessionInKernel(manifest)
-        let updatedAuthority = try await services.kernel.setSessionIsolationMode(mode)
+        await services.ensureSessionBootstrapped(manifest)
+        let updatedAuthority = try await services.kernel.setSessionIsolationMode(mode, sessionID: sessionID)
         if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: sessionID) {
             coordinator.workbench?.projects.upsertSessionManifest(refreshed)
         }

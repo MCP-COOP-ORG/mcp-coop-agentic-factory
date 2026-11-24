@@ -55,6 +55,10 @@ struct PipelineSubagentsGridView: View {
                 .dsScrollEdgeFade()
             }
         }
+        .onChange(of: orchestrationStore.activeSessionID) { _, _ in
+            inspectedActorCode = nil
+            dropTargetActorCode = nil
+        }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineSubagentGrid)
     }
 

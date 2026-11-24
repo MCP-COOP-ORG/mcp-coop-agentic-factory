@@ -17,7 +17,8 @@ extension MCPSessionPool {
         server: HarnessEntityDescriptor,
         transportKind: HarnessMCPTransportKind,
         envKeys: [String],
-        workspaceAuthority: WorkspaceAuthority?
+        workspaceAuthority: WorkspaceAuthority?,
+        poolKey: MCPSessionPoolKey
     ) async -> TransportResolutionOutcome {
         switch transportKind {
         case let .stdio(command, args):
@@ -30,7 +31,7 @@ extension MCPSessionPool {
                     requiredEnvKeys: envKeys,
                     status: .error(message: MCPSessionPoolTokens.authorityRequiredError)
                 )
-                snapshots[server.id] = snap
+                snapshotsByKey[poolKey] = snap
                 return .failure(snap)
             }
             let secrets = keychain.loadConfiguredSecrets(for: server.id, keyNames: envKeys)
@@ -57,7 +58,7 @@ extension MCPSessionPool {
                     requiredEnvKeys: envKeys,
                     status: .error(message: "\(MCPSessionPoolTokens.invalidServerURLPrefix)\(urlStr)")
                 )
-                snapshots[server.id] = snap
+                snapshotsByKey[poolKey] = snap
                 return .failure(snap)
             }
             return .success(
@@ -107,7 +108,8 @@ extension MCPSessionPool {
         transportKind: HarnessMCPTransportKind,
         envKeys: [String],
         client: Client,
-        transport: any Transport
+        transport: any Transport,
+        poolKey: MCPSessionPoolKey
     ) async -> MCPServerSessionSnapshot {
         do {
             let handshakeTimeoutMs = handshakeTimeoutMilliseconds
@@ -133,8 +135,9 @@ extension MCPSessionPool {
                 envKeys: envKeys,
                 sessionData: ConnectedSessionData(tools: tools, resources: resources, transport: transport)
             )
-            sessions[server.id] = (client, transport)
-            snapshots[server.id] = snapshot
+            sessions[poolKey] = (client, transport)
+            snapshotsByKey[poolKey] = snapshot
+            connectedDescriptorsByKey[poolKey] = server
             return snapshot
         } catch {
             let recentStderr = await (transport as? MCPSandboxStdioTransport)?.recentStderrLines() ?? []
@@ -149,7 +152,7 @@ extension MCPSessionPool {
                 status: .error(message: error.localizedDescription),
                 recentStderrLines: recentStderr
             )
-            snapshots[server.id] = snapshot
+            snapshotsByKey[poolKey] = snapshot
             return snapshot
         }
     }

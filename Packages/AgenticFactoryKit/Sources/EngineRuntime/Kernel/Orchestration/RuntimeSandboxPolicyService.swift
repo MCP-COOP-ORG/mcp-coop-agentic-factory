@@ -25,6 +25,7 @@ package struct LocalPermissionRule: Codable, Sendable, Equatable, Hashable, Iden
     package let id: UUID
     package let scope: LocalPermissionRuleScope
     package let projectID: UUID?
+    package var sessionID: UUID?
     package let subject: LocalPermissionRuleSubject
     package let resolution: AgentEscalationResolution
     package let createdAt: Date
@@ -33,6 +34,7 @@ package struct LocalPermissionRule: Codable, Sendable, Equatable, Hashable, Iden
         id: UUID = UUID(),
         scope: LocalPermissionRuleScope,
         projectID: UUID? = nil,
+        sessionID: UUID? = nil,
         subject: LocalPermissionRuleSubject,
         resolution: AgentEscalationResolution,
         createdAt: Date = Date()
@@ -40,6 +42,7 @@ package struct LocalPermissionRule: Codable, Sendable, Equatable, Hashable, Iden
         self.id = id
         self.scope = scope
         self.projectID = projectID
+        self.sessionID = sessionID
         self.subject = subject
         self.resolution = resolution
         self.createdAt = createdAt
@@ -116,29 +119,35 @@ package final class RuntimeSandboxPolicyService: Sendable {
             list.removeAll { existing in
                 existing.id == rule.id
                     ||
-                    (existing.scope == rule.scope && existing.projectID == rule.projectID && existing
-                        .subject == rule.subject)
+                    (existing.scope == rule.scope
+                        && existing.projectID == rule.projectID
+                        && existing.sessionID == rule.sessionID
+                        && existing.subject == rule.subject)
             }
             list.append(rule)
             return list
         }
     }
 
-    /// Очищает все сессионные правила локальных разрешений при смене или закрытии чата.
-    package func clearSessionPermissionRules() {
+    /// Очищает все сессионные правила локальных разрешений для указанной сессии при её закрытии или удалении.
+    package func clearSessionPermissionRules(for sessionID: UUID) {
         permissionRules.withLock { list in
-            list.removeAll { $0.scope == .session }
+            list.removeAll { $0.scope == .session && $0.sessionID == sessionID }
         }
     }
 
     /// Ищет подходящее сохранённое правило разрешения для команды или сетевого домена.
     package func matchingPermissionResolution(
         for subject: LocalPermissionRuleSubject,
-        projectID: UUID? = nil
+        projectID: UUID? = nil,
+        sessionID: UUID? = nil
     ) -> AgentEscalationResolution? {
         permissionRules.read { list in
             for rule in list.reversed() {
                 if rule.scope == .project, rule.projectID != projectID {
+                    continue
+                }
+                if rule.scope == .session, rule.sessionID != sessionID {
                     continue
                 }
                 switch (rule.subject, subject) {
@@ -178,6 +187,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     package func addAllowedNetworkDomain(
         _ rawDomain: String,
         projectID: UUID,
+        sessionID: UUID? = nil,
         allowInActiveSessionProxy: Bool = true,
         catalogService: SessionCatalogService
     ) async throws -> ProjectResourceConfig? {
@@ -187,7 +197,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
         }
         let updated = try catalogService.addAllowedNetworkDomain(normalized, projectID: projectID)
         if allowInActiveSessionProxy {
-            await egressProxyService.allowDomainForSession(normalized)
+            await egressProxyService.allowDomainForSession(normalized, sessionID: sessionID)
         }
         return updated
     }
@@ -227,6 +237,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
             if let kernel {
                 kernel.readCacheStore.invalidateSession(authority.sessionID)
                 try? await kernel.emitRuntimeLog(
+                    sessionID: authority.sessionID,
                     level: .info, actorTag: actorTag,
                     message: "\(Tokens.sandboxPrefix) Applied \(delta.totalChangedFilesCount) staged Shadow CoW file change(s)."
                 )
@@ -235,6 +246,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
         } catch {
             if let kernel {
                 try? await kernel.emitRuntimeLog(
+                    sessionID: authority.sessionID,
                     level: .error, actorTag: actorTag,
                     message: "\(Tokens.sandboxPrefix) Failed to apply Shadow CoW delta: \(error)"
                 )
@@ -251,7 +263,12 @@ package final class RuntimeSandboxPolicyService: Sendable {
     ) async {
         await shadowDryRunService.discardShadowWorkspace(delta)
         if let kernel {
-            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: Tokens.shadowDiscardedMessage)
+            try? await kernel.emitRuntimeLog(
+                sessionID: delta.sessionID,
+                level: .info,
+                actorTag: actorTag,
+                message: Tokens.shadowDiscardedMessage
+            )
         }
     }
 
@@ -291,6 +308,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
         }
         if let kernel {
             try? await kernel.emitRuntimeLog(
+                sessionID: authority.sessionID,
                 level: logLevel,
                 actorTag: actorTag,
                 message: diagnostic.defaultTechnicalMessage,
@@ -315,6 +333,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
         if let kernel {
             kernel.readCacheStore.invalidateFile(sessionID: authority.sessionID, relativePath: fileItem.relativePath)
             try? await kernel.emitRuntimeLog(
+                sessionID: authority.sessionID,
                 level: .info,
                 actorTag: actorTag,
                 message: diagnostic.defaultTechnicalMessage
@@ -339,6 +358,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
         if let kernel {
             kernel.readCacheStore.invalidateSession(authority.sessionID)
             try? await kernel.emitRuntimeLog(
+                sessionID: authority.sessionID,
                 level: .info,
                 actorTag: actorTag,
                 message: diagnostic.defaultTechnicalMessage

@@ -380,4 +380,71 @@ struct MCPSchemaAndSessionPoolTests {
         #expect(!allowedRead.isError)
         #expect(allowedRead.content == "ok:db::query")
     }
+
+    @Test
+    func `MCPSessionPool isolates workspace roots and preserves sessions across active chat switches`() async throws {
+        let keychain = MockMCPKeychainStore()
+        let pool = MCPSessionPool(
+            keychain: keychain,
+            handshakeTimeoutMilliseconds: 200,
+            toolCallTimeoutMilliseconds: 200
+        )
+        let rootA = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mcp-root-a-\(UUID().uuidString)", isDirectory: true)
+        let rootB = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mcp-root-b-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: rootA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: rootB, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: rootA)
+            try? FileManager.default.removeItem(at: rootB)
+        }
+
+        let authA = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: rootA.path),
+            rootDirectoryURL: rootA
+        )
+        let authB = WorkspaceAuthority(
+            sessionID: UUID(),
+            mode: .projectFolder(bookmarkData: nil, displayPath: rootB.path),
+            rootDirectoryURL: rootB
+        )
+        let serverA = makePoolServerDescriptor(id: "srv-a", title: "serverA", rootURL: rootA, tokenKey: "TOKEN_A")
+        let serverB = makePoolServerDescriptor(id: "srv-b", title: "serverB", rootURL: rootB, tokenKey: "TOKEN_B")
+
+        await pool.updateActiveRoots([rootA])
+        let snapsA = await pool.synchronizeCatalog(servers: [serverA], workspaceAuthority: authA)
+        #expect(snapsA["srv-a"]?.status.requiresAuthentication == true)
+
+        await pool.updateActiveRoots([rootB])
+        let snapsB = await pool.synchronizeCatalog(servers: [serverB], workspaceAuthority: authB)
+        #expect(snapsB["srv-b"]?.status.requiresAuthentication == true)
+        #expect(snapsB["srv-a"] == nil)
+
+        let roots = await pool.currentRoots()
+        #expect(roots.contains(rootA.resolvingSymlinksInPath().standardizedFileURL))
+        #expect(roots.contains(rootB.resolvingSymlinksInPath().standardizedFileURL))
+
+        let allSnapshots = await pool.currentSnapshots()
+        #expect(allSnapshots["srv-a"] != nil)
+        #expect(allSnapshots["srv-b"] != nil)
+    }
+
+    private func makePoolServerDescriptor(
+        id: String,
+        title: String,
+        rootURL: URL,
+        tokenKey: String
+    ) -> HarnessEntityDescriptor {
+        HarnessEntityDescriptor(
+            id: id,
+            kind: .mcpServer,
+            scope: .local,
+            title: title,
+            sourceDisplayPath: ".mcp.json",
+            canonicalFilePath: rootURL.appendingPathComponent(".mcp.json").path,
+            payload: .mcpServer(transport: .stdio(command: "/usr/bin/true", args: []), envKeys: [tokenKey])
+        )
+    }
 }

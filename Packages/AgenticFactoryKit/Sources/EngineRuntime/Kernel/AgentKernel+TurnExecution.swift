@@ -14,6 +14,7 @@ package extension AgentKernel {
     @discardableResult
     func submitUserPrompt(
         _ prompt: String,
+        sessionID: UUID,
         attachments: [AgentArtifactItem] = [],
         mentions: [AtMentionAttachment] = [],
         slashCommandSlug: String? = nil,
@@ -22,17 +23,22 @@ package extension AgentKernel {
         customHooks: [AgentHookDescriptor] = [],
         emitOfflineAcknowledgementLog: Bool = true
     ) async throws -> (eventID: UUID?, decisions: [AgentHookDecision]) {
+        if !actorTag.isSubAgent, case .ready = state(for: sessionID) {
+            _ = try await ensureIsolatedSnapshotIfProjectCheckoutBusy(sessionID: sessionID)
+        }
         let authority = try await resolveAuthorityForPrompt(
+            sessionID: sessionID,
             actorTag: actorTag,
             activeHookTileIDs: activeHookTileIDs,
             customHooks: customHooks
         )
-        activeExecutingAgents.insert(actorTag)
-        state = .executingTurn(authority)
+        sessions[sessionID]?.activeExecutingAgents.insert(actorTag)
+        sessions[sessionID]?.state = .executingTurn(authority)
         defer {
-            _ = activeExecutingAgents.remove(actorTag)
-            if activeExecutingAgents.isEmpty, case .executingTurn = state {
-                state = .ready(authority)
+            _ = sessions[sessionID]?.activeExecutingAgents.remove(actorTag)
+            if sessions[sessionID]?.activeExecutingAgents.isEmpty == true,
+               case .executingTurn = sessions[sessionID]?.state {
+                sessions[sessionID]?.state = .ready(authority)
             }
         }
 
@@ -58,7 +64,7 @@ package extension AgentKernel {
             )
         )
         if !actorTag.isSubAgent {
-            lastSubmittedUserPromptEventID = event.id
+            sessions[sessionID]?.lastSubmittedUserPromptEventID = event.id
         }
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID, autoTitleFromPrompt: prompt)
         if emitOfflineAcknowledgementLog {
@@ -80,11 +86,18 @@ package extension AgentKernel {
         cancellationRegistry: AgentTurnCancellationRegistry,
         callbacks: AgentKernelTurnCallbacks = .noop
     ) async throws -> AgentKernelOnlineTurnResult {
-        let authority = try beginAgentTurnExecution(request.actorTag)
+        let sessionID = request.sessionID
+        if !request.actorTag.isSubAgent, case .ready = state(for: sessionID) {
+            _ = try await ensureIsolatedSnapshotIfProjectCheckoutBusy(sessionID: sessionID)
+        }
+        let authority = try beginAgentTurnExecution(sessionID: sessionID, actorTag: request.actorTag)
+        defer {
+            endAgentTurnExecution(sessionID: sessionID, actorTag: request.actorTag)
+        }
         await callbacks.onActiveModuleChanged(request.actorTag, .thinking)
 
         let turnResponseEventID = UUID()
-        let turnID = lastSubmittedUserPromptEventID ?? turnResponseEventID
+        let turnID = request.turnID ?? lastSubmittedUserPromptEventID(for: sessionID) ?? turnResponseEventID
         let setup = await prepareOnlineTurnSetup(
             request: request,
             authority: authority,
@@ -114,10 +127,25 @@ package extension AgentKernel {
             )
         )
         let (outcome, wasCancelled) = await runOnlineRunner(input: runnerInput)
-
-        endAgentTurnExecution(request.actorTag)
         await callbacks.onTelemetryUpdated(nil)
+        return await finalizeOnlineTurnResult(
+            request: request,
+            turnID: turnID,
+            turnResponseEventID: turnResponseEventID,
+            activationStep: setup.activationStep,
+            outcome: outcome,
+            wasCancelled: wasCancelled
+        )
+    }
 
+    private func finalizeOnlineTurnResult(
+        request: AgentKernelOnlineTurnRequest,
+        turnID: UUID,
+        turnResponseEventID: UUID,
+        activationStep: ConversationAgentStepItem?,
+        outcome: AgentReActLoopOutcome,
+        wasCancelled: Bool
+    ) async -> AgentKernelOnlineTurnResult {
         guard !wasCancelled, case let .succeeded(response, modifiedPaths, steps, duration) = outcome else {
             return await finalizeUnsuccessfulTurn(
                 request: request,
@@ -126,12 +154,11 @@ package extension AgentKernel {
                 wasCancelled: wasCancelled
             )
         }
-
         return await finalizeSucceededTurn(
             request: request,
             turnID: turnID,
             turnResponseEventID: turnResponseEventID,
-            activationStep: setup.activationStep,
+            activationStep: activationStep,
             outcome: outcome,
             result: SucceededTurnPayload(
                 response: response,
@@ -179,19 +206,26 @@ private struct PreparedOnlineTurnSetup {
 
 extension AgentKernel {
     private func resolveAuthorityForPrompt(
+        sessionID: UUID,
         actorTag: AgentActorTag,
         activeHookTileIDs: [String],
         customHooks: [AgentHookDescriptor]
     ) async throws -> WorkspaceAuthority {
-        switch state {
+        let sessionState = state(for: sessionID)
+        switch sessionState {
         case .uninitialized:
-            try await bootstrapSession(activeHookTileIDs: activeHookTileIDs, customHooks: customHooks)
+            return try await bootstrapSession(
+                sessionID: sessionID,
+                activeHookTileIDs: activeHookTileIDs,
+                customHooks: customHooks
+            )
         case let .ready(activeAuthority):
-            activeAuthority
-        case let .executingTurn(activeAuthority) where actorTag.isSubAgent && !activeExecutingAgents.contains(actorTag):
-            activeAuthority
+            return activeAuthority
+        case let .executingTurn(activeAuthority)
+            where actorTag.isSubAgent && !activeExecutingAgents(for: sessionID).contains(actorTag):
+            return activeAuthority
         case .bootstrappingSession, .executingTurn, .terminated:
-            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
+            throw AgentKernelError.invalidStateTransition(current: sessionState.label, expected: State.readyLabel)
         }
     }
 

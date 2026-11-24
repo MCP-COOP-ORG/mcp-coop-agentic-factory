@@ -14,50 +14,55 @@ package extension AgentKernel {
 
     /// Регистрирует старт конкурентного исполнения хода для `[MA]` или `[SA-N]` при параллельном делегировании.
     @discardableResult
-    func beginAgentTurnExecution(_ actorTag: AgentActorTag) throws(AgentKernelError) -> WorkspaceAuthority {
+    func beginAgentTurnExecution(sessionID: UUID,
+                                 actorTag: AgentActorTag) throws(AgentKernelError) -> WorkspaceAuthority {
+        let currentState = state(for: sessionID)
         let authority: WorkspaceAuthority
-        switch state {
+        switch currentState {
         case let .ready(activeAuthority):
             authority = activeAuthority
         case let .executingTurn(activeAuthority):
-            guard !activeExecutingAgents.contains(actorTag) else {
+            guard !activeExecutingAgents(for: sessionID).contains(actorTag) else {
                 throw AgentKernelError.invalidStateTransition(
-                    current: state.label,
+                    current: currentState.label,
                     expected: SubagentKernelTokens.idleSubagentExpectation
                 )
             }
             authority = activeAuthority
         case .uninitialized, .bootstrappingSession, .terminated:
             throw AgentKernelError.invalidStateTransition(
-                current: state.label,
+                current: currentState.label,
                 expected: State.readyLabel
             )
         }
 
-        activeExecutingAgents.insert(actorTag)
-        state = .executingTurn(authority)
+        sessions[sessionID]?.activeExecutingAgents.insert(actorTag)
+        sessions[sessionID]?.state = .executingTurn(authority)
         return authority
     }
 
-    /// Завершает регистрацию конкурентного хода агента и возвращает ядро в `.ready`, когда все агенты завершили работу.
-    func endAgentTurnExecution(_ actorTag: AgentActorTag) {
-        _ = activeExecutingAgents.remove(actorTag)
-        if activeExecutingAgents.isEmpty, case let .executingTurn(authority) = state {
-            state = .ready(authority)
+    /// Завершает регистрацию конкурентного хода агента и возвращает сессию в `.ready`, когда все агенты завершили
+    /// работу.
+    func endAgentTurnExecution(sessionID: UUID, actorTag: AgentActorTag) {
+        _ = sessions[sessionID]?.activeExecutingAgents.remove(actorTag)
+        if sessions[sessionID]?.activeExecutingAgents.isEmpty == true,
+           case let .executingTurn(authority) = sessions[sessionID]?.state {
+            sessions[sessionID]?.state = .ready(authority)
         }
     }
 
-    /// Принудительно снимает флаги активного исполнения всех агентов и возвращает ядро в `.ready`.
-    func cancelAllActiveTurnExecutions() {
-        activeExecutingAgents.removeAll()
-        if case let .executingTurn(authority) = state {
-            state = .ready(authority)
+    /// Принудительно снимает флаги активного исполнения всех агентов указанной сессии и возвращает её в `.ready`.
+    func cancelActiveTurnExecutions(sessionID: UUID) {
+        sessions[sessionID]?.activeExecutingAgents.removeAll()
+        if case let .executingTurn(authority) = sessions[sessionID]?.state {
+            sessions[sessionID]?.state = .ready(authority)
         }
     }
 
     /// Создаёт изолированный срез контекста `SubagentContextSlice` (без истории чата родителя) и опциональный файловый
     /// снапшот.
     func spawnSubagentSlice(
+        sessionID: UUID,
         targetSubagentTag: AgentActorTag,
         taskGoal: String,
         allowedRelativePaths: [String] = [],
@@ -65,14 +70,12 @@ package extension AgentKernel {
         resetContext: Bool = false,
         createIsolatedSnapshot: Bool = true
     ) async throws -> SubagentContextSlice {
-        guard let authority = state.activeAuthority else {
-            throw AgentKernelError.invalidStateTransition(current: state.label, expected: State.readyLabel)
-        }
+        let authority = try requireAuthority(for: sessionID)
 
         var snapshotPath: String?
         if createIsolatedSnapshot {
             let snapshot = try await snapshotService.createSnapshot(for: targetSubagentTag, authority: authority)
-            activeSnapshotsByAgent[targetSubagentTag] = snapshot
+            sessions[sessionID]?.activeSnapshotsByAgent[targetSubagentTag] = snapshot
             snapshotPath = snapshot.snapshotDirectoryPath
         }
 
@@ -110,6 +113,7 @@ package extension AgentKernel {
     /// инвалидирует его кэши.
     @discardableResult
     func recordSubagentLifecycleTransition(
+        sessionID: UUID,
         actorTag: AgentActorTag,
         state targetState: SubagentLifecycleState,
         resetMemory: Bool = false
@@ -120,12 +124,7 @@ package extension AgentKernel {
                 expected: SubagentKernelTokens.subagentActorExpectation
             )
         }
-        guard let authority = state.activeAuthority else {
-            throw AgentKernelError.invalidStateTransition(
-                current: state.label,
-                expected: State.readyLabel
-            )
-        }
+        let authority = try requireAuthority(for: sessionID)
 
         if resetMemory {
             promptCacheCoordinator.invalidateAgent(sessionID: authority.sessionID, actorTag: actorTag)
@@ -144,18 +143,15 @@ package extension AgentKernel {
     /// Фиксирует старт делегирования задачи `[MA] -> [SA-N]` в общем корне воркспейса (`createIsolatedSnapshot: false`)
     /// и записывает входной бриф.
     func recordSubagentDelegationStart(
+        sessionID: UUID,
         request: SubagentDelegationRequest,
         formattedPrompt: String
     ) async throws -> (slice: SubagentContextSlice, promptEventID: UUID) {
-        guard let authority = state.activeAuthority else {
-            throw AgentKernelError.invalidStateTransition(
-                current: state.label,
-                expected: State.readyLabel
-            )
-        }
+        let authority = try requireAuthority(for: sessionID)
 
         if request.resetContext {
             _ = try await recordSubagentLifecycleTransition(
+                sessionID: sessionID,
                 actorTag: request.targetAgent,
                 state: .sleeping,
                 resetMemory: true
@@ -163,6 +159,7 @@ package extension AgentKernel {
         }
 
         let slice = try await spawnSubagentSlice(
+            sessionID: sessionID,
             targetSubagentTag: request.targetAgent,
             taskGoal: request.objective,
             allowedRelativePaths: request.allowedRelativePaths,
@@ -172,6 +169,7 @@ package extension AgentKernel {
         )
 
         _ = try await recordSubagentLifecycleTransition(
+            sessionID: sessionID,
             actorTag: request.targetAgent,
             state: .working,
             resetMemory: false

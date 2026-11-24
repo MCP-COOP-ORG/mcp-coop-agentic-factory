@@ -5,7 +5,7 @@ title: "Two-Phase Cold Bootstrap, Live Port Dispatch & Event-Bus UI Projection"
 summary: "0ms main-actor startup, @concurrent *ActionPort execution, AgentEventBus -> @Observable store projection, PTY terminal sync, and atomic Undo rollback."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-24"
 tags: ["two-phase-bootstrap", "event-projection", "concurrent-ports", "atomic-undo"]
 relations:
   - type: "ROUTES_TO"
@@ -45,4 +45,5 @@ relations:
 
 ## 2. Behavioral & Failure Guarantees
 - **G1 (Keystroke AttributeGraph Isolation):** Per-character typing, `/` and `@` palette state, and pending chips mutate solely inside `PromptComposerStore`, causing zero view invalidations in `ChatTimelineWidget`.
-- **G2 (FIFO Non-Deadlocking Escalations):** Permission, domain-allowlist, MCP auth/elicitation, shadow dry-run, and `[SA-4]` browser takeover requests queue deterministically through `ModalRouter` without blocking `@MainActor`.
+- **G2 (FIFO Non-Deadlocking Escalations):** Permission, domain-allowlist, MCP auth/elicitation, shadow dry-run, and `[SA-4]` browser takeover requests carry explicit `sessionID` attribution and queue deterministically through `ModalRouter` without blocking `@MainActor`.
+- **G3 (Multi-Session Tab & Background Turn Isolation):** Switching `selectedSessionID` never switches or aborts in-flight turns in `AgentKernel.sessions`; background turns stream into their own per-session UI buffers (`liveStateBySessionID`, `liveActivityBySessionID`), composer drafts swap via `draftsBySessionID`, and every async store loader enforces `activeSessionID == sessionID` after `await`.

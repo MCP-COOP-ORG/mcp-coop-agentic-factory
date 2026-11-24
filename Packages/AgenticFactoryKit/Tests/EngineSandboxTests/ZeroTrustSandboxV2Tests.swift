@@ -325,4 +325,45 @@ struct ZeroTrustSandboxV2Tests {
         #expect(files.contains("security-audit.jsonl"))
         #expect(files.contains { $0.hasPrefix(SandboxTokens.securityAuditRotatedFilePrefix) })
     }
+
+    @Test
+    func `SandboxEgressProxyService and ZeroSecretGatewayService isolate allowed domains and tokens per sessionID`(
+    ) async throws {
+        let proxy = SandboxEgressProxyService()
+        let sessionA = UUID()
+        let sessionB = UUID()
+
+        await proxy.allowDomainForSession("api.github.com", sessionID: sessionA)
+        #expect(await proxy.authorizeDomain("api.github.com", port: 443, sessionID: sessionA))
+        #expect(await !(proxy.authorizeDomain("api.github.com", port: 443, sessionID: sessionB)))
+
+        await proxy.clearSessionAllowedDomains(for: sessionA)
+        #expect(await !(proxy.authorizeDomain("api.github.com", port: 443, sessionID: sessionA)))
+
+        let binding = ZeroSecretServiceBinding(
+            serviceID: "github",
+            displayName: "GitHub",
+            targetBaseURL: "https://example.com/api",
+            allowedHost: "example.com",
+            envVarOverrides: ["GITHUB_API_URL": "{GATEWAY_URL}"],
+            placeholderEnvVar: "GITHUB_TOKEN",
+            keychainAccount: "github.pat",
+            isKeychainConfigured: true
+        )
+        let gateway = ZeroSecretGatewayService(
+            bindings: [binding],
+            secretProvider: { _ in "ghp_secret" },
+            auditLogger: nil
+        )
+        let endpointA = try await gateway.start(sessionID: sessionA)
+        let endpointB = try await gateway.start(sessionID: sessionB)
+        #expect(endpointA.placeholderTokensByServiceID["github"] != endpointB.placeholderTokensByServiceID["github"])
+
+        await gateway.evictSession(sessionA)
+        #expect(await gateway.currentEndpoint(for: sessionA)?.placeholderTokensByServiceID["github"]
+            != endpointA.placeholderTokensByServiceID["github"])
+        #expect(await gateway.currentEndpoint(for: sessionB)?.placeholderTokensByServiceID["github"]
+            == endpointB.placeholderTokensByServiceID["github"])
+        await gateway.stop()
+    }
 }

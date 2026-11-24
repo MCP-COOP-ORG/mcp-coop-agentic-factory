@@ -39,9 +39,10 @@ package extension RuntimeTurnOrchestrator {
             if cancellationRegistry.activeAgents(in: sessionID).contains(actorTag) {
                 cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: actorTag)
             }
-            await kernel.endAgentTurnExecution(actorTag)
+            await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: actorTag)
             subagentContextTracker.resetSubagentToSleep(sessionID: sessionID, actorTag: actorTag)
             _ = try? await kernel.recordSubagentLifecycleTransition(
+                sessionID: sessionID,
                 actorTag: actorTag,
                 state: .sleeping,
                 resetMemory: true
@@ -66,12 +67,13 @@ package extension RuntimeTurnOrchestrator {
             )) ?? []
         }
         let telemetry = await kernel.loadSessionTelemetrySnapshots(sessionID: sessionID, agents: declaredAgents)
-        await subagentContextTracker.reconstructSession(
+        let activeAgents = await kernel.activeExecutingAgents(for: sessionID)
+        subagentContextTracker.reconstructSession(
             sessionID: sessionID,
             declaredAgents: declaredAgents,
             eventsByAgent: eventsBySubagent,
             telemetryByAgent: telemetry,
-            activeExecutingAgents: kernel.activeExecutingAgents,
+            activeExecutingAgents: activeAgents,
             workspaceRootURL: workspaceRootURL,
             contextGraph: contextGraph
         )
@@ -210,8 +212,8 @@ extension RuntimeTurnOrchestrator {
             stickyReadOnlyChecker: { input.activeStickyModesByAgentCode[$0.code] != nil },
             homeDirectoryURL: homeDirectoryURL,
             escalationHandler: escalationHandler,
-            interventionLogger: { [kernel = self.kernel] record in
-                try? await kernel.emitRuntimeLog(record)
+            interventionLogger: { [kernel = self.kernel, sessionID = input.sessionID] record in
+                try? await kernel.emitRuntimeLog(record, sessionID: sessionID)
             }
         )
     }
@@ -271,8 +273,9 @@ extension RuntimeTurnOrchestrator {
             actorTag: actorTag,
             finalState: .stopped
         )
-        await kernel.endAgentTurnExecution(actorTag)
+        await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: actorTag)
         _ = try? await kernel.recordSubagentLifecycleTransition(
+            sessionID: sessionID,
             actorTag: actorTag,
             state: .stopped,
             resetMemory: false

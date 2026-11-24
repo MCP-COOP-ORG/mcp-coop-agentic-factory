@@ -28,6 +28,7 @@ package extension SandboxTokens {
     static let gitFlagRepositoryPath = "-C"
     static let gitSubcommandWorktree = "worktree"
     static let gitWorktreeActionAdd = "add"
+    static let gitWorktreeActionRemove = "remove"
     static let gitWorktreeActionPrune = "prune"
     static let gitWorktreeFlagDetach = "--detach"
     static let gitWorktreeFlagForce = "--force"

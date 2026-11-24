@@ -12,10 +12,11 @@ import PresentationState
 extension LiveChatAndComposerPorts {
     static func syncHarnessActivity(
         from steps: [ConversationAgentStepItem],
-        into orchestration: OrchestrationStore
+        into orchestration: OrchestrationStore,
+        sessionID: UUID
     ) {
         let runningSteps = steps.filter { $0.status == .running }
-        var activity = orchestration.liveActivity
+        var activity = orchestration.liveActivity(for: sessionID)
         var categories: Set<PipelineHarnessActivityCategory> = []
         for step in runningSteps {
             switch step.kind {
@@ -29,7 +30,7 @@ extension LiveChatAndComposerPorts {
         }
         activity.activeHarnessCategories = categories
         activity.activeStepTitle = runningSteps.last.map { $0.targetLabel ?? $0.title }
-        orchestration.applyLiveActivity(activity)
+        orchestration.applyLiveActivity(activity, for: sessionID)
     }
 
     static func resolveSlashInvocation(
@@ -55,7 +56,8 @@ extension LiveChatAndComposerPorts {
         coordinator: WorkbenchCoordinatorBox?,
         actor: AgentActorTag,
         step: ConversationAgentStepItem,
-        isStart: Bool
+        isStart: Bool,
+        sessionID: UUID
     ) async {
         var stamped = step
         stamped.actorTag = actor
@@ -68,11 +70,13 @@ extension LiveChatAndComposerPorts {
         }
         let finalStep = stamped
         await MainActor.run {
-            coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep)
+            coordinator?.workbench?.chatSession.upsertLiveStreamingStep(finalStep, sessionID: sessionID)
             if let workbench = coordinator?.workbench {
+                let steps = workbench.chatSession.liveStateBySessionID[sessionID]?.liveStreamingSteps ?? []
                 syncHarnessActivity(
-                    from: workbench.chatSession.liveStreamingSteps,
-                    into: workbench.orchestration
+                    from: steps,
+                    into: workbench.orchestration,
+                    sessionID: sessionID
                 )
             }
         }

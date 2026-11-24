@@ -49,6 +49,32 @@ package struct ComposerAttachmentDraft: Identifiable, Equatable {
     }
 }
 
+/// Изолированный черновик композера для конкретной чат-сессии.
+package struct ComposerSessionDraft: Equatable {
+    package var draftText: String
+    package var cursorUTF16Offset: Int?
+    package var selectedMentions: [AtMentionAttachment]
+    package var inlineInsertedMentionIDs: Set<String>
+    package var attachments: [ComposerAttachmentDraft]
+    package var localPermissionMode: AgentLocalPermissionMode
+
+    package init(
+        draftText: String = "",
+        cursorUTF16Offset: Int? = nil,
+        selectedMentions: [AtMentionAttachment] = [],
+        inlineInsertedMentionIDs: Set<String> = [],
+        attachments: [ComposerAttachmentDraft] = [],
+        localPermissionMode: AgentLocalPermissionMode = .defaultValue
+    ) {
+        self.draftText = draftText
+        self.cursorUTF16Offset = cursorUTF16Offset
+        self.selectedMentions = selectedMentions
+        self.inlineInsertedMentionIDs = inlineInsertedMentionIDs
+        self.attachments = attachments
+        self.localPermissionMode = localPermissionMode
+    }
+}
+
 /// Порт загрузки справочников автодополнения, выбора вложений и голосовой диктовки (`Struct Witness`).
 package struct PromptComposerActionPort {
     package typealias VoiceStartHandler =
@@ -90,6 +116,8 @@ package struct PromptComposerActionPort {
 /// таймлайна.
 @Observable
 package final class PromptComposerStore {
+    package private(set) var activeSessionID: UUID?
+    package private(set) var draftsBySessionID: [UUID: ComposerSessionDraft] = [:]
     package private(set) var draftText: String
     package internal(set) var cursorUTF16Offset: Int?
     package private(set) var slashCatalog: [SlashCommandDescriptor]
@@ -142,14 +170,55 @@ package final class PromptComposerStore {
         recomputeAutocompleteMatches()
     }
 
-    // MARK: - Загрузка каталогов `/` и `@`
+    // MARK: - Переключение сессии и загрузка каталогов `/` и `@`
+
+    /// Сохраняет черновик уходящей сессии, останавливает диктовку и загружает черновик новой сессии.
+    package func switchSession(
+        from previousSessionID: UUID?,
+        to nextSessionID: UUID?,
+        defaultPermissionMode: AgentLocalPermissionMode = .defaultValue
+    ) {
+        if let previousSessionID {
+            draftsBySessionID[previousSessionID] = ComposerSessionDraft(
+                draftText: draftText,
+                cursorUTF16Offset: cursorUTF16Offset,
+                selectedMentions: selectedMentions,
+                inlineInsertedMentionIDs: inlineInsertedMentionIDs,
+                attachments: attachments,
+                localPermissionMode: localPermissionMode
+            )
+        }
+        if voiceState.isActive {
+            voiceState = .idle
+            Task { [port] in
+                await port.stopVoiceRecording()
+            }
+        }
+        activeSessionID = nextSessionID
+        let restored = nextSessionID.flatMap { draftsBySessionID[$0] }
+            ?? ComposerSessionDraft(localPermissionMode: defaultPermissionMode)
+        draftText = restored.draftText
+        cursorUTF16Offset = restored.cursorUTF16Offset
+        selectedMentions = restored.selectedMentions
+        inlineInsertedMentionIDs = restored.inlineInsertedMentionIDs
+        attachments = restored.attachments
+        localPermissionMode = restored.localPermissionMode
+        dismissedTriggerSignature = nil
+        speechAccumulator = PromptSpeechTranscriptAccumulator()
+        lastErrorMessage = nil
+        clearAutocompleteState()
+        recomputeAutocompleteMatches()
+    }
 
     package func loadAutocompleteCatalogs(for sessionID: UUID? = nil) async {
+        activeSessionID = sessionID
         lastErrorMessage = nil
         do {
             let catalogs = try await port.loadAutocompleteCatalogs(sessionID)
+            guard activeSessionID == sessionID else { return }
             applyAutocompleteCatalogs(catalogs)
         } catch {
+            guard activeSessionID == sessionID else { return }
             lastErrorMessage = error.localizedDescription
         }
     }

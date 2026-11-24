@@ -101,6 +101,7 @@ extension SubagentOrchestrationService {
         }
         try? await kernel.recordAgentResponse(
             notice,
+            sessionID: sessionID,
             eventID: turnResponseEventID,
             steps: outcome.executedSteps,
             totalDurationMilliseconds: outcome.totalDurationMilliseconds,
@@ -108,6 +109,7 @@ extension SubagentOrchestrationService {
             actorTag: targetAgent
         )
         _ = try? await kernel.recordSubagentLifecycleTransition(
+            sessionID: sessionID,
             actorTag: targetAgent,
             state: .stopped,
             resetMemory: false
@@ -154,29 +156,11 @@ extension SubagentOrchestrationService {
         result: SucceededSubagentPayload
     ) async -> AgentToolResult {
         let targetAgent = roleSpec.actorTag
-        for relativePath in result.modifiedPaths {
-            let nsPath = relativePath as NSString
-            let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(nsPath.deletingLastPathComponent)
-            try? await kernel.recordFileChange(
-                directoryPath: normalizedDir,
-                fileName: nsPath.lastPathComponent,
-                kind: .modified,
-                actorTag: targetAgent
-            )
-        }
-        _ = try? await kernel.extractAndRecordResponseArtifacts(from: result.response, actorTag: targetAgent)
-        try? await kernel.recordAgentResponse(
-            result.response,
-            eventID: turnResponseEventID,
-            steps: result.steps,
-            totalDurationMilliseconds: result.duration,
-            hasFileChangesInTurn: !result.modifiedPaths.isEmpty,
-            actorTag: targetAgent
-        )
-        _ = try? await kernel.recordSubagentLifecycleTransition(
-            actorTag: targetAgent,
-            state: .standby,
-            resetMemory: false
+        await persistSucceededSubagentOutcome(
+            sessionID: sessionID,
+            targetAgent: targetAgent,
+            turnResponseEventID: turnResponseEventID,
+            result: result
         )
         let fallbackTokens = HarnessTokens.estimateTokens(for: result.response)
         let snapshot = workingContextTracker.recordDelegationFinished(
@@ -210,6 +194,45 @@ extension SubagentOrchestrationService {
         )
     }
 
+    private func persistSucceededSubagentOutcome(
+        sessionID: UUID,
+        targetAgent: AgentActorTag,
+        turnResponseEventID: UUID,
+        result: SucceededSubagentPayload
+    ) async {
+        for relativePath in result.modifiedPaths {
+            let nsPath = relativePath as NSString
+            let normalizedDir = InspectorFileSyntaxTokens.normalizeDirectoryPath(nsPath.deletingLastPathComponent)
+            try? await kernel.recordFileChange(
+                sessionID: sessionID,
+                directoryPath: normalizedDir,
+                fileName: nsPath.lastPathComponent,
+                kind: .modified,
+                actorTag: targetAgent
+            )
+        }
+        _ = try? await kernel.extractAndRecordResponseArtifacts(
+            from: result.response,
+            sessionID: sessionID,
+            actorTag: targetAgent
+        )
+        try? await kernel.recordAgentResponse(
+            result.response,
+            sessionID: sessionID,
+            eventID: turnResponseEventID,
+            steps: result.steps,
+            totalDurationMilliseconds: result.duration,
+            hasFileChangesInTurn: !result.modifiedPaths.isEmpty,
+            actorTag: targetAgent
+        )
+        _ = try? await kernel.recordSubagentLifecycleTransition(
+            sessionID: sessionID,
+            actorTag: targetAgent,
+            state: .standby,
+            resetMemory: false
+        )
+    }
+
     private func finalizeFailedSubagentTurn(
         callID: String,
         sessionID: UUID,
@@ -219,6 +242,7 @@ extension SubagentOrchestrationService {
     ) async -> AgentToolResult {
         let targetAgent = roleSpec.actorTag
         _ = try? await kernel.recordSubagentLifecycleTransition(
+            sessionID: sessionID,
             actorTag: targetAgent,
             state: .standby,
             resetMemory: false

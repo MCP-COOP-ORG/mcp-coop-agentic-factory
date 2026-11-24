@@ -206,6 +206,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
 
         guard !activeMessages.isEmpty else {
             try? await kernel.emitRuntimeLog(
+                sessionID: sessionID,
                 level: .info,
                 actorTag: actorTag,
                 message: Tokens.compactionNothingToCompactLog
@@ -216,6 +217,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         guard !candidateModels.isEmpty else {
             let diagnostic = RuntimeDiagnosticCode.llmNoModelConfigured
             try? await kernel.emitRuntimeLog(
+                sessionID: sessionID,
                 level: .warning,
                 actorTag: actorTag,
                 message: diagnostic.defaultTechnicalMessage
@@ -237,11 +239,30 @@ package struct RuntimeSlashAndMentionService: Sendable {
             rateLimitMode: rateLimitMode
         )
 
+        return await performCompactionRequest(
+            request: request,
+            sessionID: sessionID,
+            actorTag: actorTag,
+            kernel: kernel
+        )
+    }
+
+    private func performCompactionRequest(
+        request: SessionContextCompactionRequest,
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        kernel: AgentKernel
+    ) async -> RuntimeCompactionOutcome {
         do {
             let summary = try await compactionService.compactSessionContext(request: request)
-            let event = try await kernel.recordContextCompaction(summary, actorTag: actorTag)
+            let event = try await kernel.recordContextCompaction(summary, sessionID: sessionID, actorTag: actorTag)
             let logMessage = "\(Tokens.compactionCompletedPrefix)\(summary.estimatedTokensBefore)\(Tokens.compactionArrowInfix)\(summary.estimatedTokensAfter)\(Tokens.compactionTokensSuffix)"
-            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMessage)
+            try? await kernel.emitRuntimeLog(
+                sessionID: sessionID,
+                level: .info,
+                actorTag: actorTag,
+                message: logMessage
+            )
 
             let message = ConversationMessage(
                 id: event.id,
@@ -254,7 +275,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
             return .compacted(event: event, summary: summary, checkpointMessage: message)
         } catch {
             let reason = error.localizedDescription
-            try? await kernel.emitRuntimeLog(level: .error, actorTag: actorTag, message: reason)
+            try? await kernel.emitRuntimeLog(sessionID: sessionID, level: .error, actorTag: actorTag, message: reason)
             return .failed(reason: reason)
         }
     }
@@ -278,9 +299,9 @@ package struct RuntimeSlashAndMentionService: Sendable {
             workspaceAuthority: workspaceAuthority,
             homeDirectoryURL: homeDirectoryURL
         )
-        if let kernel {
+        if let kernel, let sessionID = workspaceAuthority?.sessionID {
             let logMsg = "\(Tokens.learnSavedPrefix)\(writeResult.slug)\(Tokens.learnSavedInfix)\(writeResult.writtenFileURL.path)"
-            try? await kernel.emitRuntimeLog(level: .info, actorTag: actorTag, message: logMsg)
+            try? await kernel.emitRuntimeLog(sessionID: sessionID, level: .info, actorTag: actorTag, message: logMsg)
         }
         return RuntimeLearnPersistOutcome(
             writeResult: writeResult,

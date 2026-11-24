@@ -40,7 +40,7 @@ package extension ChatSessionStore {
         revertFileChanges: Bool
     ) async -> Bool {
         guard let sessionID = activeManifest?.sessionID else { return false }
-        lastErrorMessage = nil
+        mutateLiveState(for: sessionID) { $0.lastErrorMessage = nil }
         do {
             let snapshot = try await port.rollbackToUserPrompt(
                 sessionID,
@@ -48,12 +48,16 @@ package extension ChatSessionStore {
                 selectedActorTag,
                 revertFileChanges
             )
-            applyTimelineSnapshot(snapshot)
-            pendingUndoConfirmation = nil
-            resetStreamingState()
+            mutateLiveState(for: sessionID) { state in
+                state.pendingUndoConfirmation = nil
+                state.resetStreaming()
+            }
+            if activeManifest?.sessionID == sessionID {
+                applyTimelineSnapshot(snapshot)
+            }
             return true
         } catch {
-            lastErrorMessage = formatError(error)
+            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
             return false
         }
     }
@@ -63,9 +67,11 @@ package extension ChatSessionStore {
         customAnswer: String? = nil
     ) async {
         guard let sessionID = activeManifest?.sessionID else { return }
-        isTurnInFlight = true
-        turnStartedAt = Date()
-        lastErrorMessage = nil
+        mutateLiveState(for: sessionID) { state in
+            state.isTurnInFlight = true
+            state.turnStartedAt = Date()
+            state.lastErrorMessage = nil
+        }
         do {
             let snapshot = try await port.submitGrillAnswers(
                 sessionID,
@@ -73,11 +79,15 @@ package extension ChatSessionStore {
                 selectedOptionID,
                 customAnswer
             )
-            applyTimelineSnapshot(snapshot)
-            resetStreamingState()
+            mutateLiveState(for: sessionID) { $0.resetStreaming() }
+            if activeManifest?.sessionID == sessionID {
+                applyTimelineSnapshot(snapshot)
+            }
         } catch {
-            resetStreamingState()
-            lastErrorMessage = formatError(error)
+            mutateLiveState(for: sessionID) { state in
+                state.resetStreaming()
+                state.lastErrorMessage = formatError(error)
+            }
         }
     }
 
@@ -87,20 +97,30 @@ package extension ChatSessionStore {
               let resolvedProposal = proposal ?? pendingLearnProposal else {
             return nil
         }
-        lastErrorMessage = nil
+        let targetMessageID = messages.last(where: { $0.role == .agent })?.id
+        let targetActorTag = messages.last(where: { $0.id == targetMessageID })?.actorTag ?? selectedActorTag
+        mutateLiveState(for: sessionID) { $0.lastErrorMessage = nil }
         do {
             let savedURL = try await port.acceptLearnProposal(sessionID, resolvedProposal)
-            if pendingLearnProposal?.id == resolvedProposal.id {
-                pendingLearnProposal = nil
-                isInteractiveOverlayMinimized = false
+            mutateLiveState(for: sessionID) { state in
+                if state.pendingLearnProposal?.id == resolvedProposal.id {
+                    state.pendingLearnProposal = nil
+                }
             }
-            await recordInteractiveOutcome(
-                .learnDecision(kind: resolvedProposal.kind, slug: resolvedProposal.suggestedSlug, accepted: true),
-                for: messages.last(where: { $0.role == .agent })?.id
+            let outcome = ConversationInteractiveOutcome.learnDecision(
+                kind: resolvedProposal.kind,
+                slug: resolvedProposal.suggestedSlug,
+                accepted: true
             )
+            if activeManifest?.sessionID == sessionID {
+                isInteractiveOverlayMinimized = false
+                await recordInteractiveOutcome(outcome, for: targetMessageID)
+            } else if let targetMessageID {
+                try? await port.recordInteractiveOutcome(sessionID, targetMessageID, targetActorTag, outcome)
+            }
             return savedURL
         } catch {
-            lastErrorMessage = formatError(error)
+            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
             return nil
         }
     }

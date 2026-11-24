@@ -158,30 +158,20 @@ package final class ChatSessionStore {
     package internal(set) var messages: [ConversationMessage]
     package private(set) var events: [AgentSessionEvent]
     package private(set) var activeStickyMode: SessionStickySlashMode?
-    package internal(set) var isTurnInFlight: Bool = false
-    package internal(set) var turnStartedAt: Date?
-    package private(set) var streamingAssistantText: String = ""
-    package private(set) var streamingReasoningText: String = ""
-    package private(set) var activeModuleSlot: AgentModelModuleKind?
-    package var pendingUndoConfirmation: ConversationUndoConfirmationState?
+    package internal(set) var liveStateBySessionID: [UUID: ChatSessionLiveState] = [:]
     package var pendingGrillPayload: InteractiveGrillQuestionPayload?
-    package var pendingLearnProposal: HarnessLearnProposal?
     package var pendingPlanConfirmationMessageID: UUID?
     package var isInteractiveOverlayMinimized: Bool = false
-    package internal(set) var liveStreamingSteps: [ConversationAgentStepItem] = []
-    package internal(set) var liveActorActivities: [ChatLiveActorActivity] = []
     package var expandedStepGroupMessageIDs: Set<UUID> = []
     package var expandedStepIDs: Set<UUID> = []
     package var activeVisibleUserMessageID: UUID?
     package var scrollRequestTargetID: UUID?
     package var scrollRequestNonce: Int = 0
-    package private(set) var activeSandboxContourBadge: ActiveSandboxContourBadge = .initial
-    package private(set) var blockedSecurityEventsCount: Int = 0
     package private(set) var isMicroVMImageReady: Bool = false
-    package internal(set) var lastErrorMessage: String?
 
     @ObservationIgnored let port: ChatSessionActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
+    @ObservationIgnored var requestedSessionID: UUID?
 
     package init(
         initialSnapshot: ChatTimelineSnapshot = .empty,
@@ -190,6 +180,7 @@ package final class ChatSessionStore {
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.activeManifest = initialSnapshot.manifest
+        self.requestedSessionID = initialSnapshot.manifest?.sessionID
         self.selectedActorTag = selectedActorTag
         self.messages = initialSnapshot.messages
         self.events = initialSnapshot.events
@@ -204,36 +195,50 @@ package final class ChatSessionStore {
     package func loadTimeline(sessionID: UUID, actorTag: AgentActorTag? = nil) async {
         let resolvedActor = actorTag ?? selectedActorTag
         selectedActorTag = resolvedActor
-        lastErrorMessage = nil
+        if requestedSessionID != sessionID {
+            resetTimelineUIState()
+            pendingGrillPayload = nil
+            pendingPlanConfirmationMessageID = nil
+            isInteractiveOverlayMinimized = false
+        }
+        requestedSessionID = sessionID
+        mutateLiveState(for: sessionID) { $0.lastErrorMessage = nil }
 
         do {
             let snapshot = try await port.loadTimeline(sessionID, resolvedActor)
+            guard requestedSessionID == sessionID else { return }
             applyTimelineSnapshot(snapshot)
         } catch {
-            lastErrorMessage = formatError(error)
+            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
         }
     }
 
     package func clearActiveSession() {
+        requestedSessionID = nil
         activeManifest = nil
         messages = []
         events = []
         activeStickyMode = nil
-        pendingUndoConfirmation = nil
         pendingGrillPayload = nil
-        pendingLearnProposal = nil
         pendingPlanConfirmationMessageID = nil
         isInteractiveOverlayMinimized = false
+        liveStateBySessionID.removeValue(forKey: Self.unboundLiveStateKey)
+        resetTimelineUIState()
+    }
+
+    package func resetTimelineUIState() {
         expandedStepGroupMessageIDs.removeAll()
         expandedStepIDs.removeAll()
         activeVisibleUserMessageID = nil
-        activeSandboxContourBadge = .initial
-        blockedSecurityEventsCount = 0
-        lastErrorMessage = nil
-        resetStreamingState()
+        scrollRequestTargetID = nil
     }
 
     package func applyTimelineSnapshot(_ snapshot: ChatTimelineSnapshot) {
+        let previousSessionID = activeManifest?.sessionID
+        if previousSessionID != snapshot.manifest?.sessionID {
+            resetTimelineUIState()
+        }
+        requestedSessionID = snapshot.manifest?.sessionID
         activeManifest = snapshot.manifest
         messages = snapshot.messages
         events = snapshot.events
@@ -282,20 +287,26 @@ package final class ChatSessionStore {
 
     package func submitTurn(_ submission: PromptTurnSubmission) async {
         guard let sessionID = activeManifest?.sessionID else { return }
-        isTurnInFlight = true
-        turnStartedAt = Date()
-        streamingAssistantText = ""
-        streamingReasoningText = ""
+        mutateLiveState(for: sessionID) { state in
+            state.isTurnInFlight = true
+            state.turnStartedAt = Date()
+            state.streamingAssistantText = ""
+            state.streamingReasoningText = ""
+            state.lastErrorMessage = nil
+        }
         pendingGrillPayload = nil
-        lastErrorMessage = nil
 
         do {
             let snapshot = try await port.submitTurn(sessionID, submission)
-            applyTimelineSnapshot(snapshot)
-            resetStreamingState()
+            mutateLiveState(for: sessionID) { $0.resetStreaming() }
+            if activeManifest?.sessionID == sessionID {
+                applyTimelineSnapshot(snapshot)
+            }
         } catch {
-            resetStreamingState()
-            lastErrorMessage = formatError(error)
+            mutateLiveState(for: sessionID) { state in
+                state.resetStreaming()
+                state.lastErrorMessage = formatError(error)
+            }
         }
     }
 
@@ -305,7 +316,7 @@ package final class ChatSessionStore {
             return
         }
         await port.cancelTurn(sessionID)
-        resetStreamingState()
+        resetStreamingState(for: sessionID)
     }
 
     // MARK: - Чистые приёмники потоковых дельт и событий шины (Event Sinks)
@@ -375,60 +386,7 @@ package final class ChatSessionStore {
         if hasActionablePlan, interactiveOutcome == nil, activeStickyMode?.commandKind == .plan {
             pendingPlanConfirmationMessageID = event.id
         }
-        resetStreamingState()
-    }
-
-    package func appendStreamingChunk(_ chunk: String, isReasoning: Bool = false) {
-        guard !chunk.isEmpty else { return }
-        if !isTurnInFlight {
-            turnStartedAt = Date()
-        }
-        isTurnInFlight = true
-        if isReasoning {
-            streamingReasoningText.append(chunk)
-        } else {
-            streamingAssistantText.append(chunk)
-        }
-    }
-
-    package func setActiveModuleSlot(_ slot: AgentModelModuleKind?) {
-        activeModuleSlot = slot
-    }
-
-    // MARK: - Живой бейдж активного контура песочницы
-
-    package func updateSandboxContourBadge(_ badge: ActiveSandboxContourBadge) {
-        activeSandboxContourBadge = badge
-        blockedSecurityEventsCount = badge.blockedThreatsCount
-    }
-
-    package func updateActiveSandboxTier(_ tier: SandboxTier, isShadowDryRunActive: Bool = false) {
-        activeSandboxContourBadge = ActiveSandboxContourBadge(
-            tier: tier,
-            isShadowDryRunActive: isShadowDryRunActive,
-            blockedThreatsCount: blockedSecurityEventsCount,
-            latestEventKind: activeSandboxContourBadge.latestEventKind
-        )
-    }
-
-    package func recordBlockedSecurityEvent(kind: SecurityAuditEventKind? = nil) {
-        blockedSecurityEventsCount += 1
-        activeSandboxContourBadge = ActiveSandboxContourBadge(
-            tier: activeSandboxContourBadge.tier,
-            isShadowDryRunActive: activeSandboxContourBadge.isShadowDryRunActive,
-            blockedThreatsCount: blockedSecurityEventsCount,
-            latestEventKind: kind ?? activeSandboxContourBadge.latestEventKind
-        )
-    }
-
-    package func resetStreamingState() {
-        isTurnInFlight = false
-        turnStartedAt = nil
-        streamingAssistantText = ""
-        streamingReasoningText = ""
-        activeModuleSlot = nil
-        liveStreamingSteps = []
-        liveActorActivities = []
+        resetStreamingState(for: event.sessionID)
     }
 
     package static func previewMock() -> ChatSessionStore {

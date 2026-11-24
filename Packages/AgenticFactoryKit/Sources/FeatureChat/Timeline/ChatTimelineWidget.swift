@@ -82,6 +82,9 @@ package struct ChatTimelineWidget: View {
                 }
             }
         }
+        .onChange(of: chatSession.activeSessionID) { _, _ in
+            visibleUserMessageIDs.removeAll()
+        }
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.timeline)
     }
 

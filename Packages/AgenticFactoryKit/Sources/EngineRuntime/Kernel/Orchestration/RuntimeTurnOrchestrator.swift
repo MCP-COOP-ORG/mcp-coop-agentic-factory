@@ -27,6 +27,7 @@ package struct RuntimeSubagentSquadSnapshot: Sendable, Equatable {
 
 /// Входная спецификация запуска полного хода через `RuntimeTurnOrchestrator`.
 package struct RuntimeTurnOrchestrationInput: Sendable {
+    package var sessionID: UUID
     package var prompt: String
     package var actorTag: AgentActorTag
     package var engineeringMode: AgentEngineeringMode
@@ -51,6 +52,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
     package var existingChangedFiles: [AgentChangedFileItem]
 
     package init(
+        sessionID: UUID,
         prompt: String,
         actorTag: AgentActorTag = .mainAgent,
         engineeringMode: AgentEngineeringMode = .loop,
@@ -74,6 +76,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         projectName: String = SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
         existingChangedFiles: [AgentChangedFileItem] = []
     ) {
+        self.sessionID = sessionID
         self.prompt = prompt
         self.actorTag = actorTag
         self.engineeringMode = engineeringMode
@@ -193,6 +196,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
         let hasActiveModels = !thinkingChain.isEmpty
         let submission = try await kernel.submitUserPrompt(
             input.prompt,
+            sessionID: input.sessionID,
             attachments: input.attachments,
             mentions: input.mentions,
             slashCommandSlug: input.parsedSlashInvocation?.explicitDescriptor?.slug,
@@ -223,7 +227,11 @@ package final class RuntimeTurnOrchestrator: Sendable {
             messages: [LLMChatMessage(role: .user, content: input.prompt + input.contextSupplement)]
         )
         let onlineRequest = makeOnlineTurnRequest(
-            input: input, thinkingChain: thinkingChain, decisionChain: decisionChain, manifest: manifest
+            input: input,
+            turnID: submission.eventID,
+            thinkingChain: thinkingChain,
+            decisionChain: decisionChain,
+            manifest: manifest
         )
         let turnResult = try await kernel.executeOnlineTurn(
             onlineRequest, toolDispatcher: toolDispatcher, keychainStore: keychainStore, llmClient: llmClient,
@@ -238,6 +246,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
 
     private func makeOnlineTurnRequest(
         input: RuntimeTurnOrchestrationInput,
+        turnID: UUID?,
         thinkingChain: [LLMModelDescriptor],
         decisionChain: [LLMModelDescriptor],
         manifest: AgentManifestDescriptor
@@ -253,6 +262,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
             harnessCatalog: input.harnessCatalog
         )
         return AgentKernelOnlineTurnRequest(
+            sessionID: input.sessionID, turnID: turnID,
             actorTag: input.actorTag, engineeringMode: input.engineeringMode, thinkingChain: thinkingChain,
             executionChain: executionChain, decisionChain: decisionChain, fallbackPromptText: input.prompt,
             contextSupplement: input.contextSupplement, currentTurnAttachments: input.attachments,

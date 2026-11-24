@@ -77,6 +77,10 @@ package struct SourceControlChangesWidget: View {
                 await sourceControlStore.scanChanges()
             }
         }
+        .onChange(of: projectsStore.selectedSessionID) { _, _ in
+            commitMessageDraft = ""
+            isCommitPopoverPresented = false
+        }
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.changesRoot)
     }
 
