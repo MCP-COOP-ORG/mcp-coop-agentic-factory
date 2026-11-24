@@ -100,12 +100,12 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         )
         .onAppear {
             if let snapshotMode = chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode {
-                composerStore.localPermissionMode = snapshotMode
+                composerStore.localPermissionMode = chatSession.effectivePermissionMode(snapshotMode)
             }
         }
         .onChange(of: chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode) { _, newValue in
             if let newValue {
-                composerStore.localPermissionMode = newValue
+                composerStore.localPermissionMode = chatSession.effectivePermissionMode(newValue)
             }
         }
     }

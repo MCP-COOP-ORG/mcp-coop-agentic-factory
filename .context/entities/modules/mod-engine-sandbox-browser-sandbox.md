@@ -10,7 +10,7 @@ unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
-allowed_deps: []
+allowed_deps: ["Containerization"]
 tags: ["browser-isolation", "split-horizon", "dom-sanitizer"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/BrowserSandbox/BrowserSessionRegistry.swift"
@@ -25,6 +25,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/HardenedBrowserSandboxTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/HardenedBrowserViewportAndHardeningTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/SandboxTestHelpers.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/ZeroTrustSandboxV2Tests.swift"
 relations:
   - type: "CONTAINS"
     target: "[[con-hardened-browser-split-horizon]]"

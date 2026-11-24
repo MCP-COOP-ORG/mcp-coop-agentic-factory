@@ -12,6 +12,7 @@ package extension SettingsStore {
     /// Обновляет статус OCI-образа и привязок Zero-Secret из хостового рантайма.
     func refreshOCIImageStatus() async {
         ociImageStatus = await port.loadOCIImageStatus()
+        await downgradeRoutingPolicyIfMicroVMUnavailable()
     }
 
     /// Обновляет read-only список сервисных маршрутов Zero-Secret Gateway.
@@ -49,11 +50,17 @@ package extension SettingsStore {
 
         do {
             ociImageStatus = try await port.removeOCIImage()
+            await downgradeRoutingPolicyIfMicroVMUnavailable()
         } catch {
             let message = formatError(error)
             ociImageStatus = .failed(message: message)
             lastErrorMessage = message
         }
+    }
+
+    private func downgradeRoutingPolicyIfMicroVMUnavailable() async {
+        guard !ociImageStatus.isReady, sandboxRoutingPolicy == .preferMicroVM else { return }
+        await setSandboxRoutingPolicy(.autoHybrid)
     }
 
     // MARK: - Квоты ресурсов песочницы

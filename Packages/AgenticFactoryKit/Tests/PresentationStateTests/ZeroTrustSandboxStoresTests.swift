@@ -88,6 +88,67 @@ struct ZeroTrustSandboxStoresTests {
     }
 
     @Test
+    func `SettingsStore blocks preferMicroVM without ready image and downgrades on remove`() async {
+        final class CaptureBox {
+            var savedPolicies: [SandboxRoutingPolicy] = []
+        }
+        let box = CaptureBox()
+        let notReadyStore = SettingsStore(
+            initialSnapshot: SettingsSnapshot(
+                sandboxRoutingPolicy: .autoHybrid,
+                ociImageStatus: .notInstalled
+            ),
+            port: SettingsActionPort(
+                saveSandboxRoutingPolicy: { policy in
+                    box.savedPolicies.append(policy)
+                }
+            )
+        )
+
+        await notReadyStore.setSandboxRoutingPolicy(.preferMicroVM)
+        #expect(notReadyStore.sandboxRoutingPolicy == .autoHybrid)
+        #expect(box.savedPolicies.isEmpty)
+
+        let readyStore = SettingsStore(
+            initialSnapshot: SettingsSnapshot(
+                sandboxRoutingPolicy: .preferMicroVM,
+                ociImageStatus: .ready(
+                    reference: "ghcr.io/mcp-coop-org/mcp-coop-sandbox:latest",
+                    digest: "sha256:abcdef123456",
+                    totalBytes: TestTokens.readyBytes
+                )
+            ),
+            port: SettingsActionPort(
+                saveSandboxRoutingPolicy: { policy in
+                    box.savedPolicies.append(policy)
+                },
+                removeOCIImage: { .notInstalled }
+            )
+        )
+
+        await readyStore.removeOCIImage()
+        #expect(readyStore.ociImageStatus == .notInstalled)
+        #expect(readyStore.sandboxRoutingPolicy == .autoHybrid)
+        #expect(box.savedPolicies == [.autoHybrid])
+    }
+
+    @Test
+    func `ChatSessionStore and PromptComposerStore gate turbo mode when Micro-VM is not ready`() {
+        let chatStore = ChatSessionStore()
+        let composerStore = PromptComposerStore()
+        composerStore.localPermissionMode = .turbo
+
+        #expect(!chatStore.isMicroVMImageReady)
+        #expect(chatStore.effectivePermissionMode(.turbo) == .defaultMode)
+
+        composerStore.enforceMicroVMGating(isMicroVMReady: chatStore.isMicroVMImageReady)
+        #expect(composerStore.localPermissionMode == .defaultMode)
+
+        chatStore.updateMicroVMImageReady(true)
+        #expect(chatStore.effectivePermissionMode(.turbo) == .turbo)
+    }
+
+    @Test
     func `SettingsStore setSandboxResourceQuota clamps out-of-range values`() async {
         final class CaptureBox {
             var savedQuota: SandboxResourceQuota?

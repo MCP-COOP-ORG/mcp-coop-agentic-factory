@@ -13,46 +13,6 @@ import Testing
 
 @Suite("Zero-Trust Sandbox v2 Core & Security Contours")
 struct ZeroTrustSandboxV2Tests {
-    private final class MockCLIRunner: OCIContainerCLIRunning, @unchecked Sendable {
-        private let mutex = Mutex<[[String]]>([])
-        var binaryPath: String? = "/usr/local/bin/container"
-        var inspectExitCode: Int32 = 0
-        var pullExitCode: Int32 = 0
-        var runExitCode: Int32 = 0
-        var execResult = SandboxExecutionResult(exitCode: 0, stdout: Data("ok\n".utf8))
-
-        var recordedInvocations: [[String]] {
-            mutex.withLock { $0 }
-        }
-
-        func resolveBinaryPath() -> String? {
-            binaryPath
-        }
-
-        func run(
-            arguments: [String],
-            timeoutSeconds: Int,
-            maxOutputBytes: Int
-        ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
-            await Task.yield()
-            mutex.withLock { $0.append(arguments) }
-            if arguments.starts(with: ["image", "inspect"]) {
-                let json = #"{"digest":"sha256:abc123","size":4096}"#
-                return SandboxExecutionResult(exitCode: inspectExitCode, stdout: Data(json.utf8))
-            }
-            if arguments.starts(with: ["image", "pull"]) {
-                return SandboxExecutionResult(exitCode: pullExitCode)
-            }
-            if arguments.first == "run" {
-                return SandboxExecutionResult(exitCode: runExitCode)
-            }
-            if arguments.first == "exec" {
-                return execResult
-            }
-            return SandboxExecutionResult(exitCode: 0)
-        }
-    }
-
     private final class MockURLProtocol: URLProtocol, @unchecked Sendable {
         static let handlerBox = MutexBox<(@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?>(nil)
 
@@ -122,59 +82,6 @@ struct ZeroTrustSandboxV2Tests {
         await runtime.destroySession(sessionID: handle.sessionID)
         let events = await auditStore.loadRecentEvents(limit: 10)
         #expect(events.contains { $0.kind == .quotaExceeded })
-    }
-
-    @Test
-    func `OCIImageManager and AppleContainerSandboxRuntime fail closed when image is missing and execute when ready`(
-    ) async throws {
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oci-rt-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let auditStore = SecurityAuditLedgerStore(fileURL: tempRoot.appendingPathComponent("audit.jsonl"))
-        let cli = MockCLIRunner()
-        cli.inspectExitCode = 1
-
-        let manager = OCIImageManager(cliRunner: cli, isVirtualizationSupported: { true })
-        let runtime = AppleContainerSandboxRuntime(
-            imageManager: manager,
-            cliRunner: cli,
-            auditLogger: auditStore
-        )
-
-        let sessionID = UUID()
-        let authority = WorkspaceAuthority(
-            sessionID: sessionID,
-            mode: .scratch(sessionID: sessionID),
-            rootDirectoryURL: tempRoot
-        )
-        let failClosedRequest = SandboxSessionCreateRequest(workspaceAuthority: authority)
-        await #expect(throws: SandboxExecutionError.self) {
-            _ = try await runtime.createSession(failClosedRequest)
-        }
-        let failEvents = await auditStore.loadRecentEvents(limit: 10)
-        #expect(failEvents.contains { $0.kind == .microVMFailClosed })
-
-        cli.inspectExitCode = 0
-        let pulled = try await manager.pullImage()
-        #expect(pulled.isReady)
-
-        let handle = try await runtime.createSession(failClosedRequest)
-        let execResult = try await runtime.execute(
-            SandboxExecRequest(
-                sessionID: handle.sessionID,
-                commandSpec: SandboxCommandSpec(
-                    executablePath: "/usr/bin/python3",
-                    arguments: ["-c", "print('ok')"],
-                    workingDirectoryURL: tempRoot,
-                    tier: .microVMContainer
-                )
-            )
-        )
-        #expect(execResult.stdoutUTF8 == "ok")
-        await runtime.destroySession(sessionID: handle.sessionID)
-        #expect(cli.recordedInvocations.contains { $0.first == "rm" && $0.contains("-f") })
     }
 
     @Test

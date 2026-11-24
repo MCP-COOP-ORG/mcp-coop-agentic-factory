@@ -28,6 +28,14 @@ package extension AppStrings {
             AppStrings.tr("settings.sandbox.oci.removeButton", manager: manager)
         }
 
+        package static func preferMicroVMRequiresImageHint(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("settings.sandbox.routingPolicy.preferMicroVM.requiresImageHint", manager: manager)
+        }
+
+        package static func turboRequiresMicroVMHint(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("promptComposer.permissions.turbo.requiresMicroVMHint", manager: manager)
+        }
+
         package static func ociStatusTitle(_ status: OCIImageStatusSnapshot,
                                            manager: LanguageManager? = nil) -> String {
             switch status {

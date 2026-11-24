@@ -10,6 +10,7 @@ import PresentationState
 
 private enum ControlBarPopoverTokens {
     static let attachmentWidth: CGFloat = 170
+    static let disabledOptionOpacity: Double = 0.45
 }
 
 package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
@@ -150,19 +151,26 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                     Divider()
 
                     ForEach(AgentLocalPermissionMode.allCases) { mode in
+                        let isTurboBlocked = mode == .turbo && !chatSession.isMicroVMImageReady
+                        let subtitle = isTurboBlocked
+                            ? AppStrings.ZeroTrust.turboRequiresMicroVMHint(manager: languageManager)
+                            : AppStrings.permissionModeDescription(mode, manager: languageManager)
                         DSPopoverOptionRow(
                             title: AppStrings.permissionModeTitle(mode, manager: languageManager),
-                            subtitle: AppStrings.permissionModeDescription(mode, manager: languageManager),
+                            subtitle: subtitle,
                             systemImage: mode.symbolName,
                             isSelected: mode == composerStore.localPermissionMode,
                             tone: permissionTone(mode),
                             useSystemMenuHighlight: true,
                             accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeOption(mode.rawValue)
                         ) {
+                            guard !isTurboBlocked else { return }
                             composerStore.localPermissionMode = mode
                             showPermissionPopover = false
                             onPermissionModeSelected?(mode)
                         }
+                        .disabled(isTurboBlocked)
+                        .opacity(isTurboBlocked ? ControlBarPopoverTokens.disabledOptionOpacity : 1)
                     }
                 }
             }

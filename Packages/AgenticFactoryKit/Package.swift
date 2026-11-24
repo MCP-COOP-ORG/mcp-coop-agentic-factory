@@ -51,7 +51,8 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/migueldeicaza/SwiftTerm", from: "1.2.0"),
         .package(url: "https://github.com/krzyzanowskim/STTextView", from: "2.0.0"),
-        .package(url: "https://github.com/modelcontextprotocol/swift-sdk", from: "0.12.1")
+        .package(url: "https://github.com/modelcontextprotocol/swift-sdk", from: "0.12.1"),
+        .package(url: "https://github.com/apple/containerization.git", from: "0.57.0")
     ],
     targets: [
         // MARK: - 1. Foundation & Domain (nonisolated)
@@ -83,7 +84,11 @@ let package = Package(
         ),
         .target(
             name: "EngineSandbox",
-            dependencies: ["Domain", "CommonFoundation"],
+            dependencies: [
+                "Domain",
+                "CommonFoundation",
+                .product(name: "Containerization", package: "containerization")
+            ],
             swiftSettings: headlessSwiftSettings
         ),
         .target(

@@ -118,6 +118,13 @@ package final class PromptComposerStore {
         draftText.trimmedNonEmpty != nil || !attachments.isEmpty
     }
 
+    /// Принудительно откатывает режим `Турбо` на `По умолчанию`, если образ Micro-VM не готов.
+    package func enforceMicroVMGating(isMicroVMReady: Bool) {
+        if !isMicroVMReady, localPermissionMode == .turbo {
+            localPermissionMode = .defaultMode
+        }
+    }
+
     package init(
         initialDraftText: String = "",
         initialCatalogs: PromptAutocompleteCatalogs = .empty,

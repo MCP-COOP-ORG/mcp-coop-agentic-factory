@@ -351,29 +351,13 @@ struct RuntimeOrchestrationFacadesTests {
         )
     }
 
-    private struct UnavailableCLIRunner: OCIContainerCLIRunning {
-        func resolveBinaryPath() -> String? {
-            nil
-        }
-
-        func run(
-            arguments: [String],
-            timeoutSeconds: Int,
-            maxOutputBytes: Int
-        ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
-            await Task.yield()
-            throw .microVMRuntimeUnavailable(reason: "Test stub")
-        }
-    }
-
     private func makeSandboxPolicyService(env: SubagentTestEnvironment) -> RuntimeSandboxPolicyService {
         RuntimeSandboxPolicyService(
             shadowDryRunService: ShadowWorkspaceDryRunService(
                 shadowWorkspacesRootURL: env.rootURL.appendingPathComponent("shadow-staging", isDirectory: true)
             ),
             ociImageManager: OCIImageManager(
-                cliRunner: UnavailableCLIRunner(),
-                isVirtualizationSupported: { false }
+                kernelManager: KernelAssetManager(isVirtualizationSupported: { false })
             ),
             revertService: StubWorkspaceRevertService(),
             homeDirectoryURL: env.rootURL

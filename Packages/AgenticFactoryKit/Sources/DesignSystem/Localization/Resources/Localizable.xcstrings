@@ -11095,6 +11095,42 @@
         }
       }
     },
+    "settings.sandbox.routingPolicy.preferMicroVM.requiresImageHint": {
+      "comment": "Hint shown when Prefer Micro-VM is disabled because no OCI image is installed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the Micro-VM image first"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала скачайте образ Micro-VM"
+          }
+        }
+      }
+    },
+    "promptComposer.permissions.turbo.requiresMicroVMHint": {
+      "comment": "Hint shown in Local Permissions popover when Turbo mode is disabled because Micro-VM is not ready",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requires Micro-VM"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Требуется Micro-VM"
+          }
+        }
+      }
+    },
     "settings.sandbox.routingPolicy.preferMicroVM.title": {
       "comment": "Title for Prefer Micro-VM sandbox routing policy",
       "extractionState": "manual",

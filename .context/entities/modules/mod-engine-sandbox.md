@@ -5,12 +5,12 @@ title: "Engine Sandbox Hub"
 summary: "Zero-trust security and persistence hub grouping path confinement, Seatbelt, Linux Micro-VM, Split-Horizon browser, anti-SSRF proxy, shell AST, and JSONL stores."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-24"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
-allowed_deps: []
+allowed_deps: ["Containerization"]
 tags: ["sandbox-hub", "zero-trust", "process-isolation"]
 source_files: []
 test_files: []

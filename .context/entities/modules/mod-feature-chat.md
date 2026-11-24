@@ -5,7 +5,7 @@ title: "Feature Chat"
 summary: "Group-chat conversational timeline (6 SRP views with agent badges, operations strip, floating overlay, and leading-gutter anchor rail) and multi-modal prompt composer."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-24"
 unit: "FeatureChat"
 execution: "main-actor"
 visibility: "package"
@@ -50,3 +50,4 @@ Group-chat conversational timeline (6 SRP views with agent badges, operations st
 
 ## 3. State & Data Rules
 - Delegates all prompt submissions, cancellations, undo rollbacks, and autocomplete queries through store action ports.
+- Gates `.turbo` in the 3-mode `Local Permissions` popover (`Request Review / Default / Turbo`) on `isMicroVMReady` with a localized hint; removing the Micro-VM image automatically downgrades `.turbo -> .defaultMode`.

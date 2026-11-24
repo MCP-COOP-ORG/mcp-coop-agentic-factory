@@ -152,6 +152,16 @@ public struct WorkbenchRootView: View {
         .environment(manager)
         .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
         .accessibilityIdentifier(AppAccessibilityIDs.Shell.workbenchRoot)
+        .task {
+            await workbench.settings.refreshOCIImageStatus()
+            let isReady = workbench.settings.ociImageStatus.isReady
+            workbench.chatSession.updateMicroVMImageReady(isReady)
+            workbench.promptComposer.enforceMicroVMGating(isMicroVMReady: isReady)
+        }
+        .onChange(of: workbench.settings.ociImageStatus.isReady) { _, isReady in
+            workbench.chatSession.updateMicroVMImageReady(isReady)
+            workbench.promptComposer.enforceMicroVMGating(isMicroVMReady: isReady)
+        }
     }
 }
 

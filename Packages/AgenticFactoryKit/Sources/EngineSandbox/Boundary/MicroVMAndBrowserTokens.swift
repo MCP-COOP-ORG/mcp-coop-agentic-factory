@@ -7,19 +7,53 @@ package import Foundation
 import Domain
 
 package extension SandboxTokens {
-    // MARK: - Контур OCI Micro-VM (Apple Containerization / apple/container)
+    // MARK: - Контур OCI Micro-VM (встроенный Apple Containerization)
 
     static let ociDefaultImageReference = "ghcr.io/mcp-coop-org/mcp-coop-sandbox:latest"
-    static let ociDefaultImageDigest = "sha256:de4fe7064d8f98419ea6b49190df1abbf43450c1702eeb864fe9ced453c1cc5f"
-    static let ociContainerBinarySearchPaths: [String] = [
-        "/usr/local/bin/container",
-        "/opt/homebrew/bin/container",
-        "/usr/bin/container"
-    ]
+    static let ociInitfsReference = "ghcr.io/apple/containerization/vminit:0.57.0"
+    static let kataKernelReleaseURL =
+        "https://github.com/kata-containers/kata-containers/releases/download/3.17.0/kata-static-3.17.0-arm64.tar.xz"
+    static let kataKernelArchiveSHA256 = "647c7612e6edf789d5e14698c48c99d8bac15ad139ffaa1c8bb7d229f748d181"
+    static let kataKernelArchiveMemberPath = "./opt/kata/share/kata-containers/vmlinux-6.12.28-153"
+    static let kataKernelBinarySHA256 = "67bac9f416af4cdc9b151e4ba4962d6515e0ad7acc53816761cf964aa6af6ea0"
+    static let kataKernelFileName = "vmlinux"
+    static let sandboxKernelDirectoryName = "kernel"
+    static let sandboxOCIStoreDirectoryName = "oci-store"
+    static let tarExecutablePath = "/usr/bin/tar"
+    static let kernelExtractionTimeoutSeconds: Int = 120
+    static let kernelDownloadChunkFlushBytes: Int = 262_144
+    static let kernelDownloadProgressShare: Double = 0.85
+    static let ociPullKernelProgressWeight: Double = 0.30
+    static let ociPullInitfsProgressWeight: Double = 0.20
+    static let ociPullImageProgressWeight: Double = 0.50
     static let ociGuestWorkspaceMountPath = "/workspace"
     static let ociSessionContainerPrefix = "mcp-coop-"
-    static let ociDefaultImageSizeBytes: Int64 = 8_388_608
-    static let ociPullHalfwayProgress: Double = 0.5
+    static let ociDefaultRootfsSizeGiB: UInt64 = 8
+    static let ociVMGuestMemoryOverheadMB: Int = 128
+
+    /// Возвращает директорию хранения Linux-ядра `~/.mcp-coop/sandbox/kernel`.
+    static func sandboxKernelDirectoryURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(sandboxKernelDirectoryName, isDirectory: true)
+    }
+
+    /// Возвращает путь к файлу Linux-ядра `~/.mcp-coop/sandbox/kernel/vmlinux`.
+    static func sandboxKernelFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxKernelDirectoryURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(kataKernelFileName, isDirectory: false)
+    }
+
+    /// Возвращает директорию локального OCI ImageStore `~/.mcp-coop/sandbox/oci-store`.
+    static func sandboxOCIStoreDirectoryURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        sandboxRootURL(homeDirectoryURL: homeDirectoryURL)
+            .appendingPathComponent(sandboxOCIStoreDirectoryName, isDirectory: true)
+    }
 
     // MARK: - Квоты процессов Seatbelt и аудит безопасности
 

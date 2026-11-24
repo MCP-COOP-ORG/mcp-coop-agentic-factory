@@ -177,6 +177,7 @@ package final class ChatSessionStore {
     package var scrollRequestNonce: Int = 0
     package private(set) var activeSandboxContourBadge: ActiveSandboxContourBadge = .initial
     package private(set) var blockedSecurityEventsCount: Int = 0
+    package private(set) var isMicroVMImageReady: Bool = false
     package internal(set) var lastErrorMessage: String?
 
     @ObservationIgnored let port: ChatSessionActionPort
@@ -251,6 +252,19 @@ package final class ChatSessionStore {
 
     package func dismissError() {
         lastErrorMessage = nil
+    }
+
+    /// Синхронизирует флаг готовности OCI Micro-VM для UI-блокировки режима `Турбо`.
+    package func updateMicroVMImageReady(_ isReady: Bool) {
+        isMicroVMImageReady = isReady
+    }
+
+    /// Возвращает безопасный режим прав: при неготовности Micro-VM режим `Турбо` откатывается на `По умолчанию`.
+    package func effectivePermissionMode(_ requested: AgentLocalPermissionMode) -> AgentLocalPermissionMode {
+        if requested == .turbo, !isMicroVMImageReady {
+            return .defaultMode
+        }
+        return requested
     }
 
     /// Снимает активный липкий режим `Read-Only` (`/plan`, `/grill-me`) по запросу пользователя (`AC-5`).

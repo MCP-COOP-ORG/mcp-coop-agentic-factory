@@ -2,7 +2,7 @@
 id: "mod:engine-sandbox.micro-vm"
 entityType: "Module"
 title: "EngineSandbox — Micro VM"
-summary: "Hardware-backed Linux Micro-VM execution tier using Virtualization.framework, SHA-256 verified image storage, warm standby pooling, and OverlayFS."
+summary: "Embedded in-process Linux Micro-VM execution tier using Apple Containerization SPM (Virtualization.framework), SHA-256 verified Kata kernel, and 1-click OCI provisioning."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-24"
@@ -10,27 +10,28 @@ unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
-allowed_deps: []
+allowed_deps: ["Containerization"]
 tags: ["micro-vm", "virtualization-tier", "overlayfs-isolation"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/AppleContainerSandboxRuntime.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/KernelAssetManager.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/MicroVM/OCIImageManager.swift"
 test_files:
-  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/ZeroTrustSandboxV2Tests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/EmbeddedMicroVMTests.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "[[con-zero-trust-sandbox-and-egress-guard]]"
 ---
 # EngineSandbox — Micro VM
 
-Hardware-backed Linux Micro-VM execution tier using Virtualization.framework, SHA-256 verified image storage, warm standby pooling, and OverlayFS.
+Embedded in-process Linux Micro-VM execution tier using Apple Containerization SPM (`Virtualization.framework`), SHA-256 verified Kata ARM64 kernel, and 1-click OCI provisioning.
 
 ## 1. Architectural Role
-- Implements Tier 2 of the AAIF OpenSandbox-aligned `SandboxRuntimePort` via Apple `Containerization` / `apple/container` (`OCIImageManager` + `AppleContainerSandboxRuntime`).
-- Pulls, inspects, and removes OCI images, mounts workspaces via VirtioFS with CPU/RAM/timeout quotas, and destroys ephemeral microVM sessions inside `withTaskCancellationShield`.
+- Implements Tier 2 of the AAIF OpenSandbox-aligned `SandboxRuntimePort` in-process via `internal import Containerization` (`KernelAssetManager` + `OCIImageManager` + `AppleContainerSandboxRuntime`), with zero external CLI or Docker dependencies.
+- Provisions Kata ARM64 `vmlinux` (SHA-256 verified), `vminit` initfs, and the hardened Wolfi OCI image in 1 click, mounts workspaces via VirtioFS with CPU/RAM/timeout quotas, and destroys ephemeral `LinuxContainer` sessions inside `withTaskCancellationShield`.
 
 ## 2. Hard Invariants & Boundaries
-- Fail-closed Tier 2 backend: never falls back silently to host Seatbelt under `.preferMicroVM` when OCI runtime or image is unavailable; live-wired in `AppComposition` with `com.apple.security.virtualization = true` (`0` `.periphery.yml` exemptions).
+- Fail-closed Tier 2 backend: checks `VZVirtualMachine.isSupported`, never falls back silently to host Seatbelt under `.preferMicroVM` when OCI runtime or image is unavailable, and encapsulates `Containerization` strictly inside `EngineSandbox` (`com.apple.security.virtualization = true`).
 
 ## 3. State & Data Rules
-- Streams OCI image status snapshots (`notInstalled`, `pulling`, `ready`, `unavailable`, `failed`) and records fail-closed/quota events to `SecurityAuditLedgerStore`.
+- Publishes OCI provisioning snapshots (`notInstalled`, `pulling`, `ready`, `unavailable`, `failed`) for UI gating (`.preferMicroVM` and `.turbo` locked until `.ready`) and records fail-closed/quota events to `SecurityAuditLedgerStore`.

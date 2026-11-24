@@ -46,10 +46,11 @@ Unified two-column application preferences modal covering General runtime/sandbo
 
 ## 1. Architectural Role
 - Provides the unified two-column `SettingsModalWidget` inside `DSModalFrame(.large, scrollsContent: false)` with deep-link `SettingsSection` navigation (`General`, `Appearance`, `Models`, `Connectors`, `Projects`, `Conversations`).
-- Embeds inline `ModelEditorFormView`, `MCPConnectorFormView` (with horizontal `Popular Connectors Catalog`), and `ProjectSettingsSectionView` with shared `SettingsSharedComponents`.
+- Embeds Zero-Trust Sandbox cards (`SettingsMicroVMCardView` 1-click kernel/OCI provisioning, `SettingsQuotasCardView`, `SettingsNetworkAndBrowserCardView`), inline `ModelEditorFormView`, `MCPConnectorFormView`, and `ProjectSettingsSectionView`.
 
 ## 2. Hard Invariants & Boundaries
 - Consumes `SettingsStore`, `ProjectsStore`, `OrchestrationStore`, and `ModalRouter` via environment; forbids direct `UserDefaults`, Keychain, `NSOpenPanel`, `AppKit`, or `Engine*` imports.
+- Enforces fail-closed sandbox UI gating: `Prefer Micro-VM` is disabled with an inline hint until `ociImageStatus == .ready`, while `Seatbelt Only` and `Auto-Hybrid` remain always selectable.
 
 ## 3. State & Data Rules
 - Manages ephemeral local form drafts inside inline editors (auto-scrolling on edit/preset selection and resetting silently on tab switch or close) and commits validated mutations via store action ports.

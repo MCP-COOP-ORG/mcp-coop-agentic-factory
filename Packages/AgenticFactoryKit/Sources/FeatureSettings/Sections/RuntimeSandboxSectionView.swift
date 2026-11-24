@@ -81,10 +81,12 @@ struct RuntimeSandboxSectionView: View {
     }
 
     private var sandboxPolicyItems: [DSSegmentItem<SandboxRoutingPolicy>] {
-        SandboxRoutingPolicy.allCases.map { policy in
+        let isImageReady = settingsStore.ociImageStatus.isReady
+        return SandboxRoutingPolicy.allCases.map { policy in
             DSSegmentItem(
                 id: policy,
-                title: AppStrings.sandboxRoutingTitle(policy, manager: languageManager)
+                title: AppStrings.sandboxRoutingTitle(policy, manager: languageManager),
+                isDisabled: policy == .preferMicroVM && !isImageReady
             )
         }
     }
@@ -190,6 +192,11 @@ struct RuntimeSandboxSectionView: View {
                         size: .regular,
                         accessibilityID: AppAccessibilityIDs.Settings.sandboxRoutingPolicyControl
                     )
+                    if !settingsStore.ociImageStatus.isReady {
+                        Text(AppStrings.ZeroTrust.preferMicroVMRequiresImageHint(manager: languageManager))
+                            .font(DSTypography.caption)
+                            .foregroundStyle(theme.toneColor(for: .warning))
+                    }
                     Text(AppStrings.sandboxRoutingDescription(
                         settingsStore.sandboxRoutingPolicy,
                         manager: languageManager

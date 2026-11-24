@@ -304,7 +304,7 @@ package final class SettingsStore {
     }
 
     package func setSandboxRoutingPolicy(_ policy: SandboxRoutingPolicy) async {
-        guard sandboxRoutingPolicy != policy else { return }
+        guard policy != .preferMicroVM || ociImageStatus.isReady, sandboxRoutingPolicy != policy else { return }
         let previous = sandboxRoutingPolicy
         sandboxRoutingPolicy = policy
         await persistOrRollback(restore: { self.sandboxRoutingPolicy = previous }) {

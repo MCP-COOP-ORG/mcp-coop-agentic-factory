@@ -249,23 +249,27 @@ package struct DSSegmentItem<ID: Hashable & Sendable>: Identifiable, Sendable {
     package let id: ID
     package let title: String
     package let systemImage: String?
+    package let isDisabled: Bool
     package let accessibilityID: String?
 
     package init(
         id: ID,
         title: String,
         systemImage: String? = nil,
+        isDisabled: Bool = false,
         accessibilityID: String? = nil
     ) {
         self.id = id
         self.title = title
         self.systemImage = systemImage
+        self.isDisabled = isDisabled
         self.accessibilityID = accessibilityID
     }
 }
 
 private enum SegmentedControlTokens {
     static let trackPadding: CGFloat = 2
+    static let disabledOpacity: Double = 0.45
 }
 
 /// Горизонтальный сегментный переключатель в треке `surfaceInput` с активной плашкой `surfaceContent`.
@@ -293,49 +297,7 @@ package struct DSSegmentedControl<ID: Hashable & Sendable>: View {
     package var body: some View {
         HStack(spacing: DSSpacing.xxs) {
             ForEach(items) { item in
-                let isSelected = item.id == selection
-                let isHovered = hoveredID == item.id
-
-                Button {
-                    withAnimation(DSAnimation.micro) {
-                        selection = item.id
-                    }
-                } label: {
-                    HStack(spacing: DSSpacing.xs) {
-                        if let systemImage = item.systemImage {
-                            Image(systemName: systemImage)
-                                .font(.system(size: size.iconPointSize, weight: .medium))
-                        }
-                        Text(item.title)
-                            .font(size.font)
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(isSelected || isHovered ? theme.textPrimary : theme.textSecondary)
-                    .padding(.horizontal, size.horizontalPadding)
-                    .frame(height: max(
-                        DSControlMetrics.compactHeight - SegmentedControlTokens.trackPadding * 2,
-                        size.height - SegmentedControlTokens.trackPadding * 2
-                    ))
-                    .background(
-                        RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                            .fill(isSelected ? theme.surfaceContent : (isHovered ? theme.surfaceHover : .clear))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                            .strokeBorder(
-                                isSelected ? theme.borderHover : .clear,
-                                lineWidth: DSStroke.subtle
-                            )
-                    )
-                    .contentShape(.rect(cornerRadius: DSRadius.sm))
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-                .pointingHandCursor()
-                .onHover { hovering in
-                    hoveredID = hovering ? item.id : (hoveredID == item.id ? nil : hoveredID)
-                }
-                .optionalAccessibilityIdentifier(item.accessibilityID)
+                segmentButton(for: item)
             }
         }
         .padding(SegmentedControlTokens.trackPadding)
@@ -348,5 +310,53 @@ package struct DSSegmentedControl<ID: Hashable & Sendable>: View {
                 .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
         )
         .optionalAccessibilityIdentifier(accessibilityID)
+    }
+
+    private func segmentButton(for item: DSSegmentItem<ID>) -> some View {
+        let isSelected = item.id == selection
+        let isHovered = hoveredID == item.id && !item.isDisabled
+
+        return Button {
+            withAnimation(DSAnimation.micro) {
+                selection = item.id
+            }
+        } label: {
+            HStack(spacing: DSSpacing.xs) {
+                if let systemImage = item.systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: size.iconPointSize, weight: .medium))
+                }
+                Text(item.title)
+                    .font(size.font)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isSelected || isHovered ? theme.textPrimary : theme.textSecondary)
+            .padding(.horizontal, size.horizontalPadding)
+            .frame(height: max(
+                DSControlMetrics.compactHeight - SegmentedControlTokens.trackPadding * 2,
+                size.height - SegmentedControlTokens.trackPadding * 2
+            ))
+            .background(
+                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                    .fill(isSelected ? theme.surfaceContent : (isHovered ? theme.surfaceHover : .clear))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? theme.borderHover : .clear,
+                        lineWidth: DSStroke.subtle
+                    )
+            )
+            .contentShape(.rect(cornerRadius: DSRadius.sm))
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .disabled(item.isDisabled)
+        .opacity(item.isDisabled ? SegmentedControlTokens.disabledOpacity : 1)
+        .pointingHandCursor()
+        .onHover { hovering in
+            hoveredID = (hovering && !item.isDisabled) ? item.id : (hoveredID == item.id ? nil : hoveredID)
+        }
+        .optionalAccessibilityIdentifier(item.accessibilityID)
     }
 }

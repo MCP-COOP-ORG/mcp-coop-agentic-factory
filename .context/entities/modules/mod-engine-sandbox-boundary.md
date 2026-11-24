@@ -10,7 +10,7 @@ unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
-allowed_deps: []
+allowed_deps: ["Containerization"]
 tags: ["path-confinement", "sterile-git", "shadow-cow"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/GitAndShellTokens.swift"

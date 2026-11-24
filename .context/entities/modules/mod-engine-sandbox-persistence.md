@@ -10,7 +10,7 @@ unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
-allowed_deps: []
+allowed_deps: ["Containerization"]
 tags: ["jsonl-ledger", "artifact-quarantine", "local-persistence"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/AgentCatalogStore.swift"
