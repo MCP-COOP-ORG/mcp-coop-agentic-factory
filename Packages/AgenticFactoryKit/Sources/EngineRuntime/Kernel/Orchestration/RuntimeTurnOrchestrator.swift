@@ -129,7 +129,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
     package let subagentContextTracker: SubagentWorkingContextTracker
     let escalationHandler: CommandPermissionExecutionGate.EscalationHandler?
     let egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider?
-    let tierRouter: any SandboxTierRouting?
+    package let tierRouter: any SandboxTierRouting?
     let routingContextProvider: RunCommandToolExecutor.RoutingContextProvider?
     let shadowDryRunService: any ShadowWorkspaceDryRunning?
     let onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler?
@@ -151,7 +151,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
         subagentContextTracker: SubagentWorkingContextTracker = SubagentWorkingContextTracker(),
         escalationHandler: CommandPermissionExecutionGate.EscalationHandler? = nil,
         egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
-        tierRouter: any SandboxTierRouting? = nil,
+        tierRouter: any SandboxTierRouting? = SandboxTierRouter(),
         routingContextProvider: RunCommandToolExecutor.RoutingContextProvider? = nil,
         shadowDryRunService: any ShadowWorkspaceDryRunning? = nil,
         onShadowDeltaStaged: RunCommandToolExecutor.ShadowDeltaHandler? = nil,

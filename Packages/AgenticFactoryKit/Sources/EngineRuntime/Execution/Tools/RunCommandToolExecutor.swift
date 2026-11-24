@@ -169,11 +169,18 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             }
         }
 
-        let selectedTier = await resolveSandboxTier(for: command, sessionID: context.sessionID)
+        let selectedTier = await resolveSandboxTier(
+            for: command,
+            sessionID: context.sessionID,
+            localPermissionMode: context.localPermissionMode
+        )
         let quota = await quotaProvider?() ?? .defaultValue
         let zeroSecretEnv = await zeroSecretEnvironmentProvider?() ?? [:]
+        let shellExecutablePath = selectedTier == .microVMContainer
+            ? AgentToolTokens.microVMShellExecutablePath
+            : AgentToolTokens.defaultShellExecutablePath
         let spec = SandboxCommandSpec(
-            executablePath: AgentToolTokens.defaultShellExecutablePath,
+            executablePath: shellExecutablePath,
             arguments: [AgentToolTokens.shellCommandFlag, command],
             workingDirectoryURL: workingDirectoryURL,
             additionalEnvironment: zeroSecretEnv,
@@ -236,18 +243,30 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         return successResult(callID: callID, content: formatted)
     }
 
-    private func resolveSandboxTier(for command: String, sessionID: UUID) async -> SandboxTier {
-        guard let tierRouter else { return .seatbeltProcess }
+    private func resolveSandboxTier(
+        for command: String,
+        sessionID: UUID,
+        localPermissionMode: AgentLocalPermissionMode
+    ) async -> SandboxTier {
+        let effectiveRouter: any SandboxTierRouting = tierRouter ?? SandboxTierRouter()
         let routingContext = await routingContextProvider?() ?? (.defaultValue, false)
-        let selected = tierRouter.selectTier(
+        // В режиме Turbo автоматически предпочитаем изолированный Tier 2 Micro-VM (если он готов и не запрещён явно).
+        let effectivePolicy: SandboxRoutingPolicy = if localPermissionMode == .turbo,
+                                                       routingContext.isMicroVMReady,
+                                                       routingContext.policy != .seatbeltOnly {
+            .preferMicroVM
+        } else {
+            routingContext.policy
+        }
+        let selected = effectiveRouter.selectTier(
             for: command,
-            policy: routingContext.policy,
+            policy: effectivePolicy,
             isMicroVMReady: routingContext.isMicroVMReady
         )
-        if routingContext.policy == .autoHybrid,
+        if effectivePolicy == .autoHybrid,
            !routingContext.isMicroVMReady,
            selected == .seatbeltProcess,
-           tierRouter.selectTier(for: command, policy: .autoHybrid, isMicroVMReady: true) == .microVMContainer {
+           effectiveRouter.selectTier(for: command, policy: .autoHybrid, isMicroVMReady: true) == .microVMContainer {
             await auditLogger?.record(
                 SecurityAuditEvent(
                     sessionID: sessionID,
@@ -330,7 +349,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         quota: SandboxResourceQuota = .defaultValue,
         zeroSecretEnv: [String: String] = [:]
     ) async throws -> (SandboxExecutionResult, String?) {
-        guard let shadowDryRunService else {
+        guard spec.tier != .microVMContainer, let shadowDryRunService else {
             let direct = try await executeDirectCommand(
                 spec: spec,
                 authority: authority,

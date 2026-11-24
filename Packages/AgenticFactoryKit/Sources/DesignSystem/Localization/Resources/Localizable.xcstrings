@@ -10802,6 +10802,74 @@
         }
       }
     },
+    "settings.sandbox.oci.stage.finalizing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finalizing and verifying image…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Финализация и проверка образа…"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.stage.image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading sandbox image…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка образа песочницы…"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.stage.initfs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading init environment (vminit)…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка среды инициализации (vminit)…"
+          }
+        }
+      }
+    },
+    "settings.sandbox.oci.stage.kernel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading and extracting Linux kernel…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка и распаковка ядра Linux…"
+          }
+        }
+      }
+    },
     "settings.sandbox.oci.status.pullingFormat": {
       "extractionState": "manual",
       "localizations": {

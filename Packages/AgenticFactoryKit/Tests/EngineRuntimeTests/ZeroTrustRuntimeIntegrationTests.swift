@@ -180,4 +180,74 @@ struct ZeroTrustRuntimeIntegrationTests {
         let events = await auditStore.loadRecentEvents(limit: 10)
         #expect(events.contains { $0.kind == .dlpSecretRedacted })
     }
+
+    private actor StubMicroVMRuntime: SandboxRuntimePort {
+        var capturedSpecs: [SandboxCommandSpec] = []
+
+        func createSession(_ request: SandboxSessionCreateRequest) async throws(SandboxExecutionError)
+            -> SandboxSessionHandle {
+            await Task.yield()
+            return SandboxSessionHandle(
+                sessionID: request.sessionID,
+                tier: .microVMContainer,
+                workspaceRootPath: request.workspaceAuthority.rootDirectoryURL.path,
+                isReadOnlyWorkspace: request.isReadOnlyWorkspace
+            )
+        }
+
+        func execute(_ request: SandboxExecRequest) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+            await Task.yield()
+            capturedSpecs.append(request.commandSpec)
+            return SandboxExecutionResult(exitCode: 0, stdout: Data("Linux wolfi\n".utf8), stderr: Data())
+        }
+
+        func destroySession(sessionID _: SandboxSessionID) async {
+            await Task.yield()
+        }
+    }
+
+    @Test
+    func `RunCommandToolExecutor in Turbo routes to Micro-VM with bash shell and skips shadow dry-run`() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rt-turbo-vm-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let microVM = StubMicroVMRuntime()
+        let shadowService = ShadowWorkspaceDryRunService(
+            shadowWorkspacesRootURL: tempRoot.appendingPathComponent("shadow", isDirectory: true)
+        )
+        let runCmd = RunCommandToolExecutor(
+            dependencies: RunCommandToolDependencies(
+                sandboxExecutor: SandboxProcessRunner(useSeatbeltWrapper: false),
+                microVMRuntime: microVM,
+                tierRouter: SandboxTierRouter(),
+                routingContextProvider: { (.autoHybrid, true) },
+                shadowDryRunService: shadowService
+            )
+        )
+        let sessionID = UUID()
+        let authority = WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: .scratch(sessionID: sessionID),
+            rootDirectoryURL: tempRoot
+        )
+        let ctx = AgentToolExecutionContext(
+            sessionID: sessionID,
+            workspaceAuthority: authority,
+            localPermissionMode: .turbo
+        )
+        let result = await runCmd.execute(
+            callID: "call-turbo",
+            argumentsJSON: #"{"command":"uname -a && cat /etc/os-release"}"#,
+            context: ctx
+        )
+
+        #expect(!result.isError)
+        #expect(result.content.contains("Linux wolfi"))
+        let specs = await microVM.capturedSpecs
+        #expect(specs.count == 1)
+        #expect(specs.first?.executablePath == AgentToolTokens.microVMShellExecutablePath)
+        #expect(specs.first?.tier == .microVMContainer)
+    }
 }

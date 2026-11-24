@@ -97,6 +97,7 @@ public final class AppEnvironmentContainer {
         await services.speechService.stopTranscribing()
         await services.mcpSessionPool.disconnectAll()
         await services.sandboxPolicyService.stopEgressProxy()
+        await services.appleContainerRuntime.shutdownAll()
         await services.kernel.shutdown(
             autoCleanEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions
         )

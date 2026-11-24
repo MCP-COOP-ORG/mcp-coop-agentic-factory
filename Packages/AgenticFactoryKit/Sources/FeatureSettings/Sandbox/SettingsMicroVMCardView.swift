@@ -87,8 +87,13 @@ struct SettingsMicroVMCardView: View {
     private var statusDetailsRow: some View {
         switch settingsStore.ociImageStatus {
         case let .pulling(progress):
-            ProgressView(value: min(max(progress, 0), 1))
-                .progressViewStyle(.linear)
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                ProgressView(value: min(max(progress, 0), 1))
+                    .progressViewStyle(.linear)
+                Text(AppStrings.ZeroTrust.ociPullStageSubtitle(progress: progress, manager: languageManager))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
+            }
         case let .ready(_, digest, totalBytes):
             HStack(spacing: DSSpacing.md) {
                 Text(String(digest.prefix(Tokens.digestPrefixLength)))

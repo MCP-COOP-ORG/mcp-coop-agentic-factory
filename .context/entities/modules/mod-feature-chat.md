@@ -50,4 +50,4 @@ Group-chat conversational timeline (6 SRP views with agent badges, operations st
 
 ## 3. State & Data Rules
 - Delegates all prompt submissions, cancellations, undo rollbacks, and autocomplete queries through store action ports.
-- Gates `.turbo` in the 3-mode `Local Permissions` popover (`Request Review / Default / Turbo`) on `isMicroVMReady` with a localized hint; removing the Micro-VM image automatically downgrades `.turbo -> .defaultMode`.
+- Gates `.turbo` in the 3-mode `Local Permissions` popover (`Request Review / Default / Turbo`) on `isMicroVMReady`: clicking gated `.turbo` keeps fail-closed mode and routes via `ModalRouter` to `.settings(.general)` for 1-click Micro-VM setup; removing the image automatically downgrades `.turbo -> .defaultMode`.

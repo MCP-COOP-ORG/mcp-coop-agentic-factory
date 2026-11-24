@@ -30,8 +30,9 @@ package extension SettingsStore {
 
         do {
             let finalStatus = try await port.pullOCIImage { [weak self] progress in
+                guard let self, isOCIOperationInFlight else { return }
                 let clamped = min(max(progress, 0), 1)
-                self?.ociImageStatus = .pulling(progress: clamped)
+                ociImageStatus = .pulling(progress: clamped)
             }
             ociImageStatus = finalStatus
         } catch {

@@ -30,6 +30,15 @@ package extension SandboxTokens {
     static let ociSessionContainerPrefix = "mcp-coop-"
     static let ociDefaultRootfsSizeGiB: UInt64 = 8
     static let ociVMGuestMemoryOverheadMB: Int = 128
+    static let ociWarmIdleTimeoutSeconds: Int = 180
+    static let ociWarmDefaultMaxContainers: Int = 2
+    static let ociWarmExecIDPrefix = "exec-"
+    static let ociWarmContainersDirectoryName = "containers"
+    static let ociWarmAnchorArguments: [String] = [
+        "/bin/sh",
+        "-c",
+        "trap 'exit 0' TERM INT; while :; do sleep 60 & wait $!; done"
+    ]
 
     /// Возвращает директорию хранения Linux-ядра `~/.mcp-coop/sandbox/kernel`.
     static func sandboxKernelDirectoryURL(

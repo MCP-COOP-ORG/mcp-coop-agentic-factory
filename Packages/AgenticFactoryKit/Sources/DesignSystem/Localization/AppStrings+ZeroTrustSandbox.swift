@@ -11,6 +11,9 @@ package extension AppStrings {
         static let percentScale = 100.0
         static let megabytesPerGigabyte = 1024
         static let kilobyteUnit = 1024
+        static let initfsStageThreshold = 0.30
+        static let imageStageThreshold = 0.50
+        static let finalizingStageThreshold = 0.99
     }
 
     enum ZeroTrust {
@@ -54,6 +57,19 @@ package extension AppStrings {
             case let .failed(message):
                 AppStrings.trFormat("settings.sandbox.oci.status.failedFormat", manager: manager, message)
             }
+        }
+
+        package static func ociPullStageSubtitle(progress: Double, manager: LanguageManager? = nil) -> String {
+            if progress < ZeroTrustTokens.initfsStageThreshold {
+                return AppStrings.tr("settings.sandbox.oci.stage.kernel", manager: manager)
+            }
+            if progress < ZeroTrustTokens.imageStageThreshold {
+                return AppStrings.tr("settings.sandbox.oci.stage.initfs", manager: manager)
+            }
+            if progress < ZeroTrustTokens.finalizingStageThreshold {
+                return AppStrings.tr("settings.sandbox.oci.stage.image", manager: manager)
+            }
+            return AppStrings.tr("settings.sandbox.oci.stage.finalizing", manager: manager)
         }
 
         // MARK: - Resource Quotas

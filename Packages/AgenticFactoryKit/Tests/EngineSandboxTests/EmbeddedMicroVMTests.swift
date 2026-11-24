@@ -204,4 +204,221 @@ struct EmbeddedMicroVMTests {
         try validManager.removeKernel()
         #expect(validManager.installedKernelURL() == nil)
     }
+
+    @Test
+    func `OCIProgressTracker avoids premature 100 percent on manifest blobs and stays monotonic`() {
+        let samples = Mutex<[Double]>([])
+        let tracker = OCIProgressTracker { fraction in
+            samples.withLock { $0.append(fraction) }
+        }
+
+        // Индекс и платформенный манифест (~1 КБ) не должны прыгать в 100%.
+        tracker.addTotalBytes(856)
+        tracker.addReceivedBytes(856)
+        let afterManifest = samples.withLock { $0.last ?? 0 }
+        #expect(afterManifest > 0)
+        #expect(afterManifest <= 0.05)
+
+        // Добавление реальных слоёв (10 МБ) не должно откатывать прогресс назад и не должно достигать 1.0 до финала.
+        tracker.addTotalBytes(10_000_000)
+        let afterLayerDiscovered = samples.withLock { $0.last ?? 0 }
+        #expect(afterLayerDiscovered >= afterManifest)
+
+        tracker.addReceivedBytes(5_000_000)
+        let midLayer = samples.withLock { $0.last ?? 0 }
+        #expect(midLayer > afterLayerDiscovered)
+        #expect(midLayer < 0.98)
+
+        tracker.addReceivedBytes(5_000_000)
+        let fullLayer = samples.withLock { $0.last ?? 0 }
+        #expect(fullLayer <= 0.98)
+    }
+
+    @Test
+    func `WarmMicroVMContainerPool reuses warm container, evicts on idle TTL, and cleans orphans`() async throws {
+        let tempRoot = try SandboxTestHelpers.makeTempDir(prefix: "warm-pool-")
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+        let orphanDir = tempRoot.appendingPathComponent("mcp-coop-stale-orphan", isDirectory: true)
+        try FileManager.default.createDirectory(at: orphanDir, withIntermediateDirectories: true)
+
+        let spawner = StubWarmMicroVMSpawner()
+        let pool = WarmMicroVMContainerPool(
+            spawner: spawner,
+            maxContainers: 2,
+            idleTimeout: .milliseconds(80),
+            containersDirectoryURL: tempRoot
+        )
+        let imageManager = OCIImageManager(
+            kernelManager: MockKernelManager(),
+            imageStoreBackend: MockImageStoreBackend()
+        )
+        let chatA = UUID()
+        let chatB = UUID()
+        let ctxA = makeWarmContext(chatSessionID: chatA, workspacePath: "/tmp/ws-shared")
+        let ctxB = makeWarmContext(chatSessionID: chatB, workspacePath: "/tmp/ws-shared")
+
+        _ = try await pool.executeCommand(ctxA, imageManager: imageManager)
+        _ = try await pool.executeCommand(ctxA, imageManager: imageManager)
+        #expect(!FileManager.default.fileExists(atPath: orphanDir.path))
+        #expect(spawner.spawnCount == 1)
+        #expect(spawner.totalExecCount == 2)
+        #expect(spawner.stoppedContainerIDs.isEmpty)
+
+        // Другой чат в той же папке проекта должен получить отдельную изолированную ВМ.
+        _ = try await pool.executeCommand(ctxB, imageManager: imageManager)
+        #expect(spawner.spawnCount == 2)
+
+        // Точечное удаление чата A гасит только его ВМ.
+        await pool.evictSession(chatSessionID: chatA)
+        #expect(spawner.stoppedContainerIDs.count == 1)
+
+        try await Task.sleep(for: .milliseconds(160))
+        #expect(spawner.stoppedContainerIDs.count == 2)
+    }
+
+    @Test
+    func `WarmMicroVMContainerPool enforces maxContainers LRU eviction, crash recovery, and shutdownAll`() async throws {
+        let spawner = StubWarmMicroVMSpawner()
+        let pool = WarmMicroVMContainerPool(
+            spawner: spawner,
+            maxContainers: 1,
+            idleTimeout: .seconds(60),
+            containersDirectoryURL: nil
+        )
+        let imageManager = OCIImageManager(
+            kernelManager: MockKernelManager(),
+            imageStoreBackend: MockImageStoreBackend()
+        )
+        let chat1 = UUID()
+        let chat2 = UUID()
+
+        _ = try await pool.executeCommand(
+            makeWarmContext(chatSessionID: chat1, workspacePath: "/tmp/ws-1"),
+            imageManager: imageManager
+        )
+        _ = try await pool.executeCommand(
+            makeWarmContext(chatSessionID: chat2, workspacePath: "/tmp/ws-2"),
+            imageManager: imageManager
+        )
+
+        #expect(spawner.spawnCount == 2)
+        #expect(spawner.stoppedContainerIDs.count == 1)
+
+        spawner.failNextExecWithUnavailable = true
+        await #expect(throws: SandboxExecutionError.self) {
+            _ = try await pool.executeCommand(
+                makeWarmContext(chatSessionID: chat2, workspacePath: "/tmp/ws-2"),
+                imageManager: imageManager
+            )
+        }
+        #expect(spawner.stoppedContainerIDs.count == 2)
+
+        _ = try await pool.executeCommand(
+            makeWarmContext(chatSessionID: chat2, workspacePath: "/tmp/ws-2"),
+            imageManager: imageManager
+        )
+        #expect(spawner.spawnCount == 3)
+
+        await pool.shutdownAll()
+        #expect(spawner.stoppedContainerIDs.count == 3)
+    }
+
+    private func makeWarmContext(chatSessionID: UUID, workspacePath: String) -> MicroVMExecutionContext {
+        MicroVMExecutionContext(
+            chatSessionID: chatSessionID,
+            imageReference: SandboxTokens.ociDefaultImageReference,
+            workspaceRootPath: workspacePath,
+            isReadOnlyWorkspace: false,
+            zeroSecretEnvironment: [:],
+            commandSpec: SandboxCommandSpec(
+                executablePath: "/bin/bash",
+                arguments: ["-lc", "uname -a"],
+                workingDirectoryURL: URL(fileURLWithPath: workspacePath),
+                tier: .microVMContainer
+            ),
+            resourceQuota: .defaultValue,
+            effectiveTimeoutSeconds: 30
+        )
+    }
+}
+
+private final class StubWarmMicroVMSpawner: WarmMicroVMContainerSpawning, Sendable {
+    private struct State: Sendable {
+        var spawnCount = 0
+        var totalExecCount = 0
+        var stoppedIDs: [String] = []
+        var failNextExec = false
+    }
+
+    private let state = Mutex(State())
+
+    var spawnCount: Int {
+        state.withLock { $0.spawnCount }
+    }
+
+    var totalExecCount: Int {
+        state.withLock { $0.totalExecCount }
+    }
+
+    var stoppedContainerIDs: [String] {
+        state.withLock { $0.stoppedIDs }
+    }
+
+    var failNextExecWithUnavailable: Bool {
+        get { state.withLock { $0.failNextExec } }
+        set { state.withLock { $0.failNextExec = newValue } }
+    }
+
+    func spawnContainer(
+        for key: WarmMicroVMPoolKey,
+        imageManager: OCIImageManager
+    ) async throws(SandboxExecutionError) -> any WarmMicroVMContainerControlling {
+        await Task.yield()
+        let id = state.withLock { current -> String in
+            current.spawnCount += 1
+            return "warm-\(current.spawnCount)-\(key.workspaceRootPath)"
+        }
+        return StubWarmContainerHandle(containerID: id, owner: self)
+    }
+
+    fileprivate func recordExec() throws(SandboxExecutionError) -> SandboxExecutionResult {
+        let shouldFail = state.withLock { current -> Bool in
+            current.totalExecCount += 1
+            if current.failNextExec {
+                current.failNextExec = false
+                return true
+            }
+            return false
+        }
+        if shouldFail {
+            throw .microVMRuntimeUnavailable(reason: "Simulated warm VM crash")
+        }
+        return SandboxExecutionResult(exitCode: 0, stdout: Data("Linux\n".utf8), stderr: Data())
+    }
+
+    fileprivate func recordStop(id: String) {
+        state.withLock { $0.stoppedIDs.append(id) }
+    }
+}
+
+private final class StubWarmContainerHandle: WarmMicroVMContainerControlling, Sendable {
+    let containerID: String
+    private let owner: StubWarmMicroVMSpawner
+
+    init(containerID: String, owner: StubWarmMicroVMSpawner) {
+        self.containerID = containerID
+        self.owner = owner
+    }
+
+    func execCommand(
+        _ context: MicroVMExecutionContext
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        await Task.yield()
+        return try owner.recordExec()
+    }
+
+    func stopAndDelete() async {
+        await Task.yield()
+        owner.recordStop(id: containerID)
+    }
 }

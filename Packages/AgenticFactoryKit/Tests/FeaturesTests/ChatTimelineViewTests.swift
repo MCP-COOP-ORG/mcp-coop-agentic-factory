@@ -92,3 +92,55 @@ struct ChatTimelineViewTests {
         _ = (widget, rail)
     }
 }
+
+@MainActor
+@Suite("FeatureChat PromptComposerControlBar")
+struct PromptComposerControlBarPermissionTests {
+    @Test
+    func `Selecting turbo without ready Micro-VM image opens general settings without changing mode`() {
+        let composerStore = PromptComposerStore()
+        composerStore.localPermissionMode = .defaultMode
+        let modalRouter = ModalRouter()
+        var isPopoverPresented = true
+        var selectedModes: [AgentLocalPermissionMode] = []
+
+        let applied = composerStore.applyPermissionModeSelection(
+            .turbo,
+            isMicroVMImageReady: false,
+            isPopoverPresented: &isPopoverPresented,
+            modalRouter: modalRouter
+        ) { mode in
+            selectedModes.append(mode)
+        }
+
+        #expect(!applied)
+        #expect(composerStore.localPermissionMode == .defaultMode)
+        #expect(selectedModes.isEmpty)
+        #expect(!isPopoverPresented)
+        #expect(modalRouter.activeSheet == .settings(.general))
+    }
+
+    @Test
+    func `Selecting turbo with ready Micro-VM image applies mode without opening settings`() {
+        let composerStore = PromptComposerStore()
+        composerStore.localPermissionMode = .defaultMode
+        let modalRouter = ModalRouter()
+        var isPopoverPresented = true
+        var selectedModes: [AgentLocalPermissionMode] = []
+
+        let applied = composerStore.applyPermissionModeSelection(
+            .turbo,
+            isMicroVMImageReady: true,
+            isPopoverPresented: &isPopoverPresented,
+            modalRouter: modalRouter
+        ) { mode in
+            selectedModes.append(mode)
+        }
+
+        #expect(applied)
+        #expect(composerStore.localPermissionMode == .turbo)
+        #expect(selectedModes == [.turbo])
+        #expect(!isPopoverPresented)
+        #expect(modalRouter.activeSheet == nil)
+    }
+}

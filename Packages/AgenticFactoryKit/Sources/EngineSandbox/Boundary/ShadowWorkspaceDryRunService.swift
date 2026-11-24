@@ -12,6 +12,10 @@ enum ShadowDryRunTokens: Sendable {
     static let clonefileNoFlags: UInt32 = 0
     static let dsStoreFileName = ".DS_Store"
     static let skippedGitInternalPrefixes: [String] = [".git/objects/", ".git/logs/"]
+    static let skippedHeavyDirectoryNames: Set<String> = [
+        ".build", "DerivedData", "node_modules", ".swiftpm", "xcuserdata",
+        ".venv", "venv", "__pycache__", "target", "dist"
+    ]
     static let missingShadowRootMessagePrefix = "Shadow workspace directory no longer exists at '"
     static let missingShadowRootMessageSuffix = "'."
 }
@@ -400,6 +404,10 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         while let itemURL = enumerator.nextObject() as? URL {
             let name = itemURL.lastPathComponent
             if name == ShadowDryRunTokens.dsStoreFileName {
+                continue
+            }
+            if ShadowDryRunTokens.skippedHeavyDirectoryNames.contains(name) {
+                enumerator.skipDescendants()
                 continue
             }
             let rawRel = PathCanonicalizer.relativePath(

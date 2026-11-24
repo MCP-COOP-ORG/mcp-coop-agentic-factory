@@ -51,6 +51,32 @@ struct ZeroTrustSandboxStoresTests {
     }
 
     @Test
+    func `SettingsStore pullOCIImage ignores late progress callbacks after settling to ready`() async {
+        let expectedStatus = OCIImageStatusSnapshot.ready(
+            reference: "ghcr.io/mcp-coop-org/mcp-coop-sandbox:latest",
+            digest: "sha256:abcdef123456",
+            totalBytes: TestTokens.readyBytes
+        )
+        let store = SettingsStore(
+            port: SettingsActionPort(
+                pullOCIImage: { onProgress in
+                    // Имитируем отложенный @MainActor Task с 100% прогрессом, приходящий уже после возврата .ready.
+                    Task { @MainActor in
+                        onProgress(1.0)
+                    }
+                    return expectedStatus
+                }
+            )
+        )
+
+        await store.pullOCIImage()
+        await Task.yield()
+
+        #expect(store.ociImageStatus == expectedStatus)
+        #expect(!store.isOCIOperationInFlight)
+    }
+
+    @Test
     func `SettingsStore pullOCIImage sets failed status and error on throw`() async {
         let store = SettingsStore(
             port: SettingsActionPort(

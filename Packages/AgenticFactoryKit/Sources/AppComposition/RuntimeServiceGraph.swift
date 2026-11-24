@@ -112,6 +112,7 @@ package final class RuntimeServiceGraph {
     package let shadowDryRunService: ShadowWorkspaceDryRunService
     package let sandboxRunner: SandboxProcessRunner
     package let ociImageManager: OCIImageManager
+    package let appleContainerRuntime: AppleContainerSandboxRuntime
     package let auditLogger: SecurityAuditLedgerStore
     package let zeroSecretGateway: ZeroSecretGatewayService
     package let egressProxyService: SandboxEgressProxyService
@@ -170,6 +171,7 @@ package final class RuntimeServiceGraph {
         self.shadowDryRunService = ws.shadowDryRunService
         self.sandboxRunner = ws.sandboxRunner
         self.ociImageManager = ws.ociImageManager
+        self.appleContainerRuntime = ws.appleContainerRuntime
         self.auditLogger = ws.auditLogger
         self.zeroSecretGateway = ws.zeroSecretGateway
         self.egressProxyService = ws.egressProxyService

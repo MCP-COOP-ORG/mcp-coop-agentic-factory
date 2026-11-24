@@ -119,6 +119,7 @@ package enum AgentToolTokens: Sendable {
     package static let cognitiveStepDetailSeparator = "\n\n---\n"
 
     package static let defaultShellExecutablePath = "/bin/zsh"
+    package static let microVMShellExecutablePath = "/bin/bash"
     package static let shellCommandFlag = "-c"
 
     package static let ignoredSearchDirectories: Set<String> = [

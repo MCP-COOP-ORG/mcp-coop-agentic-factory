@@ -30,6 +30,7 @@ struct ZeroTrustCompositionIntegrationTests {
             userDefaults: defaults,
             environmentOverride: [CompositionEnvironmentTokens.disableKeychain: "1"]
         )
+        #expect(services.turnOrchestrator.tierRouter != nil)
         let coordinator = WorkbenchCoordinatorBox()
         let settingsPort = LiveProjectsAndSettingsPorts.makeSettingsPort(services: services, coordinator: coordinator)
         let diagnosticsPort = LiveOrchestrationAndInspectorPorts.makeDiagnosticsPort(

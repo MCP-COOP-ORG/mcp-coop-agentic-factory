@@ -32,7 +32,12 @@ struct HardenedBrowserSandboxTests {
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
         let store = SessionArtifactStore(sessionsRootURL: rootURL)
-        let controller = HardenedWebViewSessionController(sessionID: UUID(), artifactStore: store)
+        let controller = HardenedWebViewSessionController(
+            sessionID: UUID(),
+            artifactStore: store,
+            dlpScrubber: OutputDLPScrubber(auditLogger: nil),
+            auditLogger: nil
+        )
         defer { controller.webView.stopLoading() }
 
         #expect(!controller.webView.configuration.websiteDataStore.isPersistent)
@@ -171,7 +176,12 @@ struct HardenedBrowserSandboxTests {
         defer { _ = try? FileManager.default.removeItem(at: rootURL) }
 
         let store = SessionArtifactStore(sessionsRootURL: rootURL)
-        let controller = HardenedWebViewSessionController(sessionID: UUID(), artifactStore: store)
+        let controller = HardenedWebViewSessionController(
+            sessionID: UUID(),
+            artifactStore: store,
+            dlpScrubber: OutputDLPScrubber(auditLogger: nil),
+            auditLogger: nil
+        )
         defer { controller.webView.stopLoading() }
 
         let syntheticHTML = makePromptInjectionTrapHTML()
@@ -251,7 +261,10 @@ struct HardenedBrowserSandboxTests {
 
         let sessionID = UUID()
         let store = SessionArtifactStore(sessionsRootURL: rootURL.appendingPathComponent("sessions", isDirectory: true))
-        let controller = HardenedWebViewSessionController(sessionID: sessionID, artifactStore: store)
+        let controller = HardenedWebViewSessionController(
+            sessionID: sessionID, artifactStore: store, dlpScrubber: OutputDLPScrubber(auditLogger: nil),
+            auditLogger: nil
+        )
         defer { controller.webView.stopLoading() }
 
         _ = try await controller.loadHTMLString("<html><body><h1>Snap</h1></body></html>")
@@ -297,7 +310,9 @@ struct HardenedBrowserSandboxTests {
                     authToken: Fixtures.proxyToken
                 )
             },
-            artifactStore: store
+            artifactStore: store,
+            dlpScrubber: OutputDLPScrubber(auditLogger: nil),
+            auditLogger: nil
         )
         _ = try await registry.prepareSession(
             sessionID: sessionID,
@@ -319,7 +334,9 @@ struct HardenedBrowserSandboxTests {
             sessionID: UUID(),
             initialHorizonMode: .externalWeb,
             proxyEndpoint: endpoint,
-            domainAuthorizer: { _, _ in false }
+            domainAuthorizer: { _, _ in false },
+            dlpScrubber: OutputDLPScrubber(auditLogger: nil),
+            auditLogger: nil
         )
 
         let targetURL = try #require(URL(string: "https://swift.org"))
@@ -402,6 +419,7 @@ extension HardenedBrowserSandboxTests {
             sessionID: sessionID,
             maxDownloadBytes: QuarantineTokens.maxDownloadBytes,
             artifactStore: store,
+            auditLogger: nil,
             stagingDirectoryURL: rootURL.appendingPathComponent("dl-staging", isDirectory: true),
             redirectValidator: { .success($0) },
             onArtifactQuarantined: { quarantinedItems.append($0) }

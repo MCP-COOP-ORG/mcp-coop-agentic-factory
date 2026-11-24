@@ -124,24 +124,32 @@ package actor ContainerizationImageStoreAdapter: OCIImageStoreProviding {
     }
 }
 
-private final class OCIProgressTracker: Sendable {
+/// Монотонный трекер прогресса OCI-загрузки, исключающий ложные скачки в 100% на этапе индексов и манифестов.
+package final class OCIProgressTracker: Sendable {
+    private enum Tokens {
+        static let metadataTotalBytesThreshold: Int64 = 65536
+        static let metadataStageCap = 0.05
+        static let activeStageCap = 0.98
+    }
+
     private struct State: Sendable {
         var receivedBytes: Int64 = 0
         var totalBytes: Int64 = 0
+        var maxEmittedFraction: Double = 0
     }
 
     private let state = Mutex(State())
     private let onProgress: @Sendable (Double) -> Void
 
-    init(onProgress: @escaping @Sendable (Double) -> Void) {
+    package init(onProgress: @escaping @Sendable (Double) -> Void) {
         self.onProgress = onProgress
     }
 
-    func addReceivedBytes(_ delta: Int64) {
+    package func addReceivedBytes(_ delta: Int64) {
         updateState { $0.receivedBytes += max(0, delta) }
     }
 
-    func addTotalBytes(_ delta: Int64) {
+    package func addTotalBytes(_ delta: Int64) {
         updateState { $0.totalBytes += max(0, delta) }
     }
 
@@ -149,7 +157,17 @@ private final class OCIProgressTracker: Sendable {
         let fraction: Double? = state.withLock { current in
             mutate(&current)
             guard current.totalBytes > 0 else { return nil }
-            return min(max(Double(current.receivedBytes) / Double(current.totalBytes), 0), 1)
+            let raw = min(max(Double(current.receivedBytes) / Double(current.totalBytes), 0), 1)
+            let mapped: Double
+            if current.totalBytes < Tokens.metadataTotalBytesThreshold {
+                mapped = raw * Tokens.metadataStageCap
+            } else {
+                let span = Tokens.activeStageCap - Tokens.metadataStageCap
+                mapped = Tokens.metadataStageCap + raw * span
+            }
+            let monotonic = max(current.maxEmittedFraction, mapped)
+            current.maxEmittedFraction = monotonic
+            return monotonic
         }
         if let fraction {
             onProgress(fraction)
@@ -163,6 +181,7 @@ package actor OCIImageManager {
         static let initfsStageStart = SandboxTokens.ociPullKernelProgressWeight
         static let imageStageStart = SandboxTokens.ociPullKernelProgressWeight
             + SandboxTokens.ociPullInitfsProgressWeight
+        static let inFlightCeiling = 0.99
         static let completeProgress = 1.0
     }
 
@@ -172,6 +191,7 @@ package actor OCIImageManager {
     private let imageStoreBackend: any OCIImageStoreProviding
     private let initfsReference: String
     private var cachedStatus: OCIImageStatusSnapshot = .notInstalled
+    private var isPullInFlight = false
 
     package init(
         kernelManager: any KernelAssetManaging = KernelAssetManager.shared,
@@ -240,10 +260,12 @@ package actor OCIImageManager {
             )
             throw SandboxExecutionError.microVMRuntimeUnavailable(reason: "Virtualization unsupported")
         }
-        guard !cachedStatus.isBusy else {
+        guard !cachedStatus.isBusy, !isPullInFlight else {
             return cachedStatus
         }
 
+        isPullInFlight = true
+        defer { isPullInFlight = false }
         reportPullProgress(0, handler: onProgress)
         do {
             _ = try await kernelManager.ensureKernelInstalled { [weak self] fraction in
@@ -291,7 +313,8 @@ package actor OCIImageManager {
     }
 
     private func reportPullProgress(_ value: Double, handler: (@Sendable (Double) -> Void)?) {
-        let clamped = min(max(value, 0), 1)
+        guard isPullInFlight else { return }
+        let clamped = min(max(value, 0), ProgressTokens.inFlightCeiling)
         _ = updateStatus(.pulling(progress: clamped))
         handler?(clamped)
     }

@@ -302,9 +302,15 @@ extension RuntimeServiceGraph {
             egressProxyEndpointProvider: { @Sendable [sandboxPolicyService] in
                 await sandboxPolicyService.ensureEgressProxyEndpoint()
             },
+            tierRouter: SandboxTierRouter(),
             routingContextProvider: { @Sendable [profileStore, ociImageManager] in
                 let policy = profileStore.sandboxRoutingPolicy
-                let isReady = await ociImageManager.currentStatus().isReady
+                let cachedReady = await ociImageManager.currentStatus().isReady
+                let isReady = if cachedReady {
+                    true
+                } else {
+                    await ociImageManager.inspectStatus().isReady
+                }
                 return (policy, isReady)
             },
             shadowDryRunService: inputs.ws.shadowDryRunService,

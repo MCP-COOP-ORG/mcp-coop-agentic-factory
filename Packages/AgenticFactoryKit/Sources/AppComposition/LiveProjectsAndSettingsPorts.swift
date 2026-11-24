@@ -369,6 +369,7 @@ package enum LiveProjectsAndSettingsPorts {
         } else {
             try await services.catalogService.deleteSessionFromDisk(sessionID: sessionID)
         }
+        await services.appleContainerRuntime.evictSession(chatSessionID: sessionID)
         if services.profileStore.lastActiveSessionID == sessionID {
             services.profileStore.lastActiveSessionID = nil
         }

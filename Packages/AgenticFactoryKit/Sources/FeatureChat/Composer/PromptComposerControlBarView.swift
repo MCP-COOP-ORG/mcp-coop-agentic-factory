@@ -20,6 +20,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
 
     @Environment(PromptComposerStore.self) private var composerStore
     @Environment(ChatSessionStore.self) private var chatSession
+    @Environment(ModalRouter.self) private var modalRouter: ModalRouter?
     @Environment(LanguageManager.self) private var envLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -164,12 +165,16 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                             useSystemMenuHighlight: true,
                             accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeOption(mode.rawValue)
                         ) {
-                            guard !isTurboBlocked else { return }
-                            composerStore.localPermissionMode = mode
-                            showPermissionPopover = false
-                            onPermissionModeSelected?(mode)
+                            var isPopoverPresented = showPermissionPopover
+                            composerStore.applyPermissionModeSelection(
+                                mode,
+                                isMicroVMImageReady: chatSession.isMicroVMImageReady,
+                                isPopoverPresented: &isPopoverPresented,
+                                modalRouter: modalRouter,
+                                onPermissionModeSelected: onPermissionModeSelected
+                            )
+                            showPermissionPopover = isPopoverPresented
                         }
-                        .disabled(isTurboBlocked)
                         .opacity(isTurboBlocked ? ControlBarPopoverTokens.disabledOptionOpacity : 1)
                     }
                 }
@@ -279,5 +284,27 @@ extension PromptComposerStore {
             }
             await chatSession.submitTurn(submission)
         }
+    }
+}
+
+extension PromptComposerStore {
+    /// Применяет выбор режима прав: блокирует `.turbo` без готового образа Micro-VM, закрывает поповер и открывает
+    /// настройки.
+    @discardableResult
+    func applyPermissionModeSelection(
+        _ mode: AgentLocalPermissionMode,
+        isMicroVMImageReady: Bool,
+        isPopoverPresented: inout Bool,
+        modalRouter: ModalRouter?,
+        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil
+    ) -> Bool {
+        isPopoverPresented = false
+        if mode == .turbo, !isMicroVMImageReady {
+            modalRouter?.present(.settings(.general))
+            return false
+        }
+        localPermissionMode = mode
+        onPermissionModeSelected?(mode)
+        return true
     }
 }
