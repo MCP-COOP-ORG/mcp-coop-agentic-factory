@@ -6,6 +6,8 @@
 package import Domain
 package import Foundation
 
+extension ChatSessionStore: SessionScopedStore {}
+
 package extension ChatSessionStore {
     static let unboundLiveStateKey = UUID()
 

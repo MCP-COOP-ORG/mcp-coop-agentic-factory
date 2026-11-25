@@ -1,8 +1,9 @@
-// ABOUTME: Domain/ValueObjects/TelemetryObservatoryProjectionEngine.swift
+// ABOUTME: PresentationState/Projections/TelemetryObservatoryProjectionEngine.swift
 // ROLE: Детерминированный чистый проектор 3-зонной обсерватории телеметрии из записей сессии и live-квот.
 // BOUNDARIES: Чистая nonisolated-функция без состояния, SwiftUI, Swift Charts, сетевых вызовов и I/O.
 // CONTEXT: Единый источник истины для расчётов графиков, колец моделей, стоимости, 5 контуров кэша и трассировки шагов.
 
+package import Domain
 package import Foundation
 
 /// Детерминированный движок агрегации телеметрии в снимок 3-зонной обсерватории.

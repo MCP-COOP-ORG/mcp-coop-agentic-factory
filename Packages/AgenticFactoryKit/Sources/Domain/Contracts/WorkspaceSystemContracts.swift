@@ -1,76 +1,9 @@
-// ABOUTME: Domain/Contracts/PlatformAndProfileContracts.swift
-// ROLE: Протокольные контракты хранилища профиля пользователя, системной интеграции macOS и сканера графа контекста.
-// BOUNDARIES: Запрещены импорты AppKit/SwiftUI, обращения к AppStrings и привязка AppProfileStoring к @MainActor.
-// CONTEXT: Модуль Domain (Contracts) пакета AgenticFactoryKit.
+// ABOUTME: Domain/Contracts/WorkspaceSystemContracts.swift
+// ROLE: Контракты системной интеграции рабочей области macOS и сканера графа контекста.
+// BOUNDARIES: Запрещены импорты AppKit/SwiftUI и обращения к AppStrings.
+// CONTEXT: Выделенная группа контрактов системных мостов и графа контекста из PlatformAndProfileContracts (ISP).
 
 package import Foundation
-
-// MARK: - Хранилище профиля настроек приложения
-
-/// Потокобезопасный контракт хранилища пользовательского профиля без привязки к `@MainActor` (позволяет фоновым хукам
-/// проверять `isHookDigestTrusted(_:)` напрямую).
-package protocol AppProfileStoring: AnyObject, Sendable {
-    var themeMode: AppThemeMode { get set }
-    var languageCode: AppLanguageCode { get set }
-    var engineeringMode: AgentEngineeringMode { get set }
-    var contextGraphMode: AgentContextGraphMode { get set }
-    var apiRateLimitMode: AgentAPIRateLimitMode { get set }
-    var sandboxRoutingPolicy: SandboxRoutingPolicy { get set }
-    var sandboxResourceQuota: SandboxResourceQuota { get set }
-    var projectSecurityPolicy: ProjectSecurityPolicy { get set }
-    var lastActiveSessionID: UUID? { get set }
-    var autoCleanEmptyScratchSessions: Bool { get set }
-    var externalIDE: ExternalIDESelection? { get set }
-}
-
-package extension AppProfileStoring {
-    var themeType: AppThemeMode {
-        get { themeMode }
-        set { themeMode = newValue }
-    }
-
-    var language: AppLanguageCode {
-        get { languageCode }
-        set { languageCode = newValue }
-    }
-
-    var externalIDE: ExternalIDESelection? {
-        get { nil }
-        set { _ = newValue }
-    }
-
-    var engineeringMode: AgentEngineeringMode {
-        get { .graph }
-        set { _ = newValue }
-    }
-
-    var contextGraphMode: AgentContextGraphMode {
-        get { .enabled }
-        set { _ = newValue }
-    }
-
-    var apiRateLimitMode: AgentAPIRateLimitMode {
-        get { .unlimited }
-        set { _ = newValue }
-    }
-
-    var sandboxRoutingPolicy: SandboxRoutingPolicy {
-        get { .autoHybrid }
-        set { _ = newValue }
-    }
-
-    var sandboxResourceQuota: SandboxResourceQuota {
-        get { .defaultValue }
-        set { _ = newValue }
-    }
-
-    var projectSecurityPolicy: ProjectSecurityPolicy {
-        get { .defaultValue }
-        set { _ = newValue }
-    }
-}
-
-// MARK: - Контракт системной интеграции рабочей области macOS
 
 /// Изолирует вызовы системных диалогов, Finder, буфера обмена и запуска внешних IDE от презентационного слоя и ядра.
 @MainActor
@@ -138,8 +71,6 @@ package extension WorkspaceSystemIntegrating {
 
     func openHarnessFile(canonicalFilePath: String) {}
 }
-
-// MARK: - Контракт сканера графа контекста рабочей области
 
 /// Контракт сборки и валидации in-memory графа контекста `.context/`.
 package protocol WorkspaceContextGraphScanning: Sendable {

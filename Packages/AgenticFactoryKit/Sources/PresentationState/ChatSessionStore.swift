@@ -437,15 +437,6 @@ package final class ChatSessionStore {
         }
     }
 
-    package func isTurnTokenActive(_ token: UUID?, for sessionID: UUID) -> Bool {
-        guard let token else { return true }
-        return activeTurnTokenBySessionID[sessionID] == token
-    }
-
-    package func activeTurnToken(for sessionID: UUID) -> UUID? {
-        activeTurnTokenBySessionID[sessionID]
-    }
-
     package static func previewMock() -> ChatSessionStore {
         ChatSessionStore(initialSnapshot: .previewSample, port: .previewMock)
     }

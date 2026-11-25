@@ -138,15 +138,15 @@ struct SourceControlStoreTests {
         #expect(store.totalAddedLines == 47)
         #expect(store.totalDeletedLines == 24)
 
-        store.selectedChangeKindFilter = .deleted
+        store.setChangeKindFilter(.deleted)
         #expect(store.filteredChangedFiles.count == 1)
         #expect(store.directoryTree.reduce(0) { $0 + $1.totalFileCount } == 1)
 
-        store.selectedChangeKindFilter = nil
-        store.sortOrder = .mostChanged
+        store.setChangeKindFilter(nil)
+        store.setSortOrder(.mostChanged)
         #expect(store.filteredChangedFiles.first?.fileName == TestTokens.fileAlpha)
         #expect(store.directoryTree.first?.files.first?.fileName == TestTokens.fileAlpha)
-        store.sortOrder = .path
+        store.setSortOrder(.path)
     }
 
     private func makeDiffAndDryRunStore(

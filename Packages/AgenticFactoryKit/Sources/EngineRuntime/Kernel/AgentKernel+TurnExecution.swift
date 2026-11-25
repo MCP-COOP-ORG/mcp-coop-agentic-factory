@@ -99,7 +99,8 @@ package extension AgentKernel {
         defer {
             endAgentTurnExecution(sessionID: sessionID, actorTag: request.actorTag)
         }
-        await callbacks.onActiveModuleChanged(request.actorTag, .thinking)
+        let bridgedCallbacks = bridgingTurnCallbacks(callbacks, sessionID: sessionID)
+        await bridgedCallbacks.onActiveModuleChanged(request.actorTag, .thinking)
 
         let turnResponseEventID = UUID()
         let turnID = request.turnID ?? lastSubmittedUserPromptEventID(for: sessionID) ?? turnResponseEventID
@@ -110,10 +111,10 @@ package extension AgentKernel {
             promptBuilder: promptBuilder,
             mcpDisclosureCompiler: mcpDisclosureCompiler
         )
-        await callbacks.onTelemetryUpdated(setup.runningTurn)
+        await bridgedCallbacks.onTelemetryUpdated(setup.runningTurn)
         if let activationStep = setup.activationStep {
-            await callbacks.onStepStarted(request.actorTag, activationStep)
-            await callbacks.onStepCompleted(request.actorTag, activationStep)
+            await bridgedCallbacks.onStepStarted(request.actorTag, activationStep)
+            await bridgedCallbacks.onStepCompleted(request.actorTag, activationStep)
         }
 
         let runnerInput = makeOnlineTurnRunnerInput(
@@ -128,11 +129,11 @@ package extension AgentKernel {
                 llmClient: llmClient,
                 decisionsClient: decisionsClient,
                 cancellationRegistry: cancellationRegistry,
-                callbacks: callbacks
+                callbacks: bridgedCallbacks
             )
         )
         let (outcome, wasCancelled) = await runOnlineRunner(input: runnerInput)
-        await callbacks.onTelemetryUpdated(nil)
+        await bridgedCallbacks.onTelemetryUpdated(nil)
         return await finalizeOnlineTurnResult(
             request: request,
             turnID: turnID,

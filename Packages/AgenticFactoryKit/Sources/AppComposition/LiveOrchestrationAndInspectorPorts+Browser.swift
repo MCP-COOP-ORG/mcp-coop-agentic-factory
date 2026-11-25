@@ -1,6 +1,6 @@
 // ABOUTME: AppComposition/LiveOrchestrationAndInspectorPorts+Browser.swift
-// ROLE: Сборка браузерных замыканий DiagnosticsActionPort (навигация, история, viewport, скриншоты, внешний браузер, сброс и resume handoff).
-// BOUNDARIES: Единственное место, связывающее DiagnosticsActionPort с BrowserSessionRegistry и NSWorkspace.shared.open; без утечки AppKit в PresentationState.
+// ROLE: Сборка браузерных замыканий BrowserSessionActionPort (takeover, закрытие, навигация, история, viewport, скриншоты, внешний браузер, сброс и resume handoff).
+// BOUNDARIES: Единственное место, связывающее BrowserSessionActionPort с BrowserSessionRegistry и NSWorkspace.shared.open; без утечки AppKit в PresentationState.
 // CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
 
 internal import AppKit
@@ -17,11 +17,18 @@ extension LiveOrchestrationAndInspectorPorts {
     }
 
     @MainActor
-    static func buildBrowserDiagnosticsPort(
+    static func makeBrowserSessionPort(
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
-    ) -> DiagnosticsActionPort {
-        var port = DiagnosticsActionPort()
+    ) -> BrowserSessionActionPort {
+        var port = BrowserSessionActionPort()
+        port.setBrowserInteractiveTakeover = { sessionID, isActive in
+            services.browserSessionRegistry.session(for: sessionID)?.setInteractiveTakeoverEnabled(isActive)
+            return services.browserSessionRegistry.hostFacts(for: sessionID)
+        }
+        port.closeBrowserSession = { sessionID in
+            await services.sandboxPolicyService.cleanupBrowserSession(sessionID)
+        }
         port.navigateBrowser = { sessionID, url in
             let session = try await services.browserSessionRegistry.ensureSessionForUser(sessionID: sessionID)
             try await session.navigateByUser(to: url)

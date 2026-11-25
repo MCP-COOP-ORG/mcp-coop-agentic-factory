@@ -87,7 +87,10 @@ package struct SourceControlChangesWidget: View {
     // MARK: - Верхняя строка фильтров и действий
 
     private var headerControlRow: some View {
-        @Bindable var store = sourceControlStore
+        let filterBinding = Binding(
+            get: { sourceControlStore.selectedChangeKindFilter },
+            set: { sourceControlStore.setChangeKindFilter($0) }
+        )
 
         return HStack(spacing: DSSpacing.xs) {
             DSIconFilterBar(
@@ -95,7 +98,7 @@ package struct SourceControlChangesWidget: View {
                 allTooltip: AppStrings.SourceControl.filterAllTooltip(manager: languageManager),
                 allAccessibilityID: AppAccessibilityIDs.SourceControl.filterAll,
                 items: changeFilterItems,
-                selection: $store.selectedChangeKindFilter
+                selection: filterBinding
             )
 
             Spacer(minLength: 0)
@@ -124,14 +127,14 @@ package struct SourceControlChangesWidget: View {
                 title: AppStrings.SourceControl.sortByPath(manager: languageManager),
                 isSelected: sourceControlStore.sortOrder == .path
             ) {
-                sourceControlStore.sortOrder = .path
+                sourceControlStore.setSortOrder(.path)
             }
 
             DSMenuOptionButton(
                 title: AppStrings.SourceControl.sortByMostChanged(manager: languageManager),
                 isSelected: sourceControlStore.sortOrder == .mostChanged
             ) {
-                sourceControlStore.sortOrder = .mostChanged
+                sourceControlStore.setSortOrder(.mostChanged)
             }
 
             if !isScratchSession {

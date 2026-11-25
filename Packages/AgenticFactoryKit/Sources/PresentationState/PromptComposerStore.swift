@@ -134,7 +134,7 @@ package final class PromptComposerStore: SessionScopedStore {
     package private(set) var attachments: [ComposerAttachmentDraft]
     package private(set) var voiceState: VoiceRecordingState = .idle
     package var bottomInputMode: WorkspaceBottomInputMode = .prompt
-    package var localPermissionMode: AgentLocalPermissionMode = .defaultValue
+    package private(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
     package private(set) var lastErrorMessage: String?
 
     @ObservationIgnored private let port: PromptComposerActionPort
@@ -147,6 +147,11 @@ package final class PromptComposerStore: SessionScopedStore {
     }
 
     /// Принудительно откатывает режим `Турбо` на `По умолчанию`, если образ Micro-VM не готов.
+    /// Синхронизирует локальный режим разрешений композера через явный UDF-интент.
+    package func syncLocalPermissionMode(_ mode: AgentLocalPermissionMode) {
+        localPermissionMode = mode
+    }
+
     package func enforceMicroVMGating(isMicroVMReady: Bool) {
         if !isMicroVMReady, localPermissionMode == .turbo {
             localPermissionMode = .defaultMode

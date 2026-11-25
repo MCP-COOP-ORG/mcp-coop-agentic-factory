@@ -21,13 +21,13 @@ package final class ProjectsStore {
     package private(set) var projects: [ProjectResourceConfig]
     package private(set) var sessions: [AgentSessionManifest]
     package private(set) var selectedSessionID: UUID?
-    package var searchQuery: String = ""
-    package var expandedProjectID: UUID?
-    package var isActiveProjectExpanded: Bool = true
-    package var sortOrder: ProjectSortOrder = .recent
-    package var showArchived: Bool = true
-    package var expandedArchivedProjectIDs: Set<UUID> = []
-    package var isStandaloneArchivedExpanded: Bool = false
+    package private(set) var searchQuery: String = ""
+    package internal(set) var expandedProjectID: UUID?
+    package internal(set) var isActiveProjectExpanded: Bool = true
+    package private(set) var sortOrder: ProjectSortOrder = .recent
+    package private(set) var showArchived: Bool = true
+    package internal(set) var expandedArchivedProjectIDs: Set<UUID> = []
+    package internal(set) var isStandaloneArchivedExpanded: Bool = false
     package private(set) var isLoading: Bool = false
     package private(set) var lastErrorMessage: String?
 
@@ -56,7 +56,23 @@ package final class ProjectsStore {
         self.formatError = formatError
     }
 
-    // MARK: - Навигация и выбор активной сессии
+    // MARK: - Навигация, фильтрация и выбор активной сессии
+
+    package func setSearchQuery(_ query: String) {
+        searchQuery = query
+    }
+
+    package func setSortOrder(_ order: ProjectSortOrder) {
+        sortOrder = order
+    }
+
+    package func toggleShowArchived() {
+        showArchived.toggle()
+    }
+
+    package func setExpandedProjectID(_ projectID: UUID?) {
+        expandedProjectID = projectID
+    }
 
     package func selectSession(_ sessionID: UUID?) {
         let previous = selectedSessionID

@@ -5,7 +5,6 @@
 
 package import Domain
 package import Foundation
-import CommonFoundation
 
 /// Узкий порт записи событий аудита безопасности.
 package protocol SecurityAuditLogging: Sendable {
@@ -21,14 +20,16 @@ package actor SecurityAuditLedgerStore: SecurityAuditLogging {
 
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
-    private let continuations = MutexBox<[UUID: AsyncStream<SecurityAuditEvent>.Continuation]>([:])
+    private let eventBus: AgentEventBus?
 
     package init(
         fileURL: URL = SandboxTokens.securityAuditFileURL(),
-        maxFileBytes: Int = SandboxTokens.securityAuditRotationMaxBytes
+        maxFileBytes: Int = SandboxTokens.securityAuditRotationMaxBytes,
+        eventBus: AgentEventBus? = nil
     ) {
         self.fileURL = fileURL
         self.maxFileBytes = max(1, maxFileBytes)
+        self.eventBus = eventBus
 
         let configuredEncoder = JSONEncoder()
         configuredEncoder.outputFormatting = []
@@ -56,10 +57,7 @@ package actor SecurityAuditLedgerStore: SecurityAuditLogging {
             // Ошибка записи на диск не должна ронять основной контур исполнения.
         }
 
-        let activeContinuations = continuations.read { Array($0.values) }
-        for continuation in activeContinuations {
-            continuation.yield(event)
-        }
+        eventBus?.publishSecurityAudit(event)
     }
 
     package func loadRecentEvents(
@@ -80,19 +78,6 @@ package actor SecurityAuditLedgerStore: SecurityAuditLogging {
             }
         }
         return events
-    }
-
-    package nonisolated func observeEvents() -> AsyncStream<SecurityAuditEvent> {
-        let subscriberID = UUID()
-        return AsyncStream(
-            SecurityAuditEvent.self,
-            bufferingPolicy: .bufferingNewest(SandboxTokens.securityAuditStreamBufferCapacity)
-        ) { continuation in
-            continuations.withLock { $0[subscriberID] = continuation }
-            continuation.onTermination = { [weak self] _ in
-                _ = self?.continuations.withLock { $0.removeValue(forKey: subscriberID) }
-            }
-        }
     }
 
     private func ensureAuditFileReady() throws {

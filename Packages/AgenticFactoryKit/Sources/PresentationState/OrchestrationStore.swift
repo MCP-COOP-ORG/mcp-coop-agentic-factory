@@ -38,7 +38,7 @@ package final class OrchestrationStore: SessionScopedStore {
     package internal(set) var contextGraphLiveActivity: ContextGraphLiveActivityState = .idle
     package internal(set) var projectedContextGraph: ContextGraphProjectedScene = .empty
     package internal(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
-    package var selectedHarnessAgentTag: AgentActorTag = .mainAgent
+    package internal(set) var selectedHarnessAgentTag: AgentActorTag = .mainAgent
     package internal(set) var checkingHealthMCPServerIDs: Set<String> = []
     package internal(set) var authenticatingMCPServerIDs: Set<String> = []
     package private(set) var isLoading: Bool = false
@@ -46,14 +46,14 @@ package final class OrchestrationStore: SessionScopedStore {
 
     // MARK: - Состояние 3-зонной обсерватории телеметрии
 
-    package var telemetryGroupingMode: TelemetryChartGroupingMode = .byAgent
-    package var selectedTelemetryTurnID: UUID?
-    package var hoveredTelemetryTurnID: UUID?
-    package var selectedTelemetryModelKey: String?
-    package var modelRateLimitsByKey: [String: LLMProviderRateLimitSnapshot] = [:]
-    package var pinnedTelemetryModelKeys: [String] = []
-    package var orderedTelemetryModelKeys: [String] = []
-    package var sessionUndoRollbacksCount: Int = 0
+    package internal(set) var telemetryGroupingMode: TelemetryChartGroupingMode = .byAgent
+    package internal(set) var selectedTelemetryTurnID: UUID?
+    package internal(set) var hoveredTelemetryTurnID: UUID?
+    package internal(set) var selectedTelemetryModelKey: String?
+    package internal(set) var modelRateLimitsByKey: [String: LLMProviderRateLimitSnapshot] = [:]
+    package internal(set) var pinnedTelemetryModelKeys: [String] = []
+    package internal(set) var orderedTelemetryModelKeys: [String] = []
+    package internal(set) var sessionUndoRollbacksCount: Int = 0
 
     @ObservationIgnored package let port: OrchestrationActionPort
     @ObservationIgnored package let formatError: PresentationErrorFormatter

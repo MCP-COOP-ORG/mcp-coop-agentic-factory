@@ -5,7 +5,7 @@ title: "EngineSandbox — Network Guard"
 summary: "Per-session loopback HTTP/CONNECT egress proxy enforcing project domain allowlists and post-DNS PrivateIPRangeGuard anti-SSRF protection."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-25"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -13,12 +13,14 @@ constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["Containerization"]
 tags: ["egress-proxy", "anti-ssrf", "domain-allowlist"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/EgressPolicyCoordinator.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/PrivateIPRangeGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService+NetworkIO.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService+NetworkIO.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService.swift"
-test_files: []
+test_files:
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/EgressPolicyCoordinatorTests.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "[[con-zero-trust-sandbox-and-egress-guard]]"

@@ -151,6 +151,13 @@ public final class AppEnvironmentContainer {
                     coordinator: coordinator
                 ),
                 formatError: errorFormatter
+            ),
+            browserSession: BrowserSessionStore(
+                port: LiveOrchestrationAndInspectorPorts.makeBrowserSessionPort(
+                    services: services,
+                    coordinator: coordinator
+                ),
+                formatError: errorFormatter
             )
         )
     }

@@ -5,6 +5,7 @@
 
 import DesignSystem
 import Domain
+import PresentationState
 import SwiftUI
 
 /// Данные для компактного ховер-тултипа одного подстолбика-сегмента графика.

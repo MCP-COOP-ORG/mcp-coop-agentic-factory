@@ -6,6 +6,7 @@
 import DesignSystem
 import Domain
 import Foundation
+import PresentationState
 import SwiftUI
 
 /// Детерминированный маппер доменных серий и состояний телеметрии в семантические цвета `ThemePalette`.

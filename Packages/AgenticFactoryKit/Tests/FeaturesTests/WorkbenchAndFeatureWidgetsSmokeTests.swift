@@ -37,7 +37,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
     private func renderPrimaryFeatureWidgets(state: WorkbenchStateContainer) {
         let composerWidget = PromptComposerWidget(
             onPermissionModeSelected: { mode in
-                state.promptComposer.localPermissionMode = mode
+                state.promptComposer.syncLocalPermissionMode(mode)
             }
         ) {
             WorkspaceCheckoutSelectorWidget()
@@ -129,7 +129,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         let expectedTitles = titles.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
         #expect(titles == expectedTitles)
 
-        state.diagnostics.selectedLevelFilter = .error
+        state.diagnostics.setLevelFilter(.error)
         #expect(state.diagnostics.filteredLogs.allSatisfy { $0.level == .error })
     }
 
@@ -181,6 +181,8 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
     ) {
         let hostedView = view
             .environment(state.modalRouter)
+            .environment(state.context)
+            .environment(state.dispatcher)
             .environment(state.settings)
             .environment(state.projects)
             .environment(state.chatSession)
@@ -188,6 +190,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
             .environment(state.orchestration)
             .environment(state.sourceControl)
             .environment(state.diagnostics)
+            .environment(state.browserSession)
             .environment(LanguageManager(defaultLanguage: .english))
             .appAppearanceEnvironment(palette: palette, locale: Locale(identifier: "en"))
 

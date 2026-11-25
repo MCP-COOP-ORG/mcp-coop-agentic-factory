@@ -6,7 +6,7 @@ summary: "Cross-cutting architectural decisions governing the 17-target hexagona
 layer: "CrossCutting"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-21"
+updated_at: "2026-11-25"
 tags: ["hexagonal-ports", "compiler-isolation", "cold-bootstrap", "context-graph-v3"]
 decisions:
   - id: "DEC-2026-11-17-01"
@@ -25,6 +25,9 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-21-06"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-25-07"
     status: "active"
     superseded_by: null
 relations: []
@@ -57,3 +60,7 @@ Cross-cutting foundation decisions across `MCP COOP` (`AgenticFactoryKit`).
 ## `DEC-2026-11-21-06`: Swift 6.4 Strict Memory Safety (`SE-0458`), Zero-Bypass Quality Gate & Legacy Cutover
 - **Why:** Unchecked pointer calls, linter suppressions (`periphery:ignore`, `function_parameter_count` disables), and in-repo legacy archives silently erode architectural discipline and create false-green quality gates.
 - **Decision:** Upgrade all 17 source + 10 test targets to Swift 6.4 (`macOS 26.0+`) with `.strictMemorySafety()` (`SE-0458`) and `0` warnings; move legacy directories out of the repo to `../agentic-factory-archive/`; index all 10 SPM test targets in Periphery; and hard-block `periphery:ignore` and quality-rule `swiftlint:disable` in `scripts/kit_audit_engine.py` (`make verify` = 6 contours, `0` issues).
+
+## `DEC-2026-11-25-07`: Unified `RuntimeDomainEvent` Stream, UDF `WorkbenchEventDispatcher` & SOLID Boundary Cleanup
+- **Why:** Fragmented engine event channels (3 `AgentEventBus` streams, separate `SecurityAuditLedgerStore` stream, and callback-drilling `AgentKernelTurnCallbacks`), scattered cross-store mutations in `AppComposition`/Views, bloated `*ActionPort`/`RuntimeContracts`, and UI-only projection engines in `Domain` eroded UDF traceability and widened incremental rebuild blast radius.
+- **Decision:** Unify all engine signals into `RuntimeDomainEvent` on `AgentEventBus`, route them through a single `@MainActor` `WorkbenchEventDispatcher` backed by `AppWorkspaceContext` SSOT, extract `EgressPolicyCoordinator`/`SessionLifecycleCoordinator`/`HarnessPersistenceCoordinator`/`CheckoutUndoService`/`TurnRunnerBridgeService` out of `AppComposition`/`AgentKernel`, segregate `BrowserSessionStore` + 4 `OrchestrationActionPort` ISP sub-ports + `Runtime*Contracts`, break `EngineSandbox` `MicroVM <-> Seatbelt` coupling via `Boundary/`, and move 9 pure UI-only projection files out of `Domain` into `PresentationState/Projections/`.

@@ -5,7 +5,6 @@
 
 package import Domain
 package import Foundation
-import EngineSandbox
 
 package extension AgentKernel {
     /// Повышает указанную `Scratch`-сессию до полноценной проектной директории.
@@ -164,50 +163,23 @@ package extension AgentKernel {
         sessionID: UUID,
         currentAuthority: WorkspaceAuthority
     ) async throws -> WorkspaceAuthority {
-        let projectRootURL = currentAuthority.projectRootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
-        let metadata = snapshotService.detectCheckoutMetadata(for: projectRootURL)
-        let resolvedBranch = metadata.branchName ?? currentAuthority.checkoutContext?.baseBranchName
-        var updatedAuthority = currentAuthority
-
-        switch mode {
-        case .isolatedSnapshot:
-            var baseProjectAuthority = currentAuthority
-            baseProjectAuthority.rootDirectoryPath = projectRootURL.path
-            let snapshot = try await snapshotService.createSnapshot(for: .mainAgent, authority: baseProjectAuthority)
-            sessions[sessionID]?.activeSnapshotsByAgent[.mainAgent] = snapshot
-            updatedAuthority.rootDirectoryPath = snapshot.snapshotDirectoryPath
-            updatedAuthority.checkoutContext = WorkspaceCheckoutContext(
-                projectRootDirectoryPath: projectRootURL.path,
-                baseBranchName: resolvedBranch,
-                isGitRepository: metadata.isGitRepository,
-                isolationMode: .isolatedSnapshot,
-                isolatedDirectoryPath: snapshot.snapshotDirectoryPath
-            )
-
-        case .directCheckout:
-            if let existingSnapshot = sessions[sessionID]?.activeSnapshotsByAgent.removeValue(forKey: .mainAgent) {
-                try? await snapshotService.removeSnapshot(existingSnapshot)
-            } else if let isolatedPath = currentAuthority.checkoutContext?.isolatedDirectoryPath,
-                      !isolatedPath.isEmpty, isolatedPath != projectRootURL.path {
-                let fallbackSnapshot = IsolatedWorkspaceSnapshot(
-                    sessionID: currentAuthority.sessionID,
-                    actorTag: .mainAgent,
-                    snapshotDirectoryURL: URL(fileURLWithPath: isolatedPath, isDirectory: true),
-                    mechanism: metadata.isGitRepository ? .gitWorktree : .apfsCopyOnWrite,
-                    sourceProjectRootURL: projectRootURL
-                )
-                try? await snapshotService.removeSnapshot(fallbackSnapshot)
-            }
-            updatedAuthority.rootDirectoryPath = projectRootURL.path
-            updatedAuthority.checkoutContext = WorkspaceCheckoutContext(
-                projectRootDirectoryPath: projectRootURL.path,
-                baseBranchName: resolvedBranch,
-                isGitRepository: metadata.isGitRepository,
-                isolationMode: .directCheckout,
-                isolatedDirectoryPath: nil
-            )
+        let hasActiveSnapshot = sessions[sessionID]?.activeSnapshotsByAgent[.mainAgent] != nil
+        let outcome = try await CheckoutUndoService().transitionIsolationMode(
+            to: mode,
+            currentAuthority: currentAuthority,
+            hasActiveSnapshot: hasActiveSnapshot,
+            snapshotService: snapshotService
+        )
+        if let createdSnapshot = outcome.createdSnapshot {
+            sessions[sessionID]?.activeSnapshotsByAgent[.mainAgent] = createdSnapshot
         }
-        return updatedAuthority
+        if outcome.shouldRemoveActiveSnapshot,
+           let existingSnapshot = sessions[sessionID]?.activeSnapshotsByAgent.removeValue(forKey: .mainAgent) {
+            try? await snapshotService.removeSnapshot(existingSnapshot)
+        } else if let fallbackSnapshot = outcome.fallbackSnapshotToRemove {
+            try? await snapshotService.removeSnapshot(fallbackSnapshot)
+        }
+        return outcome.updatedAuthority
     }
 
     /// Фиксирует исходное состояние файла до его первой модификации инструментами в рамках текущего хода пользователя.
@@ -224,49 +196,20 @@ package extension AgentKernel {
         guard !normalizedPath.isEmpty,
               sessions[sessionID]?.turnFileCheckpoints[userEventID]?[normalizedPath] == nil else { return }
 
-        let fileURL = rootURL.appendingPathComponent(normalizedPath).standardizedFileURL
-        let exists = FileManager.default.fileExists(atPath: fileURL.path)
-        let entry = TurnFileBackupEntry(
-            relativePath: normalizedPath,
-            existedBeforeTurn: exists,
-            originalData: exists ? (try? Data(contentsOf: fileURL)) : nil
+        let existing = sessions[sessionID]?.turnFileCheckpoints[userEventID] ?? [:]
+        let entry = CheckoutUndoService().captureFileCheckpoint(
+            authority: authority,
+            userEventID: userEventID,
+            normalizedPath: normalizedPath,
+            existingTurnEntries: existing,
+            sessionDirectoryURL: sessionStore.sessionDirectoryURL(for: authority.sessionID)
         )
         sessions[sessionID]?.turnFileCheckpoints[userEventID, default: [:]][normalizedPath] = entry
-
-        let turnCheckpointsDir = sessionStore.sessionDirectoryURL(for: authority.sessionID)
-            .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
-            .appendingPathComponent(userEventID.uuidString, isDirectory: true)
-        try? SandboxTokens.ensureOwnerOnlyDirectory(at: turnCheckpointsDir)
-        let manifestURL = turnCheckpointsDir.appendingPathComponent(
-            SandboxTokens.checkpointsManifestFileName,
-            isDirectory: false
-        )
-        if let allEntries = sessions[sessionID]?.turnFileCheckpoints[userEventID] {
-            let data = try? JSONEncoder().encode(Array(allEntries.values))
-            try? data?.write(to: manifestURL, options: .atomic)
-        }
     }
 
     /// Нормализует относительный путь файла относительно корня воркспейса без ведущих `./` и `/`.
     nonisolated static func normalizeCheckpointRelativePath(_ rawPath: String, rootURL: URL?) -> String {
-        var trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        if let rootURL, trimmed.hasPrefix(SandboxTokens.pathSeparator) {
-            let resolvedRootPath = rootURL.resolvingSymlinksInPath().standardizedFileURL.path
-            let candidateURL = URL(fileURLWithPath: trimmed).resolvingSymlinksInPath().standardizedFileURL
-            let rootPrefix = resolvedRootPath + SandboxTokens.pathSeparator
-            if candidateURL.path.hasPrefix(rootPrefix) {
-                trimmed = String(candidateURL.path.dropFirst(rootPrefix.count))
-            }
-        }
-        while trimmed.hasPrefix(AgentCacheTokens.dotSlashPrefix) || trimmed.hasPrefix(AgentCacheTokens.slashPrefix) {
-            if trimmed.hasPrefix(AgentCacheTokens.dotSlashPrefix) {
-                trimmed = String(trimmed.dropFirst(AgentCacheTokens.dotSlashPrefix.count))
-            } else if trimmed.hasPrefix(AgentCacheTokens.slashPrefix) {
-                trimmed = String(trimmed.dropFirst(AgentCacheTokens.slashPrefix.count))
-            }
-        }
-        return trimmed
+        CheckoutUndoService.normalizeCheckpointRelativePath(rawPath, rootURL: rootURL)
     }
 
     /// Откатывает сессию до указанного хода пользователя, усекая журнал событий, телеметрию и опционально
@@ -308,82 +251,21 @@ package extension AgentKernel {
         readCacheStore.invalidateSession(authority.sessionID)
 
         if revertFileChanges {
-            restoreFileCheckpoints(forTurnIDs: rolledBackTurnIDs, authority: authority)
+            let inMemory = sessions[sessionID]?.turnFileCheckpoints ?? [:]
+            CheckoutUndoService().restoreFileCheckpoints(
+                forTurnIDs: rolledBackTurnIDs,
+                authority: authority,
+                inMemoryByTurnID: inMemory,
+                sessionDirectoryURL: sessionStore.sessionDirectoryURL(for: authority.sessionID)
+            )
+            for turnID in rolledBackTurnIDs {
+                _ = sessions[sessionID]?.turnFileCheckpoints.removeValue(forKey: turnID)
+            }
         }
 
         sessions[sessionID]?.activeExecutingAgents.removeAll()
         sessions[sessionID]?.state = .ready(authority)
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID)
-    }
-
-    private func restoreFileCheckpoints(forTurnIDs turnIDs: [UUID], authority: WorkspaceAuthority) {
-        let sessionID = authority.sessionID
-        let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
-        let checkpointsBaseDir = sessionStore.sessionDirectoryURL(for: sessionID)
-            .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
-
-        let earliestByPath = collectEarliestCheckpoints(
-            sessionID: sessionID,
-            forTurnIDs: turnIDs,
-            checkpointsBaseDir: checkpointsBaseDir
-        )
-        for (path, entry) in earliestByPath {
-            let fileURL = rootURL.appendingPathComponent(path).standardizedFileURL
-            if entry.existedBeforeTurn, let data = entry.originalData {
-                try? FileManager.default.createDirectory(
-                    at: fileURL.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                try? data.write(to: fileURL, options: .atomic)
-            } else if FileManager.default.fileExists(atPath: fileURL.path) {
-                try? FileManager.default.removeItem(at: fileURL)
-            }
-        }
-
-        for turnID in turnIDs {
-            _ = sessions[sessionID]?.turnFileCheckpoints.removeValue(forKey: turnID)
-            try? FileManager.default.removeItem(at: checkpointsBaseDir.appendingPathComponent(
-                turnID.uuidString,
-                isDirectory: true
-            ))
-        }
-    }
-
-    private func collectEarliestCheckpoints(
-        sessionID: UUID,
-        forTurnIDs turnIDs: [UUID],
-        checkpointsBaseDir: URL
-    ) -> [String: TurnFileBackupEntry] {
-        var earliestByPath: [String: TurnFileBackupEntry] = [:]
-        for turnID in turnIDs {
-            let entries = loadCheckpointEntries(
-                sessionID: sessionID,
-                forTurnID: turnID,
-                checkpointsBaseDir: checkpointsBaseDir
-            )
-            for (path, entry) in entries where earliestByPath[path] == nil {
-                earliestByPath[path] = entry
-            }
-        }
-        return earliestByPath
-    }
-
-    private func loadCheckpointEntries(
-        sessionID: UUID,
-        forTurnID turnID: UUID,
-        checkpointsBaseDir: URL
-    ) -> [String: TurnFileBackupEntry] {
-        if let inMemory = sessions[sessionID]?.turnFileCheckpoints[turnID] {
-            return inMemory
-        }
-        let manifestURL = checkpointsBaseDir
-            .appendingPathComponent(turnID.uuidString, isDirectory: true)
-            .appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
-        guard let data = try? Data(contentsOf: manifestURL),
-              let diskEntries = try? JSONDecoder().decode([TurnFileBackupEntry].self, from: data) else {
-            return [:]
-        }
-        return Dictionary(uniqueKeysWithValues: diskEntries.map { ($0.relativePath, $0) })
     }
 
     /// Записывает событие изменения файла `.fileChanged` в `events-<agentCode>.jsonl` и транслирует его в

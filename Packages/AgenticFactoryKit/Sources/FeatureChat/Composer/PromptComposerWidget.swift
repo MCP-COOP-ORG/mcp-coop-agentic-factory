@@ -15,6 +15,7 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
 
     @Environment(PromptComposerStore.self) private var composerStore
     @Environment(ChatSessionStore.self) private var chatSession
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -71,7 +72,11 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
 
                 PromptComposerControlBarView(
                     onPermissionModeSelected: onPermissionModeSelected,
-                    onSubmit: { composerStore.submitCurrentDraft(to: chatSession) }
+                    onSubmit: {
+                        if let sessionID = chatSession.activeSessionID {
+                            dispatcher?.dispatch(.submitCurrentPrompt(sessionID: sessionID))
+                        }
+                    }
                 ) {
                     leadingControlAccessory
                 }
@@ -100,12 +105,12 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         )
         .onAppear {
             if let snapshotMode = chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode {
-                composerStore.localPermissionMode = chatSession.effectivePermissionMode(snapshotMode)
+                composerStore.syncLocalPermissionMode(chatSession.effectivePermissionMode(snapshotMode))
             }
         }
         .onChange(of: chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode) { _, newValue in
             if let newValue {
-                composerStore.localPermissionMode = chatSession.effectivePermissionMode(newValue)
+                composerStore.syncLocalPermissionMode(chatSession.effectivePermissionMode(newValue))
             }
         }
     }
@@ -183,8 +188,8 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                     composerStore.dismissAutocompletePalette()
                 },
                 onSubmit: {
-                    guard composerStore.canSubmit else { return }
-                    composerStore.submitCurrentDraft(to: chatSession)
+                    guard composerStore.canSubmit, let sessionID = chatSession.activeSessionID else { return }
+                    dispatcher?.dispatch(.submitCurrentPrompt(sessionID: sessionID))
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

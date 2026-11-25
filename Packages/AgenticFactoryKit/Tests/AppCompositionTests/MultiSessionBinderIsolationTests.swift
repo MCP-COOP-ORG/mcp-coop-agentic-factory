@@ -77,16 +77,16 @@ struct MultiSessionBinderIsolationTests {
         #expect(container.workbench.chatSession.streamingAssistantText.isEmpty)
         #expect(container.workbench.chatSession.isTurnInFlight == false)
 
-        // Колбэки хода Чата A, приходящие во время открытого Чата B, не должны протекать в Чат B.
-        let coordinator = WorkbenchCoordinatorBox()
-        coordinator.workbench = container.workbench
-        let callbacksA = LiveChatAndComposerPorts.makeTurnCallbacks(
-            services: container.services,
-            coordinator: coordinator,
-            sessionID: sessionA
-        )
-        await callbacksA.onActiveModuleChanged(.mainAgent, .execution)
-        await callbacksA.onChunkEmitted(.mainAgent, "Background chunk A")
+        // Дельты хода Чата A через шину событий не должны протекать в активный Чат B.
+        container.services.eventBus.publishDomainEvent(.turnDelta(
+            sessionID: sessionA,
+            delta: .activeModuleChanged(actorTag: .mainAgent, moduleKind: .execution)
+        ))
+        container.services.eventBus.publishDomainEvent(.turnDelta(
+            sessionID: sessionA,
+            delta: .chunkEmitted(actorTag: .mainAgent, text: "Background chunk A")
+        ))
+        try await Task.sleep(for: .milliseconds(50))
 
         #expect(container.workbench.chatSession.streamingAssistantText.isEmpty)
         #expect(container.workbench.chatSession.isTurnInFlight == false)
@@ -124,22 +124,23 @@ struct MultiSessionBinderIsolationTests {
         defer { cleanup() }
 
         let (sessionA, _) = try await bootstrapTwoSessions(in: container)
-        let coordinator = WorkbenchCoordinatorBox()
-        coordinator.workbench = container.workbench
-        let callbacksA = LiveChatAndComposerPorts.makeTurnCallbacks(
-            services: container.services,
-            coordinator: coordinator,
-            sessionID: sessionA
-        )
 
         // Thinking-сигналы Чата A не должны появляться в активном Чате B.
-        await callbacksA.onActiveModuleChanged(.subAgent(index: 1), .thinking)
+        container.services.eventBus.publishDomainEvent(.turnDelta(
+            sessionID: sessionA,
+            delta: .activeModuleChanged(actorTag: .subAgent(index: 1), moduleKind: .thinking)
+        ))
+        try await Task.sleep(for: .milliseconds(50))
         #expect(container.workbench.chatSession.thinkingActors.isEmpty)
         #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.thinkingActorsByCode["SA-1"] != nil)
 
         // Старт шага снимает Thinking для этого актора в Чате A.
         let step = ConversationAgentStepItem(kind: .tool(.readFile), title: "Read", status: .running)
-        await callbacksA.onStepStarted(.subAgent(index: 1), step)
+        container.services.eventBus.publishDomainEvent(.turnDelta(
+            sessionID: sessionA,
+            delta: .stepStarted(actorTag: .subAgent(index: 1), step: step)
+        ))
+        try await Task.sleep(for: .milliseconds(50))
         #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.thinkingActorsByCode["SA-1"] == nil)
 
         // Персистенция .turnFailedOrCancelled в JSONL для Чата A восстанавливается при загрузке таймлайна.

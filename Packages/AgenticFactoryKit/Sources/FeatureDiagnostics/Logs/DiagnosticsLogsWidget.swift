@@ -103,7 +103,10 @@ package struct DiagnosticsLogsWidget: View {
     }
 
     private var filterHeaderRow: some View {
-        @Bindable var store = diagnosticsStore
+        let levelBinding = Binding(
+            get: { diagnosticsStore.selectedLevelFilter },
+            set: { diagnosticsStore.setLevelFilter($0) }
+        )
 
         return HStack(spacing: DSSpacing.xs) {
             DSIconFilterBar(
@@ -111,7 +114,7 @@ package struct DiagnosticsLogsWidget: View {
                 allTooltip: AppStrings.Diagnostics.allTooltip(manager: languageManager),
                 allAccessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilterAll,
                 items: levelFilterItems,
-                selection: $store.selectedLevelFilter
+                selection: levelBinding
             )
 
             Spacer(minLength: 0)
@@ -127,11 +130,14 @@ package struct DiagnosticsLogsWidget: View {
     }
 
     private var actorFilterMenu: some View {
-        @Bindable var store = diagnosticsStore
+        let actorBinding = Binding(
+            get: { diagnosticsStore.selectedActorFilter },
+            set: { diagnosticsStore.setActorFilter($0) }
+        )
 
         return Menu {
             DiagnosticsActorFilterMenuSection(
-                selectedActor: $store.selectedActorFilter,
+                selectedActor: actorBinding,
                 languageManager: languageManager,
                 itemAccessibilityID: { AppAccessibilityIDs.Diagnostics.logsActorFilter($0.code) }
             )

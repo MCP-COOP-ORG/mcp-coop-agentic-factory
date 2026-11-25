@@ -1,8 +1,9 @@
-// ABOUTME: Domain/ValueObjects/TelemetryObservatoryAnalyticsModels.swift
+// ABOUTME: PresentationState/Projections/TelemetryObservatoryAnalyticsModels.swift
 // ROLE: Модели проекций нижней зоны обсерватории (экономика, 5 контуров кэша, производительность и трассировка шагов).
 // BOUNDARIES: Чистые Value Objects без SwiftUI, Swift Charts, сетевых транспортов и I/O.
 // CONTEXT: Дополняет TelemetryObservatoryModels.swift для соблюдения модульного потолка размера файлов в Domain.
 
+package import Domain
 package import Foundation
 
 /// Вклад когнитивного модуля [THK] / [DEC] / [EXC] в расход токенов и стоимость.

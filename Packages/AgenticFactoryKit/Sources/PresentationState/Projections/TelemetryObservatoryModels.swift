@@ -1,8 +1,9 @@
-// ABOUTME: Domain/ValueObjects/TelemetryObservatoryModels.swift
+// ABOUTME: PresentationState/Projections/TelemetryObservatoryModels.swift
 // ROLE: Иммутабельные модели проекций 3-зонной обсерватории телеметрии и типизированные пороги расчётов.
 // BOUNDARIES: Чистые структуры Value Objects без SwiftUI, Swift Charts, сетевых транспортов и I/O.
 // CONTEXT: Контракт данных между проектором Domain, PresentationState и 7 компонентами FeatureOrchestration/Telemetry.
 
+package import Domain
 package import Foundation
 
 /// Типизированные пороги и константы расчёта метрик обсерватории телеметрии.

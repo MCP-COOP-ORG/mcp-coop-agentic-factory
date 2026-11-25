@@ -1,5 +1,5 @@
 // ABOUTME: PresentationState/OrchestrationStore+Ports.swift
-// ROLE: Снимок состояния оркестрации (сетка, слоты, поагентный харнесс, Role Defaults, MCP) и Struct Witness порт OrchestrationActionPort.
+// ROLE: Снимок состояния оркестрации и ISP-субпорты (PipelineActionPort, HarnessActionPort, ContextGraphActionPort, TelemetryActionPort).
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и хранение мутабельного UI-состояния.
 // CONTEXT: Определяет гексагональную границу между OrchestrationStore и фоновыми реализациями портов в AppComposition.
 
@@ -99,189 +99,333 @@ package struct OrchestrationSnapshot: Equatable {
     )
 }
 
-/// Гексагональный порт управления моделями слотов, Harness, графом контекста, MCP и субагентами.
-package struct OrchestrationActionPort {
-    package typealias AssignSlotHandler = @MainActor (
+/// Узкий ISP-порт управления слотами моделей, субагентами и каскадным Stop.
+package struct PipelineActionPort: Sendable {
+    package typealias AssignSlotHandler = @MainActor @Sendable (
         _ sessionID: UUID?,
         _ actorTag: AgentActorTag,
         _ slot: AgentModelModuleKind,
         _ modelID: UUID
     ) async throws -> Void
-
-    package typealias RemoveSlotHandler = @MainActor (
-        _ sessionID: UUID?,
-        _ actorTag: AgentActorTag,
-        _ slot: AgentModelModuleKind,
-        _ modelID: UUID
-    ) async throws -> Void
-
-    package typealias HarnessToggleHandler = @MainActor (
-        _ sessionID: UUID?,
-        _ actorTag: AgentActorTag,
-        _ entityID: String,
-        _ isEnabled: Bool
-    ) async throws -> Void
-
-    package typealias SaveAgentHarnessDefaultsHandler = @MainActor (
-        _ actorTag: AgentActorTag,
-        _ disabledIDs: Set<String>
-    ) async throws -> Void
-
-    package typealias ResetAgentHarnessDefaultsHandler = @MainActor (
-        _ sessionID: UUID?,
-        _ actorTag: AgentActorTag
-    ) async throws -> Void
-
-    package typealias SaveMCPRibbonHandler = @MainActor (
-        _ sessionID: UUID?,
-        _ snapshot: SessionTileListSnapshot
-    ) async throws -> Void
-
-    package typealias SaveHarnessRibbonHandler = @MainActor (
-        _ sessionID: UUID?,
-        _ kind: HarnessEntityKind,
-        _ snapshot: SessionTileListSnapshot
-    ) async throws -> Void
-
-    package typealias MCPServerActionHandler = @MainActor (
-        _ sessionID: UUID?,
-        _ serverID: String
-    ) async throws -> MCPServerSessionSnapshot
-
-    package typealias DeleteMCPSecretHandler = @MainActor (
-        _ serverID: String,
-        _ envKey: String
-    ) async throws -> Void
-
-    package typealias SaveMCPSecretHandler = @MainActor (
-        _ serverID: String,
-        _ envKey: String,
-        _ secretValue: String
-    ) async throws -> Void
-
-    package typealias SubagentOverrideHandler = @MainActor (
+    package typealias SubagentOverrideHandler = @MainActor @Sendable (
         _ sessionID: UUID?,
         _ actorTag: AgentActorTag,
         _ state: SubagentLifecycleState
     ) async throws -> Void
-
-    package typealias SetSlotModelChainHandler = @MainActor (
+    package typealias SetSlotModelChainHandler = @MainActor @Sendable (
         _ sessionID: UUID?,
         _ actorTag: AgentActorTag,
         _ slot: AgentModelModuleKind,
         _ modelIDs: [UUID]
     ) async throws -> Void
-
-    package typealias ResetSlotHandler = @MainActor (
+    package typealias ResetSlotHandler = @MainActor @Sendable (
         _ sessionID: UUID?,
         _ actorTag: AgentActorTag,
         _ slot: AgentModelModuleKind
     ) async throws -> Void
-
-    package typealias SaveSubagentGridHandler = @MainActor (
+    package typealias SaveSubagentGridHandler = @MainActor @Sendable (
         _ sessionID: UUID?,
         _ snapshot: SessionTileListSnapshot
     ) async throws -> Void
 
-    package var loadOrchestration: @MainActor (_ sessionID: UUID?) async throws -> OrchestrationSnapshot
     package var assignModelToSlot: AssignSlotHandler
-    package var removeModelFromSlot: RemoveSlotHandler
-    package var setHarnessEntityEnabled: HarnessToggleHandler
-    package var refreshContextGraph: @MainActor (_ sessionID: UUID?) async throws -> ContextGraphSnapshot
-    package var syncMCPServers: @MainActor (_ sessionID: UUID?) async throws -> [String: MCPServerSessionSnapshot]
-    package var saveMCPServer: @MainActor (
-        _ sessionID: UUID?,
-        _ draft: HarnessMCPServerDescriptor
-    ) async throws -> MCPServerSessionSnapshot
-    package var deleteMCPServer: @MainActor (_ sessionID: UUID?, _ serverID: String) async throws -> Void
-    package var saveMCPSecret: SaveMCPSecretHandler
+    package var removeModelFromSlot: AssignSlotHandler
     package var setSubagentOverride: SubagentOverrideHandler
     package var setSlotModelChain: SetSlotModelChainHandler
     package var resetSlotToGlobalDefault: ResetSlotHandler
     package var saveSubagentGridSnapshot: SaveSubagentGridHandler
-    package var stopMainAgentCascade: @MainActor (_ sessionID: UUID?) async throws -> Void
-    package var openContextNodeInObsidian: @MainActor (_ canonicalFilePath: String) -> Void
+    package var stopMainAgentCascade: @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void
+
+    package init(
+        assignModelToSlot: @escaping AssignSlotHandler = { _, _, _, _ in },
+        removeModelFromSlot: @escaping AssignSlotHandler = { _, _, _, _ in },
+        setSubagentOverride: @escaping SubagentOverrideHandler = { _, _, _ in },
+        setSlotModelChain: @escaping SetSlotModelChainHandler = { _, _, _, _ in },
+        resetSlotToGlobalDefault: @escaping ResetSlotHandler = { _, _, _ in },
+        saveSubagentGridSnapshot: @escaping SaveSubagentGridHandler = { _, _ in },
+        stopMainAgentCascade: @escaping @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void = { _ in }
+    ) {
+        self.assignModelToSlot = assignModelToSlot
+        self.removeModelFromSlot = removeModelFromSlot
+        self.setSubagentOverride = setSubagentOverride
+        self.setSlotModelChain = setSlotModelChain
+        self.resetSlotToGlobalDefault = resetSlotToGlobalDefault
+        self.saveSubagentGridSnapshot = saveSubagentGridSnapshot
+        self.stopMainAgentCascade = stopMainAgentCascade
+    }
+
+    package static let noop = Self()
+}
+
+/// Узкий ISP-порт управления поагентным харнессом, Role Defaults и MCP-серверами.
+package struct HarnessActionPort: Sendable {
+    package typealias HarnessToggleHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ actorTag: AgentActorTag,
+        _ entityID: String,
+        _ isEnabled: Bool
+    ) async throws -> Void
+    package typealias SaveAgentHarnessDefaultsHandler = @MainActor @Sendable (
+        _ actorTag: AgentActorTag,
+        _ disabledIDs: Set<String>
+    ) async throws -> Void
+    package typealias ResetAgentHarnessDefaultsHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ actorTag: AgentActorTag
+    ) async throws -> Void
+    package typealias SaveMCPRibbonHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ snapshot: SessionTileListSnapshot
+    ) async throws -> Void
+    package typealias SaveHarnessRibbonHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ kind: HarnessEntityKind,
+        _ snapshot: SessionTileListSnapshot
+    ) async throws -> Void
+    package typealias MCPServerActionHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ serverID: String
+    ) async throws -> MCPServerSessionSnapshot
+    package typealias SaveMCPSecretHandler = @MainActor @Sendable (
+        _ serverID: String,
+        _ envKey: String,
+        _ secretValue: String
+    ) async throws -> Void
+    package typealias DeleteMCPSecretHandler = @MainActor @Sendable (
+        _ serverID: String,
+        _ envKey: String
+    ) async throws -> Void
+
+    package var setHarnessEntityEnabled: HarnessToggleHandler
     package var saveAgentHarnessRoleDefaults: SaveAgentHarnessDefaultsHandler
     package var resetAgentHarnessToRoleDefaults: ResetAgentHarnessDefaultsHandler
     package var saveMCPRibbonSnapshot: SaveMCPRibbonHandler
     package var saveHarnessRibbonSnapshot: SaveHarnessRibbonHandler
+    package var openHarnessFile: @MainActor @Sendable (_ canonicalFilePath: String) -> Void
+    package var syncMCPServers: @MainActor @Sendable (
+        _ sessionID: UUID?
+    ) async throws -> [String: MCPServerSessionSnapshot]
+    package var saveMCPServer: @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ draft: HarnessMCPServerDescriptor
+    ) async throws -> MCPServerSessionSnapshot
+    package var deleteMCPServer: @MainActor @Sendable (_ sessionID: UUID?, _ serverID: String) async throws -> Void
+    package var saveMCPSecret: SaveMCPSecretHandler
     package var checkMCPServerHealth: MCPServerActionHandler
     package var authenticateMCPServerOAuth: MCPServerActionHandler
     package var deleteMCPSecret: DeleteMCPSecretHandler
-    package var openHarnessFile: @MainActor (_ canonicalFilePath: String) -> Void
 
     package init(
-        loadOrchestration: @escaping @MainActor (_ sessionID: UUID?) async throws -> OrchestrationSnapshot = { _ in
-            .empty
-        },
-        assignModelToSlot: @escaping AssignSlotHandler = { _, _, _, _ in },
-        removeModelFromSlot: @escaping RemoveSlotHandler = { _, _, _, _ in },
         setHarnessEntityEnabled: @escaping HarnessToggleHandler = { _, _, _, _ in },
-        refreshContextGraph: @escaping @MainActor (_ sessionID: UUID?) async throws -> ContextGraphSnapshot = { _ in
-            .empty
-        },
-        syncMCPServers: @escaping @MainActor (
+        saveAgentHarnessRoleDefaults: @escaping SaveAgentHarnessDefaultsHandler = { _, _ in },
+        resetAgentHarnessToRoleDefaults: @escaping ResetAgentHarnessDefaultsHandler = { _, _ in },
+        saveMCPRibbonSnapshot: @escaping SaveMCPRibbonHandler = { _, _ in },
+        saveHarnessRibbonSnapshot: @escaping SaveHarnessRibbonHandler = { _, _, _ in },
+        openHarnessFile: @escaping @MainActor @Sendable (_ canonicalFilePath: String) -> Void = { _ in },
+        syncMCPServers: @escaping @MainActor @Sendable (
             _ sessionID: UUID?
         ) async throws -> [String: MCPServerSessionSnapshot] = { _ in [:] },
-        saveMCPServer: @escaping @MainActor (
+        saveMCPServer: @escaping @MainActor @Sendable (
             _ sessionID: UUID?,
             _ draft: HarnessMCPServerDescriptor
         ) async throws -> MCPServerSessionSnapshot = { _, _ in
             PresentationPreviewSeeds.sampleMCPServerSnapshot
         },
-        deleteMCPServer: @escaping @MainActor (_ sessionID: UUID?, _ serverID: String) async throws -> Void = { _, _ in
-        },
+        deleteMCPServer: @escaping @MainActor @Sendable (
+            _ sessionID: UUID?,
+            _ serverID: String
+        ) async throws -> Void = { _, _ in },
         saveMCPSecret: @escaping SaveMCPSecretHandler = { _, _, _ in },
-        setSubagentOverride: @escaping SubagentOverrideHandler = { _, _, _ in },
-        setSlotModelChain: @escaping SetSlotModelChainHandler = { _, _, _, _ in },
-        resetSlotToGlobalDefault: @escaping ResetSlotHandler = { _, _, _ in },
-        saveSubagentGridSnapshot: @escaping SaveSubagentGridHandler = { _, _ in },
-        stopMainAgentCascade: @escaping @MainActor (_ sessionID: UUID?) async throws -> Void = { _ in },
-        openContextNodeInObsidian: @escaping @MainActor (_ canonicalFilePath: String) -> Void = { _ in },
-        saveAgentHarnessRoleDefaults: @escaping SaveAgentHarnessDefaultsHandler = { _, _ in },
-        resetAgentHarnessToRoleDefaults: @escaping ResetAgentHarnessDefaultsHandler = { _, _ in },
-        saveMCPRibbonSnapshot: @escaping SaveMCPRibbonHandler = { _, _ in },
-        saveHarnessRibbonSnapshot: @escaping SaveHarnessRibbonHandler = { _, _, _ in },
         checkMCPServerHealth: @escaping MCPServerActionHandler = { _, _ in
             PresentationPreviewSeeds.sampleMCPServerSnapshot
         },
         authenticateMCPServerOAuth: @escaping MCPServerActionHandler = { _, _ in
             PresentationPreviewSeeds.sampleMCPServerSnapshot
         },
-        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in },
-        openHarnessFile: @escaping @MainActor (_ canonicalFilePath: String) -> Void = { _ in }
+        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in }
     ) {
-        self.loadOrchestration = loadOrchestration
-        self.assignModelToSlot = assignModelToSlot
-        self.removeModelFromSlot = removeModelFromSlot
         self.setHarnessEntityEnabled = setHarnessEntityEnabled
-        self.refreshContextGraph = refreshContextGraph
-        self.syncMCPServers = syncMCPServers
-        self.saveMCPServer = saveMCPServer
-        self.deleteMCPServer = deleteMCPServer
-        self.saveMCPSecret = saveMCPSecret
-        self.setSubagentOverride = setSubagentOverride
-        self.setSlotModelChain = setSlotModelChain
-        self.resetSlotToGlobalDefault = resetSlotToGlobalDefault
-        self.saveSubagentGridSnapshot = saveSubagentGridSnapshot
-        self.stopMainAgentCascade = stopMainAgentCascade
-        self.openContextNodeInObsidian = openContextNodeInObsidian
         self.saveAgentHarnessRoleDefaults = saveAgentHarnessRoleDefaults
         self.resetAgentHarnessToRoleDefaults = resetAgentHarnessToRoleDefaults
         self.saveMCPRibbonSnapshot = saveMCPRibbonSnapshot
         self.saveHarnessRibbonSnapshot = saveHarnessRibbonSnapshot
+        self.openHarnessFile = openHarnessFile
+        self.syncMCPServers = syncMCPServers
+        self.saveMCPServer = saveMCPServer
+        self.deleteMCPServer = deleteMCPServer
+        self.saveMCPSecret = saveMCPSecret
         self.checkMCPServerHealth = checkMCPServerHealth
         self.authenticateMCPServerOAuth = authenticateMCPServerOAuth
         self.deleteMCPSecret = deleteMCPSecret
-        self.openHarnessFile = openHarnessFile
+    }
+
+    package static let noop = Self()
+}
+
+/// Узкий ISP-порт графа контекста и навигации в Obsidian.
+package struct ContextGraphActionPort: Sendable {
+    package var refreshContextGraph: @MainActor @Sendable (_ sessionID: UUID?) async throws -> ContextGraphSnapshot
+    package var openContextNodeInObsidian: @MainActor @Sendable (_ canonicalFilePath: String) -> Void
+
+    package init(
+        refreshContextGraph: @escaping @MainActor @Sendable (
+            _ sessionID: UUID?
+        ) async throws -> ContextGraphSnapshot = { _ in .empty },
+        openContextNodeInObsidian: @escaping @MainActor @Sendable (_ canonicalFilePath: String) -> Void = { _ in }
+    ) {
+        self.refreshContextGraph = refreshContextGraph
+        self.openContextNodeInObsidian = openContextNodeInObsidian
+    }
+
+    package static let noop = Self()
+}
+
+/// Узкий ISP-порт загрузки среза оркестрации и телеметрии сессии.
+package struct TelemetryActionPort: Sendable {
+    package var loadOrchestration: @MainActor @Sendable (_ sessionID: UUID?) async throws -> OrchestrationSnapshot
+
+    package init(
+        loadOrchestration: @escaping @MainActor @Sendable (
+            _ sessionID: UUID?
+        ) async throws -> OrchestrationSnapshot = { _ in .empty }
+    ) {
+        self.loadOrchestration = loadOrchestration
+    }
+
+    package static let noop = Self()
+}
+
+/// Композитный гексагональный порт оркестрации, составленный из 4 узких ISP-субпортов.
+package struct OrchestrationActionPort: Sendable {
+    package typealias AssignSlotHandler = PipelineActionPort.AssignSlotHandler
+    package typealias SaveAgentHarnessDefaultsHandler = HarnessActionPort.SaveAgentHarnessDefaultsHandler
+
+    package var pipeline: PipelineActionPort
+    package var harness: HarnessActionPort
+    package var contextGraph: ContextGraphActionPort
+    package var telemetry: TelemetryActionPort
+
+    package init(
+        pipeline: PipelineActionPort = .noop,
+        harness: HarnessActionPort = .noop,
+        contextGraph: ContextGraphActionPort = .noop,
+        telemetry: TelemetryActionPort = .noop
+    ) {
+        self.pipeline = pipeline
+        self.harness = harness
+        self.contextGraph = contextGraph
+        self.telemetry = telemetry
+    }
+
+    package var loadOrchestration: @MainActor @Sendable (_ sessionID: UUID?) async throws -> OrchestrationSnapshot {
+        telemetry.loadOrchestration
+    }
+
+    package var assignModelToSlot: PipelineActionPort.AssignSlotHandler {
+        pipeline.assignModelToSlot
+    }
+
+    package var removeModelFromSlot: PipelineActionPort.AssignSlotHandler {
+        pipeline.removeModelFromSlot
+    }
+
+    package var setSubagentOverride: PipelineActionPort.SubagentOverrideHandler {
+        pipeline.setSubagentOverride
+    }
+
+    package var setSlotModelChain: PipelineActionPort.SetSlotModelChainHandler {
+        pipeline.setSlotModelChain
+    }
+
+    package var resetSlotToGlobalDefault: PipelineActionPort.ResetSlotHandler {
+        pipeline.resetSlotToGlobalDefault
+    }
+
+    package var saveSubagentGridSnapshot: PipelineActionPort.SaveSubagentGridHandler {
+        pipeline.saveSubagentGridSnapshot
+    }
+
+    package var stopMainAgentCascade: @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void {
+        pipeline.stopMainAgentCascade
+    }
+
+    package var setHarnessEntityEnabled: HarnessActionPort.HarnessToggleHandler {
+        harness.setHarnessEntityEnabled
+    }
+
+    package var saveAgentHarnessRoleDefaults: HarnessActionPort.SaveAgentHarnessDefaultsHandler {
+        harness.saveAgentHarnessRoleDefaults
+    }
+
+    package var resetAgentHarnessToRoleDefaults: HarnessActionPort.ResetAgentHarnessDefaultsHandler {
+        harness.resetAgentHarnessToRoleDefaults
+    }
+
+    package var saveMCPRibbonSnapshot: HarnessActionPort.SaveMCPRibbonHandler {
+        harness.saveMCPRibbonSnapshot
+    }
+
+    package var saveHarnessRibbonSnapshot: HarnessActionPort.SaveHarnessRibbonHandler {
+        harness.saveHarnessRibbonSnapshot
+    }
+
+    package var openHarnessFile: @MainActor @Sendable (_ canonicalFilePath: String) -> Void {
+        harness.openHarnessFile
+    }
+
+    package var syncMCPServers: @MainActor @Sendable (
+        _ sessionID: UUID?
+    ) async throws -> [String: MCPServerSessionSnapshot] {
+        harness.syncMCPServers
+    }
+
+    package var saveMCPServer: @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ draft: HarnessMCPServerDescriptor
+    ) async throws -> MCPServerSessionSnapshot {
+        harness.saveMCPServer
+    }
+
+    package var deleteMCPServer: @MainActor @Sendable (_ sessionID: UUID?, _ serverID: String) async throws -> Void {
+        harness.deleteMCPServer
+    }
+
+    package var saveMCPSecret: HarnessActionPort.SaveMCPSecretHandler {
+        harness.saveMCPSecret
+    }
+
+    package var checkMCPServerHealth: HarnessActionPort.MCPServerActionHandler {
+        harness.checkMCPServerHealth
+    }
+
+    package var authenticateMCPServerOAuth: HarnessActionPort.MCPServerActionHandler {
+        harness.authenticateMCPServerOAuth
+    }
+
+    package var deleteMCPSecret: HarnessActionPort.DeleteMCPSecretHandler {
+        harness.deleteMCPSecret
+    }
+
+    package var refreshContextGraph: @MainActor @Sendable (_ sessionID: UUID?) async throws -> ContextGraphSnapshot {
+        contextGraph.refreshContextGraph
+    }
+
+    package var openContextNodeInObsidian: @MainActor @Sendable (_ canonicalFilePath: String) -> Void {
+        contextGraph.openContextNodeInObsidian
     }
 
     package static let noop = Self()
 
     package static let previewMock = Self(
-        loadOrchestration: { _ in .previewSample },
-        refreshContextGraph: { _ in PresentationPreviewSeeds.sampleContextGraph },
-        syncMCPServers: { _ in PresentationPreviewSeeds.sampleMCPSnapshotsByServerID },
-        saveMCPServer: { _, _ in PresentationPreviewSeeds.sampleMCPServerSnapshot }
+        harness: HarnessActionPort(
+            syncMCPServers: { _ in PresentationPreviewSeeds.sampleMCPSnapshotsByServerID },
+            saveMCPServer: { _, _ in PresentationPreviewSeeds.sampleMCPServerSnapshot }
+        ),
+        contextGraph: ContextGraphActionPort(
+            refreshContextGraph: { _ in PresentationPreviewSeeds.sampleContextGraph }
+        ),
+        telemetry: TelemetryActionPort(
+            loadOrchestration: { _ in .previewSample }
+        )
     )
 }

@@ -31,9 +31,11 @@ struct OrchestrationStorePipelineTests {
     func `Pin и Drag-and-Drop вызывают saveSubagentGridSnapshot и сохраняют инвариант Pinned -> Unpinned`() async {
         var savedSnapshots: [SessionTileListSnapshot] = []
         let port = OrchestrationActionPort(
-            saveSubagentGridSnapshot: { _, snapshot in
-                savedSnapshots.append(snapshot)
-            }
+            pipeline: PipelineActionPort(
+                saveSubagentGridSnapshot: { _, snapshot in
+                    savedSnapshots.append(snapshot)
+                }
+            )
         )
         let store = OrchestrationStore(
             activeSessionID: UUID(),
@@ -83,12 +85,14 @@ struct OrchestrationStorePipelineTests {
         var resetSlots: [AgentModelModuleKind] = []
 
         let port = OrchestrationActionPort(
-            setSlotModelChain: { _, _, _, chain in
-                recordedChains.append(chain)
-            },
-            resetSlotToGlobalDefault: { _, _, slot in
-                resetSlots.append(slot)
-            }
+            pipeline: PipelineActionPort(
+                setSlotModelChain: { _, _, _, chain in
+                    recordedChains.append(chain)
+                },
+                resetSlotToGlobalDefault: { _, _, slot in
+                    resetSlots.append(slot)
+                }
+            )
         )
 
         let store = OrchestrationStore(
@@ -137,9 +141,11 @@ struct OrchestrationStorePipelineTests {
     func `Каскадный Stop и управление liveActivity сбрасывают активное состояние`() async {
         var cascadeCalled = false
         let port = OrchestrationActionPort(
-            stopMainAgentCascade: { _ in
-                cascadeCalled = true
-            }
+            pipeline: PipelineActionPort(
+                stopMainAgentCascade: { _ in
+                    cascadeCalled = true
+                }
+            )
         )
         let store = OrchestrationStore(
             activeSessionID: UUID(),

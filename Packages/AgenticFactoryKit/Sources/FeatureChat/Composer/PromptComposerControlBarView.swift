@@ -20,6 +20,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
 
     @Environment(PromptComposerStore.self) private var composerStore
     @Environment(ChatSessionStore.self) private var chatSession
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(ModalRouter.self) private var modalRouter: ModalRouter?
     @Environment(LanguageManager.self) private var envLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -172,15 +173,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                             useSystemMenuHighlight: true,
                             accessibilityID: AppAccessibilityIDs.PromptComposer.permissionModeOption(mode.rawValue)
                         ) {
-                            var isPopoverPresented = showPermissionPopover
-                            composerStore.applyPermissionModeSelection(
-                                mode,
-                                isMicroVMImageReady: chatSession.isMicroVMImageReady,
-                                isPopoverPresented: &isPopoverPresented,
-                                modalRouter: modalRouter,
-                                onPermissionModeSelected: onPermissionModeSelected
-                            )
-                            showPermissionPopover = isPopoverPresented
+                            selectPermissionMode(mode)
                         }
                         .opacity(isTurboBlocked ? ControlBarPopoverTokens.disabledOptionOpacity : 1)
                     }
@@ -286,9 +279,19 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
     private func submitDraftAction() {
         if let onSubmit {
             onSubmit()
-        } else {
-            composerStore.submitCurrentDraft(to: chatSession)
+        } else if let sessionID = chatSession.activeSessionID {
+            dispatcher?.dispatch(.submitCurrentPrompt(sessionID: sessionID))
         }
+    }
+
+    private func selectPermissionMode(_ mode: AgentLocalPermissionMode) {
+        showPermissionPopover = false
+        if mode == .turbo, !chatSession.isMicroVMImageReady {
+            modalRouter?.present(.settings(.general))
+            return
+        }
+        composerStore.syncLocalPermissionMode(mode)
+        onPermissionModeSelected?(mode)
     }
 
     private func permissionTone(_ mode: AgentLocalPermissionMode) -> DSTone {
@@ -314,46 +317,5 @@ package extension PromptComposerControlBarView where LeadingControlAccessory == 
         ) {
             EmptyView()
         }
-    }
-}
-
-extension PromptComposerStore {
-    /// Единая точка отправки черновика промпта из виджета (Return) и нижней панели управления (Send) с авто-стопом
-    /// диктовки.
-    func submitCurrentDraft(to chatSession: ChatSessionStore) {
-        let shouldStopVoice = voiceState.isActive
-        guard let submission = consumeSubmission(actorTag: chatSession.selectedActorTag) else {
-            return
-        }
-        if !shouldStopVoice {
-            chatSession.submitOrEnqueue(submission)
-            return
-        }
-        Task {
-            await stopVoiceRecording()
-            await chatSession.enqueueOrSubmit(submission)
-        }
-    }
-}
-
-extension PromptComposerStore {
-    /// Применяет выбор режима прав: блокирует `.turbo` без готового образа Micro-VM, закрывает поповер и открывает
-    /// настройки.
-    @discardableResult
-    func applyPermissionModeSelection(
-        _ mode: AgentLocalPermissionMode,
-        isMicroVMImageReady: Bool,
-        isPopoverPresented: inout Bool,
-        modalRouter: ModalRouter?,
-        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil
-    ) -> Bool {
-        isPopoverPresented = false
-        if mode == .turbo, !isMicroVMImageReady {
-            modalRouter?.present(.settings(.general))
-            return false
-        }
-        localPermissionMode = mode
-        onPermissionModeSelected?(mode)
-        return true
     }
 }

@@ -36,7 +36,7 @@ struct ProjectsStoreTests {
         #expect(store.activeSessions(forProjectID: PresentationPreviewSeeds.secondaryProjectID).isEmpty)
 
         // Регистронезависимый поиск по имени проекта находит проект и его привязанные сессии.
-        store.searchQuery = ProjectsTestTokens.caseInsensitiveProjectQuery
+        store.setSearchQuery(ProjectsTestTokens.caseInsensitiveProjectQuery)
         #expect(store.pinnedSessions.isEmpty)
         #expect(store.standaloneActiveSessions.isEmpty)
         #expect(store.filteredProjects.map(\.id) == [PresentationPreviewSeeds.primaryProjectID])
@@ -46,11 +46,11 @@ struct ProjectsStoreTests {
         )
 
         // Регистронезависимый поиск по заголовку автономной Scratch-сессии.
-        store.searchQuery = ProjectsTestTokens.caseInsensitiveScratchQuery
+        store.setSearchQuery(ProjectsTestTokens.caseInsensitiveScratchQuery)
         #expect(store.standaloneActiveSessions.map(\.sessionID) == [PresentationPreviewSeeds.scratchSessionID])
         #expect(store.pinnedSessions.isEmpty)
 
-        store.searchQuery = ProjectsTestTokens.unmatchedQuery
+        store.setSearchQuery(ProjectsTestTokens.unmatchedQuery)
         #expect(store.standaloneActiveSessions.isEmpty)
         #expect(store.archivedSessions.isEmpty)
     }
@@ -106,7 +106,7 @@ struct ProjectsStoreTests {
         #expect(store.selectedSession?.title == ProjectsTestTokens.expectedTrimmedTitle)
 
         // Сворачиваем целевой проект заранее, чтобы убедиться, что промоушен раскрывает его автоматически.
-        store.expandedProjectID = nil
+        store.setExpandedProjectID(nil)
         await store.promoteScratchToProject(sessionID: scratchID, projectID: targetProject.id)
 
         #expect(store.expandedProjectID == targetProject.id)

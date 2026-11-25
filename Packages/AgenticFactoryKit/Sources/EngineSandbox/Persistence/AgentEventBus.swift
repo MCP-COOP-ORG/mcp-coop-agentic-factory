@@ -4,15 +4,15 @@
 // CONTEXT: Неизолированная шина событий и эфемерных потоков телеметрии/пульсов в EngineSandbox.
 
 package import Domain
+package import Foundation
 import CommonFoundation
-import Foundation
 
 /// Потокобезопасная шина событий сессии агента поверх `CommonFoundation.MutexBox`.
 package final class AgentEventBus: Sendable {
     private struct State: Sendable {
         var continuations: [UUID: AsyncStream<AgentSessionEvent>.Continuation] = [:]
-        var contextPulseContinuations: [UUID: AsyncStream<ContextGraphQueryPulseEvent>.Continuation] = [:]
         var rateLimitContinuations: [UUID: AsyncStream<LLMProviderRateLimitSnapshot>.Continuation] = [:]
+        var domainEventContinuations: [UUID: AsyncStream<RuntimeDomainEvent>.Continuation] = [:]
         var knowledgeBaseSinks: [String: KnowledgeBaseIndexingSink] = [:]
     }
 
@@ -60,9 +60,13 @@ package final class AgentEventBus: Sendable {
     /// Синхронно отправляет событие во все активные `AsyncStream`-подписки и затем уведомляет
     /// `KnowledgeBaseIndexingSink`.
     package func publish(_ event: AgentSessionEvent) async {
+        let domainEvent = RuntimeDomainEvent.sessionEvent(event)
         let sinksSnapshot = state.read { currentState -> [KnowledgeBaseIndexingSink] in
             for continuation in currentState.continuations.values {
                 continuation.yield(event)
+            }
+            for continuation in currentState.domainEventContinuations.values {
+                continuation.yield(domainEvent)
             }
             return Array(currentState.knowledgeBaseSinks.values)
         }
@@ -72,26 +76,12 @@ package final class AgentEventBus: Sendable {
         }
     }
 
-    /// Создаёт поток эфемерных импульсов `query_context` для живого радара карты контекста (без записи в JSONL).
-    package func subscribeContextQueryPulses() -> AsyncStream<ContextGraphQueryPulseEvent> {
-        let subscriberID = UUID()
-        return AsyncStream(
-            bufferingPolicy: .bufferingNewest(SandboxTokens.eventBusBufferCapacity)
-        ) { continuation in
-            state.withLock { mutableState in
-                mutableState.contextPulseContinuations[subscriberID] = continuation
-            }
-            continuation.onTermination = { [weak self] _ in
-                self?.removePulseSubscriber(id: subscriberID)
-            }
-        }
-    }
-
-    /// Публикует эфемерный импульс обращения к узлу графа во все активные подписчики радара.
+    /// Публикует эфемерный импульс обращения к узлу графа в единый поток доменных событий.
     package func publishContextQueryPulse(_ pulse: ContextGraphQueryPulseEvent) {
+        let domainEvent = RuntimeDomainEvent.contextQueryPulse(pulse)
         state.read { currentState in
-            for continuation in currentState.contextPulseContinuations.values {
-                continuation.yield(pulse)
+            for continuation in currentState.domainEventContinuations.values {
+                continuation.yield(domainEvent)
             }
         }
     }
@@ -113,11 +103,49 @@ package final class AgentEventBus: Sendable {
 
     /// Публикует эфемерный снимок rate-limit квоты модели всем активным подписчикам UI.
     package func publishModelRateLimit(_ snapshot: LLMProviderRateLimitSnapshot) {
+        let domainEvent = RuntimeDomainEvent.modelRateLimit(snapshot)
         state.read { currentState in
             for continuation in currentState.rateLimitContinuations.values {
                 continuation.yield(snapshot)
             }
+            for continuation in currentState.domainEventContinuations.values {
+                continuation.yield(domainEvent)
+            }
         }
+    }
+
+    /// Создаёт единый поток доменных событий рантайма с кольцевым буфером `SandboxTokens.eventBusBufferCapacity`.
+    package func subscribeDomainEvents() -> AsyncStream<RuntimeDomainEvent> {
+        let subscriberID = UUID()
+        return AsyncStream(
+            bufferingPolicy: .bufferingNewest(SandboxTokens.eventBusBufferCapacity)
+        ) { continuation in
+            state.withLock { mutableState in
+                mutableState.domainEventContinuations[subscriberID] = continuation
+            }
+            continuation.onTermination = { [weak self] _ in
+                self?.removeDomainEventSubscriber(id: subscriberID)
+            }
+        }
+    }
+
+    /// Публикует унифицированное доменное событие рантайма всем активным подписчикам.
+    package func publishDomainEvent(_ event: RuntimeDomainEvent) {
+        state.read { currentState in
+            for continuation in currentState.domainEventContinuations.values {
+                continuation.yield(event)
+            }
+        }
+    }
+
+    /// Публикует живую дельту исполнения хода агента в единый поток доменных событий.
+    package func publishTurnDelta(sessionID: UUID, delta: TurnLiveDeltaEvent) {
+        publishDomainEvent(.turnDelta(sessionID: sessionID, delta: delta))
+    }
+
+    /// Публикует событие аудита безопасности в единый поток доменных событий.
+    package func publishSecurityAudit(_ event: SecurityAuditEvent) {
+        publishDomainEvent(.securityAudit(event))
     }
 
     private func removeSubscriber(id: UUID) {
@@ -126,15 +154,15 @@ package final class AgentEventBus: Sendable {
         }
     }
 
-    private func removePulseSubscriber(id: UUID) {
-        state.withLock { mutableState in
-            _ = mutableState.contextPulseContinuations.removeValue(forKey: id)
-        }
-    }
-
     private func removeRateLimitSubscriber(id: UUID) {
         state.withLock { mutableState in
             _ = mutableState.rateLimitContinuations.removeValue(forKey: id)
+        }
+    }
+
+    private func removeDomainEventSubscriber(id: UUID) {
+        state.withLock { mutableState in
+            _ = mutableState.domainEventContinuations.removeValue(forKey: id)
         }
     }
 }

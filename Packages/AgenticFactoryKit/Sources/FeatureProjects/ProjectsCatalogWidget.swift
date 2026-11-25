@@ -59,11 +59,15 @@ package struct ProjectsCatalogWidget: View {
         .accessibilityIdentifier(AppAccessibilityIDs.Projects.root)
     }
 
-    private func headerControlsRow(store: Bindable<ProjectsStore>) -> some View {
-        HStack(spacing: DSSpacing.md) {
+    private func headerControlsRow(store _: Bindable<ProjectsStore>) -> some View {
+        let searchBinding = Binding(
+            get: { projectsStore.searchQuery },
+            set: { projectsStore.setSearchQuery($0) }
+        )
+        return HStack(spacing: DSSpacing.md) {
             DSTextField(
                 placeholder: AppStrings.Projects.searchPlaceholder(manager: languageManager),
-                text: store.searchQuery,
+                text: searchBinding,
                 isSearch: true,
                 accessibilityID: activeTab == .projects
                     ? AppAccessibilityIDs.Projects.projectsSearchField
@@ -122,20 +126,20 @@ package struct ProjectsCatalogWidget: View {
                 title: AppStrings.Projects.filterSortRecent(manager: languageManager),
                 isSelected: projectsStore.sortOrder == .recent
             ) {
-                projectsStore.sortOrder = .recent
+                projectsStore.setSortOrder(.recent)
             }
 
             DSMenuOptionButton(
                 title: AppStrings.Projects.filterSortName(manager: languageManager),
                 isSelected: projectsStore.sortOrder == .name
             ) {
-                projectsStore.sortOrder = .name
+                projectsStore.setSortOrder(.name)
             }
 
             Divider()
 
             Button {
-                projectsStore.showArchived.toggle()
+                projectsStore.toggleShowArchived()
             } label: {
                 Label(
                     projectsStore.showArchived

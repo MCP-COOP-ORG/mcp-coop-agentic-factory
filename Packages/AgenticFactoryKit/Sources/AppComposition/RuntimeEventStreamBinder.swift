@@ -1,5 +1,5 @@
 // ABOUTME: AppComposition/RuntimeEventStreamBinder.swift
-// ROLE: Реактивный транслятор событий AgentEventBus (включая хуки и жизненный цикл субагентов) в сторы WorkbenchStateContainer.
+// ROLE: Реактивный транслятор единого потока RuntimeDomainEvent (AgentEventBus) в WorkbenchEventDispatcher и координатор смены сессии.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и утечки неконтролируемых фоновых Task.
 // CONTEXT: Поддерживает живую синхронизацию ленты чата, диагностики, контроля версий и пульта Pipeline при переключении сессий и стриминге.
 
@@ -9,30 +9,22 @@ import Domain
 import EngineRuntime
 import EngineSandbox
 
-/// Координирует подписку на `AgentEventBus`, обратные вызовы браузера/песочницы и смену выбранной сессии.
+/// Координирует единую подписку на `AgentEventBus.subscribeDomainEvents()`, обратные вызовы браузера/песочницы и смену
+/// выбранной сессии.
 package final class RuntimeEventStreamBinder {
     private enum TimingNumbers {
-        static let hookPulseMilliseconds: Int = 1200
-        static let contextQueryPulseMilliseconds: Int = 1500
         static let contextGraphRefreshDebounceMilliseconds: Int = 600
     }
 
     private enum Tokens {
-        static let hookPulseDuration: Duration = .milliseconds(TimingNumbers.hookPulseMilliseconds)
-        static let contextQueryPulseDuration: Duration = .milliseconds(TimingNumbers.contextQueryPulseMilliseconds)
         static let contextGraphRefreshDebounce: Duration = .milliseconds(TimingNumbers
             .contextGraphRefreshDebounceMilliseconds)
     }
 
     private let services: RuntimeServiceGraph
     private unowned let workbench: WorkbenchStateContainer
-    private var eventStreamTask: Task<Void, Never>?
-    private var contextPulseStreamTask: Task<Void, Never>?
-    private var modelRateLimitStreamTask: Task<Void, Never>?
-    private var securityAuditStreamTask: Task<Void, Never>?
+    private var domainEventStreamTask: Task<Void, Never>?
     private var sessionReloadTask: Task<Void, Never>?
-    private var hookPulseResetTasksBySessionID: [UUID: Task<Void, Never>] = [:]
-    private var contextPulseResetTasksByNodeID: [String: Task<Void, Never>] = [:]
     private var contextGraphRefreshTask: Task<Void, Never>?
 
     package init(
@@ -43,11 +35,11 @@ package final class RuntimeEventStreamBinder {
         self.workbench = workbench
     }
 
-    /// Активирует подписку на шину событий `AgentEventBus`, эскалации безопасности и выбор сессии.
+    /// Активирует единую подписку на шину доменных событий `AgentEventBus`, эскалации безопасности и выбор сессии.
     package func start() {
         stop()
         bindCallbacks()
-        startStreams()
+        startDomainEventStream()
     }
 
     private func bindCallbacks() {
@@ -55,13 +47,53 @@ package final class RuntimeEventStreamBinder {
             self?.handleSessionSelectionChanged(sessionID)
         }
 
+        workbench.dispatcher.onBackgroundSessionEvent = { [weak self] event in
+            guard let self else { return }
+            Task { [weak self] in
+                guard let self,
+                      let refreshed = try? await self.services.sessionEventStore.loadManifest(
+                          sessionID: event.sessionID
+                      ) else {
+                    return
+                }
+                self.workbench.projects.upsertSessionManifest(refreshed)
+            }
+        }
+        workbench.dispatcher.onFileChanged = { [weak self] sessionID in
+            self?.scheduleDebouncedContextGraphRefresh(for: sessionID)
+        }
+        workbench.dispatcher.onSubagentWorking = { [weak self] sessionID, actorTag in
+            guard let self,
+                  let workingContext = self.services.turnOrchestrator.subagentContextTracker.snapshotsBySubagent(
+                      sessionID: sessionID,
+                      declaredAgents: [actorTag]
+                  )[actorTag] else {
+                return
+            }
+            self.workbench.orchestration.applySubagentContext(workingContext, for: actorTag)
+        }
+        workbench.dispatcher.onTelemetryUpdated = { [weak self] sessionID, _ in
+            guard let self else { return }
+            Task { [weak self] in
+                guard let self else { return }
+                let snapshots = await self.services.kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
+                for snapshot in snapshots.values {
+                    self.workbench.orchestration.applyTelemetry(snapshot, for: sessionID)
+                }
+            }
+        }
+
+        bindBrowserAndEscalationCallbacks()
+    }
+
+    private func bindBrowserAndEscalationCallbacks() {
         services.browserSessionRegistry.onHostFactsUpdated = { [weak self] sessionID, facts in
             guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
-            self.workbench.diagnostics.applyBrowserHostFacts(facts)
+            self.workbench.browserSession.applyBrowserHostFacts(facts)
         }
         services.browserSessionRegistry.onTelemetryUpdated = { [weak self] sessionID, telemetry in
             guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
-            self.workbench.diagnostics.applyBrowserPageTelemetry(telemetry)
+            self.workbench.browserSession.applyBrowserPageTelemetry(telemetry)
         }
         services.browserSessionRegistry.onArtifactProduced = { [weak self] sessionID, item, _ in
             guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
@@ -98,88 +130,29 @@ package final class RuntimeEventStreamBinder {
         }
     }
 
-    private func startStreams() {
-        let stream = services.eventBus.subscribe()
-        eventStreamTask = Task { [weak self] in
+    private func startDomainEventStream() {
+        let stream = services.eventBus.subscribeDomainEvents()
+        domainEventStreamTask = Task { [weak self] in
             for await event in stream {
                 guard !Task.isCancelled, let self else { break }
-                await self.routeSessionEvent(event)
-            }
-        }
-
-        let pulseStream = services.eventBus.subscribeContextQueryPulses()
-        contextPulseStreamTask = Task { [weak self] in
-            for await pulse in pulseStream {
-                guard !Task.isCancelled, let self else { break }
-                self.handleContextQueryPulse(pulse)
-            }
-        }
-
-        let rateLimitStream = services.eventBus.subscribeModelRateLimits()
-        modelRateLimitStreamTask = Task { [weak self] in
-            for await snapshot in rateLimitStream {
-                guard !Task.isCancelled, let self else { break }
-                self.workbench.orchestration.applyModelRateLimit(snapshot)
-            }
-        }
-
-        let auditStream = services.auditLogger.observeEvents()
-        securityAuditStreamTask = Task { [weak self] in
-            for await auditEvent in auditStream {
-                guard !Task.isCancelled, let self else { break }
-                self.handleSecurityAuditEvent(auditEvent)
+                self.workbench.dispatcher.reduce(event)
             }
         }
     }
 
-    private func handleSecurityAuditEvent(_ auditEvent: SecurityAuditEvent) {
-        if let eventSessionID = auditEvent.sessionID {
-            workbench.chatSession.recordBlockedSecurityEvent(
-                kind: auditEvent.kind,
-                sessionID: eventSessionID
-            )
-            if let tier = auditEvent.tier {
-                let current = workbench.chatSession.liveStateBySessionID[eventSessionID]?
-                    .activeSandboxContourBadge ?? .initial
-                workbench.chatSession.updateSandboxContourBadge(
-                    ActiveSandboxContourBadge(
-                        tier: tier,
-                        isShadowDryRunActive: current.isShadowDryRunActive,
-                        blockedThreatsCount: current.blockedThreatsCount,
-                        latestEventKind: current.latestEventKind
-                    ),
-                    sessionID: eventSessionID
-                )
-            }
-            guard workbench.projects.selectedSessionID == eventSessionID else { return }
-        } else {
-            workbench.chatSession.recordBlockedSecurityEvent(kind: auditEvent.kind)
-        }
-        workbench.diagnostics.appendSecurityAuditEvent(auditEvent)
-    }
-
-    /// Останавливает фоновое чтение потока `AgentEventBus` и отменяет незавершённую перезагрузку сессии.
+    /// Останавливает фоновое чтение единого потока `AgentEventBus` и отменяет незавершённую перезагрузку сессии.
     package func stop() {
-        eventStreamTask?.cancel()
-        eventStreamTask = nil
-        contextPulseStreamTask?.cancel()
-        contextPulseStreamTask = nil
-        modelRateLimitStreamTask?.cancel()
-        modelRateLimitStreamTask = nil
-        securityAuditStreamTask?.cancel()
-        securityAuditStreamTask = nil
+        domainEventStreamTask?.cancel()
+        domainEventStreamTask = nil
         sessionReloadTask?.cancel()
         sessionReloadTask = nil
-        for task in hookPulseResetTasksBySessionID.values {
-            task.cancel()
-        }
-        hookPulseResetTasksBySessionID.removeAll()
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
-        for task in contextPulseResetTasksByNodeID.values {
-            task.cancel()
-        }
-        contextPulseResetTasksByNodeID.removeAll()
+        workbench.dispatcher.cancelPendingPulseTasks()
+        workbench.dispatcher.onBackgroundSessionEvent = nil
+        workbench.dispatcher.onFileChanged = nil
+        workbench.dispatcher.onSubagentWorking = nil
+        workbench.dispatcher.onTelemetryUpdated = nil
         workbench.projects.onSessionSelected = nil
         services.browserSessionRegistry.onHostFactsUpdated = nil
         services.browserSessionRegistry.onTelemetryUpdated = nil
@@ -193,13 +166,10 @@ package final class RuntimeEventStreamBinder {
     /// Запускает асинхронную перезагрузку контекста при переключении выбранной сессии в `ProjectsStore`.
     package func handleSessionSelectionChanged(_ sessionID: UUID?) {
         services.profileStore.lastActiveSessionID = sessionID
+        workbench.context.selectSession(sessionID, projectID: workbench.projects.activeProjectID)
         sessionReloadTask?.cancel()
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
-        for task in contextPulseResetTasksByNodeID.values {
-            task.cancel()
-        }
-        contextPulseResetTasksByNodeID.removeAll()
 
         let previousSessionID = workbench.promptComposer.activeSessionID ?? workbench.chatSession.activeSessionID
         let defaultPermissionMode = workbench.projects.sessions
@@ -216,6 +186,7 @@ package final class RuntimeEventStreamBinder {
             workbench.orchestration.clearActiveSession()
             workbench.sourceControl.clearActiveSession()
             workbench.diagnostics.clearActiveSession()
+            workbench.browserSession.clearActiveSession()
             return
         }
 
@@ -259,6 +230,10 @@ package final class RuntimeEventStreamBinder {
 
         _ = await (timelineLoad, diagnosticsLoad, sourceControlLoad, orchestrationLoad)
         guard !Task.isCancelled else { return }
+        workbench.browserSession.activateSession(
+            sessionID,
+            hostFacts: services.browserSessionRegistry.hostFacts(for: sessionID)
+        )
 
         await workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
         let isMicroVMReady = await services.ociImageManager.currentStatus().isReady
@@ -280,135 +255,6 @@ package final class RuntimeEventStreamBinder {
             ),
             sessionID: sessionID
         )
-    }
-
-    // MARK: - Маршрутизация доменных событий шины
-
-    private func routeSessionEvent(_ event: AgentSessionEvent) async {
-        let activeSessionID = workbench.projects.selectedSessionID
-
-        if activeSessionID == event.sessionID {
-            workbench.chatSession.applySessionEvent(event)
-            workbench.chatSession.applyLiveActivitySignal(from: event)
-            applyEventSideEffectsToActiveStores(event)
-        } else {
-            workbench.chatSession.applyLiveActivitySignal(from: event)
-            if let refreshed = try? await services.sessionEventStore.loadManifest(sessionID: event.sessionID) {
-                workbench.projects.upsertSessionManifest(refreshed)
-            }
-        }
-    }
-
-    private func applyEventSideEffectsToActiveStores(_ event: AgentSessionEvent) {
-        switch event.payload {
-        case let .logEmitted(record):
-            workbench.diagnostics.appendLog(record)
-        case let .artifactProduced(fileName, kind, artifactFilePath, byteCount, sha256Hex):
-            workbench.diagnostics.upsertArtifact(
-                AgentArtifactItem(
-                    id: event.id,
-                    fileName: fileName,
-                    kind: kind,
-                    timestamp: event.timestamp,
-                    actorTag: event.actorTag,
-                    artifactFilePath: artifactFilePath ?? "",
-                    byteCount: byteCount,
-                    sha256Hex: sha256Hex
-                )
-            )
-        case let .artifactRemoved(fileName, kind):
-            workbench.diagnostics.removeArtifact(fileName: fileName, kind: kind)
-        case .fileChanged:
-            handleFileChangedEvent(event)
-        case let .hookExecuted(decision, _) where decision.shouldDisplayInChatTimeline:
-            var activity = workbench.orchestration.liveActivity(for: event.sessionID)
-            activity.activeHarnessCategories.insert(.hooks)
-            workbench.orchestration.applyLiveActivity(activity, for: event.sessionID)
-            scheduleHookPulseReset(for: event.sessionID)
-        case let .subagentStateChanged(state, resetMemory):
-            handleSubagentStateChanged(event, state: state, resetMemory: resetMemory)
-        default:
-            break
-        }
-    }
-
-    private func handleFileChangedEvent(_ event: AgentSessionEvent) {
-        guard case let .fileChanged(
-            directoryPath, fileName, kind, addedLines, deletedLines
-        ) = event.payload else { return }
-        let rootPath = workbench.projects.selectedSession?.authority.rootDirectoryURL.path ?? ""
-        workbench.sourceControl.upsertChangedFile(
-            AgentChangedFileItem(
-                id: event.id,
-                directoryPath: directoryPath,
-                fileName: fileName,
-                kind: kind,
-                addedLines: addedLines,
-                deletedLines: deletedLines,
-                timestamp: event.timestamp,
-                actorTag: event.actorTag,
-                workspaceRootPath: rootPath
-            )
-        )
-        scheduleDebouncedContextGraphRefresh(for: event.sessionID)
-    }
-
-    private func handleSubagentStateChanged(
-        _ event: AgentSessionEvent,
-        state: SubagentLifecycleState,
-        resetMemory: Bool
-    ) {
-        workbench.orchestration.applySubagentLifecycle(
-            state,
-            for: event.actorTag,
-            resetMemory: resetMemory
-        )
-        if state == .working {
-            workbench.chatSession.setActorThinking(
-                actorTag: event.actorTag,
-                moduleSlot: .thinking,
-                sessionID: event.sessionID
-            )
-        } else {
-            workbench.chatSession.clearActorThinking(for: event.actorTag, sessionID: event.sessionID)
-            var activity = workbench.orchestration.liveActivity(for: event.sessionID)
-            activity.clearActiveModule(for: event.actorTag)
-            workbench.orchestration.applyLiveActivity(activity, for: event.sessionID)
-        }
-        if state == .working,
-           let workingContext = services.turnOrchestrator.subagentContextTracker.snapshotsBySubagent(
-               sessionID: event.sessionID,
-               declaredAgents: [event.actorTag]
-           )[event.actorTag] {
-            workbench.orchestration.applySubagentContext(workingContext, for: event.actorTag)
-        }
-    }
-
-    private func scheduleHookPulseReset(for sessionID: UUID) {
-        hookPulseResetTasksBySessionID[sessionID]?.cancel()
-        hookPulseResetTasksBySessionID[sessionID] = Task { [weak self] in
-            try? await Task.sleep(for: Tokens.hookPulseDuration)
-            guard !Task.isCancelled, let self else { return }
-            var activity = self.workbench.orchestration.liveActivity(for: sessionID)
-            activity.activeHarnessCategories.remove(.hooks)
-            self.workbench.orchestration.applyLiveActivity(activity, for: sessionID)
-            self.hookPulseResetTasksBySessionID.removeValue(forKey: sessionID)
-        }
-    }
-
-    private func handleContextQueryPulse(_ pulse: ContextGraphQueryPulseEvent) {
-        guard workbench.projects.selectedSessionID == pulse.sessionID else { return }
-        workbench.orchestration.recordContextGraphNodeAccess(
-            nodeID: pulse.nodeID,
-            actorTag: pulse.actorTag
-        )
-        contextPulseResetTasksByNodeID[pulse.nodeID]?.cancel()
-        contextPulseResetTasksByNodeID[pulse.nodeID] = Task { [weak self] in
-            try? await Task.sleep(for: Tokens.contextQueryPulseDuration)
-            guard !Task.isCancelled, let self else { return }
-            self.workbench.orchestration.clearActiveContextGraphPulse(nodeID: pulse.nodeID)
-            self.contextPulseResetTasksByNodeID.removeValue(forKey: pulse.nodeID)
-        }
     }
 
     package func scheduleDebouncedContextGraphRefresh(for sessionID: UUID?) {

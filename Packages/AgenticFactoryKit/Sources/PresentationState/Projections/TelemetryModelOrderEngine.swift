@@ -1,4 +1,4 @@
-// ABOUTME: Domain/ValueObjects/TelemetryModelOrderEngine.swift
+// ABOUTME: PresentationState/Projections/TelemetryModelOrderEngine.swift
 // ROLE: Детерминированный движок упорядочивания карточек моделей обсерватории с инвариантом Pinned → Unpinned.
 // BOUNDARIES: Чистая неизолированная структура Value Type без SwiftUI, состояния и файлового I/O.
 // CONTEXT: Зеркалирует PipelineSubagentGridOrderEngine для горизонтального Drag & Drop и Pin моделей в средней зоне.

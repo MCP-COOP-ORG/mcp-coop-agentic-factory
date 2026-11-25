@@ -1,10 +1,11 @@
-// ABOUTME: DomainTests/PipelineMissionControlModelsTests.swift
+// ABOUTME: PresentationStateTests/PipelineMissionControlModelsTests.swift
 // ROLE: Модульные тесты алгоритмов сетки субагентов и проекций когнитивных слотов карты Pipeline.
 // BOUNDARIES: Запрещены зависимости от SwiftUI, AppKit, XCTest и сетевого или дискового ввода-вывода.
 // CONTEXT: Верифицирует детерминированность PipelineSubagentGridOrderEngine и PipelineSlotResolutionSummary на граничных случаях.
 
 import Domain
 import Foundation
+@testable import PresentationState
 import Testing
 
 @Suite("Pipeline Mission Control Models")

@@ -117,7 +117,7 @@ extension LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
     ) -> DiagnosticsActionPort {
-        var port = buildBrowserDiagnosticsPort(services: services, coordinator: coordinator)
+        var port = DiagnosticsActionPort()
         port.loadDiagnostics = { sessionID in
             let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
             let loaded = await loadDiagnosticsOffMainActor(
@@ -129,8 +129,7 @@ extension LiveOrchestrationAndInspectorPorts {
             )
             return DiagnosticsSnapshot(
                 logs: loaded.logs,
-                artifacts: loaded.artifacts,
-                browserHostFacts: services.browserSessionRegistry.hostFacts(for: sessionID)
+                artifacts: loaded.artifacts
             )
         }
         port.clearLogs = { sessionID in
@@ -151,13 +150,6 @@ extension LiveOrchestrationAndInspectorPorts {
                 kind: artifact.kind,
                 actorTag: artifact.actorTag
             )
-        }
-        port.setBrowserInteractiveTakeover = { sessionID, isActive in
-            services.browserSessionRegistry.session(for: sessionID)?.setInteractiveTakeoverEnabled(isActive)
-            return services.browserSessionRegistry.hostFacts(for: sessionID)
-        }
-        port.closeBrowserSession = { sessionID in
-            await services.sandboxPolicyService.cleanupBrowserSession(sessionID)
         }
         attachSecurityAuditHandlers(to: &port, services: services)
         return port

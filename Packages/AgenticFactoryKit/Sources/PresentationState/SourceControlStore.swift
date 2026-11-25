@@ -18,8 +18,8 @@ package enum SourceControlSortOrder: String, CaseIterable, Sendable, Equatable {
 package final class SourceControlStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var changedFiles: [AgentChangedFileItem]
-    package var selectedChangeKindFilter: AgentChangeKind?
-    package var sortOrder: SourceControlSortOrder = .path
+    package private(set) var selectedChangeKindFilter: AgentChangeKind?
+    package private(set) var sortOrder: SourceControlSortOrder = .path
     package private(set) var unpushedCommits: [AgentUnpushedCommitItem]
     package private(set) var branchName: String?
     package private(set) var availableBranches: [String]
@@ -52,6 +52,16 @@ package final class SourceControlStore: SessionScopedStore {
         self.shadowDryRunOutcome = shadowDryRunOutcome
         self.port = port
         self.formatError = formatError
+    }
+
+    // MARK: - Намерения фильтрации и сортировки
+
+    package func setChangeKindFilter(_ kind: AgentChangeKind?) {
+        selectedChangeKindFilter = kind
+    }
+
+    package func setSortOrder(_ order: SourceControlSortOrder) {
+        sortOrder = order
     }
 
     // MARK: - Вычисляемые проекции дерева изменений

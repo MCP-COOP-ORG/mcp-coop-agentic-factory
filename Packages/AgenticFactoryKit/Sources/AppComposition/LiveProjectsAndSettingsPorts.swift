@@ -142,16 +142,15 @@ package enum LiveProjectsAndSettingsPorts {
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
     ) -> ProjectsActionPort {
-        ProjectsActionPort(
+        let lifecycle = makeSessionLifecycleCoordinator(services: services, coordinator: coordinator)
+        return ProjectsActionPort(
             loadCatalog: makeLoadCatalogHandler(services: services),
             pickAndAddProject: {
                 guard let selectedURL = services.workspaceSystem.pickProjectDirectory() else { return nil }
                 return try services.catalogService.registerOrUpdateProject(at: selectedURL)
             },
             addProjectAtURL: { try services.catalogService.registerOrUpdateProject(at: $0) },
-            removeProject: {
-                try await removeProjectWithSessions(services: services, coordinator: coordinator, projectID: $0)
-            },
+            removeProject: { try await lifecycle.removeProjectWithSessions(projectID: $0) },
             setProjectTrusted: {
                 try await updateProjectTrust(services: services, coordinator: coordinator, projectID: $0, isTrusted: $1)
             },
@@ -165,9 +164,7 @@ package enum LiveProjectsAndSettingsPorts {
             markSessionRead: { id, unread in
                 try await mutateManifest(services: services, sessionID: id) { $0.isUnread = unread }
             },
-            deleteSession: {
-                try await deleteSessionCompletely(services: services, coordinator: coordinator, sessionID: $0)
-            },
+            deleteSession: { try await lifecycle.deleteSessionCompletely(sessionID: $0) },
             isSessionEmpty: { await services.kernel.isSessionUnusedAndEmpty(sessionID: $0) },
             promoteScratchToProject: { try await promoteSessionToProject(
                 services: services,
@@ -251,23 +248,52 @@ package enum LiveProjectsAndSettingsPorts {
         return updated
     }
 
-    private static func removeProjectWithSessions(
+    private static func makeSessionLifecycleCoordinator(
         services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox,
-        projectID: UUID
-    ) async throws {
-        let ownedSessionIDs = await collectOwnedProjectSessionIDsOffMainActor(
+        coordinator: WorkbenchCoordinatorBox
+    ) -> SessionLifecycleCoordinator {
+        let dependencies = SessionLifecycleDependencies(
+            kernel: services.kernel,
+            catalogService: services.catalogService,
             projectConfigStore: services.projectConfigStore,
             sessionEventStore: services.sessionEventStore,
-            projectID: projectID
+            turnOrchestrator: services.turnOrchestrator,
+            sandboxPolicyService: services.sandboxPolicyService,
+            egressProxyService: services.egressProxyService,
+            zeroSecretGateway: services.zeroSecretGateway,
+            appleContainerRuntime: services.appleContainerRuntime,
+            disconnectMCPWorkspace: { rootPath in
+                await services.mcpSessionPool.disconnectWorkspace(rootPath: rootPath)
+            }
         )
-        for sessionID in ownedSessionIDs {
-            try await deleteSessionCompletely(services: services, coordinator: coordinator, sessionID: sessionID)
-        }
-        try await deleteProjectConfigOffMainActor(
-            catalogService: services.catalogService,
-            projectID: projectID
+        let hooks = SessionLifecycleHooks(
+            resolveManifest: { sessionID in
+                await coordinator.resolveManifest(using: services, sessionID: sessionID)
+            },
+            cancelEscalations: { sessionID in
+                coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
+            },
+            clearStagedShadowDeltas: { sessionID in
+                let staleDeltaIDs = services.stagedShadowDeltasByID
+                    .filter { $0.value.sessionID == sessionID }
+                    .map(\.key)
+                for deltaID in staleDeltaIDs {
+                    services.stagedShadowDeltasByID.removeValue(forKey: deltaID)
+                }
+            },
+            evictUIAndTerminalSession: { sessionID in
+                coordinator.onEvictTerminalSession?(sessionID)
+                coordinator.workbench?.chatSession.evictSession(sessionID)
+                coordinator.workbench?.promptComposer.evictSession(sessionID)
+                coordinator.workbench?.orchestration.evictSession(sessionID)
+            },
+            clearLastActiveSessionIfMatching: { sessionID in
+                if services.profileStore.lastActiveSessionID == sessionID {
+                    services.profileStore.lastActiveSessionID = nil
+                }
+            }
         )
+        return SessionLifecycleCoordinator(dependencies: dependencies, hooks: hooks)
     }
 
     private static func updateProjectTrust(
@@ -333,61 +359,6 @@ package enum LiveProjectsAndSettingsPorts {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
         return promoted
-    }
-
-    @concurrent
-    private static func collectOwnedProjectSessionIDsOffMainActor(
-        projectConfigStore: ProjectConfigStore,
-        sessionEventStore: JSONLSessionEventStore,
-        projectID: UUID
-    ) async -> [UUID] {
-        let project = try? projectConfigStore.loadProjectConfig(id: projectID)
-        let allManifests = await (try? sessionEventStore.loadAllManifests()) ?? []
-        return allManifests
-            .filter { $0.belongsToProject(id: projectID, rootDirectoryPath: project?.rootDirectoryPath) }
-            .map(\.sessionID)
-    }
-
-    @concurrent
-    private static func deleteProjectConfigOffMainActor(
-        catalogService: SessionCatalogService,
-        projectID: UUID
-    ) async throws {
-        try catalogService.deleteProjectConfig(id: projectID)
-    }
-
-    private static func deleteSessionCompletely(
-        services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox,
-        sessionID: UUID
-    ) async throws {
-        let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID)
-        services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
-        await services.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
-        coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
-        services.sandboxPolicyService.clearSessionPermissionRules(for: sessionID)
-        await services.egressProxyService.clearSessionAllowedDomains(for: sessionID)
-        await services.zeroSecretGateway.evictSession(sessionID)
-        await services.appleContainerRuntime.evictSession(chatSessionID: sessionID)
-        if let isolatedPath = manifest?.authority.checkoutContext?.isolatedDirectoryPath, !isolatedPath.isEmpty {
-            await services.mcpSessionPool.disconnectWorkspace(rootPath: isolatedPath)
-        } else if let manifest, manifest.authority.mode.isScratch {
-            await services.mcpSessionPool.disconnectWorkspace(rootPath: manifest.authority.rootDirectoryURL.path)
-        }
-        let staleDeltaIDs = services.stagedShadowDeltasByID
-            .filter { $0.value.sessionID == sessionID }
-            .map(\.key)
-        for deltaID in staleDeltaIDs {
-            services.stagedShadowDeltasByID.removeValue(forKey: deltaID)
-        }
-        coordinator.onEvictTerminalSession?(sessionID)
-        coordinator.workbench?.chatSession.evictSession(sessionID)
-        coordinator.workbench?.promptComposer.evictSession(sessionID)
-        coordinator.workbench?.orchestration.evictSession(sessionID)
-        try await services.kernel.deleteSession(sessionID: sessionID)
-        if services.profileStore.lastActiveSessionID == sessionID {
-            services.profileStore.lastActiveSessionID = nil
-        }
     }
 
     private static func mutateManifest(

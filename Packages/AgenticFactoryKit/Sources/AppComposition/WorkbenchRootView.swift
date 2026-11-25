@@ -91,7 +91,7 @@ public struct WorkbenchRootView: View {
                         case .prompt:
                             PromptComposerControlBarView(
                                 onPermissionModeSelected: { mode in
-                                    workbench.promptComposer.localPermissionMode = mode
+                                    workbench.promptComposer.syncLocalPermissionMode(mode)
                                 }
                             )
                         case .terminal:
@@ -104,7 +104,7 @@ public struct WorkbenchRootView: View {
                         PromptComposerWidget(
                             showsControlBar: false,
                             onPermissionModeSelected: { mode in
-                                workbench.promptComposer.localPermissionMode = mode
+                                workbench.promptComposer.syncLocalPermissionMode(mode)
                             }
                         )
                     case .terminal:
@@ -142,6 +142,8 @@ public struct WorkbenchRootView: View {
             }
         )
         .environment(workbench.modalRouter)
+        .environment(workbench.context)
+        .environment(workbench.dispatcher)
         .environment(workbench.settings)
         .environment(workbench.projects)
         .environment(workbench.chatSession)
@@ -149,18 +151,16 @@ public struct WorkbenchRootView: View {
         .environment(workbench.orchestration)
         .environment(workbench.sourceControl)
         .environment(workbench.diagnostics)
+        .environment(workbench.browserSession)
         .environment(manager)
         .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
         .accessibilityIdentifier(AppAccessibilityIDs.Shell.workbenchRoot)
         .task {
             await workbench.settings.refreshOCIImageStatus()
-            let isReady = workbench.settings.ociImageStatus.isReady
-            workbench.chatSession.updateMicroVMImageReady(isReady)
-            workbench.promptComposer.enforceMicroVMGating(isMicroVMReady: isReady)
+            workbench.dispatcher.dispatch(.updateMicroVMImageReady(workbench.settings.ociImageStatus.isReady))
         }
         .onChange(of: workbench.settings.ociImageStatus.isReady) { _, isReady in
-            workbench.chatSession.updateMicroVMImageReady(isReady)
-            workbench.promptComposer.enforceMicroVMGating(isMicroVMReady: isReady)
+            workbench.dispatcher.dispatch(.updateMicroVMImageReady(isReady))
         }
     }
 }

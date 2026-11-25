@@ -5,6 +5,7 @@
 
 import DesignSystem
 import Domain
+import PresentationState
 import SwiftUI
 
 /// Нижняя сетка из 3 постоянных аналитических карточек равной высоты.

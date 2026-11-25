@@ -27,18 +27,18 @@ struct ProjectsStoreSearchAndArchiveTests {
         )
 
         // 2. Порог поиска < 3 не фильтрует и не раскрывает проекты.
-        store.searchQuery = "Al"
+        store.setSearchQuery("Al")
         #expect(!store.isSearchActive)
         #expect(store.filteredProjects.count == 2)
         #expect(!store.isProjectExpanded(fixture.projectBID))
 
         // 3. Поиск >= 3 фильтрует и автоматически раскрывает все совпавшие проекты и архивы.
-        store.searchQuery = "Hidden"
+        store.setSearchQuery("Hidden")
         #expect(store.isSearchActive)
         #expect(store.filteredProjects.map(\.id) == [fixture.projectBID])
         #expect(store.isProjectExpanded(fixture.projectBID))
         #expect(store.isProjectArchivedExpanded(fixture.projectBID))
-        store.searchQuery = ""
+        store.setSearchQuery("")
 
         // 4. Пины внутри проекта идут первыми, а проектные пины не попадают во вкладку Conversations.
         #expect(
@@ -52,7 +52,7 @@ struct ProjectsStoreSearchAndArchiveTests {
 
         // 6. Сортировка Name vs Recent.
         #expect(store.filteredProjects.map(\.id) == [fixture.projectAID, fixture.projectBID])
-        store.sortOrder = .name
+        store.setSortOrder(.name)
         #expect(store.filteredProjects.map(\.id) == [fixture.projectBID, fixture.projectAID])
 
         // 7. Архивация активной сессии автоматически переключает выбор на оставшуюся сессию в том же проекте.

@@ -24,7 +24,7 @@ private enum ModalHostTokens {
 private struct WorkbenchModalHostModifier: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(ProjectsStore.self) private var projectsStore: ProjectsStore?
-    @Environment(DiagnosticsStore.self) private var diagnosticsStore: DiagnosticsStore?
+    @Environment(BrowserSessionStore.self) private var browserSessionStore: BrowserSessionStore?
 
     let router: ModalRouter
     let manager: LanguageManager
@@ -203,7 +203,7 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                     BrowserWebViewHostRepresentable(
                         sessionID: sessionID,
                         registry: browserSessionRegistry,
-                        isInteractive: diagnosticsStore?.isBrowserTakeoverActive ?? false,
+                        isInteractive: browserSessionStore?.isBrowserTakeoverActive ?? false,
                         cornerRadius: DSRadius.sm
                     )
                 }

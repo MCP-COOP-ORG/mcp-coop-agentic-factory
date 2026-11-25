@@ -73,7 +73,14 @@ package struct DiagnosticsArtifactsWidget: View {
     }
 
     private var filterHeaderRow: some View {
-        @Bindable var store = diagnosticsStore
+        let kindBinding = Binding(
+            get: { diagnosticsStore.selectedArtifactKindFilter },
+            set: { diagnosticsStore.setArtifactKindFilter($0) }
+        )
+        let actorBinding = Binding(
+            get: { diagnosticsStore.selectedArtifactActorFilter },
+            set: { diagnosticsStore.setArtifactActorFilter($0) }
+        )
 
         return HStack(spacing: DSSpacing.xs) {
             DSIconFilterBar(
@@ -81,7 +88,7 @@ package struct DiagnosticsArtifactsWidget: View {
                 allTooltip: AppStrings.Diagnostics.allTooltip(manager: languageManager),
                 allAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsKindFilterAll,
                 items: kindFilterItems,
-                selection: $store.selectedArtifactKindFilter
+                selection: kindBinding
             )
 
             Spacer(minLength: 0)
@@ -91,20 +98,20 @@ package struct DiagnosticsArtifactsWidget: View {
                     title: AppStrings.Diagnostics.artifactsSortNewest(manager: languageManager),
                     isSelected: diagnosticsStore.artifactSortOrder == .newest
                 ) {
-                    diagnosticsStore.artifactSortOrder = .newest
+                    diagnosticsStore.setArtifactSortOrder(.newest)
                 }
 
                 DSMenuOptionButton(
                     title: AppStrings.Diagnostics.artifactsSortName(manager: languageManager),
                     isSelected: diagnosticsStore.artifactSortOrder == .name
                 ) {
-                    diagnosticsStore.artifactSortOrder = .name
+                    diagnosticsStore.setArtifactSortOrder(.name)
                 }
 
                 Divider()
 
                 DiagnosticsActorFilterMenuSection(
-                    selectedActor: $store.selectedArtifactActorFilter,
+                    selectedActor: actorBinding,
                     languageManager: languageManager
                 )
             } label: {

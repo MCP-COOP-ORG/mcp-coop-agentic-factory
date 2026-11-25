@@ -13,13 +13,14 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["observable-stores", "action-ports", "modal-routing"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/AppWorkspaceContext.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/BrowserSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionLiveState.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+InteractiveActions.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+LiveState.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+Queue.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+TimelineFeatures.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore.swift"
-  - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+Browser.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+SecurityAudit.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ModalRouter.swift"
@@ -33,6 +34,15 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+OrchestrationAndInspector.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+Telemetry.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ChatAnchorRailModel.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ContextGraphProjectionEngine.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/PipelineMissionControlModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/TelemetryModelOrderEngine.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/TelemetryObservatoryAnalyticsModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/TelemetryObservatoryModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/TelemetryObservatoryProjectionEngine+Analytics.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/TelemetryObservatoryProjectionEngine+Models.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/TelemetryObservatoryProjectionEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Projections.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore.swift"
@@ -43,12 +53,17 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchAction.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchEventDispatcher.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchStateContainer.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/HarnessControlDeckFeaturesTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/AppWorkspaceContextTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAnchorRailModelTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAndPromptComposerStoresTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatConveyorQueueTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatTimelineFeaturesStoreTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ContextGraphProjectionEngineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsAndWorkbenchContainerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsClearAndErrorFormatterTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsStoreBrowserTests.swift"
@@ -59,9 +74,12 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreHarnessTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStorePipelineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreTelemetryTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PipelineMissionControlModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreSearchAndArchiveTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/TelemetryObservatoryProjectionTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/WorkbenchEventDispatcherTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ZeroTrustSandboxStoresTests.swift"
 relations:
   - type: "CONTAINS"
@@ -88,8 +106,8 @@ relations:
 Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds.
 
 ## 1. Architectural Role
-- Houses ProjectsStore, ChatSessionStore (including sticky Read-Only dismissal), PromptComposerStore (with hybrid `/` and `@` menu/submenu keyboard navigation and fuzzy ranking), OrchestrationStore, SourceControlStore, DiagnosticsStore, SettingsStore, and ModalRouter.
-- Isolates high-frequency typing, caret tracking, and autocomplete navigation in PromptComposerStore away from ChatSessionStore and supplies instant .previewMock factories for hostless previews and tests.
+- Houses `AppWorkspaceContext` (SSOT for selected project/session/actor/Micro-VM readiness), `WorkbenchEventDispatcher` (single UDF `reduce(RuntimeDomainEvent)` / `dispatch(WorkbenchAction)` hub), `ProjectsStore`, `ChatSessionStore`, `PromptComposerStore`, `OrchestrationStore` (with 4 ISP sub-ports), `SourceControlStore`, `DiagnosticsStore`, `BrowserSessionStore`, `SettingsStore`, `ModalRouter`, and pure UI-only `Projections/`.
+- Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, enforces `private(set)`/`internal(set)` intent mutations, and supplies instant `.previewMock` factories.
 
 ## 2. Hard Invariants & Boundaries
 - Depends solely on Domain; forbids SwiftUI, AppKit, WebKit, Engine*, or PlatformServices imports and never performs direct disk, Git, or network I/O.

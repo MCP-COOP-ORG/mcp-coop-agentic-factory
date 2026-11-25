@@ -46,14 +46,6 @@ private struct OnlineRunnerCallbacksBundle: Sendable {
     let onTelemetry: @Sendable (CognitiveStepTelemetryReport) async -> Void
 }
 
-private struct RunnerDispatchCallbacks: Sendable {
-    let onActiveModuleChanged: @Sendable (AgentModelModuleKind) async -> Void
-    let onChunkEmitted: @Sendable (String) async -> Void
-    let onPartialStepReset: @Sendable () async -> Void
-    let onStepStarted: @Sendable (ConversationAgentStepItem) async -> Void
-    let onStepCompleted: @Sendable (ConversationAgentStepItem) async -> Void
-}
-
 extension AgentKernel {
     func runOnlineRunner(input: OnlineTurnRunnerInput) async -> (outcome: AgentReActLoopOutcome, wasCancelled: Bool) {
         let runnerCallbacks = makeOnlineRunnerCallbacks(input: input)
@@ -153,21 +145,9 @@ extension AgentKernel {
         request: AgentKernelOnlineTurnRequest,
         extracted: SlashCommandExtractedOutput
     ) async {
-        guard request.actorTag == .mainAgent,
-              extracted.grillQuestion == nil,
-              extracted.cleanedMarkdownText.trimmedNonEmpty != nil else {
+        guard TurnRunnerBridgeService().shouldAutoExitGrillMode(request: request, extracted: extracted) else {
             return
         }
-        let explicitKind = request.parsedInvocation?.explicitDescriptor?.source.builtInKind
-        let effectiveKind: BuiltInSlashCommandKind? = switch explicitKind {
-        case .plan, .grillMe:
-            explicitKind
-        case .goal:
-            nil
-        default:
-            request.activeStickyMode?.commandKind
-        }
-        guard effectiveKind == .grillMe else { return }
         try? await recordStickyModeChanged(nil, sessionID: request.sessionID, actorTag: request.actorTag)
     }
 
@@ -178,34 +158,20 @@ extension AgentKernel {
         steps: [ConversationAgentStepItem],
         existingChangedFiles: [AgentChangedFileItem]
     ) async {
-        for relativePath in modifiedPaths {
-            let nsPath = relativePath as NSString
-            let fileName = nsPath.lastPathComponent
-            let attributedToSubagent = (actorTag == .mainAgent)
-                && existingChangedFiles.contains { $0.relativePath == relativePath && $0.actorTag.isSubAgent }
-                && !steps.contains { isWriteOrEditStep($0, relativePath: relativePath, fileName: fileName) }
-            guard !attributedToSubagent else { continue }
-            let dir = InspectorFileSyntaxTokens.normalizeDirectoryPath(nsPath.deletingLastPathComponent)
+        let filtered = TurnRunnerBridgeService().filterAttributedModifiedPaths(
+            modifiedPaths,
+            actorTag: actorTag,
+            steps: steps,
+            existingChangedFiles: existingChangedFiles
+        )
+        for item in filtered {
             try? await recordFileChange(
                 sessionID: sessionID,
-                directoryPath: dir,
-                fileName: fileName,
+                directoryPath: item.directoryPath,
+                fileName: item.fileName,
                 kind: .modified,
                 actorTag: actorTag
             )
-        }
-    }
-
-    private func isWriteOrEditStep(
-        _ step: ConversationAgentStepItem,
-        relativePath: String,
-        fileName: String
-    ) -> Bool {
-        switch step.kind {
-        case .tool(.writeFile), .tool(.editFile):
-            step.filePath == relativePath || step.targetLabel == fileName
-        default:
-            false
         }
     }
 
@@ -261,26 +227,14 @@ extension AgentKernel {
         input: OnlineTurnRunnerInput,
         stepCounter: NonisolatedStepIndexCounter
     ) -> @Sendable (CognitiveStepTelemetryReport) async -> Void {
-        let sessionID = input.sessionID
-        let turnID = input.turnID
-        let turnIndex = input.turnIndex
-        let request = input.request
         let runningTurn = input.runningTurn
         let callbacks = input.callbacks
+        let bridgeService = TurnRunnerBridgeService()
         return { [self] report in
-            let record = AgentTelemetryStepRecord(
-                projectID: request.projectID, projectName: request.projectName, sessionID: sessionID, turnID: turnID,
-                turnIndex: turnIndex, promptPreview: request.fallbackPromptText, stepIndex: stepCounter.next(),
-                agentActor: report.actorTag, engineeringMode: request.engineeringMode, moduleKind: report.moduleKind,
-                providerKind: report.providerKind, modelID: report.modelID, modelDisplayName: report.modelDisplayName,
-                usage: report.usage, systemPromptTokens: report.systemPromptTokens,
-                declaredToolCount: report.declaredToolCount,
-                toolCallsEmittedCount: report.toolCallsEmittedCount, ttftMilliseconds: report.ttftMilliseconds,
-                durationMilliseconds: report.durationMilliseconds, finishStatus: report.finishStatus,
-                cacheAnalytics: report.cacheAnalytics,
-                toolExecutionDurationMilliseconds: report.toolExecutionDurationMilliseconds,
-                toolFailuresCount: report.toolFailuresCount,
-                wasFailoverAttempt: report.wasFailoverAttempt
+            let record = bridgeService.makeTelemetryStepRecord(
+                input: input,
+                stepIndex: stepCounter.next(),
+                report: report
             )
             try? await self.recordTelemetryStep(record)
             await callbacks.onTelemetryUpdated(runningTurn)
@@ -386,29 +340,21 @@ extension AgentKernel {
         return (res.value, res.wasCancelled)
     }
 
+    func bridgingTurnCallbacks(
+        _ callbacks: AgentKernelTurnCallbacks,
+        sessionID: UUID
+    ) -> AgentKernelTurnCallbacks {
+        TurnRunnerBridgeService().bridgingTurnCallbacks(callbacks, sessionID: sessionID, eventBus: eventBus)
+    }
+
     private func makeRunnerDispatchCallbacks(
         actorTag: AgentActorTag,
         callbacks: AgentKernelTurnCallbacks
     ) -> RunnerDispatchCallbacks {
-        RunnerDispatchCallbacks(
-            onActiveModuleChanged: { await callbacks.onActiveModuleChanged(actorTag, $0) },
-            onChunkEmitted: { await callbacks.onChunkEmitted(actorTag, $0) },
-            onPartialStepReset: { await callbacks.onPartialStepReset(actorTag) },
-            onStepStarted: { await callbacks.onStepStarted(actorTag, $0) },
-            onStepCompleted: { await callbacks.onStepCompleted(actorTag, $0) }
-        )
+        TurnRunnerBridgeService().makeRunnerDispatchCallbacks(actorTag: actorTag, callbacks: callbacks)
     }
 
     private func makeCognitiveGraphConfig(input: OnlineTurnRunnerInput) -> CognitiveGraphTurnConfiguration {
-        CognitiveGraphTurnConfiguration(
-            thinkingSystemPrompt: input.thinkingSystemPrompt,
-            decisionSystemPrompt: input.decisionSystemPrompt,
-            executionSystemPrompt: input.executionSystemPrompt,
-            thinkingChain: input.request.thinkingChain,
-            decisionChain: input.request.decisionChain,
-            executionChain: input.executionChain,
-            mcpThinkingTools: input.thinkingTools,
-            mcpExecutionTools: input.executionTools
-        )
+        TurnRunnerBridgeService().makeCognitiveGraphConfig(input: input)
     }
 }

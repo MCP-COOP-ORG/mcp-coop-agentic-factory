@@ -1,8 +1,9 @@
-// ABOUTME: Domain/ValueObjects/TelemetryObservatoryProjectionEngine+Models.swift
+// ABOUTME: PresentationState/Projections/TelemetryObservatoryProjectionEngine+Models.swift
 // ROLE: Сбор и группировка шагов телеметрии по привязанным моделям и слотам когнитивного пайплайна.
 // BOUNDARIES: Чистые nonisolated-функции без состояния, SwiftUI, Swift Charts, сетевых вызовов и I/O.
 // CONTEXT: Выделяет агрегацию моделей и слотов из TelemetryObservatoryProjectionEngine для соблюдения потолка строк.
 
+package import Domain
 import Foundation
 
 extension TelemetryObservatoryProjectionEngine {

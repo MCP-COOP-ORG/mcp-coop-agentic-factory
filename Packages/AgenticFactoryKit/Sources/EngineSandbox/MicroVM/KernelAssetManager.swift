@@ -137,14 +137,7 @@ package actor KernelAssetManager: KernelAssetManaging {
                 * SandboxSecurityTokens.millisecondsPerSecond,
             tier: .seatbeltProcess
         )
-        let runner = SandboxProcessRunner(
-            useSeatbeltWrapper: false,
-            throwOnTimeout: true,
-            defaultQuota: SandboxResourceQuota(
-                commandTimeoutSeconds: SandboxTokens.kernelExtractionTimeoutSeconds,
-                maxOutputBytes: SandboxSecurityTokens.defaultOutputBytes
-            )
-        )
+        let runner = BoundaryProcessExecutor()
         let result = try await runner.execute(command: command, authority: authority)
         guard result.exitCode == 0 else {
             throw SandboxExecutionError.microVMRuntimeUnavailable(

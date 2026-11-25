@@ -106,15 +106,7 @@ extension LiveChatAndComposerPorts {
         sessionID: UUID,
         actorTag: AgentActorTag
     ) async throws -> ChatTimelineSnapshot {
-        let turnToken = coordinator.workbench?.chatSession.activeTurnToken(for: sessionID)
-        let callbacks = makeTurnCallbacks(
-            TurnCallbacksContext(
-                services: services,
-                coordinator: coordinator,
-                sessionID: sessionID,
-                turnToken: turnToken
-            )
-        )
+        let callbacks = AgentKernelTurnCallbacks()
         var initialActivity = PipelineLiveActivityState(isMainAgentWorking: true)
         initialActivity.setActiveModule(.thinking, for: actorTag)
         coordinator.workbench?.orchestration.applyLiveActivity(initialActivity, for: sessionID)

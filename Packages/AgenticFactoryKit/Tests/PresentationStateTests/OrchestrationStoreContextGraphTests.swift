@@ -43,9 +43,11 @@ struct OrchestrationStoreContextGraphTests {
     func `openContextNodeInObsidian делегирует путь в порт, а makeAtMentionCandidate формирует корректный @-меншен`() {
         var openedPaths: [String] = []
         let port = OrchestrationActionPort(
-            openContextNodeInObsidian: { path in
-                openedPaths.append(path)
-            }
+            contextGraph: ContextGraphActionPort(
+                openContextNodeInObsidian: { path in
+                    openedPaths.append(path)
+                }
+            )
         )
         let store = OrchestrationStore(
             activeSessionID: UUID(),

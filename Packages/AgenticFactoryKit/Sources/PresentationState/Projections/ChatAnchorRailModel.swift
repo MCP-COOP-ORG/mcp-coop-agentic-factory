@@ -1,4 +1,4 @@
-// ABOUTME: Domain/ValueObjects/ChatAnchorRailModel.swift
+// ABOUTME: PresentationState/Projections/ChatAnchorRailModel.swift
 // ROLE: Чистый доменный движок динамического схлопывания якорной навигации по промптам пользователя.
 // BOUNDARIES: Запрещены зависимости от SwiftUI, AppKit и геометрии скролла.
 // CONTEXT: Вычисляет скользящее окно точек и группы по 10 дальних сообщений для левого бордера ленты чата.

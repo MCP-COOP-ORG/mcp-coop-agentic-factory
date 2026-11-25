@@ -1,10 +1,11 @@
-// ABOUTME: DomainTests/ContextGraphProjectionEngineTests.swift
+// ABOUTME: PresentationStateTests/ContextGraphProjectionEngineTests.swift
 // ROLE: Юнит-тесты чистого движка проекции ContextGraphProjectionEngine (линзы, фильтры, Local Focus, скоуп субагентов, живой радар).
 // BOUNDARIES: Тестирует исключительно Domain без UI и файлового ввода-вывода.
 // CONTEXT: Гарантирует детерминированность и масштабируемость проекций карты контекста от 10 до 1000+ узлов.
 
 @testable import Domain
 import Foundation
+@testable import PresentationState
 import Testing
 
 @Suite("ContextGraphProjectionEngine")

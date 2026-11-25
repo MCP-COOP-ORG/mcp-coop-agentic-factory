@@ -1,8 +1,9 @@
-// ABOUTME: Domain/ValueObjects/PipelineMissionControlModels.swift
+// ABOUTME: PresentationState/Projections/PipelineMissionControlModels.swift
 // ROLE: Чистые доменные модели и алгоритмы раскладки сетки субагентов, живой активности и резолюции слотов Pipeline.
 // BOUNDARIES: Запрещены зависимости от SwiftUI, EngineRuntime, PresentationState и дискового ввода-вывода.
 // CONTEXT: Формирует детерминированную основу карты-пульта Pipeline для отображения оркестратора, сетки субагентов и когнитивных модулей.
 
+package import Domain
 package import Foundation
 
 // MARK: - Категории харнесса и живая активность пульта

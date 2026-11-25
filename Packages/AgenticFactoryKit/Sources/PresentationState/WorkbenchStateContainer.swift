@@ -8,6 +8,8 @@ import Observation
 /// Единый контейнер независимых `@Observable`-сторов приложения для DI в `AppComposition` и `#Preview`.
 @Observable
 package final class WorkbenchStateContainer {
+    package let context: AppWorkspaceContext
+    package let dispatcher: WorkbenchEventDispatcher
     package let modalRouter: ModalRouter
     package let settings: SettingsStore
     package let projects: ProjectsStore
@@ -16,6 +18,7 @@ package final class WorkbenchStateContainer {
     package let orchestration: OrchestrationStore
     package let sourceControl: SourceControlStore
     package let diagnostics: DiagnosticsStore
+    package let browserSession: BrowserSessionStore
 
     package init(
         modalRouter: ModalRouter = ModalRouter(),
@@ -25,8 +28,11 @@ package final class WorkbenchStateContainer {
         promptComposer: PromptComposerStore = PromptComposerStore(),
         orchestration: OrchestrationStore = OrchestrationStore(),
         sourceControl: SourceControlStore = SourceControlStore(),
-        diagnostics: DiagnosticsStore = DiagnosticsStore()
+        diagnostics: DiagnosticsStore = DiagnosticsStore(),
+        browserSession: BrowserSessionStore = BrowserSessionStore(),
+        context: AppWorkspaceContext = AppWorkspaceContext()
     ) {
+        self.context = context
         self.modalRouter = modalRouter
         self.settings = settings
         self.projects = projects
@@ -35,6 +41,22 @@ package final class WorkbenchStateContainer {
         self.orchestration = orchestration
         self.sourceControl = sourceControl
         self.diagnostics = diagnostics
+        self.browserSession = browserSession
+        self.browserSession.onScreenshotArtifactCaptured = { [weak diagnostics] artifact in
+            diagnostics?.upsertArtifact(artifact)
+        }
+        self.dispatcher = WorkbenchEventDispatcher(
+            context: context,
+            modalRouter: modalRouter,
+            settings: settings,
+            projects: projects,
+            chatSession: chatSession,
+            promptComposer: promptComposer,
+            orchestration: orchestration,
+            sourceControl: sourceControl,
+            diagnostics: diagnostics,
+            browserSession: browserSession
+        )
     }
 
     /// Создаёт полностью изолированный пустой контейнер с `.noop`-портами.
@@ -48,15 +70,24 @@ package final class WorkbenchStateContainer {
         if projects.selectedSession == nil {
             projects.selectSession(PresentationPreviewSeeds.projectSessionID)
         }
+        let chatSession = ChatSessionStore.previewMock()
+        let context = AppWorkspaceContext(
+            selectedProjectID: projects.activeProjectID,
+            selectedSessionID: projects.selectedSessionID,
+            activeActorTag: chatSession.selectedActorTag,
+            isMicroVMImageReady: chatSession.isMicroVMImageReady
+        )
         return WorkbenchStateContainer(
             modalRouter: ModalRouter.previewMock(),
             settings: SettingsStore.previewMock(),
             projects: projects,
-            chatSession: ChatSessionStore.previewMock(),
+            chatSession: chatSession,
             promptComposer: PromptComposerStore.previewMock(),
             orchestration: OrchestrationStore.previewMock(),
             sourceControl: SourceControlStore.previewMock(),
-            diagnostics: DiagnosticsStore.previewMock()
+            diagnostics: DiagnosticsStore.previewMock(),
+            browserSession: BrowserSessionStore.previewMock(),
+            context: context
         )
     }
 

@@ -11,6 +11,16 @@ import Testing
 @Suite("OrchestrationStore Harness Control Deck")
 @MainActor
 struct OrchestrationStoreHarnessTests {
+    private func makeUpdatedMCPSnapshot() -> MCPServerSessionSnapshot {
+        MCPServerSessionSnapshot(
+            serverID: PresentationPreviewSeeds.sampleMCPServerID,
+            serverTitle: "Context7",
+            scope: .local,
+            transport: .streamableHTTP(url: "https://example.com/mcp"),
+            status: .connected(toolsCount: 6, resourcesCount: 1, promptsCount: 0)
+        )
+    }
+
     @Test
     func `Per-agent toggles, save/reset role defaults, and MCP pin/health/OAuth`() async {
         var savedDefaults: (AgentActorTag, Set<String>)?
@@ -19,22 +29,15 @@ struct OrchestrationStoreHarnessTests {
         var deletedSecret: (String, String)?
 
         let sa1 = AgentActorTag.subAgent(index: 1)
-        let updatedSnapshot = MCPServerSessionSnapshot(
-            serverID: PresentationPreviewSeeds.sampleMCPServerID,
-            serverTitle: "Context7",
-            scope: .local,
-            transport: .streamableHTTP(url: "https://example.com/mcp"),
-            status: .connected(toolsCount: 6, resourcesCount: 1, promptsCount: 0)
-        )
-
-        let port = OrchestrationActionPort(
+        let updatedSnapshot = makeUpdatedMCPSnapshot()
+        let port = OrchestrationActionPort(harness: HarnessActionPort(
             saveAgentHarnessRoleDefaults: { tag, ids in savedDefaults = (tag, ids) },
             resetAgentHarnessToRoleDefaults: { _, tag in resetCalledFor = tag },
             saveMCPRibbonSnapshot: { _, snapshot in pinnedSaved = snapshot },
             checkMCPServerHealth: { _, _ in updatedSnapshot },
             authenticateMCPServerOAuth: { _, _ in updatedSnapshot },
             deleteMCPSecret: { serverID, envKey in deletedSecret = (serverID, envKey) }
-        )
+        ))
 
         let store = OrchestrationStore(activeSessionID: UUID(), initialSnapshot: .previewSample, port: port)
         store.selectHarnessAgent(sa1)

@@ -1,0 +1,17 @@
+// ABOUTME: PresentationState/WorkbenchAction.swift
+// ROLE: Типизированные высокоуровневые пользовательские намерения (intents) для кросс-сторовых действий рабочего пространства.
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; не содержит обработчиков или побочных эффектов.
+// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+
+package import Domain
+package import Foundation
+
+/// Высокоуровневые кросс-сторовые пользовательские намерения рабочего пространства.
+package enum WorkbenchAction: Sendable, Equatable {
+    case selectSession(UUID?)
+    case deleteSession(UUID)
+    case updateMicroVMImageReady(Bool)
+    case selectActor(AgentActorTag?)
+    case submitCurrentPrompt(sessionID: UUID)
+    case clearSessionScopedState(sessionID: UUID)
+}

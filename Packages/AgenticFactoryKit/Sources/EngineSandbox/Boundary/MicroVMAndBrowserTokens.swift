@@ -71,7 +71,6 @@ package extension SandboxTokens {
     static let securityAuditFileName = "security-audit.jsonl"
     static let securityAuditRotatedFilePrefix = "security-audit-"
     static let securityAuditRotationMaxBytes: Int = 10_485_760
-    static let securityAuditStreamBufferCapacity: Int = 128
     static let securityAuditDefaultLoadLimit: Int = 200
 
     /// Возвращает директорию хранения журналов аудита безопасности `~/.mcp-coop/audit`.

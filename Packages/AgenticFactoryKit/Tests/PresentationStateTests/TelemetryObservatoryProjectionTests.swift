@@ -1,10 +1,11 @@
-// ABOUTME: DomainTests/TelemetryObservatoryProjectionTests.swift
+// ABOUTME: PresentationStateTests/TelemetryObservatoryProjectionTests.swift
 // ROLE: Юнит-тесты честной модели метаданных LLMModelTelemetryMetadata, проектора 3-зонной обсерватории и legacy JSONL.
 // BOUNDARIES: Тестирует исключительно чистые неизолированные типы Domain без UI и файловой системы.
 // CONTEXT: Верифицирует приоритет колец (HTTP -> Context -> Session Share), отсутствие фейковых $ и совместимость декодирования.
 
 @testable import Domain
 import Foundation
+@testable import PresentationState
 import Testing
 
 @Suite("TelemetryObservatoryProjectionEngine & Model Telemetry Metadata")

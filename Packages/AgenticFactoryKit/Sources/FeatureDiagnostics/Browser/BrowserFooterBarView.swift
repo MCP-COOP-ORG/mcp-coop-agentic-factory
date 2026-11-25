@@ -10,7 +10,7 @@ import PresentationState
 
 /// Нижняя панель управления XL-окна живого браузера песочницы.
 struct BrowserFooterBarView: View {
-    @Environment(DiagnosticsStore.self) private var diagnosticsStore
+    @Environment(BrowserSessionStore.self) private var browserSession
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -21,18 +21,18 @@ struct BrowserFooterBarView: View {
 
     private var modeBinding: Binding<BrowserInteractionMode> {
         Binding(
-            get: { diagnosticsStore.browserInteractionMode },
+            get: { browserSession.browserInteractionMode },
             set: { newMode in
-                Task { await diagnosticsStore.setBrowserInteractionMode(newMode) }
+                Task { await browserSession.setBrowserInteractionMode(newMode) }
             }
         )
     }
 
     private var viewportBinding: Binding<BrowserViewportPreset> {
         Binding(
-            get: { diagnosticsStore.browserViewportPreset },
+            get: { browserSession.browserViewportPreset },
             set: { newPreset in
-                Task { await diagnosticsStore.setBrowserViewportPreset(newPreset) }
+                Task { await browserSession.setBrowserViewportPreset(newPreset) }
             }
         )
     }
@@ -73,7 +73,7 @@ struct BrowserFooterBarView: View {
             accessibilityID: AppAccessibilityIDs.Diagnostics.browserModeSwitcher
         )
         .help(AppStrings.browserInteractionModeDescription(
-            diagnosticsStore.browserInteractionMode,
+            browserSession.browserInteractionMode,
             manager: languageManager
         ))
     }
@@ -105,7 +105,7 @@ struct BrowserFooterBarView: View {
 
     private var actionButtons: some View {
         HStack(spacing: DSSpacing.sm) {
-            if diagnosticsStore.browserScreenshotSavedBannerVisible {
+            if browserSession.browserScreenshotSavedBannerVisible {
                 DSBadge(
                     text: AppStrings.browserScreenshotSavedBanner(manager: languageManager),
                     tone: .success
@@ -113,7 +113,7 @@ struct BrowserFooterBarView: View {
             }
             screenshotButton
             openExternalButton
-            if diagnosticsStore.browserHostFacts?.pendingHandoff != nil {
+            if browserSession.browserHostFacts?.pendingHandoff != nil {
                 resumeAgentButton
             }
             closeSessionButton
@@ -122,7 +122,7 @@ struct BrowserFooterBarView: View {
 
     private var screenshotButton: some View {
         Button {
-            Task { await diagnosticsStore.captureBrowserScreenshot() }
+            Task { await browserSession.captureBrowserScreenshot() }
         } label: {
             DSButtonLabel(
                 AppStrings.browserScreenshotButton(manager: languageManager),
@@ -135,7 +135,7 @@ struct BrowserFooterBarView: View {
 
     private var openExternalButton: some View {
         Button {
-            Task { await diagnosticsStore.openCurrentURLInDefaultBrowser() }
+            Task { await browserSession.openCurrentURLInDefaultBrowser() }
         } label: {
             DSButtonLabel(
                 AppStrings.browserOpenExternalButton(manager: languageManager),
@@ -143,13 +143,13 @@ struct BrowserFooterBarView: View {
             )
         }
         .buttonStyle(.ds(.pill(tone: .neutral, size: .s)))
-        .disabled(!diagnosticsStore.canOpenCurrentURLInDefaultBrowser)
+        .disabled(!browserSession.canOpenCurrentURLInDefaultBrowser)
         .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserOpenExternalButton)
     }
 
     private var resumeAgentButton: some View {
         Button {
-            Task { await diagnosticsStore.resumeBrowserFromHandoff() }
+            Task { await browserSession.resumeBrowserFromHandoff() }
         } label: {
             DSButtonLabel(
                 AppStrings.browserResumeAgentButton(manager: languageManager),
@@ -163,7 +163,7 @@ struct BrowserFooterBarView: View {
     private var closeSessionButton: some View {
         Button {
             Task {
-                await diagnosticsStore.closeBrowserSession()
+                await browserSession.closeBrowserSession()
                 modalRouter.dismissSheet()
             }
         } label: {

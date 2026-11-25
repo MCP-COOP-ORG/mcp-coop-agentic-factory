@@ -10,7 +10,7 @@ import PresentationState
 
 /// Компактная профессиональная шапка XL-окна браузера песочницы.
 struct BrowserHeaderBarView: View {
-    @Environment(DiagnosticsStore.self) private var diagnosticsStore
+    @Environment(BrowserSessionStore.self) private var browserSession
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -22,15 +22,15 @@ struct BrowserHeaderBarView: View {
     }
 
     private var telemetry: BrowserPageTelemetrySnapshot {
-        diagnosticsStore.browserPageTelemetry
+        browserSession.browserPageTelemetry
     }
 
     private var horizonMode: BrowserNetworkHorizonMode {
-        diagnosticsStore.browserHostFacts?.horizonMode ?? .externalWeb
+        browserSession.browserHostFacts?.horizonMode ?? .externalWeb
     }
 
     private var hasSecurityAlerts: Bool {
-        guard let facts = diagnosticsStore.browserHostFacts else { return false }
+        guard let facts = browserSession.browserHostFacts else { return false }
         return !facts.blockedOrigins.isEmpty || !facts.detectedInjectionSignals.isEmpty
     }
 
@@ -56,7 +56,7 @@ struct BrowserHeaderBarView: View {
             progressIndicatorBar
             DSDivider()
         }
-        .onChange(of: diagnosticsStore.browserHostFacts?.currentURL, initial: true) { _, newURL in
+        .onChange(of: browserSession.browserHostFacts?.currentURL, initial: true) { _, newURL in
             addressText = newURL ?? ""
         }
     }
@@ -64,7 +64,7 @@ struct BrowserHeaderBarView: View {
     private var navigationControls: some View {
         HStack(spacing: DSSpacing.xxs) {
             Button {
-                Task { await diagnosticsStore.browserGoBack() }
+                Task { await browserSession.browserGoBack() }
             } label: {
                 Image(systemName: AppSymbols.chevronLeft)
             }
@@ -74,7 +74,7 @@ struct BrowserHeaderBarView: View {
             .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserBackButton)
 
             Button {
-                Task { await diagnosticsStore.browserGoForward() }
+                Task { await browserSession.browserGoForward() }
             } label: {
                 Image(systemName: AppSymbols.chevronRight)
             }
@@ -84,7 +84,7 @@ struct BrowserHeaderBarView: View {
             .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserForwardButton)
 
             Button {
-                Task { await diagnosticsStore.browserReloadOrStop() }
+                Task { await browserSession.browserReloadOrStop() }
             } label: {
                 Image(systemName: telemetry.isLoading ? AppSymbols.stop : AppSymbols.refresh)
             }
@@ -107,7 +107,7 @@ struct BrowserHeaderBarView: View {
             onSubmit: {
                 let submitted = addressText
                 Task {
-                    await diagnosticsStore.navigateBrowser(urlString: submitted)
+                    await browserSession.navigateBrowser(urlString: submitted)
                 }
             }
         )

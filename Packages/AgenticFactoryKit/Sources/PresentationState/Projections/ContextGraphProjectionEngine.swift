@@ -1,8 +1,9 @@
-// ABOUTME: Domain/ValueObjects/ContextGraphProjectionEngine.swift
+// ABOUTME: PresentationState/Projections/ContextGraphProjectionEngine.swift
 // ROLE: Чистый детерминированный движок проекции ContextGraphSnapshot в сцену Mission Map.
 // BOUNDARIES: Запрещены зависимости от SwiftUI, AppKit, PresentationState и дискового ввода-вывода.
 // CONTEXT: Вычисляет видимые узлы, рёбра, веса 3 линз, Local Focus и скоуп субагентов.
 
+package import Domain
 import Foundation
 
 // MARK: - Движок проекции

@@ -10,7 +10,7 @@ import PresentationState
 
 /// Поповер с host-verified телеметрией безопасности и кнопкой полного сброса эфемерной сессии.
 struct BrowserSecurityAuditPopover: View {
-    @Environment(DiagnosticsStore.self) private var diagnosticsStore
+    @Environment(BrowserSessionStore.self) private var browserSession
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -19,7 +19,7 @@ struct BrowserSecurityAuditPopover: View {
     }
 
     var body: some View {
-        let facts = diagnosticsStore.browserHostFacts ?? BrowserHostFactsSnapshot()
+        let facts = browserSession.browserHostFacts ?? BrowserHostFactsSnapshot()
 
         VStack(alignment: .leading, spacing: DSSpacing.md) {
             popoverHeader
@@ -77,7 +77,7 @@ struct BrowserSecurityAuditPopover: View {
             Spacer()
             Button {
                 Task {
-                    await diagnosticsStore.resetBrowserEphemeralSession()
+                    await browserSession.resetBrowserEphemeralSession()
                 }
             } label: {
                 DSButtonLabel(

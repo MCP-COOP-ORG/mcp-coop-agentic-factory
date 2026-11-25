@@ -60,7 +60,7 @@ struct SecurityAuditLogView: View {
                 title: AppStrings.Diagnostics.allTitle(manager: languageManager),
                 isSelected: diagnosticsStore.selectedSecurityAuditKindFilter == nil
             ) {
-                diagnosticsStore.selectedSecurityAuditKindFilter = nil
+                diagnosticsStore.setSecurityAuditKindFilter(nil)
             }
             Divider()
             ForEach(SecurityAuditEventKind.allCases) { kind in
@@ -68,7 +68,7 @@ struct SecurityAuditLogView: View {
                     title: AppStrings.ZeroTrust.securityAuditEventKindTitle(kind, manager: languageManager),
                     isSelected: diagnosticsStore.selectedSecurityAuditKindFilter == kind
                 ) {
-                    diagnosticsStore.selectedSecurityAuditKindFilter = kind
+                    diagnosticsStore.setSecurityAuditKindFilter(kind)
                 }
             }
         } label: {

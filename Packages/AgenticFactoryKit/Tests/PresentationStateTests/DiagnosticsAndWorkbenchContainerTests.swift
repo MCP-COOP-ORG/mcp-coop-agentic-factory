@@ -99,10 +99,10 @@ struct DiagnosticsAndWorkbenchContainerTests {
 
         #expect(store.filteredLogs.count == 3)
 
-        store.selectedActorFilter = .subAgent(index: 1)
+        store.setActorFilter(.subAgent(index: 1))
         #expect(store.filteredLogs.count == 2)
 
-        store.selectedLevelFilter = .error
+        store.setLevelFilter(.error)
         #expect(store.filteredLogs.count == 1)
         #expect(store.filteredLogs.first?.message == TestTokens.logLiveTwo)
     }
@@ -126,24 +126,24 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(mergedPlan?.sha256Hex == TestTokens.shaUpdated)
         #expect(store.artifactCategoryGroups.count == 3)
 
-        store.selectedArtifactKindFilter = .image
+        store.setArtifactKindFilter(.image)
         #expect(store.filteredArtifacts.count == 1)
         #expect(store.artifactCategoryGroups.map(\.kind) == [.image])
 
-        store.selectedArtifactKindFilter = nil
-        store.artifactSortOrder = .name
+        store.setArtifactKindFilter(nil)
+        store.setArtifactSortOrder(.name)
         #expect(
             store.filteredArtifacts.map(\.fileName)
                 == [TestTokens.planFileName, TestTokens.screenshotFileName, TestTokens.walkthroughFileName]
         )
-        store.artifactSortOrder = .newest
+        store.setArtifactSortOrder(.newest)
         #expect(store.filteredArtifacts.first?.fileName == TestTokens.screenshotFileName)
 
-        store.selectedArtifactActorFilter = .subAgent(index: 1)
+        store.setArtifactActorFilter(.subAgent(index: 1))
         #expect(store.filteredArtifacts.isEmpty)
-        store.selectedArtifactActorFilter = .mainAgent
+        store.setArtifactActorFilter(.mainAgent)
         #expect(store.filteredArtifacts.count == 3)
-        store.selectedArtifactActorFilter = nil
+        store.setArtifactActorFilter(nil)
 
         await store.revealArtifactInFinder(screenshot)
         #expect(revealedFileNames == [TestTokens.screenshotFileName])
@@ -207,7 +207,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
         )
         var closedSessions: [UUID] = []
 
-        let port = DiagnosticsActionPort(
+        let port = BrowserSessionActionPort(
             setBrowserInteractiveTakeover: { _, isActive in
                 isActive ? handoffFacts : PresentationPreviewSeeds.sampleBrowserHostFacts
             },
@@ -216,7 +216,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
             }
         )
 
-        let store = DiagnosticsStore(activeSessionID: TestTokens.sessionID, port: port)
+        let store = BrowserSessionStore(activeSessionID: TestTokens.sessionID, port: port)
         store.applyBrowserHostFacts(PresentationPreviewSeeds.sampleBrowserHostFacts)
         #expect(store.browserHostFacts?.currentOrigin == PresentationPreviewSeeds.sampleBrowserHostFacts.currentOrigin)
 
@@ -267,7 +267,8 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(preview.sourceControl.activeDiffDocument != nil)
         #expect(!preview.diagnostics.logs.isEmpty)
         #expect(!preview.diagnostics.artifacts.isEmpty)
-        #expect(preview.diagnostics.browserHostFacts != nil)
+        #expect(preview.browserSession.activeSessionID == selectedSession.sessionID)
+        #expect(preview.browserSession.browserHostFacts != nil)
         #expect(preview.promptComposer.canSubmit == false)
     }
 }

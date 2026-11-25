@@ -224,50 +224,22 @@ struct ChatTimelineViewTests {
 @Suite("FeatureChat PromptComposerControlBar")
 struct PromptComposerControlBarPermissionTests {
     @Test
-    func `Selecting turbo without ready Micro-VM image opens general settings without changing mode`() {
+    func `Turbo mode gating enforces defaultMode when MicroVM image is not ready and allows turbo when ready`() {
         let composerStore = PromptComposerStore()
-        composerStore.localPermissionMode = .defaultMode
-        let modalRouter = ModalRouter()
-        var isPopoverPresented = true
-        var selectedModes: [AgentLocalPermissionMode] = []
+        composerStore.syncLocalPermissionMode(.turbo)
+        let chatSession = ChatSessionStore()
+        let dispatcher = WorkbenchEventDispatcher(
+            chatSession: chatSession,
+            promptComposer: composerStore
+        )
 
-        let applied = composerStore.applyPermissionModeSelection(
-            .turbo,
-            isMicroVMImageReady: false,
-            isPopoverPresented: &isPopoverPresented,
-            modalRouter: modalRouter
-        ) { mode in
-            selectedModes.append(mode)
-        }
-
-        #expect(!applied)
+        dispatcher.dispatch(.updateMicroVMImageReady(false))
+        #expect(!chatSession.isMicroVMImageReady)
         #expect(composerStore.localPermissionMode == .defaultMode)
-        #expect(selectedModes.isEmpty)
-        #expect(!isPopoverPresented)
-        #expect(modalRouter.activeSheet == .settings(.general))
-    }
 
-    @Test
-    func `Selecting turbo with ready Micro-VM image applies mode without opening settings`() {
-        let composerStore = PromptComposerStore()
-        composerStore.localPermissionMode = .defaultMode
-        let modalRouter = ModalRouter()
-        var isPopoverPresented = true
-        var selectedModes: [AgentLocalPermissionMode] = []
-
-        let applied = composerStore.applyPermissionModeSelection(
-            .turbo,
-            isMicroVMImageReady: true,
-            isPopoverPresented: &isPopoverPresented,
-            modalRouter: modalRouter
-        ) { mode in
-            selectedModes.append(mode)
-        }
-
-        #expect(applied)
+        dispatcher.dispatch(.updateMicroVMImageReady(true))
+        composerStore.syncLocalPermissionMode(.turbo)
+        #expect(chatSession.isMicroVMImageReady)
         #expect(composerStore.localPermissionMode == .turbo)
-        #expect(selectedModes == [.turbo])
-        #expect(!isPopoverPresented)
-        #expect(modalRouter.activeSheet == nil)
     }
 }

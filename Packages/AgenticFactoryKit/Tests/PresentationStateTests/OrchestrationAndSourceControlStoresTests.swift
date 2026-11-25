@@ -34,12 +34,14 @@ struct OrchestrationAndSourceControlStoresTests {
         var removedCalls: [(AgentActorTag, AgentModelModuleKind, UUID)] = []
 
         let port = OrchestrationActionPort(
-            assignModelToSlot: { _, actor, slot, modelID in
-                assignedCalls.append((actor, slot, modelID))
-            },
-            removeModelFromSlot: { _, actor, slot, modelID in
-                removedCalls.append((actor, slot, modelID))
-            }
+            pipeline: PipelineActionPort(
+                assignModelToSlot: { _, actor, slot, modelID in
+                    assignedCalls.append((actor, slot, modelID))
+                },
+                removeModelFromSlot: { _, actor, slot, modelID in
+                    removedCalls.append((actor, slot, modelID))
+                }
+            )
         )
 
         let store = OrchestrationStore(activeSessionID: TestTokens.sessionID, port: port)
@@ -72,9 +74,11 @@ struct OrchestrationAndSourceControlStoresTests {
     func `Переключение сущностей Harness синхронизирует манифест активного агента`() async {
         var toggledPairs: [(String, Bool)] = []
         let port = OrchestrationActionPort(
-            setHarnessEntityEnabled: { _, _, entityID, isEnabled in
-                toggledPairs.append((entityID, isEnabled))
-            }
+            harness: HarnessActionPort(
+                setHarnessEntityEnabled: { _, _, entityID, isEnabled in
+                    toggledPairs.append((entityID, isEnabled))
+                }
+            )
         )
 
         let store = OrchestrationStore(
@@ -110,8 +114,12 @@ struct OrchestrationAndSourceControlStoresTests {
         )
 
         let port = OrchestrationActionPort(
-            refreshContextGraph: { _ in throw SimulatedPortError(message: TestTokens.simulatedFailureText) },
-            syncMCPServers: { _ in [customSnapshot.serverID: customSnapshot] }
+            harness: HarnessActionPort(
+                syncMCPServers: { _ in [customSnapshot.serverID: customSnapshot] }
+            ),
+            contextGraph: ContextGraphActionPort(
+                refreshContextGraph: { _ in throw SimulatedPortError(message: TestTokens.simulatedFailureText) }
+            )
         )
 
         let store = OrchestrationStore(

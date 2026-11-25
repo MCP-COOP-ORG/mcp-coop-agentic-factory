@@ -123,7 +123,8 @@ extension RuntimeServiceGraph {
         let shadowRootURL = SandboxTokens.shadowWorkspacesRootURL(homeDirectoryURL: homeURL)
         let artifactStore = SessionArtifactStore(sessionsRootURL: sessionsRootURL)
         let egressProxyService = SandboxEgressProxyService()
-        let zeroTrust = makeZeroTrustServices(homeURL: homeURL, mcpKeychain: mcpKeychain)
+        let eventBus = AgentEventBus()
+        let zeroTrust = makeZeroTrustServices(homeURL: homeURL, mcpKeychain: mcpKeychain, eventBus: eventBus)
         return WorkspaceServicesBundle(
             speechService: SpeechAnalyzerService(),
             workspaceSystem: WorkspaceSystemService(environmentOverride: environmentOverride),
@@ -133,7 +134,7 @@ extension RuntimeServiceGraph {
                 systemHarnessProvider: DefaultSystemHarnessProvider.shared
             ),
             projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL),
-            eventBus: AgentEventBus(),
+            eventBus: eventBus,
             sessionEventStore: JSONLSessionEventStore(sessionsRootURL: sessionsRootURL),
             telemetryStore: JSONLTelemetryStore(sessionsRootURL: sessionsRootURL, telemetryRootURL: telemetryRootURL),
             artifactStore: artifactStore,
@@ -175,10 +176,11 @@ extension RuntimeServiceGraph {
 
     private static func makeZeroTrustServices(
         homeURL: URL,
-        mcpKeychain: any MCPKeychainStoring
+        mcpKeychain: any MCPKeychainStoring,
+        eventBus: AgentEventBus
     ) -> ZeroTrustServicesBundle {
         let securityAuditURL = SandboxTokens.securityAuditFileURL(homeDirectoryURL: homeURL)
-        let auditLogger = SecurityAuditLedgerStore(fileURL: securityAuditURL)
+        let auditLogger = SecurityAuditLedgerStore(fileURL: securityAuditURL, eventBus: eventBus)
         let ociImageManager = OCIImageManager()
         let dlpScrubber = OutputDLPScrubber(auditLogger: auditLogger)
         let sandboxRunner = SandboxProcessRunner(auditLogger: auditLogger)

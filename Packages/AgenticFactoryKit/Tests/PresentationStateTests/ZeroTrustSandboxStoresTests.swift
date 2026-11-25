@@ -162,7 +162,7 @@ struct ZeroTrustSandboxStoresTests {
     func `ChatSessionStore and PromptComposerStore gate turbo mode when Micro-VM is not ready`() {
         let chatStore = ChatSessionStore()
         let composerStore = PromptComposerStore()
-        composerStore.localPermissionMode = .turbo
+        composerStore.syncLocalPermissionMode(.turbo)
 
         #expect(!chatStore.isMicroVMImageReady)
         #expect(chatStore.effectivePermissionMode(.turbo) == .defaultMode)
@@ -258,7 +258,7 @@ struct ZeroTrustSandboxStoresTests {
         #expect(store.securityAuditEvents.map(\.id) == [newer.id, older.id])
         #expect(store.blockedSecurityEventsCount == 2)
 
-        store.selectedSecurityAuditKindFilter = .ssrfBlocked
+        store.setSecurityAuditKindFilter(.ssrfBlocked)
         #expect(store.filteredSecurityAuditEvents.map(\.id) == [older.id])
     }
 

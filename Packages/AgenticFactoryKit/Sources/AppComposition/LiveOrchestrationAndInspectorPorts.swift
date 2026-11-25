@@ -17,30 +17,42 @@ enum LiveOrchestrationAndInspectorPorts {
         coordinator: WorkbenchCoordinatorBox
     ) -> OrchestrationActionPort {
         let connectOrCheckMCP = makeMCPConnectHandler(services: services, coordinator: coordinator)
-        return OrchestrationActionPort(
-            loadOrchestration: makeLoadOrchestrationHandler(services: services, coordinator: coordinator),
+        let pipeline = PipelineActionPort(
             assignModelToSlot: makeAssignSlotModelHandler(services: services, add: true),
             removeModelFromSlot: makeAssignSlotModelHandler(services: services, add: false),
-            setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services, coordinator: coordinator),
-            refreshContextGraph: makeRefreshContextGraphHandler(services: services, coordinator: coordinator),
-            syncMCPServers: makeSyncMCPServersHandler(services: services, coordinator: coordinator),
-            saveMCPServer: makeSaveMCPServerHandler(services: services, coordinator: coordinator),
-            deleteMCPServer: makeDeleteMCPServerHandler(services: services, coordinator: coordinator),
-            saveMCPSecret: makeSaveMCPSecretHandler(services: services),
             setSubagentOverride: makeSubagentOverrideHandler(services: services, coordinator: coordinator),
             setSlotModelChain: makeSetSlotModelChainHandler(services: services),
             resetSlotToGlobalDefault: makeResetSlotHandler(services: services),
             saveSubagentGridSnapshot: makeSaveGridSnapshotHandler(services: services),
-            stopMainAgentCascade: makeStopMainAgentHandler(services: services),
-            openContextNodeInObsidian: { services.workspaceSystem.openInObsidianOrFinder(canonicalFilePath: $0) },
+            stopMainAgentCascade: makeStopMainAgentHandler(services: services)
+        )
+        let harness = HarnessActionPort(
+            setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services, coordinator: coordinator),
             saveAgentHarnessRoleDefaults: makeSaveHarnessDefaultsHandler(services: services),
             resetAgentHarnessToRoleDefaults: makeResetHarnessDefaultsHandler(services: services),
             saveMCPRibbonSnapshot: makeSaveMCPRibbonHandler(services: services),
             saveHarnessRibbonSnapshot: makeSaveHarnessRibbonHandler(services: services),
+            openHarnessFile: { services.workspaceSystem.openHarnessFile(canonicalFilePath: $0) },
+            syncMCPServers: makeSyncMCPServersHandler(services: services, coordinator: coordinator),
+            saveMCPServer: makeSaveMCPServerHandler(services: services, coordinator: coordinator),
+            deleteMCPServer: makeDeleteMCPServerHandler(services: services, coordinator: coordinator),
+            saveMCPSecret: makeSaveMCPSecretHandler(services: services),
             checkMCPServerHealth: connectOrCheckMCP,
             authenticateMCPServerOAuth: connectOrCheckMCP,
-            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services),
-            openHarnessFile: { services.workspaceSystem.openHarnessFile(canonicalFilePath: $0) }
+            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services)
+        )
+        let contextGraph = ContextGraphActionPort(
+            refreshContextGraph: makeRefreshContextGraphHandler(services: services, coordinator: coordinator),
+            openContextNodeInObsidian: { services.workspaceSystem.openInObsidianOrFinder(canonicalFilePath: $0) }
+        )
+        let telemetry = TelemetryActionPort(
+            loadOrchestration: makeLoadOrchestrationHandler(services: services, coordinator: coordinator)
+        )
+        return OrchestrationActionPort(
+            pipeline: pipeline,
+            harness: harness,
+            contextGraph: contextGraph,
+            telemetry: telemetry
         )
     }
 
@@ -76,48 +88,66 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, SessionTileListSnapshot) async throws -> Void {
         let store = services.sessionEventStore
-        return { try await saveSubagentGridSnapshotOffMainActor(sessionID: $0, snapshot: $1, sessionEventStore: store) }
+        return {
+            try await HarnessPersistenceCoordinator.saveSubagentGridSnapshot(
+                sessionID: $0,
+                snapshot: $1,
+                sessionEventStore: store
+            )
+        }
     }
 
     private static func makeSaveHarnessDefaultsHandler(
         services: RuntimeServiceGraph
     ) -> OrchestrationActionPort.SaveAgentHarnessDefaultsHandler {
         let store = services.agentCatalogStore
-        return { try await saveAgentHarnessRoleDefaultsOffMainActor(
-            actorTag: $0,
-            disabledIDs: $1,
-            agentCatalogStore: store
-        ) }
+        return {
+            try await HarnessPersistenceCoordinator.saveAgentHarnessRoleDefaults(
+                actorTag: $0,
+                disabledIDs: $1,
+                agentCatalogStore: store
+            )
+        }
     }
 
     private static func makeResetHarnessDefaultsHandler(
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, AgentActorTag) async throws -> Void {
         let store = services.sessionEventStore
-        return { try await resetAgentHarnessToRoleDefaultsOffMainActor(
-            sessionID: $0,
-            actorTag: $1,
-            sessionEventStore: store
-        ) }
+        return {
+            try await HarnessPersistenceCoordinator.resetAgentHarnessToRoleDefaults(
+                sessionID: $0,
+                actorTag: $1,
+                sessionEventStore: store
+            )
+        }
     }
 
     private static func makeSaveMCPRibbonHandler(
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, SessionTileListSnapshot) async throws -> Void {
         let store = services.sessionEventStore
-        return { try await saveMCPRibbonSnapshotOffMainActor(sessionID: $0, snapshot: $1, sessionEventStore: store) }
+        return {
+            try await HarnessPersistenceCoordinator.saveMCPRibbonSnapshot(
+                sessionID: $0,
+                snapshot: $1,
+                sessionEventStore: store
+            )
+        }
     }
 
     private static func makeSaveHarnessRibbonHandler(
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, HarnessEntityKind, SessionTileListSnapshot) async throws -> Void {
         let store = services.sessionEventStore
-        return { try await saveHarnessRibbonSnapshotOffMainActor(
-            sessionID: $0,
-            kind: $1,
-            snapshot: $2,
-            sessionEventStore: store
-        ) }
+        return {
+            try await HarnessPersistenceCoordinator.saveHarnessRibbonSnapshot(
+                sessionID: $0,
+                kind: $1,
+                snapshot: $2,
+                sessionEventStore: store
+            )
+        }
     }
 
     private static func makeSaveMCPServerHandler(
@@ -162,8 +192,8 @@ enum LiveOrchestrationAndInspectorPorts {
         coordinator: WorkbenchCoordinatorBox
     ) -> @MainActor (UUID?, AgentActorTag, String, Bool) async throws -> Void {
         { sessionID, actorTag, entityID, isEnabled in
-            try await setHarnessEntityEnabledOffMainActor(
-                HarnessEntityToggleInput(
+            try await HarnessPersistenceCoordinator.setHarnessEntityEnabled(
+                HarnessEntityToggleRequest(
                     sessionID: sessionID,
                     actorTag: actorTag,
                     entityID: entityID,
@@ -201,13 +231,15 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, AgentActorTag, AgentModelModuleKind, [UUID]) async throws -> Void {
         { sessionID, actorTag, slot, modelIDs in
-            try await saveSlotModelChainOffMainActor(
-                sessionID: sessionID,
-                actorTag: actorTag,
-                slot: slot,
-                modelIDs: modelIDs,
-                sessionEventStore: services.sessionEventStore,
-                modelCatalogStore: services.modelCatalogStore
+            try await HarnessPersistenceCoordinator.saveSlotModelChain(
+                SlotModelChainSaveRequest(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    slot: slot,
+                    modelIDs: modelIDs,
+                    sessionEventStore: services.sessionEventStore,
+                    modelCatalogStore: services.modelCatalogStore
+                )
             )
         }
     }
@@ -216,7 +248,7 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, AgentActorTag, AgentModelModuleKind) async throws -> Void {
         { sessionID, actorTag, slot in
-            try await resetSlotToGlobalDefaultOffMainActor(
+            try await HarnessPersistenceCoordinator.resetSlotToGlobalDefault(
                 sessionID: sessionID,
                 actorTag: actorTag,
                 slot: slot,

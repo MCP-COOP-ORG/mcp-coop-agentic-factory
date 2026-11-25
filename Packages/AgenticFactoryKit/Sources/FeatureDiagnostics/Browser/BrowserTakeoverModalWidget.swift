@@ -15,7 +15,7 @@ package struct BrowserTakeoverModalWidget<ViewportContent: View>: View {
     private let sessionID: UUID
     private let viewportContent: () -> ViewportContent
 
-    @Environment(DiagnosticsStore.self) private var diagnosticsStore
+    @Environment(BrowserSessionStore.self) private var browserSession
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -49,8 +49,8 @@ package struct BrowserTakeoverModalWidget<ViewportContent: View>: View {
                 BrowserFooterBarView()
             }
             .task(id: sessionID) {
-                if diagnosticsStore.activeSessionID != sessionID {
-                    await diagnosticsStore.loadDiagnostics(sessionID: sessionID)
+                if browserSession.activeSessionID != sessionID {
+                    browserSession.activateSession(sessionID)
                 }
             }
         }
@@ -59,19 +59,19 @@ package struct BrowserTakeoverModalWidget<ViewportContent: View>: View {
 
     @ViewBuilder
     private var statusBanners: some View {
-        if let errorMessage = diagnosticsStore.lastErrorMessage {
+        if let errorMessage = browserSession.lastErrorMessage {
             DSBanner(
                 tone: .danger,
                 leadingSymbol: AppSymbols.statusError,
                 title: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
                 message: errorMessage,
-                onDismiss: { diagnosticsStore.dismissError() }
+                onDismiss: { browserSession.dismissError() }
             )
             .padding(.horizontal, DSSpacing.md)
             .padding(.top, DSSpacing.sm)
         }
 
-        if let handoff = diagnosticsStore.browserHostFacts?.pendingHandoff {
+        if let handoff = browserSession.browserHostFacts?.pendingHandoff {
             DSBanner(
                 tone: .warning,
                 leadingSymbol: AppSymbols.securityShield,
@@ -86,18 +86,18 @@ package struct BrowserTakeoverModalWidget<ViewportContent: View>: View {
 
     @ViewBuilder
     private var viewportCanvas: some View {
-        let hasActivePage = diagnosticsStore.browserHostFacts?.currentURL != nil
-            || diagnosticsStore.browserPageTelemetry.isLoading
+        let hasActivePage = browserSession.browserHostFacts?.currentURL != nil
+            || browserSession.browserPageTelemetry.isLoading
         if hasActivePage {
-            let preset = diagnosticsStore.browserViewportPreset
-            let borderColor = diagnosticsStore.isBrowserTakeoverActive
+            let preset = browserSession.browserViewportPreset
+            let borderColor = browserSession.isBrowserTakeoverActive
                 ? theme.accentPrimary.opacity(BrowserModalTokens.takeOverBorderOpacity)
                 : theme.borderSubtle.opacity(BrowserModalTokens.readOnlyBorderOpacity)
 
             ZStack {
                 theme.surfaceContent
                 viewportContent()
-                    .allowsHitTesting(diagnosticsStore.isBrowserTakeoverActive)
+                    .allowsHitTesting(browserSession.isBrowserTakeoverActive)
                     .frame(
                         maxWidth: preset.viewportWidth.map { CGFloat($0) } ?? .infinity,
                         maxHeight: preset.viewportHeight.map { CGFloat($0) } ?? .infinity
@@ -111,7 +111,7 @@ package struct BrowserTakeoverModalWidget<ViewportContent: View>: View {
                     .padding(preset == .desktop ? 0 : BrowserModalTokens.viewportPadding)
             }
             .help(
-                diagnosticsStore.isBrowserTakeoverActive
+                browserSession.isBrowserTakeoverActive
                     ? AppStrings.Diagnostics.browserInteractiveActiveLabel(manager: languageManager)
                     : AppStrings.Diagnostics.browserReadOnlyShieldLabel(manager: languageManager)
             )

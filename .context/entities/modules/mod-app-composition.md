@@ -85,8 +85,8 @@ relations:
 Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView.
 
 ## 1. Architectural Role
-- Instantiates RuntimeServiceGraph, binds AgentEventBus and browser telemetry streams to observable stores via RuntimeEventStreamBinder, and implements all Live*Ports adapters (including @concurrent Git operations and browser handoff/external-open wiring).
-- Composes all seven autonomous Feature* widgets and WorkbenchHeaderBreadcrumbsView into WorkbenchShell (WorkbenchRootView) with centralized modal/escalation hosting, AppKit-shielded BrowserWebViewHostRepresentable injection, and the sole public boundary for App.
+- Instantiates `RuntimeServiceGraph`, subscribes `RuntimeEventStreamBinder` to the single `AgentEventBus.subscribeDomainEvents()` stream into `WorkbenchEventDispatcher`, and delegates egress policy, session lifecycle teardown, and harness persistence to Engine Use Case coordinators (`EgressPolicyCoordinator`, `SessionLifecycleCoordinator`, `HarnessPersistenceCoordinator`).
+- Composes all seven autonomous `Feature*` widgets and `WorkbenchHeaderBreadcrumbsView` into `WorkbenchShell` (`WorkbenchRootView`) with centralized modal/escalation hosting, AppKit-shielded `BrowserWebViewHostRepresentable` injection, and the sole public boundary for `App`.
 
 ## 2. Hard Invariants & Boundaries
 - Sole target allowed to declare public symbols (AppEnvironmentContainer, WorkbenchRootView), which must never leak package-internal types.

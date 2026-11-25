@@ -127,7 +127,7 @@ struct MultiSessionIsolationTests {
 
         composer.switchSession(from: nil, to: sessionA, defaultPermissionMode: .defaultMode)
         composer.updateDraftText("Draft for A")
-        composer.localPermissionMode = .turbo
+        composer.syncLocalPermissionMode(.turbo)
 
         let loadTaskA = Task {
             await composer.loadAutocompleteCatalogs(for: sessionA)
@@ -177,10 +177,14 @@ struct MultiSessionIsolationTests {
         let sessionA = UUID()
         let sessionB = UUID()
 
-        let diagnostics = DiagnosticsStore(activeSessionID: sessionA, isBrowserTakeoverActive: true)
+        let diagnostics = DiagnosticsStore(activeSessionID: sessionA)
         await diagnostics.loadDiagnostics(sessionID: sessionB)
         #expect(diagnostics.activeSessionID == sessionB)
-        #expect(diagnostics.isBrowserTakeoverActive == false)
+
+        let browserSession = BrowserSessionStore(activeSessionID: sessionA, isBrowserTakeoverActive: true)
+        browserSession.activateSession(sessionB)
+        #expect(browserSession.activeSessionID == sessionB)
+        #expect(browserSession.isBrowserTakeoverActive == false)
 
         let sourceControl = SourceControlStore(
             activeSessionID: sessionA,
