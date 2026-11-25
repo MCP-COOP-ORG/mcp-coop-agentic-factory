@@ -11,7 +11,7 @@ import SwiftUI
 /// Горизонтальный ряд трёх когнитивных модулей `[THK]`, `[DEC]`, `[EXC]` с управлением цепочкой фолбэков.
 struct PipelineCognitiveModelsRowView: View {
     private enum Tokens {
-        static let popoverWidth: CGFloat = 340
+        static let popoverWidth: CGFloat = DSControlMetrics.popoverInspectorWidth
         static let maxVisibleModels: Int = 6
         static let rowEstimatedHeight: CGFloat = 44
         static let fallbackPrefix = "+"

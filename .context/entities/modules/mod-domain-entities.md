@@ -58,7 +58,9 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ParsersAndTriggersTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SecurityAndAuthorityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SessionAndToolContractsTests.swift"
-relations: []
+relations:
+  - type: "USES"
+    target: "[[mod-common-foundation]]"
 ---
 # Domain — Entities
 

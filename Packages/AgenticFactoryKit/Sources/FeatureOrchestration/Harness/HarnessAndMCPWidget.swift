@@ -18,9 +18,9 @@ package struct HarnessAndMCPWidget: View {
         static let agentsCardMinHeight: CGFloat = 74
         static let agentsCardMaxHeight: CGFloat = 84
         static let entityCardMinHeight: CGFloat = 68
-        static let entityCardMaxHeight: CGFloat = 76
+        static let entityCardMaxHeight: CGFloat = DSControlMetrics.ribbonCardHeight
         static let mcpCardMinHeight: CGFloat = 68
-        static let mcpCardMaxHeight: CGFloat = 76
+        static let mcpCardMaxHeight: CGFloat = DSControlMetrics.ribbonCardHeight
         static let entityVisibleColumns: CGFloat = 5
         static let minEntityCardWidth: CGFloat = 148
         static let hoverDebounceMs: Int = 200
@@ -33,7 +33,7 @@ package struct HarnessAndMCPWidget: View {
         static let ribbonGapCount: CGFloat = 4
         static let ribbonHeaderCount: CGFloat = 5
         static let entityHorizontalGapCount: CGFloat = 4
-        static let halfFactor: CGFloat = 0.5
+        static let halfFactor: CGFloat = DSControlMetrics.unitCenterFraction
         static let descriptionLineLimit = 3
     }
 

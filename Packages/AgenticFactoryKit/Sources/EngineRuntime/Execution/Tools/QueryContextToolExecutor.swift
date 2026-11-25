@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/QueryContextToolExecutor.swift
 // ROLE: Исполнитель нативного инструмента query_context (3-ступенчатый прогрессивный зум SCHEMA.md v3.0 и изоляция субагентов).
 // BOUNDARIES: Работает исключительно по in-memory снимку ContextGraphSnapshot без дискового I/O.
-// CONTEXT: .context/entities/modules/mod-engine-runtime-execution.md
+// CONTEXT: Нативный инструмент прогрессивного чтения графа контекста .context/ в EngineRuntime.
 
 package import Domain
 import EngineContext
@@ -18,21 +18,13 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         static let outOfScopeEmptySeedsNotice = "none (ask Orchestrator to pass target_context_nodes if additional context nodes are needed)."
         static let scopedRootID = "scoped"
         static let scopedEmptyNotice = "  <scoped_notice>No target_context_nodes were scoped for this subagent turn.</scoped_notice>"
-        static let rootAttr = " root=\""
-        static let closeQuote = "\">"
         static let defaultIndexRoot = ContextGraphTokens.indexNodeDefaultID
         static let untrackedOpen = "  <untracked_files>"
         static let untrackedClose = "  </untracked_files>"
         static let unindexedOpen = "  <unindexed_nodes>"
         static let unindexedClose = "  </unindexed_nodes>"
-        static let fileItemPrefix = "    <file path=\""
-        static let itemSelfClose = "\" />"
         static let unindexedNodePrefix = "    <node id=\""
-        static let indexNodePrefix = "  <node id=\""
-        static let kindAttr = "\" kind=\""
-        static let layerAttr = "\" layer=\""
         static let depthAttr = "\" tree_depth=\""
-        static let titleAttr = "\" title=\""
         static let categoryAttr = "\" category=\""
         static let minScopedDepth = 0
     }
@@ -118,14 +110,14 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         seedNodes: [ContextGraphNodeDescriptor]
     ) -> AgentToolResult {
         var lines = [
-            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(Tokens.scopedRootID)\(Tokens.closeQuote)"
+            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphXMLTokens.rootAttr)\(Tokens.scopedRootID)\(ContextGraphXMLTokens.closeQuote)"
         ]
         if seedNodes.isEmpty {
             lines.append(Tokens.scopedEmptyNotice)
         } else {
             for node in seedNodes {
                 lines.append(
-                    "\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.depthAttr)\(node.treeDepth)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)"
+                    "\(ContextGraphXMLTokens.nodePrefix)\(HarnessTokens.escapeXML(node.id))\(ContextGraphXMLTokens.kindAttr)\(node.kind.rawValue)\(ContextGraphXMLTokens.layerAttr)\(node.layer.rawValue)\(Tokens.depthAttr)\(node.treeDepth)\(ContextGraphXMLTokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(ContextGraphXMLTokens.itemSelfClose)"
                 )
             }
         }
@@ -165,33 +157,39 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
 
     private func executeIndexQuery(callID: String, snapshot: ContextGraphSnapshot) -> AgentToolResult {
         var lines = [
-            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(Tokens.rootAttr)\(Tokens.defaultIndexRoot)\(Tokens.closeQuote)"
+            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphXMLTokens.rootAttr)\(Tokens.defaultIndexRoot)\(ContextGraphXMLTokens.closeQuote)"
         ]
         if !snapshot.techStack.isEmpty {
             lines.append(TechStackTokens.xmlTechStackOpenTag)
             for item in snapshot.techStack {
                 lines.append(
-                    "\(TechStackTokens.xmlItemPrefix)\(HarnessTokens.escapeXML(item.id))\(TechStackTokens.xmlNameAttr)\(HarnessTokens.escapeXML(item.name))\(Tokens.categoryAttr)\(item.category.rawValue)\(TechStackTokens.xmlEvidenceAttr)\(HarnessTokens.escapeXML(item.evidenceSummary))\(Tokens.itemSelfClose)"
+                    "\(TechStackTokens.xmlItemPrefix)\(HarnessTokens.escapeXML(item.id))\(TechStackTokens.xmlNameAttr)\(HarnessTokens.escapeXML(item.name))\(Tokens.categoryAttr)\(item.category.rawValue)\(TechStackTokens.xmlEvidenceAttr)\(HarnessTokens.escapeXML(item.evidenceSummary))\(ContextGraphXMLTokens.itemSelfClose)"
                 )
             }
             lines.append(TechStackTokens.xmlTechStackCloseTag)
         }
         for node in snapshot.orderedNodes {
             lines.append(
-                "\(Tokens.indexNodePrefix)\(HarnessTokens.escapeXML(node.id))\(Tokens.kindAttr)\(node.kind.rawValue)\(Tokens.layerAttr)\(node.layer.rawValue)\(Tokens.depthAttr)\(node.treeDepth)\(Tokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(Tokens.itemSelfClose)"
+                "\(ContextGraphXMLTokens.nodePrefix)\(HarnessTokens.escapeXML(node.id))\(ContextGraphXMLTokens.kindAttr)\(node.kind.rawValue)\(ContextGraphXMLTokens.layerAttr)\(node.layer.rawValue)\(Tokens.depthAttr)\(node.treeDepth)\(ContextGraphXMLTokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(ContextGraphXMLTokens.itemSelfClose)"
             )
         }
         if !snapshot.untrackedSwiftRelativePaths.isEmpty {
             lines.append(Tokens.untrackedOpen)
             for path in snapshot.untrackedSwiftRelativePaths {
-                lines.append("\(Tokens.fileItemPrefix)\(HarnessTokens.escapeXML(path))\(Tokens.itemSelfClose)")
+                lines
+                    .append(
+                        "\(ContextGraphXMLTokens.fileItemPrefix)\(HarnessTokens.escapeXML(path))\(ContextGraphXMLTokens.itemSelfClose)"
+                    )
             }
             lines.append(Tokens.untrackedClose)
         }
         if !snapshot.unindexedNodeIDs.isEmpty {
             lines.append(Tokens.unindexedOpen)
             for id in snapshot.unindexedNodeIDs {
-                lines.append("\(Tokens.unindexedNodePrefix)\(HarnessTokens.escapeXML(id))\(Tokens.itemSelfClose)")
+                lines
+                    .append(
+                        "\(Tokens.unindexedNodePrefix)\(HarnessTokens.escapeXML(id))\(ContextGraphXMLTokens.itemSelfClose)"
+                    )
             }
             lines.append(Tokens.unindexedClose)
         }

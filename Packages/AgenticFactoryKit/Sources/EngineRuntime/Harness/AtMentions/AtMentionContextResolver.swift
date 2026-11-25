@@ -13,7 +13,7 @@ enum AtMentionResolverTokens: Sendable {
     static let kindMCPResource = "mcp_resource"
     static let attributeServerID = "server_id"
     static let attributeURI = "uri"
-    static let newline = "\n"
+    static let newline = AgentToolTokens.newlineString
     static let utf8ReadFailureReason = "Unable to read UTF-8 file contents"
     static let symbolLineInaccessibleReason = "Symbol target line not accessible"
     static let gitInaccessibleReason = "Git repository or commit not accessible"

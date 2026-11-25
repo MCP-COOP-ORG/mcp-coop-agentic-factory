@@ -17,9 +17,9 @@ package enum KeychainServiceTokens: Sendable {
     package static let mcpAccountSeparator = "::"
     package static let cacheKeySeparator = ":"
 
-    package static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
-    package static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
-    package static let envKeyXCTestBundlePath = "XCTestBundlePath"
+    package static let envKeyProfileRootOverride = SandboxSecurityTokens.envKeyProfileRootOverride
+    package static let envKeyXCTestConfigurationFilePath = SandboxSecurityTokens.envKeyXCTestConfigurationFilePath
+    package static let envKeyXCTestBundlePath = SandboxSecurityTokens.envKeyXCTestBundlePath
     private static let swiftPMTestingHelperMarker = "swiftpm-testing-helper"
     private static let xctestExecutableMarker = "xctest"
 

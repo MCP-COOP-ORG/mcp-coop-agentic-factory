@@ -13,8 +13,8 @@ enum CognitiveBranchTokens: Sendable {
     static let consultationContextOpenTag = "<consultation_context>"
     static let consultationContextCloseTag = "</consultation_context>"
     static let emptyConsultationContextPlaceholder = "(no explicit consultation context provided)"
-    static let sectionSeparator = "\n\n"
-    static let newline = "\n"
+    static let sectionSeparator = AgentToolTokens.paragraphSeparator
+    static let newline = AgentToolTokens.newlineString
 
     static let timelineContextPrefix = "Context: "
     static let timelineEscalationPrefix = "Escalation Question: "
@@ -40,7 +40,7 @@ enum CognitiveBranchTokens: Sendable {
     static let verdictDetailOpen = " ("
     static let verdictDetailClose = ")"
     static let keyValueSeparator = "="
-    static let commaSeparator = ", "
+    static let commaSeparator = HarnessTokens.commaSeparator
     static let semicolonSeparator = "; "
     static let defaultNeutralProbability = 1.0
 

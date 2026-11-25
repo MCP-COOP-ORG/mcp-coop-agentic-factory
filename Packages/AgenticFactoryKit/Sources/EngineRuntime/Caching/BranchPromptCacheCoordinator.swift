@@ -39,7 +39,7 @@ package struct BranchPrefixPreparationResult: Sendable, Equatable {
 /// Потокобезопасный координатор серверного префиксного KV-кеша Контура #1 на базе `MutexBox`.
 package final class BranchPromptCacheCoordinator: Sendable {
     private enum Tokens {
-        static let paragraphSeparator = "\n\n"
+        static let paragraphSeparator = AgentToolTokens.paragraphSeparator
     }
 
     private struct NodeDigestInfo: Sendable, Equatable {

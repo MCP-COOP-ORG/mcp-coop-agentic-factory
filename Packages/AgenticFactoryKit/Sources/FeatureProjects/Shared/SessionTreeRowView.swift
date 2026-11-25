@@ -336,23 +336,17 @@ struct SessionTreeRowView: View {
         draftTitle = session.title
     }
 
-    private enum TimeTokens {
-        static let secondsPerMinute = 60
-        static let secondsPerHour = 3600
-        static let secondsPerDay = 86400
-    }
-
     private func relativeTimestampLabel(for date: Date) -> String {
         let elapsed = max(0, Int(Date().timeIntervalSince(date)))
-        if elapsed < TimeTokens.secondsPerMinute {
+        if elapsed < SharedUnitTokens.secondsPerMinute {
             return AppStrings.Projects.timeNow(manager: languageManager)
         }
-        if elapsed < TimeTokens.secondsPerHour {
-            return "\(elapsed / TimeTokens.secondsPerMinute)m"
+        if elapsed < SharedUnitTokens.secondsPerHour {
+            return "\(elapsed / SharedUnitTokens.secondsPerMinute)m"
         }
-        if elapsed < TimeTokens.secondsPerDay {
-            return "\(elapsed / TimeTokens.secondsPerHour)h"
+        if elapsed < SharedUnitTokens.secondsPerDay {
+            return "\(elapsed / SharedUnitTokens.secondsPerHour)h"
         }
-        return "\(elapsed / TimeTokens.secondsPerDay)d"
+        return "\(elapsed / SharedUnitTokens.secondsPerDay)d"
     }
 }

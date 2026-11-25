@@ -1,16 +1,15 @@
 // ABOUTME: Domain/ValueObjects/TechStackDomainModels.swift
 // ROLE: Чистые доменные модели сканера технологического стека проекта (@specfy/stack-analyser + linguist).
 // BOUNDARIES: Запрещены файловые парсеры и детекторы сигнатур файловой системы.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Доменные дескрипторы и XML-токены технологического стека проекта.
 
 import Foundation
 
 /// Канонические константы и XML-маркеры детектора технологического стека.
 package enum TechStackTokens: Sendable {
-    package static let datasetSubdirectoryName = "Dataset"
+    package static let datasetSubdirectoryName = HarnessTokens.datasetSubdirectoryName
     package static let signaturesResourceName = "tech-stack-signatures"
-    package static let jsonExtension = "json"
-    package static let commaSeparator = ", "
+    package static let jsonExtension = HarnessTokens.jsonExtension
 
     package static let filesEvidenceSuffix = " files"
     package static let singleFileEvidenceSuffix = " file"

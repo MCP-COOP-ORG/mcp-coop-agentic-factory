@@ -12,7 +12,7 @@ import EngineSandbox
 /// Типизированные XML-атрибуты, аргументы `git` и шаблоны паспортов `@`-меншенов.
 package enum AtMentionPassportTokens: Sendable {
     package static let numberedColonSeparator = ": "
-    package static let newline = "\n"
+    package static let newline = AgentToolTokens.newlineString
     package static let defaultStartLine = 1
     package static let emptyFileNotice = "[Empty file]"
     package static let swiftFileExtension = ".swift"

@@ -7,11 +7,16 @@ package import Foundation
 
 /// Централизованный каталог имён SF Symbols дизайн-системы и фич-модулей.
 package nonisolated enum AppSymbols {
-    // Навигация, поиск и общие действия
+    // Навигация, поиск, тулбар верстака и общие действия
     package static let search = "magnifyingglass"
     package static let clearText = "xmark.circle.fill"
     package static let close = "xmark"
     package static let settings = "gearshape"
+    package static let leftSidebarOpen = "rectangle.lefthalf.inset.filled"
+    package static let leftSidebarClosed = "sidebar.leading"
+    package static let rightSidebarOpen = "rectangle.righthalf.inset.filled"
+    package static let rightSidebarClosed = "sidebar.trailing"
+    package static let swapSidebars = "arrow.left.arrow.right.square"
     package static let chevronRight = "chevron.right"
     package static let chevronDown = "chevron.down"
     package static let checkmark = "checkmark"

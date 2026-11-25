@@ -11,8 +11,8 @@ import SwiftUI
 /// Плитка сущности харнесса (`Rule` / `Skill` / `Hook`) с тумблером и нативным `.popover`-паспортом.
 struct HarnessEntityTileAndPopoverView: View {
     private enum LayoutTokens {
-        static let popoverWidth: CGFloat = 340
-        static let maxPopoverBodyHeight: CGFloat = 360
+        static let popoverWidth: CGFloat = DSControlMetrics.popoverInspectorWidth
+        static let maxPopoverBodyHeight: CGFloat = DSControlMetrics.popoverMaxBodyHeight
     }
 
     @Environment(\.theme) private var theme

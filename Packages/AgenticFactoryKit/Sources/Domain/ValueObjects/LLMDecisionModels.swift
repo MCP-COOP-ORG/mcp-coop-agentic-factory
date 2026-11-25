@@ -1,8 +1,9 @@
 // ABOUTME: Domain/ValueObjects/LLMDecisionModels.swift
 // ROLE: Примитивы вопросов и ответов (noul, choice, score) и токены негенеративного Decisions API.
 // BOUNDARIES: Запрещены сетевые клиенты и генерация сырых промптов (System One 0-token engine).
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Доменные контракты и токены негенеративного контура принятия решений Decisions API.
 
+import CommonFoundation
 import Foundation
 
 /// Единый реестр канонических констант и синтаксических токенов протокола Decisions API.
@@ -45,12 +46,15 @@ package enum DecisionsAPITokens: Sendable {
     package static let text = "text"
     package static let image = "image"
     private static let probabilityDecimalFormat = "%.2f"
-    private static let posixLocaleIdentifier = "en_US_POSIX"
 
     /// Детерминированное POSIX-форматирование вероятностей (0.00 .. 1.00).
     package static func formatProbability(_ value: Double) -> String {
         // Статичный формат "%.2f" с одним Double-аргументом безопасен для String(format:).
-        unsafe String(format: probabilityDecimalFormat, locale: Locale(identifier: posixLocaleIdentifier), value)
+        unsafe String(
+            format: probabilityDecimalFormat,
+            locale: Locale(identifier: SharedUnitTokens.posixLocaleIdentifier),
+            value
+        )
     }
 }
 

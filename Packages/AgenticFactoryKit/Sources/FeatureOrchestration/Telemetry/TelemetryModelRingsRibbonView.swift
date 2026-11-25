@@ -11,8 +11,8 @@ import SwiftUI
 /// Горизонтальная лента карточек моделей с концентрическими кольцами в стиле Apple Health.
 struct TelemetryModelRingsRibbonView: View {
     private enum Tokens {
-        static let cardWidth: CGFloat = 248
-        static let cardOuterHeight: CGFloat = 76
+        static let cardWidth: CGFloat = DSControlMetrics.ribbonCardWidth
+        static let cardOuterHeight: CGFloat = DSControlMetrics.ribbonCardHeight
     }
 
     @Environment(\.theme) private var theme

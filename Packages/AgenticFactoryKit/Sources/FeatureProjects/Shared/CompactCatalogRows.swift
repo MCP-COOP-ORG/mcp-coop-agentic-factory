@@ -18,8 +18,8 @@ nonisolated enum SidebarRowMetrics {
     static let archivedRowIndent: CGFloat = 28
     static let archivedHeaderHeight: CGFloat = 22
     static let unreadDotSize: CGFloat = 6
-    static let collapseScale: CGFloat = 0.98
-    static let pinBadgeAngle: Double = 45
+    static let collapseScale: CGFloat = DSControlMetrics.pressedScale
+    static let pinBadgeAngle: Double = DSControlMetrics.pinRotationDegrees
 }
 
 /// Компактная строка проекта: шеврон, синяя папка у активного проекта, название и соседние кнопки действий.

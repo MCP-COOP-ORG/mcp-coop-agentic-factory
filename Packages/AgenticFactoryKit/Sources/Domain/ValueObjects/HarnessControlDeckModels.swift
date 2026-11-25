@@ -8,7 +8,6 @@ import Foundation
 /// Доменные лимиты и константы пульта управления харнессом.
 package enum HarnessControlDeckTokens: Sendable {
     package static let mcpEagerToolsLimit: Int = 20
-    package static let approxCharsPerToken: Int = 4
 }
 
 package extension HarnessEntityDescriptor {
@@ -21,13 +20,12 @@ package extension HarnessEntityDescriptor {
             let charCount = title.count
                 + description.count
                 + (compatibility?.count ?? 0)
-                + allowedTools.joined(separator: " ").count
-                + scriptNames.joined(separator: " ").count
-                + referenceNames.joined(separator: " ").count
+                + allowedTools.joined(separator: HarnessTokens.spaceSeparator).count
+                + scriptNames.joined(separator: HarnessTokens.spaceSeparator).count
+                + referenceNames.joined(separator: HarnessTokens.spaceSeparator).count
             return max(
-                1,
-                (charCount + HarnessControlDeckTokens.approxCharsPerToken - 1) / HarnessControlDeckTokens
-                    .approxCharsPerToken
+                HarnessTokens.minEstimatedTokens,
+                (charCount + HarnessTokens.charsPerTokenEstimate - 1) / HarnessTokens.charsPerTokenEstimate
             )
         case .hookEvent, .mcpServer:
             return 0

@@ -13,7 +13,7 @@ package struct ContextGraphWidget: View {
     private enum Tokens {
         static let untrackedPopoverWidth: CGFloat = 320
         static let untrackedPopoverMaxHeight: CGFloat = 220
-        static let centerFraction: CGFloat = 0.5
+        static let centerFraction: CGFloat = DSControlMetrics.unitCenterFraction
         static let diameterMultiplier: CGFloat = 2
     }
 

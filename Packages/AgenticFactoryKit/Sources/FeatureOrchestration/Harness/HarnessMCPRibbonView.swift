@@ -11,7 +11,7 @@ import SwiftUI
 /// Горизонтальная лента MCP-серверов в нижней зоне пульта `Harness Control Deck`.
 struct HarnessMCPRibbonView: View {
     private enum LayoutTokens {
-        static let cardWidth: CGFloat = 248
+        static let cardWidth: CGFloat = DSControlMetrics.ribbonCardWidth
         static let addCardWidth: CGFloat = 64
     }
 

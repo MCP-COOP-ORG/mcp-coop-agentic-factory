@@ -1,9 +1,24 @@
 // ABOUTME: Domain/Entities/ContextGraphSnapshot.swift
 // ROLE: Дескриптор узла и иммутабельный in-memory слепок графа контекста (.context/ v3.0) с генерацией Stage-0 карты промпта.
 // BOUNDARIES: Запрещены дисковый I/O, парсинг YAML и зависимости от инфраструктурных/UI модулей.
-// CONTEXT: .context/entities/modules/mod-domain-entities.md
+// CONTEXT: Доменная модель слепка графа .context/ и канонические XML-атрибуты сериализации срезов.
 
 import Foundation
+
+/// Общие XML-маркеры сериализации индекса и срезов `.context/` между `Domain`, `EngineContext` и `EngineRuntime`.
+package enum ContextGraphXMLTokens: Sendable {
+    package static let rootAttr = " root=\""
+    package static let closeQuote = "\">"
+    package static let nodePrefix = "  <node id=\""
+    package static let kindAttr = "\" kind=\""
+    package static let layerAttr = "\" layer=\""
+    package static let executionAttr = "\" execution=\""
+    package static let titleAttr = "\" title=\""
+    package static let summaryAttr = "\" summary=\""
+    package static let statusAttr = "\" status=\""
+    package static let fileItemPrefix = "    <file path=\""
+    package static let itemSelfClose = "\" />"
+}
 
 /// Дескриптор узла графа контекста в оперативной памяти.
 package struct ContextGraphNodeDescriptor: Codable, Sendable, Equatable, Hashable, Identifiable {
@@ -187,14 +202,6 @@ package struct ContextGraphSnapshot: Codable, Sendable, Equatable {
         static let statusError = "ERROR"
         static let statusWarn = "WARN"
         static let statusOK = "OK"
-        static let nodePrefix = "  <node id=\""
-        static let kindAttr = "\" kind=\""
-        static let layerAttr = "\" layer=\""
-        static let executionAttr = "\" execution=\""
-        static let titleAttr = "\" title=\""
-        static let summaryAttr = "\" summary=\""
-        static let statusAttr = "\" status=\""
-        static let selfClosingSuffix = "\" />"
     }
 
     /// Строит компактную карту Хода 0 (`Stage 0`, только `treeDepth <= 2` для `GraphIndex`, `System` и верхних
@@ -208,7 +215,7 @@ package struct ContextGraphSnapshot: Codable, Sendable, Equatable {
         if !techStack.isEmpty {
             let names = techStack
                 .map { HarnessTokens.escapeXML($0.name) }
-                .joined(separator: TechStackTokens.commaSeparator)
+                .joined(separator: HarnessTokens.commaSeparator)
             lines
                 .append(
                     "\(TechStackTokens.xmlTechStackSummaryPrefix)\(names)\(TechStackTokens.xmlTechStackSummarySuffix)"
@@ -224,13 +231,13 @@ package struct ContextGraphSnapshot: Codable, Sendable, Equatable {
             let escapedID = HarnessTokens.escapeXML(node.id)
             let escapedTitle = HarnessTokens.escapeXML(node.title)
             let executionPart = (node.boundary?.execution).flatMap {
-                $0.isEmpty ? nil : "\(IndexXMLTokens.executionAttr)\(HarnessTokens.escapeXML($0))"
+                $0.isEmpty ? nil : "\(ContextGraphXMLTokens.executionAttr)\(HarnessTokens.escapeXML($0))"
             } ?? ""
             let summaryPart = node.summaryText.isEmpty
                 ? ""
-                : "\(IndexXMLTokens.summaryAttr)\(HarnessTokens.escapeXML(node.summaryText))"
+                : "\(ContextGraphXMLTokens.summaryAttr)\(HarnessTokens.escapeXML(node.summaryText))"
             lines.append(
-                "\(IndexXMLTokens.nodePrefix)\(escapedID)\(IndexXMLTokens.kindAttr)\(node.kind.rawValue)\(IndexXMLTokens.layerAttr)\(node.layer.rawValue)\(executionPart)\(IndexXMLTokens.titleAttr)\(escapedTitle)\(summaryPart)\(IndexXMLTokens.statusAttr)\(status)\(IndexXMLTokens.selfClosingSuffix)"
+                "\(ContextGraphXMLTokens.nodePrefix)\(escapedID)\(ContextGraphXMLTokens.kindAttr)\(node.kind.rawValue)\(ContextGraphXMLTokens.layerAttr)\(node.layer.rawValue)\(executionPart)\(ContextGraphXMLTokens.titleAttr)\(escapedTitle)\(summaryPart)\(ContextGraphXMLTokens.statusAttr)\(status)\(ContextGraphXMLTokens.itemSelfClose)"
             )
         }
         lines.append(AgentToolTokens.contextGraphIndexCloseTag)

@@ -16,13 +16,13 @@ package enum CognitiveSingleStepOutcome: Sendable, Equatable {
 
 /// Типизированные текстовые константы `CognitiveNodeChainExecutor` (`Zero-Hardcode`).
 package enum CognitiveChainTokens: Sendable {
-    package static let newlineString = "\n"
-    package static let paragraphSeparator = "\n\n"
+    package static let newlineString = AgentToolTokens.newlineString
+    package static let paragraphSeparator = AgentToolTokens.paragraphSeparator
     package static let completedWithFilesPrefix = "Execution completed. Updated files: "
     package static let completedWithFilesSuffix = "."
     package static let completedStepsPrefix = "Execution completed (steps executed: "
     package static let completedStepsSuffix = ")."
-    package static let fileListSeparator = ", "
+    package static let fileListSeparator = HarnessTokens.commaSeparator
     package static let toolSchemaFieldSeparator = ":"
 }
 

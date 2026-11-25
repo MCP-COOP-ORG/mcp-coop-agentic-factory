@@ -40,7 +40,6 @@ package nonisolated enum DSOpacity {
     package static let borderTint: Double = 0.38
     package static let disabled: Double = 0.45
     package static let inactiveIcon: Double = 0.55
-    package static let cardShadow: Double = 0.35
     package static let popoverShadow: Double = 0.24
     package static let modalBackdrop: Double = 0.42
     package static let glassTint: Double = 0.35
@@ -55,11 +54,13 @@ package nonisolated enum DSControlMetrics {
     package static let iconSlot: CGFloat = 24
     package static let largeIconSlot: CGFloat = 28
     package static let tileHeight: CGFloat = 58
+    package static let ribbonCardWidth: CGFloat = 248
+    package static let ribbonCardHeight: CGFloat = 76
     package static let treeRowHeight: CGFloat = 28
     package static let treeIndentStep: CGFloat = 16
-    package static let modalDefaultWidth: CGFloat = 560
-    package static let modalMinHeight: CGFloat = 220
     package static let popoverDefaultWidth: CGFloat = 260
+    package static let popoverInspectorWidth: CGFloat = 340
+    package static let popoverMaxBodyHeight: CGFloat = 360
     package static let popoverRowEstimatedHeight: CGFloat = 34
     package static let codeLineHeight: CGFloat = 20
     package static let barIconSize: CGFloat = 14
@@ -69,6 +70,8 @@ package nonisolated enum DSControlMetrics {
     package static let buttonSizeL: CGFloat = 18
     package static let trailingChevronScale: CGFloat = 0.72
     package static let pressedScale: CGFloat = 0.98
+    package static let pinRotationDegrees: Double = 45
+    package static let unitCenterFraction: CGFloat = 0.5
 }
 
 /// Семантические стили типографики дизайн-системы.

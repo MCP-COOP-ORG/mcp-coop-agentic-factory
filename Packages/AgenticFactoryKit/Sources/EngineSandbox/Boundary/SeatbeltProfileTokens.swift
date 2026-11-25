@@ -91,9 +91,9 @@ package extension SandboxTokens {
     static let emptyEnvironmentValue = ""
     static let loopbackIPv4Address = SandboxEgressProxyEndpoint.defaultLoopbackHost
 
-    static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
-    static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
-    static let envKeyXCTestBundlePath = "XCTestBundlePath"
+    static let envKeyProfileRootOverride = SandboxSecurityTokens.envKeyProfileRootOverride
+    static let envKeyXCTestConfigurationFilePath = SandboxSecurityTokens.envKeyXCTestConfigurationFilePath
+    static let envKeyXCTestBundlePath = SandboxSecurityTokens.envKeyXCTestBundlePath
     static let unitTestDefaultProfileFolderPrefix = "mcp-coop-unittest-profile-"
 
     static let defaultSafePathValue = "/opt/homebrew/bin:/usr/local/bin:/Library/Developer/CommandLineTools/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -104,7 +104,7 @@ package extension SandboxTokens {
     // MARK: - Пороги, таймауты и индикаторы окружения изолированных процессов и MCP-транспорта
 
     static let defaultProcessTimeoutMilliseconds: Int = SandboxCommandSpec.defaultTimeoutMilliseconds
-    static let mcpEagerToolsLimit: Int = 20
+    static let mcpEagerToolsLimit: Int = HarnessControlDeckTokens.mcpEagerToolsLimit
     static let mcpHandshakeTimeoutMilliseconds: Int = 15000
     static let mcpToolCallTimeoutMilliseconds: Int = 30000
     static let mcpStderrRingBufferMaxLines: Int = 40
@@ -113,9 +113,6 @@ package extension SandboxTokens {
     static let wildcardHostname = "*"
 
     static let minimumDurationMilliseconds: Int = 1
-
-    private static let millisecondsPerSecondInt64: Int64 = 1000
-    private static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
 
     /// Показывает, запущен ли текущий процесс внутри бандла модульных тестов (`XCTest` / `Swift Testing`).
     static var isRunningInUnitTestProcess: Bool {
@@ -137,7 +134,10 @@ package extension SandboxTokens {
         let components = start.duration(to: end).components
         return max(
             0,
-            Int(components.seconds * millisecondsPerSecondInt64 + components.attoseconds / attosecondsPerMillisecond)
+            Int(
+                components.seconds * SharedUnitTokens.millisecondsPerSecondInt64
+                    + components.attoseconds / SharedUnitTokens.attosecondsPerMillisecond
+            )
         )
     }
 

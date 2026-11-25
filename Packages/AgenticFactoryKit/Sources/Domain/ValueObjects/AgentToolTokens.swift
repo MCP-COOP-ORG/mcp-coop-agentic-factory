@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentToolTokens.swift
 // ROLE: Токены, лимиты, XML-маркеры и канонический enum встроенных инструментов кодинг-агента (AgentToolKind).
 // BOUNDARIES: Запрещены исполнители инструментов (ToolExecutors) и системные I/O операции.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Канонические имена инструментов, ключи JSON Schema, разделители текста и XML-теги системного промпта.
 
 import Foundation
 
@@ -74,7 +74,9 @@ package enum AgentToolTokens: Sendable {
     package static let schemaItemsKey = "items"
     package static let schemaEnumKey = "enum"
     package static let currentDirectoryDot = "."
+    package static let newlineCharacter: Character = "\n"
     package static let newlineString = "\n"
+    package static let paragraphSeparator = "\n\n"
     package static let singleSpaceString = " "
     package static let emptyJSONObject = "{}"
 

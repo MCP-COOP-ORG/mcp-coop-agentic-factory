@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Loader/SystemHarnessTokens.swift
 // ROLE: Реестр синтаксических токенов, плейсхолдеров шаблонов и имён ресурсов системного харнеса.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// CONTEXT: Реестр имён ресурсов и плейсхолдеров системных шаблонов промптов в SystemHarness.
 
 package import Domain
 import Foundation
@@ -10,9 +10,9 @@ import Foundation
 package enum SystemHarnessTokens: Sendable {
     // MARK: - Навигация по ресурсам бандла и папок датасета
 
-    package static let datasetSubdirectoryName = "Dataset"
+    package static let datasetSubdirectoryName = HarnessTokens.datasetSubdirectoryName
     package static let markdownExtension = "md"
-    package static let jsonExtension = "json"
+    package static let jsonExtension = HarnessTokens.jsonExtension
 
     // MARK: - Канонические имена файлов ресурсов в SystemHarness/Resources/Dataset/
 
@@ -39,7 +39,7 @@ package enum SystemHarnessTokens: Sendable {
     // MARK: - Форматирование секций при компиляции графа промпта и заголовки
 
     package static let emptyString = ""
-    package static let sectionSeparator = "\n\n"
+    package static let sectionSeparator = AgentToolTokens.paragraphSeparator
     package static let lineSeparator = AgentToolTokens.newlineString
     package static let ruleBlockHeaderPrefix = "### Rule: "
     package static let ruleSourcePrefix = " ("

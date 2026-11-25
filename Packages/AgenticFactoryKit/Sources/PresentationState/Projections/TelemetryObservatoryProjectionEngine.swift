@@ -9,7 +9,7 @@ package import Foundation
 /// Детерминированный движок агрегации телеметрии в снимок 3-зонной обсерватории.
 package enum TelemetryObservatoryProjectionEngine: Sendable {
     enum FormatTokens {
-        static let percentSuffix = "%"
+        static let percentSuffix = SharedUnitTokens.percentSuffix
         static let slashSeparator = " / "
         static let contextUnit = "ctx"
         static let rpmUnit = "RPM"

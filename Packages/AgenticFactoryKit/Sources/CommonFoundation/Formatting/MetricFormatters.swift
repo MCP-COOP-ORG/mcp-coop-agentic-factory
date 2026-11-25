@@ -1,40 +1,64 @@
 // ABOUTME: CommonFoundation/Formatting/MetricFormatters.swift
 // ROLE: Чистые платформо-независимые форматтеры размеров данных, счётчиков токенов, длительностей и дат ISO-8601.
 // BOUNDARIES: Запрещены зависимости от UI, AppStrings, Bundle.main и системных языковых бандлов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Базовые форматтеры и канонические константы единиц измерения для всех модулей AgenticFactoryKit.
 
 package import Foundation
+
+/// Общие межмодульные константы времени, масштабов процентов, байтовых кратностей и текстовых разделителей.
+package enum SharedUnitTokens: Sendable {
+    package static let millisecondsPerSecondInt = 1000
+    package static let millisecondsPerSecondInt64: Int64 = 1000
+    package static let millisecondsPerSecond: Double = 1000.0
+    package static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
+
+    package static let secondsPerMinute = 60
+    package static let secondsPerMinuteDouble: Double = 60.0
+    package static let secondsPerHour = 3600
+    package static let secondsPerHourDouble: Double = 3600.0
+    package static let secondsPerDay = 86400
+
+    package static let percentageScale: Double = 100.0
+    package static let maxPercentage = 100
+    package static let byteUnitKibiInt = 1024
+    package static let byteUnitKibi: Int64 = 1024
+
+    package static let millisecondsSuffix = "ms"
+    package static let secondsFormat = "%.1fs"
+    package static let percentSuffix = "%"
+    package static let posixLocaleIdentifier = "en_US_POSIX"
+}
 
 /// Числовые пороги и канонические суффиксы для форматирования метрик.
 enum MetricFormattersTokens: Sendable {
     static let thousandThreshold = 1000
     static let millionThreshold = 1_000_000
 
-    static let byteUnitKibi: Int64 = 1024
+    static let byteUnitKibi: Int64 = SharedUnitTokens.byteUnitKibi
     static let byteUnitMebi: Int64 = byteUnitKibi * byteUnitKibi
     static let byteUnitGibi: Int64 = byteUnitMebi * byteUnitKibi
 
-    static let millisecondsPerSecond = 1000.0
-    static let subSecondThresholdMilliseconds = 1000
+    static let millisecondsPerSecond = SharedUnitTokens.millisecondsPerSecond
+    static let subSecondThresholdMilliseconds = SharedUnitTokens.millisecondsPerSecondInt
     static let decimalScaleFactor = 10.0
-    static let percentageScaleFactor = 100.0
-    static let maxPercentage = 100
+    static let percentageScaleFactor = SharedUnitTokens.percentageScale
+    static let maxPercentage = SharedUnitTokens.maxPercentage
 
     static let millionsFormat = "%.1fM"
     static let thousandsFormat = "%.1fK"
     static let zeroSecondsLabel = "0s"
-    static let millisecondsSuffix = "ms"
-    static let secondsFormat = "%.1fs"
+    static let millisecondsSuffix = SharedUnitTokens.millisecondsSuffix
+    static let secondsFormat = SharedUnitTokens.secondsFormat
     static let zeroTokensPerSecondLabel = "0 tok/s"
     static let tokensPerSecondFormat = "%.1f tok/s"
-    static let percentSuffix = "%"
+    static let percentSuffix = SharedUnitTokens.percentSuffix
 
     static let byteUnitB = "B"
     static let byteUnitKB = "KB"
     static let byteUnitMB = "MB"
     static let byteUnitGB = "GB"
     static let byteDecimalFormat = "%.1f %@"
-    static let posixLocaleIdentifier = "en_US_POSIX"
+    static let posixLocaleIdentifier = SharedUnitTokens.posixLocaleIdentifier
 }
 
 /// Платформо-независимые чистые форматтеры телеметрии и технических метрик.

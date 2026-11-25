@@ -11,9 +11,9 @@ package enum BrowserURLPolicyTokens: Sendable {
     package static let schemeHTTPS = "https"
     package static let allowedNetworkSchemes: Set<String> = [schemeHTTPS, schemeHTTP]
     package static let localhostName = "localhost"
-    package static let loopbackIPv4Address = "127.0.0.1"
-    package static let httpSchemePrefix = "http://"
-    package static let httpsSchemePrefix = "https://"
+    package static let loopbackIPv4Address = SandboxEgressProxyEndpoint.defaultLoopbackHost
+    package static let httpSchemePrefix = SandboxSecurityTokens.httpSchemePrefix
+    package static let httpsSchemePrefix = SandboxSecurityTokens.httpsSchemePrefix
     package static let schemeSeparator = "://"
     package static let colonCharacter: Character = ":"
 }

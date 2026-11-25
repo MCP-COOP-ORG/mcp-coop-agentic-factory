@@ -37,13 +37,10 @@ package enum LLMProviderEndpointResolver: Sendable {
     package static let openRouterDecisionsURLString = DecisionsAPITokens.openRouterDecisionsEndpoint
 
     private enum Tokens {
-        static let httpSchemePrefix = "http://"
-        static let httpsSchemePrefix = "https://"
         static let rootPath = "/"
         static let subdomainDotPrefix = "."
         static let defaultChatCompletionsPath = "/v1/chat/completions"
         static let anthropicMessagesPath = "/v1/messages"
-        static let anthropicKeyword = "anthropic"
 
         static let openRouterKey = "openrouter"
         static let openAIKey = "openai"
@@ -77,12 +74,13 @@ package enum LLMProviderEndpointResolver: Sendable {
 
         let lowercased = trimmed.lowercased()
 
-        if lowercased.hasPrefix(Tokens.httpSchemePrefix) || lowercased.hasPrefix(Tokens.httpsSchemePrefix) {
+        if lowercased.hasPrefix(SandboxSecurityTokens.httpSchemePrefix)
+            || lowercased.hasPrefix(SandboxSecurityTokens.httpsSchemePrefix) {
             guard var components = URLComponents(string: trimmed), let host = components.host, !host.isEmpty else {
                 throw .invalidEndpoint(provider: provider)
             }
-            let isAnthropic = host.contains(Tokens.anthropicKeyword) || components.path
-                .contains(Tokens.anthropicKeyword)
+            let isAnthropic = host.contains(Tokens.anthropicKey) || components.path
+                .contains(Tokens.anthropicKey)
             if components.path.isEmpty || components.path == Tokens.rootPath {
                 components.path = isAnthropic ? Tokens.anthropicMessagesPath : Tokens.defaultChatCompletionsPath
             }
@@ -112,7 +110,8 @@ package enum LLMProviderEndpointResolver: Sendable {
 
         let lowercased = trimmed.lowercased()
 
-        if lowercased.hasPrefix(Tokens.httpSchemePrefix) || lowercased.hasPrefix(Tokens.httpsSchemePrefix) {
+        if lowercased.hasPrefix(SandboxSecurityTokens.httpSchemePrefix)
+            || lowercased.hasPrefix(SandboxSecurityTokens.httpsSchemePrefix) {
             guard var components = URLComponents(string: trimmed),
                   let host = components.host,
                   !host.isEmpty else {

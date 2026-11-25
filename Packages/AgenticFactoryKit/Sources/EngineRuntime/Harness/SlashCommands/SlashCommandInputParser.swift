@@ -9,7 +9,7 @@ package import Foundation
 /// Синтаксические токены парсера Slash-команд.
 enum SlashCommandParserTokens: Sendable {
     static let frontmatterDelimiter = "---"
-    static let newlineString = "\n"
+    static let newlineString = AgentToolTokens.newlineString
 }
 
 /// Детерминированный парсер пользовательского ввода для обнаружения `/команд`,

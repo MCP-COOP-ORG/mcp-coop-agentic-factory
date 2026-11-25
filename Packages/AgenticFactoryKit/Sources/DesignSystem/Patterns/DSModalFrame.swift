@@ -23,7 +23,7 @@ private enum ModalFrameTokens {
     static let mediumSize = CGSize(width: mediumWidth, height: mediumHeight)
     static let largeSize = CGSize(width: largeWidth, height: largeHeight)
     static let extraLargeSize = CGSize(width: extraLargeWidth, height: extraLargeHeight)
-    static let contentPadding: CGFloat = 20
+    static let contentPadding: CGFloat = DSSpacing.xxl
     static let innerPadding: CGFloat = 5
     static let headerIconSize: CGFloat = 14
     static let headerTitleSize: CGFloat = 16

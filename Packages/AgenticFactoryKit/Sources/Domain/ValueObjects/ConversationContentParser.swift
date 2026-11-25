@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/ConversationContentParser.swift
 // ROLE: Чистый синтаксический парсер ответов агента на markdown-блоки и подсчёт диффа строк.
 // BOUNDARIES: Запрещены зависимости от SwiftUI, сессионных хранилищ и сетевых стримов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Разбор markdown-содержимого ответов агента и подсчёт линейных изменений в Domain.
 
 import Foundation
 
@@ -10,9 +10,9 @@ private enum ConversationParserTokens: Sendable {
     static let spaceCharacter: Character = " "
     static let openParenthesisCharacter: Character = "("
     static let closeParenthesisCharacter: Character = ")"
-    static let newlineCharacter: Character = "\n"
+    static let newlineCharacter: Character = AgentToolTokens.newlineCharacter
     static let carriageReturnNewline = "\r\n"
-    static let newlineString = "\n"
+    static let newlineString = AgentToolTokens.newlineString
     static let maxLCSMatrixCells: Int = 2_500_000
 }
 

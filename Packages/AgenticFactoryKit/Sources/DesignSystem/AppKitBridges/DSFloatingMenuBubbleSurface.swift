@@ -25,7 +25,7 @@ nonisolated enum FloatingMenuPanelTokens {
     static let tailLeadingInset: CGFloat = 24
     static let tailCurveControlRatio: CGFloat = 0.35
     static let tailTipCurveRatio: CGFloat = 0.14
-    static let halfFactor: CGFloat = 0.5
+    static let halfFactor: CGFloat = DSControlMetrics.unitCenterFraction
     static let arcTopDegrees: Double = -90
     static let arcRightDegrees: Double = 0
     static let arcBottomDegrees: Double = 90

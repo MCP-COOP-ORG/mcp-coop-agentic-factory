@@ -63,8 +63,8 @@ package struct DSInfoTileModel: Identifiable, Sendable, Equatable {
 /// Двухрядная плитка оркестрации с левой рейкой закрепления, кодовым бейджем, спиннером и тегами.
 struct DSInfoTile: View {
     private enum Tokens {
-        static let railWidth: CGFloat = 24
-        static let pinRotationDegrees: Double = 45
+        static let railWidth: CGFloat = DSSpacing.xxxl
+        static let pinRotationDegrees: Double = DSControlMetrics.pinRotationDegrees
         static let gripIconSize: CGFloat = 10
     }
 

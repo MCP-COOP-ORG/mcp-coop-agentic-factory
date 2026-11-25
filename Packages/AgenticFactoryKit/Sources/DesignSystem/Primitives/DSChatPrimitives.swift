@@ -13,7 +13,7 @@ package nonisolated enum DSChatMetrics {
     package static let agentBubbleMaxWidthRatio: CGFloat = 0.86
     package static let telegramBubbleCornerRadius: CGFloat = 14
     package static let groupedBubbleInnerCornerRadius: CGFloat = 6
-    package static let avatarSizeRegular: CGFloat = 28
+    package static let avatarSizeRegular: CGFloat = DSControlMetrics.largeIconSlot
     package static let avatarSizeMicro: CGFloat = 16
     package static let centeredPillMaxWidth: CGFloat = 560
     package static let queuedBubbleOpacity: Double = 0.78
@@ -46,7 +46,7 @@ package nonisolated enum DSChatMetrics {
     package static let streamingCursorHeight: CGFloat = 14
     package static let streamingCursorCornerRadius: CGFloat = 1
     package static let streamingCursorOpacity: Double = 0.75
-    package static let millisecondsPerSecond: Double = 1000
+    package static let millisecondsPerSecond: Double = SharedUnitTokens.millisecondsPerSecond
     package static let liveTimerTickSeconds: TimeInterval = 1
 }
 

@@ -12,7 +12,7 @@ import SwiftUI
 struct HarnessMCPServerPopoverView: View {
     private enum LayoutTokens {
         static let popoverWidth: CGFloat = 360
-        static let maxPopoverBodyHeight: CGFloat = 360
+        static let maxPopoverBodyHeight: CGFloat = DSControlMetrics.popoverMaxBodyHeight
     }
 
     @Environment(\.theme) private var theme

@@ -38,7 +38,7 @@ struct ContextGraphCanvasRenderer {
         static let tierAEdgeOpacity: Double = 0.72
         static let tierBDashLength: CGFloat = 4
         static let tierBDashPattern: [CGFloat] = [tierBDashLength, tierBDashLength]
-        static let centerFraction: CGFloat = 0.5
+        static let centerFraction: CGFloat = DSControlMetrics.unitCenterFraction
     }
 
     let scene: ContextGraphProjectedScene

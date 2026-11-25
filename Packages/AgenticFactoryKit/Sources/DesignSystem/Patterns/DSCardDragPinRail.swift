@@ -9,9 +9,9 @@ import Foundation
 /// Стандартная узкая левая рельса `20pt` для карточек с `Pin` (`45°`), `Lock` и 6-точечным грипом `2×3`.
 package struct DSCardDragPinRail: View {
     private enum LayoutTokens {
-        static let railWidth: CGFloat = 20
+        static let railWidth: CGFloat = DSSpacing.xxl
         static let pinTapTargetSize: CGFloat = 18
-        static let pinRotationDegrees: Double = 45
+        static let pinRotationDegrees: Double = DSControlMetrics.pinRotationDegrees
         static let gripDotSize: CGFloat = 2.5
         static let gripSpacing: CGFloat = 2
         static let gripColumns: Int = 2

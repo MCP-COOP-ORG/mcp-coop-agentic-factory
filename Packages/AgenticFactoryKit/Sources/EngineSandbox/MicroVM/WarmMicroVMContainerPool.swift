@@ -312,10 +312,6 @@ package struct NativeWarmMicroVMContainerSpawner: WarmMicroVMContainerSpawning, 
 
 /// Хендл запущенного тёплого `LinuxContainer`, выполняющий команды через `container.exec(...)`.
 private final class NativeWarmMicroVMContainerHandle: WarmMicroVMContainerControlling, Sendable {
-    private enum TimingTokens {
-        static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
-    }
-
     let containerID: String
     private let container: LinuxContainer
     private let manager: ContainerManager
@@ -360,7 +356,7 @@ private final class NativeWarmMicroVMContainerHandle: WarmMicroVMContainerContro
         let durationMs = max(
             0,
             Int(elapsed.components.seconds) * SandboxSecurityTokens.millisecondsPerSecond
-                + Int(elapsed.components.attoseconds / TimingTokens.attosecondsPerMillisecond)
+                + Int(elapsed.components.attoseconds / SharedUnitTokens.attosecondsPerMillisecond)
         )
         let stdoutSnapshot = stdoutWriter.snapshot()
         let stderrSnapshot = stderrWriter.snapshot()

@@ -48,7 +48,6 @@ private enum RuntimeDiagnosticTokens {
     static let fileRevertedPrefix = "Reverted changes in \""
     static let allFilesRevertedPrefix = "Reverted changes across "
     static let allFilesRevertedSuffix = " file(s)"
-    static let toolTargetSeparator = " · "
     static let toolFailedPrefix = "Command failed: "
     static let userHookExecutedPrefix = "Hook executed: "
     static let userHookBlockedPrefix = "Hook blocked execution: "
@@ -59,10 +58,8 @@ private enum RuntimeDiagnosticTokens {
     static let browserTakeoverPrefix = "Browser action required"
     static let browserTakeoverHostSeparator = ": "
     static let turnCompletedPrefix = "Task completed"
-    static let turnCompletedCommandsPrefix = " · "
     static let turnCompletedCommandsSuffix = " cmd"
     static let turnCompletedSecondsSuffix = "s"
-    static let millisecondsPerSecond: Double = 1000.0
     static let turnFailedDefault = "Agent turn failed"
 }
 
@@ -143,18 +140,18 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
             return "\(RuntimeDiagnosticTokens.allFilesRevertedPrefix)\(count)\(RuntimeDiagnosticTokens.allFilesRevertedSuffix)"
         case let .toolExecuted(toolName, target):
             guard let target, !target.isEmpty else { return toolName }
-            return "\(toolName)\(RuntimeDiagnosticTokens.toolTargetSeparator)\(target)"
+            return "\(toolName)\(HarnessTokens.toolTargetSeparator)\(target)"
         case let .toolFailed(toolName, target):
             guard let target, !target.isEmpty else {
                 return "\(RuntimeDiagnosticTokens.toolFailedPrefix)\(toolName)"
             }
-            return "\(RuntimeDiagnosticTokens.toolFailedPrefix)\(toolName)\(RuntimeDiagnosticTokens.toolTargetSeparator)\(target)"
+            return "\(RuntimeDiagnosticTokens.toolFailedPrefix)\(toolName)\(HarnessTokens.toolTargetSeparator)\(target)"
         case let .userHookExecuted(hookName):
             return "\(RuntimeDiagnosticTokens.userHookExecutedPrefix)\(hookName)"
         case let .userHookBlocked(hookName):
             return "\(RuntimeDiagnosticTokens.userHookBlockedPrefix)\(hookName)"
         case let .subagentDelegated(agentCode, taskSummary):
-            return "\(RuntimeDiagnosticTokens.subagentDelegatedPrefix)\(agentCode)\(RuntimeDiagnosticTokens.toolTargetSeparator)\(taskSummary)"
+            return "\(RuntimeDiagnosticTokens.subagentDelegatedPrefix)\(agentCode)\(HarnessTokens.toolTargetSeparator)\(taskSummary)"
         case let .subagentCompleted(agentCode):
             return "\(RuntimeDiagnosticTokens.subagentCompletedPrefix)\(agentCode)"
         case let .approvalRequired(commandSummary):
@@ -167,12 +164,12 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
         case let .turnCompleted(commandCount, durationMilliseconds):
             let seconds = max(
                 0,
-                Int((Double(durationMilliseconds) / RuntimeDiagnosticTokens.millisecondsPerSecond).rounded())
+                Int((Double(durationMilliseconds) / SharedUnitTokens.millisecondsPerSecond).rounded())
             )
             if commandCount > 0 {
-                return "\(RuntimeDiagnosticTokens.turnCompletedPrefix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(commandCount)\(RuntimeDiagnosticTokens.turnCompletedCommandsSuffix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(seconds)\(RuntimeDiagnosticTokens.turnCompletedSecondsSuffix)"
+                return "\(RuntimeDiagnosticTokens.turnCompletedPrefix)\(HarnessTokens.toolTargetSeparator)\(commandCount)\(RuntimeDiagnosticTokens.turnCompletedCommandsSuffix)\(HarnessTokens.toolTargetSeparator)\(seconds)\(RuntimeDiagnosticTokens.turnCompletedSecondsSuffix)"
             }
-            return "\(RuntimeDiagnosticTokens.turnCompletedPrefix)\(RuntimeDiagnosticTokens.turnCompletedCommandsPrefix)\(seconds)\(RuntimeDiagnosticTokens.turnCompletedSecondsSuffix)"
+            return "\(RuntimeDiagnosticTokens.turnCompletedPrefix)\(HarnessTokens.toolTargetSeparator)\(seconds)\(RuntimeDiagnosticTokens.turnCompletedSecondsSuffix)"
         case .turnFailed:
             return RuntimeDiagnosticTokens.turnFailedDefault
         }

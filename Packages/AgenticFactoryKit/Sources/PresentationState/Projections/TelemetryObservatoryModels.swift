@@ -13,8 +13,8 @@ enum TelemetryObservatoryTokens: Sendable {
     static let ringDangerThresholdRatio: Double = 0.10
     static let p95Quantile: Double = 0.95
     static let minimumGenerationDurationMilliseconds: Int = 1
-    static let millisecondsPerSecond: Double = 1000.0
-    static let percentageScale: Double = 100.0
+    static let millisecondsPerSecond: Double = SharedUnitTokens.millisecondsPerSecond
+    static let percentageScale: Double = SharedUnitTokens.percentageScale
     static let fullRatio: Double = 1.0
     static let zeroRatio: Double = 0.0
 }

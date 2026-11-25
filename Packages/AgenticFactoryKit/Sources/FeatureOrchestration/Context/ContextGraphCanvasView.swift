@@ -49,7 +49,7 @@ struct ContextGraphCanvasView: View {
         static let dragMinimumDistance: CGFloat = 3.0
         static let hoverDebounceMilliseconds = 200
         static let hoverDebounceDuration: Duration = .milliseconds(hoverDebounceMilliseconds)
-        static let centerFraction: CGFloat = 0.5
+        static let centerFraction: CGFloat = DSControlMetrics.unitCenterFraction
     }
 
     @Environment(\.theme) private var theme

@@ -31,7 +31,7 @@ package nonisolated extension AppSymbols {
     static let unarchive = "tray.and.arrow.up"
     static let pencil = "pencil"
     static let trash = "trash"
-    static let promote = "folder.badge.plus"
+    static let promote = newFolder
     static let markRead = "envelope.open"
     static let markUnread = "envelope.badge"
     static let trustToggle = "checkmark.shield"
@@ -61,7 +61,7 @@ package nonisolated extension AppSymbols {
     static let telemetryCache = "cylinder.split.1x2"
     static let telemetryCooldown = "clock.badge.exclamationmark"
     static let telemetryFailover = "arrow.triangle.2.circlepath"
-    static let arrowUp = "arrow.up"
+    static let arrowUp = send
     static let arrowDown = "arrow.down"
     static let readOnly = "eye"
     static let memoryChip = "memorychip"
@@ -74,7 +74,7 @@ package nonisolated extension AppSymbols {
     static let artifactPlan = "map"
     static let artifactWalkthrough = "text.badge.checkmark"
     static let artifactImage = "photo.on.rectangle"
-    static let artifactsEmpty = "tray"
+    static let artifactsEmpty = artifactsAll
     static let actorFilter = "line.3.horizontal.decrease.circle"
     static let logsEmpty = "text.alignleft"
     static let chevronLeft = "chevron.left"
@@ -89,7 +89,6 @@ package nonisolated extension AppSymbols {
     static let key = "key.fill"
     static let externalAppPlaceholder = "app.dashed"
     static let sliders = "slider.horizontal.3"
-    static let shieldHalf = "shield.lefthalf.filled"
     static let shieldCheck = "checkmark.shield.fill"
     static let downloadCircle = "arrow.down.circle"
     static let network = "network"
@@ -105,9 +104,11 @@ package nonisolated extension AppSymbols {
     static let approveCircle = "checkmark.circle"
     static let discardCircle = "xmark.circle"
 
-    /// Полный список всех зарегистрированных SF Symbols для автоматической проверки в `DesignSystemTests`.
+    /// Полный список всех уникальных зарегистрированных SF Symbols для автоматической проверки в `DesignSystemTests`.
     static let allRegisteredSymbols: [String] = [
-        search, clearText, close, settings, chevronRight, chevronDown, checkmark, plus,
+        search, clearText, close, settings,
+        leftSidebarOpen, leftSidebarClosed, rightSidebarOpen, rightSidebarClosed, swapSidebars,
+        chevronRight, chevronDown, checkmark, plus,
         themeSystem, themeLight, themeDark,
         statusSuccess, statusInfo, statusWarning, statusError, securityShield,
         pin, pinFilled, infoOutline, cpu, serverRack, link, bolt, gripDots,
@@ -119,17 +120,17 @@ package nonisolated extension AppSymbols {
         thumbsUp, thumbsUpFill, thumbsDown, thumbsDownFill,
         clock, pause, forward, textAppend,
         newConversation, newFolder, revealInFinder,
-        archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
+        archive, unarchive, pencil, trash, markRead, markUnread, trustToggle,
         refresh, contextGraph, lensArchitecture, lensTokens, lensHealth,
         zoomIn, zoomOut, fitToScreen, localFocus, exitFocus,
         openInObsidian, mention, astSymbol, techStack, filter,
         hook, telemetryChart, telemetryGauge, telemetryAgents, telemetryDollar,
         telemetrySpeed, telemetryCache, telemetryCooldown, telemetryFailover,
-        arrowUp, arrowDown, readOnly, memoryChip, resetOverride, lock, save,
+        arrowDown, readOnly, memoryChip, resetOverride, lock, save,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
-        artifactsEmpty, actorFilter, logsEmpty,
+        actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,
-        key, externalAppPlaceholder, sliders, shieldHalf, shieldCheck, downloadCircle, network,
+        key, externalAppPlaceholder, sliders, shieldCheck, downloadCircle, network,
         push, binaryDocument, expandLines, approveCircle, discardCircle
     ]
 }

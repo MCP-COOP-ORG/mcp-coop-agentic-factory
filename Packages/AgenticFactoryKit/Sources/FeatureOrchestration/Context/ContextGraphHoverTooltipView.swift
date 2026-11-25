@@ -10,11 +10,11 @@ import SwiftUI
 /// Лёгкий тултип Liquid Glass с хвостиком, указывающим точно на кружок узла.
 struct ContextGraphHoverTooltipView: View {
     private enum Tokens {
-        static let maxWidth: CGFloat = 260
+        static let maxWidth: CGFloat = DSControlMetrics.popoverDefaultWidth
         static let fallbackHeight: CGFloat = 62
         static let nodeClearance: CGFloat = 4
-        static let viewportMargin: CGFloat = 12
-        static let halfFactor: CGFloat = 0.5
+        static let viewportMargin: CGFloat = DSSpacing.lg
+        static let halfFactor: CGFloat = DSControlMetrics.unitCenterFraction
     }
 
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?

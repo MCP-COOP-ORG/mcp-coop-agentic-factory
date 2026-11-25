@@ -11,9 +11,9 @@ import SwiftUI
 /// Поповер-инспектор рабочего контекста, прав роли и жизненного цикла субагента.
 struct PipelineSubagentInspectorPopoverView: View {
     private enum Tokens {
-        static let popoverWidth: CGFloat = 340
+        static let popoverWidth: CGFloat = DSControlMetrics.popoverInspectorWidth
         static let maxFilesVisible: Int = 5
-        static let listSeparator = ", "
+        static let listSeparator = HarnessTokens.commaSeparator
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore

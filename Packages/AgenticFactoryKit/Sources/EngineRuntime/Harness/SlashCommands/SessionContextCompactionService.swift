@@ -17,7 +17,7 @@ enum SessionContextCompactionTokens: Sendable {
     static let emptySummaryErrorMessage =
         "Empty summary response received from LLM model during /compact execution."
     static let emptyResponseStatusCode = 200
-    static let newlineString = "\n"
+    static let newlineString = AgentToolTokens.newlineString
 }
 
 /// Сервис семантического сжатия истории сессии (`/compact`) с пейсингом `Rate-Limit` и фолбэком по цепочке моделей.

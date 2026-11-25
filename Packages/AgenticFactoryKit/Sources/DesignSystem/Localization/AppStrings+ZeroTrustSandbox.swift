@@ -8,9 +8,9 @@ import Foundation
 
 package extension AppStrings {
     private enum ZeroTrustTokens {
-        static let percentScale = 100.0
-        static let megabytesPerGigabyte = 1024
-        static let kilobyteUnit = 1024
+        static let percentScale = SharedUnitTokens.percentageScale
+        static let megabytesPerGigabyte = SharedUnitTokens.byteUnitKibiInt
+        static let kilobyteUnit = SharedUnitTokens.byteUnitKibiInt
         static let initfsStageThreshold = 0.30
         static let imageStageThreshold = 0.50
         static let finalizingStageThreshold = 0.99

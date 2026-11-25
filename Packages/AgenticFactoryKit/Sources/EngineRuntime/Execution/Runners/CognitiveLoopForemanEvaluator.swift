@@ -15,8 +15,8 @@ package enum ForemanEvaluatorTokens: Sendable {
     package static let maxObjectiveCharacters = 1000
     package static let unspecifiedObjectivePlaceholder = "(unspecified objective)"
     package static let noTouchedFilesPlaceholder = "(none)"
-    package static let fileListSeparator = ", "
-    package static let newline = "\n"
+    package static let fileListSeparator = HarnessTokens.commaSeparator
+    package static let newline = AgentToolTokens.newlineString
 
     package static let objectiveHeader = "OBJECTIVE: "
     package static let touchedFilesHeader = "TOUCHED_FILES: "

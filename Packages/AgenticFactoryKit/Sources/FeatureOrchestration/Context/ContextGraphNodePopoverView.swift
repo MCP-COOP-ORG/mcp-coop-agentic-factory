@@ -11,8 +11,8 @@ import SwiftUI
 /// Компактный поповер-паспорт выбранного узла графа контекста.
 struct ContextGraphNodePopoverView: View {
     private enum Tokens {
-        static let popoverWidth: CGFloat = 340
-        static let maxBodyScrollHeight: CGFloat = 360
+        static let popoverWidth: CGFloat = DSControlMetrics.popoverInspectorWidth
+        static let maxBodyScrollHeight: CGFloat = DSControlMetrics.popoverMaxBodyHeight
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore

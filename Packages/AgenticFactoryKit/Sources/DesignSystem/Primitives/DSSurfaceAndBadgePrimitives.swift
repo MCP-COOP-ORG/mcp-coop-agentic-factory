@@ -223,7 +223,7 @@ package struct DSDivider: View {
 /// Универсальная заглушка пустого состояния с иконкой, заголовком, подзаголовком и опциональным действием.
 package struct DSEmptyState: View {
     private enum Tokens {
-        static let iconSize: CGFloat = 24
+        static let iconSize: CGFloat = DSControlMetrics.iconSlot
         static let maxTextWidth: CGFloat = 320
     }
 

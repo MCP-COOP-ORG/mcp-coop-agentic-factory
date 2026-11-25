@@ -49,13 +49,13 @@ enum LLMRateLimitHeaderTokens: Sendable {
     static let anthropicTokensRemaining = "anthropic-ratelimit-tokens-remaining"
     static let anthropicTokensReset = "anthropic-ratelimit-tokens-reset"
 
-    static let millisecondsUnitSuffix = "ms"
+    static let millisecondsUnitSuffix = SharedUnitTokens.millisecondsSuffix
     static let secondsUnitSuffix = "s"
     static let minutesUnitSuffix = "m"
     static let hoursUnitSuffix = "h"
-    static let secondsPerMinute: Double = 60.0
-    static let secondsPerHour: Double = 3600.0
-    static let millisecondsPerSecond: Double = 1000.0
+    static let secondsPerMinute: Double = SharedUnitTokens.secondsPerMinuteDouble
+    static let secondsPerHour: Double = SharedUnitTokens.secondsPerHourDouble
+    static let millisecondsPerSecond: Double = SharedUnitTokens.millisecondsPerSecond
 }
 
 /// Статический сервис валидации HTTP-ответов и извлечения диагностических сообщений провайдеров LLM.
@@ -78,7 +78,7 @@ package enum LLMHTTPErrorMapper: Sendable {
     }
 
     private enum Formatting {
-        static let newline = "\n"
+        static let newline = AgentToolTokens.newlineString
         static let retryAfterPrefix = " (Retry-After: "
         static let retryAfterSuffix = "s)"
         static let codePrefix = " ["

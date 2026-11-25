@@ -8,11 +8,11 @@ import Foundation
 
 package extension AppStrings {
     private enum ActivityLogTokens {
-        static let toolTargetSeparator = " · "
-        static let millisecondsSuffix = "ms"
+        static let toolTargetSeparator = HarnessTokens.toolTargetSeparator
+        static let millisecondsSuffix = SharedUnitTokens.millisecondsSuffix
         static let secondsSuffix = "s"
-        static let millisecondsPerSecond = 1000
-        static let millisecondsPerSecondDouble: Double = 1000.0
+        static let millisecondsPerSecond = SharedUnitTokens.millisecondsPerSecondInt
+        static let millisecondsPerSecondDouble: Double = SharedUnitTokens.millisecondsPerSecond
         static let fractionalSecondsThreshold: Double = 10.0
         static let oneDecimalDurationFormat = "%.1f%@"
 

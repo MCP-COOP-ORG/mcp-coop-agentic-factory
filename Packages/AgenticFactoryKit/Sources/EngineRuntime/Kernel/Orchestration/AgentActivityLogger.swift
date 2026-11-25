@@ -12,8 +12,8 @@ package struct AgentActivityLogger: Sendable {
         static let maxDetailsCharacters = 600
         static let maxCommandSummaryCharacters = 80
         static let truncationSuffix = "…"
-        static let newline = "\n"
-        static let space = " "
+        static let newline = AgentToolTokens.newlineString
+        static let space = HarnessTokens.spaceSeparator
     }
 
     package init() {}

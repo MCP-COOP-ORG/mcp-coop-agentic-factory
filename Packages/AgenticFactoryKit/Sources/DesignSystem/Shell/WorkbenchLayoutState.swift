@@ -15,17 +15,6 @@ package enum WorkbenchLayoutMetrics {
     package static let centerVerticalOverlapPadding: CGFloat = -8
 }
 
-/// Токены системных SF Symbols для управления сайдбарами и тулбаром верстака.
-package enum WorkbenchToolbarSymbols {
-    package static let leftSidebarOpen = "rectangle.lefthalf.inset.filled"
-    package static let leftSidebarClosed = "sidebar.leading"
-    package static let rightSidebarOpen = "rectangle.righthalf.inset.filled"
-    package static let rightSidebarClosed = "sidebar.trailing"
-    package static let swapSidebars = "arrow.left.arrow.right.square"
-    package static let search = "magnifyingglass"
-    package static let settings = "gearshape"
-}
-
 /// Реактивная модель состояния компоновки четырёх слотов главного верстака.
 @Observable
 package final class WorkbenchLayoutState {
@@ -44,23 +33,23 @@ package final class WorkbenchLayoutState {
     }
 
     package var leftSidebarSymbol: String {
-        isLeftSidebarOpen ? WorkbenchToolbarSymbols.leftSidebarOpen : WorkbenchToolbarSymbols.leftSidebarClosed
+        isLeftSidebarOpen ? AppSymbols.leftSidebarOpen : AppSymbols.leftSidebarClosed
     }
 
     package var rightSidebarSymbol: String {
-        isRightSidebarOpen ? WorkbenchToolbarSymbols.rightSidebarOpen : WorkbenchToolbarSymbols.rightSidebarClosed
+        isRightSidebarOpen ? AppSymbols.rightSidebarOpen : AppSymbols.rightSidebarClosed
     }
 
     package var swapSidebarsSymbol: String {
-        WorkbenchToolbarSymbols.swapSidebars
+        AppSymbols.swapSidebars
     }
 
     package var searchSymbol: String {
-        WorkbenchToolbarSymbols.search
+        AppSymbols.search
     }
 
     package var settingsSymbol: String {
-        WorkbenchToolbarSymbols.settings
+        AppSymbols.settings
     }
 
     package var effectiveLeftSidebarWidth: CGFloat {

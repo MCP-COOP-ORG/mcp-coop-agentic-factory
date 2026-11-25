@@ -27,6 +27,11 @@ package enum SandboxSecurityTokens: Sendable {
     package static let maxConcurrentSandboxesLimit = 4
     package static let defaultConcurrentSandboxes = 2
 
-    package static let millisecondsPerSecond = 1000
+    package static let millisecondsPerSecond = SharedUnitTokens.millisecondsPerSecondInt
+    package static let httpSchemePrefix = "http://"
     package static let httpsSchemePrefix = "https://"
+
+    package static let envKeyProfileRootOverride = "MCP_COOP_PROFILE_ROOT"
+    package static let envKeyXCTestConfigurationFilePath = "XCTestConfigurationFilePath"
+    package static let envKeyXCTestBundlePath = "XCTestBundlePath"
 }

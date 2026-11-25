@@ -1,9 +1,13 @@
 // ABOUTME: Domain/Entities/HarnessTokensAndScope.swift
 // ROLE: Токены, области видимости (Scope), типы сущностей, события хуков и транспорты MCP харнеса.
 // BOUNDARIES: Запрещены парсинг Markdown, сетевые сокеты и файловые сканеры.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Общие доменные токены, реэкспорт SharedUnitTokens и модели областей видимости харнеса.
 
+package import CommonFoundation
 import Foundation
+
+/// Реэкспорт базовых констант единиц измерения для всех модулей, зависящих от `Domain`.
+package typealias SharedUnitTokens = CommonFoundation.SharedUnitTokens
 
 /// Централизованный реестр синтаксических констант, бейджей и метрик домена харнеса.
 package enum HarnessTokens: Sendable {
@@ -11,6 +15,9 @@ package enum HarnessTokens: Sendable {
     package static let skillCodeBadge = "SKILL"
     package static let localScopeBadgeText = "Local"
     package static let globalScopeBadgeText = "Global"
+    package static let datasetSubdirectoryName = "Dataset"
+    package static let jsonExtension = "json"
+    package static let toolTargetSeparator = " · "
 
     package static let stdioTransportLabel = "Stdio"
     package static let httpTransportLabel = "HTTP"

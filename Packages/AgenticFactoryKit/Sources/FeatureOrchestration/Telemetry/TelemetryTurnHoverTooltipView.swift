@@ -17,7 +17,7 @@ struct TelemetrySegmentHoverPayload: Equatable {
 struct TelemetrySegmentHoverTooltipView: View {
     enum Tokens {
         static let dotSize: CGFloat = 7
-        static let percentScale: Double = 100.0
+        static let percentScale: Double = SharedUnitTokens.percentageScale
         static let tintOpacity: Double = 0.65
     }
 

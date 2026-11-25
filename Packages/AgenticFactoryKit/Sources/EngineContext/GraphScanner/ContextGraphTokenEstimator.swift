@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/GraphScanner/ContextGraphTokenEstimator.swift
 // ROLE: Расчёт веса токенов, XML-срезы v3.0 (module_boundary, target_test_files) и обход графа с Parent-Hub Traversal Guard.
 // BOUNDARIES: Запрещены импорты EngineRuntime, обращения к QueryContextToolExecutor/HarnessRuleParser и UI-слою.
-// CONTEXT: .context/entities/modules/mod-engine-context.md
+// CONTEXT: Сервис расчёта веса токенов и сборки XML-срезов графа контекста в EngineContext.
 
 package import Domain
 import Foundation
@@ -10,18 +10,13 @@ import Foundation
 package enum ContextGraphScannerTokens: Sendable {
     package static let pathSeparator = "/"
     package static let markdownFileExtension = "md"
-    package static let charsPerTokenEstimate: Int = HarnessTokens.charsPerTokenEstimate
-    package static let minEstimatedTokens: Int = HarnessTokens.minEstimatedTokens
     package static let maxPropagatedASTSymbols: Int = 60
 
     package static let contextIndexTOCInstruction =
         "  <!-- STAGE-0 ARCHITECTURE MAP (treeDepth <= 2): Lists GraphIndex, Systems, and top-level Module hubs only. Submodules, Contracts, Workflows, DecisionLogs, file paths, and AST line anchors (#L) are omitted at Turn 0. Call query_context(node_id, depth, include_ast) to zoom into any branch or leaf node. NEVER guess #L line numbers. -->"
 
-    package static let rootAttr = " root=\""
     package static let depthAttr = "\" depth=\""
-    package static let closeQuote = "\">"
     package static let moduleBoundaryPrefix = "  <module_boundary unit=\""
-    package static let executionAttr = "\" execution=\""
     package static let visibilityAttr = "\" visibility=\""
     package static let constraintsAttr = "\" constraints=\""
     package static let allowedDepsAttr = "\" allowed_deps=\""
@@ -36,14 +31,9 @@ package enum ContextGraphScannerTokens: Sendable {
     package static let contextNodePrefix = "  <context_node id=\""
     package static let contextNodeClose = "  </context_node>"
     package static let indentFourSpaces = "    "
-    package static let fileItemPrefix = "    <file path=\""
     package static let neighborNodePrefix = "  <neighbor_node id=\""
     package static let typeAttr = "\" type=\""
-    package static let layerAttr = "\" layer=\""
-    package static let titleAttr = "\" title=\""
-    package static let summaryAttr = "\" summary=\""
     package static let filesAttr = "\" files=\""
-    package static let itemSelfClose = "\" />"
     package static let issueOpenPrefix = "      <issue severity=\""
     package static let issueClose = "</issue>"
 
@@ -56,8 +46,8 @@ package enum ContextGraphScannerTokens: Sendable {
     package static func estimateTokens(forByteCount byteCount: Int) -> Int {
         guard byteCount > 0 else { return 0 }
         return max(
-            minEstimatedTokens,
-            (byteCount + charsPerTokenEstimate - 1) / charsPerTokenEstimate
+            HarnessTokens.minEstimatedTokens,
+            (byteCount + HarnessTokens.charsPerTokenEstimate - 1) / HarnessTokens.charsPerTokenEstimate
         )
     }
 }
@@ -221,7 +211,7 @@ package enum ContextGraphTokenEstimator: Sendable {
 
         let escapedTargetID = HarnessTokens.escapeXML(targetNode.id)
         var lines = [
-            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphScannerTokens.rootAttr)\(escapedTargetID)\(ContextGraphScannerTokens.depthAttr)\(depth)\(ContextGraphScannerTokens.closeQuote)"
+            "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphXMLTokens.rootAttr)\(escapedTargetID)\(ContextGraphScannerTokens.depthAttr)\(depth)\(ContextGraphXMLTokens.closeQuote)"
         ]
         appendBoundaryLine(targetNode.boundary, into: &lines)
         appendFileSection(
@@ -282,7 +272,7 @@ package enum ContextGraphTokenEstimator: Sendable {
         let constraintsJoined = boundary.constraints.joined(separator: HarnessTokens.commaSeparator)
         let depsJoined = boundary.allowedDeps.joined(separator: HarnessTokens.commaSeparator)
         lines.append(
-            "\(ContextGraphScannerTokens.moduleBoundaryPrefix)\(HarnessTokens.escapeXML(boundary.unit))\(ContextGraphScannerTokens.executionAttr)\(HarnessTokens.escapeXML(boundary.execution))\(ContextGraphScannerTokens.visibilityAttr)\(HarnessTokens.escapeXML(boundary.visibility))\(ContextGraphScannerTokens.constraintsAttr)\(HarnessTokens.escapeXML(constraintsJoined))\(ContextGraphScannerTokens.allowedDepsAttr)\(HarnessTokens.escapeXML(depsJoined))\(ContextGraphScannerTokens.itemSelfClose)"
+            "\(ContextGraphScannerTokens.moduleBoundaryPrefix)\(HarnessTokens.escapeXML(boundary.unit))\(ContextGraphXMLTokens.executionAttr)\(HarnessTokens.escapeXML(boundary.execution))\(ContextGraphScannerTokens.visibilityAttr)\(HarnessTokens.escapeXML(boundary.visibility))\(ContextGraphScannerTokens.constraintsAttr)\(HarnessTokens.escapeXML(constraintsJoined))\(ContextGraphScannerTokens.allowedDepsAttr)\(HarnessTokens.escapeXML(depsJoined))\(ContextGraphXMLTokens.itemSelfClose)"
         )
     }
 
@@ -298,7 +288,7 @@ package enum ContextGraphTokenEstimator: Sendable {
         for file in files {
             let suffix = missingFiles.contains(file) ? ContextGraphTokens.missingFileSuffix : ""
             lines.append(
-                "\(ContextGraphScannerTokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(ContextGraphScannerTokens.itemSelfClose)"
+                "\(ContextGraphXMLTokens.fileItemPrefix)\(HarnessTokens.escapeXML(file + suffix))\(ContextGraphXMLTokens.itemSelfClose)"
             )
         }
         lines.append(closeTag)
@@ -311,14 +301,14 @@ package enum ContextGraphTokenEstimator: Sendable {
         into lines: inout [String]
     ) {
         lines.append(
-            "\(ContextGraphScannerTokens.contextNodePrefix)\(escapedTargetID)\(ContextGraphScannerTokens.typeAttr)\(targetNode.kind.rawValue)\(ContextGraphScannerTokens.layerAttr)\(targetNode.layer.rawValue)\(ContextGraphScannerTokens.closeQuote)"
+            "\(ContextGraphScannerTokens.contextNodePrefix)\(escapedTargetID)\(ContextGraphScannerTokens.typeAttr)\(targetNode.kind.rawValue)\(ContextGraphXMLTokens.layerAttr)\(targetNode.layer.rawValue)\(ContextGraphXMLTokens.closeQuote)"
         )
         lines.append(targetNode.markdownBody)
         if !targetNode.validationIssues.isEmpty {
             lines.append(ContextGraphScannerTokens.issuesOpen)
             for issue in targetNode.validationIssues {
                 lines.append(
-                    "\(ContextGraphScannerTokens.issueOpenPrefix)\(issue.severity.rawValue)\(ContextGraphScannerTokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(ContextGraphScannerTokens.issueClose)"
+                    "\(ContextGraphScannerTokens.issueOpenPrefix)\(issue.severity.rawValue)\(ContextGraphXMLTokens.closeQuote)\(HarnessTokens.escapeXML(issue.message))\(ContextGraphScannerTokens.issueClose)"
                 )
             }
             lines.append(ContextGraphScannerTokens.issuesClose)
@@ -327,7 +317,7 @@ package enum ContextGraphTokenEstimator: Sendable {
 
         for neighbor in neighborNodes {
             lines.append(
-                "\(ContextGraphScannerTokens.neighborNodePrefix)\(HarnessTokens.escapeXML(neighbor.id))\(ContextGraphScannerTokens.typeAttr)\(neighbor.kind.rawValue)\(ContextGraphScannerTokens.layerAttr)\(neighbor.layer.rawValue)\(ContextGraphScannerTokens.titleAttr)\(HarnessTokens.escapeXML(neighbor.title))\(ContextGraphScannerTokens.summaryAttr)\(HarnessTokens.escapeXML(neighbor.summaryText))\(ContextGraphScannerTokens.filesAttr)\(neighbor.sourceFiles.count)\(ContextGraphScannerTokens.itemSelfClose)"
+                "\(ContextGraphScannerTokens.neighborNodePrefix)\(HarnessTokens.escapeXML(neighbor.id))\(ContextGraphScannerTokens.typeAttr)\(neighbor.kind.rawValue)\(ContextGraphXMLTokens.layerAttr)\(neighbor.layer.rawValue)\(ContextGraphXMLTokens.titleAttr)\(HarnessTokens.escapeXML(neighbor.title))\(ContextGraphXMLTokens.summaryAttr)\(HarnessTokens.escapeXML(neighbor.summaryText))\(ContextGraphScannerTokens.filesAttr)\(neighbor.sourceFiles.count)\(ContextGraphXMLTokens.itemSelfClose)"
             )
         }
     }

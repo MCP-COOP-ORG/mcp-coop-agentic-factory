@@ -10,8 +10,6 @@ import Foundation
 /// пейсингом, ступенчатым 429-кулдауном и фолбэком.
 package struct LLMModelFailoverChainRunner: Sendable {
     private enum Tokens {
-        static let millisecondsPerSecond: Int64 = 1000
-        static let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
         static let minDisplayedWaitSeconds = 1
         static let defaultCancelledMessage = "LLM request was cancelled."
     }
@@ -376,8 +374,8 @@ package struct LLMModelFailoverChainRunner: Sendable {
         using clock: ContinuousClock = ContinuousClock()
     ) -> Int {
         let elapsed = clock.now - start
-        let ms = elapsed.components.seconds * Tokens.millisecondsPerSecond
-            + elapsed.components.attoseconds / Tokens.attosecondsPerMillisecond
+        let ms = elapsed.components.seconds * SharedUnitTokens.millisecondsPerSecondInt64
+            + elapsed.components.attoseconds / SharedUnitTokens.attosecondsPerMillisecond
         return max(0, Int(ms))
     }
 

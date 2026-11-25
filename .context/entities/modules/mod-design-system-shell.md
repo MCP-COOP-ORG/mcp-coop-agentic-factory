@@ -5,7 +5,7 @@ title: "DesignSystem — Shell"
 summary: "Slot-based four-zone WorkbenchShell window container, header toolbar, typed slot tab enums, resizable split state, and tiled SVG window background."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-23"
+updated_at: "2026-11-25"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -19,8 +19,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchShell.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchSidebarTabs.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Shell/WorkbenchToolbarButtons.swift"
-test_files:
-  - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ThemeAndWorkbenchLayoutTests.swift"
+test_files: []
 relations: []
 ---
 # DesignSystem — Shell

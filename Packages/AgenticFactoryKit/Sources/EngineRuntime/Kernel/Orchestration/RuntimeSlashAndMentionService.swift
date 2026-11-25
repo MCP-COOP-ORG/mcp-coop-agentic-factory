@@ -57,7 +57,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         package static let compactionTokensSuffix = " tokens)."
         package static let learnSavedPrefix = "[SLASH] /learn saved '"
         package static let learnSavedInfix = "' at "
-        package static let newline = "\n\n"
+        package static let newline = AgentToolTokens.paragraphSeparator
     }
 
     package let slashCatalogService: SlashCommandCatalogService

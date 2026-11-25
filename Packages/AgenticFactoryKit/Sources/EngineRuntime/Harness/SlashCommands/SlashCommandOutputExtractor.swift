@@ -10,8 +10,8 @@ import Foundation
 enum SlashCommandOutputExtractorTokens: Sendable {
     static let minPlanCharacterCount = 40
     static let codeFencePrefix = "```"
-    static let newlineCharacter: Character = "\n"
-    static let newlineString = "\n"
+    static let newlineCharacter: Character = AgentToolTokens.newlineCharacter
+    static let newlineString = AgentToolTokens.newlineString
     static let emptyString = ""
     static let maxConsecutiveBlankLines = 2
 }
