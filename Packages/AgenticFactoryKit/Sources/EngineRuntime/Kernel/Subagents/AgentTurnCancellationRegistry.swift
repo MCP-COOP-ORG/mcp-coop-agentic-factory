@@ -250,10 +250,22 @@ package final class AgentTurnCancellationRegistry: Sendable {
         operation: @escaping @Sendable () async -> T,
         onCancelledFallback: @Sendable () async -> T
     ) async -> (value: T, wasCancelled: Bool, wasCascadedFromMain: Bool) {
+        let cancelBox = MutexBox<(cancelled: Bool, task: Task<T, Never>?)>((false, nil))
+        let tokenID = registerTurn(sessionID: sessionID, actorTag: actorTag) {
+            let task = cancelBox.withLock { state in
+                state.cancelled = true
+                return state.task
+            }
+            task?.cancel()
+        }
         let innerTask = Task<T, Never> {
             await operation()
         }
-        let tokenID = registerTurn(sessionID: sessionID, actorTag: actorTag) {
+        let alreadyCancelled = cancelBox.withLock { state in
+            state.task = innerTask
+            return state.cancelled
+        }
+        if alreadyCancelled {
             innerTask.cancel()
         }
 

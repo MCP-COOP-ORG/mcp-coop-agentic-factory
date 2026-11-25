@@ -72,6 +72,22 @@ package extension AppStrings {
             static let anchorGroupTooltipKey = "chat.timeline.anchorGroupTooltip"
             static let rateTurnPositiveTooltipKey = "chat.timeline.rateTurnPositiveTooltip"
             static let rateTurnNegativeTooltipKey = "chat.timeline.rateTurnNegativeTooltip"
+            static let thinkingStatusKey = "chat.conveyor.thinkingStatus"
+            static let queuedStatusKey = "chat.conveyor.queuedStatus"
+            static let runningStatusKey = "chat.conveyor.runningStatus"
+            static let queuePausedTitleKey = "chat.conveyor.queuePausedTitle"
+            static let queuePausedCountKey = "chat.conveyor.queuePausedCount"
+            static let runNowActionKey = "chat.conveyor.runNowAction"
+            static let resumeQueueActionKey = "chat.conveyor.resumeQueueAction"
+            static let clearQueueActionKey = "chat.conveyor.clearQueueAction"
+            static let retryTurnActionKey = "chat.conveyor.retryTurnAction"
+            static let editQueuedActionKey = "chat.conveyor.editQueuedAction"
+            static let removeQueuedActionKey = "chat.conveyor.removeQueuedAction"
+            static let stoppedByUserTitleKey = "chat.conveyor.stoppedByUserTitle"
+            static let reasoningToggleTooltipKey = "chat.conveyor.reasoningToggleTooltip"
+            static let errorDetailsShowKey = "chat.conveyor.errorDetailsShow"
+            static let errorDetailsHideKey = "chat.conveyor.errorDetailsHide"
+            static let liveConveyorActiveCountKey = "chat.conveyor.liveActiveCount"
         }
 
         package static func emptyPlaceholder(manager: LanguageManager? = nil) -> String {
@@ -350,6 +366,70 @@ package extension AppStrings {
 
         package static func rateTurnNegativeTooltip(manager: LanguageManager? = nil) -> String {
             tr(Tokens.rateTurnNegativeTooltipKey, manager: manager)
+        }
+
+        package static func thinkingStatus(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.thinkingStatusKey, manager: manager)
+        }
+
+        package static func queuedStatus(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.queuedStatusKey, manager: manager)
+        }
+
+        package static func runningStatus(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.runningStatusKey, manager: manager)
+        }
+
+        package static func queuePausedTitle(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.queuePausedTitleKey, manager: manager)
+        }
+
+        package static func queuePausedCount(_ count: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.queuePausedCountKey, manager: manager, Int64(count))
+        }
+
+        package static func runNowAction(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.runNowActionKey, manager: manager)
+        }
+
+        package static func resumeQueueAction(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.resumeQueueActionKey, manager: manager)
+        }
+
+        package static func clearQueueAction(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.clearQueueActionKey, manager: manager)
+        }
+
+        package static func retryTurnAction(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.retryTurnActionKey, manager: manager)
+        }
+
+        package static func editQueuedAction(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.editQueuedActionKey, manager: manager)
+        }
+
+        package static func removeQueuedAction(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.removeQueuedActionKey, manager: manager)
+        }
+
+        package static func stoppedByUserTitle(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.stoppedByUserTitleKey, manager: manager)
+        }
+
+        package static func reasoningToggleTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.reasoningToggleTooltipKey, manager: manager)
+        }
+
+        package static func errorDetailsShow(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.errorDetailsShowKey, manager: manager)
+        }
+
+        package static func errorDetailsHide(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.errorDetailsHideKey, manager: manager)
+        }
+
+        package static func liveConveyorActiveCount(_ count: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.liveConveyorActiveCountKey, manager: manager, Int64(count))
         }
     }
 }

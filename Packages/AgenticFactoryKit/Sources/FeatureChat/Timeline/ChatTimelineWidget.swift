@@ -1,131 +1,75 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineWidget.swift
-// ROLE: Корневой хост групповой ленты чата с затуханием краёв скролла, трекингом видимых якорей, буфером обмена и оверлеем.
+// ROLE: Корневой хост конвейерной ленты чата с Telegram-бабблами, ScrollSpy, умным автоскроллом и FIFO-очередью.
 // BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem; якорная полоса монтируется снаружи в leadingGutter.
 // CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
 package import SwiftUI
-internal import AppKit
 import DesignSystem
 import Domain
 import PresentationState
 
-/// Единый внутренний хелпер копирования текста в системный буфер обмена для ленты чата (`DRY`).
-enum ChatPasteboard {
-    static func copy(_ value: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(value, forType: .string)
-    }
-}
-
-/// Единое контекстное меню файла («Показать в Finder» / «Скопировать путь») для чипов и строк операций (`DRY`).
-extension View {
-    func chatFileContextMenu(
-        filePath: String?,
-        languageManager: LanguageManager,
-        onRevealInFinder: @escaping (String) -> Void
-    ) -> some View {
-        contextMenu {
-            if let resolvedPath = filePath?.trimmedNonEmpty {
-                Button {
-                    onRevealInFinder(resolvedPath)
-                } label: {
-                    Label(
-                        AppStrings.Chat.revealInFinder(manager: languageManager),
-                        systemImage: AppSymbols.revealInFinder
-                    )
-                }
-
-                Button {
-                    ChatPasteboard.copy(resolvedPath)
-                } label: {
-                    Label(AppStrings.Chat.copyPath(manager: languageManager), systemImage: AppSymbols.copy)
-                }
-            }
-        }
-    }
-}
-
-/// Корневой виджет групповой интерактивной ленты чата агентов.
+/// Корневой виджет конвейерной интерактивной ленты чата агентов.
 package struct ChatTimelineWidget: View {
-    private nonisolated enum Tokens {
+    nonisolated enum Tokens {
         static let scrollCoordinateSpace = "chat-timeline-scroll"
         static let streamingTurnID = "streaming-turn"
-        static let millisecondsPerSecond: TimeInterval = 1000
+        static let bottomSentinelID = "chat-timeline-bottom-sentinel"
+        static let streamingOperationsID = UUID()
+        static let streamScrollThrottleSeconds: TimeInterval = 0.12
     }
 
-    @Environment(ChatSessionStore.self) private var chatSession
-    @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    @Environment(\.theme) private var theme
+    @Environment(ChatSessionStore.self) var chatSession
+    @Environment(LanguageManager.self) var injectedLanguageManager: LanguageManager?
 
-    @State private var scrollViewportSize: CGSize = .zero
-    @State private var visibleUserMessageIDs: Set<UUID> = []
+    @State var scrollViewportSize: CGSize = .zero
+    @State var visibleMessageSpans: [UUID: ChatTimelineScrollSpy.VisibleSpan] = [:]
+    @State var isPinnedToBottom = true
+    @State var userScrollPhase: ScrollPhase = .idle
+    @State var programmaticScrollTargetID: UUID?
+    @State private var lastStreamScrollAt: Date = .distantPast
 
     package init() {}
 
-    private var languageManager: LanguageManager {
+    var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
     }
 
+    private var streamingTotalCharCount: Int {
+        chatSession.streamingResponses.reduce(0) { $0 + $1.text.count }
+    }
+
+    private var bottomTimelinePadding: CGFloat {
+        let hasExpandedOverlay = chatSession.activeInteractiveOverlay != nil
+            && !chatSession.isInteractiveOverlayMinimized
+        return DSChatMetrics.timelineBottomPadding
+            + (hasExpandedOverlay ? DSChatMetrics.timelineBottomOverlayExtraPadding : 0)
+    }
+
     package var body: some View {
-        VStack(spacing: .zero) {
-            bannersSection
+        ZStack(alignment: .bottom) {
+            timelineScrollHost
 
-            ZStack(alignment: .bottom) {
-                timelineScrollHost
-
-                if let overlayKind = chatSession.activeInteractiveOverlay {
-                    ChatInteractiveOverlayView(
-                        kind: overlayKind,
-                        languageManager: languageManager
-                    )
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+            if let overlayKind = chatSession.activeInteractiveOverlay {
+                ChatInteractiveOverlayView(
+                    kind: overlayKind,
+                    languageManager: languageManager
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .onChange(of: chatSession.activeSessionID) { _, _ in
-            visibleUserMessageIDs.removeAll()
+            visibleMessageSpans.removeAll()
+            programmaticScrollTargetID = nil
+            isPinnedToBottom = true
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.timeline)
     }
 
     @ViewBuilder
-    private var bannersSection: some View {
-        let hasError = chatSession.lastErrorMessage != nil
-        let hasSticky = chatSession.activeStickyMode != nil
-
-        if hasError || hasSticky {
-            VStack(spacing: DSSpacing.xs) {
-                if let errorMessage = chatSession.lastErrorMessage {
-                    DSBanner(
-                        tone: .danger,
-                        leadingSymbol: AppSymbols.statusError,
-                        title: errorMessage,
-                        message: "",
-                        accessibilityID: AppAccessibilityIDs.Chat.errorBanner,
-                        onDismiss: {
-                            chatSession.dismissError()
-                        }
-                    )
-                }
-
-                if let stickyMode = chatSession.activeStickyMode {
-                    DSBanner(
-                        tone: .violet,
-                        leadingSymbol: AppSymbols.securityShield,
-                        title: AppStrings.Chat.stickyModeChipTitle(slug: stickyMode.slug, manager: languageManager),
-                        message: AppStrings.slashLifecycleModeTitle(.stickyReadOnly, manager: languageManager),
-                        accessibilityID: AppAccessibilityIDs.Chat.stickyModeBanner
-                    )
-                }
-            }
-            .padding(.horizontal, DSSpacing.md)
-            .padding(.top, DSSpacing.sm)
-        }
-    }
-
-    @ViewBuilder
     private var timelineScrollHost: some View {
-        if chatSession.messages.isEmpty, !chatSession.isTurnInFlight {
+        if chatSession.messages.isEmpty,
+           !chatSession.isTurnInFlight,
+           chatSession.queuedPrompts.isEmpty {
             DSEmptyState(
                 systemImage: AppSymbols.chatBubble,
                 title: AppStrings.Chat.emptyPlaceholder(manager: languageManager),
@@ -143,18 +87,38 @@ package struct ChatTimelineWidget: View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: DSSpacing.md) {
                 ForEach(Array(chatSession.messages.enumerated()), id: \.element.id) { index, message in
-                    messageBlockView(message, at: index)
+                    trackMessageVisibility(messageBlockView(message, at: index), messageID: message.id)
                         .id(message.id)
                 }
 
-                if chatSession.isTurnInFlight {
-                    streamingTurnView
-                        .id(Tokens.streamingTurnID)
+                ForEach(chatSession.streamingResponses) { streamState in
+                    streamingAssistantBubbleView(for: streamState)
+                        .id(streamState.bubbleID)
                 }
+
+                if chatSession.isTurnInFlight {
+                    ChatLiveConveyorSectionView(
+                        streamingOperationsID: Tokens.streamingOperationsID,
+                        languageManager: languageManager
+                    )
+                    .id(Tokens.streamingTurnID)
+                }
+
+                if !chatSession.queuedPrompts.isEmpty {
+                    ChatQueuedPromptsSectionView(
+                        containerWidth: scrollViewportSize.width,
+                        languageManager: languageManager
+                    )
+                }
+
+                Color.clear
+                    .frame(height: 1)
+                    .id(Tokens.bottomSentinelID)
             }
             .padding(.leading, DSSpacing.lg)
             .padding(.trailing, DSSpacing.lg + DSChatMetrics.macScrollbarTrailingClearance)
-            .padding(.vertical, DSSpacing.lg)
+            .padding(.top, DSChatMetrics.timelineTopPadding)
+            .padding(.bottom, bottomTimelinePadding)
         }
         .coordinateSpace(name: Tokens.scrollCoordinateSpace)
         .dsScrollEdgeFade()
@@ -162,53 +126,131 @@ package struct ChatTimelineWidget: View {
             geo.size
         } action: { newSize in
             scrollViewportSize = newSize
+            recomputeScrollSpy()
+        }
+        .onScrollPhaseChange { _, newPhase in
+            userScrollPhase = newPhase
+            if newPhase == .interacting || newPhase == .decelerating {
+                programmaticScrollTargetID = nil
+            }
+        }
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            let distanceFromBottom = geo.contentSize.height - (geo.contentOffset.y + geo.visibleRect.height)
+            return distanceFromBottom <= DSChatMetrics.autoScrollBottomThreshold
+        } action: { _, nearBottom in
+            if nearBottom {
+                isPinnedToBottom = true
+            } else if userScrollPhase == .interacting || userScrollPhase == .decelerating {
+                isPinnedToBottom = false
+            }
+        }
+    }
+
+    private func trackMessageVisibility(_ content: some View, messageID: UUID) -> some View {
+        content.onGeometryChange(
+            for: ChatTimelineScrollSpy.VisibleSpan?.self
+        ) { [viewportHeight = scrollViewportSize.height] geo in
+            let frame = geo.frame(in: .named(Tokens.scrollCoordinateSpace))
+            guard frame.maxY > 0, frame.minY < max(1, viewportHeight) else {
+                return nil
+            }
+            return ChatTimelineScrollSpy.VisibleSpan(minY: frame.minY, maxY: frame.maxY)
+        } action: { span in
+            if let span {
+                visibleMessageSpans[messageID] = span
+            } else {
+                visibleMessageSpans.removeValue(forKey: messageID)
+            }
+            recomputeScrollSpy()
         }
     }
 
     private func attachScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
         content
             .onAppear {
+                isPinnedToBottom = true
                 scrollToLatest(proxy: proxy, animated: false)
             }
             .onChange(of: chatSession.activeManifest?.sessionID) { _, _ in
+                programmaticScrollTargetID = nil
+                isPinnedToBottom = true
                 scrollToLatest(proxy: proxy, animated: false)
+            }
+            .onChange(of: chatSession.userSubmitScrollNonce) { _, _ in
+                programmaticScrollTargetID = nil
+                isPinnedToBottom = true
+                scrollToLatest(proxy: proxy, animated: true)
             }
             .onChange(of: chatSession.messages.count) { _, _ in
-                scrollToLatest(proxy: proxy, animated: true)
+                recomputeScrollSpy()
+                if isPinnedToBottom {
+                    scrollToLatest(proxy: proxy, animated: true)
+                }
             }
             .onChange(of: chatSession.isTurnInFlight) { _, _ in
-                scrollToLatest(proxy: proxy, animated: true)
+                if isPinnedToBottom {
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
             }
             .onChange(of: chatSession.liveStreamingSteps.count) { _, _ in
-                scrollToLatest(proxy: proxy, animated: true)
+                if isPinnedToBottom {
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
             }
-            .onChange(of: chatSession.liveActorActivities) { _, _ in
-                scrollToLatest(proxy: proxy, animated: false)
+            .onChange(of: chatSession.thinkingActors.count) { _, _ in
+                if isPinnedToBottom {
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
             }
-            .onChange(of: chatSession.streamingAssistantText.count) { _, _ in
-                scrollToLatest(proxy: proxy, animated: false)
+            .onChange(of: chatSession.queuedPrompts.count) { _, _ in
+                if isPinnedToBottom {
+                    scrollToLatest(proxy: proxy, animated: true)
+                }
             }
-            .onChange(of: chatSession.streamingReasoningText.count) { _, _ in
+            .onChange(of: streamingTotalCharCount) { _, _ in
+                guard isPinnedToBottom else { return }
+                let now = Date()
+                guard now.timeIntervalSince(lastStreamScrollAt) >= Tokens.streamScrollThrottleSeconds else {
+                    return
+                }
+                lastStreamScrollAt = now
                 scrollToLatest(proxy: proxy, animated: false)
             }
             .onChange(of: chatSession.scrollRequestNonce) { _, _ in
-                if let targetID = chatSession.scrollRequestTargetID {
-                    withAnimation(DSAnimation.micro) {
-                        proxy.scrollTo(targetID, anchor: .top)
-                    }
-                }
+                handleAnchorRailScrollRequest(proxy: proxy)
             }
     }
 
+    private func handleAnchorRailScrollRequest(proxy: ScrollViewProxy) {
+        guard let targetID = chatSession.scrollRequestTargetID else { return }
+        programmaticScrollTargetID = targetID
+        isPinnedToBottom = false
+        chatSession.updateActiveVisibleUserMessage(targetID)
+        withAnimation(DSAnimation.micro) {
+            proxy.scrollTo(targetID, anchor: .top)
+        }
+    }
+
+    private func recomputeScrollSpy() {
+        if let targetID = programmaticScrollTargetID,
+           chatSession.messages.contains(where: { $0.id == targetID && $0.role == .user }) {
+            chatSession.updateActiveVisibleUserMessage(targetID)
+            return
+        }
+        let resolved = ChatTimelineScrollSpy.activePromptID(
+            messages: chatSession.messages,
+            visibleSpansByMessageID: visibleMessageSpans,
+            viewportHeight: scrollViewportSize.height,
+            isPinnedToBottom: isPinnedToBottom
+        )
+        if let resolved {
+            chatSession.updateActiveVisibleUserMessage(resolved)
+        }
+    }
+
     private func scrollToLatest(proxy: ScrollViewProxy, animated: Bool) {
-        guard let anchor = chatSession.latestAutoScrollAnchor else { return }
         let scrollAction = {
-            switch anchor {
-            case .streamingTurn:
-                proxy.scrollTo(Tokens.streamingTurnID, anchor: .bottom)
-            case let .message(id):
-                proxy.scrollTo(id, anchor: .bottom)
-            }
+            proxy.scrollTo(Tokens.bottomSentinelID, anchor: .bottom)
         }
         if animated {
             withAnimation(DSAnimation.micro, scrollAction)
@@ -223,14 +265,21 @@ package struct ChatTimelineWidget: View {
         case .user:
             userMessageBlock(message, at: index)
         case .agent:
-            agentMessageBlock(message)
+            agentMessageBlock(message, at: index)
+        case .systemStatus:
+            systemStatusBlock(message, at: index)
         }
     }
 
     private func userMessageBlock(_ message: ConversationMessage, at index: Int) -> some View {
         let hasFileChangesOnward = chatSession.messages[index...].contains { $0.hasFileChangesInTurn }
+        var effectiveMessage = message
+        if chatSession.isTurnInFlight, chatSession.activeUserMessageID == message.id {
+            effectiveMessage.deliveryStatus = .inProgress
+        }
+
         return ChatUserTurnBubbleView(
-            message: message,
+            message: effectiveMessage,
             hasFileChangesFromTurnOnward: hasFileChangesOnward,
             containerWidth: scrollViewportSize.width,
             languageManager: languageManager,
@@ -244,24 +293,19 @@ package struct ChatTimelineWidget: View {
             }
         )
         .equatable()
-        .onGeometryChange(for: Bool.self) { [viewportHeight = scrollViewportSize.height] geo in
-            let frame = geo.frame(in: .named(Tokens.scrollCoordinateSpace))
-            return frame.maxY > 0 && frame.minY < max(1, viewportHeight)
-        } action: { isVisible in
-            if isVisible {
-                visibleUserMessageIDs.insert(message.id)
-            } else {
-                visibleUserMessageIDs.remove(message.id)
-            }
-            let latestVisible = chatSession.messages.last {
-                $0.role == .user && visibleUserMessageIDs.contains($0.id)
-            }?.id
-            chatSession.updateActiveVisibleUserMessage(latestVisible)
-        }
     }
 
-    private func agentMessageBlock(_ message: ConversationMessage) -> some View {
+    private func agentMessageBlock(_ message: ConversationMessage, at index: Int) -> some View {
         let allSteps = message.externalHookSteps + message.executionSteps
+        let hasVisibleBubbleContent = message.text.trimmedNonEmpty != nil ||
+            message.compactionSummary != nil ||
+            message.interactiveOutcome != nil
+        let groupPosition = agentGroupPosition(at: index)
+        let isActorActive = chatSession.isTurnInFlight && (
+            chatSession.streamingResponses.contains(where: { $0.actorTag == message.actorTag }) ||
+                chatSession.thinkingActorsByCode[message.actorTag.code] != nil
+        )
+
         return VStack(alignment: .leading, spacing: DSSpacing.xs) {
             if !allSteps.isEmpty {
                 ChatOperationsStripView(
@@ -269,7 +313,7 @@ package struct ChatTimelineWidget: View {
                     steps: allSteps,
                     totalDurationMilliseconds: message.resolvedWorkedDurationMilliseconds,
                     isStreaming: false,
-                    isGroupExpanded: chatSession.expandedStepGroupMessageIDs.contains(message.id),
+                    isGroupExpanded: chatSession.isStepGroupExpanded(for: message.id),
                     expandedStepIDs: chatSession.expandedStepIDs,
                     languageManager: languageManager,
                     onToggleGroup: { chatSession.toggleStepGroupExpansion(for: message.id) },
@@ -280,125 +324,95 @@ package struct ChatTimelineWidget: View {
                 .equatable()
             }
 
-            ChatAgentTurnBubbleView(
-                message: message,
-                languageManager: languageManager,
-                onRateTurn: { id, rating in
-                    Task {
-                        await chatSession.rateAgentTurn(messageID: id, rating: rating)
+            if hasVisibleBubbleContent {
+                ChatAgentTurnBubbleView(
+                    message: message,
+                    languageManager: languageManager,
+                    layout: ChatAgentBubbleLayoutContext(
+                        containerWidth: scrollViewportSize.width,
+                        groupPosition: groupPosition,
+                        isActorActive: isActorActive
+                    ),
+                    onRateTurn: { id, rating in
+                        Task {
+                            await chatSession.rateAgentTurn(messageID: id, rating: rating)
+                        }
                     }
-                }
+                )
+                .equatable()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func systemStatusBlock(_ message: ConversationMessage, at index: Int) -> some View {
+        if let turnError = message.turnError {
+            let isLatestSystemStatus = chatSession.messages[(index + 1)...].allSatisfy { $0.role != .systemStatus }
+            let showsQueueControls = isLatestSystemStatus && chatSession.isQueuePaused && !chatSession.queuedPrompts
+                .isEmpty
+            ChatErrorCenterCardView(
+                messageID: message.id,
+                errorInfo: turnError,
+                showsQueueControls: showsQueueControls,
+                languageManager: languageManager,
+                actions: ChatErrorRecoveryActions(
+                    onRetry: turnError.sourceUserMessageID.map { sourceID in
+                        { Task { await chatSession.retryFailedTurn(sourceUserMessageID: sourceID) } }
+                    },
+                    onResumeQueue: { Task { await chatSession.resumePausedQueue() } },
+                    onClearQueue: { chatSession.clearPausedQueue() }
+                )
             )
             .equatable()
         }
     }
 
-    private var streamingTurnView: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.sm) {
-            if !chatSession.liveStreamingSteps.isEmpty {
-                ChatOperationsStripView(
-                    messageID: chatSession.activeManifest?.sessionID ?? UUID(),
-                    steps: chatSession.liveStreamingSteps,
-                    totalDurationMilliseconds: 0,
-                    isStreaming: true,
-                    isGroupExpanded: true,
-                    expandedStepIDs: chatSession.expandedStepIDs,
-                    languageManager: languageManager,
-                    onToggleGroup: {},
-                    onToggleStep: { stepID in chatSession.toggleStepDetailExpansion(for: stepID) },
-                    onRevealInFinder: { path in chatSession.revealFileInFinder(path) },
-                    onOpenLiveBrowser: { chatSession.openLiveBrowser() }
-                )
-                .equatable()
-            }
-
-            streamingStatusRow
-            streamingActorActivitiesView
-            streamingTextBlocksView
+    private func agentGroupPosition(at index: Int) -> AgentBubbleGroupPosition {
+        let current = chatSession.messages[index]
+        guard current.role == .agent, current.compactionSummary == nil else {
+            return .standalone
         }
-        .padding(.vertical, DSSpacing.xs)
-    }
-
-    private var streamingStatusRow: some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSActivityRing(isActive: true, tone: .accent, size: DSActivityRing.SizeTokens.regular)
-            if let slot = chatSession.activeModuleSlot {
-                DSBadge(
-                    text: AppStrings.cognitiveNodeBadge(slot),
-                    tone: .accent,
-                    isMonospaced: true
-                )
-                Text(chatSession.activeLiveStepTitle ?? AppStrings.cognitiveNodeTitle(
-                    slot,
-                    manager: languageManager
-                ))
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-                .lineLimit(1)
-            } else {
-                Text(chatSession.activeLiveStepTitle ?? AppStrings.Chat.workingStatus(manager: languageManager))
-                    .font(DSTypography.captionMedium)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-            }
-
-            if let startedAt = chatSession.turnStartedAt {
-                TimelineView(.periodic(from: startedAt, by: 1)) { timeline in
-                    Text(
-                        DSRelativeTimeFormatter.duration(
-                            milliseconds: max(
-                                0,
-                                Int(timeline.date.timeIntervalSince(startedAt) * Tokens.millisecondsPerSecond)
-                            )
-                        )
-                    )
-                    .font(DSTypography.monoMicro)
-                    .foregroundStyle(theme.textMuted)
-                }
-            }
+        let hasPrevSameActor: Bool = {
+            guard index > 0 else { return false }
+            let prev = chatSession.messages[index - 1]
+            let currentHasSteps = !(current.externalHookSteps + current.executionSteps).isEmpty
+            return prev.role == .agent && prev.compactionSummary == nil &&
+                prev.actorTag == current.actorTag && !currentHasSteps
+        }()
+        let hasNextSameActor: Bool = {
+            guard index + 1 < chatSession.messages.count else { return false }
+            let next = chatSession.messages[index + 1]
+            let nextHasSteps = !(next.externalHookSteps + next.executionSteps).isEmpty
+            return next.role == .agent && next.compactionSummary == nil &&
+                next.actorTag == current.actorTag && !nextHasSteps
+        }()
+        switch (hasPrevSameActor, hasNextSameActor) {
+        case (false, false): return .standalone
+        case (false, true): return .first
+        case (true, true): return .middle
+        case (true, false): return .last
         }
     }
 
-    @ViewBuilder
-    private var streamingActorActivitiesView: some View {
-        if !chatSession.liveActorActivities.isEmpty {
-            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                ForEach(chatSession.liveActorActivities) { activity in
-                    HStack(spacing: DSSpacing.xs) {
-                        DSBadge(
-                            text: "[\(activity.actorCode)]",
-                            tone: activity.isWarning ? .warning : .info,
-                            isMonospaced: true
-                        )
-                        Text(activity.statusText)
-                            .font(DSTypography.caption)
-                            .foregroundStyle(activity.isWarning ? theme.statusWarning : theme.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                }
-            }
-            .padding(.leading, DSSpacing.lg)
-        }
-    }
-
-    @ViewBuilder
-    private var streamingTextBlocksView: some View {
-        if !chatSession.streamingReasoningText.isEmpty {
-            Text(chatSession.streamingReasoningText)
-                .font(DSTypography.caption)
-                .foregroundStyle(theme.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-        }
-
-        if !chatSession.streamingAssistantText.isEmpty {
-            Text(chatSession.streamingAssistantText)
-                .font(DSTypography.body)
-                .foregroundStyle(theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-        }
+    private func streamingAssistantBubbleView(for streamState: ChatActorStreamingState) -> some View {
+        let streamingMessage = ConversationMessage(
+            id: streamState.bubbleID,
+            role: .agent,
+            text: streamState.text,
+            isStreaming: true,
+            actorTag: streamState.actorTag,
+            actorRoleTitle: streamState.actorRoleTitle ?? streamState.actorTag.defaultRoleTitle
+        )
+        return ChatAgentTurnBubbleView(
+            message: streamingMessage,
+            languageManager: languageManager,
+            layout: ChatAgentBubbleLayoutContext(
+                containerWidth: scrollViewportSize.width,
+                groupPosition: .standalone,
+                isActorActive: true
+            )
+        )
+        .equatable()
     }
 }
 

@@ -95,6 +95,8 @@ package extension ChatSessionStore {
         case let .subagentStateChanged(state, _):
             if state != .working {
                 removeLiveActorActivity(actorCode: event.actorTag.code, sessionID: targetSessionID)
+                clearActorThinking(for: event.actorTag, sessionID: targetSessionID)
+                clearSubagentStreamingAndSteps(for: event.actorTag, sessionID: targetSessionID)
             }
         case let .logEmitted(record):
             applyLogActivitySignal(record, sessionID: targetSessionID)
@@ -107,11 +109,24 @@ package extension ChatSessionStore {
         let code = record.actorTag.code
         switch record.diagnosticCode {
         case let .llmFallbackTriggered(failedModel, nextModel, _):
-            upsertLiveActorActivity(
-                actorCode: code,
-                statusText: "\(failedModel) → \(nextModel)",
-                isWarning: true,
-                sessionID: sessionID
+            recordThinkingAndActivityStatus(
+                actorTag: record.actorTag, summary: "\(failedModel) → \(nextModel)",
+                isWarning: true, sessionID: sessionID
+            )
+        case let .llmRateLimitCooldownRetry(modelTitle, waitSeconds, attempt, maxAttempts):
+            recordThinkingAndActivityStatus(
+                actorTag: record.actorTag, summary: "\(modelTitle) · \(attempt)/\(maxAttempts) (\(waitSeconds)s)",
+                isWarning: true, sessionID: sessionID
+            )
+        case let .llmRateLimitPacingWait(modelTitle, seconds):
+            recordThinkingAndActivityStatus(
+                actorTag: record.actorTag, summary: "\(modelTitle) · \(seconds)s",
+                isWarning: false, sessionID: sessionID
+            )
+        case let .llmRateLimitChainRotated(throttledModel, readyModel):
+            recordThinkingAndActivityStatus(
+                actorTag: record.actorTag, summary: "\(throttledModel) → \(readyModel)",
+                isWarning: true, sessionID: sessionID
             )
         case let .llmRequestFailed(modelTitle, reason):
             upsertLiveActorActivity(
@@ -130,6 +145,35 @@ package extension ChatSessionStore {
                 let detail = String(record.message.dropFirst(invokingPrefix.count))
                 upsertLiveActorActivity(actorCode: code, statusText: detail, isWarning: false, sessionID: sessionID)
             }
+        }
+    }
+
+    private func recordThinkingAndActivityStatus(
+        actorTag: AgentActorTag,
+        summary: String,
+        isWarning: Bool,
+        sessionID: UUID
+    ) {
+        upsertLiveActorActivity(
+            actorCode: actorTag.code,
+            statusText: summary,
+            isWarning: isWarning,
+            sessionID: sessionID
+        )
+        updateThinkingStatusIfPresent(actorTag: actorTag, detail: summary, isWarning: isWarning, sessionID: sessionID)
+    }
+
+    private func updateThinkingStatusIfPresent(
+        actorTag: AgentActorTag,
+        detail: String,
+        isWarning: Bool,
+        sessionID: UUID
+    ) {
+        mutateLiveState(for: sessionID) { state in
+            var entry = state.thinkingActorsByCode[actorTag.code] ?? ChatActorThinkingState(actorTag: actorTag)
+            entry.statusDetail = detail
+            entry.isWarning = isWarning
+            state.thinkingActorsByCode[actorTag.code] = entry
         }
     }
 
@@ -160,9 +204,14 @@ package extension ChatSessionStore {
         }
     }
 
-    /// Переключает состояние раскрытия свёрнутой группы операций для сообщения.
+    /// Возвращает `true`, если группа операций сообщения раскрыта (по умолчанию все группы раскрыты).
+    func isStepGroupExpanded(for messageID: UUID) -> Bool {
+        !collapsedStepGroupMessageIDs.contains(messageID)
+    }
+
+    /// Переключает состояние сворачивания группы операций для сообщения.
     func toggleStepGroupExpansion(for messageID: UUID) {
-        expandedStepGroupMessageIDs.toggle(messageID)
+        collapsedStepGroupMessageIDs.toggle(messageID)
     }
 
     /// Переключает состояние раскрытия детального вывода конкретной операции.
@@ -206,13 +255,19 @@ package extension ChatSessionStore {
         }
     }
 
-    /// Подтверждает переход к выполнению плана, фиксирует компактный итог `.planConfirmed` и отправляет ход.
+    /// Подтверждает переход к выполнению плана, снимает `/plan`, фиксирует `.planConfirmed` и отправляет ход.
     func confirmPlanProceed(prompt: String) async {
         let targetID = pendingPlanConfirmationMessageID ?? messages.last(where: { $0.role == .agent })?.id
         pendingPlanConfirmationMessageID = nil
         isInteractiveOverlayMinimized = false
+        if activeStickyMode?.commandKind == .plan {
+            activeStickyMode = nil
+            if let sessionID = activeManifest?.sessionID {
+                await port.dismissStickyMode(sessionID)
+            }
+        }
         await recordInteractiveOutcome(.planConfirmed, for: targetID)
-        await submitTurn(PromptTurnSubmission(prompt: prompt))
+        await enqueueOrSubmit(PromptTurnSubmission(prompt: prompt))
     }
 
     /// Оптимистично и персистентно записывает компактный итог интерактива в сообщение агента.
@@ -283,7 +338,6 @@ package extension ChatSessionStore {
                let currentIndex = messages.firstIndex(where: { $0.id == messageID && $0.role == .agent }) {
                 messages[currentIndex].taskRating = previousRating
             }
-            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
         }
     }
 }

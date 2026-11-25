@@ -18,6 +18,10 @@ package nonisolated extension AppSymbols {
     static let thumbsUpFill = "hand.thumbsup.fill"
     static let thumbsDown = "hand.thumbsdown"
     static let thumbsDownFill = "hand.thumbsdown.fill"
+    static let clock = "clock"
+    static let pause = "pause.fill"
+    static let forward = "forward.fill"
+    static let textAppend = "text.append"
 
     // Проекты и сессии
     static let newConversation = "plus.bubble"
@@ -113,6 +117,7 @@ package nonisolated extension AppSymbols {
         changeAdded, changeModified, changeDeleted,
         paperclip, photo, globe, wrench, wandAndStars, copy, chevronUp,
         thumbsUp, thumbsUpFill, thumbsDown, thumbsDownFill,
+        clock, pause, forward, textAppend,
         newConversation, newFolder, revealInFinder,
         archive, unarchive, pencil, trash, promote, markRead, markUnread, trustToggle,
         refresh, contextGraph, lensArchitecture, lensTokens, lensHealth,

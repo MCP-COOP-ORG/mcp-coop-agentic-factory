@@ -1,5 +1,5 @@
 // ABOUTME: FeatureChat/Timeline/ChatAgentTurnBubbleView.swift
-// ROLE: Групповой бабл ответа агента на 100% ширины и полную высоту с бейджем, Markdown, кодом и итогами интерактивов.
+// ROLE: Telegram-бабл ответа агента слева с круглым аватаром, группировкой, адаптивной шириной, Markdown и оценкой.
 // BOUNDARIES: Equatable-вьюха без бизнес-логики и прямых зависимостей от AppKit/Engine*.
 // CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
@@ -7,82 +7,250 @@ package import DesignSystem
 package import Domain
 package import SwiftUI
 
-/// Бабл ответа агента с цветным бейджем роли, полным Markdown без обрезания и левой нижней строкой действий.
+/// Позиция баббла агента в визуальной группе подряд идущих сообщений одного актора.
+package nonisolated enum AgentBubbleGroupPosition: Equatable, Sendable {
+    case standalone
+    case first
+    case middle
+    case last
+
+    var showsHeader: Bool {
+        self == .standalone || self == .first
+    }
+
+    var showsAvatar: Bool {
+        self == .standalone || self == .last
+    }
+
+    var showsFooter: Bool {
+        self == .standalone || self == .last
+    }
+
+    var topLeadingRadius: CGFloat {
+        (self == .middle || self == .last)
+            ? DSChatMetrics.groupedBubbleInnerCornerRadius
+            : DSChatMetrics.telegramBubbleCornerRadius
+    }
+
+    var bottomLeadingRadius: CGFloat {
+        (self == .first || self == .middle)
+            ? DSChatMetrics.groupedBubbleInnerCornerRadius
+            : DSChatMetrics.telegramBubbleCornerRadius
+    }
+}
+
+/// Параметры раскладки и группировки для `ChatAgentTurnBubbleView`.
+package nonisolated struct ChatAgentBubbleLayoutContext: Equatable, Sendable {
+    package var containerWidth: CGFloat
+    package var groupPosition: AgentBubbleGroupPosition
+    package var isActorActive: Bool
+
+    package init(
+        containerWidth: CGFloat = 0,
+        groupPosition: AgentBubbleGroupPosition = .standalone,
+        isActorActive: Bool = false
+    ) {
+        self.containerWidth = containerWidth
+        self.groupPosition = groupPosition
+        self.isActorActive = isActorActive
+    }
+}
+
+/// Бабл ответа агента в стиле Telegram слева с круглым аватаром, адаптивной шириной и футером оценки.
 package struct ChatAgentTurnBubbleView: View, Equatable {
+    private nonisolated enum StreamingTokens {
+        static let tickMilliseconds: Int = 18
+        static let minStepChars: Int = 2
+        static let lagDivisor: Int = 5
+        static let maxStepChars: Int = 28
+        static let cursorWidth: CGFloat = 2
+        static let cursorHeight: CGFloat = 14
+        static let cursorCornerRadius: CGFloat = 1
+        static let cursorOpacity: Double = 0.75
+    }
+
     @Environment(\.theme) private var theme
     @State private var isCompactSummaryExpanded = false
+    @State private var revealedCharCount: Int = 0
 
     package let message: ConversationMessage
     package let languageManager: LanguageManager
+    package let layout: ChatAgentBubbleLayoutContext
     package let onRateTurn: (UUID, AgentTurnTaskRating) -> Void
 
     package init(
         message: ConversationMessage,
         languageManager: LanguageManager,
+        layout: ChatAgentBubbleLayoutContext = .init(),
         onRateTurn: @escaping (UUID, AgentTurnTaskRating) -> Void = { _, _ in }
     ) {
         self.message = message
         self.languageManager = languageManager
+        self.layout = layout
         self.onRateTurn = onRateTurn
     }
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message &&
+            lhs.layout == rhs.layout &&
             lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
     }
 
+    private var targetMaxBubbleWidth: CGFloat? {
+        guard layout.containerWidth > 0 else { return nil }
+        let available = max(0, layout.containerWidth - DSChatMetrics.avatarSizeRegular - DSSpacing.sm)
+        return available * DSChatMetrics.agentBubbleMaxWidthRatio
+    }
+
+    private var bubbleShape: UnevenRoundedRectangle {
+        let outer = DSChatMetrics.telegramBubbleCornerRadius
+        return UnevenRoundedRectangle(
+            topLeadingRadius: layout.groupPosition.topLeadingRadius,
+            bottomLeadingRadius: layout.groupPosition.bottomLeadingRadius,
+            bottomTrailingRadius: outer,
+            topTrailingRadius: outer,
+            style: .continuous
+        )
+    }
+
     package var body: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+        Group {
             if let compaction = message.compactionSummary {
                 compactionCard(compaction)
             } else {
-                agentResponseCard
-                leftActionFooter
+                HStack(alignment: .bottom, spacing: DSSpacing.sm) {
+                    avatarColumn
+                    bubbleColumn
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.turn(message.id))
     }
 
+    @ViewBuilder
+    private var avatarColumn: some View {
+        if layout.groupPosition.showsAvatar {
+            DSAgentAvatar(
+                actorTag: message.actorTag,
+                size: .regular,
+                isActive: layout.isActorActive
+            )
+            .padding(.bottom, layout.groupPosition.showsFooter ? DSControlMetrics.compactHeight : 0)
+        } else {
+            Color.clear
+                .frame(width: DSChatMetrics.avatarSizeRegular, height: 1)
+        }
+    }
+
+    private var bubbleColumn: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            agentResponseCard
+                .frame(maxWidth: targetMaxBubbleWidth, alignment: .leading)
+
+            if layout.groupPosition.showsFooter, !message.isStreaming {
+                leftActionFooter
+            }
+        }
+    }
+
     private var agentResponseCard: some View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
-            DSAgentBadge(
-                actorTag: message.actorTag,
-                roleTitle: message.actorRoleTitle,
-                size: .regular
-            )
+            if layout.groupPosition.showsHeader {
+                let roleTitle = message.actorRoleTitle?.trimmedNonEmpty ?? message.actorTag.defaultRoleTitle
+                let roleTone = theme.tone(for: message.actorTag)
+                Text(verbatim: roleTitle)
+                    .font(DSTypography.captionMedium)
+                    .foregroundStyle(theme.toneColor(for: roleTone))
+                    .lineLimit(1)
+            }
 
-            let blocks = ConversationContentParser.parseMarkdownBlocks(from: message.text)
-            ForEach(blocks) { block in
-                switch block {
-                case let .textParagraph(_, text):
-                    Text(markdownAttributed(text))
-                        .font(DSTypography.body)
-                        .foregroundStyle(theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-
-                case let .codeBlock(blockID, language, code):
-                    codeBlockCard(blockID: blockID, language: language, code: code)
-                }
+            if message.isStreaming {
+                streamingTextBody
+            } else {
+                completedMarkdownBody
             }
 
             if let outcome = message.interactiveOutcome {
                 interactiveOutcomeView(outcome)
             }
+
+            if !message.isStreaming {
+                HStack(spacing: DSSpacing.xs) {
+                    Spacer(minLength: 0)
+                    Text(DSRelativeTimeFormatter.relativeTime(from: message.timestamp, manager: languageManager))
+                        .font(DSTypography.microBadge)
+                        .foregroundStyle(theme.textMuted)
+                }
+            }
         }
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
-                .fill(theme.surfaceContent)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
-                .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
-        )
+        .background(bubbleShape.fill(theme.surfaceContent))
+        .overlay(bubbleShape.strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle))
+        .task(id: message.isStreaming) {
+            await driveStreamingRevealLoop()
+        }
+    }
+
+    private var streamingTextBody: some View {
+        let visibleCount = min(revealedCharCount, message.text.count)
+        let displayedText = String(message.text.prefix(visibleCount))
+        return HStack(alignment: .bottom, spacing: DSSpacing.xxs) {
+            Text(verbatim: displayedText)
+                .font(DSTypography.body)
+                .foregroundStyle(theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .textSelection(.enabled)
+
+            RoundedRectangle(cornerRadius: StreamingTokens.cursorCornerRadius, style: .continuous)
+                .fill(theme.accentPrimary.opacity(StreamingTokens.cursorOpacity))
+                .frame(width: StreamingTokens.cursorWidth, height: StreamingTokens.cursorHeight)
+        }
+    }
+
+    private var completedMarkdownBody: some View {
+        let blocks = ConversationContentParser.parseMarkdownBlocks(from: message.text)
+        return ForEach(blocks) { block in
+            switch block {
+            case let .textParagraph(_, text):
+                Text(markdownAttributed(text))
+                    .font(DSTypography.body)
+                    .foregroundStyle(theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .textSelection(.enabled)
+
+            case let .codeBlock(blockID, language, code):
+                codeBlockCard(blockID: blockID, language: language, code: code)
+            }
+        }
+    }
+
+    private func driveStreamingRevealLoop() async {
+        guard message.isStreaming else {
+            revealedCharCount = message.text.count
+            return
+        }
+        while !Task.isCancelled, message.isStreaming {
+            advanceRevealStep()
+            try? await Task.sleep(for: .milliseconds(StreamingTokens.tickMilliseconds))
+        }
+    }
+
+    private func advanceRevealStep() {
+        let targetCount = message.text.count
+        if revealedCharCount < targetCount {
+            let lag = targetCount - revealedCharCount
+            let step = min(
+                StreamingTokens.maxStepChars,
+                max(StreamingTokens.minStepChars, lag / StreamingTokens.lagDivisor)
+            )
+            revealedCharCount = min(targetCount, revealedCharCount + step)
+        } else if revealedCharCount > targetCount {
+            revealedCharCount = targetCount
+        }
     }
 
     private func codeBlockCard(blockID: Int, language: String?, code: String) -> some View {
@@ -243,12 +411,6 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
             ) { rating in
                 onRateTurn(message.id, rating)
             }
-
-            Text(DSRelativeTimeFormatter.relativeTime(from: message.timestamp, manager: languageManager))
-                .font(DSTypography.microBadge)
-                .foregroundStyle(theme.textMuted)
-
-            Spacer(minLength: 0)
         }
     }
 

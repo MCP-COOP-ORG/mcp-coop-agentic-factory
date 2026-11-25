@@ -18,7 +18,7 @@ $ARGUMENTS
    - Provide a concise architectural explanation of the trade-offs for each choice before presenting the question.
 
 ## Structured Output Envelope
-At the VERY END of your response, after your natural prose explanation, you MUST emit a structured interactive question block matching the exact format below:
+While open architectural or requirements questions remain, at the VERY END of your response (after your natural prose explanation), you MUST emit ONE structured interactive question block matching the exact format below:
 
 <grill_me_question>
 {
@@ -40,8 +40,8 @@ At the VERY END of your response, after your natural prose explanation, you MUST
 }
 </grill_me_question>
 
-Rules for the `<grill_me_question>` block:
-- Provide 2 to 4 distinct options.
+Rules for the `<grill_me_question>` block and interview completion:
+- Provide 2 to 4 distinct options whenever open questions remain.
 - The first option MUST have `"isRecommended": true`; other options MUST have `"isRecommended": false`.
 - Ensure IDs are kebab-case or slug-safe strings (e.g. `opt_recommended`).
-- When all architectural decisions have been settled, conclude the interview and summarize the agreed direction.
+- When all architectural decisions and requirements have been settled and NO open questions remain, DO NOT emit a `<grill_me_question>` block: instead, conclude the interview by presenting a concise final summary of the agreed direction, which automatically completes `/grill-me` and exits Read-Only mode.

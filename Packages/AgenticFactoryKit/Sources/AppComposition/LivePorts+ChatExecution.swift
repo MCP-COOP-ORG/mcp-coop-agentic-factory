@@ -64,7 +64,8 @@ extension LiveChatAndComposerPorts {
         actorTag: AgentActorTag,
         catalogService: SessionCatalogService,
         sessionEventStore: JSONLSessionEventStore,
-        slashAndMentionService: RuntimeSlashAndMentionService
+        slashAndMentionService: RuntimeSlashAndMentionService,
+        proceedPromptLiterals: Set<String> = []
     ) async throws -> (
         messages: [ConversationMessage],
         events: [AgentSessionEvent],
@@ -74,8 +75,25 @@ extension LiveChatAndComposerPorts {
             sessionID: sessionID
         )
         let events = try await sessionEventStore.loadEvents(sessionID: sessionID, actorTag: actorTag)
-        let stickyMode = slashAndMentionService.recomputeStickyMode(from: messages)
+        let stickyMode = slashAndMentionService.recomputeStickyMode(
+            from: events,
+            proceedPromptLiterals: proceedPromptLiterals
+        )
         return (messages, events, stickyMode)
+    }
+
+    @concurrent
+    static func recordStickyModeChangedOffMainActor(
+        sessionEventStore: JSONLSessionEventStore,
+        sessionID: UUID,
+        mode: SessionStickySlashMode?
+    ) async throws {
+        let event = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            payload: .stickyModeChanged(mode: mode)
+        )
+        try await sessionEventStore.appendEvent(event)
     }
 
     @concurrent

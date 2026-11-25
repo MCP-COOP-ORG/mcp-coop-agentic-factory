@@ -15,6 +15,7 @@ package extension AgentKernel {
     func submitUserPrompt(
         _ prompt: String,
         sessionID: UUID,
+        eventID: UUID = UUID(),
         attachments: [AgentArtifactItem] = [],
         mentions: [AtMentionAttachment] = [],
         slashCommandSlug: String? = nil,
@@ -56,6 +57,7 @@ package extension AgentKernel {
         }
 
         let event = try await recordAndPublish(
+            eventID: eventID,
             sessionID: authority.sessionID,
             actorTag: actorTag,
             payload: .userPromptSubmitted(

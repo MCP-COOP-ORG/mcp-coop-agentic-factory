@@ -5,7 +5,7 @@ title: "Presentation State"
 summary: "Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-25"
 unit: "PresentationState"
 execution: "main-actor"
 visibility: "package"
@@ -16,6 +16,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionLiveState.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+InteractiveActions.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+LiveState.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+Queue.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+TimelineFeatures.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+Browser.swift"
@@ -46,6 +47,7 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/HarnessControlDeckFeaturesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAndPromptComposerStoresTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatConveyorQueueTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatTimelineFeaturesStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsAndWorkbenchContainerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsClearAndErrorFormatterTests.swift"
@@ -93,5 +95,5 @@ Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter 
 - Depends solely on Domain; forbids SwiftUI, AppKit, WebKit, Engine*, or PlatformServices imports and never performs direct disk, Git, or network I/O.
 
 ## 3. State & Data Rules
-- Isolates live turn execution buffers (`ChatSessionStore.liveStateBySessionID`), composer drafts (`PromptComposerStore.draftsBySessionID`), and pipeline activity (`OrchestrationStore.liveActivityBySessionID`) per `sessionID`, projecting only the selected session to UI views.
-- Enforces stale-await `activeSessionID == sessionID` guards across all async store loaders and mutators so background turns or slow reloads never overwrite another open chat.
+- Isolates live turn execution buffers (`ChatSessionStore.liveStateBySessionID`, including per-session FIFO `queuedPrompts`, `isQueuePaused`, `thinkingActorsByCode`, and `activeUserMessageID`), composer drafts (`PromptComposerStore.draftsBySessionID`), and pipeline activity (`OrchestrationStore.liveActivityBySessionID`) per `sessionID`, projecting only the selected session to UI views.
+- Enforces stale-await `activeSessionID == sessionID` guards across all async store loaders and mutators so background turns or slow reloads never overwrite another open chat; subagent responses preserve active main-agent conveyor operations.

@@ -244,4 +244,42 @@ struct MultiSessionIsolationTests {
         #expect(modalRouter.escalationQueueCount == 1)
         #expect(modalRouter.pendingEscalation?.sessionID == sessionB)
     }
+
+    @Test
+    func `ChatSessionStore isolates FIFO queue, pause state, and thinking actors across session switch`() async {
+        let sessionA = UUID()
+        let sessionB = UUID()
+        let manifestA = makeManifest(sessionID: sessionA, title: "Chat A")
+        let manifestB = makeManifest(sessionID: sessionB, title: "Chat B")
+        let port = ChatSessionActionPort(
+            loadTimeline: { requestedID, _ in
+                if requestedID == sessionA {
+                    return ChatTimelineSnapshot(manifest: manifestA, messages: [])
+                }
+                return ChatTimelineSnapshot(manifest: manifestB, messages: [])
+            }
+        )
+        let store = ChatSessionStore(
+            initialSnapshot: ChatTimelineSnapshot(manifest: manifestA),
+            port: port
+        )
+
+        store.mutateLiveState(for: sessionA) {
+            $0.isTurnInFlight = true
+            $0.isQueuePaused = true
+        }
+        await store.enqueueOrSubmit(PromptTurnSubmission(prompt: "Queued in A"))
+        store.setActorThinking(actorTag: .mainAgent, moduleSlot: .thinking, sessionID: sessionA)
+
+        await store.loadTimeline(sessionID: sessionB)
+        #expect(store.queuedPrompts.isEmpty)
+        #expect(store.isQueuePaused == false)
+        #expect(store.thinkingActors.isEmpty)
+
+        await store.loadTimeline(sessionID: sessionA)
+        #expect(store.queuedPrompts.map(\.prompt) == ["Queued in A"])
+        #expect(store.isQueuePaused == true)
+        #expect(store.thinkingActors.count == 1)
+        #expect(store.thinkingActors.first?.actorTag == .mainAgent)
+    }
 }

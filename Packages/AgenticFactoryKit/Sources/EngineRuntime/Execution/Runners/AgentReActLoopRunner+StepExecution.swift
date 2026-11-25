@@ -44,18 +44,14 @@ extension AgentReActLoopRunner {
     }
 
     func emitLoopFailureCheckpointIfNeeded(
-        errorMessage: String,
         state: LoopToolMutableState,
         loopStartTime: ContinuousClock.Instant,
         loopClock: ContinuousClock,
         onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
     ) async {
         guard !state.totalAccumulatedResponse.isEmpty || !state.executedSteps.isEmpty else { return }
-        let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
-            prior: state.totalAccumulatedResponse, addition: errorMessage
-        )
         await onTurnCheckpointUpdated?(
-            combinedFailureText, state.executedSteps,
+            state.totalAccumulatedResponse, state.executedSteps,
             CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock),
             !state.allModifiedRelativePaths.isEmpty
         )

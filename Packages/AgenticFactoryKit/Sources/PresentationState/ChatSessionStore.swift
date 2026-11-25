@@ -9,6 +9,7 @@ package import Observation
 
 /// Неизменяемый пакет отправки пользовательского хода в `ChatSessionStore`.
 package struct PromptTurnSubmission: Equatable {
+    package let id: UUID
     package let prompt: String
     package let actorTag: AgentActorTag
     package let resolvedMentions: [AtMentionAttachment]
@@ -16,12 +17,14 @@ package struct PromptTurnSubmission: Equatable {
     package let invokedSlashCommand: ParsedSlashCommandInvocation?
 
     package init(
+        id: UUID = UUID(),
         prompt: String,
         actorTag: AgentActorTag = .mainAgent,
         resolvedMentions: [AtMentionAttachment] = [],
         attachmentURLs: [URL] = [],
         invokedSlashCommand: ParsedSlashCommandInvocation? = nil
     ) {
+        self.id = id
         self.prompt = prompt
         self.actorTag = actorTag
         self.resolvedMentions = resolvedMentions
@@ -87,6 +90,12 @@ package struct ChatSessionActionPort {
     package var revealInFinder: @MainActor (_ filePath: String) -> Void
     package var openLiveBrowser: @MainActor () -> Void
     package var restoreDraftAfterUndo: @MainActor (_ confirmation: ConversationUndoConfirmationState) -> Void
+    package var restoreQueuedDraft: @MainActor (_ item: QueuedPromptItem) -> Void
+    package var persistTurnFailure: @MainActor (
+        _ sessionID: UUID,
+        _ userEventID: UUID?,
+        _ error: ConversationTurnErrorInfo
+    ) async -> Void
     package var rateAgentTurn: RateAgentTurnHandler
     package var recordInteractiveOutcome: RecordInteractiveOutcomeHandler
 
@@ -105,6 +114,12 @@ package struct ChatSessionActionPort {
         openLiveBrowser: @escaping @MainActor () -> Void = {},
         restoreDraftAfterUndo: @escaping @MainActor (_ confirmation: ConversationUndoConfirmationState) -> Void = { _ in
         },
+        restoreQueuedDraft: @escaping @MainActor (_ item: QueuedPromptItem) -> Void = { _ in },
+        persistTurnFailure: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ userEventID: UUID?,
+            _ error: ConversationTurnErrorInfo
+        ) async -> Void = { _, _, _ in },
         rateAgentTurn: @escaping RateAgentTurnHandler = { _, _, _, _ in },
         recordInteractiveOutcome: @escaping RecordInteractiveOutcomeHandler = { _, _, _, _ in }
     ) {
@@ -118,6 +133,8 @@ package struct ChatSessionActionPort {
         self.revealInFinder = revealInFinder
         self.openLiveBrowser = openLiveBrowser
         self.restoreDraftAfterUndo = restoreDraftAfterUndo
+        self.restoreQueuedDraft = restoreQueuedDraft
+        self.persistTurnFailure = persistTurnFailure
         self.rateAgentTurn = rateAgentTurn
         self.recordInteractiveOutcome = recordInteractiveOutcome
     }
@@ -157,21 +174,24 @@ package final class ChatSessionStore {
     package var selectedActorTag: AgentActorTag
     package internal(set) var messages: [ConversationMessage]
     package private(set) var events: [AgentSessionEvent]
-    package private(set) var activeStickyMode: SessionStickySlashMode?
+    package internal(set) var activeStickyMode: SessionStickySlashMode?
     package internal(set) var liveStateBySessionID: [UUID: ChatSessionLiveState] = [:]
     package var pendingGrillPayload: InteractiveGrillQuestionPayload?
     package var pendingPlanConfirmationMessageID: UUID?
     package var isInteractiveOverlayMinimized: Bool = false
-    package var expandedStepGroupMessageIDs: Set<UUID> = []
+    package var collapsedStepGroupMessageIDs: Set<UUID> = []
     package var expandedStepIDs: Set<UUID> = []
     package var activeVisibleUserMessageID: UUID?
     package var scrollRequestTargetID: UUID?
     package var scrollRequestNonce: Int = 0
+    package var userSubmitScrollNonce: Int = 0
     package private(set) var isMicroVMImageReady: Bool = false
 
     @ObservationIgnored let port: ChatSessionActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
     @ObservationIgnored var requestedSessionID: UUID?
+    @ObservationIgnored var activeTurnTokenBySessionID: [UUID: UUID] = [:]
+    @ObservationIgnored var stickyDismissTaskBySessionID: [UUID: Task<Void, Never>] = [:]
 
     package init(
         initialSnapshot: ChatTimelineSnapshot = .empty,
@@ -197,19 +217,20 @@ package final class ChatSessionStore {
         selectedActorTag = resolvedActor
         if requestedSessionID != sessionID {
             resetTimelineUIState()
+            activeStickyMode = nil
             pendingGrillPayload = nil
             pendingPlanConfirmationMessageID = nil
             isInteractiveOverlayMinimized = false
         }
         requestedSessionID = sessionID
-        mutateLiveState(for: sessionID) { $0.lastErrorMessage = nil }
 
         do {
+            await awaitPendingStickyDismissal(for: sessionID)
             let snapshot = try await port.loadTimeline(sessionID, resolvedActor)
             guard requestedSessionID == sessionID else { return }
             applyTimelineSnapshot(snapshot)
         } catch {
-            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
+            // Загрузочная ошибка не сбрасывает текущий контекст переключённой сессии.
         }
     }
 
@@ -227,7 +248,7 @@ package final class ChatSessionStore {
     }
 
     package func resetTimelineUIState() {
-        expandedStepGroupMessageIDs.removeAll()
+        collapsedStepGroupMessageIDs.removeAll()
         expandedStepIDs.removeAll()
         activeVisibleUserMessageID = nil
         scrollRequestTargetID = nil
@@ -255,10 +276,6 @@ package final class ChatSessionStore {
         isInteractiveOverlayMinimized = false
     }
 
-    package func dismissError() {
-        lastErrorMessage = nil
-    }
-
     /// Синхронизирует флаг готовности OCI Micro-VM для UI-блокировки режима `Турбо`.
     package func updateMicroVMImageReady(_ isReady: Bool) {
         isMicroVMImageReady = isReady
@@ -276,50 +293,14 @@ package final class ChatSessionStore {
     package func dismissStickyMode() {
         guard activeStickyMode != nil else { return }
         activeStickyMode = nil
+        pendingPlanConfirmationMessageID = nil
         if let sessionID = activeManifest?.sessionID {
-            Task {
+            let previousTask = stickyDismissTaskBySessionID[sessionID]
+            stickyDismissTaskBySessionID[sessionID] = Task {
+                await previousTask?.value
                 await port.dismissStickyMode(sessionID)
             }
         }
-    }
-
-    // MARK: - Выполнение хода, отмена и интерактивные карточки
-
-    package func submitTurn(_ submission: PromptTurnSubmission) async {
-        guard let sessionID = activeManifest?.sessionID,
-              liveStateBySessionID[sessionID]?.isTurnInFlight != true else {
-            return
-        }
-        mutateLiveState(for: sessionID) { state in
-            state.isTurnInFlight = true
-            state.turnStartedAt = Date()
-            state.streamingAssistantText = ""
-            state.streamingReasoningText = ""
-            state.lastErrorMessage = nil
-        }
-        pendingGrillPayload = nil
-
-        do {
-            let snapshot = try await port.submitTurn(sessionID, submission)
-            mutateLiveState(for: sessionID) { $0.resetStreaming() }
-            if activeManifest?.sessionID == sessionID {
-                applyTimelineSnapshot(snapshot)
-            }
-        } catch {
-            mutateLiveState(for: sessionID) { state in
-                state.resetStreaming()
-                state.lastErrorMessage = formatError(error)
-            }
-        }
-    }
-
-    package func cancelTurn() async {
-        guard let sessionID = activeManifest?.sessionID else {
-            resetStreamingState()
-            return
-        }
-        await port.cancelTurn(sessionID)
-        resetStreamingState(for: sessionID)
     }
 
     // MARK: - Чистые приёмники потоковых дельт и событий шины (Event Sinks)
@@ -334,21 +315,17 @@ package final class ChatSessionStore {
         switch event.payload {
         case let .userPromptSubmitted(promptPreview, _, attachments, slashCommandSlug, mentions)
             where !event.actorTag.isSubAgent:
-            messages.append(
-                ConversationMessage(
-                    id: event.id,
-                    role: .user,
-                    text: promptPreview,
-                    timestamp: event.timestamp,
-                    attachments: attachments,
-                    mentions: mentions,
-                    invokedSlashCommandSlug: slashCommandSlug,
-                    actorTag: event.actorTag
-                )
+            applyUserPromptEvent(
+                event,
+                promptPreview: promptPreview,
+                attachments: attachments,
+                slashCommandSlug: slashCommandSlug,
+                mentions: mentions
             )
         case .agentResponseEmitted:
             appendAgentResponseEvent(event)
         case let .contextCompacted(summary):
+            guard !messages.contains(where: { $0.id == event.id }) else { return }
             messages.append(
                 ConversationMessage(
                     id: event.id,
@@ -359,9 +336,63 @@ package final class ChatSessionStore {
                     actorTag: event.actorTag
                 )
             )
+        case let .turnFailedOrCancelled(userEventID, error):
+            guard !messages.contains(where: { $0.id == event.id }) else { return }
+            applyTurnFailureToTimeline(userMessageID: userEventID, errorInfo: error, messageID: event.id)
+        case let .stickyModeChanged(mode):
+            activeStickyMode = mode
+            if mode?.commandKind != .plan {
+                pendingPlanConfirmationMessageID = nil
+            }
         default:
             break
         }
+    }
+
+    private func applyUserPromptEvent(
+        _ event: AgentSessionEvent,
+        promptPreview: String,
+        attachments: [AgentArtifactItem],
+        slashCommandSlug: String?,
+        mentions: [AtMentionAttachment]
+    ) {
+        let pendingOptimisticID = liveStateBySessionID[event.sessionID]?.pendingOptimisticUserMessageID
+        applyStickyTransitionForSlashSlug(slashCommandSlug, eventID: event.id)
+        mutateLiveState(for: event.sessionID) { state in
+            state.activeUserMessageID = event.id
+            state.pendingOptimisticUserMessageID = nil
+        }
+        if let existingIndex = messages.firstIndex(where: {
+            $0.id == event.id || (pendingOptimisticID != nil && $0.id == pendingOptimisticID)
+        }) {
+            messages[existingIndex].id = event.id
+            messages[existingIndex].text = promptPreview
+            messages[existingIndex].timestamp = event.timestamp
+            if !attachments.isEmpty {
+                messages[existingIndex].attachments = attachments
+            }
+            if !mentions.isEmpty {
+                messages[existingIndex].mentions = mentions
+            }
+            messages[existingIndex].invokedSlashCommandSlug = slashCommandSlug
+            if messages[existingIndex].deliveryStatus == nil {
+                messages[existingIndex].deliveryStatus = .inProgress
+            }
+            return
+        }
+        messages.append(
+            ConversationMessage(
+                id: event.id,
+                role: .user,
+                text: promptPreview,
+                timestamp: event.timestamp,
+                attachments: attachments,
+                mentions: mentions,
+                invokedSlashCommandSlug: slashCommandSlug,
+                actorTag: event.actorTag,
+                deliveryStatus: .inProgress
+            )
+        )
     }
 
     private func appendAgentResponseEvent(_ event: AgentSessionEvent) {
@@ -369,27 +400,50 @@ package final class ChatSessionStore {
             responsePreview, _, steps, totalDurationMilliseconds, hasFileChangesInTurn,
             grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
         ) = event.payload else { return }
-        messages.append(
-            ConversationMessage(
-                id: event.id,
-                role: .agent,
-                text: responsePreview,
-                timestamp: event.timestamp,
-                executionSteps: steps,
-                totalWorkedDurationMilliseconds: totalDurationMilliseconds,
-                hasFileChangesInTurn: hasFileChangesInTurn,
-                grillQuestionPayload: grillQuestion,
-                hasActionablePlanArtifact: hasActionablePlan,
-                actorTag: event.actorTag,
-                actorRoleTitle: actorRoleTitle ?? event.actorTag.defaultRoleTitle,
-                interactiveOutcome: interactiveOutcome
+        if !event.actorTag.isSubAgent {
+            resetStreamingState(for: event.sessionID)
+        } else {
+            clearSubagentStreamingAndSteps(for: event.actorTag, sessionID: event.sessionID)
+        }
+
+        let hasRenderableContent = responsePreview.trimmedNonEmpty != nil
+            || !steps.isEmpty
+            || grillQuestion != nil
+            || interactiveOutcome != nil
+        if hasRenderableContent, !messages.contains(where: { $0.id == event.id }) {
+            messages.append(
+                ConversationMessage(
+                    id: event.id,
+                    role: .agent,
+                    text: responsePreview,
+                    timestamp: event.timestamp,
+                    executionSteps: steps,
+                    totalWorkedDurationMilliseconds: totalDurationMilliseconds,
+                    hasFileChangesInTurn: hasFileChangesInTurn,
+                    grillQuestionPayload: grillQuestion,
+                    hasActionablePlanArtifact: hasActionablePlan,
+                    actorTag: event.actorTag,
+                    actorRoleTitle: actorRoleTitle ?? event.actorTag.defaultRoleTitle,
+                    interactiveOutcome: interactiveOutcome
+                )
             )
-        )
+        }
         pendingGrillPayload = grillQuestion
         if hasActionablePlan, interactiveOutcome == nil, activeStickyMode?.commandKind == .plan {
             pendingPlanConfirmationMessageID = event.id
         }
-        resetStreamingState(for: event.sessionID)
+        if !event.actorTag.isSubAgent {
+            markActiveUserTurnCompletedIfNeeded()
+        }
+    }
+
+    package func isTurnTokenActive(_ token: UUID?, for sessionID: UUID) -> Bool {
+        guard let token else { return true }
+        return activeTurnTokenBySessionID[sessionID] == token
+    }
+
+    package func activeTurnToken(for sessionID: UUID) -> UUID? {
+        activeTurnTokenBySessionID[sessionID]
     }
 
     package static func previewMock() -> ChatSessionStore {

@@ -112,7 +112,8 @@ extension SubagentOrchestrationService {
                     steps: steps,
                     totalDurationMilliseconds: durationMs,
                     hasFileChangesInTurn: hasChanges,
-                    actorTag: targetAgent
+                    actorTag: targetAgent,
+                    publishToEventBus: false
                 )
             }
         return (onCapture, onTurnUpdate)

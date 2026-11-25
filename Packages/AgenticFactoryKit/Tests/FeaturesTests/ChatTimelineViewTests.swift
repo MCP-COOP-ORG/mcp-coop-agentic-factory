@@ -91,6 +91,133 @@ struct ChatTimelineViewTests {
             .environment(LanguageManager.shared)
         _ = (widget, rail)
     }
+
+    @Test
+    func `Conveyor pills, queued bubble, Telegram grouping, and composer control bar instantiate cleanly`() {
+        let thinking = ChatActorThinkingState(
+            actorTag: .subAgent(index: 1),
+            moduleSlot: .thinking,
+            reasoningText: "Inspecting DAG boundaries"
+        )
+        let thinkingA = ChatThinkingCenterPillView(thinking: thinking, languageManager: .shared)
+        let thinkingB = ChatThinkingCenterPillView(thinking: thinking, languageManager: .shared)
+        #expect(thinkingA == thinkingB)
+
+        let errorID = UUID()
+        let errorInfo = ConversationTurnErrorInfo(
+            title: "Timeout",
+            detail: "HTTP 504",
+            isCancellation: false,
+            sourceUserMessageID: UUID(),
+            actorTag: .mainAgent
+        )
+        let errorA = ChatErrorCenterCardView(
+            messageID: errorID,
+            errorInfo: errorInfo,
+            showsQueueControls: true,
+            languageManager: .shared
+        )
+        let errorB = ChatErrorCenterCardView(
+            messageID: errorID,
+            errorInfo: errorInfo,
+            showsQueueControls: true,
+            languageManager: .shared
+        )
+        #expect(errorA == errorB)
+
+        let pausedA = ChatQueuePausedCenterPillView(
+            queuedCount: 2,
+            languageManager: .shared,
+            onResumeQueue: {},
+            onClearQueue: {}
+        )
+        let pausedB = ChatQueuePausedCenterPillView(
+            queuedCount: 2,
+            languageManager: .shared,
+            onResumeQueue: {},
+            onClearQueue: {}
+        )
+        #expect(pausedA == pausedB)
+    }
+
+    @Test
+    func `Queued prompt bubble, grouped agent bubble, and composer control bar instantiate cleanly`() {
+        let queuedItem = QueuedPromptItem(prompt: "Next queued task")
+        let queuedA = ChatQueuedPromptBubbleView(
+            item: queuedItem,
+            containerWidth: 640,
+            languageManager: .shared,
+            actions: ChatQueuedPromptActions(onEdit: {}, onRemove: {}, onRunNow: {})
+        )
+        let queuedB = ChatQueuedPromptBubbleView(
+            item: queuedItem,
+            containerWidth: 640,
+            languageManager: .shared,
+            actions: ChatQueuedPromptActions(onEdit: {}, onRemove: {}, onRunNow: {})
+        )
+        #expect(queuedA == queuedB)
+
+        let groupedMessage = ConversationMessage(role: .agent, text: "Grouped reply")
+        let groupedLayout = ChatAgentBubbleLayoutContext(
+            containerWidth: 680,
+            groupPosition: .middle,
+            isActorActive: true
+        )
+        let groupedAgentA = ChatAgentTurnBubbleView(
+            message: groupedMessage,
+            languageManager: .shared,
+            layout: groupedLayout
+        )
+        let groupedAgentB = ChatAgentTurnBubbleView(
+            message: groupedMessage,
+            languageManager: .shared,
+            layout: groupedLayout
+        )
+        #expect(groupedAgentA == groupedAgentB)
+
+        let chatStore = ChatSessionStore.previewMock()
+        chatStore.isTurnInFlight = true
+        let composerStore = PromptComposerStore(initialDraftText: "Queued draft")
+        let controlBar = PromptComposerControlBarView()
+            .environment(composerStore)
+            .environment(chatStore)
+            .environment(LanguageManager.shared)
+        _ = controlBar
+    }
+
+    @Test
+    func `ChatTimelineScrollSpy keeps active prompt across long agent response and follows scroll`() {
+        let p1 = ConversationMessage(role: .user, text: "First prompt")
+        let a1 = ConversationMessage(role: .agent, text: "Very long response")
+        let p2 = ConversationMessage(role: .user, text: "Second prompt")
+        let a2 = ConversationMessage(role: .agent, text: "Second response")
+        let messages = [p1, a1, p2, a2]
+
+        // Prompt 1 scrolled above viewport, only Agent 1 visible across spyLineY (140pt)
+        let activeWhileReadingA1 = ChatTimelineScrollSpy.activePromptID(
+            messages: messages,
+            visibleSpansByMessageID: [
+                a1.id: ChatTimelineScrollSpy.VisibleSpan(minY: -400, maxY: 320),
+                p2.id: ChatTimelineScrollSpy.VisibleSpan(minY: 340, maxY: 400)
+            ],
+            viewportHeight: 500,
+            isPinnedToBottom: false
+        )
+        #expect(activeWhileReadingA1 == p1.id)
+
+        // Scrolled further so Prompt 2 crosses spyLineY (140pt)
+        let activeAtP2 = ChatTimelineScrollSpy.activePromptID(
+            messages: messages,
+            visibleSpansByMessageID: [
+                a1.id: ChatTimelineScrollSpy.VisibleSpan(minY: -700, maxY: 80),
+                p2.id: ChatTimelineScrollSpy.VisibleSpan(minY: 100, maxY: 170),
+                a2.id: ChatTimelineScrollSpy.VisibleSpan(minY: 185, maxY: 420)
+            ],
+            viewportHeight: 500,
+            isPinnedToBottom: false
+        )
+        #expect(activeAtP2 == p2.id)
+    }
 }
 
 @MainActor

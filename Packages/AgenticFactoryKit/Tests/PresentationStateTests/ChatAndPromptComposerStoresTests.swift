@@ -361,4 +361,97 @@ struct ChatAndPromptComposerStoresTests {
         #expect(store.closeAutocompleteSubmenu())
         #expect(store.openSubmenuCategory == nil)
     }
+
+    @Test
+    func `confirmPlanProceed clears activeStickyMode, persists dismissal before submitTurn, and sends Proceed`() async {
+        let sessionID = PresentationPreviewSeeds.projectSessionID
+        var callLog: [String] = []
+        var submittedStickyModeDuringProceed: SessionStickySlashMode?
+        var storeRef: ChatSessionStore?
+
+        let port = ChatSessionActionPort(
+            submitTurn: { _, submission in
+                callLog.append("submit:\(submission.prompt)")
+                submittedStickyModeDuringProceed = storeRef?.activeStickyMode
+                var next = ChatTimelineSnapshot.previewSample
+                next.activeStickyMode = nil
+                return next
+            },
+            dismissStickyMode: { sid in
+                if sid == sessionID {
+                    callLog.append("dismiss")
+                }
+            },
+            recordInteractiveOutcome: { _, _, _, outcome in
+                if outcome == .planConfirmed {
+                    callLog.append("outcome")
+                }
+            }
+        )
+
+        let planMessage = ConversationMessage(
+            role: .agent,
+            text: "## Plan\n1. Do work cleanly.",
+            hasActionablePlanArtifact: true,
+            actorTag: .mainAgent
+        )
+        let snapshot = ChatTimelineSnapshot(
+            manifest: PresentationPreviewSeeds.sampleSessions.first,
+            messages: [planMessage],
+            events: [],
+            activeStickyMode: SessionStickySlashMode(commandKind: .plan, slug: "plan", blocksMutatingTools: true)
+        )
+        let store = ChatSessionStore(initialSnapshot: snapshot, port: port)
+        store.pendingPlanConfirmationMessageID = planMessage.id
+        storeRef = store
+
+        await store.confirmPlanProceed(prompt: "Proceed with approved plan")
+
+        #expect(store.activeStickyMode == nil)
+        #expect(store.pendingPlanConfirmationMessageID == nil)
+        #expect(submittedStickyModeDuringProceed == nil)
+        #expect(callLog == ["dismiss", "outcome", "submit:Proceed with approved plan"])
+    }
+
+    @Test
+    func `Switching sessions isolates activeStickyMode immediately without leaking previous session chip`(
+    ) async throws {
+        let sessionA = PresentationPreviewSeeds.projectSessionID
+        let sessionB = UUID()
+        let manifestA = try #require(PresentationPreviewSeeds.sampleSessions.first)
+        let manifestB = AgentSessionManifest(
+            sessionID: sessionB,
+            title: "Session B",
+            authority: manifestA.authority
+        )
+        let snapshotA = ChatTimelineSnapshot(
+            manifest: manifestA,
+            messages: [],
+            events: [],
+            activeStickyMode: SessionStickySlashMode(commandKind: .grillMe, slug: "grill-me", blocksMutatingTools: true)
+        )
+        let snapshotB = ChatTimelineSnapshot(
+            manifest: manifestB,
+            messages: [],
+            events: [],
+            activeStickyMode: SessionStickySlashMode(commandKind: .plan, slug: "plan", blocksMutatingTools: true)
+        )
+
+        let port = ChatSessionActionPort(
+            loadTimeline: { sid, _ in
+                if sid == sessionA {
+                    return snapshotA
+                }
+                return snapshotB
+            }
+        )
+        let store = ChatSessionStore(initialSnapshot: snapshotA, port: port)
+        #expect(store.activeStickyMode?.commandKind == .grillMe)
+
+        await store.loadTimeline(sessionID: sessionB)
+        #expect(store.activeStickyMode?.commandKind == .plan)
+
+        await store.loadTimeline(sessionID: sessionA)
+        #expect(store.activeStickyMode?.commandKind == .grillMe)
+    }
 }

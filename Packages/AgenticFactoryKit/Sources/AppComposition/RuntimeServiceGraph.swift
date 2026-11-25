@@ -19,6 +19,7 @@ enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equata
     case mcpServerSnapshotMissing(String)
     case compactionFailed(String)
     case gitOperationFailed(String)
+    case turnFailed(String)
 
     private enum MessageTokens {
         static let sessionNotFoundPrefix = "Session manifest not found: "
@@ -41,6 +42,8 @@ enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equata
             .operationFailed(detail: reason)
         case let .gitOperationFailed(reason):
             .gitOperationFailed(detail: reason)
+        case let .turnFailed(reason):
+            .operationFailed(detail: reason)
         }
     }
 
@@ -61,6 +64,8 @@ enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equata
         case let .compactionFailed(reason):
             reason
         case let .gitOperationFailed(reason):
+            reason
+        case let .turnFailed(reason):
             reason
         }
     }

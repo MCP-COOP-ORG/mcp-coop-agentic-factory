@@ -118,8 +118,11 @@ struct ChatTimelineFeaturesStoreTests {
         #expect(store.liveStreamingSteps.count == 1)
         #expect(store.liveStreamingSteps[0].status == .succeeded)
 
+        #expect(store.isStepGroupExpanded(for: msgID) == true)
         store.toggleStepGroupExpansion(for: msgID)
-        #expect(store.expandedStepGroupMessageIDs.contains(msgID))
+        #expect(store.isStepGroupExpanded(for: msgID) == false)
+        store.toggleStepGroupExpansion(for: msgID)
+        #expect(store.isStepGroupExpanded(for: msgID) == true)
         store.toggleStepDetailExpansion(for: stepID)
         #expect(store.expandedStepIDs.contains(stepID))
 

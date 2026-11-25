@@ -1,5 +1,5 @@
 // ABOUTME: PresentationState/ChatSessionStore+LiveState.swift
-// ROLE: Вычисляемые проекции активного ChatSessionLiveState и per-session мутаторы потокового состояния.
+// ROLE: Вычисляемые проекции активного ChatSessionLiveState и per-session мутаторы потокового состояния, очереди и Thinking.
 // BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; мутации изолированы в liveStateBySessionID[sessionID].
 // CONTEXT: Расширение ChatSessionStore, обеспечивающее обратную совместимость View-геттеров и строгую изоляцию по sessionID.
 
@@ -37,7 +37,7 @@ package extension ChatSessionStore {
         liveStateBySessionID.removeValue(forKey: sessionID)
     }
 
-    // MARK: - Проекции на активную сессию (совместимость с FeatureChat)
+    // MARK: - Проекции на активную сессию
 
     var isTurnInFlight: Bool {
         get { activeLiveState.isTurnInFlight }
@@ -81,11 +81,6 @@ package extension ChatSessionStore {
         set { mutateLiveState(for: activeSessionID) { $0.pendingLearnProposal = newValue } }
     }
 
-    var lastErrorMessage: String? {
-        get { activeLiveState.lastErrorMessage }
-        set { mutateLiveState(for: activeSessionID) { $0.lastErrorMessage = newValue } }
-    }
-
     var activeSandboxContourBadge: ActiveSandboxContourBadge {
         activeLiveState.activeSandboxContourBadge
     }
@@ -94,13 +89,59 @@ package extension ChatSessionStore {
         activeLiveState.blockedSecurityEventsCount
     }
 
-    // MARK: - Явные per-session мутаторы потокового состояния и бейджей
+    var queuedPrompts: [QueuedPromptItem] {
+        activeLiveState.queuedPrompts
+    }
+
+    var isQueuePaused: Bool {
+        activeLiveState.isQueuePaused
+    }
+
+    var activeUserMessageID: UUID? {
+        activeLiveState.activeUserMessageID
+    }
+
+    var thinkingActorsByCode: [String: ChatActorThinkingState] {
+        activeLiveState.thinkingActorsByCode
+    }
+
+    var thinkingActors: [ChatActorThinkingState] {
+        activeLiveState.thinkingActorsByCode.values.sorted { lhs, rhs in
+            if lhs.startedAt != rhs.startedAt {
+                return lhs.startedAt < rhs.startedAt
+            }
+            return lhs.actorTag.code < rhs.actorTag.code
+        }
+    }
+
+    var streamingActorTag: AgentActorTag? {
+        activeLiveState.streamingActorTag
+    }
+
+    /// Активные потоковые ответы агентов (`[MA]`, `[SA-1..N]`), отсортированные по моменту начала вывода.
+    var streamingResponses: [ChatActorStreamingState] {
+        activeLiveState.streamingResponsesByActorCode.values
+            .filter { $0.text.trimmedNonEmpty != nil }
+            .sorted { lhs, rhs in
+                if lhs.startedAt != rhs.startedAt {
+                    return lhs.startedAt < rhs.startedAt
+                }
+                return lhs.actorTag.code < rhs.actorTag.code
+            }
+    }
+
+    // MARK: - Явные per-session мутаторы потокового состояния, Thinking и бейджей
 
     func setPendingLearnProposal(_ proposal: HarnessLearnProposal?, sessionID: UUID) {
         mutateLiveState(for: sessionID) { $0.pendingLearnProposal = proposal }
     }
 
-    func appendStreamingChunk(_ chunk: String, isReasoning: Bool = false, sessionID: UUID? = nil) {
+    func appendStreamingChunk(
+        _ chunk: String,
+        isReasoning: Bool = false,
+        actorTag: AgentActorTag = .mainAgent,
+        sessionID: UUID? = nil
+    ) {
         guard !chunk.isEmpty else { return }
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
@@ -110,8 +151,80 @@ package extension ChatSessionStore {
             state.isTurnInFlight = true
             if isReasoning {
                 state.streamingReasoningText.append(chunk)
+                var thinking = state.thinkingActorsByCode[actorTag.code] ?? ChatActorThinkingState(actorTag: actorTag)
+                thinking.reasoningText.append(chunk)
+                state.thinkingActorsByCode[actorTag.code] = thinking
             } else {
-                state.streamingAssistantText.append(chunk)
+                appendAssistantChunk(chunk, for: actorTag, into: &state)
+            }
+        }
+    }
+
+    private func appendAssistantChunk(
+        _ chunk: String,
+        for actorTag: AgentActorTag,
+        into state: inout ChatSessionLiveState
+    ) {
+        var entry = state.streamingResponsesByActorCode[actorTag.code] ?? ChatActorStreamingState(
+            actorTag: actorTag,
+            actorRoleTitle: actorTag.defaultRoleTitle
+        )
+        let hadNonEmptyBefore = entry.text.trimmedNonEmpty != nil
+        entry.text.append(chunk)
+        if !hadNonEmptyBefore, entry.text.trimmedNonEmpty != nil {
+            entry.text = String(entry.text.drop(while: \.isWhitespace))
+        }
+        state.streamingResponsesByActorCode[actorTag.code] = entry
+
+        if entry.text.trimmedNonEmpty != nil {
+            state.streamingActorTag = actorTag
+            state.streamingAssistantText = entry.text
+            state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
+            state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
+        } else if state.streamingActorTag == nil {
+            state.streamingAssistantText.append(chunk)
+        }
+    }
+
+    /// Сбрасывает незавершённый потоковый буфер конкретного актора при ретрае/фолбэке модели, возвращая его в
+    /// `Thinking`.
+    func resetActorPartialStreaming(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
+        let targetSessionID = sessionID ?? activeSessionID
+        mutateLiveState(for: targetSessionID) { state in
+            clearActorStreamingBuffer(for: actorTag, in: &state)
+            if state.isTurnInFlight {
+                state.thinkingActorsByCode[actorTag.code] = ChatActorThinkingState(
+                    actorTag: actorTag,
+                    moduleSlot: .thinking
+                )
+            }
+        }
+    }
+
+    /// Завершает потоковую фазу субагента после публикации его сообщения, оставляя активными `[MA]` и других
+    /// субагентов.
+    func clearSubagentStreamingAndSteps(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
+        let targetSessionID = sessionID ?? activeSessionID
+        mutateLiveState(for: targetSessionID) { state in
+            state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
+            state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
+            state.liveStreamingSteps.removeAll { $0.actorTag == actorTag && $0.status != .running }
+            clearActorStreamingBuffer(for: actorTag, in: &state)
+        }
+    }
+
+    private func clearActorStreamingBuffer(for actorTag: AgentActorTag, in state: inout ChatSessionLiveState) {
+        state.streamingResponsesByActorCode.removeValue(forKey: actorTag.code)
+        if state.streamingActorTag == actorTag {
+            if let fallback = state.streamingResponsesByActorCode.values
+                .filter({ $0.text.trimmedNonEmpty != nil })
+                .sorted(by: { $0.startedAt < $1.startedAt })
+                .last {
+                state.streamingActorTag = fallback.actorTag
+                state.streamingAssistantText = fallback.text
+            } else {
+                state.streamingActorTag = nil
+                state.streamingAssistantText = ""
             }
         }
     }
@@ -119,6 +232,39 @@ package extension ChatSessionStore {
     func setActiveModuleSlot(_ slot: AgentModelModuleKind?, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { $0.activeModuleSlot = slot }
+    }
+
+    /// Фиксирует фазу ожидания ответа LLM (`Thinking`) для конкретного актора в указанной сессии.
+    func setActorThinking(
+        actorTag: AgentActorTag,
+        moduleSlot: AgentModelModuleKind = .thinking,
+        reasoningChunk: String? = nil,
+        statusDetail: String? = nil,
+        isWarning: Bool = false,
+        sessionID: UUID? = nil
+    ) {
+        let targetSessionID = sessionID ?? activeSessionID
+        mutateLiveState(for: targetSessionID) { state in
+            var entry = state.thinkingActorsByCode[actorTag.code] ?? ChatActorThinkingState(
+                actorTag: actorTag,
+                moduleSlot: moduleSlot
+            )
+            entry.moduleSlot = moduleSlot
+            entry.statusDetail = statusDetail
+            entry.isWarning = isWarning
+            if let reasoningChunk, !reasoningChunk.isEmpty {
+                entry.reasoningText.append(reasoningChunk)
+            }
+            state.thinkingActorsByCode[actorTag.code] = entry
+        }
+    }
+
+    /// Снимает фазу ожидания LLM (`Thinking`) для конкретного актора в указанной сессии.
+    func clearActorThinking(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
+        let targetSessionID = sessionID ?? activeSessionID
+        mutateLiveState(for: targetSessionID) { state in
+            state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
+        }
     }
 
     func updateSandboxContourBadge(_ badge: ActiveSandboxContourBadge, sessionID: UUID? = nil) {

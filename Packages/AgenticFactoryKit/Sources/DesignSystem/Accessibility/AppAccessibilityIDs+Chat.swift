@@ -12,7 +12,6 @@ package extension AppAccessibilityIDs {
             static let timeline = "timeline"
             static let emptyState = "emptyState"
             static let errorBanner = "errorBanner"
-            static let stickyModeBanner = "stickyModeBanner"
             static let turn = "turn"
             static let undoButton = "undoButton"
             static let undoConfirmationBanner = "undoConfirmationBanner"
@@ -37,12 +36,25 @@ package extension AppAccessibilityIDs {
             static let openLiveBrowserButton = "openLiveBrowserButton"
             static let rateTurnPositiveButton = "rateTurnPositiveButton"
             static let rateTurnNegativeButton = "rateTurnNegativeButton"
+            static let thinkingPill = "thinkingPill"
+            static let thinkingReasoningToggle = "thinkingReasoningToggle"
+            static let centeredOperationsPill = "centeredOperationsPill"
+            static let errorCard = "errorCard"
+            static let errorRetryButton = "errorRetryButton"
+            static let errorDetailsToggle = "errorDetailsToggle"
+            static let queuePausedBanner = "queuePausedBanner"
+            static let resumeQueueButton = "resumeQueueButton"
+            static let clearQueueButton = "clearQueueButton"
+            static let queuedPromptBubble = "queuedPromptBubble"
+            static let queuedPromptEditButton = "queuedPromptEditButton"
+            static let queuedPromptRemoveButton = "queuedPromptRemoveButton"
+            static let queuedPromptRunNowButton = "queuedPromptRunNowButton"
+            static let messageStatusGlyph = "messageStatusGlyph"
         }
 
         package static let timeline = scopedID(Tokens.scope, Tokens.timeline)
         package static let emptyState = scopedID(Tokens.scope, Tokens.emptyState)
         package static let errorBanner = scopedID(Tokens.scope, Tokens.errorBanner)
-        package static let stickyModeBanner = scopedID(Tokens.scope, Tokens.stickyModeBanner)
         package static let undoConfirmationBanner = scopedID(Tokens.scope, Tokens.undoConfirmationBanner)
         package static let undoRevertFilesToggle = scopedID(Tokens.scope, Tokens.undoRevertFilesToggle)
         package static let undoConfirmButton = scopedID(Tokens.scope, Tokens.undoConfirmButton)
@@ -56,6 +68,9 @@ package extension AppAccessibilityIDs {
         package static let interactiveOverlay = scopedID(Tokens.scope, Tokens.interactiveOverlay)
         package static let overlayMinimizeButton = scopedID(Tokens.scope, Tokens.overlayMinimizeButton)
         package static let openLiveBrowserButton = scopedID(Tokens.scope, Tokens.openLiveBrowserButton)
+        package static let queuePausedBanner = scopedID(Tokens.scope, Tokens.queuePausedBanner)
+        package static let resumeQueueButton = scopedID(Tokens.scope, Tokens.resumeQueueButton)
+        package static let clearQueueButton = scopedID(Tokens.scope, Tokens.clearQueueButton)
 
         package static func turn(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.turn, item: id.uuidString)
@@ -99,6 +114,50 @@ package extension AppAccessibilityIDs {
 
         package static func rateTurnNegativeButton(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.rateTurnNegativeButton, item: id.uuidString)
+        }
+
+        package static func thinkingPill(_ actorCode: String) -> String {
+            scopedID(Tokens.scope, Tokens.thinkingPill, item: actorCode)
+        }
+
+        package static func thinkingReasoningToggle(_ actorCode: String) -> String {
+            scopedID(Tokens.scope, Tokens.thinkingReasoningToggle, item: actorCode)
+        }
+
+        package static func centeredOperationsPill(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.centeredOperationsPill, item: id.uuidString)
+        }
+
+        package static func errorCard(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.errorCard, item: id.uuidString)
+        }
+
+        package static func errorRetryButton(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.errorRetryButton, item: id.uuidString)
+        }
+
+        package static func errorDetailsToggle(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.errorDetailsToggle, item: id.uuidString)
+        }
+
+        package static func queuedPromptBubble(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.queuedPromptBubble, item: id.uuidString)
+        }
+
+        package static func queuedPromptEditButton(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.queuedPromptEditButton, item: id.uuidString)
+        }
+
+        package static func queuedPromptRemoveButton(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.queuedPromptRemoveButton, item: id.uuidString)
+        }
+
+        package static func queuedPromptRunNowButton(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.queuedPromptRunNowButton, item: id.uuidString)
+        }
+
+        package static func messageStatusGlyph(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.messageStatusGlyph, item: id.uuidString)
         }
     }
 }

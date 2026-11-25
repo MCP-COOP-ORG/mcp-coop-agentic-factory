@@ -1,5 +1,5 @@
 // ABOUTME: DesignSystem/Primitives/DSChatPrimitives.swift
-// ROLE: Универсальные UI-примитивы и токены метрик для групповой ленты чата (DSAgentBadge, DSScrollEdgeFadeModifier, DSChatMetrics).
+// ROLE: Универсальные UI-примитивы и токены метрик для групповой ленты чата (DSScrollEdgeFadeModifier, DSChatMetrics, DSCopyIconButton).
 // BOUNDARIES: Запрещены бизнес-логика, импорты PresentationState/Engine* и хардкод цветов в обход ThemePalette.
 // CONTEXT: Модуль DesignSystem (Primitives) пакета AgenticFactoryKit.
 
@@ -8,12 +8,25 @@ package import SwiftUI
 
 /// Централизованные токены размеров и пропорций ленты чата (`Zero-Hardcode`).
 package nonisolated enum DSChatMetrics {
-    package static let userBubbleCompactWidthRatio: CGFloat = 0.50
     package static let userBubbleExpandedWidthRatio: CGFloat = 0.80
+    package static let userBubbleMaxWidthRatio: CGFloat = 0.72
+    package static let agentBubbleMaxWidthRatio: CGFloat = 0.86
+    package static let telegramBubbleCornerRadius: CGFloat = 14
+    package static let groupedBubbleInnerCornerRadius: CGFloat = 6
+    package static let avatarSizeRegular: CGFloat = 28
+    package static let avatarSizeMicro: CGFloat = 16
+    package static let centeredPillMaxWidth: CGFloat = 560
+    package static let queuedBubbleOpacity: Double = 0.78
     package static let userBubbleCollapsedLineLimit: Int = 4
     package static let userBubbleCollapsedFadeHeight: CGFloat = 24
     package static let userHoverBarHeight: CGFloat = 24
     package static let scrollEdgeFadeHeight: CGFloat = 18
+    package static let timelineTopPadding: CGFloat = 28
+    package static let timelineBottomPadding: CGFloat = 32
+    package static let timelineBottomOverlayExtraPadding: CGFloat = 112
+    package static let autoScrollBottomThreshold: CGFloat = 64
+    package static let scrollSpyLineRatio: CGFloat = 0.28
+    package static let scrollSpyMaxOffsetY: CGFloat = 160
     package static let macScrollbarTrailingClearance: CGFloat = 14
     package static let stepDetailMaxHeight: CGFloat = 220
     package static let compactSummaryMaxHeight: CGFloat = 200
@@ -27,12 +40,6 @@ package nonisolated enum DSChatMetrics {
     package static let overlayShadowOpacity: Double = 0.18
     package static let overlayShadowOffsetY: CGFloat = 4
     package static let overlayMinimizedHeight: CGFloat = 34
-    package static let agentBadgeCornerRadius: CGFloat = 5
-    package static let microBadgeHorizontalPadding: CGFloat = 4
-    package static let microBadgeVerticalPadding: CGFloat = 1.5
-    package static let regularBadgeHorizontalPadding: CGFloat = 6
-    package static let regularBadgeVerticalPadding: CGFloat = 2.5
-    package static let liveProgressIndicatorScale: CGFloat = 0.55
     package static let codeCardMaxHeight: CGFloat = 320
     package static let microIconSize: CGFloat = 11
     package static let millisecondsPerSecond: Double = 1000
@@ -55,65 +62,6 @@ package extension ThemePalette {
             case 1: .teal
             case 2: .info
             default: .warning
-            }
-        }
-    }
-}
-
-/// Размерный вариант бейджа агента в ленте чата.
-package nonisolated enum DSAgentBadgeSize: Sendable {
-    case regular
-    case micro
-}
-
-/// Унифицированный цветной бейдж идентификатора агента (`[MA]`, `[SA-1]`) с опциональной ролью.
-package struct DSAgentBadge: View {
-    @Environment(\.theme) private var theme
-
-    private let actorTag: AgentActorTag
-    private let roleTitle: String?
-    private let size: DSAgentBadgeSize
-
-    package init(
-        actorTag: AgentActorTag,
-        roleTitle: String? = nil,
-        size: DSAgentBadgeSize = .regular
-    ) {
-        self.actorTag = actorTag
-        self.roleTitle = roleTitle
-        self.size = size
-    }
-
-    package var body: some View {
-        let tone = theme.tone(for: actorTag)
-        let foreground = theme.toneColor(for: tone)
-        let horizontalPad = size == .micro
-            ? DSChatMetrics.microBadgeHorizontalPadding
-            : DSChatMetrics.regularBadgeHorizontalPadding
-        let verticalPad = size == .micro
-            ? DSChatMetrics.microBadgeVerticalPadding
-            : DSChatMetrics.regularBadgeVerticalPadding
-
-        HStack(spacing: DSSpacing.xs) {
-            Text(verbatim: actorTag.bracketedBadge)
-                .font(size == .micro ? DSTypography.monoMicro : DSTypography.monoCaption)
-                .foregroundStyle(foreground)
-                .padding(.horizontal, horizontalPad)
-                .padding(.vertical, verticalPad)
-                .background(
-                    RoundedRectangle(cornerRadius: DSChatMetrics.agentBadgeCornerRadius, style: .continuous)
-                        .fill(theme.subtleFillColor(for: tone))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: DSChatMetrics.agentBadgeCornerRadius, style: .continuous)
-                        .strokeBorder(theme.subtleBorderColor(for: tone), lineWidth: DSStroke.subtle)
-                )
-
-            if let roleTitle = roleTitle?.trimmedNonEmpty, size == .regular {
-                Text(verbatim: roleTitle)
-                    .font(DSTypography.captionMedium)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
             }
         }
     }

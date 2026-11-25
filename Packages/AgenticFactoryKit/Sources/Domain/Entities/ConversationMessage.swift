@@ -9,6 +9,7 @@ package import Foundation
 package enum ConversationMessageRole: String, Sendable, Equatable, Codable, CaseIterable {
     case user
     case agent
+    case systemStatus
 }
 
 /// Пользовательская оценка качества выполнения задачи агентом для телеметрии хода.
@@ -87,6 +88,9 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
     package var actorRoleTitle: String?
     package var interactiveOutcome: ConversationInteractiveOutcome?
     package var taskRating: AgentTurnTaskRating?
+    package var deliveryStatus: PromptTurnDeliveryStatus?
+    package var turnError: ConversationTurnErrorInfo?
+    package var reasoningSummary: String?
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -108,6 +112,9 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         case actorRoleTitle
         case interactiveOutcome
         case taskRating
+        case deliveryStatus
+        case turnError
+        case reasoningSummary
     }
 
     package init(
@@ -129,7 +136,10 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         actorTag: AgentActorTag = .mainAgent,
         actorRoleTitle: String? = nil,
         interactiveOutcome: ConversationInteractiveOutcome? = nil,
-        taskRating: AgentTurnTaskRating? = nil
+        taskRating: AgentTurnTaskRating? = nil,
+        deliveryStatus: PromptTurnDeliveryStatus? = nil,
+        turnError: ConversationTurnErrorInfo? = nil,
+        reasoningSummary: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -150,6 +160,9 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         self.actorRoleTitle = actorRoleTitle
         self.interactiveOutcome = interactiveOutcome
         self.taskRating = taskRating
+        self.deliveryStatus = deliveryStatus
+        self.turnError = turnError
+        self.reasoningSummary = reasoningSummary
     }
 
     package init(from decoder: any Decoder) throws {
@@ -190,6 +203,9 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
             forKey: .interactiveOutcome
         )
         self.taskRating = try container.decodeIfPresent(AgentTurnTaskRating.self, forKey: .taskRating)
+        self.deliveryStatus = try container.decodeIfPresent(PromptTurnDeliveryStatus.self, forKey: .deliveryStatus)
+        self.turnError = try container.decodeIfPresent(ConversationTurnErrorInfo.self, forKey: .turnError)
+        self.reasoningSummary = try container.decodeIfPresent(String.self, forKey: .reasoningSummary)
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -229,6 +245,9 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         try container.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
         try container.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
         try container.encodeIfPresent(taskRating, forKey: .taskRating)
+        try container.encodeIfPresent(deliveryStatus, forKey: .deliveryStatus)
+        try container.encodeIfPresent(turnError, forKey: .turnError)
+        try container.encodeIfPresent(reasoningSummary, forKey: .reasoningSummary)
     }
 
     /// Определяет, превышает ли промпт лимит для начального показа в сжатом виде.

@@ -334,7 +334,7 @@ package struct AgentReActLoopRunner: Sendable {
         switch stepResult {
         case let .failure(errorMessage):
             await emitLoopFailureCheckpointIfNeeded(
-                errorMessage: errorMessage, state: state,
+                state: state,
                 loopStartTime: context.loopStartTime, loopClock: context.loopClock,
                 onTurnCheckpointUpdated: context.onTurnCheckpointUpdated
             )

@@ -6,6 +6,43 @@
 package import DesignSystem
 package import Domain
 package import SwiftUI
+internal import AppKit
+
+/// Единый внутренний хелпер копирования текста в системный буфер обмена для ленты чата (`DRY`).
+enum ChatPasteboard {
+    static func copy(_ value: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+    }
+}
+
+/// Единое контекстное меню файла («Показать в Finder» / «Скопировать путь») для чипов и строк операций (`DRY`).
+extension View {
+    func chatFileContextMenu(
+        filePath: String?,
+        languageManager: LanguageManager,
+        onRevealInFinder: @escaping (String) -> Void
+    ) -> some View {
+        contextMenu {
+            if let resolvedPath = filePath?.trimmedNonEmpty {
+                Button {
+                    onRevealInFinder(resolvedPath)
+                } label: {
+                    Label(
+                        AppStrings.Chat.revealInFinder(manager: languageManager),
+                        systemImage: AppSymbols.revealInFinder
+                    )
+                }
+
+                Button {
+                    ChatPasteboard.copy(resolvedPath)
+                } label: {
+                    Label(AppStrings.Chat.copyPath(manager: languageManager), systemImage: AppSymbols.copy)
+                }
+            }
+        }
+    }
+}
 
 /// Отдельная лента операций и команд агентов с живым прогрессом и сворачиваемой сводкой.
 package struct ChatOperationsStripView: View, Equatable {
@@ -61,7 +98,7 @@ package struct ChatOperationsStripView: View, Equatable {
 
     package var body: some View {
         if !steps.isEmpty {
-            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            VStack(alignment: .center, spacing: DSSpacing.xs) {
                 if isStreaming {
                     ForEach(steps) { step in
                         stepRow(step)
@@ -70,17 +107,18 @@ package struct ChatOperationsStripView: View, Equatable {
                     summaryHeaderButton
 
                     if isGroupExpanded {
-                        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                        VStack(alignment: .center, spacing: DSSpacing.xxs) {
                             ForEach(steps) { step in
                                 stepRow(step)
                             }
                         }
-                        .padding(.leading, DSSpacing.sm)
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: DSChatMetrics.centeredPillMaxWidth, alignment: .center)
+            .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityIdentifier(AppAccessibilityIDs.Chat.stepsAccordion(messageID))
+            .accessibilityElement(children: .contain)
         }
     }
 
@@ -155,7 +193,11 @@ package struct ChatOperationsStripView: View, Equatable {
         isDetailExpanded: Bool
     ) -> some View {
         HStack(spacing: DSSpacing.xs) {
-            DSAgentBadge(actorTag: step.actorTag, size: .micro)
+            DSAgentAvatar(
+                actorTag: step.actorTag,
+                size: .micro,
+                isActive: step.status == .running
+            )
 
             Image(systemName: iconSymbol(for: step.kind))
                 .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
@@ -226,9 +268,11 @@ package struct ChatOperationsStripView: View, Equatable {
     private func stepTimingView(_ step: ConversationAgentStepItem) -> some View {
         if step.status == .running {
             HStack(spacing: DSSpacing.xxs) {
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(DSChatMetrics.liveProgressIndicatorScale)
+                DSActivityRing(
+                    isActive: true,
+                    tone: theme.tone(for: step.actorTag),
+                    size: DSActivityRing.SizeTokens.compact
+                )
                 if let startedAt = step.startedAt {
                     TimelineView(.periodic(from: startedAt, by: DSChatMetrics.liveTimerTickSeconds)) { context in
                         let elapsedMs = max(

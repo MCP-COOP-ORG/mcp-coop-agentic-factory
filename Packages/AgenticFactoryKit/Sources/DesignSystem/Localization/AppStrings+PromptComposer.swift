@@ -28,6 +28,9 @@ package extension AppStrings {
             static let atMentionChipRemoveTooltipKey = "workspace.atMention.chip.removeTooltip"
             static let permissionsPopoverTitleKey = "workspace.permissions.popoverTitle"
             static let permissionsSelectorTooltipKey = "workspace.permissions.selectorTooltip"
+            static let queueButtonTitleKey = "workspace.prompt.queueButtonTitle"
+            static let queueButtonTooltipKey = "workspace.prompt.queueButtonTooltip"
+            static let queueButtonCountTooltipKey = "workspace.prompt.queueButtonCountTooltip"
         }
 
         package static func placeholder(manager: LanguageManager? = nil) -> String {
@@ -128,6 +131,17 @@ package extension AppStrings {
                 Tokens.permissionsSelectorTooltipKey,
                 manager: manager
             )
+        }
+
+        package static func queueButtonTitle(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.queueButtonTitleKey, manager: manager)
+        }
+
+        package static func queueButtonTooltip(queuedCount: Int = 0, manager: LanguageManager? = nil) -> String {
+            if queuedCount > 0 {
+                return trFormat(Tokens.queueButtonCountTooltipKey, manager: manager, Int64(queuedCount))
+            }
+            return tr(Tokens.queueButtonTooltipKey, manager: manager)
         }
     }
 }

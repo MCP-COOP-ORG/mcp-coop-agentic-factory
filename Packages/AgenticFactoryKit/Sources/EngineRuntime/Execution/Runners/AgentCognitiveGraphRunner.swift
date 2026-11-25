@@ -226,7 +226,7 @@ package struct AgentCognitiveGraphRunner: Sendable {
 
         switch stepOutcome {
         case let .failure(errorMessage):
-            await emitFailureCheckpointIfNeeded(errorMessage: errorMessage, state: state, context: context)
+            await emitFailureCheckpointIfNeeded(state: state, context: context)
             return .failed(errorMessage: errorMessage)
 
         case let .success(stepText, toolCalls):
@@ -317,16 +317,12 @@ package struct AgentCognitiveGraphRunner: Sendable {
     }
 
     private func emitFailureCheckpointIfNeeded(
-        errorMessage: String,
         state: GraphToolLoopMutableState,
         context: GraphToolLoopContext
     ) async {
         guard !state.totalAccumulatedResponse.isEmpty || !state.executedSteps.isEmpty else { return }
-        let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
-            prior: state.totalAccumulatedResponse, addition: errorMessage
-        )
         await context.onTurnCheckpointUpdated?(
-            combinedFailureText, state.executedSteps,
+            state.totalAccumulatedResponse, state.executedSteps,
             CognitiveNodeChainExecutor.elapsedMilliseconds(from: context.startTime, using: context.graphClock),
             !state.allModifiedRelativePaths.isEmpty
         )

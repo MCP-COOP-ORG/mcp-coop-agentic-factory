@@ -105,6 +105,8 @@ package struct DSChip: View {
     private let systemImage: String?
     private let tone: DSTone
     private let accessibilityID: String?
+    private let removeAccessibilityID: String?
+    private let removeTooltip: String?
     private let onTap: (() -> Void)?
     private let onRemove: (() -> Void)?
 
@@ -114,6 +116,8 @@ package struct DSChip: View {
         systemImage: String? = nil,
         tone: DSTone = .neutral,
         accessibilityID: String? = nil,
+        removeAccessibilityID: String? = nil,
+        removeTooltip: String? = nil,
         onTap: (() -> Void)? = nil,
         onRemove: (() -> Void)? = nil
     ) {
@@ -122,6 +126,8 @@ package struct DSChip: View {
         self.systemImage = systemImage
         self.tone = tone
         self.accessibilityID = accessibilityID
+        self.removeAccessibilityID = removeAccessibilityID
+        self.removeTooltip = removeTooltip
         self.onTap = onTap
         self.onRemove = onRemove
     }
@@ -144,10 +150,14 @@ package struct DSChip: View {
                     Image(systemName: AppSymbols.close)
                         .font(.system(size: Tokens.removeIconSize, weight: .bold))
                         .foregroundStyle(theme.textMuted)
+                        .padding(DSSpacing.xxs)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
                 .pointingHandCursor()
+                .optionalHelp(removeTooltip ?? "")
+                .optionalAccessibilityIdentifier(removeAccessibilityID)
             }
         }
         .padding(.horizontal, DSSpacing.sm)

@@ -2,10 +2,10 @@
 id: "mod:feature-chat"
 entityType: "Module"
 title: "Feature Chat"
-summary: "Group-chat conversational timeline (6 SRP views with agent badges, operations strip, floating overlay, and leading-gutter anchor rail) and multi-modal prompt composer."
+summary: "Conveyor messenger chat timeline (8 SRP views with Telegram-style bubbles, circular agent avatars, centered Thinking/operations conveyor, FIFO prompt queue, floating overlay, anchor rail) and always-active prompt composer."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-25"
 unit: "FeatureChat"
 execution: "main-actor"
 visibility: "package"
@@ -18,9 +18,11 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptNativeTextEditor.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatAgentTurnBubbleView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatConveyorCenterPillView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatInteractiveOverlayView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatOperationsStripView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatPromptAnchorRailView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatQueuedPromptBubbleView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatUserTurnBubbleView.swift"
 test_files:
@@ -39,11 +41,11 @@ relations:
 ---
 # Feature Chat
 
-Group-chat conversational timeline (6 SRP views with agent badges, operations strip, floating overlay, and leading-gutter anchor rail) and multi-modal prompt composer.
+Conveyor messenger chat timeline (8 SRP views with Telegram-style bubbles, circular agent avatars, centered Thinking/operations conveyor, FIFO prompt queue, floating overlay, anchor rail) and always-active prompt composer.
 
 ## 1. Architectural Role
-- Renders the multi-agent group chat feed (ChatTimelineWidget, ChatUserTurnBubbleView, ChatAgentTurnBubbleView, ChatOperationsStripView, ChatInteractiveOverlayView, ChatPromptAnchorRailView) with non-truncating Markdown agent bubbles, adaptive user bubbles, safe-default undo popovers, live operations strips, bottom floating interactive cards, and a leading-gutter anchor rail.
-- Provides the fixed-height PromptComposerWidget backed by PromptNativeTextEditor (scrollable NSTextView with real UTF-16 caret and keyboard interception), non-activating NSPanel `/` and `@` cascading menus, chromeless icon controls, dismissible Read-Only chip, voice auto-stop, and injected LeadingControlAccessory.
+- Renders the multi-agent conveyor chat feed (ChatTimelineWidget, ChatUserTurnBubbleView, ChatAgentTurnBubbleView, ChatOperationsStripView, ChatConveyorCenterPillView, ChatQueuedPromptBubbleView, ChatInteractiveOverlayView, ChatPromptAnchorRailView) with grouped Telegram-style adaptive bubbles (72% user / 86% agent), circular pulsing DSAgentAvatar badges, prompt delivery status glyphs, centered Thinking/operations/error pills, FIFO prompt queue cards, safe-default undo popovers, bottom floating interactive cards, and a leading-gutter anchor rail.
+- Provides the always-active PromptComposerWidget backed by PromptNativeTextEditor (scrollable NSTextView with real UTF-16 caret and keyboard interception), non-activating NSPanel `/` and `@` cascading menus, separate Stop and Queue/Send controls during active turns, dismissible Read-Only chip, voice auto-stop, and injected LeadingControlAccessory.
 
 ## 2. Hard Invariants & Boundaries
 - Consumes ChatSessionStore and PromptComposerStore over DesignSystem; encapsulates `internal import AppKit` strictly in PromptNativeTextEditor and clipboard helpers, never importing Engine*, SourceControlStore, or FeatureSourceControl.

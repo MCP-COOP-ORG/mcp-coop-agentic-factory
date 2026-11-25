@@ -48,8 +48,12 @@ package struct ChatUserTurnBubbleView: View, Equatable {
         guard containerWidth > 0 else { return nil }
         let ratio = isExpanded
             ? DSChatMetrics.userBubbleExpandedWidthRatio
-            : DSChatMetrics.userBubbleCompactWidthRatio
+            : DSChatMetrics.userBubbleMaxWidthRatio
         return containerWidth * ratio
+    }
+
+    private var effectiveDeliveryStatus: PromptTurnDeliveryStatus {
+        message.deliveryStatus ?? .completed
     }
 
     package var body: some View {
@@ -75,18 +79,29 @@ package struct ChatUserTurnBubbleView: View, Equatable {
             }
 
             promptTextBody
+
+            HStack(spacing: DSSpacing.xs) {
+                Text(DSRelativeTimeFormatter.relativeTime(from: message.timestamp, manager: languageManager))
+                    .font(DSTypography.microBadge)
+                    .foregroundStyle(theme.textMuted)
+
+                DSMessageStatusGlyph(
+                    status: effectiveDeliveryStatus,
+                    accessibilityID: AppAccessibilityIDs.Chat.messageStatusGlyph(message.id)
+                )
+            }
         }
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.sm)
         .background(
-            RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
+            RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
                 .fill(theme.surfaceElevated)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
+            RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
                 .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
         )
-        .contentShape(.rect(cornerRadius: DSRadius.lg))
+        .contentShape(.rect(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius))
         .onTapGesture {
             guard message.isLongUserPrompt else { return }
             withAnimation(DSAnimation.micro) {
@@ -158,10 +173,6 @@ package struct ChatUserTurnBubbleView: View, Equatable {
 
     private var hoverActionBar: some View {
         HStack(spacing: DSSpacing.xs) {
-            Text(DSRelativeTimeFormatter.relativeTime(from: message.timestamp, manager: languageManager))
-                .font(DSTypography.microBadge)
-                .foregroundStyle(theme.textMuted)
-
             DSCopyIconButton(
                 tooltip: AppStrings.Chat.copyTooltip(manager: languageManager),
                 copiedTooltip: AppStrings.Chat.copiedTooltip(manager: languageManager),

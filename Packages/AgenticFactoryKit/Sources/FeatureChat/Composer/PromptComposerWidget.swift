@@ -183,7 +183,7 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                     composerStore.dismissAutocompletePalette()
                 },
                 onSubmit: {
-                    guard composerStore.canSubmit, !chatSession.isTurnInFlight else { return }
+                    guard composerStore.canSubmit else { return }
                     composerStore.submitCurrentDraft(to: chatSession)
                 }
             )

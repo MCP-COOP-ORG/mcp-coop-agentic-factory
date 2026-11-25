@@ -45,6 +45,7 @@ enum LiveChatAndComposerPorts {
                 sessionID: $0,
                 proposal: $1
             ) },
+            dismissStickyMode: makeDismissStickyModeHandler(services: services),
             revealInFinder: { handleRevealInFinder(services: services, coordinator: coordinator, filePath: $0) },
             openLiveBrowser: {
                 if let sessionID = coordinator.workbench?.projects.selectedSessionID {
@@ -55,9 +56,32 @@ enum LiveChatAndComposerPorts {
                 coordinator.workbench?.promptComposer.restoreDraft(from: confirmation)
                 coordinator.workbench?.orchestration.recordUndoRollback()
             },
+            restoreQueuedDraft: { item in
+                coordinator.workbench?.promptComposer.restoreDraft(from: item)
+            },
+            persistTurnFailure: { sessionID, userEventID, error in
+                await persistTurnFailureOffMainActor(
+                    sessionEventStore: services.sessionEventStore,
+                    sessionID: sessionID,
+                    userEventID: userEventID,
+                    error: error
+                )
+            },
             rateAgentTurn: makeRateTurnHandler(services: services),
             recordInteractiveOutcome: makeInteractiveOutcomeHandler(services: services)
         )
+    }
+
+    private static func makeDismissStickyModeHandler(
+        services: RuntimeServiceGraph
+    ) -> @MainActor (UUID) async -> Void {
+        { sessionID in
+            try? await recordStickyModeChangedOffMainActor(
+                sessionEventStore: services.sessionEventStore,
+                sessionID: sessionID,
+                mode: nil
+            )
+        }
     }
 
     private static func makeRollbackHandler(

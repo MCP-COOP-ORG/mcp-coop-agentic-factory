@@ -363,7 +363,14 @@ package final class RuntimeEventStreamBinder {
             for: event.actorTag,
             resetMemory: resetMemory
         )
-        if state != .working {
+        if state == .working {
+            workbench.chatSession.setActorThinking(
+                actorTag: event.actorTag,
+                moduleSlot: .thinking,
+                sessionID: event.sessionID
+            )
+        } else {
+            workbench.chatSession.clearActorThinking(for: event.actorTag, sessionID: event.sessionID)
             var activity = workbench.orchestration.liveActivity(for: event.sessionID)
             activity.clearActiveModule(for: event.actorTag)
             workbench.orchestration.applyLiveActivity(activity, for: event.sessionID)

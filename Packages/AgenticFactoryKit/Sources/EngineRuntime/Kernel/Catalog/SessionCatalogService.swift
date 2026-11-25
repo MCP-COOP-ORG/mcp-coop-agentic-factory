@@ -131,6 +131,9 @@ package struct SessionCatalogService: Sendable {
                 messages[targetIndex].taskRating = rating
             }
 
+        case let .turnFailedOrCancelled(userEventID, error):
+            Self.applyTurnFailureEvent(event, userEventID: userEventID, error: error, into: &messages)
+
         default:
             break
         }
@@ -208,7 +211,7 @@ package struct SessionCatalogService: Sendable {
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
     ) async throws -> [ConversationMessage] {
         let messagesByAgent = try await loadConversationHistory(sessionID: sessionID, agents: agents)
-        return messagesByAgent.values
+        var unified = messagesByAgent.values
             .flatMap(\.self)
             .filter { !($0.role == .user && $0.actorTag.isSubAgent) }
             .sorted { lhs, rhs in
@@ -217,6 +220,8 @@ package struct SessionCatalogService: Sendable {
                 }
                 return lhs.id.uuidString < rhs.id.uuidString
             }
+        Self.projectUserDeliveryStatuses(in: &unified)
+        return unified
     }
 
     /// Фиксирует пользовательскую оценку качества выполнения задачи агентом в журнале событий сессии для телеметрии.

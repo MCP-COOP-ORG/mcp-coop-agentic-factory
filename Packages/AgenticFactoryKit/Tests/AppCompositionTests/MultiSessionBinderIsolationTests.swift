@@ -118,4 +118,114 @@ struct MultiSessionBinderIsolationTests {
         #expect(container.workbench.promptComposer.draftText == "Draft in Chat A")
         #expect(container.workbench.chatSession.streamingAssistantText == "Background chunk A")
     }
+
+    @Test
+    func `Thinking signals and turnFailedOrCancelled persistence remain isolated by sessionID`() async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        let (sessionA, _) = try await bootstrapTwoSessions(in: container)
+        let coordinator = WorkbenchCoordinatorBox()
+        coordinator.workbench = container.workbench
+        let callbacksA = LiveChatAndComposerPorts.makeTurnCallbacks(
+            services: container.services,
+            coordinator: coordinator,
+            sessionID: sessionA,
+            targetActor: .subAgent(index: 1)
+        )
+
+        // Thinking-сигналы Чата A не должны появляться в активном Чате B.
+        await callbacksA.onActiveModuleChanged(.subAgent(index: 1), .thinking)
+        #expect(container.workbench.chatSession.thinkingActors.isEmpty)
+        #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.thinkingActorsByCode["SA-1"] != nil)
+
+        // Старт шага снимает Thinking для этого актора в Чате A.
+        let step = ConversationAgentStepItem(kind: .tool(.readFile), title: "Read", status: .running)
+        await callbacksA.onStepStarted(.subAgent(index: 1), step)
+        #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.thinkingActorsByCode["SA-1"] == nil)
+
+        // Персистенция .turnFailedOrCancelled в JSONL для Чата A восстанавливается при загрузке таймлайна.
+        let errorInfo = ConversationTurnErrorInfo(
+            title: "Stopped by user",
+            isCancellation: true,
+            actorTag: .mainAgent
+        )
+        await LiveChatAndComposerPorts.persistTurnFailureOffMainActor(
+            sessionEventStore: container.services.sessionEventStore,
+            sessionID: sessionA,
+            userEventID: nil,
+            error: errorInfo
+        )
+        #expect(container.workbench.chatSession.messages.contains { $0.role == .systemStatus } == false)
+
+        container.workbench.projects.selectSession(sessionA)
+        await container.eventBinder.waitForPendingSessionReload()
+        #expect(container.workbench.chatSession.messages.contains {
+            $0.role == .systemStatus && $0.turnError?.isCancellation == true
+        })
+    }
+
+    @Test
+    func `Sticky mode dismiss persists across reloads and Undo restores prior sticky mode per session`(
+    ) async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        let (sessionA, sessionB) = try await bootstrapTwoSessions(in: container)
+        let p1ID = UUID()
+        let p2ID = UUID()
+        let store = container.services.sessionEventStore
+        try await store.appendEvent(AgentSessionEvent(
+            id: p1ID,
+            sessionID: sessionA,
+            actorTag: .mainAgent,
+            payload: .userPromptSubmitted(
+                promptPreview: "/grill-me Architecture",
+                blobReference: nil,
+                slashCommandSlug: "grill-me"
+            )
+        ))
+        try await store.appendEvent(AgentSessionEvent(
+            id: p2ID,
+            sessionID: sessionA,
+            actorTag: .mainAgent,
+            payload: .userPromptSubmitted(
+                promptPreview: "Option A",
+                blobReference: nil,
+                slashCommandSlug: nil
+            )
+        ))
+
+        container.workbench.projects.selectSession(sessionA)
+        await container.eventBinder.waitForPendingSessionReload()
+        #expect(container.workbench.chatSession.activeStickyMode?.commandKind == .grillMe)
+
+        // AC-2: клик × снимает режим и персистит .stickyModeChanged(nil), не давая режиму воскреснуть.
+        container.workbench.chatSession.dismissStickyMode()
+        #expect(container.workbench.chatSession.activeStickyMode == nil)
+        await container.workbench.chatSession.loadTimeline(sessionID: sessionA)
+        #expect(container.workbench.chatSession.activeStickyMode == nil)
+
+        try await store.appendEvent(AgentSessionEvent(
+            sessionID: sessionA,
+            actorTag: .mainAgent,
+            payload: .userPromptSubmitted(promptPreview: "Regular write turn", blobReference: nil)
+        ))
+        await container.workbench.chatSession.loadTimeline(sessionID: sessionA)
+        #expect(container.workbench.chatSession.activeStickyMode == nil)
+
+        // AC-5: переключение на sessionB изолировано; Undo в sessionA до p2ID восстанавливает .grillMe.
+        container.workbench.projects.selectSession(sessionB)
+        await container.eventBinder.waitForPendingSessionReload()
+        #expect(container.workbench.chatSession.activeStickyMode == nil)
+
+        container.workbench.projects.selectSession(sessionA)
+        await container.eventBinder.waitForPendingSessionReload()
+        let rolledBack = await container.workbench.chatSession.rollbackToUserPrompt(
+            userEventID: p2ID,
+            revertFileChanges: false
+        )
+        #expect(rolledBack == true)
+        #expect(container.workbench.chatSession.activeStickyMode?.commandKind == .grillMe)
+    }
 }

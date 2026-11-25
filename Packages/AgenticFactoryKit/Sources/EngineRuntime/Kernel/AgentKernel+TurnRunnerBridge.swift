@@ -115,7 +115,7 @@ extension AgentKernel {
             isPlanArtifactPresent: hasPlanArtifact
         )
         let finalSteps = activationStep.map { [$0] + result.steps } ?? result.steps
-        if !result.response.isEmpty || !finalSteps.isEmpty {
+        if extracted.cleanedMarkdownText.trimmedNonEmpty != nil || !finalSteps.isEmpty {
             try? await recordAgentResponse(
                 extracted.cleanedMarkdownText,
                 sessionID: request.sessionID,
@@ -128,6 +128,7 @@ extension AgentKernel {
                 actorTag: request.actorTag
             )
         }
+        await autoExitGrillModeIfCompleted(request: request, extracted: extracted)
         let completedRecord = AgentActivityLogger().makeTurnCompletedRecord(
             actorTag: request.actorTag,
             turnID: turnID,
@@ -146,6 +147,28 @@ extension AgentKernel {
             wasCancelled: false,
             extractedOutput: extracted
         )
+    }
+
+    private func autoExitGrillModeIfCompleted(
+        request: AgentKernelOnlineTurnRequest,
+        extracted: SlashCommandExtractedOutput
+    ) async {
+        guard request.actorTag == .mainAgent,
+              extracted.grillQuestion == nil,
+              extracted.cleanedMarkdownText.trimmedNonEmpty != nil else {
+            return
+        }
+        let explicitKind = request.parsedInvocation?.explicitDescriptor?.source.builtInKind
+        let effectiveKind: BuiltInSlashCommandKind? = switch explicitKind {
+        case .plan, .grillMe:
+            explicitKind
+        case .goal:
+            nil
+        default:
+            request.activeStickyMode?.commandKind
+        }
+        guard effectiveKind == .grillMe else { return }
+        try? await recordStickyModeChanged(nil, sessionID: request.sessionID, actorTag: request.actorTag)
     }
 
     func recordModifiedPathsForTurn(
@@ -221,7 +244,8 @@ extension AgentKernel {
                     steps: steps,
                     totalDurationMilliseconds: ms,
                     hasFileChangesInTurn: changed,
-                    actorTag: actorTag
+                    actorTag: actorTag,
+                    publishToEventBus: false
                 )
             }
         let onTelemetry = makeOnlineTelemetryCallback(input: input, stepCounter: stepCounter)

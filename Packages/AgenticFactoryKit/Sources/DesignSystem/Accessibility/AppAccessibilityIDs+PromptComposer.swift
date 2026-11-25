@@ -19,6 +19,7 @@ package extension AppAccessibilityIDs {
             static let permissionModeOption = "permissionModeOption"
             static let voiceButton = "voiceButton"
             static let sendStopButton = "sendStopButton"
+            static let queueButton = "queueButton"
             static let slashPalette = "slashPalette"
             static let slashPaletteOption = "slashPaletteOption"
             static let atMentionPalette = "atMentionPalette"
@@ -26,6 +27,7 @@ package extension AppAccessibilityIDs {
             static let atMentionCategoryOption = "atMentionCategoryOption"
             static let atMentionSubmenu = "atMentionSubmenu"
             static let stickyReadOnlyChip = "stickyReadOnlyChip"
+            static let stickyReadOnlyDismissButton = "stickyReadOnlyDismissButton"
         }
 
         package static let textEditor = scopedID(Tokens.scope, Tokens.textEditor)
@@ -35,10 +37,12 @@ package extension AppAccessibilityIDs {
         package static let permissionModeChip = scopedID(Tokens.scope, Tokens.permissionModeChip)
         package static let voiceButton = scopedID(Tokens.scope, Tokens.voiceButton)
         package static let sendStopButton = scopedID(Tokens.scope, Tokens.sendStopButton)
+        package static let queueButton = scopedID(Tokens.scope, Tokens.queueButton)
         package static let slashPalette = scopedID(Tokens.scope, Tokens.slashPalette)
         package static let atMentionPalette = scopedID(Tokens.scope, Tokens.atMentionPalette)
         package static let atMentionSubmenu = scopedID(Tokens.scope, Tokens.atMentionSubmenu)
         package static let stickyReadOnlyChip = scopedID(Tokens.scope, Tokens.stickyReadOnlyChip)
+        package static let stickyReadOnlyDismissButton = scopedID(Tokens.scope, Tokens.stickyReadOnlyDismissButton)
 
         package static func attachmentChip(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.attachmentChip, item: id.uuidString)

@@ -370,15 +370,7 @@ package final class PromptComposerStore: SessionScopedStore {
 
     /// Восстанавливает текст, вложения и `@`-упоминания в композер после отката хода (`AC-4`).
     package func restoreDraft(from confirmation: ConversationUndoConfirmationState) {
-        draftText = confirmation.promptText
-        cursorUTF16Offset = confirmation.promptText.utf16.count
-        selectedMentions = confirmation.mentions
-        inlineInsertedMentionIDs = Set(
-            confirmation.mentions
-                .filter { confirmation.promptText.contains($0.displayTokenWithAt) }
-                .map(\.id)
-        )
-        attachments = confirmation.attachments.compactMap { item in
+        let attachmentDrafts = confirmation.attachments.compactMap { item -> ComposerAttachmentDraft? in
             guard let path = item.artifactFilePath?.trimmedNonEmpty else { return nil }
             let url = URL(fileURLWithPath: path)
             return ComposerAttachmentDraft(
@@ -386,6 +378,39 @@ package final class PromptComposerStore: SessionScopedStore {
                 displayName: item.fileName
             )
         }
+        applyRestoredDraft(
+            promptText: confirmation.promptText,
+            mentions: confirmation.mentions,
+            attachmentDrafts: attachmentDrafts
+        )
+    }
+
+    /// Восстанавливает текст, вложения и `@`-упоминания в композер при редактировании элемента очереди (`UC-2`).
+    package func restoreDraft(from queued: QueuedPromptItem) {
+        let attachmentDrafts = queued.attachmentURLs.map { url in
+            ComposerAttachmentDraft(fileURL: url)
+        }
+        applyRestoredDraft(
+            promptText: queued.prompt,
+            mentions: queued.resolvedMentions,
+            attachmentDrafts: attachmentDrafts
+        )
+    }
+
+    private func applyRestoredDraft(
+        promptText: String,
+        mentions: [AtMentionAttachment],
+        attachmentDrafts: [ComposerAttachmentDraft]
+    ) {
+        draftText = promptText
+        cursorUTF16Offset = promptText.utf16.count
+        selectedMentions = mentions
+        inlineInsertedMentionIDs = Set(
+            mentions
+                .filter { promptText.contains($0.displayTokenWithAt) }
+                .map(\.id)
+        )
+        attachments = attachmentDrafts
         dismissedTriggerSignature = nil
         recomputeAutocompleteMatches()
     }

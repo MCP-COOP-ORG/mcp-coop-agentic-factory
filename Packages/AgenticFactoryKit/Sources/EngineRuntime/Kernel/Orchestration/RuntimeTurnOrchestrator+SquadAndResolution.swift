@@ -338,6 +338,11 @@ extension RuntimeTurnOrchestrator {
                 )
             },
             onActiveModuleChanged: callbacks.onActiveModuleChanged,
+            onStreamingStarted: { targetAgent in
+                await callbacks.onActiveModuleChanged(targetAgent, .thinking)
+            },
+            onStreamingChunk: callbacks.onChunkEmitted,
+            onStreamingPartialReset: callbacks.onPartialStepReset,
             onStepStarted: callbacks.onStepStarted,
             onStepCompleted: callbacks.onStepCompleted,
             onTelemetryUpdated: callbacks.onTelemetryUpdated

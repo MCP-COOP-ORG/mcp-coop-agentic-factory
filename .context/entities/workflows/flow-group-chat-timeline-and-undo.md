@@ -5,7 +5,7 @@ title: "Group Chat Timeline, Operations Telemetry, Floating Overlay & Undo Workf
 summary: "End-to-end flow for the central group chat feed: multi-agent event projection, live operations telemetry, floating /grill-me /learn /plan overlay, safe-default undo with composer draft restore, and leading-gutter anchor rail navigation."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-25"
 tags: ["group-chat-timeline", "operations-telemetry", "checkpoint-undo", "anchor-rail"]
 relations:
   - type: "ROUTES_TO"
@@ -27,16 +27,16 @@ relations:
 ---
 # Group Chat Timeline, Operations Telemetry, Floating Overlay & Undo Workflow
 
-End-to-end flow for the central group chat feed: multi-agent event projection, live operations telemetry, floating `/grill-me`/`/learn`/`/plan` overlay, safe-default undo with composer draft restore, and leading-gutter anchor rail navigation.
+End-to-end flow for the central conveyor messenger feed: multi-agent event projection, centered Thinking and operations telemetry, non-blocking FIFO prompt queue with pause/steer, persisted centered error cards, floating `/grill-me`/`/learn`/`/plan` overlay, safe-default undo, and leading-gutter anchor rail navigation.
 
 ## 1. Execution Pipeline
-- **Step 1 (Multi-Agent Projection & JSONL Telemetry in `EngineRuntime` / `EngineSandbox`):** `SessionCatalogService` projects chronological `ConversationMessage` turns and `ConversationAgentStepItem` operations across `[MA]` and delegated `[SA-1..3]` with `actorTag`, `actorRoleTitle`, `startedAt`, `completedAt`, `durationMilliseconds`, `diffStat`, and `interactiveOutcome` persisted losslessly via `JSONLSessionEventStore`.
-- **Step 2 (Live Streaming & Store Coordination in `AppComposition` / `PresentationState`):** `RuntimeEventStreamBinder` and `LiveChatAndComposerPorts` hydrate `ChatSessionStore` (`messages`, `liveStreamingSteps`, `activeInteractiveOverlay`) and wire `@concurrent` `revealInFinder`, `openLiveBrowser`, and `restoreDraftAfterUndo` into `ChatSessionActionPort`.
-- **Step 3 (Group Timeline Rendering in `FeatureChat`):** `ChatTimelineWidget` renders `ChatUserTurnBubbleView`, `ChatOperationsStripView`, and `ChatAgentTurnBubbleView` inside a scroll-edge-faded feed with trailing macOS scrollbar clearance and viewport visibility tracking (`activeVisibleUserMessageID`).
-- **Step 4 (Bottom Floating Interactive Resolution):** `ChatInteractiveOverlayView` floats above the timeline bottom without blocking scroll, lets the user minimize or complete `/grill-me`, `/learn`, or `/plan`, and records only compact `ConversationInteractiveOutcome` summaries back into the feed.
+- **Step 1 (Multi-Agent Projection, Thinking Signals & JSONL Persistence in `EngineRuntime` / `EngineSandbox`):** `SessionCatalogService` projects chronological `ConversationMessage` turns (including `.systemStatus` error cards and user `deliveryStatus`) and `ConversationAgentStepItem` operations across `[MA]` and `[SA-1..3]` with `.turnFailedOrCancelled` persisted losslessly via `JSONLSessionEventStore`; LLM waiting phases emit actor `Thinking` signals.
+- **Step 2 (Conveyor Live State & FIFO Queue Coordination in `AppComposition` / `PresentationState`):** `RuntimeEventStreamBinder` and `LiveChatAndComposerPorts` hydrate per-session `ChatSessionStore` buffers (`queuedPrompts`, `isQueuePaused`, `thinkingActorsByCode`, `liveStreamingSteps`, `activeInteractiveOverlay`) and wire `@concurrent` `revealInFinder`, `openLiveBrowser`, `restoreDraftAfterUndo`, `restoreQueuedDraft`, and failure persistence into `ChatSessionActionPort`.
+- **Step 3 (Conveyor Messenger Rendering in `FeatureChat`):** `ChatTimelineWidget` renders grouped Telegram-style `ChatUserTurnBubbleView` (with `DSMessageStatusGlyph`) and `ChatAgentTurnBubbleView` (with circular `DSAgentAvatar`), followed by streaming agent output, centered bottom `ChatConveyorCenterPillView` / `ChatOperationsStripView` (`Thinking` + active parallel steps), and inline `ChatQueuedPromptBubbleView` items.
+- **Step 4 (Queue Steering, Pause Recovery & Interactive Overlay):** Users submit prompts without blocking via `PromptComposerWidget` (separate `Stop` and `Queue` buttons), edit/delete/interrupt queued prompts, recover from paused errors via centered `Retry / Resume queue / Clear queue`, and resolve `/grill-me`, `/learn`, or `/plan` in `ChatInteractiveOverlayView`.
 - **Step 5 (Safe-Default Undo & Leading-Gutter Anchor Jump):** Confirming the anchored `DSDestructiveConfirmIconButton` popover (with `revertFileChanges` defaulting to `false`) rolls back the ledger and restores prompt text, attachments, and `@`-mentions into `PromptComposerStore`; clicking dots or 10-item folded bars in `ChatPromptAnchorRailView` (`TabbedCardContainer.leadingGutter`) dispatches `scrollRequestNonce` to `ChatTimelineWidget`.
 
 ## 2. Behavioral & Failure Guarantees
-- **G1 (Zero Silent File Loss on Undo):** `ConversationUndoConfirmationState.revertFileChanges` defaults to `false` in both domain initialization and popover open hooks; workspace files revert only when explicitly opted in by the user.
-- **G2 (Backwards-Compatible Telemetry Replay):** All new `actorTag`, timestamp, and `interactiveOutcome` fields decode via `decodeIfPresent` with `.mainAgent` / `nil` defaults so historical JSONL sessions open cleanly without migration.
-- **G3 (Non-Blocking Main Thread & Live Localization):** Finder reveal, rollback I/O, and file reverts run off `@MainActor` inside `@concurrent` helpers; `Equatable` timeline rows compare `languageManager.resolvedLanguageCode` for instant EN/RU switching.
+- **G1 (Zero Silent File Loss on Undo & Safe Queue Pause):** `ConversationUndoConfirmationState.revertFileChanges` defaults to `false`; turn errors or `Stop` pause non-empty queues (`isQueuePaused = true`) rather than silently dropping or blind-firing subsequent prompts.
+- **G2 (Backwards-Compatible Telemetry Replay):** All new `deliveryStatus`, `turnError`, `reasoningSummary`, `actorTag`, timestamp, and `interactiveOutcome` fields decode via `decodeIfPresent` with safe defaults so historical JSONL sessions open cleanly without migration.
+- **G3 (Non-Blocking Main Thread & Live Localization):** Finder reveal, rollback I/O, failure persistence, and file reverts run off `@MainActor` inside `@concurrent` helpers; `Equatable` timeline rows compare `languageManager.resolvedLanguageCode` for instant EN/RU switching.

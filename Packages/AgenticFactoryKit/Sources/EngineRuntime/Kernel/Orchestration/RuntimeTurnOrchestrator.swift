@@ -28,6 +28,7 @@ package struct RuntimeSubagentSquadSnapshot: Sendable, Equatable {
 /// Входная спецификация запуска полного хода через `RuntimeTurnOrchestrator`.
 package struct RuntimeTurnOrchestrationInput: Sendable {
     package var sessionID: UUID
+    package var userPromptEventID: UUID?
     package var prompt: String
     package var actorTag: AgentActorTag
     package var engineeringMode: AgentEngineeringMode
@@ -53,6 +54,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
 
     package init(
         sessionID: UUID,
+        userPromptEventID: UUID? = nil,
         prompt: String,
         actorTag: AgentActorTag = .mainAgent,
         engineeringMode: AgentEngineeringMode = .loop,
@@ -77,6 +79,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         existingChangedFiles: [AgentChangedFileItem] = []
     ) {
         self.sessionID = sessionID
+        self.userPromptEventID = userPromptEventID
         self.prompt = prompt
         self.actorTag = actorTag
         self.engineeringMode = engineeringMode
@@ -197,6 +200,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
         let submission = try await kernel.submitUserPrompt(
             input.prompt,
             sessionID: input.sessionID,
+            eventID: input.userPromptEventID ?? UUID(),
             attachments: input.attachments,
             mentions: input.mentions,
             slashCommandSlug: input.parsedSlashInvocation?.explicitDescriptor?.slug,

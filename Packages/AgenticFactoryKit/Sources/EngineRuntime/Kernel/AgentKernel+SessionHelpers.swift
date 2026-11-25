@@ -101,11 +101,12 @@ extension AgentKernel {
 
     @discardableResult
     func recordAndPublish(
+        eventID: UUID = UUID(),
         sessionID: UUID,
         actorTag: AgentActorTag,
         payload: AgentSessionEventPayload
     ) async throws -> AgentSessionEvent {
-        let event = AgentSessionEvent(sessionID: sessionID, actorTag: actorTag, payload: payload)
+        let event = AgentSessionEvent(id: eventID, sessionID: sessionID, actorTag: actorTag, payload: payload)
         try await sessionStore.appendEvent(event)
         await eventBus.publish(event)
         return event

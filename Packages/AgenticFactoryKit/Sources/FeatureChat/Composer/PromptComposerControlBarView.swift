@@ -51,6 +51,8 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                     systemImage: AppSymbols.securityShield,
                     tone: .violet,
                     accessibilityID: AppAccessibilityIDs.PromptComposer.stickyReadOnlyChip,
+                    removeAccessibilityID: AppAccessibilityIDs.PromptComposer.stickyReadOnlyDismissButton,
+                    removeTooltip: AppStrings.Chat.stickyModeDismissTooltip(manager: languageManager),
                     onRemove: {
                         chatSession.dismissStickyMode()
                     }
@@ -64,7 +66,12 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             HStack(spacing: DSSpacing.md) {
                 permissionModeButton
                 voiceButton
-                sendStopButton
+                if chatSession.isTurnInFlight {
+                    stopTurnButton
+                    enqueueTurnButton
+                } else {
+                    sendTurnButton
+                }
             }
         }
     }
@@ -214,33 +221,74 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.voiceButton)
     }
 
-    private var sendStopButton: some View {
-        let isInFlight = chatSession.isTurnInFlight
-        return Button {
-            if isInFlight {
-                Task {
-                    await chatSession.cancelTurn()
-                }
-            } else if let onSubmit {
-                onSubmit()
-            } else {
-                composerStore.submitCurrentDraft(to: chatSession)
+    private var stopTurnButton: some View {
+        Button {
+            Task {
+                await chatSession.cancelTurn()
             }
         } label: {
-            DSButtonLabel(leadingSymbol: isInFlight ? AppSymbols.stop : AppSymbols.send)
+            DSButtonLabel(leadingSymbol: AppSymbols.stop)
         }
         .buttonStyle(.ds(.bare(
-            tone: isInFlight ? .danger : .neutral,
+            tone: .danger,
             size: .m,
             behavior: DSButtonBehavior(
-                isActive: isInFlight || composerStore.canSubmit,
-                tooltip: isInFlight
-                    ? AppStrings.PromptComposer.stopTooltip(manager: languageManager)
-                    : AppStrings.PromptComposer.sendTooltip(manager: languageManager)
+                isActive: true,
+                tooltip: AppStrings.PromptComposer.stopTooltip(manager: languageManager)
             )
         )))
-        .disabled(!isInFlight && !composerStore.canSubmit)
         .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.sendStopButton)
+    }
+
+    private var enqueueTurnButton: some View {
+        let queuedCount = chatSession.queuedPrompts.count
+        return Button {
+            submitDraftAction()
+        } label: {
+            DSButtonLabel(
+                AppStrings.PromptComposer.queueButtonTitle(manager: languageManager),
+                leadingSymbol: AppSymbols.textAppend
+            )
+        }
+        .buttonStyle(.ds(.bare(
+            tone: composerStore.canSubmit ? .accent : .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: composerStore.canSubmit,
+                tooltip: AppStrings.PromptComposer.queueButtonTooltip(
+                    queuedCount: queuedCount,
+                    manager: languageManager
+                )
+            )
+        )))
+        .disabled(!composerStore.canSubmit)
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.queueButton)
+    }
+
+    private var sendTurnButton: some View {
+        Button {
+            submitDraftAction()
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.send)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .m,
+            behavior: DSButtonBehavior(
+                isActive: composerStore.canSubmit,
+                tooltip: AppStrings.PromptComposer.sendTooltip(manager: languageManager)
+            )
+        )))
+        .disabled(!composerStore.canSubmit)
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.sendStopButton)
+    }
+
+    private func submitDraftAction() {
+        if let onSubmit {
+            onSubmit()
+        } else {
+            composerStore.submitCurrentDraft(to: chatSession)
+        }
     }
 
     private func permissionTone(_ mode: AgentLocalPermissionMode) -> DSTone {
@@ -273,16 +321,17 @@ extension PromptComposerStore {
     /// Единая точка отправки черновика промпта из виджета (Return) и нижней панели управления (Send) с авто-стопом
     /// диктовки.
     func submitCurrentDraft(to chatSession: ChatSessionStore) {
-        guard !chatSession.isTurnInFlight else { return }
         let shouldStopVoice = voiceState.isActive
         guard let submission = consumeSubmission(actorTag: chatSession.selectedActorTag) else {
             return
         }
+        if !shouldStopVoice {
+            chatSession.submitOrEnqueue(submission)
+            return
+        }
         Task {
-            if shouldStopVoice {
-                await stopVoiceRecording()
-            }
-            await chatSession.submitTurn(submission)
+            await stopVoiceRecording()
+            await chatSession.enqueueOrSubmit(submission)
         }
     }
 }

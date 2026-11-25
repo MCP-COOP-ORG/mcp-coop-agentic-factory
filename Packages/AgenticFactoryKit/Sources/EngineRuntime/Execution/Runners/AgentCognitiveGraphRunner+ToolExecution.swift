@@ -186,16 +186,14 @@ extension AgentCognitiveGraphRunner {
         switch execOutcome {
         case let .failed(errorMessage, partialSteps):
             state.executedSteps.append(contentsOf: partialSteps)
-            let combinedFailureText = CognitiveNodeChainExecutor.combineStepTexts(
-                prior: state.totalAccumulatedResponse,
-                addition: errorMessage
-            )
-            await context.onTurnCheckpointUpdated?(
-                combinedFailureText,
-                state.executedSteps,
-                CognitiveNodeChainExecutor.elapsedMilliseconds(from: context.startTime, using: context.graphClock),
-                !state.allModifiedRelativePaths.isEmpty
-            )
+            if !state.totalAccumulatedResponse.isEmpty || !state.executedSteps.isEmpty {
+                await context.onTurnCheckpointUpdated?(
+                    state.totalAccumulatedResponse,
+                    state.executedSteps,
+                    CognitiveNodeChainExecutor.elapsedMilliseconds(from: context.startTime, using: context.graphClock),
+                    !state.allModifiedRelativePaths.isEmpty
+                )
+            }
             return .failed(errorMessage: errorMessage)
 
         case let .succeeded(report, promptText, rawResponseText, nodeSteps):

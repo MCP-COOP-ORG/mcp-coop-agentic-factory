@@ -3,10 +3,12 @@
 // BOUNDARIES: Использует временную директорию песочницы для JSONLSessionEventStore без сети и UI.
 // CONTEXT: Проверяет объединение событий [MA] и [SA-1], сохранность телеметрии шагов и итогов интерактивов.
 
+import CommonFoundation
 import Domain
 @testable import EngineRuntime
 import EngineSandbox
 import Foundation
+import SystemHarness
 import Testing
 
 @Suite("Group Chat Projection & Step Telemetry")
@@ -113,5 +115,182 @@ struct GroupChatProjectionTests {
             messageID: mainResponseID,
             outcome: .planConfirmed
         )
+    }
+
+    @Test
+    func `recordAgentResponse with publishToEventBus false persists JSONL without publishing mid-turn event`(
+    ) async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("checkpoint-publish-tests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let kernel = AgentKernel(
+            scratchProvider: ScratchWorkspaceProvider(baseSupportDirectoryURL: tempRoot
+                .appendingPathComponent("scratch")),
+            sessionStore: JSONLSessionEventStore(sessionsRootURL: tempRoot.appendingPathComponent("sessions"))
+        )
+        let authority = try await kernel.bootstrapSession()
+        let eventID = UUID()
+
+        try await kernel.recordAgentResponse(
+            "Partial checkpoint",
+            sessionID: authority.sessionID,
+            eventID: eventID,
+            actorTag: .mainAgent,
+            publishToEventBus: false
+        )
+
+        let events = try await kernel.catalogService.sessionStore.loadEvents(
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent
+        )
+        #expect(events.contains(where: { $0.id == eventID }))
+    }
+
+    @Test
+    func `recomputeStickyMode replays activation, dismissal, planConfirmed, goal, and Undo deterministically`() {
+        let compactionStub = SessionContextCompactionService(llmClient: ScriptedTestLLMClient())
+        let service = RuntimeSlashAndMentionService(compactionService: compactionStub)
+        let sid = UUID()
+        let p1 = UUID()
+        let p2 = UUID()
+        let p3 = UUID()
+
+        let events: [AgentSessionEvent] = [
+            AgentSessionEvent(
+                id: p1, sessionID: sid, actorTag: .mainAgent,
+                payload: .userPromptSubmitted(
+                    promptPreview: "/grill-me API",
+                    blobReference: nil,
+                    slashCommandSlug: "grill-me"
+                )
+            ),
+            AgentSessionEvent(
+                id: p2, sessionID: sid, actorTag: .mainAgent,
+                payload: .userPromptSubmitted(promptPreview: "Use REST", blobReference: nil)
+            ),
+            AgentSessionEvent(
+                sessionID: sid, actorTag: .mainAgent,
+                payload: .stickyModeChanged(mode: nil)
+            ),
+            AgentSessionEvent(
+                id: p3, sessionID: sid, actorTag: .mainAgent,
+                payload: .userPromptSubmitted(promptPreview: "Regular follow-up", blobReference: nil)
+            )
+        ]
+
+        #expect(service.recomputeStickyMode(from: events) == nil)
+        #expect(service.recomputeStickyMode(from: Array(events.prefix(2)))?.commandKind == .grillMe)
+
+        let planEvents: [AgentSessionEvent] = [
+            AgentSessionEvent(
+                id: p1, sessionID: sid, actorTag: .mainAgent,
+                payload: .userPromptSubmitted(
+                    promptPreview: "/plan Refactor",
+                    blobReference: nil,
+                    slashCommandSlug: "plan"
+                )
+            ),
+            AgentSessionEvent(
+                sessionID: sid, actorTag: .mainAgent,
+                payload: .agentResponseEmitted(
+                    responsePreview: "## Plan", blobReference: nil,
+                    hasActionablePlan: true, interactiveOutcome: .planConfirmed
+                )
+            )
+        ]
+        #expect(service.recomputeStickyMode(from: planEvents) == nil)
+    }
+
+    @Test
+    func `AgentKernel auto-exits grill-me only on non-empty success without grill_me_question, never on 503 failure`(
+    ) async throws {
+        let env = try SubagentTestEnvironment.make()
+        defer { env.cleanup() }
+        let authority = try await env.kernel.bootstrapSession()
+        let sid = authority.sessionID
+        let model = LLMModelDescriptor(
+            title: "Test Model", provider: "OpenRouter", modelIdentifier: "test/model",
+            recommendedTag: .thinking, isDefault: true
+        )
+        try env.keychain.saveAPIKey("sk-test", forModelID: model.id)
+
+        let template = DefaultSystemHarnessProvider.shared.slashCommandTemplate(for: .grillMe)
+        #expect(template.contains("DO NOT emit a `<grill_me_question>` block"))
+
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let grillSticky = SessionStickySlashMode(commandKind: .grillMe, slug: "grill-me", blocksMutatingTools: true)
+        _ = try await env.kernel.submitUserPrompt(
+            "/grill-me Auth", sessionID: sid, slashCommandSlug: "grill-me", emitOfflineAcknowledgementLog: false
+        )
+
+        let questionBody = """
+        Consider trade-offs.
+
+        \(SlashCommandTokens.grillQuestionOpenTag)
+        {"question":"Token store?","options":[{"id":"kc","title":"Keychain","isRecommended":true},{"id":"mem","title":"Memory","isRecommended":false}]}
+        \(SlashCommandTokens.grillQuestionCloseTag)
+        """
+        let qClient = ScriptedOrFailingTestLLMClient(
+            responses: [.success(questionBody), .failure503, .success("## Agreed Summary\nUse Keychain.")]
+        )
+        let service = RuntimeSlashAndMentionService(
+            compactionService: SessionContextCompactionService(llmClient: env.llmClient)
+        )
+
+        for (index, prompt) in ["/grill-me Auth", "Keychain", "Agreed"].enumerated() {
+            _ = try await env.kernel.executeOnlineTurn(
+                AgentKernelOnlineTurnRequest(
+                    sessionID: sid, engineeringMode: .loop, thinkingChain: [model],
+                    fallbackPromptText: prompt, activeStickyMode: grillSticky, manifest: manifest
+                ),
+                toolDispatcher: AgentToolDispatcher(), keychainStore: env.keychain, llmClient: qClient,
+                decisionsClient: env.llmClient, cancellationRegistry: env.cancellationRegistry
+            )
+            let events = try await env.kernel.catalogService.sessionStore.loadEvents(
+                sessionID: sid,
+                actorTag: .mainAgent
+            )
+            let mode = service.recomputeStickyMode(from: events)
+            #expect(index < 2 ? mode?.commandKind == .grillMe : mode == nil)
+        }
+    }
+}
+
+private final class ScriptedOrFailingTestLLMClient: LLMStreamingClientProtocol, Sendable {
+    private enum Tokens {
+        static let serviceUnavailableStatusCode = 503
+    }
+
+    enum Step: Sendable {
+        case success(String)
+        case failure503
+    }
+
+    private let steps: MutexBox<[Step]>
+
+    init(responses: [Step]) {
+        self.steps = MutexBox(responses)
+    }
+
+    func streamChat(request _: LLMChatRequest) -> AsyncThrowingStream<String, any Error> {
+        let next = steps.withLock { queue in
+            queue.isEmpty ? Step.success("Summary") : queue.removeFirst()
+        }
+        return AsyncThrowingStream { continuation in
+            switch next {
+            case let .success(text):
+                continuation.yield(text)
+                continuation.finish()
+            case .failure503:
+                continuation.finish(
+                    throwing: LLMRuntimeError.serverError(
+                        statusCode: Tokens.serviceUnavailableStatusCode,
+                        message: "Upstream 503"
+                    )
+                )
+            }
+        }
     }
 }

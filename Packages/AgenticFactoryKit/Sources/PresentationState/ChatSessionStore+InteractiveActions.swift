@@ -40,7 +40,6 @@ package extension ChatSessionStore {
         revertFileChanges: Bool
     ) async -> Bool {
         guard let sessionID = activeManifest?.sessionID else { return false }
-        mutateLiveState(for: sessionID) { $0.lastErrorMessage = nil }
         do {
             let snapshot = try await port.rollbackToUserPrompt(
                 sessionID,
@@ -57,7 +56,6 @@ package extension ChatSessionStore {
             }
             return true
         } catch {
-            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
             return false
         }
     }
@@ -67,27 +65,34 @@ package extension ChatSessionStore {
         customAnswer: String? = nil
     ) async {
         guard let sessionID = activeManifest?.sessionID else { return }
-        mutateLiveState(for: sessionID) { state in
-            state.isTurnInFlight = true
-            state.turnStartedAt = Date()
-            state.lastErrorMessage = nil
-        }
+        let targetActor = selectedActorTag
+        let optionTitle = pendingGrillPayload?.options.first(where: { $0.id == selectedOptionID })?.title
+            ?? selectedOptionID
+        let extra = customAnswer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let previewPrompt = extra.isEmpty ? optionTitle : "\(optionTitle)\n\n\(extra)"
+        let turnToken = prepareTurnSubmissionState(
+            PromptTurnSubmission(prompt: previewPrompt, actorTag: targetActor),
+            for: sessionID
+        )
         do {
             let snapshot = try await port.submitGrillAnswers(
                 sessionID,
-                selectedActorTag,
+                targetActor,
                 selectedOptionID,
                 customAnswer
             )
+            guard activeTurnTokenBySessionID[sessionID] == turnToken else { return }
+            activeTurnTokenBySessionID.removeValue(forKey: sessionID)
             mutateLiveState(for: sessionID) { $0.resetStreaming() }
             if activeManifest?.sessionID == sessionID {
                 applyTimelineSnapshot(snapshot)
+                markActiveUserTurnCompletedIfNeeded()
             }
+            await drainQueueIfPossible(for: sessionID)
         } catch {
-            mutateLiveState(for: sessionID) { state in
-                state.resetStreaming()
-                state.lastErrorMessage = formatError(error)
-            }
+            guard activeTurnTokenBySessionID[sessionID] == turnToken else { return }
+            activeTurnTokenBySessionID.removeValue(forKey: sessionID)
+            await handleSubmitTurnFailure(error, actorTag: targetActor, sessionID: sessionID)
         }
     }
 
@@ -99,7 +104,6 @@ package extension ChatSessionStore {
         }
         let targetMessageID = messages.last(where: { $0.role == .agent })?.id
         let targetActorTag = messages.last(where: { $0.id == targetMessageID })?.actorTag ?? selectedActorTag
-        mutateLiveState(for: sessionID) { $0.lastErrorMessage = nil }
         do {
             let savedURL = try await port.acceptLearnProposal(sessionID, resolvedProposal)
             mutateLiveState(for: sessionID) { state in
@@ -120,8 +124,38 @@ package extension ChatSessionStore {
             }
             return savedURL
         } catch {
-            mutateLiveState(for: sessionID) { $0.lastErrorMessage = formatError(error) }
             return nil
+        }
+    }
+
+    func awaitPendingStickyDismissal(for sessionID: UUID) async {
+        guard let task = stickyDismissTaskBySessionID.removeValue(forKey: sessionID) else {
+            return
+        }
+        await task.value
+    }
+
+    func applyStickyTransitionForSlashSlug(_ slug: String?, eventID: UUID) {
+        guard let slug else { return }
+        if slug == BuiltInSlashCommandKind.plan.rawValue {
+            activeStickyMode = SessionStickySlashMode(
+                commandKind: .plan,
+                slug: slug,
+                activatedAtTurnMessageID: eventID,
+                blocksMutatingTools: true
+            )
+            pendingPlanConfirmationMessageID = nil
+        } else if slug == BuiltInSlashCommandKind.grillMe.rawValue {
+            activeStickyMode = SessionStickySlashMode(
+                commandKind: .grillMe,
+                slug: slug,
+                activatedAtTurnMessageID: eventID,
+                blocksMutatingTools: true
+            )
+            pendingPlanConfirmationMessageID = nil
+        } else if slug == BuiltInSlashCommandKind.goal.rawValue {
+            activeStickyMode = nil
+            pendingPlanConfirmationMessageID = nil
         }
     }
 }

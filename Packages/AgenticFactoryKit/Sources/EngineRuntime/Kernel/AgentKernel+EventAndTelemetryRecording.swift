@@ -18,7 +18,8 @@ package extension AgentKernel {
         hasFileChangesInTurn: Bool = false,
         grillQuestion: InteractiveGrillQuestionPayload? = nil,
         hasActionablePlan: Bool = false,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .mainAgent,
+        publishToEventBus: Bool = true
     ) async throws {
         _ = try requireAuthority(for: sessionID)
         var offloadedSteps: [ConversationAgentStepItem] = []
@@ -46,7 +47,34 @@ package extension AgentKernel {
             )
         )
         try await sessionStore.upsertEvent(event)
-        await eventBus.publish(event)
+        if publishToEventBus {
+            await eventBus.publish(event)
+        }
+        try await touchSessionManifestTimestamp(sessionID: sessionID)
+    }
+
+    /// Персистентно фиксирует изменение или снятие липкого режима (`Sticky Read-Only`) в журнале сессии и шине событий.
+    func recordStickyModeChanged(
+        _ mode: SessionStickySlashMode?,
+        sessionID: UUID,
+        actorTag: AgentActorTag = .mainAgent,
+        publishToEventBus: Bool = true
+    ) async throws {
+        _ = try requireAuthority(for: sessionID)
+        if publishToEventBus {
+            _ = try await recordAndPublish(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                payload: .stickyModeChanged(mode: mode)
+            )
+        } else {
+            let event = AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: actorTag,
+                payload: .stickyModeChanged(mode: mode)
+            )
+            try await sessionStore.appendEvent(event)
+        }
         try await touchSessionManifestTimestamp(sessionID: sessionID)
     }
 

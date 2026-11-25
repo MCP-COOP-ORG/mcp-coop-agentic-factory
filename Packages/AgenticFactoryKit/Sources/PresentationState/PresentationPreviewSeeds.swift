@@ -201,7 +201,8 @@ package enum PresentationPreviewSeeds {
             id: sampleUserMessageID,
             role: .user,
             text: PreviewPathTokens.userPromptSample,
-            timestamp: referenceTimestamp.addingTimeInterval(Metrics.twoMinutesAgoOffset)
+            timestamp: referenceTimestamp.addingTimeInterval(Metrics.twoMinutesAgoOffset),
+            deliveryStatus: .completed
         ),
         ConversationMessage(
             id: sampleAgentMessageID,

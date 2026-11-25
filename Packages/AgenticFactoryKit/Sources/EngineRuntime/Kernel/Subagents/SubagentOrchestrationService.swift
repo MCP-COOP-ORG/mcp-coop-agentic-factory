@@ -77,13 +77,12 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         _ command: SubagentDelegationCommand
     ) async -> AgentToolResult {
         let callID = command.callID
-        let rawAgentIdentifier = command.rawAgentIdentifier
         let objective = command.objective
         let targetContextNodeIDs = command.targetContextNodeIDs
         let allowedRelativePaths = command.allowedRelativePaths
         let resetContext = command.resetContext
         let parentContext = command.parentContext
-        let trimmedAgent = rawAgentIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedAgent = command.rawAgentIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let roleSpec = systemHarnessProvider.resolveSubagent(by: trimmedAgent) else {
             return makeUnknownSubagentResult(callID: callID, trimmedAgent: trimmedAgent)
         }
@@ -120,6 +119,7 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
             agentActor: targetAgent, engineeringMode: .loop, startedAt: Date(), isRunning: true
         )
         await uiBridge.onStreamingStarted(targetAgent)
+        await uiBridge.onActiveModuleChanged(targetAgent, .thinking)
         await uiBridge.onSubagentStateUpdated()
         await uiBridge.onTelemetryUpdated(activeRunningTurn)
 

@@ -154,36 +154,67 @@ package struct RuntimeSlashAndMentionService: Sendable {
         }
     }
 
-    /// Пересчитывает активный `Sticky Read-Only` режим по истории сообщений (например, после отката `Undo`).
+    /// Детерминированно пересчитывает активный `Sticky Read-Only` режим по журналу `events-MA.jsonl` (включая ручной и
+    /// автоматический выход и откат `Undo`).
     package func recomputeStickyMode(
-        from messages: [ConversationMessage],
+        from events: [AgentSessionEvent],
         proceedPromptLiterals: Set<String> = []
     ) -> SessionStickySlashMode? {
         var resolvedMode: SessionStickySlashMode?
-        for msg in messages where msg.role == .user {
-            if let slug = msg.invokedSlashCommandSlug {
-                if slug == BuiltInSlashCommandKind.plan.rawValue {
-                    resolvedMode = SessionStickySlashMode(
-                        commandKind: .plan,
-                        slug: slug,
-                        activatedAtTurnMessageID: msg.id,
-                        blocksMutatingTools: true
-                    )
-                } else if slug == BuiltInSlashCommandKind.grillMe.rawValue {
-                    resolvedMode = SessionStickySlashMode(
-                        commandKind: .grillMe,
-                        slug: slug,
-                        activatedAtTurnMessageID: msg.id,
-                        blocksMutatingTools: true
-                    )
-                } else if slug == BuiltInSlashCommandKind.goal.rawValue {
+        for event in events where !event.actorTag.isSubAgent {
+            switch event.payload {
+            case let .userPromptSubmitted(promptPreview, _, _, slashCommandSlug, _):
+                resolvedMode = nextStickyModeForUserPrompt(
+                    current: resolvedMode,
+                    turnMessageID: event.id,
+                    promptText: promptPreview,
+                    slashCommandSlug: slashCommandSlug,
+                    proceedPromptLiterals: proceedPromptLiterals
+                )
+            case let .agentResponseEmitted(_, _, _, _, _, _, _, _, interactiveOutcome):
+                if interactiveOutcome == .planConfirmed, resolvedMode?.commandKind == .plan {
                     resolvedMode = nil
                 }
-            } else if proceedPromptLiterals.contains(msg.text) {
-                resolvedMode = nil
+            case let .stickyModeChanged(mode):
+                resolvedMode = mode
+            default:
+                break
             }
         }
         return resolvedMode
+    }
+
+    private func nextStickyModeForUserPrompt(
+        current: SessionStickySlashMode?,
+        turnMessageID: UUID,
+        promptText: String,
+        slashCommandSlug: String?,
+        proceedPromptLiterals: Set<String>
+    ) -> SessionStickySlashMode? {
+        if let slug = slashCommandSlug {
+            if slug == BuiltInSlashCommandKind.plan.rawValue {
+                return SessionStickySlashMode(
+                    commandKind: .plan,
+                    slug: slug,
+                    activatedAtTurnMessageID: turnMessageID,
+                    blocksMutatingTools: true
+                )
+            }
+            if slug == BuiltInSlashCommandKind.grillMe.rawValue {
+                return SessionStickySlashMode(
+                    commandKind: .grillMe,
+                    slug: slug,
+                    activatedAtTurnMessageID: turnMessageID,
+                    blocksMutatingTools: true
+                )
+            }
+            if slug == BuiltInSlashCommandKind.goal.rawValue {
+                return nil
+            }
+        } else if proceedPromptLiterals.contains(promptText) {
+            return nil
+        }
+        return current
     }
 
     /// Исполняет сервисное сжатие `/compact` через `SessionContextCompacting`, фиксируя `.contextCompacted` в
