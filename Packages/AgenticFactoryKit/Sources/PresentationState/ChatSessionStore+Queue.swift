@@ -40,30 +40,33 @@ package extension ChatSessionStore {
     /// Синхронно запускает отправку или ставит промпт в очередь на текущем тике `@MainActor` (0 мс задержки).
     func submitOrEnqueue(_ submission: PromptTurnSubmission) {
         guard let sessionID = activeManifest?.sessionID else { return }
-        let state = liveStateBySessionID[sessionID] ?? .idle
-        if !state.isTurnInFlight, !state.isQueuePaused {
-            let turnToken = prepareTurnSubmissionState(submission, for: sessionID)
-            Task {
-                await executePreparedTurn(submission, turnToken: turnToken, for: sessionID)
-            }
+        guard canStartImmediateTurn(for: sessionID) else {
+            appendQueuedPrompt(submission, for: sessionID)
             return
         }
-        let item = QueuedPromptItem(submission: submission)
-        mutateLiveState(for: sessionID) { liveState in
-            liveState.queuedPrompts.append(item)
+        let turnToken = prepareTurnSubmissionState(submission, for: sessionID)
+        Task {
+            await executePreparedTurn(submission, turnToken: turnToken, for: sessionID)
         }
-        userSubmitScrollNonce &+= 1
     }
 
     /// Отправляет промпт немедленно либо ставит в локальную FIFO-очередь текущей сессии, если ход уже идёт или очередь
     /// на паузе.
     func enqueueOrSubmit(_ submission: PromptTurnSubmission) async {
         guard let sessionID = activeManifest?.sessionID else { return }
-        let state = liveStateBySessionID[sessionID] ?? .idle
-        if !state.isTurnInFlight, !state.isQueuePaused {
-            await submitTurn(submission, for: sessionID)
+        guard canStartImmediateTurn(for: sessionID) else {
+            appendQueuedPrompt(submission, for: sessionID)
             return
         }
+        await submitTurn(submission, for: sessionID)
+    }
+
+    private func canStartImmediateTurn(for sessionID: UUID) -> Bool {
+        let state = liveStateBySessionID[sessionID] ?? .idle
+        return !state.isTurnInFlight && !state.isQueuePaused
+    }
+
+    private func appendQueuedPrompt(_ submission: PromptTurnSubmission, for sessionID: UUID) {
         let item = QueuedPromptItem(submission: submission)
         mutateLiveState(for: sessionID) { liveState in
             liveState.queuedPrompts.append(item)
@@ -194,10 +197,8 @@ package extension ChatSessionStore {
         mutateLiveState(for: sessionID) { state in
             state.isTurnInFlight = true
             state.turnStartedAt = Date()
-            state.streamingAssistantText = ""
             state.streamingReasoningText = ""
             state.streamingResponsesByActorCode = [:]
-            state.streamingActorTag = nil
             state.liveStreamingSteps = []
             state.liveActorActivities = []
             state.activeUserMessageID = submission.id
@@ -306,9 +307,7 @@ package extension ChatSessionStore {
         activeTurnTokenBySessionID.removeValue(forKey: sessionID)
         await port.cancelTurn(sessionID)
 
-        let errorInfo = ConversationTurnErrorInfo(
-            title: "Stopped by user",
-            isCancellation: true,
+        let errorInfo = ConversationTurnErrorInfo.userCancelled(
             sourceUserMessageID: activeUserMsgID,
             actorTag: selectedActorTag
         )

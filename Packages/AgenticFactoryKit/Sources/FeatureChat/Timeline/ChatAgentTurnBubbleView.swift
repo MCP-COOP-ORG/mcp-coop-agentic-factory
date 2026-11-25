@@ -63,10 +63,11 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
         static let minStepChars: Int = 2
         static let lagDivisor: Int = 5
         static let maxStepChars: Int = 28
-        static let cursorWidth: CGFloat = 2
-        static let cursorHeight: CGFloat = 14
-        static let cursorCornerRadius: CGFloat = 1
-        static let cursorOpacity: Double = 0.75
+    }
+
+    private nonisolated struct StreamingRevealKey: Equatable {
+        let isStreaming: Bool
+        let targetCount: Int
     }
 
     @Environment(\.theme) private var theme
@@ -188,7 +189,7 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
         .padding(.vertical, DSSpacing.sm)
         .background(bubbleShape.fill(theme.surfaceContent))
         .overlay(bubbleShape.strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle))
-        .task(id: message.isStreaming) {
+        .task(id: StreamingRevealKey(isStreaming: message.isStreaming, targetCount: message.text.count)) {
             await driveStreamingRevealLoop()
         }
     }
@@ -204,18 +205,18 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
                 .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
 
-            RoundedRectangle(cornerRadius: StreamingTokens.cursorCornerRadius, style: .continuous)
-                .fill(theme.accentPrimary.opacity(StreamingTokens.cursorOpacity))
-                .frame(width: StreamingTokens.cursorWidth, height: StreamingTokens.cursorHeight)
+            RoundedRectangle(cornerRadius: DSChatMetrics.streamingCursorCornerRadius, style: .continuous)
+                .fill(theme.accentPrimary.opacity(DSChatMetrics.streamingCursorOpacity))
+                .frame(width: DSChatMetrics.streamingCursorWidth, height: DSChatMetrics.streamingCursorHeight)
         }
     }
 
     private var completedMarkdownBody: some View {
-        let blocks = ConversationContentParser.parseMarkdownBlocks(from: message.text)
+        let blocks = ChatMarkdownBlockCache.shared.blocks(for: message.text)
         return ForEach(blocks) { block in
             switch block {
             case let .textParagraph(_, text):
-                Text(markdownAttributed(text))
+                Text(ChatMarkdownBlockCache.shared.attributed(for: text))
                     .font(DSTypography.body)
                     .foregroundStyle(theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -229,28 +230,30 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
     }
 
     private func driveStreamingRevealLoop() async {
+        let targetCount = message.text.count
         guard message.isStreaming else {
-            revealedCharCount = message.text.count
+            revealedCharCount = targetCount
             return
         }
-        while !Task.isCancelled, message.isStreaming {
-            advanceRevealStep()
-            try? await Task.sleep(for: .milliseconds(StreamingTokens.tickMilliseconds))
+        if revealedCharCount > targetCount {
+            revealedCharCount = targetCount
+            return
+        }
+        while !Task.isCancelled, message.isStreaming, revealedCharCount < targetCount {
+            advanceRevealStep(targetCount: targetCount)
+            if revealedCharCount < targetCount {
+                try? await Task.sleep(for: .milliseconds(StreamingTokens.tickMilliseconds))
+            }
         }
     }
 
-    private func advanceRevealStep() {
-        let targetCount = message.text.count
-        if revealedCharCount < targetCount {
-            let lag = targetCount - revealedCharCount
-            let step = min(
-                StreamingTokens.maxStepChars,
-                max(StreamingTokens.minStepChars, lag / StreamingTokens.lagDivisor)
-            )
-            revealedCharCount = min(targetCount, revealedCharCount + step)
-        } else if revealedCharCount > targetCount {
-            revealedCharCount = targetCount
-        }
+    private func advanceRevealStep(targetCount: Int) {
+        let lag = targetCount - revealedCharCount
+        let step = min(
+            StreamingTokens.maxStepChars,
+            max(StreamingTokens.minStepChars, lag / StreamingTokens.lagDivisor)
+        )
+        revealedCharCount = min(targetCount, revealedCharCount + step)
     }
 
     private func codeBlockCard(blockID: Int, language: String?, code: String) -> some View {
@@ -371,7 +374,7 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
 
             if isCompactSummaryExpanded {
                 ScrollView(.vertical) {
-                    Text(markdownAttributed(compaction.summaryMarkdown))
+                    Text(ChatMarkdownBlockCache.shared.attributed(for: compaction.summaryMarkdown))
                         .font(DSTypography.caption)
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -413,11 +416,43 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
             }
         }
     }
+}
 
-    private func markdownAttributed(_ rawText: String) -> AttributedString {
+/// Ограниченный по объёму `@MainActor`-кэш разобранных Markdown-блоков и `AttributedString` для бабблов чата.
+private final class ChatMarkdownBlockCache {
+    private nonisolated enum Limits {
+        static let maxEntries = 256
+    }
+
+    static let shared = ChatMarkdownBlockCache()
+
+    private var blocksByText: [String: [ConversationMarkdownBlock]] = [:]
+    private var attributedByText: [String: AttributedString] = [:]
+
+    func blocks(for text: String) -> [ConversationMarkdownBlock] {
+        if let cached = blocksByText[text] {
+            return cached
+        }
+        if blocksByText.count >= Limits.maxEntries {
+            blocksByText.removeAll(keepingCapacity: true)
+        }
+        let parsed = ConversationContentParser.parseMarkdownBlocks(from: text)
+        blocksByText[text] = parsed
+        return parsed
+    }
+
+    func attributed(for rawText: String) -> AttributedString {
+        if let cached = attributedByText[rawText] {
+            return cached
+        }
+        if attributedByText.count >= Limits.maxEntries {
+            attributedByText.removeAll(keepingCapacity: true)
+        }
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace
         )
-        return (try? AttributedString(markdown: rawText, options: options)) ?? AttributedString(rawText)
+        let parsed = (try? AttributedString(markdown: rawText, options: options)) ?? AttributedString(rawText)
+        attributedByText[rawText] = parsed
+        return parsed
     }
 }

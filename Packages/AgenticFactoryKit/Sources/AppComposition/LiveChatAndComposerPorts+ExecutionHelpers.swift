@@ -102,8 +102,7 @@ extension LiveChatAndComposerPorts {
     static func makeTurnCallbacks(
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox,
-        sessionID: UUID,
-        targetActor _: AgentActorTag = .mainAgent
+        sessionID: UUID
     ) -> AgentKernelTurnCallbacks {
         makeTurnCallbacks(
             TurnCallbacksContext(
@@ -195,19 +194,11 @@ extension LiveChatAndComposerPorts {
             if request.actor == .mainAgent {
                 workbench.chatSession.setActiveModuleSlot(request.moduleKind, sessionID: request.sessionID)
             }
-            let liveState = workbench.chatSession.liveStateBySessionID[request.sessionID]
-            let hasRunningStep = liveState?.liveStreamingSteps.contains {
-                $0.actorTag == request.actor && $0.status == .running
-            } == true
-            let hasNonEmptyStream = liveState?.streamingResponsesByActorCode[request.actor.code]?
-                .text.trimmedNonEmpty != nil
-            if !hasRunningStep, !hasNonEmptyStream {
-                workbench.chatSession.setActorThinking(
-                    actorTag: request.actor,
-                    moduleSlot: request.moduleKind,
-                    sessionID: request.sessionID
-                )
-            }
+            workbench.chatSession.transitionActorToThinkingIfIdle(
+                actorTag: request.actor,
+                moduleSlot: request.moduleKind,
+                sessionID: request.sessionID
+            )
             var activity = workbench.orchestration.liveActivity(for: request.sessionID)
             activity.isMainAgentWorking = true
             activity.setActiveModule(request.moduleKind, for: request.actor)
@@ -238,22 +229,15 @@ extension LiveChatAndComposerPorts {
                 workbench.chatSession.clearActorThinking(for: actor, sessionID: sessionID)
             }
             workbench.chatSession.upsertLiveStreamingStep(finalStep, sessionID: sessionID)
-            let liveState = workbench.chatSession.liveStateBySessionID[sessionID]
-            let steps = liveState?.liveStreamingSteps ?? []
-            let hasRunningStepForActor = steps.contains { $0.actorTag == actor && $0.status == .running }
-            let hasNonEmptyStreamForActor = liveState?.streamingResponsesByActorCode[actor.code]?
-                .text.trimmedNonEmpty != nil
-            if !isStart,
-               let liveState,
-               liveState.isTurnInFlight,
-               !hasRunningStepForActor,
-               !hasNonEmptyStreamForActor {
-                workbench.chatSession.setActorThinking(
+            if !isStart {
+                workbench.chatSession.transitionActorToThinkingIfIdle(
                     actorTag: actor,
                     moduleSlot: .thinking,
+                    requireTurnInFlight: true,
                     sessionID: sessionID
                 )
             }
+            let steps = workbench.chatSession.liveStateBySessionID[sessionID]?.liveStreamingSteps ?? []
             syncHarnessActivity(
                 from: steps,
                 into: workbench.orchestration,

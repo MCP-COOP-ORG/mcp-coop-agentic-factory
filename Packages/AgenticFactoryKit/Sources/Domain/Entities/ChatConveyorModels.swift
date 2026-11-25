@@ -44,6 +44,20 @@ package struct ConversationTurnErrorInfo: Sendable, Equatable, Hashable, Codable
         self.actorTag = actorTag
     }
 
+    package static let userCancelledFallbackTitle = "Stopped by user"
+
+    package static func userCancelled(
+        sourceUserMessageID: UUID?,
+        actorTag: AgentActorTag
+    ) -> ConversationTurnErrorInfo {
+        ConversationTurnErrorInfo(
+            title: userCancelledFallbackTitle,
+            isCancellation: true,
+            sourceUserMessageID: sourceUserMessageID,
+            actorTag: actorTag
+        )
+    }
+
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.title = try container.decode(String.self, forKey: .title)
@@ -84,22 +98,13 @@ package struct QueuedPromptItem: Identifiable, Sendable, Equatable {
 }
 
 /// Живое состояние ожидания ответа LLM / фазы рассуждений конкретного актора (`[MA]`, `[SA-1..N]`).
-package struct ChatActorThinkingState: Identifiable, Sendable, Equatable, Hashable, Codable {
+package struct ChatActorThinkingState: Identifiable, Sendable, Equatable, Hashable {
     package let actorTag: AgentActorTag
     package var moduleSlot: AgentModelModuleKind
     package let startedAt: Date
     package var reasoningText: String
     package var statusDetail: String?
     package var isWarning: Bool
-
-    private enum CodingKeys: String, CodingKey {
-        case actorTag
-        case moduleSlot
-        case startedAt
-        case reasoningText
-        case statusDetail
-        case isWarning
-    }
 
     package var id: String {
         actorTag.code
@@ -119,16 +124,6 @@ package struct ChatActorThinkingState: Identifiable, Sendable, Equatable, Hashab
         self.reasoningText = reasoningText
         self.statusDetail = statusDetail
         self.isWarning = isWarning
-    }
-
-    package init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.actorTag = try container.decode(AgentActorTag.self, forKey: .actorTag)
-        self.moduleSlot = try container.decodeIfPresent(AgentModelModuleKind.self, forKey: .moduleSlot) ?? .thinking
-        self.startedAt = try container.decodeIfPresent(Date.self, forKey: .startedAt) ?? Date()
-        self.reasoningText = try container.decodeIfPresent(String.self, forKey: .reasoningText) ?? ""
-        self.statusDetail = try container.decodeIfPresent(String.self, forKey: .statusDetail)
-        self.isWarning = try container.decodeIfPresent(Bool.self, forKey: .isWarning) ?? false
     }
 }
 

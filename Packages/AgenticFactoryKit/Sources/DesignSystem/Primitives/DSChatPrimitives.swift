@@ -42,6 +42,10 @@ package nonisolated enum DSChatMetrics {
     package static let overlayMinimizedHeight: CGFloat = 34
     package static let codeCardMaxHeight: CGFloat = 320
     package static let microIconSize: CGFloat = 11
+    package static let streamingCursorWidth: CGFloat = 2
+    package static let streamingCursorHeight: CGFloat = 14
+    package static let streamingCursorCornerRadius: CGFloat = 1
+    package static let streamingCursorOpacity: Double = 0.75
     package static let millisecondsPerSecond: Double = 1000
     package static let liveTimerTickSeconds: TimeInterval = 1
 }

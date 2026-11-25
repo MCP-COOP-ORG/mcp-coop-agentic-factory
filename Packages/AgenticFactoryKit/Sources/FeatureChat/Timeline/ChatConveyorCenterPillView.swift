@@ -54,19 +54,7 @@ struct ChatThinkingCenterPillView: View, Equatable {
                         isMonospaced: true
                     )
                     Spacer(minLength: DSSpacing.xs)
-                    TimelineView(.periodic(
-                        from: thinking.startedAt,
-                        by: DSChatMetrics.liveTimerTickSeconds
-                    )) { context in
-                        let elapsedMs = max(
-                            0,
-                            Int(context.date.timeIntervalSince(thinking.startedAt) * DSChatMetrics
-                                .millisecondsPerSecond)
-                        )
-                        Text(verbatim: DSRelativeTimeFormatter.duration(milliseconds: elapsedMs))
-                            .font(DSTypography.monoMicro)
-                            .foregroundStyle(theme.textMuted)
-                    }
+                    ChatElapsedDurationLabel(startedAt: thinking.startedAt)
                     if hasReasoning {
                         Image(systemName: isReasoningExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
                             .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
@@ -196,27 +184,11 @@ struct ChatErrorCenterCardView: View, Equatable {
             }
 
             if showsQueueControls {
-                if let onResumeQueue = actions.onResumeQueue {
-                    Button(action: onResumeQueue) {
-                        DSButtonLabel(
-                            AppStrings.Chat.resumeQueueAction(manager: languageManager),
-                            leadingSymbol: AppSymbols.playFill
-                        )
-                    }
-                    .buttonStyle(.ds(.bare(tone: .success, size: .s)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Chat.resumeQueueButton)
-                }
-
-                if let onClearQueue = actions.onClearQueue {
-                    Button(action: onClearQueue) {
-                        DSButtonLabel(
-                            AppStrings.Chat.clearQueueAction(manager: languageManager),
-                            leadingSymbol: AppSymbols.trash
-                        )
-                    }
-                    .buttonStyle(.ds(.bare(tone: .danger, size: .s)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Chat.clearQueueButton)
-                }
+                ChatQueuePausedActionButtons(
+                    languageManager: languageManager,
+                    onResumeQueue: actions.onResumeQueue,
+                    onClearQueue: actions.onClearQueue
+                )
             }
             Spacer(minLength: 0)
         }
@@ -251,26 +223,63 @@ struct ChatQueuePausedCenterPillView: View, Equatable {
                     tone: .warning
                 )
                 Spacer(minLength: DSSpacing.xs)
-                Button(action: onResumeQueue) {
-                    DSButtonLabel(
-                        AppStrings.Chat.resumeQueueAction(manager: languageManager),
-                        leadingSymbol: AppSymbols.playFill
-                    )
-                }
-                .buttonStyle(.ds(.bare(tone: .success, size: .s)))
-                .accessibilityIdentifier(AppAccessibilityIDs.Chat.resumeQueueButton)
-
-                Button(action: onClearQueue) {
-                    DSButtonLabel(
-                        AppStrings.Chat.clearQueueAction(manager: languageManager),
-                        leadingSymbol: AppSymbols.trash
-                    )
-                }
-                .buttonStyle(.ds(.bare(tone: .danger, size: .s)))
-                .accessibilityIdentifier(AppAccessibilityIDs.Chat.clearQueueButton)
+                ChatQueuePausedActionButtons(
+                    languageManager: languageManager,
+                    onResumeQueue: onResumeQueue,
+                    onClearQueue: onClearQueue
+                )
             }
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.queuePausedBanner)
+    }
+}
+
+/// Единая пара кнопок управления приостановленной FIFO-очередью («Продолжить» / «Очистить»).
+private struct ChatQueuePausedActionButtons: View {
+    let languageManager: LanguageManager
+    let onResumeQueue: (() -> Void)?
+    let onClearQueue: (() -> Void)?
+
+    var body: some View {
+        if let onResumeQueue {
+            Button(action: onResumeQueue) {
+                DSButtonLabel(
+                    AppStrings.Chat.resumeQueueAction(manager: languageManager),
+                    leadingSymbol: AppSymbols.playFill
+                )
+            }
+            .buttonStyle(.ds(.bare(tone: .success, size: .s)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Chat.resumeQueueButton)
+        }
+
+        if let onClearQueue {
+            Button(action: onClearQueue) {
+                DSButtonLabel(
+                    AppStrings.Chat.clearQueueAction(manager: languageManager),
+                    leadingSymbol: AppSymbols.trash
+                )
+            }
+            .buttonStyle(.ds(.bare(tone: .danger, size: .s)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Chat.clearQueueButton)
+        }
+    }
+}
+
+/// Единый живой таймер длительности фазы (`Thinking` / `Working`) на базе `TimelineView`.
+private struct ChatElapsedDurationLabel: View {
+    @Environment(\.theme) private var theme
+    let startedAt: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: startedAt, by: DSChatMetrics.liveTimerTickSeconds)) { context in
+            let elapsedMs = max(
+                0,
+                Int(context.date.timeIntervalSince(startedAt) * DSChatMetrics.millisecondsPerSecond)
+            )
+            Text(verbatim: DSRelativeTimeFormatter.duration(milliseconds: elapsedMs))
+                .font(DSTypography.monoMicro)
+                .foregroundStyle(theme.textMuted)
+        }
     }
 }
 
@@ -359,15 +368,7 @@ struct ChatLiveConveyorSectionView: View {
                     .lineLimit(1)
                 Spacer(minLength: DSSpacing.xs)
                 if let startedAt = chatSession.turnStartedAt {
-                    TimelineView(.periodic(from: startedAt, by: DSChatMetrics.liveTimerTickSeconds)) { timeline in
-                        let elapsedMs = max(
-                            0,
-                            Int(timeline.date.timeIntervalSince(startedAt) * DSChatMetrics.millisecondsPerSecond)
-                        )
-                        Text(verbatim: DSRelativeTimeFormatter.duration(milliseconds: elapsedMs))
-                            .font(DSTypography.monoMicro)
-                            .foregroundStyle(theme.textMuted)
-                    }
+                    ChatElapsedDurationLabel(startedAt: startedAt)
                 }
             }
         }
@@ -381,9 +382,14 @@ struct ChatQueuedPromptsSectionView: View {
     let containerWidth: CGFloat
     let languageManager: LanguageManager
 
+    private var hasTrailingErrorCardWithQueueControls: Bool {
+        guard let lastMessage = chatSession.messages.last else { return false }
+        return lastMessage.role == .systemStatus && lastMessage.turnError != nil
+    }
+
     var body: some View {
         VStack(alignment: .trailing, spacing: DSSpacing.sm) {
-            if chatSession.isQueuePaused {
+            if chatSession.isQueuePaused, !hasTrailingErrorCardWithQueueControls {
                 ChatQueuePausedCenterPillView(
                     queuedCount: chatSession.queuedPrompts.count,
                     languageManager: languageManager,

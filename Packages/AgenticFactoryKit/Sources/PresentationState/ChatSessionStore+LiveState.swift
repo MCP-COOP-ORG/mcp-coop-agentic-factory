@@ -177,12 +177,8 @@ package extension ChatSessionStore {
         state.streamingResponsesByActorCode[actorTag.code] = entry
 
         if entry.text.trimmedNonEmpty != nil {
-            state.streamingActorTag = actorTag
-            state.streamingAssistantText = entry.text
             state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
             state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
-        } else if state.streamingActorTag == nil {
-            state.streamingAssistantText.append(chunk)
         }
     }
 
@@ -191,7 +187,7 @@ package extension ChatSessionStore {
     func resetActorPartialStreaming(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
-            clearActorStreamingBuffer(for: actorTag, in: &state)
+            state.streamingResponsesByActorCode.removeValue(forKey: actorTag.code)
             if state.isTurnInFlight {
                 state.thinkingActorsByCode[actorTag.code] = ChatActorThinkingState(
                     actorTag: actorTag,
@@ -209,23 +205,35 @@ package extension ChatSessionStore {
             state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
             state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
             state.liveStreamingSteps.removeAll { $0.actorTag == actorTag && $0.status != .running }
-            clearActorStreamingBuffer(for: actorTag, in: &state)
+            state.streamingResponsesByActorCode.removeValue(forKey: actorTag.code)
         }
     }
 
-    private func clearActorStreamingBuffer(for actorTag: AgentActorTag, in state: inout ChatSessionLiveState) {
-        state.streamingResponsesByActorCode.removeValue(forKey: actorTag.code)
-        if state.streamingActorTag == actorTag {
-            if let fallback = state.streamingResponsesByActorCode.values
-                .filter({ $0.text.trimmedNonEmpty != nil })
-                .sorted(by: { $0.startedAt < $1.startedAt })
-                .last {
-                state.streamingActorTag = fallback.actorTag
-                state.streamingAssistantText = fallback.text
-            } else {
-                state.streamingActorTag = nil
-                state.streamingAssistantText = ""
+    /// Переводит актора в фазу `Thinking`, только если у него нет выполняющегося шага и непустого стрима (SSOT
+    /// автомата внутри стора).
+    func transitionActorToThinkingIfIdle(
+        actorTag: AgentActorTag,
+        moduleSlot: AgentModelModuleKind = .thinking,
+        requireTurnInFlight: Bool = false,
+        sessionID: UUID? = nil
+    ) {
+        let targetSessionID = sessionID ?? activeSessionID
+        mutateLiveState(for: targetSessionID) { state in
+            if requireTurnInFlight, !state.isTurnInFlight {
+                return
             }
+            let hasRunningStep = state.liveStreamingSteps.contains {
+                $0.actorTag == actorTag && $0.status == .running
+            }
+            let hasNonEmptyStream = state.streamingResponsesByActorCode[actorTag.code]?
+                .text.trimmedNonEmpty != nil
+            guard !hasRunningStep, !hasNonEmptyStream else { return }
+            var entry = state.thinkingActorsByCode[actorTag.code] ?? ChatActorThinkingState(
+                actorTag: actorTag,
+                moduleSlot: moduleSlot
+            )
+            entry.moduleSlot = moduleSlot
+            state.thinkingActorsByCode[actorTag.code] = entry
         }
     }
 

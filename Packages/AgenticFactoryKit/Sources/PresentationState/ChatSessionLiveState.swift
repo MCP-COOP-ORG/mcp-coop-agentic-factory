@@ -11,7 +11,6 @@ package import Foundation
 package struct ChatSessionLiveState: Equatable, Sendable {
     package var isTurnInFlight: Bool
     package var turnStartedAt: Date?
-    package var streamingAssistantText: String
     package var streamingReasoningText: String
     package var activeModuleSlot: AgentModelModuleKind?
     package var liveStreamingSteps: [ConversationAgentStepItem]
@@ -26,12 +25,10 @@ package struct ChatSessionLiveState: Equatable, Sendable {
     package var pendingOptimisticUserMessageID: UUID?
     package var thinkingActorsByCode: [String: ChatActorThinkingState]
     package var streamingResponsesByActorCode: [String: ChatActorStreamingState]
-    package var streamingActorTag: AgentActorTag?
 
     package init(
         isTurnInFlight: Bool = false,
         turnStartedAt: Date? = nil,
-        streamingAssistantText: String = "",
         streamingReasoningText: String = "",
         activeModuleSlot: AgentModelModuleKind? = nil,
         liveStreamingSteps: [ConversationAgentStepItem] = [],
@@ -45,12 +42,10 @@ package struct ChatSessionLiveState: Equatable, Sendable {
         activeUserMessageID: UUID? = nil,
         pendingOptimisticUserMessageID: UUID? = nil,
         thinkingActorsByCode: [String: ChatActorThinkingState] = [:],
-        streamingResponsesByActorCode: [String: ChatActorStreamingState] = [:],
-        streamingActorTag: AgentActorTag? = nil
+        streamingResponsesByActorCode: [String: ChatActorStreamingState] = [:]
     ) {
         self.isTurnInFlight = isTurnInFlight
         self.turnStartedAt = turnStartedAt
-        self.streamingAssistantText = streamingAssistantText
         self.streamingReasoningText = streamingReasoningText
         self.activeModuleSlot = activeModuleSlot
         self.liveStreamingSteps = liveStreamingSteps
@@ -65,7 +60,28 @@ package struct ChatSessionLiveState: Equatable, Sendable {
         self.pendingOptimisticUserMessageID = pendingOptimisticUserMessageID
         self.thinkingActorsByCode = thinkingActorsByCode
         self.streamingResponsesByActorCode = streamingResponsesByActorCode
-        self.streamingActorTag = streamingActorTag
+    }
+
+    /// Единая точка истины (SSOT) для текущего актора, отдающего непустой потоковый ответ.
+    package var streamingActorTag: AgentActorTag? {
+        latestNonEmptyStreamingResponse?.actorTag
+    }
+
+    /// Единая точка истины (SSOT) для текста активного потокового ответа.
+    package var streamingAssistantText: String {
+        if let latest = latestNonEmptyStreamingResponse {
+            return latest.text
+        }
+        return streamingResponsesByActorCode.values
+            .sorted { ($0.startedAt, $0.actorTag.code) < ($1.startedAt, $1.actorTag.code) }
+            .first?.text ?? ""
+    }
+
+    private var latestNonEmptyStreamingResponse: ChatActorStreamingState? {
+        streamingResponsesByActorCode.values
+            .filter { $0.text.trimmedNonEmpty != nil }
+            .sorted { ($0.startedAt, $0.actorTag.code) < ($1.startedAt, $1.actorTag.code) }
+            .last
     }
 
     /// Начальное чистое состояние сессии без активного хода.
@@ -76,7 +92,6 @@ package struct ChatSessionLiveState: Equatable, Sendable {
     package mutating func resetStreaming() {
         isTurnInFlight = false
         turnStartedAt = nil
-        streamingAssistantText = ""
         streamingReasoningText = ""
         activeModuleSlot = nil
         liveStreamingSteps = []
@@ -85,6 +100,5 @@ package struct ChatSessionLiveState: Equatable, Sendable {
         pendingOptimisticUserMessageID = nil
         thinkingActorsByCode = [:]
         streamingResponsesByActorCode = [:]
-        streamingActorTag = nil
     }
 }

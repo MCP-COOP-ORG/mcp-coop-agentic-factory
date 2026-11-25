@@ -83,8 +83,7 @@ struct MultiSessionBinderIsolationTests {
         let callbacksA = LiveChatAndComposerPorts.makeTurnCallbacks(
             services: container.services,
             coordinator: coordinator,
-            sessionID: sessionA,
-            targetActor: .mainAgent
+            sessionID: sessionA
         )
         await callbacksA.onActiveModuleChanged(.mainAgent, .execution)
         await callbacksA.onChunkEmitted(.mainAgent, "Background chunk A")
@@ -130,8 +129,7 @@ struct MultiSessionBinderIsolationTests {
         let callbacksA = LiveChatAndComposerPorts.makeTurnCallbacks(
             services: container.services,
             coordinator: coordinator,
-            sessionID: sessionA,
-            targetActor: .subAgent(index: 1)
+            sessionID: sessionA
         )
 
         // Thinking-сигналы Чата A не должны появляться в активном Чате B.

@@ -84,11 +84,21 @@ package struct ChatTimelineWidget: View {
     }
 
     private var timelineScrollList: some View {
-        ScrollView(.vertical) {
+        let lastFileChangeIndex = chatSession.messages.lastIndex(where: \.hasFileChangesInTurn)
+        let lastSystemStatusIndex = chatSession.messages.lastIndex(where: { $0.role == .systemStatus })
+        return ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: DSSpacing.md) {
                 ForEach(Array(chatSession.messages.enumerated()), id: \.element.id) { index, message in
-                    trackMessageVisibility(messageBlockView(message, at: index), messageID: message.id)
-                        .id(message.id)
+                    trackMessageVisibility(
+                        messageBlockView(
+                            message,
+                            at: index,
+                            lastFileChangeIndex: lastFileChangeIndex,
+                            lastSystemStatusIndex: lastSystemStatusIndex
+                        ),
+                        messageID: message.id
+                    )
+                    .id(message.id)
                 }
 
                 ForEach(chatSession.streamingResponses) { streamState in
@@ -260,19 +270,28 @@ package struct ChatTimelineWidget: View {
     }
 
     @ViewBuilder
-    private func messageBlockView(_ message: ConversationMessage, at index: Int) -> some View {
+    private func messageBlockView(
+        _ message: ConversationMessage,
+        at index: Int,
+        lastFileChangeIndex: Int?,
+        lastSystemStatusIndex: Int?
+    ) -> some View {
         switch message.role {
         case .user:
-            userMessageBlock(message, at: index)
+            userMessageBlock(message, at: index, lastFileChangeIndex: lastFileChangeIndex)
         case .agent:
             agentMessageBlock(message, at: index)
         case .systemStatus:
-            systemStatusBlock(message, at: index)
+            systemStatusBlock(message, at: index, lastSystemStatusIndex: lastSystemStatusIndex)
         }
     }
 
-    private func userMessageBlock(_ message: ConversationMessage, at index: Int) -> some View {
-        let hasFileChangesOnward = chatSession.messages[index...].contains { $0.hasFileChangesInTurn }
+    private func userMessageBlock(
+        _ message: ConversationMessage,
+        at index: Int,
+        lastFileChangeIndex: Int?
+    ) -> some View {
+        let hasFileChangesOnward = lastFileChangeIndex.map { $0 >= index } ?? false
         var effectiveMessage = message
         if chatSession.isTurnInFlight, chatSession.activeUserMessageID == message.id {
             effectiveMessage.deliveryStatus = .inProgress
@@ -345,9 +364,13 @@ package struct ChatTimelineWidget: View {
     }
 
     @ViewBuilder
-    private func systemStatusBlock(_ message: ConversationMessage, at index: Int) -> some View {
+    private func systemStatusBlock(
+        _ message: ConversationMessage,
+        at index: Int,
+        lastSystemStatusIndex: Int?
+    ) -> some View {
         if let turnError = message.turnError {
-            let isLatestSystemStatus = chatSession.messages[(index + 1)...].allSatisfy { $0.role != .systemStatus }
+            let isLatestSystemStatus = lastSystemStatusIndex == index
             let showsQueueControls = isLatestSystemStatus && chatSession.isQueuePaused && !chatSession.queuedPrompts
                 .isEmpty
             ChatErrorCenterCardView(
