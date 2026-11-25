@@ -5,7 +5,7 @@ title: "App Composition"
 summary: "Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-25"
 unit: "AppComposition"
 execution: "main-actor"
 visibility: "public"
@@ -85,12 +85,12 @@ relations:
 Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView.
 
 ## 1. Architectural Role
-- Instantiates `RuntimeServiceGraph`, subscribes `RuntimeEventStreamBinder` to the single `AgentEventBus.subscribeDomainEvents()` stream into `WorkbenchEventDispatcher`, and delegates egress policy, session lifecycle teardown, and harness persistence to Engine Use Case coordinators (`EgressPolicyCoordinator`, `SessionLifecycleCoordinator`, `HarnessPersistenceCoordinator`).
-- Composes all seven autonomous `Feature*` widgets and `WorkbenchHeaderBreadcrumbsView` into `WorkbenchShell` (`WorkbenchRootView`) with centralized modal/escalation hosting, AppKit-shielded `BrowserWebViewHostRepresentable` injection, and the sole public boundary for `App`.
+- Instantiates `RuntimeServiceGraph` (injecting a single shared `SessionCatalogService` into `AgentKernel`), binds `RuntimeEventStreamBinder` to `AgentEventBus.subscribeDomainEvents()` -> `WorkbenchEventDispatcher`, and delegates egress policy, session teardown, and harness persistence to Engine Use Case coordinators (`EgressPolicyCoordinator`, `SessionLifecycleCoordinator`, `HarnessPersistenceCoordinator`).
+- Composes all seven autonomous `Feature*` widgets and `WorkbenchHeaderBreadcrumbsView` into `WorkbenchShell` (`WorkbenchRootView` with `navigationSearchHandler` focus routing), centralized modal/escalation hosting (`.allowForSession` vs `.allowForProject` separation), and the sole `public` boundary for `App`.
 
 ## 2. Hard Invariants & Boundaries
-- Sole target allowed to declare public symbols (AppEnvironmentContainer, WorkbenchRootView), which must never leak package-internal types.
-- Every disk, Git, Keychain, or AST/context operation triggered by UI ports executes inside @concurrent helpers off @MainActor.
+- Sole target allowed to declare `public` symbols (`AppEnvironmentContainer`, `WorkbenchRootView`, `WorkbenchSidebarCommands`), which must never leak `package`-internal types.
+- Zero synchronous Keychain or disk I/O in `init()` (`Frame 0` warms `ZeroSecretGatewayService` asynchronously in `bootstrap()`); every disk, Git, Keychain, or AST/context operation in `Live*Ports` executes inside `@concurrent` helpers off `@MainActor`.
 
 ## 3. State & Data Rules
-- Coordinates multi-session runtime bootstrapping (`ensureSessionBootstrapped`), routes all turn streaming callbacks, security audit events, and egress domain authorizations by explicit `sessionID`, and performs full per-session teardown (turn cancellation, policy/egress/secret/Micro-VM eviction, and worktree removal) on session deletion.
+- Wraps escalation continuations in `withTaskCancellationHandler` and cancels session escalations on `cancelTurn`/`stopMainAgentCascade`, resolves active-project `projectSecurityPolicy` consistently across `BrowserSessionRegistry` and `SettingsStore`, hydrates `securityAuditEvents` alongside session diagnostics, and evicts `BrowserSessionRegistry` + `TerminalSessionPool` on session deletion and `shutdown()`.

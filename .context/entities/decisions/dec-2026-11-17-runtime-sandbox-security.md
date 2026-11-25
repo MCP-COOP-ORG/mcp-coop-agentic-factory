@@ -6,7 +6,7 @@ summary: "Backend security and execution decisions covering Seatbelt/Micro-VM is
 layer: "Infrastructure"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-17"
+updated_at: "2026-11-25"
 tags: ["zero-trust-sandbox", "seatbelt-microvm", "cognitive-runtime", "decisions-api"]
 decisions:
   - id: "DEC-2026-11-17-06"
@@ -19,8 +19,8 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-17-09"
-    status: "active"
-    superseded_by: null
+    status: "superseded"
+    superseded_by: "DEC-2026-11-25-13"
   - id: "DEC-2026-11-17-10"
     status: "active"
     superseded_by: null
@@ -28,6 +28,9 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-17-12"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-25-13"
     status: "active"
     superseded_by: null
 relations: []
@@ -64,3 +67,7 @@ Active security, isolation, and runtime orchestration decisions owned by `sys-en
 ## `DEC-2026-11-17-12`: Stateless `Decisions API` (`0` Output Tokens), `5`-Contour KV-Cache & `JSONL` Ledgers
 - **Why:** Generative chat calls in `[DEC]` waste output tokens and latency, while multi-agent sessions require prefix-stable KV caching and crash-safe replay without giant inline blobs.
 - **Decision:** Power `[DEC]`, command safety, and `Foreman` loop gates via stateless `Decisions API` (`outputTokens == 0`), pin `5m` KV prefixes with `<context_graph_delta>` + `SHA-256` read deduplication, and persist per-agent `events-<role>.jsonl` ledgers with `> 64 KB` blob offloading.
+
+## `DEC-2026-11-25-13`: Three-Mode Invariant Permissions, `.allowForSession` Separation & Cooperative Proxy Cancellation
+- **Why:** Legacy `autoApprove` overlapped `Default`, conflating session-only escalation approval with `.allowForProject` silently persisted temporary domains to disk, and uncancelled `NWConnection`/escalation continuations hung stopped turns.
+- **Decision:** Consolidate permissions into 3 KV-invariant modes (`Request Review / Default / Turbo`, gating `.turbo` on Micro-VM readiness), strictly separate `.allowForSession` (in-memory session rule + proxy allowlist) from `.allowForProject` (`ProjectResourceConfig` disk persistence) over unified `LocalPermissionTokens.matchesDomainPattern`, and wrap both escalation continuations and `SandboxEgressProxyService` `NWConnection` operations in `withTaskCancellationHandler`.

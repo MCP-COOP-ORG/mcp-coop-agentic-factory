@@ -38,8 +38,8 @@ package extension QueuedPromptItem {
 
 package extension ChatSessionStore {
     /// Синхронно запускает отправку или ставит промпт в очередь на текущем тике `@MainActor` (0 мс задержки).
-    func submitOrEnqueue(_ submission: PromptTurnSubmission) {
-        guard let sessionID = activeManifest?.sessionID else { return }
+    func submitOrEnqueue(_ submission: PromptTurnSubmission, for explicitSessionID: UUID? = nil) {
+        guard let sessionID = explicitSessionID ?? activeSessionID else { return }
         guard canStartImmediateTurn(for: sessionID) else {
             appendQueuedPrompt(submission, for: sessionID)
             return
@@ -52,8 +52,8 @@ package extension ChatSessionStore {
 
     /// Отправляет промпт немедленно либо ставит в локальную FIFO-очередь текущей сессии, если ход уже идёт или очередь
     /// на паузе.
-    func enqueueOrSubmit(_ submission: PromptTurnSubmission) async {
-        guard let sessionID = activeManifest?.sessionID else { return }
+    func enqueueOrSubmit(_ submission: PromptTurnSubmission, for explicitSessionID: UUID? = nil) async {
+        guard let sessionID = explicitSessionID ?? activeSessionID else { return }
         guard canStartImmediateTurn(for: sessionID) else {
             appendQueuedPrompt(submission, for: sessionID)
             return
@@ -210,14 +210,14 @@ package extension ChatSessionStore {
                 )
             ]
         }
-        if activeManifest?.sessionID == sessionID {
+        if activeSessionID == sessionID {
             pendingGrillPayload = nil
             applyStickyTransitionForSlashSlug(
                 submission.invokedSlashCommand?.explicitDescriptor?.slug,
                 eventID: submission.id
             )
         }
-        if activeManifest?.sessionID == sessionID,
+        if activeSessionID == sessionID,
            !messages.contains(where: { $0.id == submission.id }) {
             let optimisticAttachments = submission.attachmentURLs.map { url in
                 AgentArtifactItem(
@@ -255,7 +255,7 @@ package extension ChatSessionStore {
             guard activeTurnTokenBySessionID[sessionID] == turnToken else { return }
             activeTurnTokenBySessionID.removeValue(forKey: sessionID)
             mutateLiveState(for: sessionID) { $0.resetStreaming() }
-            if activeManifest?.sessionID == sessionID {
+            if activeSessionID == sessionID {
                 applyTimelineSnapshot(snapshot)
                 markActiveUserTurnCompletedIfNeeded()
             }
@@ -294,7 +294,7 @@ package extension ChatSessionStore {
     }
 
     func cancelTurn() async {
-        guard let sessionID = activeManifest?.sessionID else {
+        guard let sessionID = activeSessionID else {
             resetStreamingState()
             return
         }

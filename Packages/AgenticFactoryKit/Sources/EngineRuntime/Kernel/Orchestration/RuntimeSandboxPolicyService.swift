@@ -76,7 +76,6 @@ package struct RuntimeChangesRevertOutcome: Sendable, Equatable {
 /// Чистый `nonisolated` сервис безопасности рабочей области, сетевого прокси, теневых клонов, Micro-VM и Git-откатов.
 package final class RuntimeSandboxPolicyService: Sendable {
     private enum Tokens {
-        static let wildcardDomainPrefix = "*."
         static let sandboxPrefix = "[SANDBOX]"
         static let shadowDiscardedMessage = "[SANDBOX] Discarded staged Shadow CoW workspace without modifying live files."
         static let unknownPushError = "git push failed"
@@ -206,21 +205,11 @@ package final class RuntimeSandboxPolicyService: Sendable {
     /// Проверяет соответствие домена белому списку проекта (точное совпадение или `*.example.com`).
     package static func isDomainAllowed(_ rawDomain: String, by project: ProjectResourceConfig?) -> Bool {
         guard let project else { return false }
-        return project.allowedNetworkDomains.contains { matchesDomainPattern($0, candidateDomain: rawDomain) }
+        return LocalPermissionTokens.isDomainAllowed(rawDomain, by: project.allowedNetworkDomains)
     }
 
     package static func matchesDomainPattern(_ rawPattern: String, candidateDomain: String) -> Bool {
-        let normalized = LocalPermissionTokens.normalizeDomain(candidateDomain)
-        let cleanPattern = LocalPermissionTokens.normalizeDomain(rawPattern)
-        guard !normalized.isEmpty, !cleanPattern.isEmpty else { return false }
-        if cleanPattern == normalized {
-            return true
-        }
-        if cleanPattern.hasPrefix(Tokens.wildcardDomainPrefix) {
-            let suffix = String(cleanPattern.dropFirst(1))
-            return normalized.hasSuffix(suffix) && normalized.count > suffix.count
-        }
-        return false
+        LocalPermissionTokens.matchesDomainPattern(rawPattern, candidateDomain: candidateDomain)
     }
 
     /// Атомарно применяет подтверждённую теневую дельту к живому воркспейсу и инвалидирует `ToolOutputReadCacheStore`.
@@ -282,6 +271,11 @@ package final class RuntimeSandboxPolicyService: Sendable {
     package func cleanupBrowserSession(_ sessionID: UUID) async {
         guard let registry = browserSessionRegistry else { return }
         await registry.invalidateSession(sessionID)
+    }
+
+    /// Очищает все активные эфемерные сессии `WKWebView` в `BrowserSessionRegistry`.
+    package func cleanupAllBrowserSessions() async {
+        await browserSessionRegistry?.invalidateAll()
     }
 
     /// Выполняет безопасный `git push` непушнутых коммитов рабочей области и возвращает типизированный

@@ -154,4 +154,105 @@ struct EgressDomainAuthorizationTests {
         )
         #expect(!allowedWithoutSession)
     }
+
+    private func makeIsolatedContainer() throws -> (container: AppEnvironmentContainer, cleanup: () -> Void) {
+        let uniqueID = UUID().uuidString
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("af-egress-container-\(uniqueID)", isDirectory: true)
+        try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
+
+        let suiteName = "ai.mcpcoop.tests.egress.container.\(uniqueID)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        let keychain = PipelineTestKeychainVault()
+
+        let container = AppEnvironmentContainer(
+            profileRootURL: rootURL,
+            userDefaults: defaults,
+            llmKeychainStore: keychain,
+            mcpKeychainStore: keychain,
+            environmentOverride: [CompositionEnvironmentTokens.disableKeychain: "1"]
+        )
+        let cleanup: () -> Void = {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: rootURL)
+        }
+        return (container, cleanup)
+    }
+
+    @Test
+    func `allowForSession открывает домен для текущей сессии без записи в паспорт проекта на диске`() async throws {
+        let (graph, projectID, cleanup) = try await makeGraphWithActiveProject()
+        defer { cleanup() }
+
+        let sessionID = try #require(await graph.kernel.sessions.keys.first)
+        var escalationCount = 0
+        graph.escalationBridge.onCommandEscalation = { _ in
+            escalationCount += 1
+            return .allowForSession
+        }
+
+        let firstAllowed = await graph.authorizeEgressDomain("session-only.example", port: 443, sessionID: sessionID)
+        #expect(firstAllowed)
+        #expect(escalationCount == 1)
+
+        let secondAllowed = await graph.authorizeEgressDomain("session-only.example", port: 443, sessionID: sessionID)
+        #expect(secondAllowed)
+        #expect(escalationCount == 1)
+
+        let reloaded = try #require(try graph.projectConfigStore.loadProjectConfig(id: projectID))
+        #expect(reloaded.allowedNetworkDomains.isEmpty)
+    }
+
+    @Test
+    func `Отмена задачи во время ожидания эскалации мгновенно разблокирует continuation с deny и очищает ModalRouter`(
+    ) async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        await container.bootstrap(awaitSessionHydration: false)
+        await container.waitForPendingSessionHydration()
+
+        let request = MCPUserEscalationRequest(
+            sessionID: container.workbench.projects.selectedSessionID,
+            serverID: "egress-proxy",
+            serverTitle: "Egress Proxy",
+            kind: .networkDomainConfirmation(domain: "cancelled.example", port: 443)
+        )
+        let escalationTask = Task {
+            await container.services.escalationBridge.resolveCommandEscalation(request)
+        }
+
+        for _ in 0 ..< 50 where container.workbench.modalRouter.pendingEscalation == nil {
+            await Task.yield()
+        }
+        #expect(container.workbench.modalRouter.pendingEscalation != nil)
+
+        escalationTask.cancel()
+        let resolution = await escalationTask.value
+        #expect(resolution == .deny)
+
+        for _ in 0 ..< 50 where container.workbench.modalRouter.pendingEscalation != nil {
+            await Task.yield()
+        }
+        #expect(container.workbench.modalRouter.pendingEscalation == nil)
+        await container.shutdown()
+    }
+
+    @Test
+    func `Удаление сессии через ProjectsStore инвалидирует сессию браузера в BrowserSessionRegistry`() async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        await container.bootstrap(awaitSessionHydration: false)
+        await container.waitForPendingSessionHydration()
+
+        let created = try #require(await container.workbench.projects.createScratchSession())
+        _ = try await container.services.browserSessionRegistry.prepareSession(sessionID: created.sessionID)
+        #expect(container.services.browserSessionRegistry.session(for: created.sessionID) != nil)
+
+        await container.workbench.projects.deleteSession(id: created.sessionID)
+        #expect(container.services.browserSessionRegistry.session(for: created.sessionID) == nil)
+        await container.shutdown()
+    }
 }

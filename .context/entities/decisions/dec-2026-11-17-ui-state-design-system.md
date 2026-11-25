@@ -6,7 +6,7 @@ summary: "Presentation and feature decisions governing zero-magic tokens, .plain
 layer: "Presentation"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-17"
+updated_at: "2026-11-25"
 tags: ["design-tokens", "plain-controls", "observable-stores", "workbench-shell"]
 decisions:
   - id: "DEC-2026-11-17-13"
@@ -24,6 +24,9 @@ decisions:
   - id: "DEC-2026-11-17-17"
     status: "active"
     superseded_by: null
+  - id: "DEC-2026-11-25-18"
+    status: "active"
+    superseded_by: null
 relations: []
 ---
 
@@ -31,9 +34,9 @@ relations: []
 
 Active presentation, state-management, and widget composition decisions owned by `sys-presentation`.
 
-## `DEC-2026-11-17-13`: Zero-Magic Tokens, Validated `AppSymbols` & `23`-Slot `ThemePalette`
+## `DEC-2026-11-17-13`: Zero-Magic Tokens, Validated `AppSymbols` & `24`-Slot `ThemePalette`
 - **Why:** Scattered hex literals, raw font/spacing numbers, and local icon enums cause visual drift and break Light/WarmGraphite theme parity.
-- **Decision:** Centralize `ThemePalette` (`23` semantic slots + `DSTone` mappers), numeric `DSSpacing`/`DSRadius`/`DSStroke`/`DSTypography` scales, KVO-based `SystemAppearanceObserver`, and the single `AppSymbols` registry inside `mod-design-system-tokens`.
+- **Decision:** Centralize `ThemePalette` (`24` semantic slots + `DSTone` mappers), numeric `DSSpacing`/`DSRadius`/`DSStroke`/`DSTypography` scales, KVO-based `SystemAppearanceObserver`, and the single `AppSymbols` registry inside `mod-design-system-tokens`.
 
 ## `DEC-2026-11-17-14`: Borderless `.plain` Primitives & `90%` Declarative UI / `10%` Isolated SDK Bridges
 - **Why:** Default bordered Aqua controls break custom IDE chrome, while exposing `SwiftTerm` or `STTextView` globally slows incremental UI builds.
@@ -50,3 +53,7 @@ Active presentation, state-management, and widget composition decisions owned by
 ## `DEC-2026-11-17-17`: Live `Bundle.module` Bilingual Localization & `AppAccessibilityIDs` Determinism
 - **Why:** Process restarts on language switches hurt UX, and localized labels make `XCUITest` selectors brittle across English and Russian locales.
 - **Decision:** Resolve `System`, `English`, and `Russian` `.lproj` bundles live from `Bundle.module` via `LanguageManager` (`100%` EN/RU parity in `Localizable.xcstrings`) and anchor every interactive control on `AppAccessibilityIDs.scopedID`.
+
+## `DEC-2026-11-25-18`: Cohesive `OrchestrationSubStates`, Hydration Buffering & Reference-Counted Async Spinners
+- **Why:** Flat 38-property store classes, unbuffered async session reloads (`S1 -> S2`), and unconditional `defer { isLoading = false }` resets caused cross-session prompt misrouting, dropped live events, and flickering loading indicators.
+- **Decision:** Partition `OrchestrationStore` state into 4 cohesive `OrchestrationSubStates` structs, clear stale timeline state immediately via `prepareForSessionSwitch` while buffering live `S2` events in `pendingHydrationEvents` and routing `.submitCurrentPrompt(sessionID:)` explicitly, and track overlapping async calls via `activeLoadCount`/`activeBusyCount`.

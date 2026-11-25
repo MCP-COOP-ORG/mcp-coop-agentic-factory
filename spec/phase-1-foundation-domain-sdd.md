@@ -1,7 +1,7 @@
 # SDD Спецификация Фазы 1: Фундамент, Домен и Системный Харнесс (`CommonFoundation`, `Domain`, `SystemHarness`)
 
 > **Документ:** Phase 1 Implementation Specification (Agentic SDD 2026)
-> **Базовая архитектура:** [swift6-modular-architecture-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/swift6-modular-architecture-sdd.md) (Разделы 3–5, 7–9)
+> **Базовая архитектура:** [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md) (Разделы 3–5, 7–9)
 > **Связанные узлы графа:** `.context/entities/modules/mod-domain.md`, `.context/entities/modules/mod-system-harness.md`
 > **Целевые таргеты:** `CommonFoundation`, `Domain`, `SystemHarness`, `CommonFoundationTests`, `DomainTests`
 > **Статус:** `✅ Completed (2026-11-14) — 0 errors, 0 warnings, 95/95 tests passing`

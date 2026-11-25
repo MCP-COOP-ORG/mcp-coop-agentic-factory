@@ -4,6 +4,7 @@
 // CONTEXT: Выделенное расширение LiveProjectsAndSettingsPorts в модуле AppComposition.
 
 import Domain
+import EngineRuntime
 import EngineSandbox
 import Foundation
 import PresentationState
@@ -59,16 +60,17 @@ extension LiveProjectsAndSettingsPorts {
         { rawDomain in
             let normalized = LocalPermissionTokens.normalizeDomain(rawDomain)
             guard !normalized.isEmpty else { return }
+            var policy = services.profileStore.projectSecurityPolicy
+            policy.allowedEgressDomains.removeAll { $0 == normalized }
+            services.profileStore.projectSecurityPolicy = policy
             guard let sessionID = coordinator.workbench?.projects.selectedSessionID,
                   let manifest = await coordinator.resolveManifest(using: services, sessionID: sessionID),
                   let projectID = manifest.projectID else {
-                var policy = services.profileStore.projectSecurityPolicy
-                policy.allowedEgressDomains.removeAll { $0 == normalized }
-                services.profileStore.projectSecurityPolicy = policy
                 return
             }
             let store = services.projectConfigStore
             try await revokeEgressDomainConcurrently(domain: normalized, projectID: projectID, store: store)
+            await coordinator.workbench?.projects.loadCatalog()
         }
     }
 
@@ -134,5 +136,114 @@ extension LiveProjectsAndSettingsPorts {
         store: ProjectConfigStore
     ) async throws {
         _ = try store.updateProjectSecurityPolicy(policy, for: projectID)
+    }
+
+    @concurrent
+    nonisolated static func saveModelCatalogOffMainActor(
+        store: ModelCatalogStore,
+        catalog: LLMModelCatalogConfiguration
+    ) async throws {
+        try store.saveCatalogConfiguration(catalog)
+    }
+
+    @concurrent
+    nonisolated static func registerOrUpdateProjectOffMainActor(
+        catalogService: SessionCatalogService,
+        url: URL
+    ) async throws -> ProjectResourceConfig {
+        try catalogService.registerOrUpdateProject(at: url)
+    }
+
+    @concurrent
+    nonisolated static func setProjectTrustOffMainActor(
+        catalogService: SessionCatalogService,
+        projectID: UUID,
+        isTrusted: Bool
+    ) async throws -> ProjectResourceConfig? {
+        try catalogService.setProjectTrust(projectID: projectID, isTrusted: isTrusted)
+    }
+
+    @concurrent
+    nonisolated static func loadProjectConfigOffMainActor(
+        store: ProjectConfigStore,
+        projectID: UUID
+    ) async throws -> ProjectResourceConfig? {
+        try store.loadProjectConfig(id: projectID)
+    }
+
+    @concurrent
+    nonisolated static func loadSettingsPayloadOffMainActor(
+        modelCatalogStore: ModelCatalogStore,
+        llmKeychainStore: any LLMKeychainStoring
+    ) async -> (
+        modelCatalog: LLMModelCatalogConfiguration,
+        configuredIDs: Set<UUID>
+    ) {
+        let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
+            ?? LLMModelCatalogConfiguration()
+
+        var configuredIDs: Set<UUID> = []
+        for model in modelCatalog.models {
+            if let key = try? llmKeychainStore.loadAPIKey(forModelID: model.id),
+               !key.isEmpty {
+                configuredIDs.insert(model.id)
+            }
+        }
+        return (modelCatalog, configuredIDs)
+    }
+
+    @concurrent
+    nonisolated static func saveAPIKeyOffMainActor(
+        store: any LLMKeychainStoring,
+        modelID: UUID,
+        apiKey: String
+    ) async throws {
+        try store.saveAPIKey(apiKey, forModelID: modelID)
+    }
+
+    @concurrent
+    nonisolated static func deleteAPIKeyOffMainActor(
+        store: any LLMKeychainStoring,
+        modelID: UUID
+    ) async throws {
+        try store.deleteAPIKey(forModelID: modelID)
+    }
+
+    @concurrent
+    nonisolated static func hasAPIKeyOffMainActor(
+        store: any LLMKeychainStoring,
+        modelID: UUID
+    ) async -> Bool {
+        guard let stored = try? store.loadAPIKey(forModelID: modelID) else {
+            return false
+        }
+        return !stored.isEmpty
+    }
+
+    @concurrent
+    nonisolated static func loadProjectsCatalogOffMainActor(
+        catalogService: SessionCatalogService
+    ) async throws -> (projects: [ProjectResourceConfig], sessions: [AgentSessionManifest]) {
+        let projects = try catalogService.loadAllProjects()
+        let sessions = try await catalogService.loadAllSessionManifests()
+        return (projects, sessions)
+    }
+
+    @concurrent
+    nonisolated static func addAllowedDomainOffMainActor(
+        catalogService: SessionCatalogService,
+        projectID: UUID,
+        domain: String
+    ) async throws -> ProjectResourceConfig? {
+        try catalogService.addAllowedNetworkDomain(domain, projectID: projectID)
+    }
+
+    @concurrent
+    nonisolated static func removeAllowedDomainOffMainActor(
+        catalogService: SessionCatalogService,
+        projectID: UUID,
+        domain: String
+    ) async throws -> ProjectResourceConfig? {
+        try catalogService.removeAllowedNetworkDomain(domain, projectID: projectID)
     }
 }

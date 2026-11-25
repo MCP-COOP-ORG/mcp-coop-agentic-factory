@@ -30,6 +30,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore+Telemetry.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationSubStates.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationErrorFormatting.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+OrchestrationAndInspector.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+Telemetry.swift"
@@ -106,12 +107,12 @@ relations:
 Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds.
 
 ## 1. Architectural Role
-- Houses `AppWorkspaceContext` (SSOT for selected project/session/actor/Micro-VM readiness), `WorkbenchEventDispatcher` (single UDF `reduce(RuntimeDomainEvent)` / `dispatch(WorkbenchAction)` hub), `ProjectsStore`, `ChatSessionStore`, `PromptComposerStore`, `OrchestrationStore` (with 4 ISP sub-ports), `SourceControlStore`, `DiagnosticsStore`, `BrowserSessionStore`, `SettingsStore`, `ModalRouter`, and pure UI-only `Projections/`.
-- Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, enforces `private(set)`/`internal(set)` intent mutations, and supplies instant `.previewMock` factories.
+- Houses `AppWorkspaceContext` (SSOT for selected project/session/actor/Micro-VM readiness), `WorkbenchEventDispatcher` (single UDF `reduce(RuntimeDomainEvent)` / `dispatch(WorkbenchAction)` hub), `ProjectsStore`, `ChatSessionStore`, `PromptComposerStore`, `OrchestrationStore` (backed by 4 cohesive `OrchestrationSubStates` and 4 ISP sub-ports), `SourceControlStore`, `DiagnosticsStore`, `BrowserSessionStore`, `SettingsStore`, `ModalRouter`, and pure UI-only `Projections/`.
+- Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, coalesces duplicate escalation IDs with targeted `cancelEscalation(id:)` in `ModalRouter`, and supplies instant `.previewMock` factories.
 
 ## 2. Hard Invariants & Boundaries
-- Depends solely on Domain; forbids SwiftUI, AppKit, WebKit, Engine*, or PlatformServices imports and never performs direct disk, Git, or network I/O.
+- Depends solely on `Domain` and `CommonFoundation`; forbids `SwiftUI`, `AppKit`, `WebKit`, `Engine*`, or `PlatformServices` imports and never performs direct disk, Git, or network I/O.
 
 ## 3. State & Data Rules
-- Isolates live turn execution buffers (`ChatSessionStore.liveStateBySessionID`, including per-session FIFO `queuedPrompts`, `isQueuePaused`, `thinkingActorsByCode`, and `activeUserMessageID`), composer drafts (`PromptComposerStore.draftsBySessionID`), and pipeline activity (`OrchestrationStore.liveActivityBySessionID`) per `sessionID`, projecting only the selected session to UI views.
-- Enforces stale-await `activeSessionID == sessionID` guards across all async store loaders and mutators so background turns or slow reloads never overwrite another open chat; subagent responses preserve active main-agent conveyor operations.
+- Isolates live turn buffers (`ChatSessionStore.liveStateBySessionID`), composer drafts (`PromptComposerStore.draftsBySessionID`), and pipeline activity (`OrchestrationStore.liveActivityBySessionID`) per `sessionID`; on `S1 -> S2` switch, `prepareForSessionSwitch` clears stale `S1` state immediately, buffers incoming `S2` events in `pendingHydrationEvents` until `loadTimeline` replays them, and routes `.submitCurrentPrompt(sessionID:)` strictly to the explicit `sessionID`.
+- Enforces stale-await `activeSessionID == sessionID` guards and reference-counted `activeLoadCount`/`activeBusyCount` spinners across async loaders while preserving accumulated `securityAuditEvents` across snapshot refreshes.

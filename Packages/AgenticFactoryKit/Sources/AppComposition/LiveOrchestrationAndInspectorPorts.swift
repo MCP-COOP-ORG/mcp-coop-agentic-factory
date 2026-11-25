@@ -24,7 +24,7 @@ enum LiveOrchestrationAndInspectorPorts {
             setSlotModelChain: makeSetSlotModelChainHandler(services: services),
             resetSlotToGlobalDefault: makeResetSlotHandler(services: services),
             saveSubagentGridSnapshot: makeSaveGridSnapshotHandler(services: services),
-            stopMainAgentCascade: makeStopMainAgentHandler(services: services)
+            stopMainAgentCascade: makeStopMainAgentHandler(services: services, coordinator: coordinator)
         )
         let harness = HarnessActionPort(
             setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services, coordinator: coordinator),
@@ -67,7 +67,7 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph,
         add: Bool
     ) -> OrchestrationActionPort.AssignSlotHandler {
-        { try mutateModelSlot(services: services, actorTag: $1, slot: $2, modelID: $3, add: add) }
+        { try await mutateModelSlot(store: services.modelCatalogStore, actorTag: $1, slot: $2, modelID: $3, add: add) }
     }
 
     private static func makeSaveMCPSecretHandler(
@@ -178,10 +178,12 @@ enum LiveOrchestrationAndInspectorPorts {
     }
 
     private static func makeStopMainAgentHandler(
-        services: RuntimeServiceGraph
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
     ) -> @MainActor (UUID?) async -> Void {
         { sessionID in
             if let sessionID {
+                coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
                 await services.turnOrchestrator.stopAgent(sessionID: sessionID, actorTag: .mainAgent)
             }
         }
@@ -341,14 +343,15 @@ enum LiveOrchestrationAndInspectorPorts {
         )
     }
 
-    private static func mutateModelSlot(
-        services: RuntimeServiceGraph,
+    @concurrent
+    private nonisolated static func mutateModelSlot(
+        store: ModelCatalogStore,
         actorTag: AgentActorTag,
         slot: AgentModelModuleKind,
         modelID: UUID,
         add: Bool
-    ) throws {
-        var catalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
+    ) async throws {
+        var catalog = (try? store.loadCatalogConfiguration())
             ?? LLMModelCatalogConfiguration()
         var agentChains = catalog.moduleChainsByAgent[actorTag.code] ?? [:]
         var chain = agentChains[slot.rawValue] ?? []
@@ -362,7 +365,7 @@ enum LiveOrchestrationAndInspectorPorts {
             agentChains[slot.rawValue] = chain.isEmpty ? nil : chain
         }
         catalog.moduleChainsByAgent[actorTag.code] = agentChains
-        try services.modelCatalogStore.saveCatalogConfiguration(catalog)
+        try store.saveCatalogConfiguration(catalog)
     }
 
     private static func saveMCPServerConfiguration(

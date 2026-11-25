@@ -106,19 +106,11 @@ package final class RuntimeEventStreamBinder {
 
         services.escalationBridge.onCommandEscalation = { [weak self] request in
             guard let self else { return .deny }
-            return await withCheckedContinuation { continuation in
-                self.workbench.modalRouter.enqueueEscalation(.mcp(request)) { resolution in
-                    continuation.resume(returning: resolution)
-                }
-            }
+            return await self.resolveMCPEscalation(request)
         }
         services.escalationBridge.onMCPServerEscalation = { [weak self] request in
             guard let self else { return false }
-            let resolution = await withCheckedContinuation { continuation in
-                self.workbench.modalRouter.enqueueEscalation(.mcp(request)) { decision in
-                    continuation.resume(returning: decision)
-                }
-            }
+            let resolution = await self.resolveMCPEscalation(request)
             return resolution.isApproved
         }
         services.escalationBridge.onShadowDeltaStaged = { [weak self] delta in
@@ -126,6 +118,25 @@ package final class RuntimeEventStreamBinder {
             self.services.stagedShadowDeltasByID[delta.id] = delta
             if self.workbench.projects.selectedSessionID == delta.sessionID {
                 self.workbench.modalRouter.present(.shadowDryRunReview(sessionID: delta.sessionID))
+            }
+        }
+    }
+
+    private func resolveMCPEscalation(_ request: MCPUserEscalationRequest) async -> AgentEscalationResolution {
+        let requestID = request.id
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: .deny)
+                    return
+                }
+                self.workbench.modalRouter.enqueueEscalation(.mcp(request)) { resolution in
+                    continuation.resume(returning: resolution)
+                }
+            }
+        } onCancel: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.workbench.modalRouter.cancelEscalation(id: requestID, defaultResolution: .deny)
             }
         }
     }
@@ -149,6 +160,7 @@ package final class RuntimeEventStreamBinder {
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
         workbench.dispatcher.cancelPendingPulseTasks()
+        workbench.modalRouter.cancelAllEscalations()
         workbench.dispatcher.onBackgroundSessionEvent = nil
         workbench.dispatcher.onFileChanged = nil
         workbench.dispatcher.onSubagentWorking = nil
@@ -190,6 +202,7 @@ package final class RuntimeEventStreamBinder {
             return
         }
 
+        workbench.chatSession.prepareForSessionSwitch(sessionID)
         workbench.orchestration.resetTelemetrySelections(resetSessionCounters: true)
         sessionReloadTask = Task { [weak self] in
             await self?.reloadSessionNow(sessionID)
@@ -246,11 +259,15 @@ package final class RuntimeEventStreamBinder {
         }
         let liveState = workbench.chatSession.liveStateBySessionID[sessionID] ?? .idle
         let currentBadge = liveState.activeSandboxContourBadge
+        let blockedThreatsCount = max(
+            liveState.blockedSecurityEventsCount,
+            workbench.diagnostics.blockedSecurityEventsCount
+        )
         workbench.chatSession.updateSandboxContourBadge(
             ActiveSandboxContourBadge(
                 tier: activeTier,
                 isShadowDryRunActive: currentBadge.isShadowDryRunActive,
-                blockedThreatsCount: liveState.blockedSecurityEventsCount,
+                blockedThreatsCount: blockedThreatsCount,
                 latestEventKind: currentBadge.latestEventKind
             ),
             sessionID: sessionID

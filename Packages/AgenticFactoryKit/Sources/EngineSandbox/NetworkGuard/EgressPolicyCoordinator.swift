@@ -46,7 +46,6 @@ package final class EgressPolicyCoordinator: Sendable {
         static let escalationServerID = "sandbox.egress.proxy"
         static let escalationServerTitle = "Sandbox Egress Proxy"
         static let wwwSubdomainPrefix = "www."
-        static let wildcardDomainPrefix = "*."
     }
 
     private let egressProxyService: SandboxEgressProxyService
@@ -126,6 +125,11 @@ package final class EgressPolicyCoordinator: Sendable {
             hooks.recordDomainResolution(.approveOnce, normalizedDomain, activeProjectID, sessionID)
             return true
 
+        case .allowForSession:
+            await allowDomainAndCompanionInSessionProxy(normalizedDomain, sessionID: sessionID)
+            hooks.recordDomainResolution(.allowForSession, normalizedDomain, activeProjectID, sessionID)
+            return true
+
         case .allowForProject:
             await allowDomainAndCompanionInSessionProxy(normalizedDomain, sessionID: sessionID)
             if let projectID = activeProjectID {
@@ -148,21 +152,7 @@ package final class EgressPolicyCoordinator: Sendable {
     /// Проверяет соответствие домена белому списку проекта (точное совпадение или `*.example.com`).
     package static func isDomainAllowed(_ rawDomain: String, by project: ProjectResourceConfig?) -> Bool {
         guard let project else { return false }
-        return project.allowedNetworkDomains.contains { matchesDomainPattern($0, candidateDomain: rawDomain) }
-    }
-
-    private static func matchesDomainPattern(_ rawPattern: String, candidateDomain: String) -> Bool {
-        let normalized = LocalPermissionTokens.normalizeDomain(candidateDomain)
-        let cleanPattern = LocalPermissionTokens.normalizeDomain(rawPattern)
-        guard !normalized.isEmpty, !cleanPattern.isEmpty else { return false }
-        if cleanPattern == normalized {
-            return true
-        }
-        if cleanPattern.hasPrefix(Tokens.wildcardDomainPrefix) {
-            let suffix = String(cleanPattern.dropFirst(1))
-            return normalized.hasSuffix(suffix) && normalized.count > suffix.count
-        }
-        return false
+        return LocalPermissionTokens.isDomainAllowed(rawDomain, by: project.allowedNetworkDomains)
     }
 
     private func allowDomainAndCompanionInSessionProxy(

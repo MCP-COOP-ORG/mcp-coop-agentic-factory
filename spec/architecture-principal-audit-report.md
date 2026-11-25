@@ -3,7 +3,7 @@
 > **Роль аудитора:** Principal Software Architect & Principal Swift 6.2 / macOS Engineer  
 > **Объект аудита:** `App/` + `Packages/AgenticFactoryKit/` (`Package.swift`, `Sources/*`, `Tests/*`)  
 > **Режим:** Strict Read-Only (`0` изменений в коде, легаси-контуры `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и `.context/` не затронуты)  
-> **Базовые эталоны:** [swift6-modular-architecture-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/swift6-modular-architecture-sdd.md), [phase-4-features-and-workbench-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-4-features-and-workbench-sdd.md), [AGENTS.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.agents/plugins/mcp-coop/rules/AGENTS.md)
+> **Базовые эталоны:** [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md), [phase-4-features-and-workbench-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-4-features-and-workbench-sdd.md), [AGENTS.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.agents/plugins/mcp-coop/rules/AGENTS.md)
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Документ:** Feature & Architecture Specification (SDD)
 > **Продукт:** `MCP COOP` (`AgenticFactoryKit`, macOS 26+, Swift 6.2+)
-> **Базовая архитектура:** [swift6-modular-architecture-sdd.md](swift6-modular-architecture-sdd.md)
+> **Базовая архитектура:** [mcp-coop-architecture-v2-master-sdd.md](mcp-coop-architecture-v2-master-sdd.md)
 > **Статус:** `Draft — на ревью спецификации и архитектуры (до составления плана реализации)`
 > **Дата:** `2026-11-20`
 

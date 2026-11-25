@@ -2,7 +2,7 @@
 
 > **Документ:** Feature & Architecture Specification (SDD — As-Built SSOT)
 > **Продукт:** `MCP COOP` (`AgenticFactoryKit`, macOS 26+, Swift 6.2+)
-> **Базовая архитектура:** [swift6-modular-architecture-sdd.md](swift6-modular-architecture-sdd.md)
+> **Базовая архитектура:** [mcp-coop-architecture-v2-master-sdd.md](mcp-coop-architecture-v2-master-sdd.md)
 > **Референс смежной фичи:** [pipeline-mission-control-sdd.md](pipeline-mission-control-sdd.md)
 > **Контракт `.context/`:** [con-context-graph-mission-map.md](../.context/entities/contracts/con-context-graph-mission-map.md)
 > **Статус:** `✅ Implemented — коммит 27ce37f (365/365 тестов, 0 audit issues, .context/ errors=0 | warnings=0)`

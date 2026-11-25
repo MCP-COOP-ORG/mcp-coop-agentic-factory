@@ -19,6 +19,7 @@ package enum LocalPermissionTokens: Sendable {
     private static let ipv6OpenBracket = "["
     private static let ipv6CloseBracket = "]"
     private static let trailingDot: Character = "."
+    private static let wildcardDomainPrefix = "*."
 
     /// Нормализует одиночное доменное имя.
     package static func normalizeDomain(_ rawDomain: String) -> String {
@@ -43,6 +44,26 @@ package enum LocalPermissionTokens: Sendable {
             result.append(normalized)
         }
         return result
+    }
+
+    /// Проверяет соответствие домена шаблону (точное совпадение или `*.example.com`).
+    package static func matchesDomainPattern(_ rawPattern: String, candidateDomain: String) -> Bool {
+        let normalized = normalizeDomain(candidateDomain)
+        let cleanPattern = normalizeDomain(rawPattern)
+        guard !normalized.isEmpty, !cleanPattern.isEmpty else { return false }
+        if cleanPattern == normalized {
+            return true
+        }
+        if cleanPattern.hasPrefix(wildcardDomainPrefix) {
+            let suffix = String(cleanPattern.dropFirst())
+            return normalized.hasSuffix(suffix) && normalized.count > suffix.count
+        }
+        return false
+    }
+
+    /// Проверяет, разрешён ли домен хотя бы одним шаблоном из списка `allowedDomains`.
+    package static func isDomainAllowed(_ rawDomain: String, by allowedDomains: [String]) -> Bool {
+        allowedDomains.contains { matchesDomainPattern($0, candidateDomain: rawDomain) }
     }
 }
 
@@ -141,6 +162,7 @@ package enum CommandPermissionGateDecision: Sendable, Equatable, Hashable {
 package enum AgentEscalationResolution: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
     case deny
     case approveOnce
+    case allowForSession
     case allowForProject
 
     package var isApproved: Bool {

@@ -157,9 +157,7 @@ extension SandboxEgressProxyService {
             return true
         }
         return allowedSet.contains { pattern in
-            guard pattern.hasPrefix(Wire.wildcardDomainPrefix) else { return false }
-            let suffix = String(pattern.dropFirst(1))
-            return domain.hasSuffix(suffix) && domain.count > suffix.count
+            LocalPermissionTokens.matchesDomainPattern(pattern, candidateDomain: domain)
         }
     }
 
@@ -204,21 +202,25 @@ extension SandboxEgressProxyService {
         _ connection: NWConnection,
         on queue: DispatchQueue
     ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            let box = MutexBox<CheckedContinuation<Void, any Error>?>(continuation)
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    box.swap(nil)?.resume()
-                case let .failed(err):
-                    box.swap(nil)?.resume(throwing: err)
-                case .cancelled:
-                    box.swap(nil)?.resume(throwing: CancellationError())
-                default:
-                    break
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let box = MutexBox<CheckedContinuation<Void, any Error>?>(continuation)
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        box.swap(nil)?.resume()
+                    case let .failed(err):
+                        box.swap(nil)?.resume(throwing: err)
+                    case .cancelled:
+                        box.swap(nil)?.resume(throwing: CancellationError())
+                    default:
+                        break
+                    }
                 }
+                connection.start(queue: queue)
             }
-            connection.start(queue: queue)
+        } onCancel: {
+            connection.cancel()
         }
     }
 
@@ -257,26 +259,35 @@ extension SandboxEgressProxyService {
     }
 
     private nonisolated static func receiveOnce(from connection: NWConnection) async throws -> (Data?, Bool) {
-        try await withCheckedThrowingContinuation { cont in
-            connection.receive(minimumIncompleteLength: 1, maximumLength: Wire.relayChunkBytes) { data, _, done, err in
-                if let err {
-                    cont.resume(throwing: err)
-                } else {
-                    cont.resume(returning: (data, done))
-                }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { cont in
+                connection
+                    .receive(minimumIncompleteLength: 1, maximumLength: Wire.relayChunkBytes) { data, _, done, err in
+                        if let err {
+                            cont.resume(throwing: err)
+                        } else {
+                            cont.resume(returning: (data, done))
+                        }
+                    }
             }
+        } onCancel: {
+            connection.cancel()
         }
     }
 
     nonisolated static func sendAll(_ data: Data, on connection: NWConnection) async throws {
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
-            connection.send(content: data, completion: .contentProcessed { err in
-                if let err {
-                    cont.resume(throwing: err)
-                } else {
-                    cont.resume()
-                }
-            })
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
+                connection.send(content: data, completion: .contentProcessed { err in
+                    if let err {
+                        cont.resume(throwing: err)
+                    } else {
+                        cont.resume()
+                    }
+                })
+            }
+        } onCancel: {
+            connection.cancel()
         }
     }
 

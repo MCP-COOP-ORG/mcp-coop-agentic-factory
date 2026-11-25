@@ -33,10 +33,7 @@ enum LiveChatAndComposerPorts {
                 sessionID: $0,
                 submission: $1
             ) },
-            cancelTurn: { sessionID in
-                services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
-                await services.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
-            },
+            cancelTurn: makeCancelTurnHandler(services: services, coordinator: coordinator),
             rollbackToUserPrompt: makeRollbackHandler(services: services, coordinator: coordinator),
             submitGrillAnswers: makeGrillHandler(services: services, coordinator: coordinator),
             acceptLearnProposal: { try await handleAcceptLearnProposal(
@@ -70,6 +67,17 @@ enum LiveChatAndComposerPorts {
             rateAgentTurn: makeRateTurnHandler(services: services),
             recordInteractiveOutcome: makeInteractiveOutcomeHandler(services: services)
         )
+    }
+
+    private static func makeCancelTurnHandler(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> @MainActor (UUID) async -> Void {
+        { sessionID in
+            coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
+            services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
+            await services.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
+        }
     }
 
     private static func makeDismissStickyModeHandler(
@@ -172,7 +180,9 @@ enum LiveChatAndComposerPorts {
                             onSegment(segment)
                         }
                     } catch {
-                        // Остановка микрофонного потока управляется SpeechAnalyzerService.
+                        if !Task.isCancelled {
+                            coordinator.workbench?.promptComposer.applyVoiceFailure(error)
+                        }
                     }
                 }
             },

@@ -113,6 +113,91 @@ extension LiveChatAndComposerPorts {
     }
 
     @concurrent
+    static func scanHarnessOffMainActor(
+        harnessScanner: WorkspaceHarnessScanner,
+        workspaceAuthority: WorkspaceAuthority,
+        homeDirectoryURL: URL
+    ) async -> HarnessCatalogSnapshot {
+        harnessScanner.scanHarness(
+            workspaceAuthority: workspaceAuthority,
+            homeDirectoryURL: homeDirectoryURL
+        )
+    }
+
+    struct TurnPreparationOffloadInput: Sendable {
+        let authority: WorkspaceAuthority
+        let projectID: UUID?
+        let fallbackProjects: [ProjectResourceConfig]
+        let cachedContextGraph: ContextGraphSnapshot?
+        let ingestedAttachments: [AgentArtifactItem]
+        let agentCatalogStore: AgentCatalogStore
+        let modelCatalogStore: ModelCatalogStore
+        let projectConfigStore: ProjectConfigStore
+        let contextGraphScanner: any WorkspaceContextGraphScanning
+        let artifactStore: any SessionArtifactStoring
+    }
+
+    struct TurnPreparationPayload: Sendable {
+        let agentCatalog: AgentCatalogConfiguration
+        let modelCatalog: LLMModelCatalogConfiguration
+        let contextGraph: ContextGraphSnapshot
+        let projectName: String
+        let contextSupplement: String
+    }
+
+    @concurrent
+    static func prepareTurnResourcesOffMainActor(
+        _ input: TurnPreparationOffloadInput
+    ) async -> TurnPreparationPayload {
+        let agentCatalog = (try? input.agentCatalogStore.loadCatalogConfiguration())
+            ?? .defaultSquadConfiguration()
+        let modelCatalog = (try? input.modelCatalogStore.loadCatalogConfiguration())
+            ?? LLMModelCatalogConfiguration()
+        let contextGraph = input.cachedContextGraph
+            ?? input.contextGraphScanner.scanContextGraph(workspaceAuthority: input.authority)
+        let project: ProjectResourceConfig? = if let projectID = input.projectID {
+            input.fallbackProjects.first(where: { $0.id == projectID })
+                ?? (try? input.projectConfigStore.loadProjectConfig(id: projectID))
+        } else {
+            nil
+        }
+        let contextSupplement = input.artifactStore.buildPromptContextSupplement(for: input.ingestedAttachments)
+        return TurnPreparationPayload(
+            agentCatalog: agentCatalog,
+            modelCatalog: modelCatalog,
+            contextGraph: contextGraph,
+            projectName: project?.name ?? SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
+            contextSupplement: contextSupplement
+        )
+    }
+
+    struct CompactionPreparationInput: Sendable {
+        let authority: WorkspaceAuthority
+        let homeDirectoryURL: URL
+        let rawPrompt: String
+        let harnessScanner: WorkspaceHarnessScanner
+        let modelCatalogStore: ModelCatalogStore
+        let slashAndMentionService: RuntimeSlashAndMentionService
+    }
+
+    @concurrent
+    static func prepareCompactionOffMainActor(
+        _ input: CompactionPreparationInput
+    ) async -> (parsed: ParsedSlashCommandInvocation, candidateModels: [LLMModelDescriptor]) {
+        let harnessCatalog = input.harnessScanner.scanHarness(
+            workspaceAuthority: input.authority,
+            homeDirectoryURL: input.homeDirectoryURL
+        )
+        let parsed = input.slashAndMentionService.parseSlashInput(
+            prompt: input.rawPrompt,
+            harnessCatalog: harnessCatalog
+        )
+        let modelCatalog = (try? input.modelCatalogStore.loadCatalogConfiguration())
+            ?? LLMModelCatalogConfiguration()
+        return (parsed, modelCatalog.models)
+    }
+
+    @concurrent
     static func recordInteractiveOutcomeOffMainActor(
         catalogService: SessionCatalogService,
         sessionID: UUID,

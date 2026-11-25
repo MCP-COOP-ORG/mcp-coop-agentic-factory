@@ -15,7 +15,6 @@ private enum ModalRouterTokens {
     static let diffPrefix = "modal.diff."
     static let browserTakeoverPrefix = "modal.browser-takeover."
     static let shadowDryRunPrefix = "modal.shadow-dry-run."
-    static let experimentalModalV2ID = "modal.experimental-v2"
     static let separator = ":"
 }
 
@@ -35,7 +34,6 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
     case diffViewer(sessionID: UUID, initialFilePath: String?)
     case browserTakeover(sessionID: UUID)
     case shadowDryRunReview(sessionID: UUID)
-    case experimentalModalV2
 
     package var id: String {
         switch self {
@@ -48,8 +46,6 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
             return ModalRouterTokens.browserTakeoverPrefix + sessionID.uuidString
         case let .shadowDryRunReview(sessionID):
             return ModalRouterTokens.shadowDryRunPrefix + sessionID.uuidString
-        case .experimentalModalV2:
-            return ModalRouterTokens.experimentalModalV2ID
         }
     }
 }
@@ -151,7 +147,7 @@ package struct WorkbenchAlertBanner: Identifiable, Equatable {
 package final class ModalRouter {
     private struct QueuedEscalation {
         let request: WorkbenchEscalationRequest
-        let onResolve: (AgentEscalationResolution) -> Void
+        var handlers: [(AgentEscalationResolution) -> Void]
     }
 
     package private(set) var activeSheet: WorkbenchModalDestination?
@@ -186,10 +182,11 @@ package final class ModalRouter {
         _ request: WorkbenchEscalationRequest,
         onResolve: @escaping (AgentEscalationResolution) -> Void = { _ in }
     ) {
-        guard !escalationQueue.contains(where: { $0.request.id == request.id }) else {
+        if let existingIndex = escalationQueue.firstIndex(where: { $0.request.id == request.id }) {
+            escalationQueue[existingIndex].handlers.append(onResolve)
             return
         }
-        escalationQueue.append(QueuedEscalation(request: request, onResolve: onResolve))
+        escalationQueue.append(QueuedEscalation(request: request, handlers: [onResolve]))
         syncEscalationHead()
     }
 
@@ -198,7 +195,22 @@ package final class ModalRouter {
         guard !escalationQueue.isEmpty else { return }
         let completed = escalationQueue.removeFirst()
         syncEscalationHead()
-        completed.onResolve(resolution)
+        for handler in completed.handlers {
+            handler(resolution)
+        }
+    }
+
+    /// Отменяет конкретную ожидающую эскалацию по идентификатору и уведомляет все её обработчики.
+    package func cancelEscalation(
+        id: UUID,
+        defaultResolution: AgentEscalationResolution = .deny
+    ) {
+        guard let index = escalationQueue.firstIndex(where: { $0.request.id == id }) else { return }
+        let removed = escalationQueue.remove(at: index)
+        syncEscalationHead()
+        for handler in removed.handlers {
+            handler(defaultResolution)
+        }
     }
 
     /// Отменяет все ожидающие эскалации конкретной сессии с переданным вердиктом по умолчанию.
@@ -220,7 +232,9 @@ package final class ModalRouter {
         escalationQueue = kept
         syncEscalationHead()
         for entry in removed {
-            entry.onResolve(defaultResolution)
+            for handler in entry.handlers {
+                handler(defaultResolution)
+            }
         }
     }
 
@@ -231,7 +245,9 @@ package final class ModalRouter {
         escalationQueue.removeAll()
         syncEscalationHead()
         for entry in drained {
-            entry.onResolve(defaultResolution)
+            for handler in entry.handlers {
+                handler(defaultResolution)
+            }
         }
     }
 

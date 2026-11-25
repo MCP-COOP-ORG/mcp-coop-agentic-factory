@@ -105,7 +105,8 @@ package actor AgentKernel {
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
         rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
-        eventBus: AgentEventBus = AgentEventBus()
+        eventBus: AgentEventBus = AgentEventBus(),
+        catalogService: SessionCatalogService? = nil
     ) {
         self.scratchProvider = scratchProvider
         self.snapshotService = snapshotService
@@ -117,7 +118,7 @@ package actor AgentKernel {
         self.promptCacheCoordinator = promptCacheCoordinator
         self.readCacheStore = readCacheStore
         self.rateLimitCoordinator = rateLimitCoordinator
-        self.catalogService = SessionCatalogService(
+        self.catalogService = catalogService ?? SessionCatalogService(
             projectConfigStore: projectConfigStore,
             sessionStore: sessionStore,
             scratchProvider: scratchProvider,

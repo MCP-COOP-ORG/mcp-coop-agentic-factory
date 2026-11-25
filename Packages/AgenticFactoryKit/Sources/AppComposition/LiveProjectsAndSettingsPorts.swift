@@ -56,7 +56,7 @@ package enum LiveProjectsAndSettingsPorts {
     ) -> SettingsActionPort {
         var port = SettingsActionPort(
             loadSettings: {
-                await buildSettingsSnapshot(services: services)
+                await buildSettingsSnapshot(services: services, coordinator: coordinator)
             },
             saveThemeMode: { mode in
                 services.profileStore.themeMode = mode
@@ -90,7 +90,7 @@ package enum LiveProjectsAndSettingsPorts {
                 services.workspaceSystem.pickExternalIDEApplication()
             },
             saveModelCatalog: { catalog in
-                try services.modelCatalogStore.saveCatalogConfiguration(catalog)
+                try await saveModelCatalogOffMainActor(store: services.modelCatalogStore, catalog: catalog)
                 if let activeSessionID = coordinator.workbench?.orchestration.activeSessionID {
                     await coordinator.workbench?.orchestration.loadOrchestration(for: activeSessionID)
                 }
@@ -109,7 +109,10 @@ package enum LiveProjectsAndSettingsPorts {
         return port
     }
 
-    private static func buildSettingsSnapshot(services: RuntimeServiceGraph) async -> SettingsSnapshot {
+    private static func buildSettingsSnapshot(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) async -> SettingsSnapshot {
         let profile = services.profileStore
         services.languageManager.currentLanguage = profile.languageCode
 
@@ -119,6 +122,9 @@ package enum LiveProjectsAndSettingsPorts {
             llmKeychainStore: services.llmKeychainStore
         )
         let ociStatus = await loadOCIImageStatusConcurrently(manager: services.ociImageManager)
+        let activeProjectPolicy = coordinator.workbench?.projects.selectedSession
+            .flatMap { coordinator.workbench?.projects.matchingProject(for: $0)?.projectSecurityPolicy }
+            ?? profile.projectSecurityPolicy
 
         return SettingsSnapshot(
             themeMode: profile.themeMode,
@@ -129,7 +135,7 @@ package enum LiveProjectsAndSettingsPorts {
             sandboxRoutingPolicy: profile.sandboxRoutingPolicy,
             ociImageStatus: ociStatus,
             sandboxResourceQuota: profile.sandboxResourceQuota,
-            projectSecurityPolicy: profile.projectSecurityPolicy,
+            projectSecurityPolicy: activeProjectPolicy,
             autoCleanEmptyScratchSessions: profile.autoCleanEmptyScratchSessions,
             externalIDE: profile.externalIDE,
             installedIDEs: installedIDEs,
@@ -145,11 +151,10 @@ package enum LiveProjectsAndSettingsPorts {
         let lifecycle = makeSessionLifecycleCoordinator(services: services, coordinator: coordinator)
         return ProjectsActionPort(
             loadCatalog: makeLoadCatalogHandler(services: services),
-            pickAndAddProject: {
-                guard let selectedURL = services.workspaceSystem.pickProjectDirectory() else { return nil }
-                return try services.catalogService.registerOrUpdateProject(at: selectedURL)
+            pickAndAddProject: makePickAndAddProjectHandler(services: services),
+            addProjectAtURL: {
+                try await registerOrUpdateProjectOffMainActor(catalogService: services.catalogService, url: $0)
             },
-            addProjectAtURL: { try services.catalogService.registerOrUpdateProject(at: $0) },
             removeProject: { try await lifecycle.removeProjectWithSessions(projectID: $0) },
             setProjectTrusted: {
                 try await updateProjectTrust(services: services, coordinator: coordinator, projectID: $0, isTrusted: $1)
@@ -189,6 +194,18 @@ package enum LiveProjectsAndSettingsPorts {
                 add: false
             ) }
         )
+    }
+
+    private static func makePickAndAddProjectHandler(
+        services: RuntimeServiceGraph
+    ) -> @MainActor () async throws -> ProjectResourceConfig? {
+        {
+            guard let selectedURL = services.workspaceSystem.pickProjectDirectory() else { return nil }
+            return try await registerOrUpdateProjectOffMainActor(
+                catalogService: services.catalogService,
+                url: selectedURL
+            )
+        }
     }
 
     private static func makeLoadCatalogHandler(
@@ -302,7 +319,8 @@ package enum LiveProjectsAndSettingsPorts {
         projectID: UUID,
         isTrusted: Bool
     ) async throws -> ProjectResourceConfig {
-        guard let updated = try services.catalogService.setProjectTrust(
+        guard let updated = try await setProjectTrustOffMainActor(
+            catalogService: services.catalogService,
             projectID: projectID,
             isTrusted: isTrusted
         ) else {
@@ -319,7 +337,10 @@ package enum LiveProjectsAndSettingsPorts {
         services: RuntimeServiceGraph,
         projectID: UUID
     ) async throws -> AgentSessionManifest {
-        guard let project = try services.projectConfigStore.loadProjectConfig(id: projectID) else {
+        guard let project = try await loadProjectConfigOffMainActor(
+            store: services.projectConfigStore,
+            projectID: projectID
+        ) else {
             throw LiveCompositionError.projectNotFound(projectID)
         }
         let manifest = try await services.catalogService.createProjectSession(for: project)
@@ -348,7 +369,10 @@ package enum LiveProjectsAndSettingsPorts {
         sessionID: UUID,
         projectID: UUID
     ) async throws -> AgentSessionManifest {
-        guard let project = try services.projectConfigStore.loadProjectConfig(id: projectID) else {
+        guard let project = try await loadProjectConfigOffMainActor(
+            store: services.projectConfigStore,
+            projectID: projectID
+        ) else {
             throw LiveCompositionError.projectNotFound(projectID)
         }
         let promoted = try await services.kernel.promoteSessionToProject(
@@ -374,81 +398,5 @@ package enum LiveProjectsAndSettingsPorts {
             throw LiveCompositionError.sessionNotFound(sessionID)
         }
         return updated
-    }
-
-    @concurrent
-    private static func loadSettingsPayloadOffMainActor(
-        modelCatalogStore: ModelCatalogStore,
-        llmKeychainStore: any LLMKeychainStoring
-    ) async -> (
-        modelCatalog: LLMModelCatalogConfiguration,
-        configuredIDs: Set<UUID>
-    ) {
-        let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
-            ?? LLMModelCatalogConfiguration()
-
-        var configuredIDs: Set<UUID> = []
-        for model in modelCatalog.models {
-            if let key = try? llmKeychainStore.loadAPIKey(forModelID: model.id),
-               !key.isEmpty {
-                configuredIDs.insert(model.id)
-            }
-        }
-        return (modelCatalog, configuredIDs)
-    }
-
-    @concurrent
-    private static func saveAPIKeyOffMainActor(
-        store: any LLMKeychainStoring,
-        modelID: UUID,
-        apiKey: String
-    ) async throws {
-        try store.saveAPIKey(apiKey, forModelID: modelID)
-    }
-
-    @concurrent
-    private static func deleteAPIKeyOffMainActor(
-        store: any LLMKeychainStoring,
-        modelID: UUID
-    ) async throws {
-        try store.deleteAPIKey(forModelID: modelID)
-    }
-
-    @concurrent
-    private static func hasAPIKeyOffMainActor(
-        store: any LLMKeychainStoring,
-        modelID: UUID
-    ) async -> Bool {
-        guard let stored = try? store.loadAPIKey(forModelID: modelID) else {
-            return false
-        }
-        return !stored.isEmpty
-    }
-
-    @concurrent
-    private static func loadProjectsCatalogOffMainActor(
-        catalogService: SessionCatalogService
-    ) async throws -> (projects: [ProjectResourceConfig], sessions: [AgentSessionManifest]) {
-        let projects = try catalogService.loadAllProjects()
-        let sessions = try await catalogService.loadAllSessionManifests()
-        return (projects, sessions)
-    }
-
-    @concurrent
-    private static func addAllowedDomainOffMainActor(
-        catalogService: SessionCatalogService,
-        projectID: UUID,
-        domain: String
-    ) async throws -> ProjectResourceConfig? {
-        try catalogService.addAllowedNetworkDomain(domain, projectID: projectID)
-    }
-
-    @concurrent
-    private static func removeAllowedDomainOffMainActor(
-        catalogService: SessionCatalogService,
-        projectID: UUID,
-        domain: String
-    ) async throws -> ProjectResourceConfig? {
-        try catalogService.removeAllowedNetworkDomain(domain, projectID: projectID)
     }
 }

@@ -170,10 +170,10 @@ package struct ChatSessionActionPort {
 /// Реактивный стор диалогового таймлайна, потоковых дельт и карточек подтверждения.
 @Observable
 package final class ChatSessionStore {
-    package private(set) var activeManifest: AgentSessionManifest?
+    package internal(set) var activeManifest: AgentSessionManifest?
     package var selectedActorTag: AgentActorTag
     package internal(set) var messages: [ConversationMessage]
-    package private(set) var events: [AgentSessionEvent]
+    package internal(set) var events: [AgentSessionEvent]
     package internal(set) var activeStickyMode: SessionStickySlashMode?
     package internal(set) var liveStateBySessionID: [UUID: ChatSessionLiveState] = [:]
     package var pendingGrillPayload: InteractiveGrillQuestionPayload?
@@ -190,6 +190,8 @@ package final class ChatSessionStore {
     @ObservationIgnored let port: ChatSessionActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
     @ObservationIgnored var requestedSessionID: UUID?
+    @ObservationIgnored var isHydratingTimeline: Bool = false
+    @ObservationIgnored var pendingHydrationEvents: [AgentSessionEvent] = []
     @ObservationIgnored var activeTurnTokenBySessionID: [UUID: UUID] = [:]
     @ObservationIgnored var stickyDismissTaskBySessionID: [UUID: Task<Void, Never>] = [:]
 
@@ -215,14 +217,17 @@ package final class ChatSessionStore {
     package func loadTimeline(sessionID: UUID, actorTag: AgentActorTag? = nil) async {
         let resolvedActor = actorTag ?? selectedActorTag
         selectedActorTag = resolvedActor
-        if requestedSessionID != sessionID {
-            resetTimelineUIState()
-            activeStickyMode = nil
-            pendingGrillPayload = nil
-            pendingPlanConfirmationMessageID = nil
-            isInteractiveOverlayMinimized = false
+        if activeManifest?.sessionID != sessionID,
+           !(isHydratingTimeline && requestedSessionID == sessionID) {
+            prepareForSessionSwitch(sessionID)
+        } else {
+            requestedSessionID = sessionID
         }
-        requestedSessionID = sessionID
+        defer {
+            if requestedSessionID == sessionID {
+                isHydratingTimeline = false
+            }
+        }
 
         do {
             await awaitPendingStickyDismissal(for: sessionID)
@@ -230,12 +235,17 @@ package final class ChatSessionStore {
             guard requestedSessionID == sessionID else { return }
             applyTimelineSnapshot(snapshot)
         } catch {
+            if requestedSessionID == sessionID {
+                pendingHydrationEvents.removeAll()
+            }
             // Загрузочная ошибка не сбрасывает текущий контекст переключённой сессии.
         }
     }
 
     package func clearActiveSession() {
         requestedSessionID = nil
+        isHydratingTimeline = false
+        pendingHydrationEvents.removeAll()
         activeManifest = nil
         messages = []
         events = []
@@ -263,6 +273,7 @@ package final class ChatSessionStore {
         activeManifest = snapshot.manifest
         messages = snapshot.messages
         events = snapshot.events
+        isHydratingTimeline = false
         activeStickyMode = snapshot.activeStickyMode
         pendingGrillPayload = snapshot.messages.last?.grillQuestionPayload
         if let lastAgent = snapshot.messages.last(where: { $0.role == .agent }),
@@ -274,6 +285,7 @@ package final class ChatSessionStore {
             pendingPlanConfirmationMessageID = nil
         }
         isInteractiveOverlayMinimized = false
+        replayPendingHydrationEvents(for: snapshot.manifest?.sessionID)
     }
 
     /// Синхронизирует флаг готовности OCI Micro-VM для UI-блокировки режима `Турбо`.
@@ -306,10 +318,7 @@ package final class ChatSessionStore {
     // MARK: - Чистые приёмники потоковых дельт и событий шины (Event Sinks)
 
     package func applySessionEvent(_ event: AgentSessionEvent) {
-        if let activeSessionID = activeManifest?.sessionID, event.sessionID != activeSessionID {
-            return
-        }
-        guard !events.contains(where: { $0.id == event.id }) else { return }
+        guard acceptsIncomingEvent(event) else { return }
         events.append(event)
 
         switch event.payload {

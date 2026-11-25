@@ -195,70 +195,7 @@ package struct SlashCommandInputParser: Sendable {
         from prompt: String,
         catalog: [SlashCommandDescriptor]
     ) -> (descriptor: SlashCommandDescriptor, remainingArguments: String)? {
-        guard !prompt.isEmpty, !catalog.isEmpty else {
-            return nil
-        }
-
-        var isInsideBackticks = false
-        var index = prompt.startIndex
-
-        while index < prompt.endIndex {
-            let currentChar = prompt[index]
-            if currentChar == SlashCommandTokens.backtickCharacter {
-                isInsideBackticks.toggle()
-                index = prompt.index(after: index)
-                continue
-            }
-
-            if !isInsideBackticks, currentChar == SlashCommandTokens.leadingSlashCharacter {
-                let isAtWordBoundary: Bool
-                if index == prompt.startIndex {
-                    isAtWordBoundary = true
-                } else {
-                    let previousChar = prompt[prompt.index(before: index)]
-                    isAtWordBoundary = previousChar.isWhitespace || previousChar.isNewline
-                }
-
-                if isAtWordBoundary {
-                    var tokenEnd = prompt.index(after: index)
-                    while tokenEnd < prompt.endIndex {
-                        let nextChar = prompt[tokenEnd]
-                        if nextChar.isWhitespace || nextChar.isNewline {
-                            break
-                        }
-                        tokenEnd = prompt.index(after: tokenEnd)
-                    }
-
-                    let afterSlashStart = prompt.index(after: index)
-                    let candidateSlug = String(prompt[afterSlashStart ..< tokenEnd])
-                    if !candidateSlug.isEmpty,
-                       candidateSlug.allSatisfy(SlashCommandTokens.isValidAutocompleteQueryCharacter),
-                       let matched = catalog.first(where: { descriptor in
-                           descriptor.slug.caseInsensitiveCompare(candidateSlug) == .orderedSame
-                       }) {
-                        var removalEnd = tokenEnd
-                        if index > prompt.startIndex,
-                           tokenEnd < prompt.endIndex,
-                           prompt[prompt.index(before: index)] == SlashCommandTokens.spaceCharacter,
-                           prompt[tokenEnd] == SlashCommandTokens.spaceCharacter {
-                            removalEnd = prompt.index(after: tokenEnd)
-                        }
-
-                        var updatedPrompt = prompt
-                        updatedPrompt.removeSubrange(index ..< removalEnd)
-                        let cleanedArguments = updatedPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-                        return (matched, cleanedArguments)
-                    }
-
-                    index = tokenEnd
-                    continue
-                }
-            }
-
-            index = prompt.index(after: index)
-        }
-
-        return nil
+        SlashCommandTokens.extractExplicitCommand(from: prompt, catalog: catalog, leadingOnly: false)
     }
 
     private static func loadDirectiveTemplate(

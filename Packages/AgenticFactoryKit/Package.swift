@@ -105,7 +105,6 @@ let package = Package(
                 "Domain",
                 "CommonFoundation",
                 "SystemHarness",
-                "PlatformServices",
                 "EngineSandbox",
                 "EngineContext",
                 .product(name: "MCP", package: "swift-sdk")
@@ -117,7 +116,7 @@ let package = Package(
 
         .target(
             name: "PresentationState",
-            dependencies: ["Domain"],
+            dependencies: ["Domain", "CommonFoundation"],
             swiftSettings: uiSwiftSettings
         ),
         .target(

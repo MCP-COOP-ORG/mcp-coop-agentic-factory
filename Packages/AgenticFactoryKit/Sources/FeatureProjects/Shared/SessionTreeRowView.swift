@@ -11,6 +11,8 @@ import SwiftUI
 /// Компактная строка сессии: вложенное выравнивание без иконки, точка непрочитанного, белое выделение активного чата.
 struct SessionTreeRowView: View {
     @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
+    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -41,7 +43,7 @@ struct SessionTreeRowView: View {
     }
 
     private var isSelected: Bool {
-        projectsStore.selectedSessionID == session.sessionID
+        (workspaceContext?.selectedSessionID ?? projectsStore.selectedSessionID) == session.sessionID
     }
 
     var body: some View {
@@ -72,7 +74,11 @@ struct SessionTreeRowView: View {
 
     private var selectionButton: some View {
         Button {
-            projectsStore.selectSession(session.sessionID)
+            if let dispatcher {
+                dispatcher.dispatch(.selectSession(session.sessionID))
+            } else {
+                projectsStore.selectSession(session.sessionID)
+            }
             if session.isUnread {
                 Task { await projectsStore.markSessionReadIfNeeded(id: session.sessionID) }
             }
@@ -303,7 +309,11 @@ struct SessionTreeRowView: View {
         }
 
         Button(role: .destructive) {
-            Task { await projectsStore.deleteSession(id: session.sessionID) }
+            if let dispatcher {
+                dispatcher.dispatch(.deleteSession(session.sessionID))
+            } else {
+                Task { await projectsStore.deleteSession(id: session.sessionID) }
+            }
         } label: {
             Label(AppStrings.Projects.conversationDelete(manager: languageManager), systemImage: AppSymbols.trash)
         }

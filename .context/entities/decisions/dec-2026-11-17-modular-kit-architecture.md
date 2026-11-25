@@ -30,6 +30,9 @@ decisions:
   - id: "DEC-2026-11-25-07"
     status: "active"
     superseded_by: null
+  - id: "DEC-2026-11-25-08"
+    status: "active"
+    superseded_by: null
 relations: []
 ---
 
@@ -64,3 +67,7 @@ Cross-cutting foundation decisions across `MCP COOP` (`AgenticFactoryKit`).
 ## `DEC-2026-11-25-07`: Unified `RuntimeDomainEvent` Stream, UDF `WorkbenchEventDispatcher` & SOLID Boundary Cleanup
 - **Why:** Fragmented engine event channels (3 `AgentEventBus` streams, separate `SecurityAuditLedgerStore` stream, and callback-drilling `AgentKernelTurnCallbacks`), scattered cross-store mutations in `AppComposition`/Views, bloated `*ActionPort`/`RuntimeContracts`, and UI-only projection engines in `Domain` eroded UDF traceability and widened incremental rebuild blast radius.
 - **Decision:** Unify all engine signals into `RuntimeDomainEvent` on `AgentEventBus`, route them through a single `@MainActor` `WorkbenchEventDispatcher` backed by `AppWorkspaceContext` SSOT, extract `EgressPolicyCoordinator`/`SessionLifecycleCoordinator`/`HarnessPersistenceCoordinator`/`CheckoutUndoService`/`TurnRunnerBridgeService` out of `AppComposition`/`AgentKernel`, segregate `BrowserSessionStore` + 4 `OrchestrationActionPort` ISP sub-ports + `Runtime*Contracts`, break `EngineSandbox` `MicroVM <-> Seatbelt` coupling via `Boundary/`, and move 9 pure UI-only projection files out of `Domain` into `PresentationState/Projections/`.
+
+## `DEC-2026-11-25-08`: Post-Audit Concurrency, Cascade Teardown & Explicit DAG Hardening
+- **Why:** Residual synchronous Keychain/disk calls in `AppComposition` (`Frame 0` `ZeroSecretGatewayService` init and `Live*Ports` helpers), unlinked `willTerminate` shutdown, leaked `WKWebView` sessions on chat deletion, and implicit/unused `Package.swift` target edges risked UI stalls and orphaned child processes.
+- **Decision:** Defer `ZeroSecretGatewayService` Keychain inspection to `@concurrent` `bootstrap()`, offload all `Live*Ports` catalog/scanner I/O to `@concurrent` helpers, wire `NSApplication.willTerminateNotification -> AppEnvironmentContainer.shutdown()` (evicting `BrowserSessionRegistry`, `TerminalSessionPool`, `MCPSessionPool`, `SandboxEgressProxyService`, and `AppleContainerSandboxRuntime`), inject a single shared `SessionCatalogService` into `AgentKernel`, and prune unused `PlatformServices` / single-conformer YAGNI protocols while declaring explicit `CommonFoundation` dependencies.

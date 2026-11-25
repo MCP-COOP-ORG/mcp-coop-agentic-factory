@@ -5,16 +5,6 @@
 
 package import Foundation
 
-// MARK: - Контракт объединённого каталога Slash-команд
-
-/// Каталог доступных в инпуте команд `/`: встроенные команды харнеса плюс активные пользовательские навыки.
-package protocol SlashCommandCatalogProviding: Sendable {
-    func availableCommands(
-        harnessCatalog: HarnessCatalogSnapshot,
-        disabledHarnessIDs: Set<String>
-    ) -> [SlashCommandDescriptor]
-}
-
 // MARK: - Контракт безопасной хост-записи результата /learn
 
 /// Результат атомарного сохранения подтверждённого пользователем навыка или правила.

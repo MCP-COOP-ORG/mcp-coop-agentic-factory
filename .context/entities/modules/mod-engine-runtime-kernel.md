@@ -79,4 +79,4 @@ Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecy
 - Every recording, hook, checkpoint, and cancellation call requires an explicit `sessionID` (and explicit `turnID`); `endAgentTurnExecution` runs only after turn finalization.
 
 ## 3. State & Data Rules
-- Reconstructs deterministic session timelines via event-sourced JSONL replay, isolates per-session manifests/snapshots/checkpoints in `AgentKernel.sessions`, and cleans up `.isolatedSnapshot` worktrees on session deletion.
+- Shares a single injected `SessionCatalogService` for deterministic JSONL replay, isolates per-session manifests/snapshots/checkpoints in `AgentKernel.sessions`, and executes cascade teardown (`SessionLifecycleCoordinator.deleteSessionCompletely`) including `cleanupBrowserSession`, Micro-VM/egress/Zero-Secret eviction, and `.isolatedSnapshot` worktree removal.

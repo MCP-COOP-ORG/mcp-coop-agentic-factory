@@ -2,7 +2,7 @@
 
 > **Документ:** Feature & Architecture Specification (SDD)
 > **Продукт:** `MCP COOP` (`AgenticFactoryKit`, macOS 26+, Swift 6.2+)
-> **Базовая архитектура:** [swift6-modular-architecture-sdd.md](swift6-modular-architecture-sdd.md)
+> **Базовая архитектура:** [mcp-coop-architecture-v2-master-sdd.md](mcp-coop-architecture-v2-master-sdd.md)
 > **Референсы смежных вкладок:** [pipeline-mission-control-sdd.md](pipeline-mission-control-sdd.md), [context-graph-mission-map-sdd.md](context-graph-mission-map-sdd.md), [telemetry-observatory-sdd.md](telemetry-observatory-sdd.md)
 > **Стандарты конфигурации агентов:** AAIF (Agentic AI Foundation) — `AGENTS.md` (Rules), `SKILL.md` (Agent Skills), `MCP` (Model Context Protocol `2025-11-25`)
 > **Контракт `.context/`:** [con-harness-control-deck.md](../.context/entities/contracts/con-harness-control-deck.md)
@@ -17,7 +17,7 @@
 
 Ключевая продуктовая идея — **агенто-центричная конфигурация по стандартам AAIF**: пользователь выбирает конкретного агента (`[MA] Orchestrator` или субагента `[SA-1..N]`) в верхней ленте и мгновенно управляет всеми четырьмя слоями его обвязки — **`Rules` (`AGENTS.md`)**, **`Skills` (`SKILL.md`)**, **`Hooks` (`hooks.json`)** и **`MCP Servers`**, видя реальный токеновый вес, область действия (`Global` / `Local`) и режим `Progressive Disclosure` (`Eager <= 20` vs `Lazy`).
 
-### Незыблемые архитектурные инварианты (`swift6-modular-architecture-sdd.md`)
+### Незыблемые архитектурные инварианты (`mcp-coop-architecture-v2-master-sdd.md`)
 1. **Строгий DAG модулей:** `FeatureOrchestration`, `FeatureSettings`, `DesignSystem` и `PresentationState` **никогда не импортируют** `Engine*`, `PlatformServices` или соседние `Feature*`. Вся связь с `MCPSessionPool`, `MCPConnectorPresetCatalog`, `AgentCatalogStore` и файловой системой идёт строго через `Sendable` struct-witness порт `OrchestrationActionPort`, реализуемый в `AppComposition`.
 2. **Честная конкурентность Swift 6.2 (`SE-0461`):** чистые алгоритмы сортировки, проекции наследования и расчёта бюджета контекста живут в `nonisolated` таргете `Domain`; реактивное состояние и SwiftUI-представления — в `@MainActor` таргетах (`PresentationState`, `DesignSystem`, `Feature*`); дисковый I/O (`agents.json`, `manifest.json`, `.mcp.json`), Keychain и сетевые вызовы MCP — строго в `@concurrent` хелперах `AppComposition`.
 3. **100% `DesignSystem` и `Zero-Hardcode`:** ни одного сырого цвета, hex-литерала, локального `enum Symbols`, `.bordered`/`.borderedProminent`, `AnyView` или `ObservableObject`. Все примитивы (`DSToggle`, `DSChip`, `DSBadge`, `DSIconButton`, `DSSurfaceCard`, `DSBubbleTooltipSurface`, `DSPopoverContainer(surface: .nativeGlass)`, `DSModalFrame`) и 100% EN/RU-строки живут в `DesignSystem`.

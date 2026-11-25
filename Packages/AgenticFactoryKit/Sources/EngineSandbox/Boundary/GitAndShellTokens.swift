@@ -160,7 +160,6 @@ package extension SandboxTokens {
         package static let proxyConnectionHeaderLower = "proxy-connection"
         package static let hostHeaderLower = "host"
         package static let basicPrefixLower = "basic "
-        package static let wildcardDomainPrefix = "*."
         package static let response200Established = Data("HTTP/1.1 200 Connection Established\r\n\r\n".utf8)
         package static let response400BadRequest = Data("HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
             .utf8)

@@ -43,7 +43,6 @@ struct ModalAndSettingsStoresTests {
     func `ModalRouter resolves concurrent escalations in strict FIFO order without overwriting`() {
         let router = ModalRouter()
         let sessionID = PresentationPreviewSeeds.projectSessionID
-
         let cmdRequest = WorkbenchEscalationRequest.commandPermission(
             sessionID: sessionID,
             commandLine: ModalAndSettingsTestTokens.commandLine,
@@ -56,9 +55,7 @@ struct ModalAndSettingsStoresTests {
             source: .externalScript(scriptPath: ModalAndSettingsTestTokens.hookScriptPath, expectedSHA256: nil)
         )
         let hookRequest = WorkbenchEscalationRequest.untrustedHook(
-            sessionID: sessionID,
-            hook: hookDescriptor,
-            actualSHA256: ModalAndSettingsTestTokens.hookSHA256
+            sessionID: sessionID, hook: hookDescriptor, actualSHA256: ModalAndSettingsTestTokens.hookSHA256
         )
         let mcpRequest = WorkbenchEscalationRequest.mcp(
             MCPUserEscalationRequest(
@@ -70,34 +67,62 @@ struct ModalAndSettingsStoresTests {
                 )
             )
         )
-
         var resolvedPairs: [(UUID, AgentEscalationResolution)] = []
-
         router.enqueueEscalation(cmdRequest) { resolvedPairs.append((cmdRequest.id, $0)) }
         router.enqueueEscalation(hookRequest) { resolvedPairs.append((hookRequest.id, $0)) }
         router.enqueueEscalation(mcpRequest) { resolvedPairs.append((mcpRequest.id, $0)) }
-        // Повторная постановка того же ID должна игнорироваться.
+        // Повторная постановка того же ID коалесцирует обработчики без дублирования диалога.
         router.enqueueEscalation(cmdRequest) { resolvedPairs.append((cmdRequest.id, $0)) }
-
         #expect(router.escalationQueueCount == 3)
         #expect(router.pendingEscalation == cmdRequest)
-
         router.resolveActiveEscalation(.approveOnce)
         #expect(router.escalationQueueCount == 2)
         #expect(router.pendingEscalation == hookRequest)
-
         router.resolveActiveEscalation(.allowForProject)
         #expect(router.escalationQueueCount == 1)
         #expect(router.pendingEscalation == mcpRequest)
-
         router.resolveActiveEscalation(.deny)
         #expect(router.escalationQueueCount == 0)
         #expect(router.pendingEscalation == nil)
-
-        #expect(resolvedPairs.count == 3)
+        #expect(resolvedPairs.count == 4)
         #expect(resolvedPairs[0] == (cmdRequest.id, .approveOnce))
-        #expect(resolvedPairs[1] == (hookRequest.id, .allowForProject))
-        #expect(resolvedPairs[2] == (mcpRequest.id, .deny))
+        #expect(resolvedPairs[1] == (cmdRequest.id, .approveOnce))
+        #expect(resolvedPairs[2] == (hookRequest.id, .allowForProject))
+        #expect(resolvedPairs[3] == (mcpRequest.id, .deny))
+    }
+
+    @Test
+    func `ModalRouter cancels escalation by ID and resolves allowForSession`() {
+        let router = ModalRouter()
+        let sessionID = PresentationPreviewSeeds.projectSessionID
+        let first = WorkbenchEscalationRequest.commandPermission(
+            sessionID: sessionID,
+            commandLine: ModalAndSettingsTestTokens.commandLine,
+            verdict: .ask(reason: ModalAndSettingsTestTokens.classifierReason)
+        )
+        let second = WorkbenchEscalationRequest.mcp(
+            MCPUserEscalationRequest(
+                serverID: ModalAndSettingsTestTokens.mcpServerID,
+                serverTitle: ModalAndSettingsTestTokens.mcpServerTitle,
+                kind: .destructiveToolConfirmation(
+                    toolName: ModalAndSettingsTestTokens.mcpToolName,
+                    argumentsSummary: ModalAndSettingsTestTokens.mcpArgsSummary
+                )
+            )
+        )
+        var results: [(UUID, AgentEscalationResolution)] = []
+        router.enqueueEscalation(first) { results.append((first.id, $0)) }
+        router.enqueueEscalation(second) { results.append((second.id, $0)) }
+
+        router.cancelEscalation(id: first.id, defaultResolution: .deny)
+        #expect(router.escalationQueueCount == 1)
+        #expect(router.pendingEscalation == second)
+
+        router.resolveActiveEscalation(.allowForSession)
+        #expect(router.escalationQueueCount == 0)
+        #expect(results.count == 2)
+        #expect(results[0] == (first.id, .deny))
+        #expect(results[1] == (second.id, .allowForSession))
     }
 
     @Test

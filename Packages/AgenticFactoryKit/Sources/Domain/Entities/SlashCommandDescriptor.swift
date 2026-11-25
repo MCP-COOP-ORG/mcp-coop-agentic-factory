@@ -87,6 +87,122 @@ package enum SlashCommandTokens: Sendable {
     package static func isValidAutocompleteQueryCharacter(_ character: Character) -> Bool {
         character.isLetter || character.isNumber || character == dashCharacter || character == underscoreCharacter
     }
+
+    /// Извлекает явную `/команду` и оставшиеся аргументы из пользовательского промпта.
+    package static func extractExplicitCommand(
+        from prompt: String,
+        catalog: [SlashCommandDescriptor],
+        leadingOnly: Bool = false
+    ) -> (descriptor: SlashCommandDescriptor, remainingArguments: String)? {
+        guard !prompt.isEmpty, !catalog.isEmpty else {
+            return nil
+        }
+        if leadingOnly {
+            return extractLeadingExplicitCommand(from: prompt, catalog: catalog)
+        }
+        return extractInlineExplicitCommand(from: prompt, catalog: catalog)
+    }
+
+    private static func extractLeadingExplicitCommand(
+        from prompt: String,
+        catalog: [SlashCommandDescriptor]
+    ) -> (descriptor: SlashCommandDescriptor, remainingArguments: String)? {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix(leadingSlash) else {
+            return nil
+        }
+        let afterSlash = trimmed.index(after: trimmed.startIndex)
+        let tokenEnd = trimmed[afterSlash...].firstIndex(where: { $0.isWhitespace || $0.isNewline })
+            ?? trimmed.endIndex
+        let candidateSlug = String(trimmed[afterSlash ..< tokenEnd])
+        guard !candidateSlug.isEmpty,
+              candidateSlug.allSatisfy(isValidAutocompleteQueryCharacter),
+              let matched = catalog.first(where: { descriptor in
+                  descriptor.slug.caseInsensitiveCompare(candidateSlug) == .orderedSame
+              }) else {
+            return nil
+        }
+        let remainingArguments = trimmed[tokenEnd...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return (matched, remainingArguments)
+    }
+
+    private static func extractInlineExplicitCommand(
+        from prompt: String,
+        catalog: [SlashCommandDescriptor]
+    ) -> (descriptor: SlashCommandDescriptor, remainingArguments: String)? {
+        var isInsideBackticks = false
+        var index = prompt.startIndex
+
+        while index < prompt.endIndex {
+            let currentChar = prompt[index]
+            if currentChar == backtickCharacter {
+                isInsideBackticks.toggle()
+                index = prompt.index(after: index)
+                continue
+            }
+
+            if !isInsideBackticks,
+               currentChar == leadingSlashCharacter,
+               isSlashAtWordBoundary(in: prompt, at: index) {
+                let (tokenEnd, matchedResult) = matchSlashToken(in: prompt, slashIndex: index, catalog: catalog)
+                if let matchedResult {
+                    return matchedResult
+                }
+                index = tokenEnd
+                continue
+            }
+
+            index = prompt.index(after: index)
+        }
+
+        return nil
+    }
+
+    private static func isSlashAtWordBoundary(in prompt: String, at index: String.Index) -> Bool {
+        guard index > prompt.startIndex else {
+            return true
+        }
+        let previousChar = prompt[prompt.index(before: index)]
+        return previousChar.isWhitespace || previousChar.isNewline
+    }
+
+    private static func matchSlashToken(
+        in prompt: String,
+        slashIndex: String.Index,
+        catalog: [SlashCommandDescriptor]
+    ) -> (tokenEnd: String.Index, result: (descriptor: SlashCommandDescriptor, remainingArguments: String)?) {
+        let afterSlashStart = prompt.index(after: slashIndex)
+        var tokenEnd = afterSlashStart
+        while tokenEnd < prompt.endIndex {
+            let nextChar = prompt[tokenEnd]
+            if nextChar.isWhitespace || nextChar.isNewline {
+                break
+            }
+            tokenEnd = prompt.index(after: tokenEnd)
+        }
+
+        let candidateSlug = String(prompt[afterSlashStart ..< tokenEnd])
+        guard !candidateSlug.isEmpty,
+              candidateSlug.allSatisfy(isValidAutocompleteQueryCharacter),
+              let matched = catalog.first(where: { descriptor in
+                  descriptor.slug.caseInsensitiveCompare(candidateSlug) == .orderedSame
+              }) else {
+            return (tokenEnd, nil)
+        }
+
+        var removalEnd = tokenEnd
+        if slashIndex > prompt.startIndex,
+           tokenEnd < prompt.endIndex,
+           prompt[prompt.index(before: slashIndex)] == spaceCharacter,
+           prompt[tokenEnd] == spaceCharacter {
+            removalEnd = prompt.index(after: tokenEnd)
+        }
+
+        var updatedPrompt = prompt
+        updatedPrompt.removeSubrange(slashIndex ..< removalEnd)
+        let cleanedArguments = updatedPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (tokenEnd, (matched, cleanedArguments))
+    }
 }
 
 // MARK: - Активный токен автодополнения

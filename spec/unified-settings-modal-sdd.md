@@ -2,7 +2,7 @@
 
 > **Документ:** Feature & Architecture Specification (SDD — Planned SSOT)
 > **Продукт:** `MCP COOP` (`AgenticFactoryKit`, macOS 26.0+, Swift 6.4, `.strictMemorySafety()` `SE-0458`)
-> **Базовая архитектура:** [swift6-modular-architecture-sdd.md](swift6-modular-architecture-sdd.md)
+> **Базовая архитектура:** [mcp-coop-architecture-v2-master-sdd.md](mcp-coop-architecture-v2-master-sdd.md)
 > **Гейты качества:** [swift64-six-contour-quality-gate-sdd.md](swift64-six-contour-quality-gate-sdd.md)
 > **Смежная спецификация (вне скоупа Этапа 1):** [microvm-settings-integration-sdd.md](microvm-settings-integration-sdd.md)
 > **Модули `.context/`:** [mod-feature-settings.md](../.context/entities/modules/mod-feature-settings.md), [mod-presentation-state.md](../.context/entities/modules/mod-presentation-state.md), [mod-design-system.md](../.context/entities/modules/mod-design-system.md)
@@ -26,7 +26,7 @@
 
 ---
 
-## 2. Неприкосновенные архитектурные стандарты (по `swift6-modular-architecture-sdd.md`)
+## 2. Неприкосновенные архитектурные стандарты (по `mcp-coop-architecture-v2-master-sdd.md`)
 
 1. **Строгие границы слоёв DAG на уровне компилятора (`Package.swift`):**
    - `FeatureSettings` (`uiSwiftSettings`: `@MainActor` по умолчанию, `ExistentialAny`, `InternalImportsByDefault`, `NonisolatedNonsendingByDefault`, `.strictMemorySafety()` `SE-0458`) зависит **строго** от `["Domain", "PresentationState", "DesignSystem"]`.

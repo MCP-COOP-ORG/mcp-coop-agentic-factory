@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/OrchestrationStore.swift
 // ROLE: Реактивный @Observable стор оркестрации агентов, карты-пульта Pipeline, Harness, Context Graph, MCP и телеметрии.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямые вызовы файловой системы или акторов ядра.
-// CONTEXT: Агрегирует реактивное состояние оркестрации сессии для всех вкладок FeatureOrchestration и транслятора событий.
+// CONTEXT: Агрегирует четыре сгруппированных под-состояния оркестрации сессии и оркеструет операции через порт.
 
 package import Domain
 package import Foundation
@@ -11,52 +11,209 @@ import Observation
 @Observable
 package final class OrchestrationStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
-    package private(set) var selectedAgentTag: AgentActorTag
-    package private(set) var activeAgentManifest: AgentManifestDescriptor?
-    package private(set) var agentCatalog: AgentCatalogConfiguration
-    package internal(set) var modelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]]
-    package internal(set) var subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState]
-    package internal(set) var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
-    package private(set) var harnessCatalog: HarnessCatalogSnapshot?
-    package internal(set) var disabledHarnessIDs: Set<String>
-    package internal(set) var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:]
-    package internal(set) var roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:]
-    package private(set) var contextGraph: ContextGraphSnapshot?
-    package internal(set) var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
-    package internal(set) var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot] = [:]
-    package internal(set) var mcpRibbonSnapshot: SessionTileListSnapshot?
-    package internal(set) var mcpConnectorPresets: [MCPConnectorPresetDescriptor] = []
-    package private(set) var sessionTelemetry: AgentSessionTelemetrySnapshot?
-    package private(set) var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
-    package internal(set) var subagentGridSnapshot: SessionTileListSnapshot?
-    package internal(set) var sessionOverriddenSlots: Set<AgentModelModuleKind>
-    package internal(set) var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
-    package internal(set) var liveActivityBySessionID: [UUID: PipelineLiveActivityState] = [:]
-    package internal(set) var contextGraphLens: ContextGraphLensMode = .architecture
-    package internal(set) var contextGraphFilter: ContextGraphFilterCriteria = .default
-    package internal(set) var contextGraphLocalFocus: ContextGraphLocalFocus?
-    package internal(set) var contextGraphLiveActivity: ContextGraphLiveActivityState = .idle
-    package internal(set) var projectedContextGraph: ContextGraphProjectedScene = .empty
-    package internal(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] = [:]
-    package internal(set) var selectedHarnessAgentTag: AgentActorTag = .mainAgent
-    package internal(set) var checkingHealthMCPServerIDs: Set<String> = []
-    package internal(set) var authenticatingMCPServerIDs: Set<String> = []
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
 
-    // MARK: - Состояние 3-зонной обсерватории телеметрии
-
-    package internal(set) var telemetryGroupingMode: TelemetryChartGroupingMode = .byAgent
-    package internal(set) var selectedTelemetryTurnID: UUID?
-    package internal(set) var hoveredTelemetryTurnID: UUID?
-    package internal(set) var selectedTelemetryModelKey: String?
-    package internal(set) var modelRateLimitsByKey: [String: LLMProviderRateLimitSnapshot] = [:]
-    package internal(set) var pinnedTelemetryModelKeys: [String] = []
-    package internal(set) var orderedTelemetryModelKeys: [String] = []
-    package internal(set) var sessionUndoRollbacksCount: Int = 0
+    package internal(set) var pipelineState: OrchestrationPipelineState
+    package internal(set) var harnessState: OrchestrationHarnessDeckState
+    package internal(set) var contextGraphState: OrchestrationContextGraphViewState
+    package internal(set) var telemetryState: OrchestrationTelemetryViewState
 
     @ObservationIgnored package let port: OrchestrationActionPort
     @ObservationIgnored package let formatError: PresentationErrorFormatter
+    @ObservationIgnored private var activeLoadCount: Int = 0
+
+    // MARK: - Совместимые проксирующие проекции под-состояний
+
+    package private(set) var selectedAgentTag: AgentActorTag {
+        get { pipelineState.selectedAgentTag }
+        set { pipelineState.selectedAgentTag = newValue }
+    }
+
+    package private(set) var activeAgentManifest: AgentManifestDescriptor? {
+        get { pipelineState.activeAgentManifest }
+        set { pipelineState.activeAgentManifest = newValue }
+    }
+
+    package private(set) var agentCatalog: AgentCatalogConfiguration {
+        get { pipelineState.agentCatalog }
+        set { pipelineState.agentCatalog = newValue }
+    }
+
+    package internal(set) var modelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]] {
+        get { pipelineState.modelChainsByAgent }
+        set { pipelineState.modelChainsByAgent = newValue }
+    }
+
+    package internal(set) var subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState] {
+        get { pipelineState.subagentLifecycleStates }
+        set { pipelineState.subagentLifecycleStates = newValue }
+    }
+
+    package internal(set) var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] {
+        get { pipelineState.subagentWorkingContexts }
+        set { pipelineState.subagentWorkingContexts = newValue }
+    }
+
+    package internal(set) var subagentGridSnapshot: SessionTileListSnapshot? {
+        get { pipelineState.subagentGridSnapshot }
+        set { pipelineState.subagentGridSnapshot = newValue }
+    }
+
+    package internal(set) var sessionOverriddenSlots: Set<AgentModelModuleKind> {
+        get { pipelineState.sessionOverriddenSlots }
+        set { pipelineState.sessionOverriddenSlots = newValue }
+    }
+
+    package internal(set) var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec] {
+        get { pipelineState.roleSpecsByTag }
+        set { pipelineState.roleSpecsByTag = newValue }
+    }
+
+    package internal(set) var liveActivityBySessionID: [UUID: PipelineLiveActivityState] {
+        get { pipelineState.liveActivityBySessionID }
+        set { pipelineState.liveActivityBySessionID = newValue }
+    }
+
+    package private(set) var harnessCatalog: HarnessCatalogSnapshot? {
+        get { harnessState.harnessCatalog }
+        set { harnessState.harnessCatalog = newValue }
+    }
+
+    package internal(set) var disabledHarnessIDs: Set<String> {
+        get { harnessState.disabledHarnessIDs }
+        set { harnessState.disabledHarnessIDs = newValue }
+    }
+
+    package internal(set) var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>] {
+        get { harnessState.disabledHarnessIDsByAgent }
+        set { harnessState.disabledHarnessIDsByAgent = newValue }
+    }
+
+    package internal(set) var roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>] {
+        get { harnessState.roleDefaultDisabledHarnessIDsByAgent }
+        set { harnessState.roleDefaultDisabledHarnessIDsByAgent = newValue }
+    }
+
+    package internal(set) var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot] {
+        get { harnessState.mcpSnapshotsByServerID }
+        set { harnessState.mcpSnapshotsByServerID = newValue }
+    }
+
+    package internal(set) var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot] {
+        get { harnessState.harnessRibbonSnapshotsByKind }
+        set { harnessState.harnessRibbonSnapshotsByKind = newValue }
+    }
+
+    package internal(set) var mcpRibbonSnapshot: SessionTileListSnapshot? {
+        get { harnessState.mcpRibbonSnapshot }
+        set { harnessState.mcpRibbonSnapshot = newValue }
+    }
+
+    package internal(set) var mcpConnectorPresets: [MCPConnectorPresetDescriptor] {
+        get { harnessState.mcpConnectorPresets }
+        set { harnessState.mcpConnectorPresets = newValue }
+    }
+
+    package internal(set) var configuredMCPSecretKeysByServerID: [String: Set<String>] {
+        get { harnessState.configuredMCPSecretKeysByServerID }
+        set { harnessState.configuredMCPSecretKeysByServerID = newValue }
+    }
+
+    package internal(set) var selectedHarnessAgentTag: AgentActorTag {
+        get { harnessState.selectedHarnessAgentTag }
+        set { harnessState.selectedHarnessAgentTag = newValue }
+    }
+
+    package internal(set) var checkingHealthMCPServerIDs: Set<String> {
+        get { harnessState.checkingHealthMCPServerIDs }
+        set { harnessState.checkingHealthMCPServerIDs = newValue }
+    }
+
+    package internal(set) var authenticatingMCPServerIDs: Set<String> {
+        get { harnessState.authenticatingMCPServerIDs }
+        set { harnessState.authenticatingMCPServerIDs = newValue }
+    }
+
+    package private(set) var contextGraph: ContextGraphSnapshot? {
+        get { contextGraphState.contextGraph }
+        set { contextGraphState.contextGraph = newValue }
+    }
+
+    package internal(set) var contextGraphLens: ContextGraphLensMode {
+        get { contextGraphState.contextGraphLens }
+        set { contextGraphState.contextGraphLens = newValue }
+    }
+
+    package internal(set) var contextGraphFilter: ContextGraphFilterCriteria {
+        get { contextGraphState.contextGraphFilter }
+        set { contextGraphState.contextGraphFilter = newValue }
+    }
+
+    package internal(set) var contextGraphLocalFocus: ContextGraphLocalFocus? {
+        get { contextGraphState.contextGraphLocalFocus }
+        set { contextGraphState.contextGraphLocalFocus = newValue }
+    }
+
+    package internal(set) var contextGraphLiveActivity: ContextGraphLiveActivityState {
+        get { contextGraphState.contextGraphLiveActivity }
+        set { contextGraphState.contextGraphLiveActivity = newValue }
+    }
+
+    package internal(set) var projectedContextGraph: ContextGraphProjectedScene {
+        get { contextGraphState.projectedContextGraph }
+        set { contextGraphState.projectedContextGraph = newValue }
+    }
+
+    package private(set) var sessionTelemetry: AgentSessionTelemetrySnapshot? {
+        get { telemetryState.sessionTelemetry }
+        set { telemetryState.sessionTelemetry = newValue }
+    }
+
+    package private(set) var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] {
+        get { telemetryState.telemetryByAgent }
+        set { telemetryState.telemetryByAgent = newValue }
+    }
+
+    package internal(set) var telemetryGroupingMode: TelemetryChartGroupingMode {
+        get { telemetryState.telemetryGroupingMode }
+        set { telemetryState.telemetryGroupingMode = newValue }
+    }
+
+    package internal(set) var selectedTelemetryTurnID: UUID? {
+        get { telemetryState.selectedTelemetryTurnID }
+        set { telemetryState.selectedTelemetryTurnID = newValue }
+    }
+
+    package internal(set) var hoveredTelemetryTurnID: UUID? {
+        get { telemetryState.hoveredTelemetryTurnID }
+        set { telemetryState.hoveredTelemetryTurnID = newValue }
+    }
+
+    package internal(set) var selectedTelemetryModelKey: String? {
+        get { telemetryState.selectedTelemetryModelKey }
+        set { telemetryState.selectedTelemetryModelKey = newValue }
+    }
+
+    package internal(set) var modelRateLimitsByKey: [String: LLMProviderRateLimitSnapshot] {
+        get { telemetryState.modelRateLimitsByKey }
+        set { telemetryState.modelRateLimitsByKey = newValue }
+    }
+
+    package internal(set) var pinnedTelemetryModelKeys: [String] {
+        get { telemetryState.pinnedTelemetryModelKeys }
+        set { telemetryState.pinnedTelemetryModelKeys = newValue }
+    }
+
+    package internal(set) var orderedTelemetryModelKeys: [String] {
+        get { telemetryState.orderedTelemetryModelKeys }
+        set { telemetryState.orderedTelemetryModelKeys = newValue }
+    }
+
+    package internal(set) var sessionUndoRollbacksCount: Int {
+        get { telemetryState.sessionUndoRollbacksCount }
+        set { telemetryState.sessionUndoRollbacksCount = newValue }
+    }
 
     package init(
         activeSessionID: UUID? = nil,
@@ -66,37 +223,13 @@ package final class OrchestrationStore: SessionScopedStore {
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.activeSessionID = activeSessionID
-        self.selectedAgentTag = selectedAgentTag
-        self.agentCatalog = initialSnapshot.agentCatalog
-        self.activeAgentManifest = initialSnapshot.activeAgentManifest
-            ?? initialSnapshot.agentCatalog.manifest(for: selectedAgentTag)
-        self.modelChainsByAgent = initialSnapshot.modelChainsByAgent
-        self.subagentLifecycleStates = initialSnapshot.subagentLifecycleStates
-        self.subagentWorkingContexts = initialSnapshot.subagentWorkingContexts
-        self.harnessCatalog = initialSnapshot.harnessCatalog
-        var normalizedByAgent = initialSnapshot.disabledHarnessIDsByAgent
-        if normalizedByAgent[.mainAgent] == nil, !initialSnapshot.disabledHarnessIDs.isEmpty {
-            normalizedByAgent[.mainAgent] = initialSnapshot.disabledHarnessIDs
-        }
-        self.disabledHarnessIDsByAgent = normalizedByAgent
-        self.roleDefaultDisabledHarnessIDsByAgent = initialSnapshot.roleDefaultDisabledHarnessIDsByAgent
-        self.disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: .mainAgent,
-            catalog: initialSnapshot.harnessCatalog,
-            sessionDisabledByAgent: normalizedByAgent,
-            roleDefaultDisabledByAgent: initialSnapshot.roleDefaultDisabledHarnessIDsByAgent
+        self.pipelineState = OrchestrationPipelineState(snapshot: initialSnapshot, selectedAgentTag: selectedAgentTag)
+        self.harnessState = OrchestrationHarnessDeckState(snapshot: initialSnapshot)
+        self.contextGraphState = OrchestrationContextGraphViewState(contextGraph: initialSnapshot.contextGraph)
+        self.telemetryState = OrchestrationTelemetryViewState(
+            snapshot: initialSnapshot,
+            selectedAgentTag: selectedAgentTag
         )
-        self.contextGraph = initialSnapshot.contextGraph
-        self.mcpSnapshotsByServerID = initialSnapshot.mcpSnapshotsByServerID
-        self.harnessRibbonSnapshotsByKind = initialSnapshot.harnessRibbonSnapshotsByKind
-        self.mcpRibbonSnapshot = initialSnapshot.mcpRibbonSnapshot
-        self.mcpConnectorPresets = initialSnapshot.mcpConnectorPresets
-        self.configuredMCPSecretKeysByServerID = initialSnapshot.configuredMCPSecretKeysByServerID
-        self.sessionTelemetry = initialSnapshot.sessionTelemetry
-        self.telemetryByAgent = initialSnapshot.telemetryByAgent
-        self.subagentGridSnapshot = initialSnapshot.subagentGridSnapshot
-        self.sessionOverriddenSlots = initialSnapshot.sessionOverriddenSlots
-        self.roleSpecsByTag = initialSnapshot.roleSpecsByTag
         self.port = port
         self.formatError = formatError
         recomputeProjectedContextGraph()
@@ -110,32 +243,27 @@ package final class OrchestrationStore: SessionScopedStore {
 
     package func liveActivity(for sessionID: UUID?) -> PipelineLiveActivityState {
         guard let sessionID else { return .idle }
-        return liveActivityBySessionID[sessionID] ?? .idle
+        return pipelineState.liveActivityBySessionID[sessionID] ?? .idle
     }
 
     package func modelChain(
         for actorTag: AgentActorTag = .mainAgent,
         slot: AgentModelModuleKind
     ) -> [UUID] {
-        modelChainsByAgent[actorTag]?[slot] ?? []
+        pipelineState.modelChainsByAgent[actorTag]?[slot] ?? []
     }
 
     package func isHarnessEntityEnabled(_ entityID: String) -> Bool {
-        !disabledHarnessIDs.contains(entityID)
+        !harnessState.disabledHarnessIDs.contains(entityID)
     }
 
     package func lifecycleState(for actorTag: AgentActorTag) -> SubagentLifecycleState {
-        subagentLifecycleStates[actorTag] ?? .sleeping
+        pipelineState.subagentLifecycleStates[actorTag] ?? .sleeping
     }
 
     package func selectAgent(_ actorTag: AgentActorTag) {
-        selectedAgentTag = actorTag
-        if let manifest = agentCatalog.manifest(for: actorTag) {
-            activeAgentManifest = manifest
-        }
-        if let agentTelemetry = telemetryByAgent[actorTag] {
-            sessionTelemetry = agentTelemetry
-        }
+        pipelineState.selectAgent(actorTag)
+        telemetryState.selectAgent(actorTag)
     }
 
     package func dismissError() {
@@ -144,48 +272,23 @@ package final class OrchestrationStore: SessionScopedStore {
 
     package func clearActiveSession() {
         activeSessionID = nil
-        selectedAgentTag = .mainAgent
-        selectedHarnessAgentTag = .mainAgent
-        checkingHealthMCPServerIDs = []
-        authenticatingMCPServerIDs = []
-        contextGraphLocalFocus = nil
-        contextGraphLiveActivity = .idle
+        resetTransientSessionSelections()
         resetTelemetrySelections(resetSessionCounters: true)
         applyOrchestrationSnapshot(.empty)
     }
 
     package func applyOrchestrationSnapshot(_ snapshot: OrchestrationSnapshot) {
-        agentCatalog = snapshot.agentCatalog
-        activeAgentManifest = snapshot.activeAgentManifest
-            ?? snapshot.agentCatalog.manifest(for: selectedAgentTag)
-        modelChainsByAgent = snapshot.modelChainsByAgent
-        subagentLifecycleStates = snapshot.subagentLifecycleStates
-        subagentWorkingContexts = snapshot.subagentWorkingContexts
-        harnessCatalog = snapshot.harnessCatalog
-        var normalizedByAgent = snapshot.disabledHarnessIDsByAgent
-        if normalizedByAgent[.mainAgent] == nil, !snapshot.disabledHarnessIDs.isEmpty {
-            normalizedByAgent[.mainAgent] = snapshot.disabledHarnessIDs
-        }
-        disabledHarnessIDsByAgent = normalizedByAgent
-        roleDefaultDisabledHarnessIDsByAgent = snapshot.roleDefaultDisabledHarnessIDsByAgent
-        disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: .mainAgent,
-            catalog: snapshot.harnessCatalog,
-            sessionDisabledByAgent: normalizedByAgent,
-            roleDefaultDisabledByAgent: snapshot.roleDefaultDisabledHarnessIDsByAgent
-        )
-        contextGraph = snapshot.contextGraph
-        mcpSnapshotsByServerID = snapshot.mcpSnapshotsByServerID
-        harnessRibbonSnapshotsByKind = snapshot.harnessRibbonSnapshotsByKind
-        mcpRibbonSnapshot = snapshot.mcpRibbonSnapshot
-        mcpConnectorPresets = snapshot.mcpConnectorPresets
-        configuredMCPSecretKeysByServerID = snapshot.configuredMCPSecretKeysByServerID
-        telemetryByAgent = snapshot.telemetryByAgent
-        sessionTelemetry = snapshot.sessionTelemetry ?? snapshot.telemetryByAgent[selectedAgentTag]
-        subagentGridSnapshot = snapshot.subagentGridSnapshot
-        sessionOverriddenSlots = snapshot.sessionOverriddenSlots
-        roleSpecsByTag = snapshot.roleSpecsByTag
+        pipelineState.apply(snapshot: snapshot)
+        harnessState.apply(snapshot: snapshot)
+        contextGraphState.contextGraph = snapshot.contextGraph
+        telemetryState.apply(snapshot: snapshot, selectedAgentTag: pipelineState.selectedAgentTag)
         recomputeProjectedContextGraph()
+    }
+
+    private func resetTransientSessionSelections() {
+        pipelineState.selectedAgentTag = .mainAgent
+        harnessState.resetTransientSelections()
+        contextGraphState.resetTransientFocus()
     }
 
     // MARK: - Асинхронные операции через порт
@@ -193,23 +296,14 @@ package final class OrchestrationStore: SessionScopedStore {
     package func loadOrchestration(for sessionID: UUID? = nil) async {
         let resolvedSessionID = sessionID ?? activeSessionID
         if resolvedSessionID != activeSessionID {
-            selectedAgentTag = .mainAgent
-            selectedHarnessAgentTag = .mainAgent
-            checkingHealthMCPServerIDs = []
-            authenticatingMCPServerIDs = []
-            contextGraphLocalFocus = nil
-            contextGraphLiveActivity = .idle
+            resetTransientSessionSelections()
         }
         activeSessionID = resolvedSessionID
-        isLoading = true
-        lastErrorMessage = nil
-        defer { isLoading = false }
-
-        await performIfSessionActive(
-            resolvedSessionID,
-            operation: { try await self.port.loadOrchestration(resolvedSessionID) },
-            onSuccess: { self.applyOrchestrationSnapshot($0) },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+        await runSessionPortAction(
+            for: resolvedSessionID,
+            trackLoading: true,
+            operation: { try await self.port.loadOrchestration($0) },
+            onSuccess: { self.applyOrchestrationSnapshot($0) }
         )
     }
 
@@ -218,21 +312,9 @@ package final class OrchestrationStore: SessionScopedStore {
         slot: AgentModelModuleKind,
         for actorTag: AgentActorTag = .mainAgent
     ) async {
-        let capturedSessionID = activeSessionID
-        lastErrorMessage = nil
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.assignModelToSlot(capturedSessionID, actorTag, slot, modelID) },
-            onSuccess: { _ in
-                var agentSlots = self.modelChainsByAgent[actorTag] ?? [:]
-                var chain = agentSlots[slot] ?? []
-                if !chain.contains(modelID) {
-                    chain.append(modelID)
-                }
-                agentSlots[slot] = chain
-                self.modelChainsByAgent[actorTag] = agentSlots
-            },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+        await runSessionPortAction(
+            operation: { try await self.port.assignModelToSlot($0, actorTag, slot, modelID) },
+            onSuccess: { _ in self.pipelineState.appendModel(modelID, slot: slot, for: actorTag) }
         )
     }
 
@@ -241,25 +323,9 @@ package final class OrchestrationStore: SessionScopedStore {
         slot: AgentModelModuleKind,
         for actorTag: AgentActorTag = .mainAgent
     ) async {
-        let capturedSessionID = activeSessionID
-        lastErrorMessage = nil
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.removeModelFromSlot(capturedSessionID, actorTag, slot, modelID) },
-            onSuccess: { _ in
-                guard var agentSlots = self.modelChainsByAgent[actorTag],
-                      var chain = agentSlots[slot] else {
-                    return
-                }
-                chain.removeAll { $0 == modelID }
-                if chain.isEmpty {
-                    agentSlots.removeValue(forKey: slot)
-                } else {
-                    agentSlots[slot] = chain
-                }
-                self.modelChainsByAgent[actorTag] = agentSlots
-            },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+        await runSessionPortAction(
+            operation: { try await self.port.removeModelFromSlot($0, actorTag, slot, modelID) },
+            onSuccess: { _ in self.pipelineState.removeModel(modelID, slot: slot, for: actorTag) }
         )
     }
 
@@ -272,100 +338,79 @@ package final class OrchestrationStore: SessionScopedStore {
     }
 
     package func refreshContextGraph() async {
-        let capturedSessionID = activeSessionID
-        isLoading = true
-        lastErrorMessage = nil
-        defer { isLoading = false }
-
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.refreshContextGraph(capturedSessionID) },
+        await runSessionPortAction(
+            trackLoading: true,
+            operation: { try await self.port.refreshContextGraph($0) },
             onSuccess: { graph in
-                self.contextGraph = graph
+                self.contextGraphState.contextGraph = graph
                 self.recomputeProjectedContextGraph()
-            },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+            }
         )
     }
 
     package func syncMCPServers() async {
-        let capturedSessionID = activeSessionID
-        isLoading = true
-        lastErrorMessage = nil
-        defer { isLoading = false }
-
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.syncMCPServers(capturedSessionID) },
-            onSuccess: { self.mcpSnapshotsByServerID = $0 },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+        await runSessionPortAction(
+            trackLoading: true,
+            operation: { try await self.port.syncMCPServers($0) },
+            onSuccess: { self.harnessState.mcpSnapshotsByServerID = $0 }
         )
     }
 
     package func saveMCPServer(_ draft: HarnessMCPServerDescriptor) async {
-        let capturedSessionID = activeSessionID
-        lastErrorMessage = nil
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.saveMCPServer(capturedSessionID, draft) },
-            onSuccess: { self.mcpSnapshotsByServerID[$0.serverID] = $0 },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+        await runSessionPortAction(
+            operation: { try await self.port.saveMCPServer($0, draft) },
+            onSuccess: { self.harnessState.mcpSnapshotsByServerID[$0.serverID] = $0 }
         )
     }
 
     package func deleteMCPServer(serverID: String) async {
-        let capturedSessionID = activeSessionID
-        lastErrorMessage = nil
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.deleteMCPServer(capturedSessionID, serverID) },
+        await runSessionPortAction(
+            operation: { try await self.port.deleteMCPServer($0, serverID) },
             onSuccess: { _ in
-                self.mcpSnapshotsByServerID.removeValue(forKey: serverID)
-                self.configuredMCPSecretKeysByServerID.removeValue(forKey: serverID)
                 self.cleanupDeletedMCPServerState(serverID)
-                if let existingCatalog = self.harnessCatalog {
-                    let filtered = existingCatalog.items.filter { item in
-                        !(item.kind == .mcpServer && (item.id == serverID || item.title == serverID))
-                    }
-                    self.harnessCatalog = HarnessCatalogSnapshot(items: filtered)
+                if self.harnessState.removeDeletedMCPCatalogEntry(serverID: serverID) {
                     self.synchronizeHarnessBindingsIfAvailable()
                 }
-            },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+            }
         )
     }
 
     package func saveMCPSecret(serverID: String, envKey: String, secretValue: String) async {
-        let capturedSessionID = activeSessionID
-        lastErrorMessage = nil
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.saveMCPSecret(serverID, envKey, secretValue) },
-            onSuccess: { _ in
-                var keys = self.configuredMCPSecretKeysByServerID[serverID] ?? []
-                keys.insert(envKey)
-                self.configuredMCPSecretKeysByServerID[serverID] = keys
-            },
-            onError: { self.lastErrorMessage = self.formatError($0) }
+        await runSessionPortAction(
+            operation: { _ in try await self.port.saveMCPSecret(serverID, envKey, secretValue) },
+            onSuccess: { _ in self.harnessState.recordConfiguredSecret(serverID: serverID, envKey: envKey) }
         )
     }
 
-    package func setSubagentOverride(
-        _ state: SubagentLifecycleState,
-        for actorTag: AgentActorTag
+    package func setSubagentOverride(_ state: SubagentLifecycleState, for actorTag: AgentActorTag) async {
+        await runSessionPortAction(
+            operation: { try await self.port.setSubagentOverride($0, actorTag, state) },
+            onSuccess: { _ in self.applySubagentLifecycle(state, for: actorTag, resetMemory: state == .stopped) }
+        )
+    }
+
+    private func runSessionPortAction<Result>(
+        for sessionID: UUID? = nil,
+        trackLoading: Bool = false,
+        operation: @escaping @MainActor (UUID?) async throws -> Result,
+        onSuccess: @escaping @MainActor (Result) -> Void
     ) async {
-        let capturedSessionID = activeSessionID
+        let targetSessionID = sessionID ?? activeSessionID
+        if trackLoading {
+            activeLoadCount += 1
+            isLoading = activeLoadCount > 0
+        }
         lastErrorMessage = nil
+        defer {
+            if trackLoading {
+                activeLoadCount = max(0, activeLoadCount - 1)
+                isLoading = activeLoadCount > 0
+            }
+        }
         await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.setSubagentOverride(capturedSessionID, actorTag, state) },
-            onSuccess: { _ in
-                self.subagentLifecycleStates[actorTag] = state
-                if state == .stopped {
-                    self.subagentWorkingContexts.removeValue(forKey: actorTag)
-                    self.recomputeProjectedContextGraph()
-                }
-            },
+            targetSessionID,
+            operation: { try await operation(targetSessionID) },
+            onSuccess: onSuccess,
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
     }
@@ -377,9 +422,9 @@ package final class OrchestrationStore: SessionScopedStore {
         for actorTag: AgentActorTag,
         resetMemory: Bool = false
     ) {
-        subagentLifecycleStates[actorTag] = state
+        pipelineState.subagentLifecycleStates[actorTag] = state
         if resetMemory {
-            subagentWorkingContexts.removeValue(forKey: actorTag)
+            pipelineState.subagentWorkingContexts.removeValue(forKey: actorTag)
             recomputeProjectedContextGraph()
         }
     }
@@ -388,7 +433,7 @@ package final class OrchestrationStore: SessionScopedStore {
         _ context: SubagentWorkingContextSnapshot,
         for actorTag: AgentActorTag
     ) {
-        subagentWorkingContexts[actorTag] = context
+        pipelineState.subagentWorkingContexts[actorTag] = context
         recomputeProjectedContextGraph()
     }
 
@@ -399,33 +444,28 @@ package final class OrchestrationStore: SessionScopedStore {
         if let sessionID, sessionID != activeSessionID {
             return
         }
-        telemetryByAgent[snapshot.agentActor] = snapshot
-        if snapshot.agentActor == selectedAgentTag || sessionTelemetry == nil {
-            sessionTelemetry = snapshot
-        }
+        telemetryState.apply(snapshot, selectedAgentTag: pipelineState.selectedAgentTag)
     }
 
     package func applyMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
-        mcpSnapshotsByServerID[snapshot.serverID] = snapshot
+        harnessState.mcpSnapshotsByServerID[snapshot.serverID] = snapshot
     }
 
     /// Удаляет per-session буфер живой активности удалённой сессии.
     package func evictSession(_ sessionID: UUID) {
-        liveActivityBySessionID.removeValue(forKey: sessionID)
+        pipelineState.liveActivityBySessionID.removeValue(forKey: sessionID)
     }
 
     // MARK: - Детерминированные проекции для UI-слоя
 
     /// Снимки подключённых MCP-серверов, отсортированные по отображаемому имени без учёта регистра.
     package var sortedMCPSnapshots: [MCPServerSessionSnapshot] {
-        mcpSnapshotsByServerID.values.sorted {
-            $0.serverTitle.localizedCaseInsensitiveCompare($1.serverTitle) == .orderedAscending
-        }
+        harnessState.sortedMCPSnapshots
     }
 
     /// Теги агентов с телеметрией, отсортированные по коду актора (`[MA]`, `[SA-1]`, ...).
     package var sortedTelemetryAgents: [AgentActorTag] {
-        telemetryByAgent.keys.sorted { $0.code < $1.code }
+        telemetryState.sortedTelemetryAgents
     }
 
     // MARK: - Фабрика превью
@@ -442,21 +482,9 @@ package final class OrchestrationStore: SessionScopedStore {
     // MARK: - Приватные инварианты
 
     func synchronizeHarnessBindingsIfAvailable() {
-        guard let harnessCatalog else { return }
-        agentCatalog.applyHarnessBindings(
-            from: harnessCatalog,
-            disabledHarnessIDs: disabledHarnessIDs,
-            for: .mainAgent
+        pipelineState.synchronizeHarnessBindings(
+            from: harnessState.harnessCatalog,
+            disabledHarnessIDs: harnessState.disabledHarnessIDs
         )
-        if let updatedManifest = agentCatalog.manifest(for: selectedAgentTag) {
-            activeAgentManifest = updatedManifest
-        } else if activeAgentManifest?.actorTag == .mainAgent {
-            let resolved = harnessCatalog.resolvedBoundNames(excluding: disabledHarnessIDs)
-            activeAgentManifest?.boundSkills = resolved.skills
-            activeAgentManifest?.boundRules = resolved.rules
-            activeAgentManifest?.boundHooks = resolved.hooks
-            activeAgentManifest?.boundMCPServers = resolved.mcpServers
-            activeAgentManifest?.disabledHarnessIDs = disabledHarnessIDs.sorted()
-        }
     }
 }

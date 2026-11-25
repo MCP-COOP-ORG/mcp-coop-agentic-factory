@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/BrowserSessionRegistry.swift
 // ROLE: Реестр эфемерных сессий браузера по sessionID с синхронизацией Split-Horizon политики и SandboxEgressProxying.
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI и прямая зависимость от исполнителей инструментов EngineRuntime.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Модуль EngineSandbox (BrowserSandbox) пакета AgenticFactoryKit; управляет жизненным циклом эфемерных WKWebView-сессий.
 
 package import Domain
 package import Foundation
@@ -122,6 +122,14 @@ package final class BrowserSessionRegistry {
         try? FileManager.default.removeItem(at: SandboxTokens.browserUploadStagingDirectoryURL(sessionID: sessionID))
         try? FileManager.default.removeItem(at: SandboxTokens.browserDownloadStagingDirectoryURL(sessionID: sessionID))
         await refreshAllowedLoopbackPorts()
+    }
+
+    /// Уничтожает все активные эфемерные сессии браузера, освобождая `WKWebView` и staging-папки.
+    package func invalidateAll() async {
+        let sessionIDs = Array(sessionsByID.keys)
+        for sessionID in sessionIDs {
+            await invalidateSession(sessionID)
+        }
     }
 
     package func notifyHostFactsChanged(sessionID: UUID, session: any HardenedWebViewSessionControlling) {

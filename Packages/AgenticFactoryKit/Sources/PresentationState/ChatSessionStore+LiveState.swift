@@ -11,9 +11,9 @@ extension ChatSessionStore: SessionScopedStore {}
 package extension ChatSessionStore {
     static let unboundLiveStateKey = UUID()
 
-    /// Идентификатор активной загруженной сессии.
+    /// Идентификатор активной загруженной или переключённой сессии.
     var activeSessionID: UUID? {
-        activeManifest?.sessionID
+        activeManifest?.sessionID ?? requestedSessionID
     }
 
     private var effectiveLiveStateSessionID: UUID {
@@ -37,6 +37,53 @@ package extension ChatSessionStore {
     /// Удаляет накопленное живое состояние закрытой или удалённой сессии.
     func evictSession(_ sessionID: UUID) {
         liveStateBySessionID.removeValue(forKey: sessionID)
+    }
+
+    /// Синхронно переводит стор на целевую сессию до старта асинхронной загрузки таймлайна.
+    func prepareForSessionSwitch(_ sessionID: UUID?) {
+        guard let sessionID else {
+            clearActiveSession()
+            return
+        }
+        guard activeManifest?.sessionID != sessionID || requestedSessionID != sessionID else {
+            return
+        }
+        activeManifest = nil
+        messages = []
+        events = []
+        activeStickyMode = nil
+        pendingGrillPayload = nil
+        pendingPlanConfirmationMessageID = nil
+        isInteractiveOverlayMinimized = false
+        resetTimelineUIState()
+        requestedSessionID = sessionID
+        isHydratingTimeline = true
+        pendingHydrationEvents.removeAll()
+    }
+
+    internal func replayPendingHydrationEvents(for sessionID: UUID?) {
+        guard !pendingHydrationEvents.isEmpty else { return }
+        let bufferedEvents = pendingHydrationEvents
+        pendingHydrationEvents.removeAll()
+        guard let sessionID else { return }
+        for bufferedEvent in bufferedEvents where bufferedEvent.sessionID == sessionID {
+            applySessionEvent(bufferedEvent)
+        }
+    }
+
+    internal func acceptsIncomingEvent(_ event: AgentSessionEvent) -> Bool {
+        if isHydratingTimeline {
+            if event.sessionID == requestedSessionID,
+               !pendingHydrationEvents.contains(where: { $0.id == event.id }) {
+                pendingHydrationEvents.append(event)
+            }
+            return false
+        }
+        let currentTargetID = activeManifest?.sessionID ?? requestedSessionID
+        if let currentTargetID, event.sessionID != currentTargetID {
+            return false
+        }
+        return !events.contains(where: { $0.id == event.id })
     }
 
     // MARK: - Проекции на активную сессию

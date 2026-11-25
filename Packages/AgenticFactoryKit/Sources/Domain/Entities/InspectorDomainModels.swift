@@ -1,27 +1,22 @@
 // ABOUTME: Domain/Entities/InspectorDomainModels.swift
 // ROLE: Базовые протоколы и синтаксические токены элементов инспектора (Logs, Changes, Artifacts).
 // BOUNDARIES: Запрещены зависимости от SwiftUI/AppKit и бизнес-логика конкретных вкладок.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Модуль Domain (Entities) пакета AgenticFactoryKit — контракт дедупликации элементов инспектора и нормализации путей.
 
 package import Foundation
 
-/// Общий контракт элемента инспектора, представляющего файл (имя, расширение и подсказка).
-package protocol InspectorFileNamedItem: Sendable {
+/// Контракт синхронизируемого элемента инспектора с сохранением стабильного `UUID` между обновлениями рантайма.
+package protocol InspectorRuntimeSyncableItem: Identifiable, Equatable, Sendable where ID == UUID {
     var fileName: String { get }
+    var runtimeIdentityKey: String { get }
+    func mergingRuntimeState(from updated: Self) -> Self
 }
 
-package extension InspectorFileNamedItem {
+package extension InspectorRuntimeSyncableItem {
     /// Полное имя файла для тултипа при усечении текста.
     var fullTooltipText: String {
         fileName
     }
-}
-
-/// Контракт синхронизируемого элемента инспектора с сохранением стабильного `UUID` между обновлениями рантайма.
-package protocol InspectorRuntimeSyncableItem: Identifiable, Equatable, InspectorFileNamedItem,
-    Sendable where ID == UUID {
-    var runtimeIdentityKey: String { get }
-    func mergingRuntimeState(from updated: Self) -> Self
 }
 
 package extension Array where Element: InspectorRuntimeSyncableItem {

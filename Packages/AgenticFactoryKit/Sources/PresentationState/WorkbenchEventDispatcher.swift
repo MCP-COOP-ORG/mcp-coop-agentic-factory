@@ -118,9 +118,10 @@ package final class WorkbenchEventDispatcher {
             context?.selectActor(tag)
             if let tag {
                 chatSession?.selectedActorTag = tag
+                orchestration?.selectAgent(tag)
             }
-        case .submitCurrentPrompt:
-            submitCurrentPrompt()
+        case let .submitCurrentPrompt(sessionID):
+            submitCurrentPrompt(sessionID: sessionID)
         case let .clearSessionScopedState(sessionID):
             clearSessionScopedState(sessionID)
         }
@@ -332,7 +333,7 @@ package final class WorkbenchEventDispatcher {
         }
     }
 
-    private func submitCurrentPrompt() {
+    private func submitCurrentPrompt(sessionID: UUID? = nil) {
         guard let promptComposer, let chatSession else { return }
         let actorTag = context?.activeActorTag ?? chatSession.selectedActorTag
         let shouldStopVoice = promptComposer.voiceState.isActive
@@ -340,12 +341,12 @@ package final class WorkbenchEventDispatcher {
             return
         }
         if !shouldStopVoice {
-            chatSession.submitOrEnqueue(submission)
+            chatSession.submitOrEnqueue(submission, for: sessionID)
             return
         }
         Task {
             await promptComposer.stopVoiceRecording()
-            await chatSession.enqueueOrSubmit(submission)
+            await chatSession.enqueueOrSubmit(submission, for: sessionID)
         }
     }
 

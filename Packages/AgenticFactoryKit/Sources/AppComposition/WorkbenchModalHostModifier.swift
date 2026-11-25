@@ -16,9 +16,6 @@ private enum ModalHostTokens {
     static let bannerMaxWidth: CGFloat = 620
     static let bannerTopPadding: CGFloat = 52
     static let detailMaxLines: Int = 4
-    static let previewGridColumns: Int = 2
-    static let previewEscalationCommand = "git push --force origin main"
-    static let previewEscalationReason = "Preview escalation dialog for manual UI inspection."
 }
 
 private struct WorkbenchModalHostModifier: ViewModifier {
@@ -107,35 +104,48 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 }
 
                 escalationDetails(request.kind)
-                HStack(spacing: DSSpacing.md) {
-                    Spacer(minLength: 0)
-                    Button {
-                        router.resolveActiveEscalation(.deny)
-                    } label: {
-                        DSButtonLabel(AppStrings.Modal.escalationDeny(manager: manager))
-                    }
-                    .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationDenyButton)
-
-                    Button {
-                        router.resolveActiveEscalation(.allowForProject)
-                    } label: {
-                        DSButtonLabel(AppStrings.Modal.escalationAllowSession(manager: manager))
-                    }
-                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowSessionButton)
-
-                    Button {
-                        router.resolveActiveEscalation(.approveOnce)
-                    } label: {
-                        DSButtonLabel(AppStrings.Modal.escalationAllowOnce(manager: manager))
-                    }
-                    .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowOnceButton)
-                }
+                escalationActions
             }
         }
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Modal.escalationContainer)
+    }
+
+    private var escalationActions: some View {
+        HStack(spacing: DSSpacing.md) {
+            Spacer(minLength: 0)
+            Button {
+                router.resolveActiveEscalation(.deny)
+            } label: {
+                DSButtonLabel(AppStrings.Modal.escalationDeny(manager: manager))
+            }
+            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationDenyButton)
+
+            Button {
+                router.resolveActiveEscalation(.allowForSession)
+            } label: {
+                DSButtonLabel(AppStrings.Modal.escalationAllowSession(manager: manager))
+            }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowSessionButton)
+
+            if projectsStore?.selectedSession?.projectID != nil {
+                Button {
+                    router.resolveActiveEscalation(.allowForProject)
+                } label: {
+                    DSButtonLabel(AppStrings.Modal.escalationAllowProject(manager: manager))
+                }
+                .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            }
+
+            Button {
+                router.resolveActiveEscalation(.approveOnce)
+            } label: {
+                DSButtonLabel(AppStrings.Modal.escalationAllowOnce(manager: manager))
+            }
+            .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowOnceButton)
+        }
     }
 
     @ViewBuilder
@@ -208,62 +218,7 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                     )
                 }
             }
-        case .experimentalModalV2:
-            DSModalFrame(
-                title: AppStrings.Projects.searchPlaceholder(manager: manager),
-                systemImage: AppSymbols.search,
-                configuration: DSModalConfiguration(size: .adaptive, placement: .top),
-                onClose: { router.dismissSheet() }
-            ) {
-                experimentalModalLauncher
-            }
         }
-    }
-
-    private var experimentalModalLauncher: some View {
-        let previewSessionID = projectsStore?.selectedSessionID ?? UUID()
-        let columns = Array(
-            repeating: GridItem(.flexible(), spacing: DSSpacing.sm),
-            count: ModalHostTokens.previewGridColumns
-        )
-
-        return LazyVGrid(columns: columns, spacing: DSSpacing.sm) {
-            modalLauncherButton("1. Settings", symbol: AppSymbols.settings) {
-                router.present(.settings())
-            }
-            modalLauncherButton("2. Diff Viewer", symbol: AppSymbols.gitBranch) {
-                router.present(.diffViewer(sessionID: previewSessionID, initialFilePath: nil))
-            }
-            modalLauncherButton("3. Shadow Dry-Run", symbol: AppSymbols.shieldHalf) {
-                router.present(.shadowDryRunReview(sessionID: previewSessionID))
-            }
-            modalLauncherButton("4. Browser Takeover", symbol: AppSymbols.globe) {
-                router.present(.browserTakeover(sessionID: previewSessionID))
-            }
-            modalLauncherButton("5. Security Escalation", symbol: AppSymbols.securityShield, tone: .danger) {
-                router.dismissSheet()
-                router.enqueueEscalation(
-                    .commandPermission(
-                        sessionID: previewSessionID,
-                        commandLine: ModalHostTokens.previewEscalationCommand,
-                        verdict: .ask(reason: ModalHostTokens.previewEscalationReason)
-                    )
-                )
-            }
-        }
-    }
-
-    private func modalLauncherButton(
-        _ title: String,
-        symbol: String,
-        tone: DSTone = .neutral,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            DSButtonLabel(title, leadingSymbol: symbol)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.ds(.pill(tone: tone, size: .m)))
     }
 
     private func tone(for severity: WorkbenchAlertSeverity) -> DSTone {

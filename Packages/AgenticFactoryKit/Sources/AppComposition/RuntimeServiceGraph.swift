@@ -71,6 +71,11 @@ enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equata
     }
 }
 
+/// Ссылка на координатор рабочего пространства для ленивого чтения активной политики безопасности браузера.
+final class RuntimeSecurityPolicyBox {
+    weak var coordinator: WorkbenchCoordinatorBox?
+}
+
 /// Мост обратных вызовов безопасности и спекулятивных дельт между фоновым движком и `@MainActor` сторами.
 final class RuntimeEscalationBridge {
     var onCommandEscalation: ((MCPUserEscalationRequest) async -> AgentEscalationResolution)?
@@ -121,6 +126,7 @@ package final class RuntimeServiceGraph {
     package let auditLogger: SecurityAuditLedgerStore
     package let zeroSecretGateway: ZeroSecretGatewayService
     package let egressProxyService: SandboxEgressProxyService
+    let securityPolicyBox: RuntimeSecurityPolicyBox
     package let browserSessionRegistry: BrowserSessionRegistry
     package let contextGraphScanner: any WorkspaceContextGraphScanning
     package let harnessScanner: WorkspaceHarnessScanner
@@ -179,6 +185,7 @@ package final class RuntimeServiceGraph {
         self.auditLogger = ws.auditLogger
         self.zeroSecretGateway = ws.zeroSecretGateway
         self.egressProxyService = ws.egressProxyService
+        self.securityPolicyBox = ws.securityPolicyBox
         self.browserSessionRegistry = ws.browserSessionRegistry
         self.contextGraphScanner = ws.contextGraphScanner
         self.harnessScanner = ws.harnessScanner
@@ -216,17 +223,6 @@ package final class RuntimeServiceGraph {
     ) async -> WorkspaceAuthority? {
         guard let sessionID else { return nil }
         return await resolveManifest(for: sessionID, fallbackSessions: fallbackSessions)?.authority
-    }
-
-    package func resolveProject(
-        for manifest: AgentSessionManifest?,
-        fallbackProjects: [ProjectResourceConfig] = []
-    ) -> ProjectResourceConfig? {
-        guard let projectID = manifest?.projectID else { return nil }
-        if let cached = fallbackProjects.first(where: { $0.id == projectID }) {
-            return cached
-        }
-        return try? projectConfigStore.loadProjectConfig(id: projectID)
     }
 
     @discardableResult

@@ -113,6 +113,7 @@ package final class DiagnosticsStore: SessionScopedStore {
 
     @ObservationIgnored let port: DiagnosticsActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
+    @ObservationIgnored private var activeLoadCount: Int = 0
 
     package init(
         activeSessionID: UUID? = nil,
@@ -214,7 +215,9 @@ package final class DiagnosticsStore: SessionScopedStore {
 
         logs = orderedRecords
         artifacts = AgentArtifactItem.sortDeterministically(snapshot.artifacts)
-        securityAuditEvents = sortAndLimitSecurityAuditEvents(snapshot.securityAuditEvents)
+        if !snapshot.securityAuditEvents.isEmpty {
+            securityAuditEvents = sortAndLimitSecurityAuditEvents(snapshot.securityAuditEvents)
+        }
     }
 
     package func appendLog(_ record: AgentRuntimeLogRecord) {
@@ -255,6 +258,7 @@ package final class DiagnosticsStore: SessionScopedStore {
     package func clearActiveSession() {
         activeSessionID = nil
         lastErrorMessage = nil
+        securityAuditEvents.removeAll()
         applySnapshot(.empty)
     }
 
@@ -266,9 +270,9 @@ package final class DiagnosticsStore: SessionScopedStore {
 
     package func loadDiagnostics(sessionID: UUID) async {
         activeSessionID = sessionID
-        isLoading = true
+        beginLoading()
         lastErrorMessage = nil
-        defer { isLoading = false }
+        defer { endLoading() }
 
         await performIfSessionActive(
             sessionID,
@@ -276,6 +280,16 @@ package final class DiagnosticsStore: SessionScopedStore {
             onSuccess: { self.applySnapshot($0) },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
+    }
+
+    private func beginLoading() {
+        activeLoadCount += 1
+        isLoading = activeLoadCount > 0
+    }
+
+    private func endLoading() {
+        activeLoadCount = max(0, activeLoadCount - 1)
+        isLoading = activeLoadCount > 0
     }
 
     package func revealArtifactInFinder(_ artifact: AgentArtifactItem) async {

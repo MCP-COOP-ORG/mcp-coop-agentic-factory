@@ -21,6 +21,7 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
     // Удерживает провайдер входного аудиопотока на время жизни активной сессии SpeechAnalyzer.
     private var activeInputProvider: Any?
     private var secondaryFinalizedRuns: [TimedTranscriptionRun] = []
+    private var activeRecordingToken: UUID?
 
     package init() {}
 
@@ -33,6 +34,8 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         contextualStrings: [String]
     ) -> AsyncThrowingStream<SpeechTranscriptionSegment, any Error> {
         cleanupCurrentSessionSynchronously()
+        let token = UUID()
+        activeRecordingToken = token
 
         return AsyncThrowingStream { [weak self] continuation in
             let sessionTask = Task { @MainActor [weak self] in
@@ -51,7 +54,7 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
 
             continuation.onTermination = { @Sendable [weak self] _ in
                 Task { @MainActor [weak self] in
-                    await self?.stopTranscribing()
+                    await self?.stopTranscribingIfMatching(token: token)
                 }
             }
         }
@@ -63,6 +66,11 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         if let analyzer {
             try? await analyzer.finalizeAndFinishThroughEndOfInput()
         }
+    }
+
+    private func stopTranscribingIfMatching(token: UUID) async {
+        guard activeRecordingToken == token else { return }
+        await stopTranscribing()
     }
 
     // MARK: - Чистый алгоритм каскадного выбора локалей диктовки
@@ -244,6 +252,7 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
     }
 
     private func cleanupCurrentSessionSynchronously() {
+        activeRecordingToken = nil
         activeSessionTask?.cancel()
         activeSessionTask = nil
         activeSecondaryTask?.cancel()

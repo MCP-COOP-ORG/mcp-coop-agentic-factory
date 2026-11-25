@@ -13,7 +13,7 @@ package enum SlashCommandCatalogTokens: Sendable {
 }
 
 /// Провайдер единого упорядоченного каталога доступных Slash-команд (`[SYS] > Local [SKILL] > Global [SKILL]`).
-package struct SlashCommandCatalogService: SlashCommandCatalogProviding, Sendable {
+package struct SlashCommandCatalogService: Sendable {
     private let harnessProvider: any SystemHarnessProviding
 
     package init(

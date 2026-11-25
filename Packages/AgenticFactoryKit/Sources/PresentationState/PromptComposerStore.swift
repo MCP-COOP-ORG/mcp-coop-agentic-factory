@@ -341,6 +341,16 @@ package final class PromptComposerStore: SessionScopedStore {
         updateDraftText(updated, cursorUTF16Offset: updated.utf16.count)
     }
 
+    /// Фиксирует сбой голосовой диктовки, игнорируя штатную отмену задачи.
+    package func applyVoiceFailure(_ error: any Error) {
+        if error is CancellationError {
+            return
+        }
+        let reason = (error as? VoiceInputFailureReason) ?? .audioCaptureFailed
+        voiceState = .failed(reason)
+        lastErrorMessage = reason.localizedDescription
+    }
+
     // MARK: - Формирование и сброс пакета отправки
 
     /// Формирует пакет отправки хода и атомарно очищает черновик, если промпт или список вложений не пусты.
@@ -435,14 +445,15 @@ package final class PromptComposerStore: SessionScopedStore {
     }
 
     private func parseLeadingSlashCommand(in trimmedPrompt: String) -> ParsedSlashCommandInvocation? {
-        guard trimmedPrompt.hasPrefix(SlashCommandTokens.leadingSlash) else { return nil }
-        let parts = trimmedPrompt.dropFirst().split(
-            separator: SlashCommandTokens.spaceCharacter, maxSplits: 1, omittingEmptySubsequences: true
-        )
-        guard let rawSlug = parts.first else { return nil }
-        let slug = SlashCommandTokens.sanitizeSlug(String(rawSlug))
-        guard let descriptor = slashCatalog.first(where: { $0.slug == slug }) else { return nil }
-        let rawArguments = parts.count > 1 ? String(parts[1]) : ""
+        guard let extracted = SlashCommandTokens.extractExplicitCommand(
+            from: trimmedPrompt,
+            catalog: slashCatalog,
+            leadingOnly: true
+        ) else {
+            return nil
+        }
+        let descriptor = extracted.descriptor
+        let rawArguments = extracted.remainingArguments
         let directiveOpenTag = SlashCommandTokens.makeDirectiveOpenTag(
             slug: descriptor.slug,
             sourceAttribute: descriptor.source.wireAttributeValue,

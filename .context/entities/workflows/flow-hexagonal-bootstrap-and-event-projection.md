@@ -5,7 +5,7 @@ title: "Two-Phase Cold Bootstrap, Live Port Dispatch & Event-Bus UI Projection"
 summary: "0ms main-actor startup, @concurrent *ActionPort execution, AgentEventBus -> @Observable store projection, PTY terminal sync, and atomic Undo rollback."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-25"
 tags: ["two-phase-bootstrap", "event-projection", "concurrent-ports", "atomic-undo"]
 relations:
   - type: "ROUTES_TO"
@@ -37,13 +37,13 @@ relations:
 0ms main-actor startup, @concurrent *ActionPort execution, AgentEventBus -> @Observable store projection, PTY terminal sync, and atomic Undo rollback.
 
 ## 1. Execution Pipeline
-- **Step 1 (`Frame 0` Instant Window Render):** `AgenticFactoryApp` -> `AppEnvironmentContainer` mounts `WorkbenchRootView` immediately on `@MainActor` using cached `UserDefaults` theme/locale tokens with zero synchronous disk, Git, or Keychain blocking.
-- **Step 2 (Two-Phase `@concurrent` Hydration):** Phase A loads lightweight project/settings catalogs and restores `lastActiveSessionID` off-main-thread; Phase B streams heavy `.context/` AST scans, Git status/unpushed commits, and `JSONL` history/telemetry snapshots asynchronously.
-- **Step 3 (Unidirectional Port -> Bus -> Store Loop):** `Feature*` views invoke `@MainActor` `*ActionPort` struct witnesses in `PresentationState`, `Live*Ports` execute work inside `@concurrent` helpers on `AgentKernel`, and `RuntimeEventStreamBinder` projects `AgentEventBus` streams back into the `8` `@Observable` stores and `ModalRouter`.
-- **Step 4 (Terminal & App-Activation Sync):** Interactive `SwiftTerm` commands (`350ms` debounced on `Return`/tab switch) and app foregrounding trigger background `WorkspaceChangesScanner` and `.context/` re-syncs without UI stutter.
-- **Step 5 (Atomic Checkpoint Undo):** Confirming `Undo` on a user turn truncates `events-*.jsonl`, rolls back `[THK]/[DEC]/[EXC]` branches and dual telemetry ledgers, invalidates KV/Read caches, restores the prompt/mentions to `PromptComposerStore`, and optionally reverts workspace files.
+- **Step 1 (`Frame 0` Instant Window Render):** `AgenticFactoryApp` -> `AppEnvironmentContainer` mounts `WorkbenchRootView` immediately on `@MainActor` using cached `UserDefaults` theme/locale tokens with zero synchronous disk, Git, or Keychain IPC (`ZeroSecretGatewayService` bindings warm up asynchronously in Step 2).
+- **Step 2 (Two-Phase `@concurrent` Hydration):** Phase A loads project/settings catalogs, Zero-Secret bindings, and restores `lastActiveSessionID` off-main-thread; Phase B streams `.context/` AST scans, Git status/unpushed commits, `securityAuditEvents`, and `JSONL` history/telemetry snapshots asynchronously.
+- **Step 3 (Unidirectional UDF Action -> `@concurrent` Port -> Bus -> Store Loop):** `Feature*` views dispatch cross-store intents via `WorkbenchEventDispatcher` (`AppWorkspaceContext` SSOT) and `*ActionPort` struct witnesses, `Live*Ports` execute I/O inside `@concurrent` helpers, and `RuntimeEventStreamBinder` reduces `RuntimeDomainEvent` streams back onto `@MainActor` stores.
+- **Step 4 (Terminal, App-Activation & Termination Lifecycle):** Interactive `SwiftTerm` commands (`350ms` debounced) trigger background Git/`.context/` re-syncs; `NSApplication.willTerminateNotification` invokes `AppEnvironmentContainer.shutdown()` to cleanly stop PTYs, `WKWebView`s, MCP servers, egress proxies, and Micro-VMs.
+- **Step 5 (Atomic Checkpoint Undo):** Confirming `Undo` truncates `events-*.jsonl`, rolls back `[THK]/[DEC]/[EXC]` branches and dual telemetry ledgers, invalidates KV/Read caches, restores the prompt/mentions to `PromptComposerStore`, and optionally reverts workspace files.
 
 ## 2. Behavioral & Failure Guarantees
 - **G1 (Keystroke AttributeGraph Isolation):** Per-character typing, `/` and `@` palette state, and pending chips mutate solely inside `PromptComposerStore`, causing zero view invalidations in `ChatTimelineWidget`.
-- **G2 (FIFO Non-Deadlocking Escalations):** Permission, domain-allowlist, MCP auth/elicitation, shadow dry-run, and `[SA-4]` browser takeover requests carry explicit `sessionID` attribution and queue deterministically through `ModalRouter` without blocking `@MainActor`.
-- **G3 (Multi-Session Tab & Background Turn Isolation):** Switching `selectedSessionID` never switches or aborts in-flight turns in `AgentKernel.sessions`; background turns stream into their own per-session UI buffers (`liveStateBySessionID`, `liveActivityBySessionID`), composer drafts swap via `draftsBySessionID`, and every async store loader enforces `activeSessionID == sessionID` after `await`.
+- **G2 (Cancellation-Safe FIFO Escalations):** Escalation continuations wrap `withTaskCancellationHandler`, coalesce duplicate `request.id` callbacks, and auto-cancel with `.deny` on `cancelTurn`/`stopMainAgentCascade`/session deletion so background tasks never hang.
+- **G3 (Hydration-Buffered Multi-Session Isolation):** Switching `S1 -> S2` synchronously clears stale `S1` timeline state (`prepareForSessionSwitch`), buffers incoming `S2` events in `pendingHydrationEvents` until `loadTimeline` replays them, routes `.submitCurrentPrompt(sessionID:)` strictly to `S2`, and guards overlapping spinners via reference-counted `activeLoadCount`/`activeBusyCount`.

@@ -286,4 +286,102 @@ struct MultiSessionIsolationTests {
         #expect(store.thinkingActors.count == 1)
         #expect(store.thinkingActors.first?.actorTag == .mainAgent)
     }
+
+    @Test
+    func `Быстрое переключение S1 -> S2 очищает старый таймлайн, буферизует живые события S2 и маршрутизирует промпт строго в S2`(
+    ) async {
+        let sessionA = UUID()
+        let sessionB = UUID()
+        let manifestA = makeManifest(sessionID: sessionA, title: "Session A")
+        let manifestB = makeManifest(sessionID: sessionB, title: "Session B")
+        let oldMessageA = ConversationMessage(role: .agent, text: "Old A")
+        var continuationB: CheckedContinuation<ChatTimelineSnapshot, Never>?
+        var submittedSessionIDs: [UUID] = []
+        let port = ChatSessionActionPort(
+            loadTimeline: { requestedID, _ in
+                if requestedID == sessionA {
+                    return ChatTimelineSnapshot(manifest: manifestA, messages: [oldMessageA])
+                }
+                return await withCheckedContinuation { continuationB = $0 }
+            },
+            submitTurn: { requestedID, _ in
+                submittedSessionIDs.append(requestedID)
+                return ChatTimelineSnapshot(manifest: manifestB, messages: [])
+            }
+        )
+        let chatStore = ChatSessionStore(
+            initialSnapshot: ChatTimelineSnapshot(manifest: manifestA, messages: [oldMessageA]),
+            port: port
+        )
+        let composer = PromptComposerStore()
+        composer.switchSession(from: nil, to: sessionB, defaultPermissionMode: .defaultMode)
+        composer.updateDraftText("Prompt for B")
+        let dispatcher = WorkbenchEventDispatcher(chatSession: chatStore, promptComposer: composer)
+
+        chatStore.prepareForSessionSwitch(sessionB)
+        #expect(chatStore.messages.isEmpty)
+
+        let loadTaskB = Task { await chatStore.loadTimeline(sessionID: sessionB) }
+        await Task.yield()
+        chatStore.applySessionEvent(AgentSessionEvent(
+            sessionID: sessionB,
+            actorTag: .mainAgent,
+            payload: .agentResponseEmitted(responsePreview: "Live B buffered", blobReference: nil)
+        ))
+        #expect(chatStore.messages.isEmpty)
+
+        continuationB?.resume(returning: ChatTimelineSnapshot(manifest: manifestB, messages: []))
+        await loadTaskB.value
+        #expect(chatStore.messages.map(\.text) == ["Live B buffered"])
+
+        dispatcher.dispatch(.submitCurrentPrompt(sessionID: sessionB))
+        for _ in 0 ..< 50 where submittedSessionIDs.isEmpty {
+            await Task.yield()
+        }
+        #expect(submittedSessionIDs == [sessionB])
+    }
+
+    @Test
+    func `DiagnosticsStore сохраняет securityAuditEvents при перезагрузке снапшота и удерживает isLoading при перекрывающихся запросах`(
+    ) async {
+        let sessionA = UUID()
+        let sessionB = UUID()
+        var continuationA: CheckedContinuation<DiagnosticsSnapshot, Never>?
+        var continuationB: CheckedContinuation<DiagnosticsSnapshot, Never>?
+
+        let store = DiagnosticsStore(
+            activeSessionID: sessionA,
+            port: DiagnosticsActionPort(
+                loadDiagnostics: { requestedID in
+                    if requestedID == sessionA {
+                        return await withCheckedContinuation { continuationA = $0 }
+                    }
+                    return await withCheckedContinuation { continuationB = $0 }
+                }
+            )
+        )
+
+        let auditEvent = SecurityAuditEvent(
+            sessionID: sessionA,
+            kind: .egressDomainBlocked,
+            summary: "Blocked evil.example"
+        )
+        store.appendSecurityAuditEvent(auditEvent)
+        store.applySnapshot(DiagnosticsSnapshot(logs: [], artifacts: []))
+        #expect(store.securityAuditEvents.map(\.id) == [auditEvent.id])
+
+        let loadTaskA = Task { await store.loadDiagnostics(sessionID: sessionA) }
+        await Task.yield()
+        let loadTaskB = Task { await store.loadDiagnostics(sessionID: sessionB) }
+        await Task.yield()
+        #expect(store.isLoading == true)
+
+        continuationA?.resume(returning: DiagnosticsSnapshot(logs: [], artifacts: []))
+        await loadTaskA.value
+        #expect(store.isLoading == true)
+
+        continuationB?.resume(returning: DiagnosticsSnapshot(logs: [], artifacts: []))
+        await loadTaskB.value
+        #expect(store.isLoading == false)
+    }
 }

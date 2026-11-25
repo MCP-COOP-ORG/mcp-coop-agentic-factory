@@ -2,7 +2,7 @@
 
 > **Назначение документа:** Актуальная архитектурная шпаргалка после завершения **Фаз 0–4 и сквозного Principal-рефакторинга**. Используется при проведении визуального редизайна, исправлении живых UX-багов в `MCP COOP.app` и выполнении финальной **Фазы 5 (`Cutover`)**.
 > **Связанные спецификации:**
-> - Главная архитектурная спецификация: [swift6-modular-architecture-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/swift6-modular-architecture-sdd.md)
+> - Главная архитектурная спецификация: [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md)
 > - Отчёт Principal-аудита и рефакторинга (`До / После`): [architecture-principal-audit-report.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/architecture-principal-audit-report.md)
 > - Спецификации завершённых фаз 1–4: [phase-1-foundation-domain-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-1-foundation-domain-sdd.md), [phase-2-headless-engine-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-2-headless-engine-sdd.md), [phase-3a-state-and-adapters-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3a-state-and-adapters-sdd.md), [phase-3b-design-system-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3b-design-system-sdd.md), [phase-4-features-and-workbench-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-4-features-and-workbench-sdd.md)
 

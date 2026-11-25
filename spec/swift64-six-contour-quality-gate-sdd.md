@@ -4,7 +4,7 @@
 > **Область действия:** `App/` (`AgenticFactoryApp`), `Packages/AgenticFactoryKit/Sources/` (`17` модульных таргетов), `Packages/AgenticFactoryKit/Tests/` (`10` таргетов `Swift Testing`), `scripts/`, `.xcodeproj`, `.context/`
 > **Целевая платформа и тулчейн:** `Swift 6.4+` (`swift-tools-version: 6.4`), `macOS 27.0+` (`arm64`), `.strictMemorySafety()` (`SE-0458`), `SWIFT_TREAT_WARNINGS_AS_ERRORS = YES`
 > **Связанные документы:**
-> - Главная модульная спецификация: [swift6-modular-architecture-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/swift6-modular-architecture-sdd.md)
+> - Главная модульная спецификация: [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md)
 > - Операционные правила агентов: [AGENTS.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/AGENTS.md)
 > - Архитектурный граф и схема `v3.0`: [index.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/index.md), [SCHEMA.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.context/SCHEMA.md)
 > - Бортовая карта передачи и Фазы 5 (`Cutover`): [redesign-handoff-recommendations.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/redesign-handoff-recommendations.md)

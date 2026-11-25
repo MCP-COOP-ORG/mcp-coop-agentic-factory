@@ -74,6 +74,7 @@ extension RuntimeServiceGraph {
         let dlpScrubber: OutputDLPScrubber
         let zeroSecretGateway: ZeroSecretGatewayService
         let egressProxyService: SandboxEgressProxyService
+        let securityPolicyBox: RuntimeSecurityPolicyBox
         let browserSessionRegistry: BrowserSessionRegistry
         let contextGraphScanner: WorkspaceContextGraphScanner
         let harnessScanner: WorkspaceHarnessScanner
@@ -125,6 +126,14 @@ extension RuntimeServiceGraph {
         let egressProxyService = SandboxEgressProxyService()
         let eventBus = AgentEventBus()
         let zeroTrust = makeZeroTrustServices(homeURL: homeURL, mcpKeychain: mcpKeychain, eventBus: eventBus)
+        let securityPolicyBox = RuntimeSecurityPolicyBox()
+        let browserRegistry = makeBrowserSessionRegistry(
+            egressProxyService: egressProxyService,
+            artifactStore: artifactStore,
+            zeroTrust: zeroTrust,
+            securityPolicyBox: securityPolicyBox,
+            profileStore: profileStore
+        )
         return WorkspaceServicesBundle(
             speechService: SpeechAnalyzerService(),
             workspaceSystem: WorkspaceSystemService(environmentOverride: environmentOverride),
@@ -152,15 +161,33 @@ extension RuntimeServiceGraph {
             dlpScrubber: zeroTrust.dlpScrubber,
             zeroSecretGateway: zeroTrust.zeroSecretGateway,
             egressProxyService: egressProxyService,
-            browserSessionRegistry: BrowserSessionRegistry(
-                egressProxyService: egressProxyService,
-                artifactStore: artifactStore,
-                dlpScrubber: zeroTrust.dlpScrubber,
-                auditLogger: zeroTrust.auditLogger,
-                securityPolicyProvider: { profileStore.projectSecurityPolicy }
-            ),
+            securityPolicyBox: securityPolicyBox,
+            browserSessionRegistry: browserRegistry,
             contextGraphScanner: WorkspaceContextGraphScanner(),
             harnessScanner: WorkspaceHarnessScanner()
+        )
+    }
+
+    private static func makeBrowserSessionRegistry(
+        egressProxyService: SandboxEgressProxyService,
+        artifactStore: SessionArtifactStore,
+        zeroTrust: ZeroTrustServicesBundle,
+        securityPolicyBox: RuntimeSecurityPolicyBox,
+        profileStore: AppProfileStore
+    ) -> BrowserSessionRegistry {
+        BrowserSessionRegistry(
+            egressProxyService: egressProxyService,
+            artifactStore: artifactStore,
+            dlpScrubber: zeroTrust.dlpScrubber,
+            auditLogger: zeroTrust.auditLogger,
+            securityPolicyProvider: { [weak securityPolicyBox, profileStore] in
+                if let coordinator = securityPolicyBox?.coordinator,
+                   let session = coordinator.workbench?.projects.selectedSession,
+                   let project = coordinator.workbench?.projects.matchingProject(for: session) {
+                    return project.projectSecurityPolicy
+                }
+                return profileStore.projectSecurityPolicy
+            }
         )
     }
 
@@ -189,9 +216,7 @@ extension RuntimeServiceGraph {
             imageManager: ociImageManager,
             auditLogger: auditLogger
         )
-        let defaultBindings = ZeroSecretGatewayService.defaultServiceBindings { account in
-            (try? mcpKeychain.loadServerSecret(serverID: account, keyName: account))?.isEmpty == false
-        }
+        let defaultBindings = ZeroSecretGatewayService.defaultServiceBindings { _ in false }
         let zeroSecretGateway = ZeroSecretGatewayService(
             bindings: defaultBindings,
             secretProvider: { account in
@@ -208,6 +233,17 @@ extension RuntimeServiceGraph {
             dlpScrubber: dlpScrubber,
             zeroSecretGateway: zeroSecretGateway
         )
+    }
+
+    @concurrent
+    nonisolated static func refreshZeroSecretBindingsOffMainActor(
+        gateway: ZeroSecretGatewayService,
+        mcpKeychain: any MCPKeychainStoring
+    ) async {
+        let resolvedBindings = ZeroSecretGatewayService.defaultServiceBindings { account in
+            (try? mcpKeychain.loadServerSecret(serverID: account, keyName: account))?.isEmpty == false
+        }
+        await gateway.updateBindings(resolvedBindings)
     }
 
     static func makeExecutionBundle(
@@ -233,7 +269,7 @@ extension RuntimeServiceGraph {
             projectConfigStore: ws.projectConfigStore, sessionStore: ws.sessionEventStore,
             scratchProvider: ws.scratchProvider, snapshotService: ws.snapshotService
         )
-        let kernel = makeAgentKernel(ws: ws, hookDispatcher: hookDispatcher)
+        let kernel = makeAgentKernel(ws: ws, hookDispatcher: hookDispatcher, catalogService: catalogService)
         let compactionService = SessionContextCompactionService(
             llmClient: llmClient,
             rateLimitCoordinator: kernel.rateLimitCoordinator
@@ -360,7 +396,8 @@ extension RuntimeServiceGraph {
 
     private static func makeAgentKernel(
         ws: WorkspaceServicesBundle,
-        hookDispatcher: HookPipelineDispatcher
+        hookDispatcher: HookPipelineDispatcher,
+        catalogService: SessionCatalogService
     ) -> AgentKernel {
         AgentKernel(
             scratchProvider: ws.scratchProvider,
@@ -371,7 +408,8 @@ extension RuntimeServiceGraph {
             artifactStore: ws.artifactStore,
             telemetryStore: ws.telemetryStore,
             systemHarnessProvider: DefaultSystemHarnessProvider.shared,
-            eventBus: ws.eventBus
+            eventBus: ws.eventBus,
+            catalogService: catalogService
         )
     }
 }

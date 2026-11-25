@@ -28,7 +28,7 @@ enum AtMentionCatalogTokens: Sendable {
 }
 
 /// Потокобезопасный сервис индексации и фильтрации каталога `@`-меншенов по 7 контурам фабрики.
-package struct AtMentionCatalogService: AtMentionCatalogProviding, Sendable {
+package struct AtMentionCatalogService: Sendable {
     package init() {}
 
     /// Формирует иммутабельный снимок каталога `@`-меншенов с учётом режима рабочей области и активности графа

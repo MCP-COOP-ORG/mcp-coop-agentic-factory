@@ -47,6 +47,7 @@ public final class AppEnvironmentContainer {
             environmentOverride: environmentOverride
         )
         let coordinator = WorkbenchCoordinatorBox()
+        services.securityPolicyBox.coordinator = coordinator
         coordinator.onEvictTerminalSession = { TerminalSessionPool.shared.evictSession($0) }
         let workbench = Self.makeWorkbench(services: services, coordinator: coordinator)
         coordinator.workbench = workbench
@@ -69,7 +70,11 @@ public final class AppEnvironmentContainer {
 
         async let settingsLoad: Void = workbench.settings.load()
         async let projectsLoad: Void = workbench.projects.loadCatalog()
-        _ = await (settingsLoad, projectsLoad)
+        async let zeroSecretWarmup: Void = RuntimeServiceGraph.refreshZeroSecretBindingsOffMainActor(
+            gateway: services.zeroSecretGateway,
+            mcpKeychain: services.mcpKeychainStore
+        )
+        _ = await (settingsLoad, projectsLoad, zeroSecretWarmup)
         languageManager.currentLanguage = workbench.settings.languageCode
 
         if let candidateSessionID = resolveInitialSessionID() {
@@ -97,6 +102,8 @@ public final class AppEnvironmentContainer {
         services.activeVoiceTranscriptionTask?.cancel()
         services.activeVoiceTranscriptionTask = nil
         await services.speechService.stopTranscribing()
+        TerminalSessionPool.shared.evictAll()
+        await services.sandboxPolicyService.cleanupAllBrowserSessions()
         await services.mcpSessionPool.disconnectAll()
         await services.sandboxPolicyService.stopEgressProxy()
         await services.appleContainerRuntime.shutdownAll()

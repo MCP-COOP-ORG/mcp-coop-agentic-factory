@@ -27,6 +27,7 @@ package extension AppStrings {
         static let escalationQueueFormatKey = "ds.modal.escalation.queueFormat"
         static let escalationAllowOnceKey = "ds.modal.escalation.allowOnce"
         static let escalationAllowSessionKey = "ds.modal.escalation.allowSession"
+        static let escalationAllowProjectKey = "workspace.escalation.domain.allowForProject"
         static let escalationDenyKey = "ds.modal.escalation.deny"
         static let bannerDismissTooltipKey = "ds.banner.dismissTooltip"
     }
@@ -129,6 +130,10 @@ package extension AppStrings {
 
         package static func escalationAllowSession(manager: LanguageManager? = nil) -> String {
             tr(ModalKeys.escalationAllowSessionKey, manager: manager)
+        }
+
+        package static func escalationAllowProject(manager: LanguageManager? = nil) -> String {
+            tr(ModalKeys.escalationAllowProjectKey, manager: manager)
         }
 
         package static func escalationDeny(manager: LanguageManager? = nil) -> String {

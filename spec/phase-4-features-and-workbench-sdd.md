@@ -1,7 +1,7 @@
 # Phase 4 SDD & Completion Report: Модули фич `Feature*`, `WorkbenchRootView` и `FeaturesTests`
 
 > **Статус:** `✅ Completed` — коммит `6c497d6` на ветке `main`
-> **Главная спецификация:** [swift6-modular-architecture-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/swift6-modular-architecture-sdd.md)
+> **Главная спецификация:** [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md)
 > **Предшествующие фазы:** [phase-1-foundation-domain-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-1-foundation-domain-sdd.md), [phase-2-headless-engine-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-2-headless-engine-sdd.md), [phase-3a-state-and-adapters-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3a-state-and-adapters-sdd.md), [phase-3b-design-system-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3b-design-system-sdd.md)
 > **Handoff-гайд проекта:** [redesign-handoff-recommendations.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/redesign-handoff-recommendations.md)
 > **Principal-аудит и чистовая полировка после фазы:** [architecture-principal-audit-report.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/architecture-principal-audit-report.md) (`275/275` тестов, `0` issues `audit`, `100%` `AppSymbols`)

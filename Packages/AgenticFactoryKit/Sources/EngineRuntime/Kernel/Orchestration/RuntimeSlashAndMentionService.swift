@@ -60,22 +60,22 @@ package struct RuntimeSlashAndMentionService: Sendable {
         package static let newline = "\n\n"
     }
 
-    package let slashCatalogService: any SlashCommandCatalogProviding
+    package let slashCatalogService: SlashCommandCatalogService
     package let slashInputParser: SlashCommandInputParser
     package let compactionService: any SessionContextCompacting
     package let learningWriter: any HarnessLearningWriting
-    package let atMentionCatalogService: any AtMentionCatalogProviding
+    package let atMentionCatalogService: AtMentionCatalogService
     package let atMentionResolver: any AtMentionContextResolving
     package let harnessScanner: any WorkspaceHarnessScanning
     package let systemHarnessProvider: any SystemHarnessProviding
     package let homeDirectoryURL: URL
 
     package init(
-        slashCatalogService: any SlashCommandCatalogProviding = SlashCommandCatalogService(),
+        slashCatalogService: SlashCommandCatalogService = SlashCommandCatalogService(),
         slashInputParser: SlashCommandInputParser = SlashCommandInputParser(),
         compactionService: any SessionContextCompacting,
         learningWriter: any HarnessLearningWriting = HarnessLearningWriter(),
-        atMentionCatalogService: any AtMentionCatalogProviding = AtMentionCatalogService(),
+        atMentionCatalogService: AtMentionCatalogService = AtMentionCatalogService(),
         atMentionResolver: any AtMentionContextResolving = AtMentionContextResolver(),
         harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,

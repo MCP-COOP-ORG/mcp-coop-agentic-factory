@@ -2,7 +2,7 @@
 
 > **Документ:** Feature & Architecture Specification (SDD — As-Built SSOT)
 > **Продукт:** `MCP COOP` (`AgenticFactoryKit`, macOS 26+, Swift 6.2+)
-> **Базовая архитектура:** [swift6-modular-architecture-sdd.md](swift6-modular-architecture-sdd.md)
+> **Базовая архитектура:** [mcp-coop-architecture-v2-master-sdd.md](mcp-coop-architecture-v2-master-sdd.md)
 > **Референсы смежных фич:** [pipeline-mission-control-sdd.md](pipeline-mission-control-sdd.md), [context-graph-mission-map-sdd.md](context-graph-mission-map-sdd.md)
 > **Контракты `.context/`:** [con-telemetry-observatory.md](../.context/entities/contracts/con-telemetry-observatory.md), [con-five-contour-kv-caching-and-telemetry.md](../.context/entities/contracts/con-five-contour-kv-caching-and-telemetry.md)
 > **Workflow `.context/`:** [flow-telemetry-observatory-and-quota-pipeline.md](../.context/entities/workflows/flow-telemetry-observatory-and-quota-pipeline.md)

@@ -120,16 +120,22 @@ extension LiveOrchestrationAndInspectorPorts {
         var port = DiagnosticsActionPort()
         port.loadDiagnostics = { sessionID in
             let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-            let loaded = await loadDiagnosticsOffMainActor(
+            async let loaded = loadDiagnosticsOffMainActor(
                 sessionID: sessionID,
                 authority: authority,
                 catalogService: services.catalogService,
                 sessionEventStore: services.sessionEventStore,
                 artifactStore: services.artifactStore
             )
+            async let auditEvents = loadSecurityAuditEventsConcurrently(
+                logger: services.auditLogger,
+                sessionID: sessionID
+            )
+            let (diagnosticsPayload, resolvedAuditEvents) = await (loaded, auditEvents)
             return DiagnosticsSnapshot(
-                logs: loaded.logs,
-                artifacts: loaded.artifacts
+                logs: diagnosticsPayload.logs,
+                artifacts: diagnosticsPayload.artifacts,
+                securityAuditEvents: resolvedAuditEvents
             )
         }
         port.clearLogs = { sessionID in

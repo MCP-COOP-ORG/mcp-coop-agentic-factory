@@ -240,13 +240,6 @@ package struct AtMentionCatalogInput: Sendable {
     }
 }
 
-// MARK: - Контракт поставщика каталога меншенов
-
-/// Контракт сервиса индексации и поставки каталога `@`-меншенов по 7 контурам рантайма.
-package protocol AtMentionCatalogProviding: Sendable {
-    func buildCatalogSnapshot(input: AtMentionCatalogInput) -> AtMentionCatalogSnapshot
-}
-
 // MARK: - Запрос на резолвинг контекста меншенов
 
 /// Пакет входных параметров для резолвинга всех явных и строковых `@`-меншенов пользовательского ввода.

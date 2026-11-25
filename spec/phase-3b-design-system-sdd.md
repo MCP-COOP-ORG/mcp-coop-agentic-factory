@@ -1,7 +1,7 @@
 # Phase 3B SDD: Визуальный конструктор `DesignSystem`, Токены тем и Хост `ModalRouter`
 
 > **Статус:** Active Implementation Contract (Фаза 3B — Финал Фазы 3)
-> **Связанные документы:** [swift6-modular-architecture-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/swift6-modular-architecture-sdd.md), [phase-3a-state-and-adapters-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3a-state-and-adapters-sdd.md)
+> **Связанные документы:** [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md), [phase-3a-state-and-adapters-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-3a-state-and-adapters-sdd.md)
 > **Граница чтения/записи:** папки `agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/` и `.context/` строго **`read-only` (`0` модификаций и `0` чтений легаси UI-файлов)**.
 
 ---

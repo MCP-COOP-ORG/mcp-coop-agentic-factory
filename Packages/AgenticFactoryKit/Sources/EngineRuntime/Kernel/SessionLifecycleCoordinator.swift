@@ -99,6 +99,7 @@ package final class SessionLifecycleCoordinator: Sendable {
         await dependencies.egressProxyService.clearSessionAllowedDomains(for: sessionID)
         await dependencies.zeroSecretGateway.evictSession(sessionID)
         await dependencies.appleContainerRuntime.evictSession(chatSessionID: sessionID)
+        await dependencies.sandboxPolicyService.cleanupBrowserSession(sessionID)
         await disconnectSessionMCPWorkspaces(manifest: manifest)
 
         await MainActor.run {

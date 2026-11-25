@@ -5,8 +5,8 @@ title: "Presentation System"
 summary: "Main-actor reactive presentation state stores and token-driven DesignSystem primitives, molecular patterns, bilingual localization, and WorkbenchShell."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-17"
-tags: ["reactive-stores", "design-tokens", "workbench-shell"]
+updated_at: "2026-11-25"
+tags: ["reactive-stores", "udf-ssot", "design-tokens", "workbench-shell"]
 relations:
   - type: "CONTAINS"
     target: "[[mod-design-system]]"
@@ -19,15 +19,15 @@ relations:
 ---
 # Presentation System
 
-Main-actor reactive presentation state stores and token-driven DesignSystem primitives, molecular patterns, bilingual localization, and WorkbenchShell.
+Main-actor reactive presentation state stores, UDF workspace SSOT, and token-driven DesignSystem primitives, molecular patterns, bilingual localization, and WorkbenchShell.
 
 ## 1. Architectural Role
-- Bridges pure Domain snapshots and struct-witness action ports into observable main-actor stores consumed by autonomous feature widgets.
-- Centralizes semantic ThemePalette tokens, AppSymbols, bilingual EN/RU string catalogs, accessibility selectors, .plain controls, and four-slot window geometry.
+- Centralizes `AppWorkspaceContext` SSOT, `WorkbenchEventDispatcher` UDF event/action routing, and `8` domain `@Observable` stores + `ModalRouter` over struct-witness `*ActionPort` contracts.
+- Provides `24`-slot semantic `ThemePalette` tokens, `AppSymbols`, bilingual EN/RU string catalogs, accessibility selectors, `.plain` controls, and four-slot `WorkbenchShell` geometry.
 
 ## 2. Hard Invariants & Boundaries
-- PresentationState and DesignSystem depend solely on Domain and never import Engine*, PlatformServices, or individual Feature* targets.
-- Prohibits raw hex colors, magic spacing numbers, hardcoded SF Symbol literals, bordered system controls, and Bundle.main lookups.
+- `PresentationState` and `DesignSystem` depend solely on `sys-foundation` (`Domain` and `CommonFoundation`) and never import `Engine*`, `PlatformServices`, or individual `Feature*` targets.
+- Prohibits raw hex colors, magic spacing numbers, hardcoded SF Symbol literals, bordered system controls, and `Bundle.main` lookups.
 
 ## 3. State & Data Rules
-- Reactive stores hold projection-ready UI state and support instant in-memory .previewMock bootstrapping without booting runtime actors.
+- Reactive stores hold projection-ready UI state with hydration buffering, reference-counted loading indicators, and instant in-memory `.previewMock` bootstrapping without booting runtime actors.

@@ -1,7 +1,7 @@
 # SDD Спецификация Фазы 3A: Невизуальный Мост UI, Реактивные Сторы и Гексагональные Адаптеры (`DesignSystem` Core, `PresentationState`, `AppComposition`)
 
 > **Документ:** Phase 3A Implementation Specification (Pre-Redesign Foundation)
-> **Базовая архитектура:** [swift6-modular-architecture-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/swift6-modular-architecture-sdd.md) (Разделы 3–5, 7–9)
+> **Базовая архитектура:** [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md) (Разделы 3–5, 7–9)
 > **Предшествующий фундамент:** [phase-1-foundation-domain-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-1-foundation-domain-sdd.md), [phase-2-headless-engine-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/phase-2-headless-engine-sdd.md)
 > **Целевые таргеты:** `DesignSystem` (невизуальное ядро), `PresentationState`, `AppComposition` (новый таргет внутри `AgenticFactoryKit`), `App/` (`AgenticFactoryApp`), `DesignSystemTests`, `PresentationStateTests`, `AppCompositionTests`
 > **Статус:** `✅ Completed`

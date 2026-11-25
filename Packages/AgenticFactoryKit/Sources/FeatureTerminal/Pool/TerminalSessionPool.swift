@@ -1,7 +1,7 @@
-// ABOUTME: In-memory pool of live SwiftTerm PTY sessions keyed by session ID with theme synchronization.
-// ROLE: Isolates SwiftTerm and AppKit behind an idempotent NSViewRepresentable bridge for FeatureTerminal.
-// BOUNDARIES: Uses internal import SwiftTerm and AppKit; never exposes SDK/NSView types outside FeatureTerminal.
-// CONTEXT: Shared in-memory pool used by WorkspaceTerminalWidget and WorkspaceTerminalControlBarView across tab switches.
+// ABOUTME: FeatureTerminal/Pool/TerminalSessionPool.swift
+// ROLE: Пул живых PTY-сессий SwiftTerm в памяти с привязкой к sessionID и синхронизацией темы.
+// BOUNDARIES: Инкапсулирует internal import SwiftTerm и AppKit; не экспортирует типы SDK и NSView наружу FeatureTerminal.
+// CONTEXT: Используется виджетами и панелью управления модуля FeatureTerminal при переключении вкладок и очистке пула.
 
 package import Foundation
 internal import AppKit
@@ -208,6 +208,15 @@ package final class TerminalSessionPool {
         if let controller = controllersBySessionID.removeValue(forKey: sessionID) {
             controller.terminateProcess()
         }
+    }
+
+    /// Завершает PTY-процессы всех активных терминальных сессий и полностью очищает пул.
+    package func evictAll() {
+        for controller in controllersBySessionID.values {
+            controller.terminateProcess()
+        }
+        controllersBySessionID.removeAll()
+        activeSessionIDs.removeAll()
     }
 
     func controller(for sessionID: UUID, workingDirectoryPath: String) -> TerminalSessionController {

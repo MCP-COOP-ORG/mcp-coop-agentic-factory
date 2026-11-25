@@ -58,11 +58,15 @@ extension LiveChatAndComposerPorts {
             baseManifest: manifest
         )
 
-        let harnessCatalog = uiSnapshot.harnessCatalog
-            ?? services.harnessScanner.scanHarness(
+        let harnessCatalog = if let cached = uiSnapshot.harnessCatalog {
+            cached
+        } else {
+            await scanHarnessOffMainActor(
+                harnessScanner: services.harnessScanner,
                 workspaceAuthority: effectiveManifest.authority,
                 homeDirectoryURL: services.homeDirectoryURL
             )
+        }
         let parsedSlash = resolveSlashInvocation(
             services: services,
             submission: submission,
@@ -192,32 +196,63 @@ extension LiveChatAndComposerPorts {
     ) async throws -> RuntimeTurnOrchestrationInput {
         let manifest = context.manifest
         let submission = context.submission
-        let harnessCatalog = context.harnessCatalog
-        let parsedSlash = context.parsedSlash
         let uiSnapshot = context.uiSnapshot
-        let ingestedAttachments = try await submission.attachmentURLs.isEmpty
-            ? []
-            : (services.kernel.attachContextFiles(
-                submission.attachmentURLs,
-                sessionID: manifest.sessionID,
-                actorTag: submission.actorTag
-            )).acceptedArtifacts
-        let agentCatalog = (try? services.agentCatalogStore.loadCatalogConfiguration())
-            ?? .defaultSquadConfiguration()
-        let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
-            ?? LLMModelCatalogConfiguration()
-        let contextGraph = uiSnapshot.contextGraph
-            ?? services.contextGraphScanner.scanContextGraph(workspaceAuthority: manifest.authority)
-        let project = services.resolveProject(
-            for: manifest,
-            fallbackProjects: uiSnapshot.fallbackProjects
+        let ingestedAttachments = try await ingestSubmissionAttachmentsIfNeeded(
+            services: services,
+            sessionID: manifest.sessionID,
+            submission: submission
+        )
+        let prepared = await prepareTurnResourcesOffMainActor(
+            TurnPreparationOffloadInput(
+                authority: manifest.authority,
+                projectID: manifest.projectID,
+                fallbackProjects: uiSnapshot.fallbackProjects,
+                cachedContextGraph: uiSnapshot.contextGraph,
+                ingestedAttachments: ingestedAttachments,
+                agentCatalogStore: services.agentCatalogStore,
+                modelCatalogStore: services.modelCatalogStore,
+                projectConfigStore: services.projectConfigStore,
+                contextGraphScanner: services.contextGraphScanner,
+                artifactStore: services.artifactStore
+            )
         )
         let mcpSnapshots = if uiSnapshot.mcpSnapshots.isEmpty {
             await Array(services.mcpSessionPool.currentSnapshots().values)
         } else {
             uiSnapshot.mcpSnapshots
         }
+        return assembleTurnOrchestrationInput(
+            services: services,
+            context: context,
+            prepared: prepared,
+            ingestedAttachments: ingestedAttachments,
+            mcpSnapshots: mcpSnapshots
+        )
+    }
 
+    private static func ingestSubmissionAttachmentsIfNeeded(
+        services: RuntimeServiceGraph,
+        sessionID: UUID,
+        submission: PromptTurnSubmission
+    ) async throws -> [AgentArtifactItem] {
+        guard !submission.attachmentURLs.isEmpty else { return [] }
+        return try await services.kernel.attachContextFiles(
+            submission.attachmentURLs,
+            sessionID: sessionID,
+            actorTag: submission.actorTag
+        ).acceptedArtifacts
+    }
+
+    private static func assembleTurnOrchestrationInput(
+        services: RuntimeServiceGraph,
+        context: TurnInputBuildContext,
+        prepared: TurnPreparationPayload,
+        ingestedAttachments: [AgentArtifactItem],
+        mcpSnapshots: [MCPServerSessionSnapshot]
+    ) -> RuntimeTurnOrchestrationInput {
+        let manifest = context.manifest
+        let submission = context.submission
+        let uiSnapshot = context.uiSnapshot
         return RuntimeTurnOrchestrationInput(
             sessionID: manifest.sessionID,
             userPromptEventID: submission.id,
@@ -229,21 +264,21 @@ extension LiveChatAndComposerPorts {
                 ?? manifest.workspaceSnapshot?.localPermissionMode
                 ?? .defaultValue,
             contextGraphMode: services.profileStore.contextGraphMode,
-            contextGraph: contextGraph,
-            agentCatalog: agentCatalog,
-            modelCatalog: modelCatalog,
-            harnessCatalog: harnessCatalog,
+            contextGraph: prepared.contextGraph,
+            agentCatalog: prepared.agentCatalog,
+            modelCatalog: prepared.modelCatalog,
+            harnessCatalog: context.harnessCatalog,
             mcpSnapshots: mcpSnapshots,
             attachments: ingestedAttachments,
             mentions: submission.resolvedMentions,
-            contextSupplement: services.artifactStore.buildPromptContextSupplement(for: ingestedAttachments),
-            parsedSlashInvocation: parsedSlash,
+            contextSupplement: prepared.contextSupplement,
+            parsedSlashInvocation: context.parsedSlash,
             activeStickyModesByAgentCode: uiSnapshot.activeStickyMode.map { [submission.actorTag.code: $0] } ?? [:],
             disabledHarnessIDsByAgentCode: uiSnapshot.disabledHarnessIDs.isEmpty
                 ? [:]
                 : [submission.actorTag.code: uiSnapshot.disabledHarnessIDs],
             projectID: manifest.projectID,
-            projectName: project?.name ?? SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
+            projectName: prepared.projectName,
             existingChangedFiles: uiSnapshot.changedFiles
         )
     }
@@ -396,22 +431,22 @@ extension LiveChatAndComposerPorts {
         }
         await services.ensureSessionBootstrapped(manifest)
 
-        let harnessCatalog = services.harnessScanner.scanHarness(
-            workspaceAuthority: manifest.authority,
-            homeDirectoryURL: services.homeDirectoryURL
+        let prepared = await prepareCompactionOffMainActor(
+            CompactionPreparationInput(
+                authority: manifest.authority,
+                homeDirectoryURL: services.homeDirectoryURL,
+                rawPrompt: rawPrompt,
+                harnessScanner: services.harnessScanner,
+                modelCatalogStore: services.modelCatalogStore,
+                slashAndMentionService: services.slashAndMentionService
+            )
         )
-        let parsed = services.slashAndMentionService.parseSlashInput(
-            prompt: rawPrompt,
-            harnessCatalog: harnessCatalog
-        )
-        let modelCatalog = (try? services.modelCatalogStore.loadCatalogConfiguration())
-            ?? LLMModelCatalogConfiguration()
 
         let outcome = await services.slashAndMentionService.executeCompaction(
             sessionID: sessionID,
             actorTag: actorTag,
-            parsedInvocation: parsed,
-            candidateModels: modelCatalog.models,
+            parsedInvocation: prepared.parsed,
+            candidateModels: prepared.candidateModels,
             keychainStore: services.llmKeychainStore,
             rateLimitMode: services.profileStore.apiRateLimitMode,
             kernel: services.kernel

@@ -32,6 +32,7 @@ package final class SourceControlStore: SessionScopedStore {
 
     @ObservationIgnored private let port: SourceControlActionPort
     @ObservationIgnored private let formatError: PresentationErrorFormatter
+    @ObservationIgnored private var activeBusyCount: Int = 0
 
     package init(
         activeSessionID: UUID? = nil,
@@ -180,9 +181,9 @@ package final class SourceControlStore: SessionScopedStore {
             shadowDryRunOutcome = nil
         }
         activeSessionID = targetSessionID
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -194,9 +195,9 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func loadFileDiff(for fileItem: AgentChangedFileItem) async {
         guard let targetSessionID = activeSessionID else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -208,9 +209,9 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func revertFile(_ fileItem: AgentChangedFileItem) async {
         guard let targetSessionID = activeSessionID else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -227,9 +228,9 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func revertAllChanges() async {
         guard let targetSessionID = activeSessionID else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -247,9 +248,9 @@ package final class SourceControlStore: SessionScopedStore {
             isolationMode = mode
             return
         }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -264,9 +265,9 @@ package final class SourceControlStore: SessionScopedStore {
             self.branchName = branchName
             return
         }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -279,9 +280,9 @@ package final class SourceControlStore: SessionScopedStore {
     package func commitChanges(message: String) async {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let targetSessionID = activeSessionID, !trimmed.isEmpty else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -296,9 +297,9 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func pushCurrentBranch() async {
         guard let targetSessionID = activeSessionID else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -310,9 +311,9 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func runShadowDryRun(commandLine: String) async {
         guard let targetSessionID = activeSessionID else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -324,9 +325,9 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func applyShadowDryRun() async {
         guard let targetSessionID = activeSessionID, let outcome = shadowDryRunOutcome else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -341,9 +342,9 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func discardShadowDryRun() async {
         guard let targetSessionID = activeSessionID, let outcome = shadowDryRunOutcome else { return }
-        isBusy = true
+        beginBusy()
         lastErrorMessage = nil
-        defer { isBusy = false }
+        defer { endBusy() }
 
         await performIfSessionActive(
             targetSessionID,
@@ -351,6 +352,16 @@ package final class SourceControlStore: SessionScopedStore {
             onSuccess: { _ in self.shadowDryRunOutcome = nil },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
+    }
+
+    private func beginBusy() {
+        activeBusyCount += 1
+        isBusy = activeBusyCount > 0
+    }
+
+    private func endBusy() {
+        activeBusyCount = max(0, activeBusyCount - 1)
+        isBusy = activeBusyCount > 0
     }
 
     // MARK: - Фабрика превью

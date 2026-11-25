@@ -5,7 +5,7 @@ title: "Zero-Trust Filesystem, Two-Tier Process Sandbox & Egress Proxy Contract"
 summary: "Canonical path confinement, protected-path guards, Seatbelt Mach lockdown, embedded Apple Containerization Micro-VM, Zero-Secret gateway, DLP, and anti-SSRF proxy."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-25"
 tags: ["path-confinement", "seatbelt-sbpl", "micro-vm", "anti-ssrf-proxy"]
 relations: []
 ---
@@ -23,4 +23,4 @@ Canonical path confinement, protected-path guards, Seatbelt Mach lockdown, embed
 - **C3 (Curated Mach-Lookup Allowlist & Anti-DoS Quotas):** Blanket `(allow mach-lookup)` is forbidden (`pasteboard`, `launchservicesd`, `appleevents`, `SecurityServer` denied); `SandboxResourceQuota` enforces CPU/RAM/timeout/output caps with process-group `setpgid` + `SIGTERM -> SIGKILL -pgid` teardown.
 - **C4 (AAIF `OpenSandbox` `SandboxRuntimePort` — Seatbelt Tier 1 & Embedded OCI Micro-VM Tier 2):** `SeatbeltSandboxRuntime` handles native macOS toolchains (`swift`, `xcodebuild`, `git`); `KernelAssetManager` + `OCIImageManager` + `AppleContainerSandboxRuntime` run in-process via `internal import Containerization` (`0` external CLI/Docker, 1-click SHA-256 Kata ARM64 `vmlinux` + `vminit` + Wolfi OCI, fail-closed under `.preferMicroVM`, UI locks `.preferMicroVM` and `.turbo` until `.ready` with automatic fail-closed downgrade on removal).
 - **C5 (Output DLP Redaction & Append-Only Security Audit):** `OutputDLPScrubber` deterministically masks leaked tokens (`ghp_`, `sk-`, `AKIA`, JWT, PEM) across `stdout`/`stderr`/MCP/DOM to `[REDACTED:<kind>]` before LLM/ledger ingestion; `SecurityAuditLedgerStore` records blocked events to `0o600` JSONL (`<= 10 MB` rotation).
-- **C6 (Per-Session Loopback Proxy, Post-DNS Anti-SSRF, Policy & Concurrent Worktree Isolation):** Child egress narrows to `127.0.0.1:<port>` with per-session `Proxy-Authorization`, `sessionAllowedDomainsBySessionID`, per-session `LocalPermissionRule` / `ZeroSecretGatewayService` bindings, and post-DNS `PrivateIPRangeGuard` blocking loopback/`RFC1918`/`CGNAT`/link-local/metadata ranges; when a second turn starts on a project whose `.directCheckout` is already executing, it auto-promotes to an `.isolatedSnapshot` (`git worktree add --detach` / APFS CoW) serialized per `projectRootPath`.
+- **C6 (Per-Session Loopback Proxy, `.allowForSession` vs `.allowForProject` Isolation & Concurrent Worktrees):** Child egress narrows to `127.0.0.1:<port>` with per-session `Proxy-Authorization`, unified `LocalPermissionTokens.matchesDomainPattern` wildcard evaluation, cancellation-safe `withTaskCancellationHandler` `NWConnection` I/O, and post-DNS `PrivateIPRangeGuard` anti-SSRF; `.allowForSession` grants ephemeral in-memory session access (`0` disk writes), whereas only `.allowForProject` persists domains to `ProjectResourceConfig`; busy `.directCheckout` projects auto-promote concurrent turns to `.isolatedSnapshot` worktrees.

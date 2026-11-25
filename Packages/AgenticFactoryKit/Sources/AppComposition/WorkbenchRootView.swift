@@ -16,6 +16,7 @@ import PresentationState
 
 /// Корневое представление главного окна `MCP COOP` поверх `WorkbenchShell` и `AppEnvironmentContainer`.
 public struct WorkbenchRootView: View {
+    @FocusedValue(\.navigationSearchHandler) private var searchHandler
     @State private var appearanceObserver = SystemAppearanceObserver()
     @State private var layoutState = WorkbenchLayoutState()
 
@@ -40,7 +41,8 @@ public struct WorkbenchRootView: View {
         WorkbenchShell(
             layout: layoutState,
             onSearch: {
-                workbench.modalRouter.present(.experimentalModalV2)
+                layoutState.isLeftSidebarOpen = true
+                searchHandler?.focusSearch()
             },
             onSettings: {
                 workbench.modalRouter.present(.settings())
