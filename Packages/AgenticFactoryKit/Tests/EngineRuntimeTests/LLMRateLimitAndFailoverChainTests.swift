@@ -230,4 +230,51 @@ struct LLMRateLimitAndFailoverChainTests {
             Issue.record("Expected timeout failure")
         }
     }
+
+    @Test
+    func `Cancelled pacing wait releases reserved slot and prevents snowballing delays`() async {
+        let baseInstant = ContinuousClock.now
+        let coordinator = LLMRateLimitThrottleCoordinator(
+            maxRequestsPerMinute: 12,
+            maxTokensPerMinute: 24000,
+            minimumPacingMilliseconds: 0,
+            nowProvider: { baseInstant }
+        )
+        _ = coordinator.acquireSlotAndReserve(for: Self.modelPrimary, estimatedInputTokens: 20000, mode: .rateLimited)
+        let baselineEntries = coordinator.recordedEntriesCount(for: Self.modelPrimary)
+        let baselineWait = coordinator.requiredWaitDuration(
+            for: Self.modelPrimary,
+            estimatedInputTokens: 10000,
+            mode: .rateLimited
+        )
+
+        let runner = LLMModelFailoverChainRunner(
+            rateLimitCoordinator: coordinator,
+            rateLimitMode: .rateLimited,
+            sleepProvider: { _ in throw CancellationError() }
+        )
+
+        for _ in 0 ..< 3 {
+            let outcome: LLMChainExecutionOutcome<String> = await runner.execute(
+                actorTag: .mainAgent,
+                chain: [Self.modelPrimary],
+                estimatedInputTokens: 10000
+            ) { _ in
+                LLMChainAttemptSuccess(value: "unexpected", usage: .zero)
+            }
+            if case let .failure(_, isCancelled) = outcome {
+                #expect(isCancelled == true)
+            } else {
+                Issue.record("Expected cancelled outcome")
+            }
+        }
+
+        #expect(coordinator.recordedEntriesCount(for: Self.modelPrimary) == baselineEntries)
+        let waitAfterCancels = coordinator.requiredWaitDuration(
+            for: Self.modelPrimary,
+            estimatedInputTokens: 10000,
+            mode: .rateLimited
+        )
+        #expect(waitAfterCancels == baselineWait)
+    }
 }

@@ -39,7 +39,17 @@ package extension ChatSessionStore {
         userEventID: UUID,
         revertFileChanges: Bool
     ) async -> Bool {
-        guard let sessionID = activeManifest?.sessionID else { return false }
+        guard let sessionID = activeSessionID else { return false }
+        let wasInFlight = liveStateBySessionID[sessionID]?.isTurnInFlight == true
+            || activeTurnTokenBySessionID[sessionID] != nil
+        if wasInFlight {
+            activeTurnTokenBySessionID.removeValue(forKey: sessionID)
+            await port.cancelTurn(sessionID)
+            mutateLiveState(for: sessionID) { state in
+                state.isQueuePaused = !state.queuedPrompts.isEmpty
+                state.resetStreaming()
+            }
+        }
         do {
             let snapshot = try await port.rollbackToUserPrompt(
                 sessionID,
@@ -51,7 +61,7 @@ package extension ChatSessionStore {
                 state.pendingUndoConfirmation = nil
                 state.resetStreaming()
             }
-            if activeManifest?.sessionID == sessionID {
+            if activeSessionID == sessionID {
                 applyTimelineSnapshot(snapshot)
             }
             return true

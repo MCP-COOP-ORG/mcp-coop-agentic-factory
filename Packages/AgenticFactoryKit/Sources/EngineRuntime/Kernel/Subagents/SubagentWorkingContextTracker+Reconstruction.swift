@@ -121,11 +121,12 @@ package extension SubagentWorkingContextTracker {
             }
             estimatedFallbackTokens += HarnessTokens.estimateTokens(for: preview)
 
-        case let .agentResponseEmitted(preview, _, steps, _, _, _, _, _, _):
+        case let .agentResponseEmitted(preview, _, steps, _, _, _, _, _, _, timelineSegments):
             hasMeaningfulActivity = true
             estimatedFallbackTokens += HarnessTokens.estimateTokens(for: preview)
+            let effectiveSteps = steps.isEmpty ? timelineSegments.flattenedSteps : steps
             applyResponseSteps(
-                steps,
+                effectiveSteps,
                 state: &state,
                 workspaceRootURL: environment.workspaceRootURL,
                 contextGraph: environment.contextGraph

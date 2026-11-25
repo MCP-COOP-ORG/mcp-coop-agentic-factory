@@ -11,6 +11,7 @@ package enum WorkbenchAction: Sendable, Equatable {
     case selectSession(UUID?)
     case deleteSession(UUID)
     case updateMicroVMImageReady(Bool)
+    case updateRunningSessions(Set<UUID>)
     case selectActor(AgentActorTag?)
     case submitCurrentPrompt(sessionID: UUID)
     case clearSessionScopedState(sessionID: UUID)

@@ -35,7 +35,7 @@ Position-independent project catalog and conversation list widget supporting sea
 - Exports ProjectsCatalogWidget with a tab-scoped compact header (search on the left, tab-specific new project/conversation action and sort/archive filter menu on the right) over single-project accordion tree and standalone Scratch/Pinned/Archived conversations.
 
 ## 2. Hard Invariants & Boundaries
-- Reads ProjectsStore and ModalRouter via environment injection, uses 10pt card inner padding with neighboring HStack action buttons (avoiding tap/Menu gesture conflicts) and header-aligned hover foreground transitions without background fills, and avoids filesystem I/O or horizontal feature imports.
+- Reads `ProjectsStore`, `AppWorkspaceContext`, `WorkbenchEventDispatcher`, and `ModalRouter` via environment injection, uses 10pt card inner padding with neighboring HStack action buttons (avoiding tap/Menu gesture conflicts) and header-aligned hover foreground transitions without background fills, and avoids filesystem I/O or horizontal feature imports.
 
 ## 3. State & Data Rules
-- Delegates accordion expansion (keeping the active project expanded while browsing others), 3-character search auto-expansion, recent-first sorting, and archive visibility (showArchived defaults to true) to ProjectsStore while keeping inline rename focus local to SessionTreeRowView.
+- Delegates accordion expansion (keeping the active project expanded while browsing others), 3-character search auto-expansion, running-first then recent-first sorting, and archive visibility (`showArchived` defaults to `true`) to `ProjectsStore`, renders compact `DSActivityRing` strictly on running chat rows (`SessionTreeRowView`), and keeps inline rename focus local to `SessionTreeRowView`.

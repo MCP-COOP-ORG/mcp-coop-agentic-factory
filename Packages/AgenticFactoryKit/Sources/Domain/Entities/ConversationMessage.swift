@@ -63,6 +63,45 @@ package enum ConversationInteractiveOutcome: Sendable, Equatable, Hashable, Coda
     case planConfirmed
 }
 
+/// Хронологический сегмент вывода агента внутри одного хода (текстовый фрагмент или блок операций).
+package enum ConversationTimelineSegment: Identifiable, Sendable, Equatable, Hashable, Codable {
+    case text(id: UUID, content: String, blobReference: SessionBlobReference? = nil)
+    case steps(id: UUID, items: [ConversationAgentStepItem])
+
+    package var id: UUID {
+        switch self {
+        case let .text(id, _, _), let .steps(id, _):
+            id
+        }
+    }
+
+    package var isText: Bool {
+        if case .text = self {
+            return true
+        }
+        return false
+    }
+
+    package var isSteps: Bool {
+        if case .steps = self {
+            return true
+        }
+        return false
+    }
+}
+
+package extension [ConversationTimelineSegment] {
+    /// Собирает плоский список шагов из всех `.steps`-сегментов в хронологическом порядке.
+    var flattenedSteps: [ConversationAgentStepItem] {
+        flatMap { segment -> [ConversationAgentStepItem] in
+            if case let .steps(_, items) = segment {
+                return items
+            }
+            return []
+        }
+    }
+}
+
 /// Неизменяемая доменная сущность сообщения в потоке вывода диалога агента.
 package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
     package static let longPromptMaxCharacters: Int = 220
@@ -78,6 +117,7 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
     package var mentions: [AtMentionAttachment]
     package var externalHookSteps: [ConversationAgentStepItem]
     package var executionSteps: [ConversationAgentStepItem]
+    package var timelineSegments: [ConversationTimelineSegment]
     package var totalWorkedDurationMilliseconds: Int?
     package var hasFileChangesInTurn: Bool
     package var invokedSlashCommandSlug: String?
@@ -102,6 +142,7 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         case mentions
         case externalHookSteps
         case executionSteps
+        case timelineSegments
         case totalWorkedDurationMilliseconds
         case hasFileChangesInTurn
         case invokedSlashCommandSlug
@@ -127,6 +168,7 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         mentions: [AtMentionAttachment] = [],
         externalHookSteps: [ConversationAgentStepItem] = [],
         executionSteps: [ConversationAgentStepItem] = [],
+        timelineSegments: [ConversationTimelineSegment] = [],
         totalWorkedDurationMilliseconds: Int? = nil,
         hasFileChangesInTurn: Bool = false,
         invokedSlashCommandSlug: String? = nil,
@@ -150,6 +192,7 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         self.mentions = mentions
         self.externalHookSteps = externalHookSteps
         self.executionSteps = executionSteps
+        self.timelineSegments = timelineSegments
         self.totalWorkedDurationMilliseconds = totalWorkedDurationMilliseconds
         self.hasFileChangesInTurn = hasFileChangesInTurn
         self.invokedSlashCommandSlug = invokedSlashCommandSlug
@@ -180,6 +223,8 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         ) ?? []
         self.executionSteps = try container
             .decodeIfPresent([ConversationAgentStepItem].self, forKey: .executionSteps) ?? []
+        self.timelineSegments = try container
+            .decodeIfPresent([ConversationTimelineSegment].self, forKey: .timelineSegments) ?? []
         self.totalWorkedDurationMilliseconds = try container.decodeIfPresent(
             Int.self,
             forKey: .totalWorkedDurationMilliseconds
@@ -228,6 +273,9 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         }
         if !executionSteps.isEmpty {
             try container.encode(executionSteps, forKey: .executionSteps)
+        }
+        if !timelineSegments.isEmpty {
+            try container.encode(timelineSegments, forKey: .timelineSegments)
         }
         try container.encodeIfPresent(totalWorkedDurationMilliseconds, forKey: .totalWorkedDurationMilliseconds)
         if hasFileChangesInTurn {

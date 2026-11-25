@@ -99,5 +99,29 @@ struct DSButtonStyleResolverTests {
         #expect(pill.tone == .teal)
         #expect(pill.size == .m)
         #expect(pill.behavior == behavior)
+
+        let circle = DSButtonConfiguration.circleFilled(tone: .accent, size: .m, behavior: behavior)
+        #expect(circle.presentation == .circleFilled)
+        #expect(circle.tone == .accent)
+        #expect(circle.size == .m)
+        #expect(circle.behavior == behavior)
+
+        let activeCircle = DSButtonTokenResolver.resolve(
+            theme: .warmGraphite,
+            configuration: circle,
+            state: DSButtonInteractionState(isActive: true)
+        )
+        #expect(activeCircle.iconForeground == ThemePalette.warmGraphite.textOnAccent)
+        #expect(activeCircle.background == ThemePalette.warmGraphite.accentPrimary)
+        #expect(activeCircle.shadowRadius > 0)
+
+        let disabledCircle = DSButtonTokenResolver.resolve(
+            theme: .warmGraphite,
+            configuration: circle,
+            state: DSButtonInteractionState(isActive: false, isDisabled: true)
+        )
+        #expect(disabledCircle.iconForeground == ThemePalette.warmGraphite.textMuted)
+        #expect(disabledCircle.background == ThemePalette.warmGraphite.surfaceElevated)
+        #expect(disabledCircle.shadowRadius == 0)
     }
 }

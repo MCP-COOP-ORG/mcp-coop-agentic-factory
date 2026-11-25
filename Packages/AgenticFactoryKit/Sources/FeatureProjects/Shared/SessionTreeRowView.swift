@@ -46,6 +46,11 @@ struct SessionTreeRowView: View {
         (workspaceContext?.selectedSessionID ?? projectsStore.selectedSessionID) == session.sessionID
     }
 
+    private var isRunning: Bool {
+        workspaceContext?.runningSessionIDs.contains(session.sessionID)
+            ?? projectsStore.isSessionRunning(session.sessionID)
+    }
+
     var body: some View {
         HStack(spacing: DSSpacing.xs) {
             if isRenaming {
@@ -91,7 +96,13 @@ struct SessionTreeRowView: View {
                             .tabActiveIcon : (isHovered ? theme.textPrimary : theme.textSecondary))
                 }
 
-                if session.isUnread {
+                if isRunning {
+                    DSActivityRing(
+                        isActive: true,
+                        tone: .accent,
+                        size: DSActivityRing.SizeTokens.compact
+                    )
+                } else if session.isUnread {
                     Circle()
                         .fill(theme.statusInfo)
                         .frame(width: SidebarRowMetrics.unreadDotSize, height: SidebarRowMetrics.unreadDotSize)

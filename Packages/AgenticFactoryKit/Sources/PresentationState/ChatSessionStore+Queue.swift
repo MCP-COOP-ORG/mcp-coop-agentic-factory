@@ -63,7 +63,8 @@ package extension ChatSessionStore {
 
     private func canStartImmediateTurn(for sessionID: UUID) -> Bool {
         let state = liveStateBySessionID[sessionID] ?? .idle
-        return !state.isTurnInFlight && !state.isQueuePaused
+        let effectivelyPaused = state.isQueuePaused && !state.queuedPrompts.isEmpty
+        return !state.isTurnInFlight && !effectivelyPaused
     }
 
     private func appendQueuedPrompt(_ submission: PromptTurnSubmission, for sessionID: UUID) {
@@ -91,7 +92,7 @@ package extension ChatSessionStore {
 
     /// Удаляет ожидающий промпт из очереди активной сессии без следа в истории.
     func removeQueuedPrompt(id: UUID) {
-        guard let sessionID = activeManifest?.sessionID else { return }
+        guard let sessionID = activeSessionID else { return }
         mutateLiveState(for: sessionID) { state in
             state.queuedPrompts.removeAll { $0.id == id }
             if state.queuedPrompts.isEmpty {
@@ -102,7 +103,7 @@ package extension ChatSessionStore {
 
     /// Удаляет промпт из очереди и возвращает его текст, вложения и `@`-упоминания в композер для правки.
     func editQueuedPrompt(id: UUID) {
-        guard let sessionID = activeManifest?.sessionID else { return }
+        guard let sessionID = activeSessionID else { return }
         var removedItem: QueuedPromptItem?
         mutateLiveState(for: sessionID) { state in
             guard let index = state.queuedPrompts.firstIndex(where: { $0.id == id }) else { return }
@@ -118,7 +119,7 @@ package extension ChatSessionStore {
     /// Отменяет текущий активный ход без постановки очереди на паузу и немедленно запускает выбранный промпт («Перебить
     /// сейчас»).
     func interruptAndRunQueuedPrompt(id: UUID) async {
-        guard let sessionID = activeManifest?.sessionID else { return }
+        guard let sessionID = activeSessionID else { return }
         var targetItem: QueuedPromptItem?
         mutateLiveState(for: sessionID) { state in
             guard let index = state.queuedPrompts.firstIndex(where: { $0.id == id }) else { return }
@@ -134,14 +135,14 @@ package extension ChatSessionStore {
 
     /// Снимает паузу очереди и немедленно запускает следующий ожидающий промпт.
     func resumePausedQueue() async {
-        guard let sessionID = activeManifest?.sessionID else { return }
+        guard let sessionID = activeSessionID else { return }
         mutateLiveState(for: sessionID) { $0.isQueuePaused = false }
         await drainQueueIfPossible(for: sessionID)
     }
 
     /// Очищает все ожидающие промпты и сбрасывает состояние паузы очереди.
     func clearPausedQueue() {
-        guard let sessionID = activeManifest?.sessionID else { return }
+        guard let sessionID = activeSessionID else { return }
         mutateLiveState(for: sessionID) { state in
             state.queuedPrompts.removeAll()
             state.isQueuePaused = false
@@ -198,9 +199,12 @@ package extension ChatSessionStore {
             state.isTurnInFlight = true
             state.turnStartedAt = Date()
             state.streamingReasoningText = ""
-            state.streamingResponsesByActorCode = [:]
             state.liveStreamingSteps = []
+            state.liveTimelineEntries = []
             state.liveActorActivities = []
+            if state.queuedPrompts.isEmpty {
+                state.isQueuePaused = false
+            }
             state.activeUserMessageID = submission.id
             state.pendingOptimisticUserMessageID = submission.id
             state.thinkingActorsByCode = [

@@ -200,13 +200,13 @@ package struct LLMModelFailoverChainRunner: Sendable {
         estimatedInputTokens: Int,
         callbacks: ChainCallbacks
     ) async -> Bool {
-        let pacingWait = rateLimitCoordinator.acquireSlotAndReserve(
+        let reservation = rateLimitCoordinator.acquireSlotReservation(
             for: model,
             estimatedInputTokens: estimatedInputTokens,
             mode: rateLimitMode
         )
-        guard pacingWait > .zero else { return false }
-        let waitSeconds = max(Tokens.minDisplayedWaitSeconds, Int(pacingWait.components.seconds))
+        guard reservation.wait > .zero else { return false }
+        let waitSeconds = max(Tokens.minDisplayedWaitSeconds, Int(reservation.wait.components.seconds))
         if waitSeconds >= LLMRateLimitTokens.minPacingWaitSecondsForLog {
             await Self.emitLog(
                 level: .info,
@@ -216,11 +216,16 @@ package struct LLMModelFailoverChainRunner: Sendable {
             )
         }
         do {
-            try await sleepProvider(pacingWait)
+            try await sleepProvider(reservation.wait)
         } catch {
             if Task.isCancelled || Self.isCancellationError(error) {
+                rateLimitCoordinator.releaseReservedSlot(for: model, reservationID: reservation.reservationID)
                 return true
             }
+        }
+        if Task.isCancelled {
+            rateLimitCoordinator.releaseReservedSlot(for: model, reservationID: reservation.reservationID)
+            return true
         }
         return false
     }

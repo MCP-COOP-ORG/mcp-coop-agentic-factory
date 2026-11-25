@@ -27,11 +27,11 @@ package struct DSAgentAvatar: View, Equatable {
         static let pulseRingExpansion: CGFloat = 3
         static let pulseMinOpacity: Double = 0.22
         static let pulseMaxOpacity: Double = 0.65
+        static let pulseDuration: Double = 1.05
         static let minLabelScaleFactor: CGFloat = 0.65
     }
 
     @Environment(\.theme) private var theme
-    @State private var isPulsing = false
 
     private let actorTag: AgentActorTag
     private let size: DSAgentAvatarSize
@@ -68,44 +68,37 @@ package struct DSAgentAvatar: View, Equatable {
         let diameter = size.diameter
         let fontRatio = size == .regular ? Tokens.regularFontRatio : Tokens.microFontRatio
 
-        ZStack {
-            if isActive {
+        Circle()
+            .fill(theme.subtleFillColor(for: tone))
+            .overlay(
                 Circle()
-                    .stroke(
-                        foreground.opacity(isPulsing ? Tokens.pulseMaxOpacity : Tokens.pulseMinOpacity),
-                        lineWidth: DSStroke.focused
-                    )
-                    .frame(
-                        width: diameter + Tokens.pulseRingExpansion,
-                        height: diameter + Tokens.pulseRingExpansion
-                    )
-                    .animation(isPulsing ? DSAnimation.pulse : .default, value: isPulsing)
+                    .strokeBorder(theme.subtleBorderColor(for: tone), lineWidth: DSStroke.subtle)
+            )
+            .overlay(
+                Text(verbatim: shortLabel)
+                    .font(.system(size: diameter * fontRatio, weight: .bold, design: .rounded))
+                    .foregroundStyle(foreground)
+                    .minimumScaleFactor(Tokens.minLabelScaleFactor)
+                    .lineLimit(1)
+            )
+            .overlay {
+                if isActive {
+                    PhaseAnimator([false, true]) { isExpanded in
+                        Circle()
+                            .stroke(
+                                foreground.opacity(isExpanded ? Tokens.pulseMaxOpacity : Tokens.pulseMinOpacity),
+                                lineWidth: DSStroke.focused
+                            )
+                            .frame(
+                                width: diameter + Tokens.pulseRingExpansion,
+                                height: diameter + Tokens.pulseRingExpansion
+                            )
+                    } animation: { _ in
+                        .easeInOut(duration: Tokens.pulseDuration)
+                    }
+                }
             }
-
-            Circle()
-                .fill(theme.subtleFillColor(for: tone))
-                .overlay(
-                    Circle()
-                        .strokeBorder(theme.subtleBorderColor(for: tone), lineWidth: DSStroke.subtle)
-                )
-                .overlay(
-                    Text(verbatim: shortLabel)
-                        .font(.system(size: diameter * fontRatio, weight: .bold, design: .rounded))
-                        .foregroundStyle(foreground)
-                        .minimumScaleFactor(Tokens.minLabelScaleFactor)
-                        .lineLimit(1)
-                )
-                .frame(width: diameter, height: diameter)
-        }
-        .frame(width: diameter, height: diameter)
-        .onAppear {
-            if isActive {
-                isPulsing = true
-            }
-        }
-        .onChange(of: isActive) { _, active in
-            isPulsing = active
-        }
+            .frame(width: diameter, height: diameter)
     }
 }
 

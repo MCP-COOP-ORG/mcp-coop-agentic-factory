@@ -303,7 +303,8 @@ package extension SessionCatalogService {
                   grillQuestion,
                   hasActionablePlan,
                   actorRoleTitle,
-                  existingOutcome
+                  existingOutcome,
+                  timelineSegments
               ) = matchingEvent.payload else {
             return
         }
@@ -327,7 +328,8 @@ package extension SessionCatalogService {
             grillQuestion: updatedGrillQuestion,
             hasActionablePlan: hasActionablePlan,
             actorRoleTitle: actorRoleTitle,
-            interactiveOutcome: updatedOutcome
+            interactiveOutcome: updatedOutcome,
+            timelineSegments: timelineSegments
         )
         let updatedEvent = AgentSessionEvent(
             id: matchingEvent.id,
@@ -358,7 +360,8 @@ package extension SessionCatalogService {
                   grillQuestion,
                   hasActionablePlan,
                   actorRoleTitle,
-                  _
+                  _,
+                  timelineSegments
               ) = matchingEvent.payload else {
             return
         }
@@ -372,7 +375,8 @@ package extension SessionCatalogService {
             grillQuestion: grillQuestion,
             hasActionablePlan: hasActionablePlan,
             actorRoleTitle: actorRoleTitle,
-            interactiveOutcome: outcome
+            interactiveOutcome: outcome,
+            timelineSegments: timelineSegments
         )
         let updatedEvent = AgentSessionEvent(
             id: matchingEvent.id,

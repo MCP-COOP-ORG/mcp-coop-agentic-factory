@@ -25,7 +25,7 @@ package nonisolated enum TabbedCardTabPlacement: Sendable, Equatable {
 package nonisolated enum TabbedCardMetrics {
     package static let bodyPadding: CGFloat = 18
     package static let sidebarInnerPadding: CGFloat = 10
-    package static let accessoryBarPadding: CGFloat = 5
+    package static let accessoryBarPadding: CGFloat = 10
     package static let innerContentPadding: CGFloat = 5.5
     package static let innerCornerRadius: CGFloat = DSRadius.sm
     package static let bodyCornerRadius: CGFloat = DSRadius.lg

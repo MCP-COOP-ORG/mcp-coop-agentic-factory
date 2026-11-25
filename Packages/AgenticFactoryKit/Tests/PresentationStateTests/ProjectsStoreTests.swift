@@ -168,6 +168,57 @@ struct ProjectsStoreTests {
         )
     }
 
+    @Test
+    func `Running sessions and projects with running sessions sort to the top`() {
+        let projectAID = UUID()
+        let projectBID = UUID()
+        let alphaURL = URL(fileURLWithPath: "/tmp/alpha", isDirectory: true)
+        let betaURL = URL(fileURLWithPath: "/tmp/beta", isDirectory: true)
+        let projectA = ProjectResourceConfig(id: projectAID, name: "Alpha", rootDirectoryURL: alphaURL)
+        let projectB = ProjectResourceConfig(id: projectBID, name: "Beta", rootDirectoryURL: betaURL)
+
+        let pinnedOld = makeScratchSession(
+            id: UUID(),
+            title: "Pinned",
+            date: Date(timeIntervalSince1970: 200),
+            url: URL(fileURLWithPath: "/tmp/beta"),
+            projectID: projectBID
+        )
+        var pinnedSession = pinnedOld
+        pinnedSession.isPinned = true
+
+        let runningSession = makeScratchSession(
+            id: UUID(),
+            title: "Running",
+            date: Date(timeIntervalSince1970: 100),
+            url: URL(fileURLWithPath: "/tmp/beta"),
+            projectID: projectBID
+        )
+        let alphaSession = makeScratchSession(
+            id: UUID(),
+            title: "Alpha Recent",
+            date: Date(timeIntervalSince1970: 500),
+            url: URL(fileURLWithPath: "/tmp/alpha"),
+            projectID: projectAID
+        )
+
+        let store = ProjectsStore(
+            initialSnapshot: ProjectsCatalogSnapshot(
+                projects: [projectA, projectB],
+                sessions: [alphaSession, pinnedSession, runningSession]
+            ),
+            selectedSessionID: alphaSession.sessionID
+        )
+        store.setRunningSessionIDs([runningSession.sessionID])
+
+        #expect(store.isSessionRunning(runningSession.sessionID) == true)
+        #expect(store.sortedProjects(matching: "").map(\.id) == [projectBID, projectAID])
+        #expect(
+            store.sortedProjectSessions(for: projectBID, isArchived: false, matching: "").map(\.sessionID)
+                == [runningSession.sessionID, pinnedSession.sessionID]
+        )
+    }
+
     private func makeScratchSession(
         id: UUID,
         title: String,

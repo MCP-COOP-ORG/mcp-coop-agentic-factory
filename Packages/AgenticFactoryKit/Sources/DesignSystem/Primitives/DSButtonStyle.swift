@@ -38,25 +38,34 @@ private extension DSButtonStyle {
                     isDisabled: !isEnabled
                 )
             )
-            let pointSize = styleConfig.size.pointSize
+            let isCircle = styleConfig.presentation == .circleFilled
+            let iconPointSize = isCircle ? styleConfig.size.circleIconSize : styleConfig.size.pointSize
+            let minDimension = isCircle ? styleConfig.size.circleDiameter : styleConfig.size.pointSize
 
             buttonConfiguration.label
-                .font(.system(size: pointSize, weight: .semibold))
+                .font(.system(size: iconPointSize, weight: isCircle ? .bold : .semibold))
                 .foregroundStyle(tokens.iconForeground)
                 .environment(\.dsButtonForeground, tokens.foreground)
-                .environment(\.dsButtonIconSize, pointSize)
+                .environment(\.dsButtonIconSize, iconPointSize)
                 .padding(.horizontal, styleConfig.horizontalPadding)
                 .padding(.vertical, styleConfig.verticalPadding)
                 .frame(
-                    minWidth: pointSize,
-                    minHeight: pointSize
+                    minWidth: minDimension,
+                    minHeight: minDimension
                 )
-                .background(pillBackground(tokens))
-                .overlay(pillBorder(tokens))
+                .background(presentationBackground(tokens))
+                .overlay(presentationBorder(tokens))
+                .shadow(
+                    color: tokens.shadowColor,
+                    radius: tokens.shadowRadius,
+                    x: .zero,
+                    y: tokens.shadowYOffset
+                )
                 .opacity(tokens.opacity)
                 .scaleEffect(tokens.scale)
                 .animation(DSAnimation.hover, value: isHovered)
                 .animation(DSAnimation.micro, value: buttonConfiguration.isPressed)
+                .animation(DSAnimation.micro, value: styleConfig.behavior.isActive)
                 .applyPresentationContentShape(styleConfig.presentation)
                 .focusEffectDisabled()
                 .pointingHandCursor(enabled: isEnabled)
@@ -72,18 +81,24 @@ private extension DSButtonStyle {
         }
 
         @ViewBuilder
-        private func pillBackground(_ tokens: DSButtonResolvedTokens) -> some View {
-            if styleConfig.presentation == .pill {
-                Capsule(style: .continuous)
-                    .fill(tokens.background)
+        private func presentationBackground(_ tokens: DSButtonResolvedTokens) -> some View {
+            if let shape = presentationShape {
+                shape.fill(tokens.background)
             }
         }
 
         @ViewBuilder
-        private func pillBorder(_ tokens: DSButtonResolvedTokens) -> some View {
-            if styleConfig.presentation == .pill {
-                Capsule(style: .continuous)
-                    .strokeBorder(tokens.border, lineWidth: tokens.borderWidth)
+        private func presentationBorder(_ tokens: DSButtonResolvedTokens) -> some View {
+            if let shape = presentationShape {
+                shape.stroke(tokens.border, lineWidth: tokens.borderWidth)
+            }
+        }
+
+        private var presentationShape: AnyShape? {
+            switch styleConfig.presentation {
+            case .bare: nil
+            case .pill: AnyShape(Capsule(style: .continuous))
+            case .circleFilled: AnyShape(Circle())
             }
         }
     }
@@ -92,10 +107,10 @@ private extension DSButtonStyle {
 private extension View {
     @ViewBuilder
     func applyPresentationContentShape(_ presentation: DSButtonPresentation) -> some View {
-        if presentation == .pill {
-            contentShape(Capsule(style: .continuous))
-        } else {
-            contentShape(.rect)
+        switch presentation {
+        case .bare: contentShape(.rect)
+        case .pill: contentShape(Capsule(style: .continuous))
+        case .circleFilled: contentShape(.circle)
         }
     }
 

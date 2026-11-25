@@ -14,7 +14,6 @@ package struct ChatTimelineWidget: View {
         static let scrollCoordinateSpace = "chat-timeline-scroll"
         static let streamingTurnID = "streaming-turn"
         static let bottomSentinelID = "chat-timeline-bottom-sentinel"
-        static let streamingOperationsID = UUID()
         static let streamScrollThrottleSeconds: TimeInterval = 0.12
     }
 
@@ -101,14 +100,13 @@ package struct ChatTimelineWidget: View {
                     .id(message.id)
                 }
 
-                ForEach(chatSession.streamingResponses) { streamState in
-                    streamingAssistantBubbleView(for: streamState)
-                        .id(streamState.bubbleID)
+                ForEach(chatSession.liveTimelineEntries) { entry in
+                    liveTimelineEntryView(entry)
+                        .id(entry.id)
                 }
 
                 if chatSession.isTurnInFlight {
                     ChatLiveConveyorSectionView(
-                        streamingOperationsID: Tokens.streamingOperationsID,
                         languageManager: languageManager
                     )
                     .id(Tokens.streamingTurnID)
@@ -176,6 +174,13 @@ package struct ChatTimelineWidget: View {
     }
 
     private func attachScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
+        attachLiveStreamScrollObservers(
+            to: attachSessionScrollObservers(to: content, proxy: proxy),
+            proxy: proxy
+        )
+    }
+
+    private func attachSessionScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
         content
             .onAppear {
                 isPinnedToBottom = true
@@ -197,12 +202,24 @@ package struct ChatTimelineWidget: View {
                     scrollToLatest(proxy: proxy, animated: true)
                 }
             }
+            .onChange(of: chatSession.scrollRequestNonce) { _, _ in
+                handleAnchorRailScrollRequest(proxy: proxy)
+            }
+    }
+
+    private func attachLiveStreamScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
+        content
             .onChange(of: chatSession.isTurnInFlight) { _, _ in
                 if isPinnedToBottom {
                     scrollToLatest(proxy: proxy, animated: false)
                 }
             }
             .onChange(of: chatSession.liveStreamingSteps.count) { _, _ in
+                if isPinnedToBottom {
+                    scrollToLatest(proxy: proxy, animated: false)
+                }
+            }
+            .onChange(of: chatSession.liveTimelineEntries.count) { _, _ in
                 if isPinnedToBottom {
                     scrollToLatest(proxy: proxy, animated: false)
                 }
@@ -225,9 +242,6 @@ package struct ChatTimelineWidget: View {
                 }
                 lastStreamScrollAt = now
                 scrollToLatest(proxy: proxy, animated: false)
-            }
-            .onChange(of: chatSession.scrollRequestNonce) { _, _ in
-                handleAnchorRailScrollRequest(proxy: proxy)
             }
     }
 
@@ -270,7 +284,7 @@ package struct ChatTimelineWidget: View {
     }
 
     @ViewBuilder
-    private func messageBlockView(
+    func messageBlockView(
         _ message: ConversationMessage,
         at index: Int,
         lastFileChangeIndex: Int?,
@@ -284,158 +298,6 @@ package struct ChatTimelineWidget: View {
         case .systemStatus:
             systemStatusBlock(message, at: index, lastSystemStatusIndex: lastSystemStatusIndex)
         }
-    }
-
-    private func userMessageBlock(
-        _ message: ConversationMessage,
-        at index: Int,
-        lastFileChangeIndex: Int?
-    ) -> some View {
-        let hasFileChangesOnward = lastFileChangeIndex.map { $0 >= index } ?? false
-        var effectiveMessage = message
-        if chatSession.isTurnInFlight, chatSession.activeUserMessageID == message.id {
-            effectiveMessage.deliveryStatus = .inProgress
-        }
-
-        return ChatUserTurnBubbleView(
-            message: effectiveMessage,
-            hasFileChangesFromTurnOnward: hasFileChangesOnward,
-            containerWidth: scrollViewportSize.width,
-            languageManager: languageManager,
-            onRevealInFinder: { path in
-                chatSession.revealFileInFinder(path)
-            },
-            onConfirmUndo: { id, revertFiles in
-                Task {
-                    _ = await chatSession.confirmUndo(for: id, revertFileChanges: revertFiles)
-                }
-            }
-        )
-        .equatable()
-    }
-
-    private func agentMessageBlock(_ message: ConversationMessage, at index: Int) -> some View {
-        let allSteps = message.externalHookSteps + message.executionSteps
-        let hasVisibleBubbleContent = message.text.trimmedNonEmpty != nil ||
-            message.compactionSummary != nil ||
-            message.interactiveOutcome != nil
-        let groupPosition = agentGroupPosition(at: index)
-        let isActorActive = chatSession.isTurnInFlight && (
-            chatSession.streamingResponses.contains(where: { $0.actorTag == message.actorTag }) ||
-                chatSession.thinkingActorsByCode[message.actorTag.code] != nil
-        )
-
-        return VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            if !allSteps.isEmpty {
-                ChatOperationsStripView(
-                    messageID: message.id,
-                    steps: allSteps,
-                    totalDurationMilliseconds: message.resolvedWorkedDurationMilliseconds,
-                    isStreaming: false,
-                    isGroupExpanded: chatSession.isStepGroupExpanded(for: message.id),
-                    expandedStepIDs: chatSession.expandedStepIDs,
-                    languageManager: languageManager,
-                    onToggleGroup: { chatSession.toggleStepGroupExpansion(for: message.id) },
-                    onToggleStep: { stepID in chatSession.toggleStepDetailExpansion(for: stepID) },
-                    onRevealInFinder: { path in chatSession.revealFileInFinder(path) },
-                    onOpenLiveBrowser: { chatSession.openLiveBrowser() }
-                )
-                .equatable()
-            }
-
-            if hasVisibleBubbleContent {
-                ChatAgentTurnBubbleView(
-                    message: message,
-                    languageManager: languageManager,
-                    layout: ChatAgentBubbleLayoutContext(
-                        containerWidth: scrollViewportSize.width,
-                        groupPosition: groupPosition,
-                        isActorActive: isActorActive
-                    ),
-                    onRateTurn: { id, rating in
-                        Task {
-                            await chatSession.rateAgentTurn(messageID: id, rating: rating)
-                        }
-                    }
-                )
-                .equatable()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func systemStatusBlock(
-        _ message: ConversationMessage,
-        at index: Int,
-        lastSystemStatusIndex: Int?
-    ) -> some View {
-        if let turnError = message.turnError {
-            let isLatestSystemStatus = lastSystemStatusIndex == index
-            let showsQueueControls = isLatestSystemStatus && chatSession.isQueuePaused && !chatSession.queuedPrompts
-                .isEmpty
-            ChatErrorCenterCardView(
-                messageID: message.id,
-                errorInfo: turnError,
-                showsQueueControls: showsQueueControls,
-                languageManager: languageManager,
-                actions: ChatErrorRecoveryActions(
-                    onRetry: turnError.sourceUserMessageID.map { sourceID in
-                        { Task { await chatSession.retryFailedTurn(sourceUserMessageID: sourceID) } }
-                    },
-                    onResumeQueue: { Task { await chatSession.resumePausedQueue() } },
-                    onClearQueue: { chatSession.clearPausedQueue() }
-                )
-            )
-            .equatable()
-        }
-    }
-
-    private func agentGroupPosition(at index: Int) -> AgentBubbleGroupPosition {
-        let current = chatSession.messages[index]
-        guard current.role == .agent, current.compactionSummary == nil else {
-            return .standalone
-        }
-        let hasPrevSameActor: Bool = {
-            guard index > 0 else { return false }
-            let prev = chatSession.messages[index - 1]
-            let currentHasSteps = !(current.externalHookSteps + current.executionSteps).isEmpty
-            return prev.role == .agent && prev.compactionSummary == nil &&
-                prev.actorTag == current.actorTag && !currentHasSteps
-        }()
-        let hasNextSameActor: Bool = {
-            guard index + 1 < chatSession.messages.count else { return false }
-            let next = chatSession.messages[index + 1]
-            let nextHasSteps = !(next.externalHookSteps + next.executionSteps).isEmpty
-            return next.role == .agent && next.compactionSummary == nil &&
-                next.actorTag == current.actorTag && !nextHasSteps
-        }()
-        switch (hasPrevSameActor, hasNextSameActor) {
-        case (false, false): return .standalone
-        case (false, true): return .first
-        case (true, true): return .middle
-        case (true, false): return .last
-        }
-    }
-
-    private func streamingAssistantBubbleView(for streamState: ChatActorStreamingState) -> some View {
-        let streamingMessage = ConversationMessage(
-            id: streamState.bubbleID,
-            role: .agent,
-            text: streamState.text,
-            isStreaming: true,
-            actorTag: streamState.actorTag,
-            actorRoleTitle: streamState.actorRoleTitle ?? streamState.actorTag.defaultRoleTitle
-        )
-        return ChatAgentTurnBubbleView(
-            message: streamingMessage,
-            languageManager: languageManager,
-            layout: ChatAgentBubbleLayoutContext(
-                containerWidth: scrollViewportSize.width,
-                groupPosition: .standalone,
-                isActorActive: true
-            )
-        )
-        .equatable()
     }
 }
 

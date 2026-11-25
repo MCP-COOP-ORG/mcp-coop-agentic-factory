@@ -19,9 +19,61 @@ package extension AgentKernel {
         grillQuestion: InteractiveGrillQuestionPayload? = nil,
         hasActionablePlan: Bool = false,
         actorTag: AgentActorTag = .mainAgent,
-        publishToEventBus: Bool = true
+        publishToEventBus: Bool = true,
+        timelineSegments: [ConversationTimelineSegment] = []
     ) async throws {
         _ = try requireAuthority(for: sessionID)
+        let offloadedResponse = try await offloadTextIfNeeded(responseText, sessionID: sessionID)
+        let offloadedSegments = try await offloadTimelineSegments(timelineSegments, sessionID: sessionID)
+        let offloadedSteps: [ConversationAgentStepItem] = if offloadedSegments.isEmpty {
+            try await offloadStepDetails(steps, sessionID: sessionID)
+        } else {
+            []
+        }
+        let event = AgentSessionEvent(
+            id: eventID,
+            sessionID: sessionID,
+            actorTag: actorTag,
+            payload: .agentResponseEmitted(
+                responsePreview: offloadedResponse.preview,
+                blobReference: offloadedResponse.blobReference,
+                steps: offloadedSteps,
+                totalDurationMilliseconds: totalDurationMilliseconds,
+                hasFileChangesInTurn: hasFileChangesInTurn,
+                grillQuestion: grillQuestion,
+                hasActionablePlan: hasActionablePlan,
+                timelineSegments: offloadedSegments
+            )
+        )
+        try await sessionStore.upsertEvent(event)
+        if publishToEventBus {
+            await eventBus.publish(event)
+        }
+        try await touchSessionManifestTimestamp(sessionID: sessionID)
+    }
+
+    private func offloadTimelineSegments(
+        _ segments: [ConversationTimelineSegment],
+        sessionID: UUID
+    ) async throws -> [ConversationTimelineSegment] {
+        var result: [ConversationTimelineSegment] = []
+        result.reserveCapacity(segments.count)
+        for segment in segments {
+            switch segment {
+            case let .text(id, content, _):
+                let offloaded = try await offloadTextIfNeeded(content, sessionID: sessionID)
+                result.append(.text(id: id, content: offloaded.preview, blobReference: offloaded.blobReference))
+            case let .steps(id, items):
+                try await result.append(.steps(id: id, items: offloadStepDetails(items, sessionID: sessionID)))
+            }
+        }
+        return result
+    }
+
+    private func offloadStepDetails(
+        _ steps: [ConversationAgentStepItem],
+        sessionID: UUID
+    ) async throws -> [ConversationAgentStepItem] {
         var offloadedSteps: [ConversationAgentStepItem] = []
         offloadedSteps.reserveCapacity(steps.count)
         for var step in steps {
@@ -32,25 +84,7 @@ package extension AgentKernel {
             }
             offloadedSteps.append(step)
         }
-        let event = AgentSessionEvent(
-            id: eventID,
-            sessionID: sessionID,
-            actorTag: actorTag,
-            payload: .agentResponseEmitted(
-                responsePreview: responseText,
-                blobReference: nil,
-                steps: offloadedSteps,
-                totalDurationMilliseconds: totalDurationMilliseconds,
-                hasFileChangesInTurn: hasFileChangesInTurn,
-                grillQuestion: grillQuestion,
-                hasActionablePlan: hasActionablePlan
-            )
-        )
-        try await sessionStore.upsertEvent(event)
-        if publishToEventBus {
-            await eventBus.publish(event)
-        }
-        try await touchSessionManifestTimestamp(sessionID: sessionID)
+        return offloadedSteps
     }
 
     /// Персистентно фиксирует изменение или снятие липкого режима (`Sticky Read-Only`) в журнале сессии и шине событий.

@@ -94,7 +94,7 @@ package struct SessionCatalogService: Sendable {
             ))
 
         case let .agentResponseEmitted(
-            preview, blobRef, steps, totalDuration, hasChanges, grill, hasPlan, roleTitle, outcome
+            preview, blobRef, steps, totalDuration, hasChanges, grill, hasPlan, roleTitle, outcome, timelineSegments
         ):
             let message = await makeAgentResponseMessage(
                 event: event,
@@ -110,7 +110,8 @@ package struct SessionCatalogService: Sendable {
                     grill: grill,
                     hasPlan: hasPlan,
                     roleTitle: roleTitle,
-                    outcome: outcome
+                    outcome: outcome,
+                    timelineSegments: timelineSegments
                 )
             )
             messages.append(message)
@@ -167,6 +168,7 @@ package struct SessionCatalogService: Sendable {
         let hasPlan: Bool
         let roleTitle: String?
         let outcome: ConversationInteractiveOutcome?
+        let timelineSegments: [ConversationTimelineSegment]
     }
 
     private func makeAgentResponseMessage(
@@ -182,11 +184,24 @@ package struct SessionCatalogService: Sendable {
             sessionID: sessionID
         )
         let resolvedSteps = await resolveStepBlobs(payload.steps, sessionID: sessionID)
+        var resolvedSegments: [ConversationTimelineSegment] = []
+        resolvedSegments.reserveCapacity(payload.timelineSegments.count)
+        for segment in payload.timelineSegments {
+            switch segment {
+            case let .text(id, content, blobRef):
+                let fullText = await resolvePayloadText(preview: content, blobReference: blobRef, sessionID: sessionID)
+                resolvedSegments.append(.text(id: id, content: fullText))
+            case let .steps(id, items):
+                let resolved = await resolveStepBlobs(items, sessionID: sessionID)
+                resolvedSegments.append(.steps(id: id, items: resolved))
+            }
+        }
+        let effectiveSteps = resolvedSteps.isEmpty ? resolvedSegments.flattenedSteps : resolvedSteps
         let (messageText, executionSteps): (String, [ConversationAgentStepItem]) =
-            if resolvedSteps.isEmpty, resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
+            if effectiveSteps.isEmpty, resolvedText.contains(AgentToolTokens.inlineChatToolPrefix) {
                 ConversationContentParser.extractLegacyInlineToolSteps(from: resolvedText)
             } else {
-                (resolvedText, resolvedSteps)
+                (resolvedText, effectiveSteps)
             }
         return ConversationMessage(
             id: event.id,
@@ -195,6 +210,7 @@ package struct SessionCatalogService: Sendable {
             timestamp: event.timestamp,
             externalHookSteps: pendingHookSteps,
             executionSteps: executionSteps,
+            timelineSegments: resolvedSegments,
             totalWorkedDurationMilliseconds: payload.totalDuration,
             hasFileChangesInTurn: payload.hasChanges,
             grillQuestionPayload: payload.grill,
@@ -364,7 +380,7 @@ package struct SessionCatalogService: Sendable {
                 let text = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
                 let images = artifactStore.loadImageAttachments(for: attachments)
                 result.append(LLMChatMessage(role: .user, content: text, imageAttachments: images))
-            case let .agentResponseEmitted(preview, blobRef, _, _, _, _, _, _, _):
+            case let .agentResponseEmitted(preview, blobRef, _, _, _, _, _, _, _, _):
                 let text = await resolvePayloadText(preview: preview, blobReference: blobRef, sessionID: sessionID)
                 if text.trimmedNonEmpty != nil {
                     result.append(LLMChatMessage(role: .agent, content: text))

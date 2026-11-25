@@ -194,6 +194,8 @@ package final class ChatSessionStore {
     @ObservationIgnored var pendingHydrationEvents: [AgentSessionEvent] = []
     @ObservationIgnored var activeTurnTokenBySessionID: [UUID: UUID] = [:]
     @ObservationIgnored var stickyDismissTaskBySessionID: [UUID: Task<Void, Never>] = [:]
+    /// Хук уведомления каталога проектов об изменении множества сессий с активным ходом.
+    @ObservationIgnored package var onRunningSessionsChanged: ((Set<UUID>) -> Void)?
 
     package init(
         initialSnapshot: ChatTimelineSnapshot = .empty,
@@ -407,16 +409,29 @@ package final class ChatSessionStore {
     private func appendAgentResponseEvent(_ event: AgentSessionEvent) {
         guard case let .agentResponseEmitted(
             responsePreview, _, steps, totalDurationMilliseconds, hasFileChangesInTurn,
-            grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
+            grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome, timelineSegments
         ) = event.payload else { return }
         if !event.actorTag.isSubAgent {
-            resetStreamingState(for: event.sessionID)
+            if activeTurnTokenBySessionID[event.sessionID] != nil {
+                mutateLiveState(for: event.sessionID) { state in
+                    state.streamingReasoningText = ""
+                    state.activeModuleSlot = nil
+                    state.liveStreamingSteps = []
+                    state.liveTimelineEntries = []
+                    state.liveActorActivities = []
+                    state.thinkingActorsByCode = [:]
+                }
+            } else {
+                resetStreamingState(for: event.sessionID)
+            }
         } else {
             clearSubagentStreamingAndSteps(for: event.actorTag, sessionID: event.sessionID)
         }
 
+        let effectiveSteps = steps.isEmpty ? timelineSegments.flattenedSteps : steps
         let hasRenderableContent = responsePreview.trimmedNonEmpty != nil
-            || !steps.isEmpty
+            || !effectiveSteps.isEmpty
+            || !timelineSegments.isEmpty
             || grillQuestion != nil
             || interactiveOutcome != nil
         if hasRenderableContent, !messages.contains(where: { $0.id == event.id }) {
@@ -426,7 +441,8 @@ package final class ChatSessionStore {
                     role: .agent,
                     text: responsePreview,
                     timestamp: event.timestamp,
-                    executionSteps: steps,
+                    executionSteps: effectiveSteps,
+                    timelineSegments: timelineSegments,
                     totalWorkedDurationMilliseconds: totalDurationMilliseconds,
                     hasFileChangesInTurn: hasFileChangesInTurn,
                     grillQuestionPayload: grillQuestion,

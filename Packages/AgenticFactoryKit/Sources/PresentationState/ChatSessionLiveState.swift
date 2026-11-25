@@ -6,6 +6,26 @@
 package import Domain
 package import Foundation
 
+/// Хронологический элемент активного хода в конвейерной ленте (`текст` или `шаги`).
+package enum ChatLiveTimelineEntry: Identifiable, Sendable, Equatable {
+    case text(id: UUID, actorTag: AgentActorTag, actorRoleTitle: String?, text: String)
+    case steps(id: UUID, actorTag: AgentActorTag, items: [ConversationAgentStepItem])
+
+    package var id: UUID {
+        switch self {
+        case let .text(id, _, _, _), let .steps(id, _, _):
+            id
+        }
+    }
+
+    package var actorTag: AgentActorTag {
+        switch self {
+        case let .text(_, actorTag, _, _), let .steps(_, actorTag, _):
+            actorTag
+        }
+    }
+}
+
 /// Живое состояние выполнения хода, стриминга, очереди промптов, оверлеев и бейджей безопасности для конкретной
 /// чат-сессии.
 package struct ChatSessionLiveState: Equatable, Sendable {
@@ -14,6 +34,7 @@ package struct ChatSessionLiveState: Equatable, Sendable {
     package var streamingReasoningText: String
     package var activeModuleSlot: AgentModelModuleKind?
     package var liveStreamingSteps: [ConversationAgentStepItem]
+    package var liveTimelineEntries: [ChatLiveTimelineEntry]
     package var liveActorActivities: [ChatLiveActorActivity]
     package var pendingUndoConfirmation: ConversationUndoConfirmationState?
     package var pendingLearnProposal: HarnessLearnProposal?
@@ -24,7 +45,6 @@ package struct ChatSessionLiveState: Equatable, Sendable {
     package var activeUserMessageID: UUID?
     package var pendingOptimisticUserMessageID: UUID?
     package var thinkingActorsByCode: [String: ChatActorThinkingState]
-    package var streamingResponsesByActorCode: [String: ChatActorStreamingState]
 
     package init(
         isTurnInFlight: Bool = false,
@@ -32,6 +52,7 @@ package struct ChatSessionLiveState: Equatable, Sendable {
         streamingReasoningText: String = "",
         activeModuleSlot: AgentModelModuleKind? = nil,
         liveStreamingSteps: [ConversationAgentStepItem] = [],
+        liveTimelineEntries: [ChatLiveTimelineEntry] = [],
         liveActorActivities: [ChatLiveActorActivity] = [],
         pendingUndoConfirmation: ConversationUndoConfirmationState? = nil,
         pendingLearnProposal: HarnessLearnProposal? = nil,
@@ -41,14 +62,14 @@ package struct ChatSessionLiveState: Equatable, Sendable {
         isQueuePaused: Bool = false,
         activeUserMessageID: UUID? = nil,
         pendingOptimisticUserMessageID: UUID? = nil,
-        thinkingActorsByCode: [String: ChatActorThinkingState] = [:],
-        streamingResponsesByActorCode: [String: ChatActorStreamingState] = [:]
+        thinkingActorsByCode: [String: ChatActorThinkingState] = [:]
     ) {
         self.isTurnInFlight = isTurnInFlight
         self.turnStartedAt = turnStartedAt
         self.streamingReasoningText = streamingReasoningText
         self.activeModuleSlot = activeModuleSlot
         self.liveStreamingSteps = liveStreamingSteps
+        self.liveTimelineEntries = liveTimelineEntries
         self.liveActorActivities = liveActorActivities
         self.pendingUndoConfirmation = pendingUndoConfirmation
         self.pendingLearnProposal = pendingLearnProposal
@@ -59,29 +80,39 @@ package struct ChatSessionLiveState: Equatable, Sendable {
         self.activeUserMessageID = activeUserMessageID
         self.pendingOptimisticUserMessageID = pendingOptimisticUserMessageID
         self.thinkingActorsByCode = thinkingActorsByCode
-        self.streamingResponsesByActorCode = streamingResponsesByActorCode
+    }
+
+    /// Единая проекция непустых потоковых ответов по акторам из `liveTimelineEntries` (SSOT).
+    package var streamingResponses: [ChatActorStreamingState] {
+        var orderedCodes: [String] = []
+        var byCode: [String: ChatActorStreamingState] = [:]
+        for entry in liveTimelineEntries {
+            guard case let .text(_, actorTag, actorRoleTitle, text) = entry,
+                  text.trimmedNonEmpty != nil else { continue }
+            if var existing = byCode[actorTag.code] {
+                existing.text += "\n\n" + text
+                byCode[actorTag.code] = existing
+            } else {
+                orderedCodes.append(actorTag.code)
+                byCode[actorTag.code] = ChatActorStreamingState(
+                    actorTag: actorTag,
+                    actorRoleTitle: actorRoleTitle ?? actorTag.defaultRoleTitle,
+                    text: text,
+                    startedAt: .distantPast
+                )
+            }
+        }
+        return orderedCodes.compactMap { byCode[$0] }
     }
 
     /// Единая точка истины (SSOT) для текущего актора, отдающего непустой потоковый ответ.
     package var streamingActorTag: AgentActorTag? {
-        latestNonEmptyStreamingResponse?.actorTag
+        streamingResponses.last?.actorTag
     }
 
     /// Единая точка истины (SSOT) для текста активного потокового ответа.
     package var streamingAssistantText: String {
-        if let latest = latestNonEmptyStreamingResponse {
-            return latest.text
-        }
-        return streamingResponsesByActorCode.values
-            .sorted { ($0.startedAt, $0.actorTag.code) < ($1.startedAt, $1.actorTag.code) }
-            .first?.text ?? ""
-    }
-
-    private var latestNonEmptyStreamingResponse: ChatActorStreamingState? {
-        streamingResponsesByActorCode.values
-            .filter { $0.text.trimmedNonEmpty != nil }
-            .sorted { ($0.startedAt, $0.actorTag.code) < ($1.startedAt, $1.actorTag.code) }
-            .last
+        streamingResponses.last?.text ?? ""
     }
 
     /// Начальное чистое состояние сессии без активного хода.
@@ -95,10 +126,10 @@ package struct ChatSessionLiveState: Equatable, Sendable {
         streamingReasoningText = ""
         activeModuleSlot = nil
         liveStreamingSteps = []
+        liveTimelineEntries = []
         liveActorActivities = []
         activeUserMessageID = nil
         pendingOptimisticUserMessageID = nil
         thinkingActorsByCode = [:]
-        streamingResponsesByActorCode = [:]
     }
 }

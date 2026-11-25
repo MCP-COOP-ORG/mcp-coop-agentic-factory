@@ -411,4 +411,88 @@ struct ChatConveyorQueueTests {
         #expect(store.isQueuePaused == false)
         #expect(store.messages.count == countAfterSteer)
     }
+
+    @Test
+    func `liveTimelineEntries preserves chronological text and step order without flipping`() {
+        let sessionID = PresentationPreviewSeeds.projectSessionID
+        let store = ChatSessionStore(initialSnapshot: .previewSample, port: .noop)
+        store.mutateLiveState(for: sessionID) { $0.isTurnInFlight = true }
+
+        store.appendStreamingChunk("Checking files...", actorTag: .mainAgent, sessionID: sessionID)
+        let step1 = ConversationAgentStepItem(kind: .tool(.readFile), title: "read_file", status: .running)
+        store.upsertLiveStreamingStep(step1, sessionID: sessionID)
+        store.appendStreamingChunk("Found it, editing now.", actorTag: .mainAgent, sessionID: sessionID)
+        let step2 = ConversationAgentStepItem(kind: .tool(.editFile), title: "edit_file", status: .succeeded)
+        store.upsertLiveStreamingStep(step2, sessionID: sessionID)
+
+        #expect(store.liveTimelineEntries.count == 4)
+        let entryKinds = store.liveTimelineEntries.map { entry -> String in
+            switch entry {
+            case let .text(_, _, _, text): "text:\(text)"
+            case let .steps(_, _, items): "steps:\(items.map(\.title).joined(separator: ","))"
+            }
+        }
+        #expect(entryKinds == [
+            "text:Checking files...",
+            "steps:read_file",
+            "text:Found it, editing now.",
+            "steps:edit_file"
+        ])
+    }
+
+    @Test
+    func `Queue auto-drains even when agentResponseEmitted arrives before submitTurn returns`() async {
+        @MainActor final class StoreRef {
+            var value: ChatSessionStore?
+        }
+        let storeRef = StoreRef()
+        var submittedPrompts: [String] = []
+        let port = ChatSessionActionPort(
+            submitTurn: { sid, submission in
+                submittedPrompts.append(submission.prompt)
+                if submittedPrompts.count == 1, let store = storeRef.value {
+                    await store.enqueueOrSubmit(PromptTurnSubmission(prompt: "Second queued"), for: sid)
+                    store.applySessionEvent(AgentSessionEvent(
+                        sessionID: sid,
+                        actorTag: .mainAgent,
+                        payload: .agentResponseEmitted(responsePreview: "First reply", blobReference: nil)
+                    ))
+                    #expect(store.isTurnInFlight == true)
+                }
+                return .previewSample
+            }
+        )
+        let store = ChatSessionStore(initialSnapshot: .previewSample, port: port)
+        storeRef.value = store
+
+        await store.submitTurn(PromptTurnSubmission(prompt: "First turn"))
+
+        #expect(submittedPrompts == ["First turn", "Second queued"])
+        #expect(store.queuedPrompts.isEmpty)
+        #expect(store.isTurnInFlight == false)
+    }
+
+    @Test
+    func `rollbackToUserPrompt cancels active turn and pauses non-empty queue`() async throws {
+        let sessionID = PresentationPreviewSeeds.projectSessionID
+        var cancelCount = 0
+        let port = ChatSessionActionPort(
+            cancelTurn: { _ in cancelCount += 1 },
+            rollbackToUserPrompt: { _, _, _, _ in .previewSample }
+        )
+        let store = ChatSessionStore(initialSnapshot: .previewSample, port: port)
+        let userID = try #require(store.messages.first(where: { $0.role == .user })?.id)
+        store.mutateLiveState(for: sessionID) {
+            $0.isTurnInFlight = true
+            $0.queuedPrompts = [QueuedPromptItem(prompt: "Keep me paused")]
+        }
+
+        let succeeded = await store.rollbackToUserPrompt(userEventID: userID, revertFileChanges: false)
+
+        #expect(succeeded == true)
+        #expect(cancelCount == 1)
+        #expect(store.isTurnInFlight == false)
+        #expect(store.isQueuePaused == true)
+        #expect(store.queuedPrompts.count == 1)
+    }
 }

@@ -34,6 +34,7 @@ package enum LLMRateLimitTokens: Sendable {
 /// `ContinuousClock`.
 package final class LLMRateLimitThrottleCoordinator: Sendable {
     private struct RequestEntry: Sendable {
+        let id: UUID
         var timestamp: ContinuousClock.Instant
         var tokens: Int
     }
@@ -146,7 +147,20 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         estimatedInputTokens: Int,
         mode: AgentAPIRateLimitMode
     ) -> Duration {
-        guard mode.isRateLimited else { return .zero }
+        acquireSlotReservation(
+            for: model,
+            estimatedInputTokens: estimatedInputTokens,
+            mode: mode
+        ).wait
+    }
+
+    /// Атомарно резервирует слот запроса и возвращает `(wait, reservationID)` для отката при отмене ожидания.
+    func acquireSlotReservation(
+        for model: LLMModelDescriptor,
+        estimatedInputTokens: Int,
+        mode: AgentAPIRateLimitMode
+    ) -> (wait: Duration, reservationID: UUID?) {
+        guard mode.isRateLimited else { return (.zero, nil) }
         return withPrunedModelState(for: model) { states, key, now in
             let wait = calculateWaitDurationUnderLock(
                 states: states,
@@ -155,15 +169,32 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
                 now: now
             )
 
+            let reservationID = UUID()
             let reservationInstant = now + wait
             let safeTokens = max(1, estimatedInputTokens)
 
             var modelState = states[key] ?? ModelThrottleState()
-            modelState.entries.append(RequestEntry(timestamp: reservationInstant, tokens: safeTokens))
+            modelState.entries.append(RequestEntry(
+                id: reservationID,
+                timestamp: reservationInstant,
+                tokens: safeTokens
+            ))
             modelState.lastRequestInstant = reservationInstant
             states[key] = modelState
 
-            return wait
+            return (wait, reservationID)
+        }
+    }
+
+    /// Освобождает ранее зарезервированный слот, если задача была отменена во время ожидания пейсинга.
+    func releaseReservedSlot(for model: LLMModelDescriptor, reservationID: UUID?) {
+        guard let reservationID else { return }
+        let key = modelKey(for: model)
+        state.withLock { states in
+            guard var modelState = states[key] else { return }
+            modelState.entries.removeAll { $0.id == reservationID }
+            modelState.lastRequestInstant = modelState.entries.map(\.timestamp).max()
+            states[key] = modelState
         }
     }
 

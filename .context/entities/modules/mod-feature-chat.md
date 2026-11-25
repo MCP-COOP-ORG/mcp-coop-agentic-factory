@@ -23,6 +23,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatOperationsStripView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatPromptAnchorRailView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatQueuedPromptBubbleView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineWidget+Blocks.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatUserTurnBubbleView.swift"
 test_files:
@@ -44,8 +45,8 @@ relations:
 Conveyor messenger chat timeline (8 SRP views with Telegram-style bubbles, circular agent avatars, centered Thinking/operations conveyor, FIFO prompt queue, floating overlay, anchor rail) and always-active prompt composer.
 
 ## 1. Architectural Role
-- Renders the multi-agent conveyor chat feed (ChatTimelineWidget, ChatUserTurnBubbleView, ChatAgentTurnBubbleView, ChatOperationsStripView, ChatConveyorCenterPillView, ChatQueuedPromptBubbleView, ChatInteractiveOverlayView, ChatPromptAnchorRailView) with grouped Telegram-style adaptive bubbles (72% user / 86% agent), circular pulsing DSAgentAvatar badges, prompt delivery status glyphs, centered Thinking/operations/error pills, FIFO prompt queue cards, safe-default undo popovers, bottom floating interactive cards, and a leading-gutter anchor rail.
-- Provides the always-active PromptComposerWidget backed by PromptNativeTextEditor (scrollable NSTextView with real UTF-16 caret and keyboard interception), non-activating NSPanel `/` and `@` cascading menus, separate Stop and Queue/Send controls during active turns, dismissible Read-Only chip, voice auto-stop, and injected LeadingControlAccessory.
+- Renders the multi-agent chronological conveyor chat feed (`ChatTimelineWidget`, `ChatTimelineWidget+Blocks`, `ChatUserTurnBubbleView`, `ChatAgentTurnBubbleView`, `ChatOperationsStripView`, `ChatConveyorCenterPillView`, `ChatQueuedPromptBubbleView`, `ChatInteractiveOverlayView`, `ChatPromptAnchorRailView`) with append-only `text -> steps -> text` segments, tail-pinned `Thinking`, grouped adaptive bubbles (72% user / 86% agent), circular pulsing `DSAgentAvatar` badges, FIFO prompt queue cards, safe-default undo popovers, bottom floating interactive cards, and a leading-gutter anchor rail.
+- Provides the always-active `PromptComposerWidget` backed by `PromptNativeTextEditor` (scrollable `NSTextView` with real UTF-16 caret and keyboard interception), non-activating `NSPanel` `/` and `@` cascading menus, `DSButtonStyle.circleFilled` accent Send control, separate Stop and Queue controls during active turns, dismissible Read-Only chip, voice auto-stop, and injected `LeadingControlAccessory`.
 
 ## 2. Hard Invariants & Boundaries
 - Consumes ChatSessionStore and PromptComposerStore over DesignSystem; encapsulates `internal import AppKit` strictly in PromptNativeTextEditor and clipboard helpers, never importing Engine*, SourceControlStore, or FeatureSourceControl.

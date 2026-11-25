@@ -18,16 +18,17 @@ Authoritative operational instructions for AI coding agents working in `MCP COOP
 
 ## 2. Context-First Navigation & Token Hygiene
 
-1. **Start at the Graph Root:** Read `.context/index.md` (or use `query_context`) to orient across the `5` `System` branches (`sys-foundation`, `sys-engine`, `sys-presentation`, `sys-features`, `sys-app`) before running broad searches.
-2. **Generate Compact API Headers Before Coding (`make prep`):**
+1. **Read the Master Architecture Spec First:** Before designing new features, cross-module state flows, UI primitives, or persistence changes, read [mcp-coop-architecture-v2-master-sdd.md](spec/mcp-coop-architecture-v2-master-sdd.md) to align with the 5-layer DAG, UDF/SSOT (`AppWorkspaceContext` / `WorkbenchEventDispatcher`), `DesignSystem` Zero-Hardcode rules, blob offloading, and cancellation invariants.
+2. **Start at the Graph Root:** Read `.context/index.md` (or use `query_context`) to orient across the `5` `System` branches (`sys-foundation`, `sys-engine`, `sys-presentation`, `sys-features`, `sys-app`) before running broad searches.
+3. **Generate Compact API Headers Before Coding (`make prep`):**
    Instead of reading entire untouched Swift modules into your context window, extract compact `package`/`public` signatures and a line-indexed TOC:
    ```bash
    make prep MODULE=EngineContext
    # Multiple targets:
    python3 scripts/kit-dev-tools.py prepare --module Domain --module EngineRuntime
    ```
-3. **Never Guess APIs or Line Numbers:** Inspect the owning `mod-*.md`, `con-*.md`, or `flow-*.md` node and verify unfamiliar signatures via `make prep` or targeted `read_file` slices.
-4. **Stop-on-Sufficiency & Minimum Scope:** Stop reading files and context nodes immediately once sufficient facts are found to answer or act; never scan neighboring modules "just in case". Execute strictly the minimum requested by the user — zero unrequested audits, refactoring, or extra suggestions unless explicitly asked.
+4. **Never Guess APIs or Line Numbers:** Inspect the owning `mod-*.md`, `con-*.md`, or `flow-*.md` node and verify unfamiliar signatures via `make prep` or targeted `read_file` slices.
+5. **Stop-on-Sufficiency & Minimum Scope:** Stop reading files and context nodes immediately once sufficient facts are found to answer or act; never scan neighboring modules "just in case". Execute strictly the minimum requested by the user — zero unrequested audits, refactoring, or extra suggestions unless explicitly asked.
 
 ---
 

@@ -30,6 +30,8 @@ package final class ProjectsStore {
     package internal(set) var isStandaloneArchivedExpanded: Bool = false
     package private(set) var isLoading: Bool = false
     package private(set) var lastErrorMessage: String?
+    /// Множество идентификаторов сессий, в которых прямо сейчас выполняется ход агента.
+    package private(set) var runningSessionIDs: Set<UUID> = []
 
     /// Хук уведомления композиционного слоя (`AppComposition`) о смене выбранной сессии.
     @ObservationIgnored package var onSessionSelected: ((UUID?) -> Void)?
@@ -107,6 +109,17 @@ package final class ProjectsStore {
 
     package func dismissError() {
         lastErrorMessage = nil
+    }
+
+    /// Синхронизирует множество активных выполняющихся сессий для индикации и сортировки в сайдбаре.
+    package func setRunningSessionIDs(_ sessionIDs: Set<UUID>) {
+        guard runningSessionIDs != sessionIDs else { return }
+        runningSessionIDs = sessionIDs
+    }
+
+    /// Возвращает `true`, если в указанной сессии прямо сейчас идёт ход агента.
+    package func isSessionRunning(_ sessionID: UUID) -> Bool {
+        runningSessionIDs.contains(sessionID)
     }
 
     // MARK: - Операции каталога проектов

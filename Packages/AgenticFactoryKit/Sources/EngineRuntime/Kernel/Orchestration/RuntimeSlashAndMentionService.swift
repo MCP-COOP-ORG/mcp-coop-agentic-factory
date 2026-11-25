@@ -171,7 +171,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
                     slashCommandSlug: slashCommandSlug,
                     proceedPromptLiterals: proceedPromptLiterals
                 )
-            case let .agentResponseEmitted(_, _, _, _, _, _, _, _, interactiveOutcome):
+            case let .agentResponseEmitted(_, _, _, _, _, _, _, _, interactiveOutcome, _):
                 if interactiveOutcome == .planConfirmed, resolvedMode?.commandKind == .plan {
                     resolvedMode = nil
                 }

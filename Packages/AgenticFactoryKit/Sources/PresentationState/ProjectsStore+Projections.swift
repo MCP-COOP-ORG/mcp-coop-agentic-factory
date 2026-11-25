@@ -122,14 +122,17 @@ package extension ProjectsStore {
 
     func standaloneActiveSessions(matching query: String) -> [AgentSessionManifest] {
         let needle = effectiveSearchNeedle(from: query)
+        let running = runningSessionIDs
+        let fallbackSort = sortOrder == .name
+            ? Self.sortPinnedFirstThenTitleAscending
+            : Self.sortPinnedFirstThenUpdatedDescending
         return sessions
             .filter { session in
                 matchingProject(for: session) == nil
                     && !session.isArchived
                     && matches(session: session, needle: needle)
             }
-            .sorted(by: sortOrder == .name ? Self.sortPinnedFirstThenTitleAscending : Self
-                .sortPinnedFirstThenUpdatedDescending)
+            .sorted { Self.sortRunningFirst($0, $1, running: running, fallback: fallbackSort) }
     }
 
     func standaloneArchivedSessions(matching query: String) -> [AgentSessionManifest] {
@@ -171,7 +174,13 @@ package extension ProjectsStore {
         }
 
         let currentActiveProjectID = activeProjectID
+        let runningProjectIDs = activeRunningProjectIDs()
         return matching.sorted { lhs, rhs in
+            let lhsRunning = runningProjectIDs.contains(lhs.id)
+            let rhsRunning = runningProjectIDs.contains(rhs.id)
+            if lhsRunning != rhsRunning {
+                return lhsRunning
+            }
             switch sortOrder {
             case .recent:
                 if lhs.id != rhs.id {
@@ -204,6 +213,7 @@ package extension ProjectsStore {
         matching query: String
     ) -> [AgentSessionManifest] {
         let needle = effectiveSearchNeedle(from: query)
+        let running = runningSessionIDs
         return sessions
             .filter { session in
                 guard matchingProject(for: session)?.id == projectID,
@@ -212,7 +222,17 @@ package extension ProjectsStore {
                 }
                 return matches(session: session, needle: needle)
             }
-            .sorted(by: isArchived ? Self.sortByUpdatedDescending : Self.sortPinnedFirstThenUpdatedDescending)
+            .sorted { lhs, rhs in
+                if !isArchived {
+                    return Self.sortRunningFirst(
+                        lhs,
+                        rhs,
+                        running: running,
+                        fallback: Self.sortPinnedFirstThenUpdatedDescending
+                    )
+                }
+                return Self.sortByUpdatedDescending(lhs, rhs)
+            }
     }
 
     func sortedSessions(matching query: String) -> [AgentSessionManifest] {
@@ -245,6 +265,33 @@ package extension ProjectsStore {
     }
 
     // MARK: - Внутренние хелперы
+
+    /// Однопроходно (O(S)) собирает проекты с хотя бы одним выполняющимся неархивным чатом.
+    private func activeRunningProjectIDs() -> Set<UUID> {
+        guard !runningSessionIDs.isEmpty else { return [] }
+        return Set(
+            sessions.compactMap { session in
+                guard !session.isArchived, runningSessionIDs.contains(session.sessionID) else {
+                    return nil
+                }
+                return matchingProject(for: session)?.id
+            }
+        )
+    }
+
+    private static func sortRunningFirst(
+        _ lhs: AgentSessionManifest,
+        _ rhs: AgentSessionManifest,
+        running: Set<UUID>,
+        fallback: (AgentSessionManifest, AgentSessionManifest) -> Bool
+    ) -> Bool {
+        let lhsRunning = running.contains(lhs.sessionID)
+        let rhsRunning = running.contains(rhs.sessionID)
+        if lhsRunning != rhsRunning {
+            return lhsRunning
+        }
+        return fallback(lhs, rhs)
+    }
 
     private func latestSessionDatesByProject() -> [UUID: Date] {
         var latestByProject: [UUID: Date] = [:]

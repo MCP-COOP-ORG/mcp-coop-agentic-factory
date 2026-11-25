@@ -32,11 +32,18 @@ package extension ChatSessionStore {
         body(&updated)
         guard updated != current else { return }
         liveStateBySessionID[targetSessionID] = updated
+        if updated.isTurnInFlight != current.isTurnInFlight {
+            onRunningSessionsChanged?(runningSessionIDs)
+        }
     }
 
     /// Удаляет накопленное живое состояние закрытой или удалённой сессии.
     func evictSession(_ sessionID: UUID) {
+        let wasRunning = liveStateBySessionID[sessionID]?.isTurnInFlight == true
         liveStateBySessionID.removeValue(forKey: sessionID)
+        if wasRunning {
+            onRunningSessionsChanged?(runningSessionIDs)
+        }
     }
 
     /// Синхронно переводит стор на целевую сессию до старта асинхронной загрузки таймлайна.
@@ -115,6 +122,20 @@ package extension ChatSessionStore {
         set { mutateLiveState(for: activeSessionID) { $0.liveStreamingSteps = newValue } }
     }
 
+    var liveTimelineEntries: [ChatLiveTimelineEntry] {
+        activeLiveState.liveTimelineEntries
+    }
+
+    /// Множество идентификаторов чат-сессий, в которых прямо сейчас выполняется ход агента.
+    var runningSessionIDs: Set<UUID> {
+        Set(
+            liveStateBySessionID.compactMap { sessionID, state in
+                guard sessionID != Self.unboundLiveStateKey, state.isTurnInFlight else { return nil }
+                return sessionID
+            }
+        )
+    }
+
     var liveActorActivities: [ChatLiveActorActivity] {
         get { activeLiveState.liveActorActivities }
         set { mutateLiveState(for: activeSessionID) { $0.liveActorActivities = newValue } }
@@ -167,16 +188,9 @@ package extension ChatSessionStore {
         activeLiveState.streamingActorTag
     }
 
-    /// Активные потоковые ответы агентов (`[MA]`, `[SA-1..N]`), отсортированные по моменту начала вывода.
+    /// Активные потоковые ответы агентов (`[MA]`, `[SA-1..N]`), вычисляемые из `liveTimelineEntries`.
     var streamingResponses: [ChatActorStreamingState] {
-        activeLiveState.streamingResponsesByActorCode.values
-            .filter { $0.text.trimmedNonEmpty != nil }
-            .sorted { lhs, rhs in
-                if lhs.startedAt != rhs.startedAt {
-                    return lhs.startedAt < rhs.startedAt
-                }
-                return lhs.actorTag.code < rhs.actorTag.code
-            }
+        activeLiveState.streamingResponses
     }
 
     // MARK: - Явные per-session мутаторы потокового состояния, Thinking и бейджей
@@ -214,21 +228,36 @@ package extension ChatSessionStore {
         for actorTag: AgentActorTag,
         into state: inout ChatSessionLiveState
     ) {
-        var entry = state.streamingResponsesByActorCode[actorTag.code] ?? ChatActorStreamingState(
-            actorTag: actorTag,
-            actorRoleTitle: actorTag.defaultRoleTitle
-        )
-        let hadNonEmptyBefore = entry.text.trimmedNonEmpty != nil
-        entry.text.append(chunk)
-        if !hadNonEmptyBefore, entry.text.trimmedNonEmpty != nil {
-            entry.text = String(entry.text.drop(while: \.isWhitespace))
-        }
-        state.streamingResponsesByActorCode[actorTag.code] = entry
-
-        if entry.text.trimmedNonEmpty != nil {
+        let hadText = appendChronologicalTextChunk(chunk, for: actorTag, into: &state.liveTimelineEntries)
+        if hadText {
             state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
             state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
         }
+    }
+
+    @discardableResult
+    private func appendChronologicalTextChunk(
+        _ chunk: String,
+        for actorTag: AgentActorTag,
+        into entries: inout [ChatLiveTimelineEntry]
+    ) -> Bool {
+        if case let .text(id, lastActor, roleTitle, existing) = entries.last, lastActor == actorTag {
+            var updated = existing + chunk
+            if existing.trimmedNonEmpty == nil, updated.trimmedNonEmpty != nil {
+                updated = String(updated.drop(while: \.isWhitespace))
+            }
+            entries[entries.count - 1] = .text(id: id, actorTag: actorTag, actorRoleTitle: roleTitle, text: updated)
+            return updated.trimmedNonEmpty != nil
+        }
+        let cleaned = String(chunk.drop(while: \.isWhitespace))
+        guard cleaned.trimmedNonEmpty != nil else { return false }
+        entries.append(.text(
+            id: UUID(),
+            actorTag: actorTag,
+            actorRoleTitle: actorTag.defaultRoleTitle,
+            text: cleaned
+        ))
+        return true
     }
 
     /// Сбрасывает незавершённый потоковый буфер конкретного актора при ретрае/фолбэке модели, возвращая его в
@@ -236,7 +265,10 @@ package extension ChatSessionStore {
     func resetActorPartialStreaming(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
-            state.streamingResponsesByActorCode.removeValue(forKey: actorTag.code)
+            if let lastIndex = state.liveTimelineEntries.lastIndex(where: { $0.actorTag == actorTag }),
+               case .text = state.liveTimelineEntries[lastIndex] {
+                state.liveTimelineEntries.remove(at: lastIndex)
+            }
             if state.isTurnInFlight {
                 state.thinkingActorsByCode[actorTag.code] = ChatActorThinkingState(
                     actorTag: actorTag,
@@ -254,12 +286,21 @@ package extension ChatSessionStore {
             state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
             state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
             state.liveStreamingSteps.removeAll { $0.actorTag == actorTag && $0.status != .running }
-            state.streamingResponsesByActorCode.removeValue(forKey: actorTag.code)
+            state.liveTimelineEntries = state.liveTimelineEntries.compactMap { entry in
+                guard entry.actorTag == actorTag else { return entry }
+                switch entry {
+                case .text:
+                    return nil
+                case let .steps(id, actor, items):
+                    let running = items.filter { $0.status == .running }
+                    return running.isEmpty ? nil : .steps(id: id, actorTag: actor, items: running)
+                }
+            }
         }
     }
 
-    /// Переводит актора в фазу `Thinking`, только если у него нет выполняющегося шага и непустого стрима (SSOT
-    /// автомата внутри стора).
+    /// Переводит актора в фазу `Thinking`, только если у него нет выполняющегося шага и активного текстового хвоста
+    /// (SSOT автомата внутри стора).
     func transitionActorToThinkingIfIdle(
         actorTag: AgentActorTag,
         moduleSlot: AgentModelModuleKind = .thinking,
@@ -274,9 +315,14 @@ package extension ChatSessionStore {
             let hasRunningStep = state.liveStreamingSteps.contains {
                 $0.actorTag == actorTag && $0.status == .running
             }
-            let hasNonEmptyStream = state.streamingResponsesByActorCode[actorTag.code]?
-                .text.trimmedNonEmpty != nil
-            guard !hasRunningStep, !hasNonEmptyStream else { return }
+            let hasTrailingTextStream: Bool = {
+                guard let lastEntry = state.liveTimelineEntries.last(where: { $0.actorTag == actorTag }),
+                      case let .text(_, _, _, text) = lastEntry else {
+                    return false
+                }
+                return text.trimmedNonEmpty != nil
+            }()
+            guard !hasRunningStep, !hasTrailingTextStream else { return }
             var entry = state.thinkingActorsByCode[actorTag.code] ?? ChatActorThinkingState(
                 actorTag: actorTag,
                 moduleSlot: moduleSlot

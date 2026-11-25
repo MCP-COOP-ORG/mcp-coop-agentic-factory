@@ -90,7 +90,8 @@ package enum AgentSessionEventPayload: Sendable, Equatable, Hashable {
         grillQuestion: InteractiveGrillQuestionPayload? = nil,
         hasActionablePlan: Bool = false,
         actorRoleTitle: String? = nil,
-        interactiveOutcome: ConversationInteractiveOutcome? = nil
+        interactiveOutcome: ConversationInteractiveOutcome? = nil,
+        timelineSegments: [ConversationTimelineSegment] = []
     )
     case subagentSpawned(contextSlice: SubagentContextSlice)
     case subagentStateChanged(state: SubagentLifecycleState, resetMemory: Bool)

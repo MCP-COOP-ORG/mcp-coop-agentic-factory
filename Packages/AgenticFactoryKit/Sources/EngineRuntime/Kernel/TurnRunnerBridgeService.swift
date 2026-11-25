@@ -3,10 +3,89 @@
 // BOUNDARIES: Запрещены @MainActor, SwiftUI, @Observable и AppStrings; работает только с Domain, EngineSandbox и SystemHarness.
 // CONTEXT: Разгружает AgentKernel+TurnRunnerBridge от чистой логики сборки конфигураций и трансформации дельт.
 
+import CommonFoundation
 import Domain
 import EngineSandbox
 import Foundation
 import SystemHarness
+
+/// Потокобезопасный рекордер хронологической последовательности текстовых фрагментов и шагов хода агента.
+final class TurnTimelineSegmentRecorder: Sendable {
+    private let segments: MutexBox<[ConversationTimelineSegment]> = MutexBox([])
+
+    func recordChunk(_ chunk: String) {
+        guard !chunk.isEmpty else { return }
+        segments.withLock { list in
+            if case let .text(id, existing, _) = list.last {
+                var updated = existing + chunk
+                if existing.trimmedNonEmpty == nil, updated.trimmedNonEmpty != nil {
+                    updated = String(updated.drop(while: \.isWhitespace))
+                }
+                list[list.count - 1] = .text(id: id, content: updated)
+            } else {
+                let normalized = chunk.trimmedNonEmpty != nil
+                    ? String(chunk.drop(while: \.isWhitespace))
+                    : chunk
+                list.append(.text(id: UUID(), content: normalized))
+            }
+        }
+    }
+
+    func resetTrailingText() {
+        segments.withLock { list in
+            if case .text = list.last {
+                list.removeLast()
+            }
+        }
+    }
+
+    func upsertStep(_ step: ConversationAgentStepItem) {
+        segments.withLock { list in
+            for idx in list.indices {
+                guard case let .steps(id, items) = list[idx],
+                      let stepIdx = items.firstIndex(where: { $0.id == step.id }) else { continue }
+                var updatedItems = items
+                updatedItems[stepIdx] = step
+                list[idx] = .steps(id: id, items: updatedItems)
+                return
+            }
+            if case let .steps(id, items) = list.last {
+                list[list.count - 1] = .steps(id: id, items: items + [step])
+            } else {
+                list.append(.steps(id: UUID(), items: [step]))
+            }
+        }
+    }
+
+    /// Возвращает очищенную хронологическую ленту сегментов, синхронизируя финальный текст ответа.
+    func finalizedSegments(finalCleanedText: String) -> [ConversationTimelineSegment] {
+        let recorded = segments.withLock { $0 }
+        var normalized: [ConversationTimelineSegment] = []
+        for segment in recorded {
+            switch segment {
+            case let .text(id, content, _):
+                if let trimmed = content.trimmedNonEmpty {
+                    normalized.append(.text(id: id, content: trimmed))
+                }
+            case let .steps(id, items) where !items.isEmpty:
+                normalized.append(.steps(id: id, items: items))
+            default:
+                break
+            }
+        }
+        guard normalized.contains(where: \.isSteps) else {
+            return []
+        }
+        if let cleaned = finalCleanedText.trimmedNonEmpty {
+            if case let .text(id, _, _) = normalized.last {
+                normalized[normalized.count - 1] = .text(id: id, content: cleaned)
+            } else {
+                normalized.append(.text(id: UUID(), content: cleaned))
+            }
+        }
+        return normalized
+    }
+}
 
 struct RunnerDispatchCallbacks: Sendable {
     let onActiveModuleChanged: @Sendable (AgentModelModuleKind) async -> Void
@@ -30,7 +109,8 @@ struct TurnRunnerBridgeService: Sendable {
     func bridgingTurnCallbacks(
         _ callbacks: AgentKernelTurnCallbacks,
         sessionID: UUID,
-        eventBus: AgentEventBus
+        eventBus: AgentEventBus,
+        segmentRecorder: TurnTimelineSegmentRecorder? = nil
     ) -> AgentKernelTurnCallbacks {
         AgentKernelTurnCallbacks(
             onActiveModuleChanged: { actorTag, moduleKind in
@@ -41,18 +121,22 @@ struct TurnRunnerBridgeService: Sendable {
                 await callbacks.onActiveModuleChanged(actorTag, moduleKind)
             },
             onChunkEmitted: { actorTag, text in
+                segmentRecorder?.recordChunk(text)
                 eventBus.publishTurnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: actorTag, text: text))
                 await callbacks.onChunkEmitted(actorTag, text)
             },
             onPartialStepReset: { actorTag in
+                segmentRecorder?.resetTrailingText()
                 eventBus.publishTurnDelta(sessionID: sessionID, delta: .partialStepReset(actorTag: actorTag))
                 await callbacks.onPartialStepReset(actorTag)
             },
             onStepStarted: { actorTag, step in
+                segmentRecorder?.upsertStep(step)
                 eventBus.publishTurnDelta(sessionID: sessionID, delta: .stepStarted(actorTag: actorTag, step: step))
                 await callbacks.onStepStarted(actorTag, step)
             },
             onStepCompleted: { actorTag, step in
+                segmentRecorder?.upsertStep(step)
                 eventBus.publishTurnDelta(sessionID: sessionID, delta: .stepCompleted(actorTag: actorTag, step: step))
                 await callbacks.onStepCompleted(actorTag, step)
             },

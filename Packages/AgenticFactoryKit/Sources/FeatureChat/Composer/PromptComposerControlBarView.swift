@@ -1,6 +1,6 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerControlBarView.swift
-// ROLE: Нижняя панель управления композера промпта (вложения, чип Read-Only, права, диктовка и Send/Stop в .chromeless стиле).
-// BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem без подложек у иконок; не импортирует FeatureSourceControl или SourceControlStore.
+// ROLE: Нижняя панель управления композера промпта (вложения, чип Read-Only, права, диктовка и Send/Stop через DSButtonStyle).
+// BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem без локальных цветов и теней; не импортирует FeatureSourceControl.
 // CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
 
 package import Domain
@@ -69,10 +69,8 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                 voiceButton
                 if chatSession.isTurnInFlight {
                     stopTurnButton
-                    enqueueTurnButton
-                } else {
-                    sendTurnButton
                 }
+                submitActionButton
             }
         }
     }
@@ -233,47 +231,33 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.sendStopButton)
     }
 
-    private var enqueueTurnButton: some View {
-        let queuedCount = chatSession.queuedPrompts.count
+    /// Единая круглая кнопка отправки/постановки в очередь: меняет только иконку, подсказку и accessibilityID.
+    private var submitActionButton: some View {
+        let isQueueing = chatSession.isTurnInFlight
+        let isReady = composerStore.canSubmit
+        let tooltip = isQueueing
+            ? AppStrings.PromptComposer.queueButtonTooltip(
+                queuedCount: chatSession.queuedPrompts.count,
+                manager: languageManager
+            )
+            : AppStrings.PromptComposer.sendTooltip(manager: languageManager)
+
         return Button {
             submitDraftAction()
         } label: {
-            DSButtonLabel(
-                AppStrings.PromptComposer.queueButtonTitle(manager: languageManager),
-                leadingSymbol: AppSymbols.textAppend
-            )
+            DSButtonLabel(leadingSymbol: isQueueing ? AppSymbols.textAppend : AppSymbols.send)
         }
-        .buttonStyle(.ds(.bare(
-            tone: composerStore.canSubmit ? .accent : .neutral,
+        .buttonStyle(.ds(.circleFilled(
+            tone: .accent,
             size: .m,
-            behavior: DSButtonBehavior(
-                isActive: composerStore.canSubmit,
-                tooltip: AppStrings.PromptComposer.queueButtonTooltip(
-                    queuedCount: queuedCount,
-                    manager: languageManager
-                )
-            )
+            behavior: DSButtonBehavior(isActive: isReady, tooltip: tooltip)
         )))
-        .disabled(!composerStore.canSubmit)
-        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.queueButton)
-    }
-
-    private var sendTurnButton: some View {
-        Button {
-            submitDraftAction()
-        } label: {
-            DSButtonLabel(leadingSymbol: AppSymbols.send)
-        }
-        .buttonStyle(.ds(.bare(
-            tone: .neutral,
-            size: .m,
-            behavior: DSButtonBehavior(
-                isActive: composerStore.canSubmit,
-                tooltip: AppStrings.PromptComposer.sendTooltip(manager: languageManager)
-            )
-        )))
-        .disabled(!composerStore.canSubmit)
-        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.sendStopButton)
+        .disabled(!isReady)
+        .accessibilityIdentifier(
+            isQueueing
+                ? AppAccessibilityIDs.PromptComposer.queueButton
+                : AppAccessibilityIDs.PromptComposer.sendStopButton
+        )
     }
 
     private func submitDraftAction() {

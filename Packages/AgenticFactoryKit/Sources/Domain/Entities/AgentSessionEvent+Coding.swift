@@ -27,6 +27,7 @@ extension AgentSessionEventPayload: Codable {
     private enum AgentResponseEmittedKeys: String, CodingKey {
         case responsePreview, blobReference, steps, totalDurationMilliseconds
         case hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
+        case timelineSegments
     }
 
     private enum SubagentSpawnedKeys: String, CodingKey { case contextSlice }
@@ -160,7 +161,8 @@ extension AgentSessionEventPayload: Codable {
     private func encodeAgentResponseEmitted(into container: inout KeyedEncodingContainer<CodingKeys>) throws {
         guard case let .agentResponseEmitted(
             responsePreview, blobReference, steps, totalDurationMilliseconds,
-            hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome
+            hasFileChangesInTurn, grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome,
+            timelineSegments
         ) = self else { return }
         var nested = container.nestedContainer(
             keyedBy: AgentResponseEmittedKeys.self,
@@ -181,6 +183,9 @@ extension AgentSessionEventPayload: Codable {
         }
         try nested.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
         try nested.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
+        if !timelineSegments.isEmpty {
+            try nested.encode(timelineSegments, forKey: .timelineSegments)
+        }
     }
 
     package init(from decoder: any Decoder) throws {
@@ -323,7 +328,11 @@ extension AgentSessionEventPayload: Codable {
             interactiveOutcome: nested.decodeIfPresent(
                 ConversationInteractiveOutcome.self,
                 forKey: .interactiveOutcome
-            )
+            ),
+            timelineSegments: nested.decodeIfPresent(
+                [ConversationTimelineSegment].self,
+                forKey: .timelineSegments
+            ) ?? []
         )
     }
 

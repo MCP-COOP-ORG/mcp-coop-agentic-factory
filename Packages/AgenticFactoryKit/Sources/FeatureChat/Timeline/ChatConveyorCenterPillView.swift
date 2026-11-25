@@ -283,12 +283,11 @@ private struct ChatElapsedDurationLabel: View {
     }
 }
 
-/// Живая нижняя секция конвейера: пилюли размышлений, текущие шаги инструментов и резервный индикатор работы.
+/// Живая нижняя секция конвейера: пилюли размышлений и резервный индикатор работы строго в хвосте ленты.
 struct ChatLiveConveyorSectionView: View {
     @Environment(ChatSessionStore.self) private var chatSession
     @Environment(\.theme) private var theme
 
-    let streamingOperationsID: UUID
     let languageManager: LanguageManager
 
     private var filteredLiveActorActivities: [ChatLiveActorActivity] {
@@ -308,26 +307,8 @@ struct ChatLiveConveyorSectionView: View {
                 .equatable()
             }
 
-            if !chatSession.liveStreamingSteps.isEmpty {
-                ChatOperationsStripView(
-                    messageID: chatSession.activeManifest?.sessionID ?? streamingOperationsID,
-                    steps: chatSession.liveStreamingSteps,
-                    totalDurationMilliseconds: 0,
-                    isStreaming: true,
-                    isGroupExpanded: true,
-                    expandedStepIDs: chatSession.expandedStepIDs,
-                    languageManager: languageManager,
-                    onToggleGroup: {},
-                    onToggleStep: { stepID in chatSession.toggleStepDetailExpansion(for: stepID) },
-                    onRevealInFinder: { path in chatSession.revealFileInFinder(path) },
-                    onOpenLiveBrowser: { chatSession.openLiveBrowser() }
-                )
-                .equatable()
-            }
-
             if chatSession.thinkingActors.isEmpty,
-               chatSession.liveStreamingSteps.isEmpty,
-               chatSession.streamingResponses.isEmpty,
+               chatSession.liveTimelineEntries.isEmpty,
                extraActivities.isEmpty {
                 fallbackWorkingCenterPill
             }

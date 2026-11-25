@@ -99,17 +99,15 @@ package extension AgentKernel {
         defer {
             endAgentTurnExecution(sessionID: sessionID, actorTag: request.actorTag)
         }
-        let bridgedCallbacks = bridgingTurnCallbacks(callbacks, sessionID: sessionID)
+        let segmentRecorder = TurnTimelineSegmentRecorder()
+        let bridgedCallbacks = bridgingTurnCallbacks(callbacks, sessionID: sessionID, segmentRecorder: segmentRecorder)
         await bridgedCallbacks.onActiveModuleChanged(request.actorTag, .thinking)
 
         let turnResponseEventID = UUID()
         let turnID = request.turnID ?? lastSubmittedUserPromptEventID(for: sessionID) ?? turnResponseEventID
         let setup = await prepareOnlineTurnSetup(
-            request: request,
-            authority: authority,
-            turnID: turnID,
-            promptBuilder: promptBuilder,
-            mcpDisclosureCompiler: mcpDisclosureCompiler
+            request: request, authority: authority, turnID: turnID,
+            promptBuilder: promptBuilder, mcpDisclosureCompiler: mcpDisclosureCompiler
         )
         await bridgedCallbacks.onTelemetryUpdated(setup.runningTurn)
         if let activationStep = setup.activationStep {
@@ -118,59 +116,54 @@ package extension AgentKernel {
         }
 
         let runnerInput = makeOnlineTurnRunnerInput(
-            request: request,
-            authority: authority,
-            turnID: turnID,
-            turnResponseEventID: turnResponseEventID,
-            setup: setup,
+            request: request, authority: authority, turnID: turnID,
+            turnResponseEventID: turnResponseEventID, setup: setup,
             services: OnlineTurnServices(
-                toolDispatcher: toolDispatcher,
-                keychainStore: keychainStore,
-                llmClient: llmClient,
-                decisionsClient: decisionsClient,
-                cancellationRegistry: cancellationRegistry,
+                toolDispatcher: toolDispatcher, keychainStore: keychainStore, llmClient: llmClient,
+                decisionsClient: decisionsClient, cancellationRegistry: cancellationRegistry,
                 callbacks: bridgedCallbacks
             )
         )
         let (outcome, wasCancelled) = await runOnlineRunner(input: runnerInput)
         await bridgedCallbacks.onTelemetryUpdated(nil)
-        return await finalizeOnlineTurnResult(
-            request: request,
-            turnID: turnID,
-            turnResponseEventID: turnResponseEventID,
-            activationStep: setup.activationStep,
-            outcome: outcome,
-            wasCancelled: wasCancelled
-        )
+        return await finalizeOnlineTurnResult(OnlineTurnFinalizationInput(
+            request: request, turnID: turnID, turnResponseEventID: turnResponseEventID,
+            activationStep: setup.activationStep, segmentRecorder: segmentRecorder,
+            outcome: outcome, wasCancelled: wasCancelled
+        ))
     }
 
-    private func finalizeOnlineTurnResult(
-        request: AgentKernelOnlineTurnRequest,
-        turnID: UUID,
-        turnResponseEventID: UUID,
-        activationStep: ConversationAgentStepItem?,
-        outcome: AgentReActLoopOutcome,
-        wasCancelled: Bool
-    ) async -> AgentKernelOnlineTurnResult {
-        guard !wasCancelled, case let .succeeded(response, modifiedPaths, steps, duration) = outcome else {
+    private struct OnlineTurnFinalizationInput {
+        let request: AgentKernelOnlineTurnRequest
+        let turnID: UUID
+        let turnResponseEventID: UUID
+        let activationStep: ConversationAgentStepItem?
+        let segmentRecorder: TurnTimelineSegmentRecorder
+        let outcome: AgentReActLoopOutcome
+        let wasCancelled: Bool
+    }
+
+    private func finalizeOnlineTurnResult(_ input: OnlineTurnFinalizationInput) async -> AgentKernelOnlineTurnResult {
+        guard !input.wasCancelled, case let .succeeded(response, modifiedPaths, steps, duration) = input.outcome else {
             return await finalizeUnsuccessfulTurn(
-                request: request,
-                turnID: turnID,
-                outcome: outcome,
-                wasCancelled: wasCancelled
+                request: input.request,
+                turnID: input.turnID,
+                outcome: input.outcome,
+                wasCancelled: input.wasCancelled
             )
         }
         return await finalizeSucceededTurn(
-            request: request,
-            turnID: turnID,
-            turnResponseEventID: turnResponseEventID,
-            activationStep: activationStep,
-            outcome: outcome,
+            request: input.request,
+            turnID: input.turnID,
+            turnResponseEventID: input.turnResponseEventID,
+            activationStep: input.activationStep,
+            outcome: input.outcome,
             result: SucceededTurnPayload(
                 response: response,
                 modifiedPaths: modifiedPaths,
                 steps: steps,
-                duration: duration
+                duration: duration,
+                segmentRecorder: input.segmentRecorder
             )
         )
     }

@@ -37,6 +37,7 @@ struct SucceededTurnPayload {
     let modifiedPaths: [String]
     let steps: [ConversationAgentStepItem]
     let duration: Int
+    let segmentRecorder: TurnTimelineSegmentRecorder?
 }
 
 private struct OnlineRunnerCallbacksBundle: Sendable {
@@ -107,6 +108,9 @@ extension AgentKernel {
             isPlanArtifactPresent: hasPlanArtifact
         )
         let finalSteps = activationStep.map { [$0] + result.steps } ?? result.steps
+        let timelineSegments = result.segmentRecorder?.finalizedSegments(
+            finalCleanedText: extracted.cleanedMarkdownText
+        ) ?? []
         if extracted.cleanedMarkdownText.trimmedNonEmpty != nil || !finalSteps.isEmpty {
             try? await recordAgentResponse(
                 extracted.cleanedMarkdownText,
@@ -117,7 +121,8 @@ extension AgentKernel {
                 hasFileChangesInTurn: !result.modifiedPaths.isEmpty,
                 grillQuestion: extracted.grillQuestion,
                 hasActionablePlan: extracted.hasActionablePlan,
-                actorTag: request.actorTag
+                actorTag: request.actorTag,
+                timelineSegments: timelineSegments
             )
         }
         await autoExitGrillModeIfCompleted(request: request, extracted: extracted)
@@ -342,9 +347,15 @@ extension AgentKernel {
 
     func bridgingTurnCallbacks(
         _ callbacks: AgentKernelTurnCallbacks,
-        sessionID: UUID
+        sessionID: UUID,
+        segmentRecorder: TurnTimelineSegmentRecorder? = nil
     ) -> AgentKernelTurnCallbacks {
-        TurnRunnerBridgeService().bridgingTurnCallbacks(callbacks, sessionID: sessionID, eventBus: eventBus)
+        TurnRunnerBridgeService().bridgingTurnCallbacks(
+            callbacks,
+            sessionID: sessionID,
+            eventBus: eventBus,
+            segmentRecorder: segmentRecorder
+        )
     }
 
     private func makeRunnerDispatchCallbacks(

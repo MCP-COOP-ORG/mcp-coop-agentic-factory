@@ -114,6 +114,9 @@ package final class WorkbenchEventDispatcher {
             context?.setMicroVMImageReady(isReady)
             chatSession?.updateMicroVMImageReady(isReady)
             promptComposer?.enforceMicroVMGating(isMicroVMReady: isReady)
+        case let .updateRunningSessions(sessionIDs):
+            context?.setRunningSessionIDs(sessionIDs)
+            projects?.setRunningSessionIDs(sessionIDs)
         case let .selectActor(tag):
             context?.selectActor(tag)
             if let tag {

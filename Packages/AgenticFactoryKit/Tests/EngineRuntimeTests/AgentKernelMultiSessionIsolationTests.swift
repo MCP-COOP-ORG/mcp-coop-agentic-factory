@@ -142,13 +142,13 @@ struct AgentKernelMultiSessionIsolationTests {
         #expect(eventsA.allSatisfy { $0.sessionID == sessionAID })
         #expect(eventsB.allSatisfy { $0.sessionID == sessionBID })
         #expect(!eventsB.contains {
-            if case let .agentResponseEmitted(preview, _, _, _, _, _, _, _, _) = $0.payload {
+            if case let .agentResponseEmitted(preview, _, _, _, _, _, _, _, _, _) = $0.payload {
                 return preview.contains(Fixtures.responseA)
             }
             return false
         })
         #expect(eventsA.contains {
-            if case let .agentResponseEmitted(preview, _, _, _, _, _, _, _, _) = $0.payload {
+            if case let .agentResponseEmitted(preview, _, _, _, _, _, _, _, _, _) = $0.payload {
                 return preview == Fixtures.responseA
             }
             return false

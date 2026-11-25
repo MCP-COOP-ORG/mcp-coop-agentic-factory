@@ -45,7 +45,7 @@ package final class WorkbenchStateContainer {
         self.browserSession.onScreenshotArtifactCaptured = { [weak diagnostics] artifact in
             diagnostics?.upsertArtifact(artifact)
         }
-        self.dispatcher = WorkbenchEventDispatcher(
+        let dispatcher = WorkbenchEventDispatcher(
             context: context,
             modalRouter: modalRouter,
             settings: settings,
@@ -57,6 +57,11 @@ package final class WorkbenchStateContainer {
             diagnostics: diagnostics,
             browserSession: browserSession
         )
+        self.dispatcher = dispatcher
+        self.chatSession.onRunningSessionsChanged = { [weak dispatcher] runningIDs in
+            dispatcher?.dispatch(.updateRunningSessions(runningIDs))
+        }
+        dispatcher.dispatch(.updateRunningSessions(self.chatSession.runningSessionIDs))
     }
 
     /// Создаёт полностью изолированный пустой контейнер с `.noop`-портами.
