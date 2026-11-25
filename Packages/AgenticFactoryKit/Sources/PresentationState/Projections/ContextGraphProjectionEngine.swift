@@ -13,9 +13,15 @@ package enum ContextGraphProjectionEngine: Sendable {
     private enum Tokens {
         static let autoFadeLabelNodeThreshold = 80
         static let heatSaturationHits = 5.0
-        static let architectureIndexBaseWeight = 0.9
-        static let architectureMinWeight = 0.2
-        static let architectureDegreeWeightScale = 0.8
+        static let architectureDepth0 = 0
+        static let architectureDepth1 = 1
+        static let architectureDepth2 = 2
+        static let architectureDepth3 = 3
+        static let architectureDepth0Weight = 1.0
+        static let architectureDepth1Weight = 0.72
+        static let architectureDepth2Weight = 0.48
+        static let architectureDepth3Weight = 0.28
+        static let architectureDepthDeepWeight = 0.15
         static let tokensMinWeight = 0.15
         static let brokenIssueWeight = 0.85
         static let warningIssueWeight = 0.55
@@ -23,8 +29,6 @@ package enum ContextGraphProjectionEngine: Sendable {
     }
 
     private struct RadiusMetrics {
-        let degree: Int
-        let maxDegree: Int
         let maxTokens: Int
         let heatLevel: Double
         let isPulsing: Bool
@@ -70,6 +74,7 @@ package enum ContextGraphProjectionEngine: Sendable {
         )
 
         let totalIssueCount = snapshot.orderedNodes.reduce(0) { $0 + $1.validationIssues.count }
+        let hasCriticalErrors = snapshot.orderedNodes.contains { $0.worstValidationStatus == .error }
         return ContextGraphProjectedScene(
             visibleNodes: projectedNodes,
             visibleEdges: visibleEdges,
@@ -77,6 +82,7 @@ package enum ContextGraphProjectionEngine: Sendable {
             totalTokenBudget: snapshot.totalMarkdownTokens,
             untrackedFileCount: snapshot.untrackedSwiftRelativePaths.count,
             totalIssueCount: totalIssueCount,
+            hasCriticalErrors: hasCriticalErrors,
             shouldFadeLabelsByDefault: projectedNodes.count > Tokens.autoFadeLabelNodeThreshold
         )
     }
@@ -93,7 +99,6 @@ package enum ContextGraphProjectionEngine: Sendable {
     }
 
     private static func buildProjectedNodes(_ context: NodeProjectionContext) -> [ContextGraphProjectedNode] {
-        let maxDegree = max(1, context.degreeByID.values.max() ?? 1)
         let maxTokens = max(1, context.filteredNodes.map(\.markdownTokens).max() ?? 1)
         let maxHits = max(
             Tokens.heatSaturationHits,
@@ -116,9 +121,9 @@ package enum ContextGraphProjectionEngine: Sendable {
             let isTurnZero = node.treeDepth <= ContextGraphTokens.maxTurnZeroTreeDepth
                 && node.kind.isTurnZeroIndexEligible
             let isInScope = scopedIDs?.contains(node.id) ?? true
+            let isBeyondMaxDepth = context.filter.maxTreeDepth.map { node.treeDepth > $0 } ?? false
+            let isDimmed = scopedIDs != nil ? !isInScope : isBeyondMaxDepth
             let metrics = RadiusMetrics(
-                degree: degree,
-                maxDegree: maxDegree,
                 maxTokens: maxTokens,
                 heatLevel: heatLevel,
                 isPulsing: isPulsing,
@@ -132,7 +137,7 @@ package enum ContextGraphProjectionEngine: Sendable {
                 normalizedRadius: radius,
                 isTurnZeroIncluded: isTurnZero,
                 isInActorScope: isInScope,
-                isDimmed: scopedIDs != nil && !isInScope,
+                isDimmed: isDimmed,
                 heatLevel: heatLevel,
                 isPulsing: isPulsing,
                 lastAccessedBy: context.liveActivity.lastAccessedByActor[node.id],
@@ -158,10 +163,7 @@ package enum ContextGraphProjectionEngine: Sendable {
                 return false
             }
             guard filter.includedKinds.contains(node.kind) else { return false }
-            if filter.onlyWithIssues && node.validationIssues.isEmpty {
-                return false
-            }
-            if let maxDepth = filter.maxTreeDepth, node.treeDepth > maxDepth {
+            if filter.onlyWithIssues, node.validationIssues.isEmpty {
                 return false
             }
             if !normalizedQuery.isEmpty, !matchesSearch(node: node, query: normalizedQuery) {
@@ -299,12 +301,13 @@ package enum ContextGraphProjectionEngine: Sendable {
     ) -> Double {
         switch lens {
         case .architecture:
-            let base = node.kind == .index ? Tokens.architectureIndexBaseWeight : Tokens.architectureMinWeight
-            let degreeRatio = Double(metrics.degree) / Double(metrics.maxDegree)
-            return min(
-                1.0,
-                max(base, Tokens.architectureMinWeight + Tokens.architectureDegreeWeightScale * degreeRatio)
-            )
+            switch node.treeDepth {
+            case Tokens.architectureDepth0: return Tokens.architectureDepth0Weight
+            case Tokens.architectureDepth1: return Tokens.architectureDepth1Weight
+            case Tokens.architectureDepth2: return Tokens.architectureDepth2Weight
+            case Tokens.architectureDepth3: return Tokens.architectureDepth3Weight
+            default: return Tokens.architectureDepthDeepWeight
+            }
         case .tokens:
             let tokenRatio = Double(node.markdownTokens) / Double(metrics.maxTokens)
             return min(1.0, max(Tokens.tokensMinWeight, tokenRatio))

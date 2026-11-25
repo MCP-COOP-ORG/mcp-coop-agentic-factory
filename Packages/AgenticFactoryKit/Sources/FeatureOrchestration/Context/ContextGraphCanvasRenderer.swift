@@ -39,6 +39,11 @@ struct ContextGraphCanvasRenderer {
         static let tierBDashLength: CGFloat = 4
         static let tierBDashPattern: [CGFloat] = [tierBDashLength, tierBDashLength]
         static let centerFraction: CGFloat = DSControlMetrics.unitCenterFraction
+        static let ambientOuterShadowExpand: CGFloat = 3.5
+        static let ambientOuterShadowOpacity: Double = 0.08
+        static let ambientInnerShadowExpand: CGFloat = 1.5
+        static let ambientInnerShadowOpacity: Double = 0.15
+        static let rimStrokeOpacity: Double = 0.32
     }
 
     let scene: ContextGraphProjectedScene
@@ -99,6 +104,7 @@ struct ContextGraphCanvasRenderer {
         radiiByID: [String: CGFloat],
         activeFocusID: String?
     ) {
+        let dimmedNodeIDs = Set(scene.visibleNodes.filter(\.isDimmed).map(\.id))
         for edge in scene.visibleEdges {
             guard let sourceWorld = positions[edge.sourceID],
                   let targetWorld = positions[edge.targetID] else {
@@ -108,9 +114,10 @@ struct ContextGraphCanvasRenderer {
             let p2 = worldToScreen(targetWorld, in: size)
 
             let isConnectedToFocus = activeFocusID == edge.sourceID || activeFocusID == edge.targetID
-            let isDimmedBySelection = activeFocusID != nil && !isConnectedToFocus
+            let isEndpointDimmed = dimmedNodeIDs.contains(edge.sourceID) || dimmedNodeIDs.contains(edge.targetID)
+            let isDimmed = (activeFocusID != nil && !isConnectedToFocus) || isEndpointDimmed
             let baseOpacity = edge.isTierA ? Metrics.tierAEdgeOpacity : Metrics.tierBEdgeOpacity
-            let opacity = isDimmedBySelection ? Metrics.dimOpacity : (isConnectedToFocus ? 1.0 : baseOpacity)
+            let opacity = isDimmed ? Metrics.dimOpacity : (isConnectedToFocus ? 1.0 : baseOpacity)
 
             let color: Color = if edge.isBroken {
                 theme.statusError
@@ -142,7 +149,7 @@ struct ContextGraphCanvasRenderer {
 
             let shouldDrawArrow = isConnectedToFocus
                 || edge.isPulsing
-                || (zoom >= Metrics.arrowVisibleZoom && !isDimmedBySelection)
+                || (zoom >= Metrics.arrowVisibleZoom && !isDimmed)
             if shouldDrawArrow {
                 let targetRadius = radiiByID[edge.targetID] ?? Metrics.minNodeRadius
                 drawArrowhead(
@@ -191,193 +198,11 @@ struct ContextGraphCanvasRenderer {
         context.fill(arrow, with: .color(color))
     }
 
-    // MARK: - Узлы, кольца и маркер Pin
-
-    private func drawNodes(
-        in context: inout GraphicsContext,
-        size: CGSize,
-        activeFocusID: String?,
-        activeNeighbors: Set<String>
-    ) {
-        let hideLabelsByZoom = zoom < Metrics.labelHideZoom
-            || (scene.shouldFadeLabelsByDefault && zoom < Metrics.largeGraphLabelZoom)
-
-        for projected in scene.visibleNodes {
-            guard let worldPos = positions[projected.id] else { continue }
-            let screenPos = worldToScreen(worldPos, in: size)
-            let radius = Self.nodeRadius(for: projected)
-
-            let isFocused = activeFocusID == projected.id
-            let isNeighbor = activeNeighbors.contains(projected.id)
-            let isDimmedBySelection = activeFocusID != nil && !isFocused && !isNeighbor
-            let effectiveOpacity = (isDimmedBySelection || projected.isDimmed) ? Metrics.dimOpacity : 1.0
-
-            drawNodeRings(
-                projected: projected,
-                screenPos: screenPos,
-                radius: radius,
-                effectiveOpacity: effectiveOpacity,
-                in: &context
-            )
-
-            let circleRect = centeredRect(at: screenPos, radius: radius)
-            context.fill(
-                Path(ellipseIn: circleRect),
-                with: .color(nodeFillColor(for: projected).opacity(effectiveOpacity))
-            )
-
-            if isFocused {
-                context.stroke(
-                    Path(ellipseIn: circleRect),
-                    with: .color(theme.textPrimary),
-                    lineWidth: DSStroke.focused
-                )
-            }
-
-            if pinnedNodeIDs.contains(projected.id) {
-                let pinCenter = CGPoint(
-                    x: screenPos.x + radius * Metrics.pinBadgeOffsetFactor,
-                    y: screenPos.y - radius * Metrics.pinBadgeOffsetFactor
-                )
-                context.fill(
-                    Path(ellipseIn: centeredRect(at: pinCenter, radius: Metrics.pinBadgeRadius)),
-                    with: .color(theme.accentPrimary.opacity(effectiveOpacity))
-                )
-            }
-
-            let showLabel = !isFocused && (!hideLabelsByZoom || isNeighbor || projected.isPulsing)
-            if showLabel {
-                drawNodeLabel(
-                    title: projected.node.title,
-                    screenPos: screenPos,
-                    radius: radius,
-                    isHighlighted: isNeighbor || projected.isPulsing,
-                    effectiveOpacity: effectiveOpacity,
-                    in: &context
-                )
-            }
-        }
-    }
-
-    private func drawNodeLabel(
-        title: String,
-        screenPos: CGPoint,
-        radius: CGFloat,
-        isHighlighted: Bool,
-        effectiveOpacity: Double,
-        in context: inout GraphicsContext
-    ) {
-        let displayTitle = truncatedTitle(title)
-        let labelText = Text(displayTitle)
-            .font(DSTypography.caption)
-            .foregroundStyle(theme.textPrimary.opacity(effectiveOpacity))
-        let resolved = context.resolve(labelText)
-        let textSize = resolved.measure(
-            in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        )
-        let pillTop = screenPos.y + radius + Metrics.labelTopOffset
-
-        guard isHighlighted else {
-            context.draw(
-                resolved,
-                at: CGPoint(x: screenPos.x, y: pillTop),
-                anchor: .top
-            )
-            return
-        }
-
-        let pillWidth = textSize.width + Metrics.labelPillHorizontalPadding * 2
-        let pillHeight = textSize.height + Metrics.labelPillVerticalPadding * 2
-        let pillRect = CGRect(
-            x: screenPos.x - pillWidth * Metrics.centerFraction,
-            y: pillTop,
-            width: pillWidth,
-            height: pillHeight
-        )
-        let pillPath = Path(roundedRect: pillRect, cornerRadius: DSRadius.xs)
-        let fillColor = theme.surfaceContent.opacity(Metrics.labelPillOpacity * effectiveOpacity)
-        let borderColor = theme.borderSubtle.opacity(effectiveOpacity)
-
-        context.fill(pillPath, with: .color(fillColor))
-        context.stroke(pillPath, with: .color(borderColor), lineWidth: DSStroke.subtle)
-        context.draw(
-            resolved,
-            at: CGPoint(x: pillRect.midX, y: pillRect.midY),
-            anchor: .center
-        )
-    }
-
-    private func truncatedTitle(_ raw: String) -> String {
-        let limit = DSControlMetrics.barTitleCharacterLimit
-        guard raw.count > limit else { return raw }
-        return String(raw.prefix(limit - 1)) + "…"
-    }
-
-    private func drawNodeRings(
-        projected: ContextGraphProjectedNode,
-        screenPos: CGPoint,
-        radius: CGFloat,
-        effectiveOpacity: Double,
-        in context: inout GraphicsContext
-    ) {
-        if projected.isPulsing {
-            context.stroke(
-                Path(ellipseIn: centeredRect(at: screenPos, radius: radius + Metrics.pulseRingOffset)),
-                with: .color(theme.accentTeal.opacity(Metrics.pulseRingOpacity * effectiveOpacity)),
-                lineWidth: DSStroke.focused
-            )
-        } else if projected.heatLevel > 0 {
-            context.stroke(
-                Path(ellipseIn: centeredRect(at: screenPos, radius: radius + Metrics.turnZeroRingOffset)),
-                with: .color(theme.accentTeal
-                    .opacity(Metrics.heatRingOpacity * projected.heatLevel * effectiveOpacity)),
-                lineWidth: DSStroke.subtle
-            )
-        }
-
-        if lens == .tokens, projected.isTurnZeroIncluded {
-            context.stroke(
-                Path(ellipseIn: centeredRect(at: screenPos, radius: radius + Metrics.turnZeroRingOffset)),
-                with: .color(theme.accentPrimary.opacity(Metrics.turnZeroRingOpacity * effectiveOpacity)),
-                lineWidth: DSStroke.focused
-            )
-        }
-
-        if let severity = projected.node.worstValidationStatus {
-            let ringColor = severity == .error ? theme.statusError : theme.statusWarning
-            context.stroke(
-                Path(ellipseIn: centeredRect(at: screenPos, radius: radius + Metrics.validationRingOffset)),
-                with: .color(ringColor.opacity(effectiveOpacity)),
-                lineWidth: DSStroke.focused
-            )
-        }
-    }
-
-    private func nodeFillColor(for projected: ContextGraphProjectedNode) -> Color {
-        switch lens {
-        case .architecture, .tokens:
-            return theme.color(for: projected.node.kind)
-        case .healthAndLive:
-            if projected.isPulsing {
-                return theme.accentTeal
-            }
-            switch projected.node.worstValidationStatus {
-            case .error: return theme.statusError
-            case .warning: return theme.statusWarning
-            case .none:
-                if projected.hasUntrackedWarning {
-                    return theme.statusWarning
-                }
-                return projected.heatLevel > 0 ? theme.statusSuccess : theme.textMuted
-            }
-        }
-    }
-
-    private func worldToScreen(_ world: CGPoint, in size: CGSize) -> CGPoint {
+    func worldToScreen(_ world: CGPoint, in size: CGSize) -> CGPoint {
         Self.worldToScreen(world, in: size, zoom: zoom, panOffset: panOffset)
     }
 
-    private func centeredRect(at center: CGPoint, radius: CGFloat) -> CGRect {
+    func centeredRect(at center: CGPoint, radius: CGFloat) -> CGRect {
         CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
     }
 }

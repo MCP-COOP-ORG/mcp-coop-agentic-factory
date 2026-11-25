@@ -6453,23 +6453,6 @@
         }
       }
     },
-    "orchestration.context.exitFocusFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exit Focus (%@ · %lldh)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выйти из фокуса (%@ · %lld)"
-          }
-        }
-      }
-    },
     "orchestration.context.filter.actorScope": {
       "extractionState": "manual",
       "localizations": {
@@ -6691,6 +6674,74 @@
         }
       }
     },
+    "orchestration.context.footer.depthTooltipFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max depth: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Макс. глубина: %lld"
+          }
+        }
+      }
+    },
+    "orchestration.context.footer.issues": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issues"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибки"
+          }
+        }
+      }
+    },
+    "orchestration.context.footer.issuesFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issues (%lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибки (%lld)"
+          }
+        }
+      }
+    },
+    "orchestration.context.footer.resetAndRefreshTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset view & refresh graph"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить вид и обновить граф"
+          }
+        }
+      }
+    },
     "orchestration.context.issuesFormat": {
       "extractionState": "manual",
       "localizations": {
@@ -6755,40 +6806,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Токены"
-          }
-        }
-      }
-    },
-    "orchestration.context.modeDisabled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Graph: Off"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Граф: Выкл"
-          }
-        }
-      }
-    },
-    "orchestration.context.modeEnabled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Graph: On"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Граф: Вкл"
           }
         }
       }

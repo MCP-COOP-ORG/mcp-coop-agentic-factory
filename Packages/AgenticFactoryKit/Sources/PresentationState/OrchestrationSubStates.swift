@@ -205,6 +205,7 @@ package struct OrchestrationContextGraphViewState: Equatable {
     package var contextGraphLocalFocus: ContextGraphLocalFocus?
     package var contextGraphLiveActivity: ContextGraphLiveActivityState
     package var projectedContextGraph: ContextGraphProjectedScene
+    package var contextGraphViewportResetToken: Int
 
     package init(
         contextGraph: ContextGraphSnapshot? = nil,
@@ -212,7 +213,8 @@ package struct OrchestrationContextGraphViewState: Equatable {
         contextGraphFilter: ContextGraphFilterCriteria = .default,
         contextGraphLocalFocus: ContextGraphLocalFocus? = nil,
         contextGraphLiveActivity: ContextGraphLiveActivityState = .idle,
-        projectedContextGraph: ContextGraphProjectedScene = .empty
+        projectedContextGraph: ContextGraphProjectedScene = .empty,
+        contextGraphViewportResetToken: Int = 0
     ) {
         self.contextGraph = contextGraph
         self.contextGraphLens = contextGraphLens
@@ -220,6 +222,7 @@ package struct OrchestrationContextGraphViewState: Equatable {
         self.contextGraphLocalFocus = contextGraphLocalFocus
         self.contextGraphLiveActivity = contextGraphLiveActivity
         self.projectedContextGraph = projectedContextGraph
+        self.contextGraphViewportResetToken = contextGraphViewportResetToken
     }
 
     mutating func resetTransientFocus() {

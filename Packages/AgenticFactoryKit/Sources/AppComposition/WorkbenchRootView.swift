@@ -69,7 +69,14 @@ public struct WorkbenchRootView: View {
                     items: WorkbenchCenterMainTab.cardItems(manager: manager),
                     initialSelection: .chat,
                     tabPlacement: .bottomLeading,
-                    surfaceConfig: .sepiaRadial
+                    surfaceConfig: .sepiaRadial,
+                    barVisibility: TabbedCardBarVisibility(
+                        showsTop: { _, _ in false },
+                        showsBottom: { tab, _ in tab == .context }
+                    ),
+                    bottomBar: { _ in
+                        ContextGraphFooterControlBarView()
+                    }
                 ) { activeTab in
                     if activeTab == .chat {
                         ChatTimelineWidget()

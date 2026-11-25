@@ -186,12 +186,26 @@ struct ContextGraphProjectionEngineTests {
         #expect(issuesOnly.visibleNodes.map(\.id) == ["node-5"])
         #expect(issuesOnly.untrackedFileCount == 2)
         #expect(issuesOnly.totalIssueCount == 1)
+        #expect(issuesOnly.hasCriticalErrors)
+
+        let healthyOnly = ContextGraphProjectionEngine.project(
+            snapshot: Self.makeSyntheticSnapshot(nodeCount: 4)
+        )
+        #expect(!healthyOnly.hasCriticalErrors)
 
         let depthOne = ContextGraphProjectionEngine.project(
             snapshot: snapshot,
             filter: ContextGraphFilterCriteria(maxTreeDepth: 1)
         )
-        #expect(depthOne.visibleNodes.allSatisfy { $0.node.treeDepth <= 1 })
+        #expect(depthOne.visibleNodes.count == snapshot.orderedNodes.count)
+        #expect(depthOne.visibleNodes.filter { $0.node.treeDepth <= 1 }.allSatisfy { !$0.isDimmed })
+        #expect(depthOne.visibleNodes.filter { $0.node.treeDepth > 1 }.allSatisfy { $0.isDimmed })
+
+        let allDepths = ContextGraphProjectionEngine.project(
+            snapshot: snapshot,
+            filter: ContextGraphFilterCriteria(maxTreeDepth: nil)
+        )
+        #expect(allDepths.visibleNodes.allSatisfy { !$0.isDimmed })
 
         let searchContracts = ContextGraphProjectionEngine.project(
             snapshot: snapshot,
@@ -266,5 +280,80 @@ struct ContextGraphProjectionEngineTests {
         let cooledNode4 = cooledScene.visibleNodes.first { $0.id == "node-4" }
         #expect(cooledNode4?.isPulsing == false)
         #expect((cooledNode4?.heatLevel ?? 0) > 0)
+    }
+
+    @Test
+    func `Линза Architecture задаёт строгую монотонную шкалу радиусов по treeDepth независимо от degree`() {
+        let d0 = Self.makeNode(id: "d0", kind: .index, treeDepth: 0)
+        let d1 = Self.makeNode(id: "d1", kind: .system, treeDepth: 1)
+        let d2 = Self.makeNode(id: "d2", kind: .module, treeDepth: 2)
+        let d3 = Self.makeNode(id: "d3", kind: .contract, treeDepth: 3)
+        let d4 = Self.makeNode(
+            id: "d4",
+            kind: .workflow,
+            treeDepth: 4,
+            relations: [
+                ContextRelationEdge(kind: .uses, rawTarget: "d0", resolvedNodeID: "d0", isBroken: false),
+                ContextRelationEdge(kind: .uses, rawTarget: "d1", resolvedNodeID: "d1", isBroken: false),
+                ContextRelationEdge(kind: .uses, rawTarget: "d2", resolvedNodeID: "d2", isBroken: false),
+                ContextRelationEdge(kind: .uses, rawTarget: "d3", resolvedNodeID: "d3", isBroken: false),
+            ]
+        )
+        let d5 = Self.makeNode(id: "d5", kind: .decision, treeDepth: 5)
+
+        let nodes = [d0, d1, d2, d3, d4, d5]
+        let snapshot = ContextGraphSnapshot(
+            rootIndexNode: d0,
+            nodesByID: Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) }),
+            orderedNodes: nodes
+        )
+
+        let scene = ContextGraphProjectionEngine.project(snapshot: snapshot, lens: .architecture)
+        let radiiByID = Dictionary(uniqueKeysWithValues: scene.visibleNodes.map { ($0.id, $0.normalizedRadius) })
+
+        let r0 = radiiByID["d0"] ?? 0
+        let r1 = radiiByID["d1"] ?? 0
+        let r2 = radiiByID["d2"] ?? 0
+        let r3 = radiiByID["d3"] ?? 0
+        let r4 = radiiByID["d4"] ?? 0
+        let r5 = radiiByID["d5"] ?? 0
+
+        #expect(r0 > r1)
+        #expect(r1 > r2)
+        #expect(r2 > r3)
+        #expect(r3 > r4)
+        #expect(r4 == r5)
+    }
+
+    @Test
+    func `hasPopoverFiltersActive учитывает только поиск, типы и актора, в отличие от isActive`() {
+        let defaultFilter = ContextGraphFilterCriteria.default
+        #expect(defaultFilter.maxTreeDepth == ContextGraphFilterCriteria.defaultMaxTreeDepth)
+        #expect(!defaultFilter.isActive)
+        #expect(!defaultFilter.hasPopoverFiltersActive)
+
+        let issuesOnly = ContextGraphFilterCriteria(onlyWithIssues: true)
+        #expect(issuesOnly.isActive)
+        #expect(!issuesOnly.hasPopoverFiltersActive)
+
+        let depthLimited = ContextGraphFilterCriteria(maxTreeDepth: 2)
+        #expect(depthLimited.isActive)
+        #expect(!depthLimited.hasPopoverFiltersActive)
+
+        let allDepths = ContextGraphFilterCriteria(maxTreeDepth: nil)
+        #expect(allDepths.isActive)
+        #expect(!allDepths.hasPopoverFiltersActive)
+
+        let searchFilter = ContextGraphFilterCriteria(searchQuery: "Engine")
+        #expect(searchFilter.isActive)
+        #expect(searchFilter.hasPopoverFiltersActive)
+
+        let kindsFilter = ContextGraphFilterCriteria(includedKinds: [.module])
+        #expect(kindsFilter.isActive)
+        #expect(kindsFilter.hasPopoverFiltersActive)
+
+        let actorFilter = ContextGraphFilterCriteria(scopedActorTag: .mainAgent)
+        #expect(actorFilter.isActive)
+        #expect(actorFilter.hasPopoverFiltersActive)
     }
 }

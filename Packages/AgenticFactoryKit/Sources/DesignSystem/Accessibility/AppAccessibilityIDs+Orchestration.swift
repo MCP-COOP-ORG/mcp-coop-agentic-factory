@@ -33,14 +33,15 @@ package extension AppAccessibilityIDs {
             static let contextGraphTooltip = "context.graph.tooltip"
             static let contextGraphNodePopover = "context.graph.nodePopover"
             static let contextGraphBottomBar = "context.graph.bottomBar"
+            static let contextGraphFooterBar = "context.graph.footerBar"
+            static let contextGraphIssuesToggle = "context.graph.issuesToggle"
+            static let contextGraphDepthOption = "context.graph.depthOption"
             static let contextGraphLensPicker = "context.graph.lensPicker"
             static let contextGraphFilterButton = "context.graph.filterButton"
             static let contextGraphFilterPopover = "context.graph.filterPopover"
             static let contextGraphZoomOutButton = "context.graph.zoomOut"
             static let contextGraphFitButton = "context.graph.fit"
             static let contextGraphZoomInButton = "context.graph.zoomIn"
-            static let contextGraphModeToggle = "context.graph.modeToggle"
-            static let contextGraphExitFocusButton = "context.graph.exitFocus"
             static let contextGraphOpenObsidianButton = "context.graph.openObsidian"
             static let contextGraphLocalFocusButton = "context.graph.localFocus"
             static let contextGraphMentionButton = "context.graph.mention"
@@ -82,14 +83,19 @@ package extension AppAccessibilityIDs {
         package static let contextGraphTooltip = scopedID(Tokens.scope, Tokens.contextGraphTooltip)
         package static let contextGraphNodePopover = scopedID(Tokens.scope, Tokens.contextGraphNodePopover)
         package static let contextGraphBottomBar = scopedID(Tokens.scope, Tokens.contextGraphBottomBar)
+        package static let contextGraphFooterBar = scopedID(Tokens.scope, Tokens.contextGraphFooterBar)
+        package static let contextGraphIssuesToggle = scopedID(Tokens.scope, Tokens.contextGraphIssuesToggle)
+
+        package static func contextGraphDepthOption(_ value: String) -> String {
+            scopedID(Tokens.scope, Tokens.contextGraphDepthOption, item: value)
+        }
+
         package static let contextGraphLensPicker = scopedID(Tokens.scope, Tokens.contextGraphLensPicker)
         package static let contextGraphFilterButton = scopedID(Tokens.scope, Tokens.contextGraphFilterButton)
         package static let contextGraphFilterPopover = scopedID(Tokens.scope, Tokens.contextGraphFilterPopover)
         package static let contextGraphZoomOutButton = scopedID(Tokens.scope, Tokens.contextGraphZoomOutButton)
         package static let contextGraphFitButton = scopedID(Tokens.scope, Tokens.contextGraphFitButton)
         package static let contextGraphZoomInButton = scopedID(Tokens.scope, Tokens.contextGraphZoomInButton)
-        package static let contextGraphModeToggle = scopedID(Tokens.scope, Tokens.contextGraphModeToggle)
-        package static let contextGraphExitFocusButton = scopedID(Tokens.scope, Tokens.contextGraphExitFocusButton)
         package static let contextGraphOpenObsidianButton = scopedID(
             Tokens.scope,
             Tokens.contextGraphOpenObsidianButton

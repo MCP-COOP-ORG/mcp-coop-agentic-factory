@@ -27,9 +27,6 @@ package extension AppStrings {
             static let zoomOut = "orchestration.context.zoomOut"
             static let zoomIn = "orchestration.context.zoomIn"
             static let fitToScreen = "orchestration.context.fitToScreen"
-            static let modeEnabled = "orchestration.context.modeEnabled"
-            static let modeDisabled = "orchestration.context.modeDisabled"
-            static let exitFocusFormat = "orchestration.context.exitFocusFormat"
             static let tokenBudgetFormat = "orchestration.context.tokenBudgetFormat"
             static let untrackedPopoverTitle = "orchestration.context.untrackedPopoverTitle"
 
@@ -44,6 +41,10 @@ package extension AppStrings {
             static let nodeUnpinTooltip = "orchestration.context.node.unpinTooltip"
             static let filteredEmptyTitle = "orchestration.context.filteredEmptyTitle"
             static let filteredEmptySubtitle = "orchestration.context.filteredEmptySubtitle"
+            static let footerIssues = "orchestration.context.footer.issues"
+            static let footerIssuesFormat = "orchestration.context.footer.issuesFormat"
+            static let footerDepthTooltipFormat = "orchestration.context.footer.depthTooltipFormat"
+            static let footerResetAndRefreshTooltip = "orchestration.context.footer.resetAndRefreshTooltip"
         }
 
         private enum Defaults {
@@ -65,9 +66,6 @@ package extension AppStrings {
             static let zoomOut = "Zoom Out"
             static let zoomIn = "Zoom In"
             static let fitToScreen = "Fit to Screen"
-            static let modeEnabled = "Graph: On"
-            static let modeDisabled = "Graph: Off"
-            static let exitFocusFormat = "Exit Focus (%@ · %lldh)"
             static let tokenBudgetFormat = "Turn-0: %lld / Total: %lld tok"
             static let untrackedPopoverTitle = "Untracked Swift Files (%lld)"
 
@@ -82,6 +80,10 @@ package extension AppStrings {
             static let nodeUnpinTooltip = "Unpin node position"
             static let filteredEmptyTitle = "No Matching Nodes"
             static let filteredEmptySubtitle = "Try adjusting or resetting the active graph filters."
+            static let footerIssues = "Issues"
+            static let footerIssuesFormat = "Issues (%lld)"
+            static let footerDepthTooltipFormat = "Max depth: %lld"
+            static let footerResetAndRefreshTooltip = "Reset view & refresh graph"
         }
 
         package static func lensArchitecture(manager: LanguageManager = .shared) -> String {
@@ -148,23 +150,6 @@ package extension AppStrings {
             AppStrings.tr(Keys.fitToScreen, manager: manager)
         }
 
-        package static func modeEnabled(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.modeEnabled, manager: manager)
-        }
-
-        package static func modeDisabled(manager: LanguageManager = .shared) -> String {
-            AppStrings.tr(Keys.modeDisabled, manager: manager)
-        }
-
-        package static func exitFocus(_ nodeTitle: String, hops: Int, manager: LanguageManager = .shared) -> String {
-            AppStrings.trFormat(
-                Keys.exitFocusFormat,
-                manager: manager,
-                nodeTitle,
-                hops
-            )
-        }
-
         package static func tokenBudget(turnZero: Int, total: Int, manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(
                 Keys.tokenBudgetFormat,
@@ -228,6 +213,22 @@ package extension AppStrings {
 
         package static func filteredEmptySubtitle(manager: LanguageManager = .shared) -> String {
             AppStrings.tr(Keys.filteredEmptySubtitle, manager: manager)
+        }
+
+        package static func footerIssues(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.footerIssues, manager: manager)
+        }
+
+        package static func footerIssues(_ count: Int, manager: LanguageManager = .shared) -> String {
+            AppStrings.trFormat(Keys.footerIssuesFormat, manager: manager, count)
+        }
+
+        package static func footerDepthTooltip(_ depth: Int, manager: LanguageManager = .shared) -> String {
+            AppStrings.trFormat(Keys.footerDepthTooltipFormat, manager: manager, depth)
+        }
+
+        package static func footerResetAndRefreshTooltip(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.footerResetAndRefreshTooltip, manager: manager)
         }
     }
 }

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/Context/ContextGraphFilterPopoverView.swift
-// ROLE: Поповер фильтрации и поиска карты контекста (поиск, типы сущностей, ошибки, глубина дерева и скоуп субагента).
+// ROLE: Поповер фильтрации и поиска карты контекста (поиск, типы сущностей и скоуп субагента).
 // BOUNDARIES: Чистый SwiftUI View, читающий/изменяющий ContextGraphFilterCriteria в OrchestrationStore.
-// CONTEXT: Вызывается из ContextGraphBottomControlBarView; использует DSPopoverContainer и DesignSystem.
+// CONTEXT: Вызывается из ContextGraphFooterControlBarView; использует DSPopoverContainer и DesignSystem.
 
 import DesignSystem
 import Domain
@@ -13,9 +13,6 @@ struct ContextGraphFilterPopoverView: View {
     private enum Tokens {
         static let popoverWidth: CGFloat = 310
         static let entityChipMinWidth: CGFloat = 72
-        static let maxDepthMin = 1
-        static let maxDepthMax = 4
-        static let maxDepthOptions: [Int] = Array(maxDepthMin ... maxDepthMax)
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
@@ -32,17 +29,6 @@ struct ContextGraphFilterPopoverView: View {
             set: { newValue in
                 var updated = orchestrationStore.contextGraphFilter
                 updated.searchQuery = newValue
-                orchestrationStore.updateContextGraphFilter(updated)
-            }
-        )
-    }
-
-    private var onlyIssuesBinding: Binding<Bool> {
-        Binding(
-            get: { orchestrationStore.contextGraphFilter.onlyWithIssues },
-            set: { newValue in
-                var updated = orchestrationStore.contextGraphFilter
-                updated.onlyWithIssues = newValue
                 orchestrationStore.updateContextGraphFilter(updated)
             }
         )
@@ -84,12 +70,6 @@ struct ContextGraphFilterPopoverView: View {
 
                 entityTypesSection
 
-                DSToggle(
-                    title: AppStrings.ContextGraph.filterOnlyWithIssues(manager: languageManager),
-                    isOn: onlyIssuesBinding
-                )
-
-                depthSection
                 actorScopeSection
             }
         }
@@ -117,30 +97,6 @@ struct ContextGraphFilterPopoverView: View {
                         }
                     )
                     .opacity(isSelected ? 1.0 : DSOpacity.disabled)
-                }
-            }
-        }
-    }
-
-    private var depthSection: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            Text(AppStrings.ContextGraph.filterMaxDepth(manager: languageManager))
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-
-            HStack(spacing: DSSpacing.xs) {
-                let currentDepth = orchestrationStore.contextGraphFilter.maxTreeDepth
-                DSChip(
-                    text: AppStrings.ContextGraph.filterAllDepths(manager: languageManager),
-                    tone: currentDepth == nil ? .accent : .neutral,
-                    onTap: { setMaxDepth(nil) }
-                )
-                ForEach(Tokens.maxDepthOptions, id: \.self) { depth in
-                    DSChip(
-                        text: "\(depth)",
-                        tone: currentDepth == depth ? .accent : .neutral,
-                        onTap: { setMaxDepth(depth) }
-                    )
                 }
             }
         }
@@ -181,12 +137,6 @@ struct ContextGraphFilterPopoverView: View {
         } else {
             updated.includedKinds.insert(kind)
         }
-        orchestrationStore.updateContextGraphFilter(updated)
-    }
-
-    private func setMaxDepth(_ depth: Int?) {
-        var updated = orchestrationStore.contextGraphFilter
-        updated.maxTreeDepth = depth
         orchestrationStore.updateContextGraphFilter(updated)
     }
 

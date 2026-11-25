@@ -18,7 +18,8 @@
 1. **Макроуровень (Канвас графа):** интерактивная force-directed карта на базе zero-dependency Swift 6.2 движка **`ContextGraphLayoutEngine`** (`SIMD2<Double>` Barnes-Hut + Spring + `CollideForce` по радиусу + `RadialForce` по `treeDepth` + постоянный `Pin/Unpin`, засыпающий на `0%` CPU после сходимости) и нативного SwiftUI `Canvas` (`ContextGraphCanvasRenderer`) с направленными стрелками, плавным `pan` / `pinch-to-zoom` / `drag` / `Fly-to-Node`, автоматическим затуханием подписей (LOD, обрезка `24` символа, скрытие подписи под активным узлом) и **тремя переключаемыми линзами информативности** (`Architecture`, `Tokens`, `Health & Live`).
 2. **Уровень беглого взгляда (`Hover Tooltip`):** при наведении курсора (`NSCursor.pointingHand`, дебаунс `~200 мс`) подсвечиваются узел и его 1-е кольцо соседей, а прямо над кружком появляется неинтерактивный Liquid Glass тултип с центрированным хвостиком Безье (`DSBubbleTooltipSurface`) — бейдж типа, название, токены узла (`markdownTokens`) и слайс-токены (`querySliceTokens`).
 3. **Уровень исследования (`Click Popover` — «Паспорт узла»):** клик по узлу подсвечивает его прямые связи (остальной граф приглушается до `~15%` opacity) и открывает нативный macOS 26 **`.popover(attachmentAnchor:arrowEdge:)`** (`DSPopoverContainer(surface: .nativeGlass)`) ровно по координатам узла: полный необрезаемый `summaryText`, чипы границ модуля или `TechStack` (для `INDEX`), единую адаптивную прокручиваемую область (`maxBodyScrollHeight = 360pt`, скролл только при переполнении), раскрываемые секции (`Ошибки валидации`, сгруппированные по файлам `Files & Tests` с вложенными AST `#L` символами и `.truncationMode(.middle)`, кликабельные `Связи` с `Fly-to-Node`), `.chromeless` кнопки `Pin` (синяя только при pinned) / `Close` (1-в-1 как в левом сайдбаре) и футер действий (`Open in Obsidian`, `Local Focus`, `@Mention`).
-4. **Живой радар и правый нижний контроллер:** во время работы `[MA]` и субагентов граф в реальном времени пульсирует на узлах, читаемых через `query_context` (через эфемерный `AgentEventBus.subscribeContextQueryPulses()`, `0` записей в JSONL), и сохраняет «тепловой след» за сессию. Все органы управления (линза через `DSChip` + `DSPopoverOptionRow`, поповер фильтров/поиска с `DSToggle` и скоупом субагентов, `.chromeless` `Zoom / Fit / Refresh`, переключатель `ContextGraphMode`) компактно закреплены в правом нижнем углу.
+4. **Живой радар и двухуровневое управление:** во время работы `[MA]` и субагентов граф в реальном времени пульсирует на узлах, читаемых через `query_context` (через эфемерный `AgentEventBus.subscribeContextQueryPulses()`, `0` записей в JSONL), и сохраняет «тепловой след» за сессию. Управление разделено на компактную плавающую мини-капсулу камеры (`− / Fit / +`) в правом нижнем углу канваса (`ContextGraphCanvasMiniBarView`) и выровненный по правому краю футер карточки (`ContextGraphFooterControlBarView` в `TabbedCardContainer.bottomBar`): линза (`⌄` с семантическим тоном), фильтр (с точкой по `hasPopoverFiltersActive`), 1-клик тоггл `Issues` (по `projectedContextGraph.hasCriticalErrors`), 1-клик сегмент глубины (`1 2 3 4` и иконка графа `All` в стиле `.ds(.bare)` с дефолтом `1` и мягким dimming более глубоких узлов и рёбер) и единая кнопка `Reset & Refresh` (`↻`), сбрасывающая линзу в `.architecture`, фильтры в `.default`, Local Focus, выделение/пины и камеру (`Fit`) с пересканированием `.context/`. Переключатель `ContextGraphMode` (`Graph: On/Off`) удалён с экрана графа и живёт исключительно в Настройках (`SettingsStore`).
+5. **Иерархическая визуализация, плавная камера и тачпад:** в линзе `Architecture` размер узлов определяется строго уровнем вложенности `treeDepth` (`0 > 1 > 2 > 3 > 4+`), независимо от числа связей (`degree`); кружки узлов в `ContextGraphCanvasRenderer+Nodes.swift` рендерятся чистыми матовыми с центрированной ambient-тенью вокруг и тонким контуром строго на `ThemePalette`; кнопки камеры и `Fly-to-Node` плавно интерполируются через `AnimatedContextGraphCanvas: Animatable`, а тачпад-скролл (`2-finger pan`) и `⌘`-scroll / колесо мыши (`zoom`) обрабатываются через `ContextGraphScrollWheelMonitor` строго внутри границ видимого окна графа.
 
 ### Архитектурные принципы SDD (незыблемые правила `AgenticFactoryKit`)
 1. **Жёсткая изоляция слоёв (DAG):** `FeatureOrchestration`, `DesignSystem` и `PresentationState` **никогда не импортируют** `Engine*`, `PlatformServices` или соседние `Feature*`. `Open in Obsidian` идёт через `OrchestrationActionPort`, `ContextGraphMode` — напрямую через `@Environment(SettingsStore.self)`, `@Mention` — через `@Environment(PromptComposerStore.self)`.
@@ -38,15 +39,16 @@ flowchart TD
         LOP["LiveOrchestrationAndInspectorPorts\n(openContextNodeInObsidian, @concurrent Scan)"]
     end
 
-    subgraph FOrch["FeatureOrchestration/Context (@MainActor, 8 SRP files)"]
-        CGW["ContextGraphWidget\n(Root Host: Canvas, Native .popover, Status Overlay, EmptyState)"]
+    subgraph FOrch["FeatureOrchestration/Context (@MainActor, 11 SRP files)"]
+        CGW["ContextGraphWidget\n(Root Host: Canvas, Native .popover, Status Overlay, EmptyState, viewportResetToken)"]
         CGLE["ContextGraphLayoutEngine\n(SIMD2 Barnes-Hut, Spring, Collide, Radial, Pin, 0% Idle CPU)"]
-        CGCR["ContextGraphCanvasRenderer\n(Arrows, 3 Lenses, Turn-0 Ring, Pin Marker, LOD Labels)"]
-        CGCV["ContextGraphCanvasView\n(Pan/Zoom/Drag, Fly-to-Node, Hover Debounce, pointingHand)"]
+        CGCR["ContextGraphCanvasRenderer + Nodes\n(Ambient-Shadow Matte Nodes, Edges, 3 Lenses, Turn-0 Ring, Pin, LOD)"]
+        CGCV["ContextGraphCanvasView + ScrollWheelMonitor\n(Animatable Camera, Pan/Zoom/Drag, Trackpad/Wheel, Fly-to-Node, Hover, pointingHand)"]
         CGHT["ContextGraphHoverTooltipView\n(DSBubbleTooltipSurface: Type, Title, Tokens + Slice Tokens)"]
         CGNP["ContextGraphNodePopoverView\n(Native Glass Passport: Full Summary, File-Grouped AST, Actions)"]
-        CGBC["ContextGraphBottomControlBarView\n(Bottom-Right Bar: Lens Popover, Filters, Chromeless Controls, Mode)"]
-        CGFP["ContextGraphFilterPopoverView\n(Search, Types, DSToggle Issues, Depth, Subagent Scope)"]
+        CGMB["ContextGraphCanvasMiniBarView\n(Floating Bottom-Right Camera Capsule: Zoom Out / Fit / Zoom In)"]
+        CGFC["ContextGraphFooterControlBarView\n(TabbedCardContainer.bottomBar: Lens, Filter, Issues, Depth 1-4/All, Reset & Refresh)"]
+        CGFP["ContextGraphFilterPopoverView\n(Search, Entity Types, Subagent Scope)"]
     end
 
     subgraph Shared["PresentationState & DesignSystem (@MainActor)"]
@@ -65,13 +67,12 @@ flowchart TD
     LOP --> OS
     LOP --> ENG
 
-    CGW --> CGCV & CGHT & CGNP & CGBC
+    CGW --> CGCV & CGHT & CGNP & CGMB
     CGCV --> CGLE & CGCR
-    CGBC --> CGFP
-    CGW & CGCV & CGNP & CGBC & CGFP --> OS
-    CGBC --> SS
+    CGFC --> CGFP
+    CGW & CGCV & CGNP & CGFC & CGFP --> OS
     CGNP --> PCS
-    CGW & CGCV & CGCR & CGHT & CGNP & CGBC & CGFP --> DS
+    CGW & CGCV & CGCR & CGHT & CGNP & CGMB & CGFC & CGFP --> DS
     OS --> DOM
     ENG --> DOM
 ```
@@ -98,15 +99,16 @@ flowchart TD
 - `DSFloatingMenuBubbleSurface.swift`: переиспользуемая оболочка `DSBubbleTooltipSurface` с центрированным хвостиком Безье и macOS 26 `.glassEffect(...)`.
 - `AppSymbols+Features.swift`, `AppStrings+ContextGraph.swift`, `Localizable.xcstrings` (`805` ключей, 100% EN/RU), `AppAccessibilityIDs+Orchestration.swift`.
 
-### 3.5. `FeatureOrchestration/Context` (`@MainActor`, `8` SRP-файлов `< 500` строк)
-1. `ContextGraphWidget.swift` — корневой хост: `DSEmptyState`, `ContextGraphCanvasView` на `theme.surfaceContent`, верхний левый оверлей (`Exit Focus`, кликабельный `Untracked (N)` с `.truncationMode(.middle)`, бюджет `Turn-0 / Total`), `ContextGraphHoverTooltipView`, нативный `.popover(attachmentAnchor: .rect(.rect(anchorRect)), arrowEdge: .top)` с `ContextGraphNodePopoverView`, правый нижний `ContextGraphBottomControlBarView`.
+### 3.5. `FeatureOrchestration/Context` (`@MainActor`, `11` SRP-файлов `< 500` строк)
+1. `ContextGraphWidget.swift` — корневой хост: `DSEmptyState`, `ContextGraphCanvasView` на `theme.surfaceContent`, верхний левый оверлей (кликабельный `Untracked (N)` с `.truncationMode(.middle)`, бюджет `Turn-0 / Total`), `ContextGraphHoverTooltipView`, нативный `.popover(attachmentAnchor: .rect(.rect(anchorRect)), arrowEdge: .top)` с `ContextGraphNodePopoverView`, правая нижняя мини-капсула `ContextGraphCanvasMiniBarView` и реакция на `contextGraphViewportResetToken`.
 2. `ContextGraphLayoutEngine.swift` — `SIMD2<Double>` Barnes-Hut + Spring + `CollideForce` + `RadialForce` + постоянный `Pin/Unpin`, `0%` CPU после сходимости.
-3. `ContextGraphCanvasRenderer.swift` — направленные стрелки рёбер, 3 линзы, кольца Turn-0/валидации/пульсации, маркер Pin, LOD-подписи (`DSTypography.caption`/`captionMedium`, `24`-символьная обрезка, скрытие под активным узлом).
-4. `ContextGraphCanvasView.swift` — `pan`, `pinch-to-zoom`, `drag`, `Fly-to-Node`, дебаунс ховера (`200 мс`) и `NSCursor.pointingHand` через `internal import AppKit`.
+3. `ContextGraphCanvasRenderer.swift` & `ContextGraphCanvasRenderer+Nodes.swift` — чистые матовые узлы с центрированной ambient-тенью вокруг и тонким rim-контуром строго на `ThemePalette`, направленные стрелки рёбер (с dimming рёбер к приглушённым узлам), 3 линзы, кольца Turn-0/валидации/пульсации, маркер Pin, LOD-подписи (`DSTypography.caption`/`captionMedium`, `24`-символьная обрезка, скрытие под активным узлом).
+4. `ContextGraphCanvasView.swift` & `ContextGraphScrollWheelMonitor.swift` — `AnimatedContextGraphCanvas` (`Animatable` плавная камера для `+`/`−`/`Fit`/`Fly-to-Node`), `pan`, `pinch-to-zoom`, `drag`, локальный AppKit-монитор тачпада (`2-finger pan`) и `⌘`-scroll / колеса мыши (`zoom`) строго в видимых границах окна графа, дебаунс ховера (`200 мс`) и `NSCursor.pointingHand`.
 5. `ContextGraphHoverTooltipView.swift` — `DSBubbleTooltipSurface` с бейджем типа, заголовком, `markdownTokens` и `querySliceTokens`.
 6. `ContextGraphNodePopoverView.swift` — `DSPopoverContainer(surface: .nativeGlass)` с `.chromeless` `Pin`/`Close` (1-в-1 как в левом сайдбаре), полным `summaryText`, адаптивным `ScrollView` (`maxBodyScrollHeight = 360pt`), сгруппированными по файлам `Files & Tests` + AST `#L` символами (`.truncationMode(.middle)`), кликабельными связями с `.pointingHandCursor()` и футером `Obsidian` / `Local Focus` / `@Mention`.
-7. `ContextGraphBottomControlBarView.swift` — `DSChip` + нативный поповер линз (`DSPopoverOptionRow`), `.chromeless` `Filter`/`Zoom`/`Fit`/`Refresh` и чип `ContextGraphMode`.
-8. `ContextGraphFilterPopoverView.swift` — `DSPopoverContainer(surface: .nativeGlass)`, `DSTextField`, чипы типов, `DSToggle`, глубина и скоуп субагента.
+7. `ContextGraphCanvasMiniBarView.swift` — плавающая мини-капсула в правом нижнем углу канваса только для управления камерой (`Zoom Out`, `Fit`, `Zoom In`).
+8. `ContextGraphFooterControlBarView.swift` — футер в `TabbedCardContainer.bottomBar` для вкладки `.context`: Линза (`DSPopoverOptionRow` с семантическими тонами), Фильтр (с точкой `hasPopoverFiltersActive`), 1-клик тоггл `Issues` (по `projectedContextGraph.hasCriticalErrors`), сегмент глубины `1 2 3 4` + иконка `All` в стиле `.ds(.bare)` и единая кнопка `Reset & Refresh`.
+9. `ContextGraphFilterPopoverView.swift` — `DSPopoverContainer(surface: .nativeGlass)`, `DSTextField`, чипы типов и скоуп субагента.
 
 ### 3.6. `AppComposition` (`@MainActor` + `@concurrent`)
 - `LiveOrchestrationAndInspectorPorts.swift`: проводка `openContextNodeInObsidian` -> `WorkspaceSystemService.openInObsidianOrFinder`.

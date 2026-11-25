@@ -50,6 +50,7 @@ struct ContextGraphCanvasView: View {
         static let hoverDebounceMilliseconds = 200
         static let hoverDebounceDuration: Duration = .milliseconds(hoverDebounceMilliseconds)
         static let centerFraction: CGFloat = DSControlMetrics.unitCenterFraction
+        static let scrollZoomSensitivity: CGFloat = 0.015
     }
 
     @Environment(\.theme) private var theme
@@ -77,23 +78,23 @@ struct ContextGraphCanvasView: View {
     var body: some View {
         let activeFocusID = selectedNodeID ?? hoveredTarget?.nodeID
         let activeNeighbors = activeFocusID.map { scene.highlightedNeighborIDs(for: $0) } ?? []
-        let renderer = ContextGraphCanvasRenderer(
+
+        AnimatedContextGraphCanvas(
             scene: scene,
             lens: lens,
             theme: theme,
             positions: layout.positions,
             pinnedNodeIDs: layout.pinnedNodeIDs,
+            activeFocusID: activeFocusID,
+            activeNeighbors: activeNeighbors,
             zoom: zoom,
-            panOffset: panOffset
+            panWidth: panOffset.width,
+            panHeight: panOffset.height
         )
-
-        Canvas { context, size in
-            renderer.render(
-                in: &context,
-                size: size,
-                activeFocusID: activeFocusID,
-                activeNeighbors: activeNeighbors
-            )
+        .background {
+            ContextGraphScrollWheelMonitor { event in
+                handleTrackpadEvent(event)
+            }
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphCanvas)
         .onGeometryChange(for: CGSize.self) { proxy in
@@ -134,7 +135,6 @@ struct ContextGraphCanvasView: View {
             handleHover(phase)
         }
         .gesture(dragOrPanGesture)
-        .gesture(magnificationGesture)
         .onTapGesture { location in
             hoverDebounceTask?.cancel()
             pendingHoverNodeID = nil
@@ -187,18 +187,6 @@ struct ContextGraphCanvasView: View {
                 } else {
                     gestureBasePan = panOffset
                 }
-                updateSelectedScreenPoint()
-            }
-    }
-
-    private var magnificationGesture: some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                zoom = clampedZoom(gestureBaseZoom * value.magnification)
-                updateSelectedScreenPoint()
-            }
-            .onEnded { _ in
-                gestureBaseZoom = zoom
                 updateSelectedScreenPoint()
             }
     }
@@ -342,6 +330,38 @@ struct ContextGraphCanvasView: View {
         return nil
     }
 
+    private func handleTrackpadEvent(_ event: NSEvent) -> Bool {
+        if event.type == .magnify {
+            zoom = clampedZoom(zoom * (1.0 + event.magnification))
+            gestureBaseZoom = zoom
+            updateSelectedScreenPoint()
+            return true
+        }
+
+        guard event.type == .scrollWheel else { return false }
+
+        if event.hasPreciseScrollingDeltas, !event.modifierFlags.contains(.command) {
+            guard event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 else {
+                return false
+            }
+            panOffset = CGSize(
+                width: panOffset.width + event.scrollingDeltaX,
+                height: panOffset.height + event.scrollingDeltaY
+            )
+            gestureBasePan = panOffset
+            updateSelectedScreenPoint()
+            return true
+        }
+
+        let delta = event.scrollingDeltaY
+        guard delta != 0 else { return false }
+        let factor = exp(delta * Tokens.scrollZoomSensitivity)
+        zoom = clampedZoom(zoom * factor)
+        gestureBaseZoom = zoom
+        updateSelectedScreenPoint()
+        return true
+    }
+
     private func updateSelectedScreenPoint() {
         guard let selectedNodeID, let worldPos = layout.positions[selectedNodeID] else {
             selectedNodeScreenPoint = nil
@@ -352,5 +372,50 @@ struct ContextGraphCanvasView: View {
 
     private func clampedZoom(_ value: CGFloat) -> CGFloat {
         min(Tokens.maxZoom, max(Tokens.minZoom, value))
+    }
+}
+
+private struct AnimatedContextGraphCanvas: View, Animatable {
+    let scene: ContextGraphProjectedScene
+    let lens: ContextGraphLensMode
+    let theme: ThemePalette
+    let positions: [String: CGPoint]
+    let pinnedNodeIDs: Set<String>
+    let activeFocusID: String?
+    let activeNeighbors: Set<String>
+
+    var zoom: CGFloat
+    var panWidth: CGFloat
+    var panHeight: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get {
+            AnimatablePair(zoom, AnimatablePair(panWidth, panHeight))
+        }
+        set {
+            zoom = newValue.first
+            panWidth = newValue.second.first
+            panHeight = newValue.second.second
+        }
+    }
+
+    var body: some View {
+        let renderer = ContextGraphCanvasRenderer(
+            scene: scene,
+            lens: lens,
+            theme: theme,
+            positions: positions,
+            pinnedNodeIDs: pinnedNodeIDs,
+            zoom: zoom,
+            panOffset: CGSize(width: panWidth, height: panHeight)
+        )
+        Canvas { context, size in
+            renderer.render(
+                in: &context,
+                size: size,
+                activeFocusID: activeFocusID,
+                activeNeighbors: activeNeighbors
+            )
+        }
     }
 }

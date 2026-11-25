@@ -50,6 +50,14 @@ package struct ContextGraphWidget: View {
             pinnedNodeIDs.removeAll()
             isUntrackedPopoverPresented = false
         }
+        .onChange(of: orchestrationStore.contextGraphViewportResetToken) { _, _ in
+            selectedNodeID = nil
+            selectedNodeScreenPoint = nil
+            hoveredTarget = nil
+            pinnedNodeIDs.removeAll()
+            isUntrackedPopoverPresented = false
+            cameraCommand = ContextGraphCameraCommand(action: .fitToScreen)
+        }
     }
 
     private func graphContent(graph: ContextGraphSnapshot) -> some View {
@@ -83,7 +91,7 @@ package struct ContextGraphWidget: View {
                 Spacer()
                 HStack {
                     Spacer()
-                    ContextGraphBottomControlBarView { action in
+                    ContextGraphCanvasMiniBarView { action in
                         cameraCommand = ContextGraphCameraCommand(action: action)
                     }
                 }
@@ -203,10 +211,6 @@ package struct ContextGraphWidget: View {
     ) -> some View {
         VStack {
             HStack(spacing: DSSpacing.xs) {
-                if let focus = orchestrationStore.contextGraphLocalFocus {
-                    exitFocusChip(focus: focus, graph: graph)
-                }
-
                 if scene.untrackedFileCount > 0 {
                     untrackedFilesChip(scene: scene, graph: graph)
                 }
@@ -228,23 +232,6 @@ package struct ContextGraphWidget: View {
             Spacer()
         }
         .padding(DSSpacing.lg)
-    }
-
-    private func exitFocusChip(focus: ContextGraphLocalFocus, graph: ContextGraphSnapshot) -> some View {
-        let centerTitle = graph.nodesByID[focus.centerNodeID]?.title ?? focus.centerNodeID
-        return DSChip(
-            text: AppStrings.ContextGraph.exitFocus(
-                centerTitle,
-                hops: focus.hops,
-                manager: languageManager
-            ),
-            systemImage: AppSymbols.exitFocus,
-            tone: .accent,
-            accessibilityID: AppAccessibilityIDs.Orchestration.contextGraphExitFocusButton,
-            onTap: {
-                orchestrationStore.exitContextGraphLocalFocus()
-            }
-        )
     }
 
     private func untrackedFilesChip(

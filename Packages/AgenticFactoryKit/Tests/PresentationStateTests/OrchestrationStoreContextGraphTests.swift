@@ -93,4 +93,43 @@ struct OrchestrationStoreContextGraphTests {
         #expect(store.contextGraphLocalFocus == nil)
         #expect(store.contextGraphLiveActivity == .idle)
     }
+
+    @Test
+    func `resetAndRefreshContextGraph сбрасывает фильтры, Local Focus, инкрементирует токен и обновляет граф`() async {
+        var refreshCallCount = 0
+        let initialOrchestration = OrchestrationSnapshot.previewSample
+        let expectedGraph = initialOrchestration.contextGraph ?? .empty
+        let port = OrchestrationActionPort(
+            contextGraph: ContextGraphActionPort(
+                refreshContextGraph: { _ in
+                    refreshCallCount += 1
+                    return expectedGraph
+                }
+            )
+        )
+        let store = OrchestrationStore(
+            activeSessionID: UUID(),
+            initialSnapshot: initialOrchestration,
+            port: port
+        )
+
+        guard let nodeID = expectedGraph.orderedNodes.first?.id else {
+            Issue.record("Preview context graph must contain at least one node")
+            return
+        }
+
+        store.setContextGraphLens(.tokens)
+        store.updateContextGraphFilter(ContextGraphFilterCriteria(onlyWithIssues: true, maxTreeDepth: 2))
+        store.focusContextGraphLocally(on: nodeID, hops: 1)
+        let initialToken = store.contextGraphViewportResetToken
+
+        await store.resetAndRefreshContextGraph()
+
+        #expect(store.contextGraphLens == .architecture)
+        #expect(store.contextGraphFilter.maxTreeDepth == ContextGraphFilterCriteria.defaultMaxTreeDepth)
+        #expect(!store.contextGraphFilter.isActive)
+        #expect(store.contextGraphLocalFocus == nil)
+        #expect(store.contextGraphViewportResetToken == initialToken + 1)
+        #expect(refreshCallCount == 1)
+    }
 }

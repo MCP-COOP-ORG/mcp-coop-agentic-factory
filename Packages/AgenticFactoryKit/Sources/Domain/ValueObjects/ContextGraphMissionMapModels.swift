@@ -22,6 +22,7 @@ package enum ContextGraphLensMode: String, CaseIterable, Identifiable, Sendable,
 
 /// Критерии фильтрации узлов и скоупа агентов на карте контекста.
 package struct ContextGraphFilterCriteria: Sendable, Equatable, Hashable {
+    package static let defaultMaxTreeDepth = 1
     package static let `default` = ContextGraphFilterCriteria()
 
     package var searchQuery: String
@@ -34,7 +35,7 @@ package struct ContextGraphFilterCriteria: Sendable, Equatable, Hashable {
         searchQuery: String = "",
         includedKinds: Set<ContextEntityKind> = Set(ContextEntityKind.allCases),
         onlyWithIssues: Bool = false,
-        maxTreeDepth: Int? = nil,
+        maxTreeDepth: Int? = defaultMaxTreeDepth,
         scopedActorTag: AgentActorTag? = nil
     ) {
         self.searchQuery = searchQuery
@@ -44,13 +45,18 @@ package struct ContextGraphFilterCriteria: Sendable, Equatable, Hashable {
         self.scopedActorTag = scopedActorTag
     }
 
-    /// Показывает, активен ли хотя бы один фильтр относительно состояния по умолчанию.
-    package var isActive: Bool {
+    /// Показывает, активен ли хотя бы один фильтр, настраиваемый внутри поповера (поиск, типы сущностей, скоуп актора).
+    package var hasPopoverFiltersActive: Bool {
         !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || includedKinds != Set(ContextEntityKind.allCases)
-            || onlyWithIssues
-            || maxTreeDepth != nil
             || scopedActorTag != nil
+    }
+
+    /// Показывает, активен ли хотя бы один фильтр относительно состояния по умолчанию.
+    package var isActive: Bool {
+        hasPopoverFiltersActive
+            || onlyWithIssues
+            || maxTreeDepth != Self.defaultMaxTreeDepth
     }
 }
 
@@ -213,6 +219,7 @@ package struct ContextGraphProjectedScene: Sendable, Equatable {
         totalTokenBudget: 0,
         untrackedFileCount: 0,
         totalIssueCount: 0,
+        hasCriticalErrors: false,
         shouldFadeLabelsByDefault: false
     )
 
@@ -222,6 +229,7 @@ package struct ContextGraphProjectedScene: Sendable, Equatable {
     package let totalTokenBudget: Int
     package let untrackedFileCount: Int
     package let totalIssueCount: Int
+    package let hasCriticalErrors: Bool
     package let shouldFadeLabelsByDefault: Bool
 
     package init(
@@ -231,6 +239,7 @@ package struct ContextGraphProjectedScene: Sendable, Equatable {
         totalTokenBudget: Int,
         untrackedFileCount: Int,
         totalIssueCount: Int,
+        hasCriticalErrors: Bool = false,
         shouldFadeLabelsByDefault: Bool
     ) {
         self.visibleNodes = visibleNodes
@@ -239,6 +248,7 @@ package struct ContextGraphProjectedScene: Sendable, Equatable {
         self.totalTokenBudget = max(0, totalTokenBudget)
         self.untrackedFileCount = max(0, untrackedFileCount)
         self.totalIssueCount = max(0, totalIssueCount)
+        self.hasCriticalErrors = hasCriticalErrors
         self.shouldFadeLabelsByDefault = shouldFadeLabelsByDefault
     }
 

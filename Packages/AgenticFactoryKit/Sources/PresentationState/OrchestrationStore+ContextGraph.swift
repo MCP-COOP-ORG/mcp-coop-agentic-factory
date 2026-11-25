@@ -7,6 +7,14 @@ package import Domain
 import Foundation
 
 package extension OrchestrationStore {
+    // MARK: - Проксируемые токены состояния карты контекста
+
+    /// Монотонно растущий токен сброса локального состояния холста и камеры в `ContextGraphWidget`.
+    internal(set) var contextGraphViewportResetToken: Int {
+        get { contextGraphState.contextGraphViewportResetToken }
+        set { contextGraphState.contextGraphViewportResetToken = newValue }
+    }
+
     // MARK: - Кэшированный пересчёт проекции карты контекста
 
     /// Пересчитывает кэшированную детерминированную проекцию графа только при изменении входных данных.
@@ -70,6 +78,16 @@ package extension OrchestrationStore {
         guard contextGraphLocalFocus != nil else { return }
         contextGraphLocalFocus = nil
         recomputeProjectedContextGraph()
+    }
+
+    /// Атомарно сбрасывает линзу, фильтры, локальный фокус, состояние холста и запускает пересканирование графа.
+    func resetAndRefreshContextGraph() async {
+        contextGraphLens = .architecture
+        contextGraphFilter = .default
+        contextGraphLocalFocus = nil
+        recomputeProjectedContextGraph()
+        contextGraphViewportResetToken &+= 1
+        await refreshContextGraph()
     }
 
     // MARK: - Интеграция с Obsidian и @-меншенами
