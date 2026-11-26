@@ -20,7 +20,7 @@ ROOT = engine.ROOT
 PKG = engine.PKG
 BRAIN_ROOT = os.path.expanduser("~/.gemini/antigravity/brain")
 ALL_TARGETS = engine.ALL_SOURCE_TARGETS
-VERIFY_DERIVED_DATA = "/tmp/mcp-coop-verify"
+VERIFY_DERIVED_DATA = os.path.expanduser("~/Library/Caches/mcp-coop-verify")
 SWIFTFORMAT_PATHS = [
     os.path.join(ROOT, "App"),
     os.path.join(PKG, "Sources"),
@@ -421,10 +421,32 @@ def run_deadcode(prebuilt=None):
     return overall_rc, time.monotonic() - t0, findings
 
 
+def _is_stale_metal_toolchain_error(output):
+    return "MetalToolchain" in output and "No such file or directory" in output
+
+
+def _run_swift_test():
+    cmd = ["swift", "test", "--package-path", "Packages/AgenticFactoryKit", "--parallel"]
+    rc, dt, out = _run_step(cmd)
+    if rc != 0 and _is_stale_metal_toolchain_error(out):
+        print("\nDetected stale MetalToolchain cryptex path in SwiftPM cache; cleaning .build and retrying...")
+        _run_step(["swift", "package", "--package-path", "Packages/AgenticFactoryKit", "clean"])
+        rc2, dt2, out2 = _run_step(cmd)
+        return rc2, dt + dt2, out2
+    return rc, dt, out
+
+
+def _finish_verify(rows, ok):
+    print("\n| Verification Contour | Status | Duration |")
+    print("| :--- | :---: | :---: |")
+    for name, status, dur in rows:
+        print(f"| {name} | {status} | {dur} |")
+    sys.exit(0 if ok else 1)
+
+
 def verify(skip_build=False, skip_pmd=False):
-    """Run all 6 verification contours to completion and print a complete diagnostic passport."""
+    """Run all 6 verification contours fail-fast and print a diagnostic passport."""
     rows = []
-    overall_ok = True
 
     # Contour 1: Static Architecture Audit + PMD CPD + .context/ v3.0 Strict Check
     t0 = time.monotonic()
@@ -439,7 +461,7 @@ def verify(skip_build=False, skip_pmd=False):
     c1_ok = aud_rc == 0 and ctx_rc == 0
     rows.append(("1. Arch Audit + PMD + .context/", "PASS" if c1_ok else "FAIL", f"{c1_dt:.1f}s"))
     if not c1_ok:
-        overall_ok = False
+        _finish_verify(rows, False)
 
     # Contour 2: SwiftFormat (--lint, Swift 6.4)
     sf_bin = _find_bin("swiftformat")
@@ -455,10 +477,10 @@ def verify(skip_build=False, skip_pmd=False):
             print(f"  ... +{len(sf_violations) - 25} more SwiftFormat lines")
         rows.append((f"2. SwiftFormat --lint ({len(sf_violations)})", "PASS" if sf_rc == 0 else "FAIL", f"{sf_dt:.1f}s"))
         if sf_rc != 0:
-            overall_ok = False
+            _finish_verify(rows, False)
     else:
         rows.append(("2. SwiftFormat --lint", "MISSING", "0.0s"))
-        overall_ok = False
+        _finish_verify(rows, False)
 
     # Contour 3: SwiftLint (--strict AST, Complexity & Zero-Hardcode)
     sl_bin = _find_bin("swiftlint")
@@ -474,13 +496,13 @@ def verify(skip_build=False, skip_pmd=False):
             print(f"  ... +{len(sl_violations) - 35} more SwiftLint violations")
         rows.append((f"3. SwiftLint --strict ({len(sl_violations)})", "PASS" if sl_rc == 0 else "FAIL", f"{sl_dt:.1f}s"))
         if sl_rc != 0:
-            overall_ok = False
+            _finish_verify(rows, False)
     else:
         rows.append(("3. SwiftLint --strict", "MISSING", "0.0s"))
-        overall_ok = False
+        _finish_verify(rows, False)
 
     # Contour 4: Swift Testing (10 Targets) + Clean Compiler Warnings Check
-    st_rc, st_dt, st_out = _run_step(["swift", "test", "--package-path", "Packages/AgenticFactoryKit", "--parallel"])
+    st_rc, st_dt, st_out = _run_swift_test()
     st_warns = _extract_first_party_warnings(st_out)
     matches = re.findall(r"Test run with (\d+) tests? in (\d+) suites? passed", st_out)
     if st_rc == 0:
@@ -491,11 +513,12 @@ def verify(skip_build=False, skip_pmd=False):
         else:
             print("\nSwift Testing: passed")
     else:
-        overall_ok = False
         print("\nSwift Testing FAILED:")
         for l in [ln for ln in st_out.splitlines() if "error:" in ln or "failed" in ln.lower()][:25]:
             print(" ", l)
     rows.append(("4. Swift Testing (10 Targets)", "PASS" if st_rc == 0 else "FAIL", f"{st_dt:.1f}s"))
+    if st_rc != 0:
+        _finish_verify(rows, False)
 
     # Contour 5 & 6: Xcode Build + Zero-Warnings Gate + Periphery & SwiftLint Analyze
     if not skip_build:
@@ -514,7 +537,7 @@ def verify(skip_build=False, skip_pmd=False):
                 print(" ", l)
         rows.append((f"5. Xcode Build + 0-Warnings ({len(all_warns)})", "PASS" if c5_ok else "FAIL", f"{xb_dt:.1f}s"))
         if not c5_ok:
-            overall_ok = False
+            _finish_verify(rows, False)
 
         dc_rc, dc_dt, dc_findings = run_deadcode(prebuilt=(log_path, index_store))
         print(f"\nPeriphery + SwiftLint Analyze: {len(dc_findings)} finding(s)")
@@ -524,16 +547,12 @@ def verify(skip_build=False, skip_pmd=False):
             print(f"  ... +{len(dc_findings) - 35} more deadcode/analyze findings")
         rows.append((f"6. Periphery + Analyze ({len(dc_findings)})", "PASS" if dc_rc == 0 else "FAIL", f"{dc_dt:.1f}s"))
         if dc_rc != 0:
-            overall_ok = False
+            _finish_verify(rows, False)
     else:
         rows.append(("5. Xcode Build + 0-Warnings", "SKIP", "-"))
         rows.append(("6. Periphery + Analyze", "SKIP", "-"))
 
-    print("\n| Verification Contour | Status | Duration |")
-    print("| :--- | :---: | :---: |")
-    for name, status, dur in rows:
-        print(f"| {name} | {status} | {dur} |")
-    sys.exit(0 if overall_ok else 1)
+    _finish_verify(rows, True)
 
 
 def gauge(conv_id):

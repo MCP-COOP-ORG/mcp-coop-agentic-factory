@@ -36,12 +36,6 @@ package struct ContextGraphFooterControlBarView: View {
         orchestrationStore.contextGraph == nil || orchestrationStore.contextGraph?.isEmpty == true
     }
 
-    private var hasNonDefaultState: Bool {
-        orchestrationStore.contextGraphLens != .architecture
-            || orchestrationStore.contextGraphFilter.isActive
-            || orchestrationStore.contextGraphLocalFocus != nil
-    }
-
     package var body: some View {
         HStack(spacing: DSSpacing.md) {
             Spacer(minLength: DSSpacing.xs)
@@ -125,7 +119,7 @@ package struct ContextGraphFooterControlBarView: View {
                 DSButtonLabel(leadingSymbol: AppSymbols.filter)
             }
             .buttonStyle(.ds(.bare(
-                tone: (isPopoverFilterActive || isFilterPopoverPresented) ? .accent : .neutral,
+                tone: .neutral,
                 size: .m,
                 behavior: DSButtonBehavior(
                     isActive: isPopoverFilterActive || isFilterPopoverPresented,
@@ -136,7 +130,7 @@ package struct ContextGraphFooterControlBarView: View {
 
             if isPopoverFilterActive {
                 Circle()
-                    .fill(theme.accentPrimary)
+                    .fill(theme.tabActiveIcon)
                     .frame(width: Tokens.activeFilterDotSize, height: Tokens.activeFilterDotSize)
                     .allowsHitTesting(false)
             }
@@ -183,10 +177,11 @@ package struct ContextGraphFooterControlBarView: View {
                 Button {
                     setMaxDepth(depth)
                 } label: {
-                    DSButtonLabel("\(depth)")
+                    Text("\(depth)")
+                        .lineLimit(1)
                 }
                 .buttonStyle(.ds(.bare(
-                    tone: isSelected ? .accent : .neutral,
+                    tone: .neutral,
                     size: .m,
                     behavior: DSButtonBehavior(
                         isActive: isSelected,
@@ -203,7 +198,7 @@ package struct ContextGraphFooterControlBarView: View {
                 DSButtonLabel(leadingSymbol: AppSymbols.contextGraph)
             }
             .buttonStyle(.ds(.bare(
-                tone: isAllSelected ? .accent : .neutral,
+                tone: .neutral,
                 size: .m,
                 behavior: DSButtonBehavior(
                     isActive: isAllSelected,
@@ -225,7 +220,7 @@ package struct ContextGraphFooterControlBarView: View {
             DSButtonLabel(leadingSymbol: AppSymbols.refresh)
         }
         .buttonStyle(.ds(.bare(
-            tone: hasNonDefaultState ? .accent : .neutral,
+            tone: .neutral,
             size: .m,
             behavior: DSButtonBehavior(
                 tooltip: AppStrings.ContextGraph.footerResetAndRefreshTooltip(manager: languageManager)
