@@ -144,10 +144,6 @@ package struct DSTileContent: View {
         static let compactRingDiameter: CGFloat = 30
         static let mediumRingDiameter: CGFloat = 38
         static let fullRingDiameter: CGFloat = DSConcentricRingsView.SizeTokens.compact
-        static let toggleTrackWidth: CGFloat = 28
-        static let toggleTrackHeight: CGFloat = 15
-        static let toggleThumbSize: CGFloat = 11
-        static let toggleThumbInset: CGFloat = 2
     }
 
     @Environment(\.theme) private var theme
@@ -385,7 +381,21 @@ package struct DSTileContent: View {
     private func controlView(_ control: DSTileControl) -> some View {
         switch control {
         case let .toggle(isOn, onToggle):
-            compactToggle(isOn: isOn, onToggle: onToggle)
+            Toggle(
+                model.title,
+                isOn: Binding(
+                    get: { isOn },
+                    set: { newValue in
+                        guard newValue != isOn else { return }
+                        onToggle()
+                    }
+                )
+            )
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .tint(theme.tabActiveIcon)
+            .pointingHandCursor()
         case let .action(title, systemImage, tone, onTap):
             Button(action: onTap) {
                 DSButtonLabel(title, leadingSymbol: systemImage)
@@ -406,34 +416,6 @@ package struct DSTileContent: View {
                 .font(.system(size: Tokens.chevronSize, weight: .semibold))
                 .foregroundStyle(theme.textMuted)
         }
-    }
-
-    private func compactToggle(isOn: Bool, onToggle: @escaping () -> Void) -> some View {
-        Button {
-            withAnimation(DSAnimation.micro) {
-                onToggle()
-            }
-        } label: {
-            Capsule(style: .continuous)
-                .fill(isOn ? theme.accentPrimary : theme.surfaceInput)
-                .frame(width: Tokens.toggleTrackWidth, height: Tokens.toggleTrackHeight)
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            isOn ? theme.accentPrimary : theme.borderSubtle,
-                            lineWidth: DSStroke.subtle
-                        )
-                )
-                .overlay(alignment: isOn ? .trailing : .leading) {
-                    Circle()
-                        .fill(isOn ? theme.textOnAccent : theme.textSecondary)
-                        .frame(width: Tokens.toggleThumbSize, height: Tokens.toggleThumbSize)
-                        .padding(Tokens.toggleThumbInset)
-                }
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .pointingHandCursor()
     }
 }
 

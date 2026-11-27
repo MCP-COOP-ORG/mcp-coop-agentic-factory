@@ -164,17 +164,9 @@ package struct DSTextField: View {
     }
 }
 
-/// Кастомный тактильный переключатель в стиле `DesignSystem` без системной обводки Aqua.
+/// Переключатель в стиле `DesignSystem` на базе нативного macOS `Toggle(.switch)` с цветом `theme.tabActiveIcon`.
 package struct DSToggle: View {
-    private enum Tokens {
-        static let trackWidth: CGFloat = 34
-        static let trackHeight: CGFloat = 18
-        static let thumbSize: CGFloat = 14
-        static let thumbInset: CGFloat = 2
-    }
-
     @Environment(\.theme) private var theme
-    @State private var isHovered = false
 
     private let title: String
     private let subtitle: String?
@@ -194,53 +186,28 @@ package struct DSToggle: View {
     }
 
     package var body: some View {
-        Button {
-            withAnimation(DSAnimation.micro) {
-                isOn.toggle()
-            }
-        } label: {
-            HStack(spacing: DSSpacing.md) {
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                    Text(title)
-                        .font(DSTypography.callout.weight(.medium))
-                        .foregroundStyle(theme.textPrimary)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .font(DSTypography.caption)
-                            .foregroundStyle(theme.textSecondary)
-                    }
+        HStack(spacing: DSSpacing.md) {
+            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                Text(title)
+                    .font(DSTypography.callout.weight(.medium))
+                    .foregroundStyle(theme.textPrimary)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(DSTypography.caption)
+                        .foregroundStyle(theme.textSecondary)
                 }
-
-                Spacer(minLength: DSSpacing.sm)
-
-                Capsule(style: .continuous)
-                    .fill(isOn ? theme.accentPrimary : theme.surfaceInput)
-                    .frame(width: Tokens.trackWidth, height: Tokens.trackHeight)
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(
-                                isOn ? theme.accentPrimary : (isHovered ? theme.borderHover : theme.borderSubtle),
-                                lineWidth: DSStroke.subtle
-                            )
-                    )
-                    .overlay(alignment: isOn ? .trailing : .leading) {
-                        Circle()
-                            .fill(isOn ? theme.textOnAccent : theme.textSecondary)
-                            .frame(width: Tokens.thumbSize, height: Tokens.thumbSize)
-                            .padding(Tokens.thumbInset)
-                    }
             }
-            .contentShape(.rect)
+
+            Spacer(minLength: DSSpacing.sm)
+
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .tint(theme.tabActiveIcon)
+                .pointingHandCursor()
+                .optionalAccessibilityIdentifier(accessibilityID)
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .pointingHandCursor()
-        .onHover { hovering in
-            withAnimation(DSAnimation.hover) {
-                isHovered = hovering
-            }
-        }
-        .optionalAccessibilityIdentifier(accessibilityID)
     }
 }
 
