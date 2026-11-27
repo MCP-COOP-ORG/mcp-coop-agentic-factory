@@ -13,11 +13,13 @@ private struct TelemetryRingDeckItem: Identifiable {
     let card: TelemetryModelRingCardProjection
 }
 
-/// Горизонтальная лента карточек моделей с концентрическими кольцами в стиле Apple Health.
+/// Горизонтальная лента карточек моделей с адаптивными концентрическими кольцами в стиле Apple Health.
 struct TelemetryModelRingsRibbonView: View {
     @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
+
+    @State private var activePopoverModelKey: String?
 
     let snapshot: TelemetryObservatorySnapshot
 
@@ -69,15 +71,7 @@ struct TelemetryModelRingsRibbonView: View {
         palette: DSTelemetryPalette
     ) -> some View {
         let isSelected = snapshot.selectedModelKey == card.modelKey
-        let outerColor = TelemetryChartThemeMapper.ringOuterColor(for: card.outerRingHealth, in: theme)
-        let innerColor = palette.ringInnerCache
-
-        let trailingTop: DSTileTrailingStatus? = card.cooldownRemainingSeconds.map { cooldown in
-            .status(
-                text: AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager),
-                tone: .danger
-            )
-        }
+        let isPopoverOpen = activePopoverModelKey == card.modelKey
 
         return DSTile(size: .l, tone: .violet, isSelected: isSelected) {
             withAnimation(DSAnimation.micro) {
@@ -85,34 +79,80 @@ struct TelemetryModelRingsRibbonView: View {
             }
         } content: {
             DSTileContent(
-                model: DSTileModel(
-                    title: card.modelDisplayName,
-                    subtitle: card.outerRingDetailLabel,
-                    leadingRing: DSTileRingMetric(
-                        outerProgress: card.outerRingRatio,
-                        innerProgress: card.cacheHitRatio,
-                        outerColor: outerColor,
-                        innerColor: innerColor,
-                        centerLabel: card.outerRingPrimaryLabel
-                    ),
-                    trailingTop: trailingTop,
-                    tags: [
-                        DSTileTag(
-                            text: AppStrings.Orchestration.telemetryCacheTag(
-                                card.cacheHitPercentage,
-                                manager: languageManager
-                            ),
-                            tone: .violet,
-                            isMonospaced: true
-                        )
-                    ],
-                    footnote: TelemetryChartThemeMapper.quotaSourceLabel(
-                        for: card.outerRingSource,
-                        manager: languageManager
-                    )
-                )
+                model: tileModel(for: card, palette: palette),
+                control: .iconAction(
+                    systemImage: AppSymbols.telemetryChart,
+                    tone: isPopoverOpen ? .accent : .neutral,
+                    isActive: isPopoverOpen,
+                    tooltip: AppStrings.Telemetry.ringsDetailsTooltip(manager: languageManager),
+                    accessibilityID: AppAccessibilityIDs.Orchestration.telemetryModelRingDetailsButton(card.modelKey)
+                ) {
+                    activePopoverModelKey = isPopoverOpen ? nil : card.modelKey
+                }
             )
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryModelRingCard(card.modelKey))
+        .popover(
+            isPresented: Binding(
+                get: { activePopoverModelKey == card.modelKey },
+                set: { isPresented in
+                    if !isPresented, activePopoverModelKey == card.modelKey {
+                        activePopoverModelKey = nil
+                    }
+                }
+            ),
+            arrowEdge: .bottom
+        ) {
+            TelemetryModelQuotaPopoverView(card: card) {
+                activePopoverModelKey = nil
+            }
+        }
+    }
+
+    private func tileModel(
+        for card: TelemetryModelRingCardProjection,
+        palette: DSTelemetryPalette
+    ) -> DSTileModel {
+        let outerColor = TelemetryChartThemeMapper.ringOuterColor(for: card.outerRingHealth, in: theme)
+        let middleColor = card.middleRingHealth.map {
+            TelemetryChartThemeMapper.ringMiddleColor(for: $0, in: theme)
+        }
+        let middleTone = card.middleRingHealth.map(TelemetryChartThemeMapper.ringMiddleTone(for:)) ?? .teal
+        let trailingTop: DSTileTrailingStatus? = card.cooldownRemainingSeconds.map { cooldown in
+            .status(
+                text: AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager),
+                tone: .danger
+            )
+        }
+
+        return DSTileModel(
+            title: card.modelDisplayName,
+            subtitle: card.outerRingDetailLabel,
+            leadingRing: DSTileRingMetric(
+                outerProgress: card.outerRingRatio,
+                middleProgress: card.middleRingRatio,
+                innerProgress: card.cacheHitRatio,
+                middleTone: middleTone,
+                outerColor: outerColor,
+                middleColor: middleColor,
+                innerColor: palette.ringInnerCache,
+                centerLabel: card.outerRingPrimaryLabel
+            ),
+            trailingTop: trailingTop,
+            tags: [
+                DSTileTag(
+                    text: AppStrings.Orchestration.telemetryCacheTag(
+                        card.cacheHitPercentage,
+                        manager: languageManager
+                    ),
+                    tone: .violet,
+                    isMonospaced: true
+                )
+            ],
+            footnote: TelemetryChartThemeMapper.quotaSourceLabel(
+                for: card.outerRingSource,
+                manager: languageManager
+            )
+        )
     }
 }

@@ -54,11 +54,17 @@ package struct CacheAwareContextCompactor: Sendable {
         systemPrompt: String?,
         windowState: AgentCacheWindowState,
         shouldRunColdCacheCompaction: Bool,
-        rateLimitMode: AgentAPIRateLimitMode = .unlimited
+        rateLimitMode: AgentAPIRateLimitMode = .unlimited,
+        modelContextWindowTokens: Int? = nil
     ) -> ContextCompactionResult {
-        let effectiveTokenThreshold = rateLimitMode.isRateLimited
+        let baseThreshold = rateLimitMode.isRateLimited
             ? LLMRateLimitTokens.rateLimitedCompactionTokenThreshold
             : AgentCacheTokens.compactionTokenThreshold
+        let effectiveTokenThreshold: Int = if let window = modelContextWindowTokens, window > 0 {
+            max(1, min(baseThreshold, Int(Double(window) * AgentCacheTokens.proactiveContextWindowRatio)))
+        } else {
+            baseThreshold
+        }
         let protectedCount = rateLimitMode.isRateLimited
             ? LLMRateLimitTokens.rateLimitedProtectedRecentMessagesCount
             : AgentCacheTokens.protectedRecentMessagesCount

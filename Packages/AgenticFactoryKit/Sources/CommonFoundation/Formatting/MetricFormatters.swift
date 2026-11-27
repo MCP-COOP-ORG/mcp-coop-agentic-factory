@@ -107,6 +107,38 @@ package enum MetricFormatters: Sendable {
         return "\(safeCount)"
     }
 
+    /// Компактно форматирует целые квоты/размеры без лишнего суффикса `.0` (`200K`, `1K`, `1.5K`, `1M`).
+    package static func formatCompactCount(_ count: Int) -> String {
+        let safeCount = max(0, count)
+        let decimalScaleInt = Int(MetricFormattersTokens.decimalScaleFactor)
+        if safeCount >= MetricFormattersTokens.millionThreshold {
+            let step = Double(MetricFormattersTokens.millionThreshold) / MetricFormattersTokens.decimalScaleFactor
+            let roundedTenths = Int((Double(safeCount) / step).rounded())
+            if roundedTenths % decimalScaleInt == 0 {
+                return "\(roundedTenths / decimalScaleInt)M"
+            }
+            return formatDecimal(
+                Double(roundedTenths) / MetricFormattersTokens.decimalScaleFactor,
+                format: MetricFormattersTokens.millionsFormat
+            )
+        }
+        if safeCount >= MetricFormattersTokens.thousandThreshold {
+            let step = Double(MetricFormattersTokens.thousandThreshold) / MetricFormattersTokens.decimalScaleFactor
+            let roundedTenths = Int((Double(safeCount) / step).rounded())
+            if roundedTenths >= decimalScaleInt * MetricFormattersTokens.thousandThreshold {
+                return "1M"
+            }
+            if roundedTenths % decimalScaleInt == 0 {
+                return "\(roundedTenths / decimalScaleInt)K"
+            }
+            return formatDecimal(
+                Double(roundedTenths) / MetricFormattersTokens.decimalScaleFactor,
+                format: MetricFormattersTokens.thousandsFormat
+            )
+        }
+        return "\(safeCount)"
+    }
+
     /// Форматирует счётчик кэшированных токенов с процентом попадания: `"10.8K (76%)"` или `"0 (0%)"`.
     package static func formatCachedTokens(cached: Int, totalInput: Int) -> String {
         let safeCached = max(0, cached)

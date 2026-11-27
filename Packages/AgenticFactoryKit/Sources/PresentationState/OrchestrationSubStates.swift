@@ -254,7 +254,7 @@ package struct OrchestrationTelemetryViewState: Equatable {
         self.selectedTelemetryTurnID = nil
         self.hoveredTelemetryTurnID = nil
         self.selectedTelemetryModelKey = nil
-        self.modelRateLimitsByKey = [:]
+        self.modelRateLimitsByKey = snapshot.rateLimitsByModelKey
         self.pinnedTelemetryModelKeys = []
         self.orderedTelemetryModelKeys = []
         self.sessionUndoRollbacksCount = 0
@@ -263,6 +263,13 @@ package struct OrchestrationTelemetryViewState: Equatable {
     mutating func apply(snapshot: OrchestrationSnapshot, selectedAgentTag: AgentActorTag) {
         telemetryByAgent = snapshot.telemetryByAgent
         sessionTelemetry = snapshot.sessionTelemetry ?? snapshot.telemetryByAgent[selectedAgentTag]
+        for (modelKey, incoming) in snapshot.rateLimitsByModelKey {
+            if let existing = modelRateLimitsByKey[modelKey], existing.source == .providerHTTPHeaders {
+                modelRateLimitsByKey[modelKey] = existing.mergingSeedBaseline(incoming)
+            } else {
+                modelRateLimitsByKey[modelKey] = incoming
+            }
+        }
     }
 
     mutating func selectAgent(_ actorTag: AgentActorTag) {

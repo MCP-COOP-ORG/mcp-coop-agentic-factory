@@ -31,6 +31,7 @@ package extension AppStrings {
         static let llmRateLimitWaitKey = "logs.activity.llmRateLimitWait"
         static let llmPacingWaitKey = "logs.activity.llmPacingWait"
         static let llmChainRotatedKey = "logs.activity.llmChainRotated"
+        static let llmDailyQuotaExhaustedKey = "logs.activity.llmDailyQuotaExhausted"
         static let llmFallbackKey = "logs.activity.llmFallback"
         static let llmRequestFailedKey = "logs.activity.llmRequestFailed"
         static let llmNoModelKey = "logs.activity.llmNoModel"
@@ -195,6 +196,13 @@ package extension AppStrings {
                 manager: manager,
                 throttledModel,
                 readyModel
+            )
+        case let .llmDailyQuotaExhausted(modelTitle, limit):
+            trFormat(
+                ActivityLogTokens.llmDailyQuotaExhaustedKey,
+                manager: manager,
+                modelTitle,
+                Int64(limit)
             )
         case let .llmFallbackTriggered(failedModel, nextModel, _):
             trFormat(

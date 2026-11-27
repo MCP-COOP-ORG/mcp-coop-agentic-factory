@@ -20,6 +20,7 @@ struct PipelineCognitiveModelsRowView: View {
         static let maxVisibleModels: Int = 6
         static let rowEstimatedHeight: CGFloat = 44
         static let fallbackPrefix = "+"
+        static let subtitleSeparator = " · "
         static let thinkingMonogram = "THK"
         static let decisionMonogram = "DEC"
         static let executionMonogram = "EXC"
@@ -121,24 +122,53 @@ struct PipelineCognitiveModelsRowView: View {
             AppStrings.Orchestration.modelsNotConnected(manager: languageManager)
         }
 
-        let trailingTop: DSTileTrailingStatus? = if summary.isSessionOverride {
-            .status(
-                text: AppStrings.Orchestration.pipelineSlotSessionOverride(manager: languageManager),
-                tone: .info
-            )
-        } else if summary.resolvedModelIDs.count > 1 {
-            .metric(text: "\(Tokens.fallbackPrefix)\(summary.resolvedModelIDs.count - 1)", tone: .info)
-        } else {
-            nil
-        }
+        let quickMetrics = primaryModel.map { orchestrationStore.pipelineModelQuickMetrics(for: $0) }
+        let trailingTop = resolveTrailingTop(
+            for: slot,
+            summary: summary,
+            hasPrimaryModel: primaryModel != nil,
+            quickMetrics: quickMetrics
+        )
 
         return DSTileModel(
             titleBadge: .monogram(text: slotMonogram(for: slot), tone: slotMonogramTone(for: slot), isActive: isActive),
             title: title,
-            subtitle: AppStrings.cognitiveNodeTitle(slot, manager: languageManager),
-            subtitleIsMonospaced: false,
+            subtitle: quickMetrics?.compactMetricsLine,
+            subtitleIsMonospaced: true,
             trailingTop: trailingTop
         )
+    }
+
+    private func resolveTrailingTop(
+        for slot: AgentModelModuleKind,
+        summary: PipelineSlotResolutionSummary,
+        hasPrimaryModel: Bool,
+        quickMetrics: PipelineModelQuickMetrics?
+    ) -> DSTileTrailingStatus? {
+        if let cooldown = quickMetrics?.cooldownRemainingSeconds {
+            return .status(
+                text: AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager),
+                tone: .danger
+            )
+        }
+        let isFailover = (quickMetrics?.isFallbackActive == true)
+            || (hasPrimaryModel && orchestrationStore.isSlotLatestStepFailover(for: slot))
+        if isFailover {
+            return .status(
+                text: AppStrings.Orchestration.modelsFallbackSuffix(manager: languageManager),
+                tone: .warning
+            )
+        }
+        if summary.isSessionOverride {
+            return .status(
+                text: AppStrings.Orchestration.pipelineSlotSessionOverride(manager: languageManager),
+                tone: .info
+            )
+        }
+        if summary.resolvedModelIDs.count > 1 {
+            return .metric(text: "\(Tokens.fallbackPrefix)\(summary.resolvedModelIDs.count - 1)", tone: .info)
+        }
+        return nil
     }
 
     private func slotMonogram(for slot: AgentModelModuleKind) -> String {
@@ -256,16 +286,33 @@ struct PipelineCognitiveModelsRowView: View {
         let chainIndex = summary.resolvedModelIDs.firstIndex(of: model.id)
         let isEnabled = chainIndex != nil
         let showDefaultBadge = summary.showsDefaultFallbackBadge && model.isDefault
+        let metrics = orchestrationStore.pipelineModelQuickMetrics(for: model)
+        let baseSubtitle = showDefaultBadge
+            ? AppStrings.Orchestration.pipelineSlotDefaultBadge(manager: languageManager)
+            : model.provider
+        let statusSegment: String? = if let cooldown = metrics.cooldownRemainingSeconds {
+            AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager)
+        } else {
+            metrics.popoverStatusText
+        }
+        let combinedSubtitle = if let statusSegment {
+            "\(baseSubtitle)\(Tokens.subtitleSeparator)\(statusSegment)"
+        } else {
+            baseSubtitle
+        }
+        let rowTone: DSTone = switch metrics.quotaHealth {
+        case .critical: .danger
+        case .warning: .warning
+        case .healthy: isEnabled ? .accent : .neutral
+        }
 
         return HStack(spacing: DSSpacing.xs) {
             DSPopoverOptionRow(
                 title: model.title,
-                subtitle: showDefaultBadge
-                    ? AppStrings.Orchestration.pipelineSlotDefaultBadge(manager: languageManager)
-                    : model.provider,
+                subtitle: combinedSubtitle,
                 systemImage: AppSymbols.cpu,
                 isSelected: isEnabled,
-                tone: isEnabled ? .accent : .neutral,
+                tone: rowTone,
                 accessibilityID: AppAccessibilityIDs.Orchestration.pipelineModelOption(model.id.uuidString)
             ) {
                 Task {

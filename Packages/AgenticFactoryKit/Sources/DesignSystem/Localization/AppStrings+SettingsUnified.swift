@@ -22,6 +22,24 @@ package extension AppStrings.Settings {
         static let connectorsToolsCountFormat = "settings.connectors.toolsCountFormat"
         static let modelsInlineAddTitle = "settings.models.section.add"
         static let modelsInlineEditTitle = "settings.models.editTitle"
+        static let modelsAddButton = "settings.models.addButton"
+        static let modelAdvancedSectionTitle = "settings.models.advanced.sectionTitle"
+        static let modelQuotasLabel = "settings.models.advanced.quotasLabel"
+        static let modelPricingLabel = "settings.models.advanced.pricingLabel"
+        static let modelMetadataValidationError = "settings.models.advanced.validationError"
+        static let modelFieldRPM = "settings.models.field.rpm"
+        static let modelFieldRPMPlaceholder = "settings.models.field.rpmPlaceholder"
+        static let modelFieldTPM = "settings.models.field.tpm"
+        static let modelFieldTPMPlaceholder = "settings.models.field.tpmPlaceholder"
+        static let modelFieldRPD = "settings.models.field.rpd"
+        static let modelFieldRPDPlaceholder = "settings.models.field.rpdPlaceholder"
+        static let modelFieldContextWindow = "settings.models.field.contextWindow"
+        static let modelFieldContextWindowPlaceholder = "settings.models.field.contextWindowPlaceholder"
+        static let modelFieldPriceInput = "settings.models.field.priceInput"
+        static let modelFieldPriceOutput = "settings.models.field.priceOutput"
+        static let modelFieldPriceCacheRead = "settings.models.field.priceCacheRead"
+        static let modelFieldPriceCacheWrite = "settings.models.field.priceCacheWrite"
+        static let modelFieldPricePlaceholder = "settings.models.field.pricePlaceholder"
     }
 
     static func sidebarSettingsGroup(manager: LanguageManager? = nil) -> String {
@@ -90,5 +108,77 @@ package extension AppStrings.Settings {
 
     static func modelsInlineEditTitle(manager: LanguageManager? = nil) -> String {
         AppStrings.tr(UnifiedKeys.modelsInlineEditTitle, manager: manager)
+    }
+
+    static func modelsAddButton(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelsAddButton, manager: manager)
+    }
+
+    static func modelAdvancedSectionTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelAdvancedSectionTitle, manager: manager)
+    }
+
+    static func modelQuotasLabel(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelQuotasLabel, manager: manager)
+    }
+
+    static func modelPricingLabel(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelPricingLabel, manager: manager)
+    }
+
+    static func modelMetadataValidationError(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelMetadataValidationError, manager: manager)
+    }
+
+    static func modelFieldRPM(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldRPM, manager: manager)
+    }
+
+    static func modelFieldRPMPlaceholder(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldRPMPlaceholder, manager: manager)
+    }
+
+    static func modelFieldTPM(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldTPM, manager: manager)
+    }
+
+    static func modelFieldTPMPlaceholder(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldTPMPlaceholder, manager: manager)
+    }
+
+    static func modelFieldRPD(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldRPD, manager: manager)
+    }
+
+    static func modelFieldRPDPlaceholder(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldRPDPlaceholder, manager: manager)
+    }
+
+    static func modelFieldContextWindow(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldContextWindow, manager: manager)
+    }
+
+    static func modelFieldContextWindowPlaceholder(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldContextWindowPlaceholder, manager: manager)
+    }
+
+    static func modelFieldPriceInput(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldPriceInput, manager: manager)
+    }
+
+    static func modelFieldPriceOutput(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldPriceOutput, manager: manager)
+    }
+
+    static func modelFieldPriceCacheRead(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldPriceCacheRead, manager: manager)
+    }
+
+    static func modelFieldPriceCacheWrite(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldPriceCacheWrite, manager: manager)
+    }
+
+    static func modelFieldPricePlaceholder(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.modelFieldPricePlaceholder, manager: manager)
     }
 }

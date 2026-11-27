@@ -15,6 +15,7 @@ package extension AppStrings {
         static let requestSucceededKey = "runtime.llm.requestSucceeded"
         static let requestFailedKey = "runtime.llm.requestFailed"
         static let rateLimitCooldownKey = "runtime.llm.rateLimit.cooldownRetry"
+        static let dailyQuotaExhaustedKey = "runtime.llm.rateLimit.dailyQuotaExhausted"
         static let fallbackTriggeredKey = "runtime.llm.fallbackTriggered"
         static let externalHookBlockedKey = "runtime.hook.externalBlockedDigest"
         static let sessionStartScratchKey = "runtime.sessionStart.scratchVerified"
@@ -112,6 +113,13 @@ package extension AppStrings {
                 waitSeconds,
                 attempt,
                 maxAttempts
+            )
+        case let .llmDailyQuotaExhausted(modelTitle, limit):
+            trFormat(
+                DiagnosticTokens.dailyQuotaExhaustedKey,
+                manager: manager,
+                modelTitle,
+                Int64(limit)
             )
         default:
             nil

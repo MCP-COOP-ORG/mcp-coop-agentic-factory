@@ -115,18 +115,11 @@ extension CognitiveNodeChainExecutor {
         let preMaskedMessages = promptCacheCoordinator.applyExistingCompactedPassports(
             to: request.messages, branchKey: branchKey
         )
-        let compactionResult = CacheAwareContextCompactor.compactIfNeeded(
-            messages: preMaskedMessages, systemPrompt: effectiveSystemPrompt,
-            windowState: prefixPrep.windowState,
-            shouldRunColdCacheCompaction: prefixPrep.shouldRunColdCacheCompaction,
-            rateLimitMode: rateLimitMode
+        let compactionResult = runContextCompaction(
+            request: request, branchKey: branchKey,
+            preMaskedMessages: preMaskedMessages, effectiveSystemPrompt: effectiveSystemPrompt,
+            prefixPrep: prefixPrep
         )
-        if compactionResult.compactionApplied {
-            promptCacheCoordinator.rememberCompactedPassports(from: compactionResult.messages, branchKey: branchKey)
-            readCacheStore.invalidateBranchOnCommandOrCompaction(
-                sessionID: request.sessionID, actorTag: request.actorTag, moduleKind: request.moduleKind
-            )
-        }
 
         let effectiveMessages = BranchPromptCacheCoordinator.appendingContextDeltaIfNeeded(
             prefixPrep.contextGraphDeltaBlock, to: compactionResult.messages
@@ -152,6 +145,35 @@ extension CognitiveNodeChainExecutor {
             resolvedProgressiveSaved: resolvedProgressiveSaved,
             consumedReadMetrics: consumedReadMetrics
         )
+    }
+
+    private func runContextCompaction(
+        request: StepFallbackRequest,
+        branchKey: AgentBranchCacheKey,
+        preMaskedMessages: [LLMChatMessage],
+        effectiveSystemPrompt: String?,
+        prefixPrep: BranchPrefixPreparationResult
+    ) -> ContextCompactionResult {
+        let activeModel = request.chain.first {
+            !failoverRunner.rateLimitCoordinator.isDailyQuotaExhausted(for: $0)
+        } ?? request.chain.first
+        let compactionResult = CacheAwareContextCompactor.compactIfNeeded(
+            messages: preMaskedMessages,
+            systemPrompt: effectiveSystemPrompt,
+            windowState: prefixPrep.windowState,
+            shouldRunColdCacheCompaction: prefixPrep.shouldRunColdCacheCompaction,
+            rateLimitMode: rateLimitMode,
+            modelContextWindowTokens: activeModel?.telemetryMetadata?.contextWindowTokens
+        )
+        if compactionResult.compactionApplied {
+            promptCacheCoordinator.rememberCompactedPassports(from: compactionResult.messages, branchKey: branchKey)
+            readCacheStore.invalidateBranchOnCommandOrCompaction(
+                sessionID: request.sessionID,
+                actorTag: request.actorTag,
+                moduleKind: request.moduleKind
+            )
+        }
+        return compactionResult
     }
 
     func executeStreamAttempt(

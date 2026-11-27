@@ -145,7 +145,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
     }
 
     @Test
-    func `All 19 RuntimeDiagnosticCode cases localize into distinct EN and RU messages`() {
+    func `All 20 RuntimeDiagnosticCode cases localize into distinct EN and RU messages`() {
         let codes: [RuntimeDiagnosticCode] = [
             .llmNoModelConfigured,
             .llmRateLimitChainRotated(throttledModel: "Model-A", readyModel: "Model-B"),
@@ -154,6 +154,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             .llmRequestSucceeded(modelTitle: "Sonnet"),
             .llmRequestFailed(modelTitle: "Sonnet", reason: "502"),
             .llmRateLimitCooldownRetry(modelTitle: "Gemini", waitSeconds: 12, attempt: 1, maxAttempts: 3),
+            .llmDailyQuotaExhausted(modelTitle: "Gemini", limit: 100),
             .llmFallbackTriggered(failedModel: "Primary", nextModel: "Backup", reason: "timeout"),
             .externalHookBlockedDigest,
             .sessionStartScratchVerified,
@@ -168,11 +169,17 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             .changesAllFilesReverted(count: 5)
         ]
 
-        #expect(codes.count == 19)
+        #expect(codes.count == 20)
         for code in codes {
             assertBilingualDistinct { manager in
                 AppStrings.diagnosticMessage(code, manager: manager)
             }
+        }
+        assertBilingualDistinct { manager in
+            AppStrings.activityLogTitle(
+                for: .llmDailyQuotaExhausted(modelTitle: "Gemini", limit: 100),
+                manager: manager
+            )
         }
 
         let enFallback = AppStrings.diagnosticMessage(
@@ -434,5 +441,28 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             #expect(!AppStrings.externalIDETitle(ide, manager: ru).isEmpty)
         }
         assertBilingualDistinct { AppStrings.customExternalIDELabel(manager: $0) }
+        verifyModelAccordionAndMetadataSettingsLocalizers()
+    }
+
+    private func verifyModelAccordionAndMetadataSettingsLocalizers() {
+        assertBilingualDistinct { AppStrings.Settings.modelsEmpty(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelsAddButton(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelAdvancedSectionTitle(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelQuotasLabel(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelPricingLabel(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelMetadataValidationError(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldRPM(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldRPMPlaceholder(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldTPM(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldTPMPlaceholder(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldRPD(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldRPDPlaceholder(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldContextWindow(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldContextWindowPlaceholder(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldPriceInput(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldPriceOutput(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldPriceCacheRead(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldPriceCacheWrite(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.modelFieldPricePlaceholder(manager: $0) }
     }
 }

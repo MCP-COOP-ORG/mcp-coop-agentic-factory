@@ -180,6 +180,42 @@ struct AgentCachingAndCompactorTests {
         #expect(compactedCold.messages[5].content == errorToolOutput)
     }
 
+    @Test
+    func `CacheAwareContextCompactor triggers proactive compaction above 80% of modelContextWindowTokens`() {
+        let errorToolOutput = String(repeating: "Compiler error diagnostics for failed build step\n", count: 40)
+        let history = makeCompactorTestHistory(errorToolOutput: errorToolOutput)
+        let estimatedTokens = CacheAwareContextCompactor.estimateConversationTokens(
+            systemPrompt: "System",
+            messages: history
+        )
+
+        // При окне модели значительно больше текущего объёма (< 80%) на горячем кэше компакция не запускается
+        let wideWindow = estimatedTokens * 4
+        let belowThreshold = CacheAwareContextCompactor.compactIfNeeded(
+            messages: history,
+            systemPrompt: "System",
+            windowState: .hot,
+            shouldRunColdCacheCompaction: false,
+            rateLimitMode: .unlimited,
+            modelContextWindowTokens: wideWindow
+        )
+        #expect(!belowThreshold.compactionApplied)
+
+        // При заполнении >= 80% от modelContextWindowTokens срабатывает проактивная компакция даже в .unlimited + .hot
+        let tightWindow = max(1, Int(Double(estimatedTokens) / AgentCacheTokens.proactiveContextWindowRatio))
+        let aboveThreshold = CacheAwareContextCompactor.compactIfNeeded(
+            messages: history,
+            systemPrompt: "System",
+            windowState: .hot,
+            shouldRunColdCacheCompaction: false,
+            rateLimitMode: .unlimited,
+            modelContextWindowTokens: tightWindow
+        )
+        #expect(aboveThreshold.compactionApplied)
+        #expect(aboveThreshold.compactedMessagesCount == 2)
+        #expect(aboveThreshold.savedTokens > 0)
+    }
+
     private func makeCompactorTestHistory(errorToolOutput: String) -> [LLMChatMessage] {
         let heavyReadOutput = String(
             repeating: "// Detailed source line for compaction check with full signature\n",

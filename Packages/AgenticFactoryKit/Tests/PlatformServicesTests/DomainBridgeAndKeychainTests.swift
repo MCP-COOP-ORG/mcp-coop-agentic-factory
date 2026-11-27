@@ -104,6 +104,7 @@ struct DomainBridgeAndKeychainTests {
             .llmRequestSucceeded(modelTitle: "Claude Sonnet"),
             .llmRequestFailed(modelTitle: "Claude Sonnet", reason: "HTTP 503"),
             .llmRateLimitCooldownRetry(modelTitle: "Gemini Pro", waitSeconds: 12, attempt: 1, maxAttempts: 3),
+            .llmDailyQuotaExhausted(modelTitle: "Gemini Pro", limit: 250),
             .llmFallbackTriggered(failedModel: "Gemini Pro", nextModel: "Claude Sonnet", reason: "429"),
             .externalHookBlockedDigest,
             .sessionStartScratchVerified,

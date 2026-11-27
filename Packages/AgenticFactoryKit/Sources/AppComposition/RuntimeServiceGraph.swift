@@ -115,6 +115,7 @@ package final class RuntimeServiceGraph {
     package let agentCatalogStore: AgentCatalogStore
     package let projectConfigStore: ProjectConfigStore
     package let eventBus: AgentEventBus
+    package let dailyQuotaStore: ModelDailyQuotaStore
     package let sessionEventStore: JSONLSessionEventStore
     package let artifactStore: any SessionArtifactStoring
     package let changesScanner: any WorkspaceChangesScanning
@@ -174,6 +175,7 @@ package final class RuntimeServiceGraph {
         self.agentCatalogStore = ws.agentCatalogStore
         self.projectConfigStore = ws.projectConfigStore
         self.eventBus = ws.eventBus
+        self.dailyQuotaStore = ws.dailyQuotaStore
         self.sessionEventStore = ws.sessionEventStore
         self.artifactStore = ws.artifactStore
         self.changesScanner = ws.changesScanner

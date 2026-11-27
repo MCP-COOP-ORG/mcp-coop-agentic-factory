@@ -67,24 +67,26 @@ package extension OrchestrationStore {
         }
     }
 
-    /// Сохраняет свежий эфемерный снимок rate-limit квот модели (с сохранением накопленного failoverCount).
+    /// Сохраняет свежий эфемерный снимок rate-limit квот модели (с сохранением накопленного failoverCount и
+    /// комбинированием HTTP + локальных суточных RPD лимитов).
     func applyModelRateLimit(_ snapshot: LLMProviderRateLimitSnapshot) {
-        let previousFailovers = modelRateLimitsByKey[snapshot.modelKey]?.failoverCount ?? 0
-        let merged = LLMProviderRateLimitSnapshot(
-            modelKey: snapshot.modelKey,
-            updatedAt: snapshot.updatedAt,
-            requestsLimit: snapshot.requestsLimit,
-            requestsRemaining: snapshot.requestsRemaining,
-            requestsResetAt: snapshot.requestsResetAt,
-            tokensLimit: snapshot.tokensLimit,
-            tokensRemaining: snapshot.tokensRemaining,
-            tokensResetAt: snapshot.tokensResetAt,
-            cooldownUntil: snapshot.cooldownUntil,
-            isRateLimited429: snapshot.isRateLimited429,
-            failoverCount: max(previousFailovers, snapshot.failoverCount),
-            source: snapshot.source
+        if let existing = modelRateLimitsByKey[snapshot.modelKey] {
+            modelRateLimitsByKey[snapshot.modelKey] = existing.mergingIncomingUpdate(snapshot)
+        } else {
+            modelRateLimitsByKey[snapshot.modelKey] = snapshot
+        }
+    }
+
+    /// Вручную сбрасывает суточный счётчик `RPD` модели через порт оркестрации.
+    func resetModelDailyQuota(modelKey: String) async {
+        await runSessionPortAction(
+            operation: { _ in try await self.port.resetModelDailyQuota(modelKey) },
+            onSuccess: { _ in
+                if let reset = self.modelRateLimitsByKey[modelKey]?.resettingDailyQuota() {
+                    self.modelRateLimitsByKey[modelKey] = reset
+                }
+            }
         )
-        modelRateLimitsByKey[snapshot.modelKey] = merged
     }
 
     /// Регистрирует синхронный откат `Undo` в рамках активной сессии для метрик надёжности.

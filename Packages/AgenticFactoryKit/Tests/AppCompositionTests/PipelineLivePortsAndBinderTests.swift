@@ -159,4 +159,53 @@ struct PipelineLivePortsAndBinderTests {
         #expect(container.workbench.orchestration.liveActivity.activeHarnessCategories.contains(.hooks))
         #expect(container.workbench.orchestration.lifecycleState(for: .subAgent(index: 1)) == .working)
     }
+
+    @Test
+    func `RuntimeServiceGraph подключает ModelDailyQuotaStore и resetModelDailyQuota обновляет OrchestrationStore`(
+    ) async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        let model = LLMModelDescriptor(
+            title: "Daily Capped Model",
+            provider: "OpenAI",
+            modelIdentifier: "gpt-5-daily",
+            recommendedTag: .thinking,
+            isDefault: true,
+            telemetryMetadata: LLMModelTelemetryMetadata(rateLimitRequestsPerDay: 2)
+        )
+        try container.services.modelCatalogStore.saveCatalogConfiguration(
+            LLMModelCatalogConfiguration(models: [model])
+        )
+        let modelKey = container.services.kernel.rateLimitCoordinator.modelKey(for: model)
+        container.services.dailyQuotaStore.incrementDailyUsage(for: modelKey)
+        container.services.dailyQuotaStore.incrementDailyUsage(for: modelKey)
+
+        await container.bootstrap()
+        await container.workbench.projects.createScratchSession()
+        await container.eventBinder.waitForPendingSessionReload()
+
+        let sessionID = try #require(container.workbench.projects.selectedSessionID)
+        await container.workbench.orchestration.loadOrchestration(for: sessionID)
+
+        let initialLimit = container.workbench.orchestration.modelRateLimitsByKey[modelKey]
+        #expect(initialLimit?.dailyRequestsLimit == 2)
+        #expect(initialLimit?.dailyRequestsRemaining == 0)
+        #expect(initialLimit?.isDailyQuotaExhausted == true)
+
+        await container.workbench.orchestration.resetModelDailyQuota(modelKey: modelKey)
+
+        for _ in 0 ..< 25 {
+            if container.workbench.orchestration.modelRateLimitsByKey[modelKey]?.dailyRequestsRemaining == 2 {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        let afterReset = container.workbench.orchestration.modelRateLimitsByKey[modelKey]
+        #expect(afterReset?.dailyRequestsLimit == 2)
+        #expect(afterReset?.dailyRequestsRemaining == 2)
+        #expect(afterReset?.isDailyQuotaExhausted == false)
+        #expect(container.services.dailyQuotaStore.dailyUsedCount(for: modelKey) == 0)
+    }
 }

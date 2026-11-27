@@ -33,12 +33,24 @@ package extension AppStrings {
             static let ringsSectionTitle = "telemetry.rings.sectionTitle"
             static let ringsCacheLabel = "telemetry.rings.cacheLabel"
             static let ringsCooldownFormat = "telemetry.rings.cooldownFormat"
+            static let ringsDetailsTooltip = "telemetry.rings.detailsTooltip"
             static let ringsSourceHTTP = "telemetry.rings.source.http"
             static let ringsSourceThrottle = "telemetry.rings.source.throttle"
             static let ringsSourceContext = "telemetry.rings.source.context"
             static let ringsSourceShare = "telemetry.rings.source.share"
             static let ringsEmptyModels = "telemetry.rings.emptyModels"
             static let ringsPinTooltip = "telemetry.rings.pinTooltip"
+            static let ringsPopoverTitle = "telemetry.rings.popover.title"
+            static let ringsPopoverQuotasSection = "telemetry.rings.popover.quotasSection"
+            static let ringsPopoverRPMLabel = "telemetry.rings.popover.rpmLabel"
+            static let ringsPopoverTPMLabel = "telemetry.rings.popover.tpmLabel"
+            static let ringsPopoverRPDLabel = "telemetry.rings.popover.rpdLabel"
+            static let ringsPopoverContextLabel = "telemetry.rings.popover.contextLabel"
+            static let ringsPopoverCacheHitLabel = "telemetry.rings.popover.cacheHitLabel"
+            static let ringsPopoverCostLabel = "telemetry.rings.popover.costLabel"
+            static let ringsPopoverNoQuotas = "telemetry.rings.popover.noQuotasConfigured"
+            static let ringsPopoverDailyResetFormat = "telemetry.rings.popover.dailyResetFormat"
+            static let ringsPopoverResetDailyQuota = "telemetry.rings.popover.resetDailyQuotaButton"
 
             static let economicsTitle = "telemetry.analytics.economicsTitle"
             static let economicsCostLabel = "telemetry.analytics.economicsCostLabel"
@@ -183,6 +195,54 @@ package extension AppStrings {
 
         package static func ringsPinTooltip(manager: LanguageManager = .shared) -> String {
             AppStrings.tr(Keys.ringsPinTooltip, manager: manager)
+        }
+
+        package static func ringsDetailsTooltip(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsDetailsTooltip, manager: manager)
+        }
+
+        package static func ringsPopoverTitle(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverTitle, manager: manager)
+        }
+
+        package static func ringsPopoverQuotasSection(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverQuotasSection, manager: manager)
+        }
+
+        package static func ringsPopoverRPMLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverRPMLabel, manager: manager)
+        }
+
+        package static func ringsPopoverTPMLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverTPMLabel, manager: manager)
+        }
+
+        package static func ringsPopoverRPDLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverRPDLabel, manager: manager)
+        }
+
+        package static func ringsPopoverContextLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverContextLabel, manager: manager)
+        }
+
+        package static func ringsPopoverCacheHitLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverCacheHitLabel, manager: manager)
+        }
+
+        package static func ringsPopoverCostLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverCostLabel, manager: manager)
+        }
+
+        package static func ringsPopoverNoQuotas(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverNoQuotas, manager: manager)
+        }
+
+        package static func ringsPopoverDailyReset(timeText: String, manager: LanguageManager = .shared) -> String {
+            AppStrings.trFormat(Keys.ringsPopoverDailyResetFormat, manager: manager, timeText)
+        }
+
+        package static func ringsPopoverResetDailyQuota(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ringsPopoverResetDailyQuota, manager: manager)
         }
 
         package static func economicsTitle(manager: LanguageManager = .shared) -> String {

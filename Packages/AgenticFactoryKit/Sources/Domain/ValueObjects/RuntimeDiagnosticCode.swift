@@ -25,6 +25,9 @@ private enum RuntimeDiagnosticTokens {
     static let cooldownRetryInfix = " s for window reset (retry "
     static let cooldownSlash = "/"
     static let cooldownSuffix = ")..."
+    static let dailyQuotaExhaustedPrefix = "Daily RPD quota exhausted for \""
+    static let dailyQuotaExhaustedInfix = "\" ("
+    static let dailyQuotaExhaustedSuffix = " RPD)."
     static let fallbackPrefix = "Model \""
     static let fallbackReasonInfix = "\" failed: "
     static let fallbackNextInfix = ". Falling back to \""
@@ -72,6 +75,7 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
     case llmRequestSucceeded(modelTitle: String)
     case llmRequestFailed(modelTitle: String, reason: String)
     case llmRateLimitCooldownRetry(modelTitle: String, waitSeconds: Int, attempt: Int, maxAttempts: Int)
+    case llmDailyQuotaExhausted(modelTitle: String, limit: Int)
     case llmFallbackTriggered(failedModel: String, nextModel: String, reason: String)
     case externalHookBlockedDigest
     case sessionStartScratchVerified
@@ -114,6 +118,8 @@ package enum RuntimeDiagnosticCode: Sendable, Equatable, Hashable, Codable {
             return "\(RuntimeDiagnosticTokens.requestFailedPrefix)\(modelTitle)\(RuntimeDiagnosticTokens.requestFailedInfix)\(reason)"
         case let .llmRateLimitCooldownRetry(modelTitle, waitSeconds, attempt, maxAttempts):
             return "\(RuntimeDiagnosticTokens.cooldownPrefix)\(modelTitle)\(RuntimeDiagnosticTokens.cooldownWaitingInfix)\(waitSeconds)\(RuntimeDiagnosticTokens.cooldownRetryInfix)\(attempt)\(RuntimeDiagnosticTokens.cooldownSlash)\(maxAttempts)\(RuntimeDiagnosticTokens.cooldownSuffix)"
+        case let .llmDailyQuotaExhausted(modelTitle, limit):
+            return "\(RuntimeDiagnosticTokens.dailyQuotaExhaustedPrefix)\(modelTitle)\(RuntimeDiagnosticTokens.dailyQuotaExhaustedInfix)\(limit)\(RuntimeDiagnosticTokens.dailyQuotaExhaustedSuffix)"
         case let .llmFallbackTriggered(failedModel, nextModel, reason):
             return "\(RuntimeDiagnosticTokens.fallbackPrefix)\(failedModel)\(RuntimeDiagnosticTokens.fallbackReasonInfix)\(reason)\(RuntimeDiagnosticTokens.fallbackNextInfix)\(nextModel)\(RuntimeDiagnosticTokens.fallbackSuffix)"
         case .externalHookBlockedDigest:

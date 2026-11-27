@@ -11,6 +11,9 @@ enum TelemetryObservatoryTokens: Sendable {
     static let turnLabelPrefix = "T"
     static let ringWarningThresholdRatio: Double = 0.30
     static let ringDangerThresholdRatio: Double = 0.10
+    static let quotaBarWarningUsedRatio: Double = 0.80
+    static let quotaBarCriticalUsedRatio: Double = 1.0
+    static let ratioTieEpsilon: Double = 0.0001
     static let p95Quantile: Double = 0.95
     static let minimumGenerationDurationMilliseconds: Int = 1
     static let millisecondsPerSecond: Double = SharedUnitTokens.millisecondsPerSecond
@@ -46,6 +49,18 @@ package enum TelemetryRingHealthState: Sendable, Equatable, Hashable {
             return .critical
         }
         if remainingRatio <= TelemetryObservatoryTokens.ringWarningThresholdRatio {
+            return .warning
+        }
+        return .healthy
+    }
+
+    package static func fromUsage(used: Int, limit: Int) -> TelemetryRingHealthState {
+        let safeLimit = max(1, limit)
+        let usedRatio = Double(max(0, used)) / Double(safeLimit)
+        if usedRatio >= TelemetryObservatoryTokens.quotaBarCriticalUsedRatio {
+            return .critical
+        }
+        if usedRatio >= TelemetryObservatoryTokens.quotaBarWarningUsedRatio {
             return .warning
         }
         return .healthy
@@ -213,6 +228,86 @@ package struct TelemetrySummaryBarProjection: Sendable, Equatable, Hashable {
     }
 }
 
+/// Проекция одной полосы квоты или использования ресурса для поповера детализации модели.
+package struct TelemetryQuotaBarProjection: Sendable, Equatable, Hashable {
+    package let used: Int
+    package let limit: Int
+    package let remainingRatio: Double
+    package let health: TelemetryRingHealthState
+    package let formattedUsedLimit: String
+
+    package var remaining: Int {
+        max(0, limit - used)
+    }
+
+    package var usedRatio: Double {
+        min(
+            TelemetryObservatoryTokens.fullRatio,
+            max(TelemetryObservatoryTokens.zeroRatio, Double(used) / Double(max(1, limit)))
+        )
+    }
+
+    package init(
+        used: Int,
+        limit: Int,
+        remainingRatio: Double,
+        health: TelemetryRingHealthState,
+        formattedUsedLimit: String
+    ) {
+        self.used = max(0, used)
+        self.limit = max(1, limit)
+        self.remainingRatio = min(
+            TelemetryObservatoryTokens.fullRatio,
+            max(TelemetryObservatoryTokens.zeroRatio, remainingRatio)
+        )
+        self.health = health
+        self.formattedUsedLimit = formattedUsedLimit
+    }
+}
+
+/// Детализированная разбивка квот, контекста, кэша и стоимости модели для 3-барного поповера.
+package struct TelemetryModelQuotaBreakdown: Sendable, Equatable, Hashable {
+    package let rpm: TelemetryQuotaBarProjection?
+    package let tpm: TelemetryQuotaBarProjection?
+    package let rpd: TelemetryQuotaBarProjection?
+    package let contextWindow: TelemetryQuotaBarProjection?
+    package let cacheHitPercentage: Int
+    package let estimatedCostUSD: Double?
+    package let dailyResetAt: Date?
+    package let canResetDailyQuota: Bool
+
+    package static let empty = Self(
+        rpm: nil,
+        tpm: nil,
+        rpd: nil,
+        contextWindow: nil,
+        cacheHitPercentage: 0,
+        estimatedCostUSD: nil,
+        dailyResetAt: nil,
+        canResetDailyQuota: false
+    )
+
+    package init(
+        rpm: TelemetryQuotaBarProjection?,
+        tpm: TelemetryQuotaBarProjection?,
+        rpd: TelemetryQuotaBarProjection?,
+        contextWindow: TelemetryQuotaBarProjection?,
+        cacheHitPercentage: Int,
+        estimatedCostUSD: Double?,
+        dailyResetAt: Date?,
+        canResetDailyQuota: Bool
+    ) {
+        self.rpm = rpm
+        self.tpm = tpm
+        self.rpd = rpd
+        self.contextWindow = contextWindow
+        self.cacheHitPercentage = max(0, min(100, cacheHitPercentage))
+        self.estimatedCostUSD = estimatedCostUSD
+        self.dailyResetAt = dailyResetAt
+        self.canResetDailyQuota = canResetDailyQuota
+    }
+}
+
 /// Проекция карточки модели с концентрическими кольцами Apple Health (Зона 2).
 package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatable, Hashable {
     package let id: String
@@ -226,6 +321,8 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
     package let outerRingSource: LLMQuotaMeasurementSource
     package let outerRingPrimaryLabel: String
     package let outerRingDetailLabel: String
+    package let middleRingRatio: Double?
+    package let middleRingHealth: TelemetryRingHealthState?
     package let cacheHitRatio: Double
     package let cacheHitPercentage: Int
     package let totalTokensUsed: Int
@@ -235,6 +332,7 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
     package let failoverCount: Int
     package let isActiveInSession: Bool
     package let isPinned: Bool
+    package let quotaBreakdown: TelemetryModelQuotaBreakdown
 
     package init(
         modelKey: String,
@@ -247,6 +345,8 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
         outerRingSource: LLMQuotaMeasurementSource,
         outerRingPrimaryLabel: String,
         outerRingDetailLabel: String,
+        middleRingRatio: Double? = nil,
+        middleRingHealth: TelemetryRingHealthState? = nil,
         cacheHitRatio: Double,
         cacheHitPercentage: Int,
         totalTokensUsed: Int,
@@ -255,7 +355,8 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
         cooldownRemainingSeconds: Int?,
         failoverCount: Int,
         isActiveInSession: Bool,
-        isPinned: Bool = false
+        isPinned: Bool = false,
+        quotaBreakdown: TelemetryModelQuotaBreakdown = .empty
     ) {
         self.id = modelKey
         self.modelKey = modelKey
@@ -271,6 +372,13 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
         self.outerRingSource = outerRingSource
         self.outerRingPrimaryLabel = outerRingPrimaryLabel
         self.outerRingDetailLabel = outerRingDetailLabel
+        self.middleRingRatio = middleRingRatio.map {
+            min(
+                TelemetryObservatoryTokens.fullRatio,
+                max(TelemetryObservatoryTokens.zeroRatio, $0)
+            )
+        }
+        self.middleRingHealth = middleRingHealth
         self.cacheHitRatio = min(
             TelemetryObservatoryTokens.fullRatio,
             max(TelemetryObservatoryTokens.zeroRatio, cacheHitRatio)
@@ -283,6 +391,7 @@ package struct TelemetryModelRingCardProjection: Identifiable, Sendable, Equatab
         self.failoverCount = max(0, failoverCount)
         self.isActiveInSession = isActiveInSession
         self.isPinned = isPinned
+        self.quotaBreakdown = quotaBreakdown
     }
 }
 

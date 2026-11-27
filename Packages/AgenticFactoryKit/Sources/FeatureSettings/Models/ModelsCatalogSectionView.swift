@@ -1,6 +1,6 @@
 // ABOUTME: FeatureSettings/Models/ModelsCatalogSectionView.swift
-// ROLE: Раздел Models единого окна настроек: список подключённых моделей и инлайн-форма редактирования ModelEditorFormView.
-// BOUNDARIES: Pure SwiftUI поверх SettingsStore и DesignSystem; без прямого Keychain или EngineRuntime.
+// ROLE: Одиночный аккордеон каталога моделей в настройках: кнопка добавления сверху и инлайн-раскрытие ModelEditorFormView.
+// BOUNDARIES: Pure SwiftUI поверх SettingsStore, ModelAccordionState и DesignSystem; без прямого Keychain или EngineRuntime.
 // CONTEXT: Модуль FeatureSettings (Models) пакета AgenticFactoryKit.
 
 import DesignSystem
@@ -10,7 +10,7 @@ import SwiftUI
 
 struct ModelsCatalogSectionView: View {
     private enum AnchorTokens {
-        static let modelFormID = "settings.models.inlineForm"
+        static let addModelFormID = "settings.models.addForm"
     }
 
     @Environment(SettingsStore.self) private var settingsStore
@@ -20,7 +20,7 @@ struct ModelsCatalogSectionView: View {
     let initialEditingModelID: UUID?
     let onScrollToAnchor: (String) -> Void
 
-    @State private var editingModel: LLMModelDescriptor?
+    @State private var accordionState: ModelAccordionState = .collapsed
 
     init(
         initialEditingModelID: UUID? = nil,
@@ -42,7 +42,6 @@ struct ModelsCatalogSectionView: View {
             )
 
             connectedModelsSection
-            inlineEditorCard
         }
         .onAppear {
             applyInitialEditingModel(initialEditingModelID)
@@ -54,65 +53,121 @@ struct ModelsCatalogSectionView: View {
 
     private var connectedModelsSection: some View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
-            Text(AppStrings.Settings.modelsSectionCatalog(manager: languageManager))
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
+            catalogHeaderRow
+
+            if accordionState.isAddingNew {
+                addModelInlineCard
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
 
             if settingsStore.models.isEmpty {
-                DSSurfaceCard(padding: DSSpacing.md) {
-                    Text(AppStrings.Settings.modelsEmpty(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if !accordionState.isAddingNew {
+                    DSSurfaceCard(padding: DSSpacing.md) {
+                        Text(AppStrings.Settings.modelsEmpty(manager: languageManager))
+                            .font(DSTypography.caption)
+                            .foregroundStyle(theme.textMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             } else {
-                LazyVStack(alignment: .leading, spacing: DSSpacing.xs) {
+                VStack(alignment: .leading, spacing: DSSpacing.xs) {
                     ForEach(settingsStore.models) { model in
-                        modelRowCard(for: model)
+                        modelAccordionCard(for: model)
                     }
                 }
             }
         }
     }
 
-    private var inlineEditorCard: some View {
-        DSSurfaceCard {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                Text(
-                    editingModel == nil
-                        ? AppStrings.Settings.modelsInlineAddTitle(manager: languageManager)
-                        : AppStrings.Settings.modelsInlineEditTitle(manager: languageManager)
-                )
+    private var catalogHeaderRow: some View {
+        HStack(alignment: .center, spacing: DSSpacing.sm) {
+            Text(AppStrings.Settings.modelsSectionCatalog(manager: languageManager))
                 .font(DSTypography.cardTitle)
                 .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Spacer(minLength: 0)
+
+            Button {
+                withAnimation(DSAnimation.panelSpring) {
+                    accordionState.toggleAddNew()
+                }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Settings.modelsAddButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.plus
+                )
+            }
+            .buttonStyle(.ds(.pill(
+                tone: accordionState.isAddingNew ? .accent : .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(isActive: accordionState.isAddingNew)
+            )))
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.addModelButton)
+        }
+    }
+
+    private var addModelInlineCard: some View {
+        DSSurfaceCard {
+            VStack(alignment: .leading, spacing: DSSpacing.md) {
+                Text(AppStrings.Settings.modelsInlineAddTitle(manager: languageManager))
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.textPrimary)
 
                 ModelEditorFormView(
-                    existingModel: editingModel,
-                    onCancel: { editingModel = nil },
-                    onSaved: { editingModel = nil }
+                    existingModel: nil,
+                    onCancel: collapseAccordion,
+                    onSaved: collapseAccordion
                 )
+                .id(AnchorTokens.addModelFormID)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .id(AnchorTokens.modelFormID)
+        .accessibilityIdentifier(AppAccessibilityIDs.Settings.addModelInlineCard)
     }
 
-    private func modelRowCard(for model: LLMModelDescriptor) -> some View {
+    private func modelAccordionCard(for model: LLMModelDescriptor) -> some View {
         let hasKey = settingsStore.configuredAPIKeyModelIDs.contains(model.id)
-        let isEditing = editingModel?.id == model.id
+        let isEditing = accordionState.isEditing(model.id)
 
-        return HStack(alignment: .center, spacing: DSSpacing.sm) {
-            modelSummaryColumn(for: model, hasKey: hasKey)
-            modelActionsRow(for: model)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: DSSpacing.sm) {
+                modelSummaryColumn(for: model, hasKey: hasKey, isEditing: isEditing)
+                modelActionsRow(for: model, isEditing: isEditing)
+            }
+            .padding(.horizontal, DSSpacing.md)
+            .padding(.vertical, DSSpacing.sm)
+
+            if isEditing {
+                DSDivider()
+
+                ModelEditorFormView(
+                    existingModel: model,
+                    onCancel: collapseAccordion,
+                    onSaved: collapseAccordion
+                )
+                .id(model.id)
+                .padding(DSSpacing.md)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
-        .padding(.horizontal, DSSpacing.md)
-        .padding(.vertical, DSSpacing.sm)
         .settingsSelectableCard(isSelected: isEditing)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.modelRow(model.id))
+        .id(model.id.uuidString)
     }
 
-    private func modelSummaryColumn(for model: LLMModelDescriptor, hasKey: Bool) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+    private func modelSummaryColumn(
+        for model: LLMModelDescriptor,
+        hasKey: Bool,
+        isEditing: Bool
+    ) -> some View {
+        let metadataSummary = isEditing
+            ? nil
+            : ModelTelemetrySummaryFormatter.collapsedRowSummary(for: model.telemetryMetadata)
+
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             HStack(spacing: DSSpacing.xs) {
                 DSBadge(
                     text: model.recommendedTag.bracketedBadge,
@@ -147,13 +202,21 @@ struct ModelsCatalogSectionView: View {
                 .foregroundStyle(theme.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
+
+            if let metadataSummary {
+                Text(metadataSummary)
+                    .font(DSTypography.monoCaption)
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     }
 
-    private func modelActionsRow(for model: LLMModelDescriptor) -> some View {
+    private func modelActionsRow(for model: LLMModelDescriptor, isEditing: Bool) -> some View {
         HStack(spacing: DSSpacing.xs) {
-            editModelButton(for: model)
+            editModelButton(for: model, isEditing: isEditing)
             if !model.isDefault {
                 setDefaultModelButton(for: model)
             }
@@ -162,17 +225,19 @@ struct ModelsCatalogSectionView: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    private func editModelButton(for model: LLMModelDescriptor) -> some View {
+    private func editModelButton(for model: LLMModelDescriptor, isEditing: Bool) -> some View {
         Button {
-            editingModel = model
-            onScrollToAnchor(AnchorTokens.modelFormID)
+            withAnimation(DSAnimation.panelSpring) {
+                accordionState.toggleEditing(model.id)
+            }
         } label: {
             DSButtonLabel(leadingSymbol: AppSymbols.pencil)
         }
         .buttonStyle(.ds(.bare(
-            tone: .neutral,
+            tone: isEditing ? .accent : .neutral,
             size: .m,
             behavior: DSButtonBehavior(
+                isActive: isEditing,
                 tooltip: AppStrings.Settings.modelEditButton(manager: languageManager)
             )
         )))
@@ -200,8 +265,8 @@ struct ModelsCatalogSectionView: View {
 
     private func deleteModelButton(for model: LLMModelDescriptor) -> some View {
         Button {
-            if editingModel?.id == model.id {
-                editingModel = nil
+            if accordionState.isEditing(model.id) {
+                collapseAccordion()
             }
             Task { await settingsStore.deleteModel(id: model.id) }
         } label: {
@@ -217,13 +282,21 @@ struct ModelsCatalogSectionView: View {
         .accessibilityIdentifier(AppAccessibilityIDs.Settings.deleteModelButton(model.id))
     }
 
+    private func collapseAccordion() {
+        withAnimation(DSAnimation.panelSpring) {
+            accordionState = .collapsed
+        }
+    }
+
     private func applyInitialEditingModel(_ modelID: UUID?) {
         guard let modelID,
               let matched = settingsStore.models.first(where: { $0.id == modelID }) else {
             return
         }
-        editingModel = matched
-        onScrollToAnchor(AnchorTokens.modelFormID)
+        withAnimation(DSAnimation.panelSpring) {
+            accordionState = .editing(matched.id)
+        }
+        onScrollToAnchor(matched.id.uuidString)
     }
 
     private func tagTone(for kind: AgentModelModuleKind) -> DSTone {

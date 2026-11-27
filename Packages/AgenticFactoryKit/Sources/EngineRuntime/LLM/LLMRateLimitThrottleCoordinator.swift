@@ -1,11 +1,11 @@
 // ABOUTME: EngineRuntime/LLM/LLMRateLimitThrottleCoordinator.swift
-// ROLE: Потокобезопасный координатор минутного окна RPM/TPM, межзапросного пейсинга, ротации моделей и кулдауна при 429.
+// ROLE: Потокобезопасный координатор минутного окна RPM/TPM, суточного RPD, межзапросного пейсинга, ротации моделей и кулдауна при 429.
 // BOUNDARIES: Запрещены реальный sleep внутри координатора, сетевые вызовы и зависимость от UI/MainActor.
 // CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
 
 package import Domain
+package import Foundation
 import CommonFoundation
-import Foundation
 
 /// Типизированный каталог констант защиты квот, пейсинга и экономной компакции в режиме `Rate-Limit Mode`.
 package enum LLMRateLimitTokens: Sendable {
@@ -23,32 +23,47 @@ package enum LLMRateLimitTokens: Sendable {
         secondCooldownSeconds,
         thirdCooldownSeconds
     ]
-    package static let modelKeySeparator = "::"
 
     package static let rateLimitedCompactionTokenThreshold = 8000
     package static let rateLimitedProtectedRecentMessagesCount = 4
     package static let rateLimitedMinMaskingContentCharacters = 256
+    package static let attosecondsPerSecond: Double = 1_000_000_000_000_000_000.0
 }
 
 /// Потокобезопасный координатор защиты квот запросов к API провайдеров LLM на базе `MutexBox` и монотонных часов
 /// `ContinuousClock`.
 package final class LLMRateLimitThrottleCoordinator: Sendable {
-    private struct RequestEntry: Sendable {
+    struct RequestEntry: Sendable {
         let id: UUID
         var timestamp: ContinuousClock.Instant
         var tokens: Int
     }
 
-    private struct ModelThrottleState: Sendable {
+    struct ModelThrottleState: Sendable {
         var entries: [RequestEntry] = []
         var lastRequestInstant: ContinuousClock.Instant?
         var cooldownUntil: ContinuousClock.Instant?
+    }
+
+    struct EffectiveQuotaLimits: Sendable {
+        let requestsPerMinute: Int?
+        let tokensPerMinute: Int?
+        let requestsPerDay: Int?
+        let minimumPacingMilliseconds: Int
+        let isCooldownActive: Bool
+
+        var hasMinuteThrottleRule: Bool {
+            requestsPerMinute != nil || tokensPerMinute != nil || minimumPacingMilliseconds > 0 || isCooldownActive
+        }
     }
 
     package let maxRequestsPerMinute: Int
     package let maxTokensPerMinute: Int
     package let minimumPacingMilliseconds: Int
     package let cooldownScheduleSeconds: [Int]
+    let dailyQuotaStore: any ModelDailyQuotaStoring?
+    let wallClockProvider: @Sendable () -> Date
+    let onQuotaSnapshotUpdated: (@Sendable (LLMProviderRateLimitSnapshot) -> Void)?
     private let nowProvider: @Sendable () -> ContinuousClock.Instant
     private let state: MutexBox<[String: ModelThrottleState]>
 
@@ -57,25 +72,42 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         maxTokensPerMinute: Int = LLMRateLimitTokens.defaultSafeTokensPerMinute,
         minimumPacingMilliseconds: Int = LLMRateLimitTokens.minimumInterRequestPacingMilliseconds,
         cooldownScheduleSeconds: [Int] = LLMRateLimitTokens.retryCooldownScheduleSeconds,
-        nowProvider: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+        nowProvider: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
+        dailyQuotaStore: any ModelDailyQuotaStoring? = nil,
+        wallClockProvider: @escaping @Sendable () -> Date = { Date() },
+        onQuotaSnapshotUpdated: (@Sendable (LLMProviderRateLimitSnapshot) -> Void)? = nil
     ) {
         self.maxRequestsPerMinute = maxRequestsPerMinute
         self.maxTokensPerMinute = maxTokensPerMinute
         self.minimumPacingMilliseconds = minimumPacingMilliseconds
         self.cooldownScheduleSeconds = cooldownScheduleSeconds
         self.nowProvider = nowProvider
+        self.dailyQuotaStore = dailyQuotaStore
+        self.wallClockProvider = wallClockProvider
+        self.onQuotaSnapshotUpdated = onQuotaSnapshotUpdated
         self.state = MutexBox([:])
     }
 
     /// Генерирует детерминированный ключ модели для изоляции квот по провайдеру и идентификатору.
     package static func modelKey(for model: LLMModelDescriptor) -> String {
-        let provider = model.provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let identifier = model.modelIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return "\(provider)\(LLMRateLimitTokens.modelKeySeparator)\(identifier)"
+        LLMModelCapabilitiesTokens.makeModelKey(provider: model.provider, modelID: model.modelIdentifier)
     }
 
     package func modelKey(for model: LLMModelDescriptor) -> String {
         Self.modelKey(for: model)
+    }
+
+    func effectiveLimits(for model: LLMModelDescriptor, mode: AgentAPIRateLimitMode) -> EffectiveQuotaLimits {
+        let metadata = model.telemetryMetadata
+        return EffectiveQuotaLimits(
+            requestsPerMinute: metadata?.rateLimitRequestsPerMinute
+                ?? (mode.isRateLimited ? maxRequestsPerMinute : nil),
+            tokensPerMinute: metadata?.rateLimitTokensPerMinute
+                ?? (mode.isRateLimited ? maxTokensPerMinute : nil),
+            requestsPerDay: metadata?.rateLimitRequestsPerDay,
+            minimumPacingMilliseconds: mode.isRateLimited ? minimumPacingMilliseconds : 0,
+            isCooldownActive: mode.isRateLimited
+        )
     }
 
     /// Вычисляет минимальное время ожидания перед запросом к модели с учётом кулдауна, RPM, TPM и пейсинга.
@@ -84,61 +116,65 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         estimatedInputTokens: Int,
         mode: AgentAPIRateLimitMode
     ) -> Duration {
-        guard mode.isRateLimited else { return .zero }
+        let limits = effectiveLimits(for: model, mode: mode)
+        guard limits.hasMinuteThrottleRule else { return .zero }
         return withPrunedModelState(for: model) { states, key, now in
             calculateWaitDurationUnderLock(
                 states: states,
                 key: key,
                 estimatedInputTokens: estimatedInputTokens,
+                limits: limits,
                 now: now
             )
         }
     }
 
-    /// Приоритезирует модели цепочки фолбэка с подъёмом готовых моделей (`wait == .zero`) при занятости первичной
-    /// модели.
+    /// Приоритезирует модели цепочки фолбэка с подъёмом готовых моделей (`wait == .zero` и без исчерпания `RPD`)
+    /// и переносом моделей с исчерпанным `RPD` в конец цепочки.
     package func prioritizeChainForRateLimit(
         _ chain: [LLMModelDescriptor],
         estimatedInputTokens: Int,
         mode: AgentAPIRateLimitMode
     ) -> (prioritizedChain: [LLMModelDescriptor], rotatedFromThrottledModel: LLMModelDescriptor?) {
-        guard mode.isRateLimited, chain.count > 1 else {
+        guard chain.count > 1 else {
             return (chain, nil)
         }
 
-        let primaryModel = chain[0]
-        let primaryWait = requiredWaitDuration(
-            for: primaryModel,
-            estimatedInputTokens: estimatedInputTokens,
-            mode: mode
-        )
-        guard primaryWait > .zero else {
-            return (chain, nil)
-        }
+        var readyModels: [LLMModelDescriptor] = []
+        var delayedModels: [(model: LLMModelDescriptor, wait: Duration, originalIndex: Int)] = []
+        var dailyExhaustedModels: [LLMModelDescriptor] = []
 
-        var waits: [(model: LLMModelDescriptor, wait: Duration, originalIndex: Int)] = []
         for (index, model) in chain.enumerated() {
-            let wait = (index == 0)
-                ? primaryWait
-                : requiredWaitDuration(for: model, estimatedInputTokens: estimatedInputTokens, mode: mode)
-            waits.append((model: model, wait: wait, originalIndex: index))
+            if isDailyQuotaExhausted(for: model) {
+                dailyExhaustedModels.append(model)
+                continue
+            }
+            let wait = requiredWaitDuration(
+                for: model,
+                estimatedInputTokens: estimatedInputTokens,
+                mode: mode
+            )
+            if wait > .zero {
+                delayedModels.append((model: model, wait: wait, originalIndex: index))
+            } else {
+                readyModels.append(model)
+            }
         }
 
-        let readyModels = waits.filter { $0.wait == .zero }
-        guard !readyModels.isEmpty else {
+        guard !delayedModels.isEmpty || !dailyExhaustedModels.isEmpty else {
             return (chain, nil)
         }
 
-        let delayedModels = waits.filter { $0.wait > .zero }
-            .sorted { lhs, rhs in
-                if lhs.wait != rhs.wait {
-                    return lhs.wait < rhs.wait
-                }
-                return lhs.originalIndex < rhs.originalIndex
+        delayedModels.sort { lhs, rhs in
+            if lhs.wait != rhs.wait {
+                return lhs.wait < rhs.wait
             }
+            return lhs.originalIndex < rhs.originalIndex
+        }
 
-        let prioritized = readyModels.map(\.model) + delayedModels.map(\.model)
-        return (prioritizedChain: prioritized, rotatedFromThrottledModel: primaryModel)
+        let prioritized = readyModels + delayedModels.map(\.model) + dailyExhaustedModels
+        let rotatedFrom = (prioritized.first != chain[0]) ? chain[0] : nil
+        return (prioritizedChain: prioritized, rotatedFromThrottledModel: rotatedFrom)
     }
 
     /// Атомарно вычисляет необходимую паузу и резервирует слот запроса в скользящем окне.
@@ -160,12 +196,14 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         estimatedInputTokens: Int,
         mode: AgentAPIRateLimitMode
     ) -> (wait: Duration, reservationID: UUID?) {
-        guard mode.isRateLimited else { return (.zero, nil) }
+        let limits = effectiveLimits(for: model, mode: mode)
+        guard limits.hasMinuteThrottleRule else { return (.zero, nil) }
         return withPrunedModelState(for: model) { states, key, now in
             let wait = calculateWaitDurationUnderLock(
                 states: states,
                 key: key,
                 estimatedInputTokens: estimatedInputTokens,
+                limits: limits,
                 now: now
             )
 
@@ -263,7 +301,7 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         }
     }
 
-    private func withPrunedModelState<T: Sendable>(
+    func withPrunedModelState<T: Sendable>(
         for model: LLMModelDescriptor,
         body: (inout [String: ModelThrottleState], String, ContinuousClock.Instant) -> sending T
     ) -> T {
@@ -295,58 +333,82 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         states: [String: ModelThrottleState],
         key: String,
         estimatedInputTokens: Int,
+        limits: EffectiveQuotaLimits,
         now: ContinuousClock.Instant
     ) -> Duration {
-        guard let modelState = states[key] else {
-            return .zero
-        }
+        guard let modelState = states[key] else { return .zero }
 
         let windowDuration = Duration.seconds(LLMRateLimitTokens.slidingWindowSeconds)
-        var waitCooldown: Duration = .zero
-        var waitRPM: Duration = .zero
-        var waitTPM: Duration = .zero
-        var waitPacing: Duration = .zero
+        let waitCooldown = (limits.isCooldownActive ? modelState.cooldownUntil : nil)
+            .flatMap { $0 > now ? ($0 - now) : nil } ?? .zero
 
-        if let cooldownUntil = modelState.cooldownUntil, cooldownUntil > now {
-            waitCooldown = cooldownUntil - now
-        }
+        let waitRPM = calculateRPMWait(
+            entries: modelState.entries,
+            requestsPerMinute: limits.requestsPerMinute,
+            windowDuration: windowDuration,
+            now: now
+        )
+        let waitTPM = calculateTPMWait(
+            entries: modelState.entries,
+            estimatedInputTokens: estimatedInputTokens,
+            tokensPerMinute: limits.tokensPerMinute,
+            windowDuration: windowDuration,
+            now: now
+        )
+        let waitPacing = calculatePacingWait(
+            lastRequestInstant: modelState.lastRequestInstant,
+            minimumPacingMilliseconds: limits.minimumPacingMilliseconds,
+            now: now
+        )
 
-        if modelState.entries.count >= maxRequestsPerMinute {
-            let blockingIndex = modelState.entries.count - maxRequestsPerMinute
-            let freeInstant = modelState.entries[blockingIndex].timestamp + windowDuration
-            if freeInstant > now {
-                waitRPM = freeInstant - now
-            }
-        }
+        return max(.zero, max(waitCooldown, max(waitRPM, max(waitTPM, waitPacing))))
+    }
 
+    private func calculateRPMWait(
+        entries: [RequestEntry],
+        requestsPerMinute: Int?,
+        windowDuration: Duration,
+        now: ContinuousClock.Instant
+    ) -> Duration {
+        guard let rpm = requestsPerMinute, entries.count >= rpm else { return .zero }
+        let blockingIndex = entries.count - rpm
+        let freeInstant = entries[blockingIndex].timestamp + windowDuration
+        return freeInstant > now ? (freeInstant - now) : .zero
+    }
+
+    private func calculateTPMWait(
+        entries: [RequestEntry],
+        estimatedInputTokens: Int,
+        tokensPerMinute: Int?,
+        windowDuration: Duration,
+        now: ContinuousClock.Instant
+    ) -> Duration {
+        guard let tpm = tokensPerMinute, !entries.isEmpty else { return .zero }
         let safeEstimatedTokens = max(1, estimatedInputTokens)
-        let currentWindowTokens = modelState.entries.reduce(0) { $0 + $1.tokens }
-        if !modelState.entries.isEmpty, currentWindowTokens + safeEstimatedTokens > maxTokensPerMinute {
-            var remainingTokens = currentWindowTokens
-            var neededFreeInstant: ContinuousClock.Instant?
-            for entry in modelState.entries {
-                remainingTokens -= entry.tokens
-                if remainingTokens + safeEstimatedTokens <= maxTokensPerMinute {
-                    neededFreeInstant = entry.timestamp + windowDuration
-                    break
-                }
-            }
+        let currentWindowTokens = entries.reduce(0) { $0 + $1.tokens }
+        guard currentWindowTokens + safeEstimatedTokens > tpm else { return .zero }
 
-            let candidateInstant = neededFreeInstant ?? modelState.entries.last.map { $0.timestamp + windowDuration }
-            if let candidateInstant, candidateInstant > now {
-                waitTPM = candidateInstant - now
+        var remainingTokens = currentWindowTokens
+        var neededFreeInstant: ContinuousClock.Instant?
+        for entry in entries {
+            remainingTokens -= entry.tokens
+            if remainingTokens + safeEstimatedTokens <= tpm {
+                neededFreeInstant = entry.timestamp + windowDuration
+                break
             }
         }
+        let candidateInstant = neededFreeInstant ?? entries.last.map { $0.timestamp + windowDuration }
+        guard let candidateInstant, candidateInstant > now else { return .zero }
+        return candidateInstant - now
+    }
 
-        if let lastRequestInstant = modelState.lastRequestInstant {
-            let pacingDuration = Duration.milliseconds(minimumPacingMilliseconds)
-            let allowedInstant = lastRequestInstant + pacingDuration
-            if allowedInstant > now {
-                waitPacing = allowedInstant - now
-            }
-        }
-
-        let candidateWait = max(waitCooldown, max(waitRPM, max(waitTPM, waitPacing)))
-        return max(.zero, candidateWait)
+    private func calculatePacingWait(
+        lastRequestInstant: ContinuousClock.Instant?,
+        minimumPacingMilliseconds: Int,
+        now: ContinuousClock.Instant
+    ) -> Duration {
+        guard minimumPacingMilliseconds > 0, let lastRequestInstant else { return .zero }
+        let allowedInstant = lastRequestInstant + Duration.milliseconds(minimumPacingMilliseconds)
+        return allowedInstant > now ? (allowedInstant - now) : .zero
     }
 }

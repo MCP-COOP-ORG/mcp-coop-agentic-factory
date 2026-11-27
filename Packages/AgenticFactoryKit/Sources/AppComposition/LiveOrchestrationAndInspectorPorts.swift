@@ -46,7 +46,8 @@ enum LiveOrchestrationAndInspectorPorts {
             openContextNodeInObsidian: { services.workspaceSystem.openInObsidianOrFinder(canonicalFilePath: $0) }
         )
         let telemetry = TelemetryActionPort(
-            loadOrchestration: makeLoadOrchestrationHandler(services: services, coordinator: coordinator)
+            loadOrchestration: makeLoadOrchestrationHandler(services: services, coordinator: coordinator),
+            resetModelDailyQuota: makeResetModelDailyQuotaHandler(services: services)
         )
         return OrchestrationActionPort(
             pipeline: pipeline,
@@ -61,6 +62,20 @@ enum LiveOrchestrationAndInspectorPorts {
         coordinator: WorkbenchCoordinatorBox
     ) -> @MainActor (UUID?) async -> OrchestrationSnapshot {
         { await loadOrchestrationSnapshot(services: services, coordinator: coordinator, sessionID: $0) }
+    }
+
+    private static func makeResetModelDailyQuotaHandler(
+        services: RuntimeServiceGraph
+    ) -> @MainActor (String) async -> Void {
+        { modelKey in
+            await resetModelDailyQuotaOffMainActor(
+                modelKey: modelKey,
+                modelCatalogStore: services.modelCatalogStore,
+                rateLimitCoordinator: services.kernel.rateLimitCoordinator,
+                rateLimitMode: services.profileStore.apiRateLimitMode,
+                eventBus: services.eventBus
+            )
+        }
     }
 
     private static func makeAssignSlotModelHandler(
@@ -315,7 +330,9 @@ enum LiveOrchestrationAndInspectorPorts {
                 turnOrchestrator: services.turnOrchestrator,
                 mcpSessionPool: services.mcpSessionPool,
                 mcpKeychainStore: services.mcpKeychainStore,
-                kernel: services.kernel
+                kernel: services.kernel,
+                rateLimitCoordinator: services.kernel.rateLimitCoordinator,
+                rateLimitMode: services.profileStore.apiRateLimitMode
             )
         )
 
@@ -337,6 +354,7 @@ enum LiveOrchestrationAndInspectorPorts {
             configuredMCPSecretKeysByServerID: payload.configuredMCPSecretKeysByServerID,
             sessionTelemetry: payload.telemetryByAgent[selectedAgent],
             telemetryByAgent: payload.telemetryByAgent,
+            rateLimitsByModelKey: payload.rateLimitsByModelKey,
             subagentGridSnapshot: payload.subagentGridSnapshot,
             sessionOverriddenSlots: payload.sessionOverriddenSlots,
             roleSpecsByTag: payload.roleSpecsByTag

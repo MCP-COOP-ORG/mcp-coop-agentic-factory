@@ -67,6 +67,7 @@ package enum SandboxTokens: Sendable {
     package static let tempDirectoryPrefix = "mcp-coop-session-"
     package static let telemetryDirectoryName = "telemetry"
     package static let telemetryGlobalLedgerFileName = "token-ledger.jsonl"
+    package static let dailyModelQuotasFileName = "daily-model-quotas.json"
     package static let sessionTelemetryFilePrefix = "telemetry-"
     package static let sessionTelemetryFileExtension = ".jsonl"
 
@@ -226,6 +227,15 @@ package enum SandboxTokens: Sendable {
         userProfileRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
             telemetryDirectoryName,
             isDirectory: true
+        )
+    }
+
+    package static func dailyModelQuotasFileURL(
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        telemetryRootURL(homeDirectoryURL: homeDirectoryURL).appendingPathComponent(
+            dailyModelQuotasFileName,
+            isDirectory: false
         )
     }
 

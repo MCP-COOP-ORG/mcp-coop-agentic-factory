@@ -23,6 +23,8 @@ struct ModelEditorFormView: View {
     @State private var recommendedTag: AgentModelModuleKind
     @State private var isDefault: Bool
     @State private var apiKey: String = ""
+    @State private var metadataDraft: ModelTelemetryFormDraft
+    @State private var isMetadataExpanded: Bool = false
 
     init(
         existingModel: LLMModelDescriptor?,
@@ -37,6 +39,7 @@ struct ModelEditorFormView: View {
         _modelIdentifier = State(initialValue: existingModel?.modelIdentifier ?? "")
         _recommendedTag = State(initialValue: existingModel?.recommendedTag ?? .thinking)
         _isDefault = State(initialValue: existingModel?.isDefault ?? false)
+        _metadataDraft = State(initialValue: ModelTelemetryFormDraft(metadata: existingModel?.telemetryMetadata))
     }
 
     private var languageManager: LanguageManager {
@@ -47,6 +50,7 @@ struct ModelEditorFormView: View {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !provider.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !modelIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && metadataDraft.isValid
     }
 
     private var hasConfiguredKey: Bool {
@@ -134,6 +138,11 @@ struct ModelEditorFormView: View {
                 isOn: $isDefault,
                 accessibilityID: AppAccessibilityIDs.Settings.modelDefaultToggle
             )
+
+            ModelMetadataEditorSectionView(
+                draft: $metadataDraft,
+                isExpanded: $isMetadataExpanded
+            )
         }
     }
 
@@ -163,7 +172,8 @@ struct ModelEditorFormView: View {
     }
 
     private func handleCancel() {
-        syncFields(from: nil)
+        syncFields(from: existingModel)
+        isMetadataExpanded = false
         onCancel()
     }
 
@@ -174,6 +184,7 @@ struct ModelEditorFormView: View {
         recommendedTag = model?.recommendedTag ?? .thinking
         isDefault = model?.isDefault ?? false
         apiKey = ""
+        metadataDraft = ModelTelemetryFormDraft(metadata: model?.telemetryMetadata)
     }
 
     private func saveModel() {
@@ -186,7 +197,8 @@ struct ModelEditorFormView: View {
             recommendedTag: recommendedTag,
             isDefault: isDefault,
             createdAt: existingModel?.createdAt ?? now,
-            updatedAt: now
+            updatedAt: now,
+            telemetryMetadata: metadataDraft.buildMetadata()
         )
         let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
@@ -194,8 +206,9 @@ struct ModelEditorFormView: View {
                 descriptor,
                 apiKey: trimmedKey.isEmpty ? nil : trimmedKey
             )
-            syncFields(from: nil)
-            onSaved()
+            if settingsStore.lastErrorMessage == nil {
+                onSaved()
+            }
         }
     }
 }

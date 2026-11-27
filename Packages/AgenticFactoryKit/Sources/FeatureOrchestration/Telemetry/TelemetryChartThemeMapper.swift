@@ -18,6 +18,8 @@ enum TelemetryChartThemeMapper {
         static let smallCostThreshold = 0.01
         static let speedFormat = "%.0f tok/s"
         static let stepsPerTurnFormat = "%.1f"
+        static let utcLocaleIdentifier = "en_US_POSIX"
+        static let utcTimeFormat = "HH:mm"
     }
 
     /// Строит карту гарантированно контрастных цветов для всех серий текущего графика (без коллизий).
@@ -93,6 +95,57 @@ enum TelemetryChartThemeMapper {
         case .critical:
             .danger
         }
+    }
+
+    /// Цвет среднего кольца контекста модели из `DSTelemetryPalette`.
+    static func ringMiddleColor(for health: TelemetryRingHealthState, in theme: ThemePalette) -> Color {
+        let palette = theme.telemetryPalette
+        switch health {
+        case .healthy:
+            return palette.ringMiddleContext
+        case .warning:
+            return palette.ringOuterWarning
+        case .critical:
+            return palette.ringOuterCritical
+        }
+    }
+
+    /// Семантический `DSTone` для среднего кольца контекста модели.
+    static func ringMiddleTone(for health: TelemetryRingHealthState) -> DSTone {
+        switch health {
+        case .healthy:
+            .teal
+        case .warning:
+            .warning
+        case .critical:
+            .danger
+        }
+    }
+
+    /// Цвет полосы заполнения квоты (`<80%` зелёный, `>=80%` жёлтый, `100%` красный).
+    static func quotaBarColor(for health: TelemetryRingHealthState, in theme: ThemePalette) -> Color {
+        let palette = theme.telemetryPalette
+        switch health {
+        case .healthy:
+            return palette.savingsAccent
+        case .warning:
+            return palette.ringOuterWarning
+        case .critical:
+            return palette.ringOuterCritical
+        }
+    }
+
+    private static let utcHourMinuteFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: Tokens.utcLocaleIdentifier)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = Tokens.utcTimeFormat
+        return formatter
+    }()
+
+    /// Форматирует время сброса суточной квоты RPD по UTC (`HH:mm`).
+    static func formatUTCHourMinute(_ date: Date) -> String {
+        utcHourMinuteFormatter.string(from: date)
     }
 
     /// Цвет и `DSTone` для когнитивного модуля `[THK]`, `[DEC]`, `[EXC]`.

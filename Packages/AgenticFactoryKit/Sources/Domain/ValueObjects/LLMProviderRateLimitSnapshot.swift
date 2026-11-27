@@ -27,6 +27,10 @@ package struct LLMProviderRateLimitSnapshot: Sendable, Equatable, Hashable {
     package let tokensLimit: Int?
     package let tokensRemaining: Int?
     package let tokensResetAt: Date?
+    package let dailyRequestsLimit: Int?
+    package let dailyRequestsRemaining: Int?
+    package let dailyRequestsResetAt: Date?
+    package let isDailyQuotaExhausted: Bool
     package let cooldownUntil: Date?
     package let isRateLimited429: Bool
     package let failoverCount: Int
@@ -41,6 +45,10 @@ package struct LLMProviderRateLimitSnapshot: Sendable, Equatable, Hashable {
         tokensLimit: Int? = nil,
         tokensRemaining: Int? = nil,
         tokensResetAt: Date? = nil,
+        dailyRequestsLimit: Int? = nil,
+        dailyRequestsRemaining: Int? = nil,
+        dailyRequestsResetAt: Date? = nil,
+        isDailyQuotaExhausted: Bool = false,
         cooldownUntil: Date? = nil,
         isRateLimited429: Bool = false,
         failoverCount: Int = 0,
@@ -54,6 +62,10 @@ package struct LLMProviderRateLimitSnapshot: Sendable, Equatable, Hashable {
         self.tokensLimit = tokensLimit.map { max(1, $0) }
         self.tokensRemaining = tokensRemaining.map { max(0, $0) }
         self.tokensResetAt = tokensResetAt
+        self.dailyRequestsLimit = dailyRequestsLimit.map { max(1, $0) }
+        self.dailyRequestsRemaining = dailyRequestsRemaining.map { max(0, $0) }
+        self.dailyRequestsResetAt = dailyRequestsResetAt
+        self.isDailyQuotaExhausted = isDailyQuotaExhausted
         self.cooldownUntil = cooldownUntil
         self.isRateLimited429 = isRateLimited429
         self.failoverCount = max(0, failoverCount)
@@ -65,5 +77,75 @@ package struct LLMProviderRateLimitSnapshot: Sendable, Equatable, Hashable {
         guard let cooldownUntil else { return nil }
         let delta = Int(ceil(cooldownUntil.timeIntervalSince(referenceDate)))
         return delta > 0 ? delta : nil
+    }
+
+    /// Объединяет текущий снимок квот с новым live-обновлением, сохраняя накопленный `failoverCount` и недостающие
+    /// поля.
+    package func mergingIncomingUpdate(_ incoming: LLMProviderRateLimitSnapshot) -> LLMProviderRateLimitSnapshot {
+        LLMProviderRateLimitSnapshot(
+            modelKey: incoming.modelKey,
+            updatedAt: incoming.updatedAt,
+            requestsLimit: incoming.requestsLimit ?? requestsLimit,
+            requestsRemaining: incoming.requestsRemaining ?? requestsRemaining,
+            requestsResetAt: incoming.requestsResetAt ?? requestsResetAt,
+            tokensLimit: incoming.tokensLimit ?? tokensLimit,
+            tokensRemaining: incoming.tokensRemaining ?? tokensRemaining,
+            tokensResetAt: incoming.tokensResetAt ?? tokensResetAt,
+            dailyRequestsLimit: incoming.dailyRequestsLimit ?? dailyRequestsLimit,
+            dailyRequestsRemaining: incoming.dailyRequestsRemaining ?? dailyRequestsRemaining,
+            dailyRequestsResetAt: incoming.dailyRequestsResetAt ?? dailyRequestsResetAt,
+            isDailyQuotaExhausted: incoming.dailyRequestsLimit != nil
+                ? incoming.isDailyQuotaExhausted
+                : isDailyQuotaExhausted,
+            cooldownUntil: incoming.cooldownUntil,
+            isRateLimited429: incoming.isRateLimited429,
+            failoverCount: max(failoverCount, incoming.failoverCount),
+            source: incoming.source
+        )
+    }
+
+    /// Объединяет приоритетные HTTP-заголовки текущего снимка со свежим локальным baseline-снимком `RPD`.
+    package func mergingSeedBaseline(_ baseline: LLMProviderRateLimitSnapshot) -> LLMProviderRateLimitSnapshot {
+        LLMProviderRateLimitSnapshot(
+            modelKey: modelKey,
+            updatedAt: max(updatedAt, baseline.updatedAt),
+            requestsLimit: requestsLimit ?? baseline.requestsLimit,
+            requestsRemaining: requestsRemaining ?? baseline.requestsRemaining,
+            requestsResetAt: requestsResetAt ?? baseline.requestsResetAt,
+            tokensLimit: tokensLimit ?? baseline.tokensLimit,
+            tokensRemaining: tokensRemaining ?? baseline.tokensRemaining,
+            tokensResetAt: tokensResetAt ?? baseline.tokensResetAt,
+            dailyRequestsLimit: baseline.dailyRequestsLimit ?? dailyRequestsLimit,
+            dailyRequestsRemaining: baseline.dailyRequestsRemaining ?? dailyRequestsRemaining,
+            dailyRequestsResetAt: baseline.dailyRequestsResetAt ?? dailyRequestsResetAt,
+            isDailyQuotaExhausted: baseline.isDailyQuotaExhausted,
+            cooldownUntil: cooldownUntil ?? baseline.cooldownUntil,
+            isRateLimited429: isRateLimited429 || baseline.isRateLimited429,
+            failoverCount: max(failoverCount, baseline.failoverCount),
+            source: source
+        )
+    }
+
+    /// Возвращает снимок со сброшенным суточным счётчиком `RPD`, либо `nil`, если `dailyRequestsLimit` не задан.
+    package func resettingDailyQuota(at resetTimestamp: Date = Date()) -> LLMProviderRateLimitSnapshot? {
+        guard let dailyRequestsLimit else { return nil }
+        return LLMProviderRateLimitSnapshot(
+            modelKey: modelKey,
+            updatedAt: resetTimestamp,
+            requestsLimit: requestsLimit,
+            requestsRemaining: requestsRemaining,
+            requestsResetAt: requestsResetAt,
+            tokensLimit: tokensLimit,
+            tokensRemaining: tokensRemaining,
+            tokensResetAt: tokensResetAt,
+            dailyRequestsLimit: dailyRequestsLimit,
+            dailyRequestsRemaining: dailyRequestsLimit,
+            dailyRequestsResetAt: dailyRequestsResetAt,
+            isDailyQuotaExhausted: false,
+            cooldownUntil: cooldownUntil,
+            isRateLimited429: isRateLimited429,
+            failoverCount: failoverCount,
+            source: source
+        )
     }
 }

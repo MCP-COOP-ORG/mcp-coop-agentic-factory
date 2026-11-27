@@ -11,6 +11,7 @@ package struct DSTelemetryPalette: Sendable, Equatable {
         static let ringOuterNormal: UInt32 = 0x0A84FF
         static let ringOuterWarning: UInt32 = 0xFF9F0A
         static let ringOuterCritical: UInt32 = 0xFF453A
+        static let ringMiddleContext: UInt32 = 0x5AC8FA
         static let ringInnerCache: UInt32 = 0xBF5AF2
         static let savingsAccent: UInt32 = 0x30D158
 
@@ -39,6 +40,7 @@ package struct DSTelemetryPalette: Sendable, Equatable {
         static let ringOuterNormal: UInt32 = 0x007AFF
         static let ringOuterWarning: UInt32 = 0xD97706
         static let ringOuterCritical: UInt32 = 0xDC2626
+        static let ringMiddleContext: UInt32 = 0x0891B2
         static let ringInnerCache: UInt32 = 0x9333EA
         static let savingsAccent: UInt32 = 0x16A34A
 
@@ -66,6 +68,7 @@ package struct DSTelemetryPalette: Sendable, Equatable {
     package let ringOuterNormal: Color
     package let ringOuterWarning: Color
     package let ringOuterCritical: Color
+    package let ringMiddleContext: Color
     package let ringInnerCache: Color
     package let savingsAccent: Color
     package let seriesColors: [Color]
@@ -74,6 +77,7 @@ package struct DSTelemetryPalette: Sendable, Equatable {
         ringOuterNormal: Color(hex: DarkHex.ringOuterNormal),
         ringOuterWarning: Color(hex: DarkHex.ringOuterWarning),
         ringOuterCritical: Color(hex: DarkHex.ringOuterCritical),
+        ringMiddleContext: Color(hex: DarkHex.ringMiddleContext),
         ringInnerCache: Color(hex: DarkHex.ringInnerCache),
         savingsAccent: Color(hex: DarkHex.savingsAccent),
         seriesColors: DarkHex.series.map { Color(hex: $0) }
@@ -83,6 +87,7 @@ package struct DSTelemetryPalette: Sendable, Equatable {
         ringOuterNormal: Color(hex: LightHex.ringOuterNormal),
         ringOuterWarning: Color(hex: LightHex.ringOuterWarning),
         ringOuterCritical: Color(hex: LightHex.ringOuterCritical),
+        ringMiddleContext: Color(hex: LightHex.ringMiddleContext),
         ringInnerCache: Color(hex: LightHex.ringInnerCache),
         savingsAccent: Color(hex: LightHex.savingsAccent),
         seriesColors: LightHex.series.map { Color(hex: $0) }

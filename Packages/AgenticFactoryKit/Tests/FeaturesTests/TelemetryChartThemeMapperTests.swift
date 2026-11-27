@@ -28,6 +28,21 @@ struct TelemetryChartThemeMapperTests {
         #expect(TelemetryChartThemeMapper.moduleTone(for: .thinking) == .info)
         #expect(TelemetryChartThemeMapper.moduleTone(for: .decision) == .violet)
         #expect(TelemetryChartThemeMapper.moduleTone(for: .execution) == .teal)
+
+        #expect(TelemetryChartThemeMapper.ringMiddleTone(for: .healthy) == .teal)
+        #expect(TelemetryChartThemeMapper.ringMiddleTone(for: .warning) == .warning)
+        #expect(TelemetryChartThemeMapper.ringMiddleTone(for: .critical) == .danger)
+
+        let theme = ThemePalette.warmGraphite
+        #expect(TelemetryChartThemeMapper.ringMiddleColor(for: .healthy, in: theme) == theme.telemetryPalette
+            .ringMiddleContext)
+        #expect(TelemetryChartThemeMapper.quotaBarColor(for: .healthy, in: theme) == theme.telemetryPalette
+            .savingsAccent)
+        #expect(TelemetryChartThemeMapper.quotaBarColor(for: .warning, in: theme) == theme.telemetryPalette
+            .ringOuterWarning)
+        #expect(TelemetryChartThemeMapper.quotaBarColor(for: .critical, in: theme) == theme.telemetryPalette
+            .ringOuterCritical)
+        #expect(TelemetryChartThemeMapper.formatUTCHourMinute(Date(timeIntervalSince1970: 0)) == "00:00")
     }
 
     @Test

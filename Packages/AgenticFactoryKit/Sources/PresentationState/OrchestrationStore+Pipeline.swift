@@ -118,6 +118,33 @@ package extension OrchestrationStore {
         )
     }
 
+    /// Возвращает быстрые числовые метрики и статус кулдауна/фолбэка модели для ряда Pipeline и поповера цепочки.
+    func pipelineModelQuickMetrics(
+        for model: LLMModelDescriptor,
+        referenceDate: Date = Date()
+    ) -> PipelineModelQuickMetrics {
+        PipelineModelQuickMetrics.build(
+            for: model,
+            telemetryByAgent: telemetryByAgent,
+            rateLimitsByModelKey: modelRateLimitsByKey,
+            referenceDate: referenceDate
+        )
+    }
+
+    /// Истина, если последний шаг оркестратора для указанного когнитивного слота выполнен через резервный фолбэк.
+    func isSlotLatestStepFailover(for slot: AgentModelModuleKind) -> Bool {
+        let steps = telemetryByAgent[.mainAgent]?.turns.flatMap(\.steps) ?? []
+        let latestForSlot = steps
+            .filter { $0.moduleKind == slot }
+            .max { lhs, rhs in
+                if lhs.timestamp != rhs.timestamp {
+                    return lhs.timestamp < rhs.timestamp
+                }
+                return lhs.stepIndex < rhs.stepIndex
+            }
+        return latestForSlot?.wasFailoverAttempt == true
+    }
+
     /// Возвращает отсортированный список моделей для поповера слота с изоляцией `[DEC]`.
     func sortedPopoverModels(
         for slot: AgentModelModuleKind,

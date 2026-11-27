@@ -42,6 +42,7 @@ package enum AgentTelemetryTokens: Sendable {
 package enum AgentCacheTokens: Sendable {
     package static let hotCacheTTLSeconds: TimeInterval = 300.0
     package static let compactionTokenThreshold = 96000
+    package static let proactiveContextWindowRatio: Double = 0.80
     package static let protectedRecentMessagesCount = 6
     package static let minMaskingContentCharacters = 1200
     package static let sha256HexLength = 64

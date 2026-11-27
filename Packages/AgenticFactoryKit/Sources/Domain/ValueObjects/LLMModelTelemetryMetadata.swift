@@ -10,9 +10,13 @@ package enum LLMModelCapabilitiesTokens: Sendable {
     package static let tokensPerMillion: Double = 1_000_000.0
     package static let modelKeySeparator = "::"
 
+    package static func normalizeModelKey(_ rawKey: String) -> String {
+        rawKey.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
     package static func makeModelKey(provider: String, modelID: String) -> String {
-        let normalizedProvider = provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let normalizedModel = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedProvider = normalizeModelKey(provider)
+        let normalizedModel = normalizeModelKey(modelID)
         return "\(normalizedProvider)\(modelKeySeparator)\(normalizedModel)"
     }
 }
@@ -67,17 +71,53 @@ package struct LLMModelTelemetryMetadata: Codable, Sendable, Equatable, Hashable
     package var contextWindowTokens: Int?
     package var rateLimitRequestsPerMinute: Int?
     package var rateLimitTokensPerMinute: Int?
+    package var rateLimitRequestsPerDay: Int?
     package var pricingPerMillionTokens: LLMModelTokenPricing?
+
+    private enum CodingKeys: String, CodingKey {
+        case contextWindowTokens
+        case rateLimitRequestsPerMinute
+        case rateLimitTokensPerMinute
+        case rateLimitRequestsPerDay
+        case pricingPerMillionTokens
+    }
 
     package init(
         contextWindowTokens: Int? = nil,
         rateLimitRequestsPerMinute: Int? = nil,
         rateLimitTokensPerMinute: Int? = nil,
+        rateLimitRequestsPerDay: Int? = nil,
         pricingPerMillionTokens: LLMModelTokenPricing? = nil
     ) {
         self.contextWindowTokens = contextWindowTokens.map { max(1, $0) }
         self.rateLimitRequestsPerMinute = rateLimitRequestsPerMinute.map { max(1, $0) }
         self.rateLimitTokensPerMinute = rateLimitTokensPerMinute.map { max(1, $0) }
+        self.rateLimitRequestsPerDay = rateLimitRequestsPerDay.map { max(1, $0) }
         self.pricingPerMillionTokens = pricingPerMillionTokens
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.contextWindowTokens = try container.decodeIfPresent(Int.self, forKey: .contextWindowTokens)
+            .map { max(1, $0) }
+        self.rateLimitRequestsPerMinute = try container.decodeIfPresent(Int.self, forKey: .rateLimitRequestsPerMinute)
+            .map { max(1, $0) }
+        self.rateLimitTokensPerMinute = try container.decodeIfPresent(Int.self, forKey: .rateLimitTokensPerMinute)
+            .map { max(1, $0) }
+        self.rateLimitRequestsPerDay = try container.decodeIfPresent(Int.self, forKey: .rateLimitRequestsPerDay)
+            .map { max(1, $0) }
+        self.pricingPerMillionTokens = try container.decodeIfPresent(
+            LLMModelTokenPricing.self,
+            forKey: .pricingPerMillionTokens
+        )
+    }
+
+    /// Истина, если задано хотя бы одно поле телеметрии, квот или тарифов модели.
+    package var hasAnyConfiguredMetric: Bool {
+        contextWindowTokens != nil
+            || rateLimitRequestsPerMinute != nil
+            || rateLimitTokensPerMinute != nil
+            || rateLimitRequestsPerDay != nil
+            || pricingPerMillionTokens != nil
     }
 }

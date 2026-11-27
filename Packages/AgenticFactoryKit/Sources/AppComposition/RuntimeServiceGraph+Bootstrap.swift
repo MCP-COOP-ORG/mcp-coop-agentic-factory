@@ -57,6 +57,7 @@ extension RuntimeServiceGraph {
         let agentCatalogStore: AgentCatalogStore
         let projectConfigStore: ProjectConfigStore
         let eventBus: AgentEventBus
+        let dailyQuotaStore: ModelDailyQuotaStore
         let sessionEventStore: JSONLSessionEventStore
         let telemetryStore: JSONLTelemetryStore
         let artifactStore: SessionArtifactStore
@@ -125,6 +126,7 @@ extension RuntimeServiceGraph {
         let artifactStore = SessionArtifactStore(sessionsRootURL: sessionsRootURL)
         let egressProxyService = SandboxEgressProxyService()
         let eventBus = AgentEventBus()
+        let dailyQuotaStore = ModelDailyQuotaStore(telemetryRootURL: telemetryRootURL)
         let zeroTrust = makeZeroTrustServices(homeURL: homeURL, mcpKeychain: mcpKeychain, eventBus: eventBus)
         let securityPolicyBox = RuntimeSecurityPolicyBox()
         let browserRegistry = makeBrowserSessionRegistry(
@@ -144,6 +146,7 @@ extension RuntimeServiceGraph {
             ),
             projectConfigStore: ProjectConfigStore(projectsRootURL: projectsRootURL),
             eventBus: eventBus,
+            dailyQuotaStore: dailyQuotaStore,
             sessionEventStore: JSONLSessionEventStore(sessionsRootURL: sessionsRootURL),
             telemetryStore: JSONLTelemetryStore(sessionsRootURL: sessionsRootURL, telemetryRootURL: telemetryRootURL),
             artifactStore: artifactStore,
@@ -399,7 +402,13 @@ extension RuntimeServiceGraph {
         hookDispatcher: HookPipelineDispatcher,
         catalogService: SessionCatalogService
     ) -> AgentKernel {
-        AgentKernel(
+        let rateLimitCoordinator = LLMRateLimitThrottleCoordinator(
+            dailyQuotaStore: ws.dailyQuotaStore,
+            onQuotaSnapshotUpdated: { [eventBus = ws.eventBus] snapshot in
+                eventBus.publishModelRateLimit(snapshot)
+            }
+        )
+        return AgentKernel(
             scratchProvider: ws.scratchProvider,
             snapshotService: ws.snapshotService,
             hookDispatcher: hookDispatcher,
@@ -407,6 +416,7 @@ extension RuntimeServiceGraph {
             projectConfigStore: ws.projectConfigStore,
             artifactStore: ws.artifactStore,
             telemetryStore: ws.telemetryStore,
+            rateLimitCoordinator: rateLimitCoordinator,
             systemHarnessProvider: DefaultSystemHarnessProvider.shared,
             eventBus: ws.eventBus,
             catalogService: catalogService

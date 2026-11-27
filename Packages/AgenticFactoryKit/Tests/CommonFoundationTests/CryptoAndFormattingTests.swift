@@ -116,6 +116,18 @@ struct MetricFormattersTests {
     }
 
     @Test
+    func `Форматирует лимиты и квоты компактно без лишнего нуля после запятой`() {
+        #expect(MetricFormatters.formatCompactCount(0) == "0")
+        #expect(MetricFormatters.formatCompactCount(100) == "100")
+        #expect(MetricFormatters.formatCompactCount(1000) == "1K")
+        #expect(MetricFormatters.formatCompactCount(1500) == "1.5K")
+        #expect(MetricFormatters.formatCompactCount(200_000) == "200K")
+        #expect(MetricFormatters.formatCompactCount(1_000_000) == "1M")
+        #expect(MetricFormatters.formatCompactCount(1_200_000) == "1.2M")
+        #expect(MetricFormatters.formatCompactCount(-5) == "0")
+    }
+
+    @Test
     func `Форматирует кэшированные токены с процентом попадания`() {
         #expect(MetricFormatters.formatCachedTokens(cached: 0, totalInput: 0) == "0 (0%)")
         #expect(MetricFormatters.formatCachedTokens(cached: 760, totalInput: 1000) == "760 (76%)")

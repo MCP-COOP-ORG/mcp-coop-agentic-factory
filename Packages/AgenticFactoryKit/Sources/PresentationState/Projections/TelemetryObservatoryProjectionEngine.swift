@@ -14,6 +14,7 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
         static let contextUnit = "ctx"
         static let rpmUnit = "RPM"
         static let tpmUnit = "TPM"
+        static let rpdUnit = "RPD"
         static let tokensUnit = "tok"
     }
 

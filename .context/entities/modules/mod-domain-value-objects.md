@@ -5,7 +5,7 @@ title: "Domain — Value Objects"
 summary: "Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry."
 layer: "Domain"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-27"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -55,6 +55,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceBottomInputMode.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceCapability.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/ModelTelemetryAndQuotaTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SystemHarnessTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ZeroTrustSandboxPoliciesTests.swift"
 relations:

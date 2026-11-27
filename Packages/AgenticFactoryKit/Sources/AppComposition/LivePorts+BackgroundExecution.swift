@@ -27,6 +27,7 @@ extension LiveOrchestrationAndInspectorPorts {
         let mcpConnectorPresets: [MCPConnectorPresetDescriptor]
         let configuredMCPSecretKeysByServerID: [String: Set<String>]
         let telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+        let rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot]
         let subagentGridSnapshot: SessionTileListSnapshot?
         let sessionOverriddenSlots: Set<AgentModelModuleKind>
         let roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
@@ -46,6 +47,8 @@ extension LiveOrchestrationAndInspectorPorts {
         let mcpSessionPool: MCPSessionPool
         let mcpKeychainStore: any MCPKeychainStoring
         let kernel: AgentKernel
+        let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
+        let rateLimitMode: AgentAPIRateLimitMode
     }
 
     @concurrent
@@ -53,7 +56,7 @@ extension LiveOrchestrationAndInspectorPorts {
         _ input: OrchestrationOffloadInput
     ) async -> OrchestrationOffloadedPayload {
         let harnessProvider = DefaultSystemHarnessProvider.shared
-        var (agentCatalog, modelChains) = loadBaseCatalogs(
+        var (agentCatalog, modelCatalog, modelChains) = loadBaseCatalogs(
             agentCatalogStore: input.agentCatalogStore,
             modelCatalogStore: input.modelCatalogStore,
             declaredAgents: harnessProvider.declaredSquadAgents
@@ -63,50 +66,92 @@ extension LiveOrchestrationAndInspectorPorts {
             sessionEventStore: input.sessionEventStore,
             modelChains: &modelChains
         )
-        let roleSpecsByTag = Dictionary(
-            uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map { ($0.actorTag, $0) }
+        let harness = buildOrchestrationHarnessContext(
+            HarnessContextBuildInput(
+                authority: input.authority, homeDirectoryURL: input.homeDirectoryURL,
+                agentCatalogStore: input.agentCatalogStore, harnessScanner: input.harnessScanner,
+                turnOrchestrator: input.turnOrchestrator,
+                disabledHarnessIDsByAgent: sessionOverrides.disabledHarnessIDsByAgent
+            ),
+            agentCatalog: &agentCatalog
         )
-
-        let harnessInput = HarnessContextBuildInput(
-            authority: input.authority, homeDirectoryURL: input.homeDirectoryURL,
-            agentCatalogStore: input.agentCatalogStore, harnessScanner: input.harnessScanner,
-            turnOrchestrator: input.turnOrchestrator,
-            disabledHarnessIDsByAgent: sessionOverrides.disabledHarnessIDsByAgent
-        )
-        let harness = buildOrchestrationHarnessContext(harnessInput, agentCatalog: &agentCatalog)
-
         let contextGraph = input.contextGraphScanner.scanContextGraph(workspaceAuthority: input.authority)
         let mcpSnapshots = await input.mcpSessionPool.currentSnapshots()
-        let configuredMCPSecretKeysByServerID = loadConfiguredMCPSecrets(
-            mcpSnapshots: mcpSnapshots,
-            mcpKeychainStore: input.mcpKeychainStore
-        )
         let squad = await loadSquadTelemetry(
             sessionID: input.sessionID, authority: input.authority, contextGraph: contextGraph,
             turnOrchestrator: input.turnOrchestrator, kernel: input.kernel
         )
+        return makeOrchestrationOffloadedPayload(
+            PayloadAssemblyContext(
+                input: input,
+                agentCatalog: agentCatalog,
+                modelCatalog: modelCatalog,
+                modelChains: modelChains,
+                sessionOverrides: sessionOverrides,
+                harnessCatalog: harness.harnessCatalog,
+                disabledHarnessIDs: harness.disabledHarnessIDs,
+                roleDefaultDisabledHarnessIDsByAgent: harness.roleDefaultDisabledHarnessIDsByAgent,
+                contextGraph: contextGraph,
+                mcpSnapshots: mcpSnapshots,
+                lifecycleStates: squad.lifecycleStates,
+                workingContexts: squad.workingContexts,
+                telemetryByAgent: squad.telemetryByAgent,
+                roleSpecsByTag: Dictionary(
+                    uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map { ($0.actorTag, $0) }
+                )
+            )
+        )
+    }
 
-        return OrchestrationOffloadedPayload(
-            activeManifest: agentCatalog.manifest(for: input.selectedAgent)
-                ?? AgentManifestDescriptor.defaultManifest(for: input.selectedAgent),
-            agentCatalog: agentCatalog,
-            modelChains: modelChains,
-            lifecycleStates: squad.lifecycleStates,
-            workingContexts: squad.workingContexts,
-            harnessCatalog: harness.harnessCatalog,
-            disabledHarnessIDs: harness.disabledHarnessIDs,
-            disabledHarnessIDsByAgent: sessionOverrides.disabledHarnessIDsByAgent,
-            roleDefaultDisabledHarnessIDsByAgent: harness.roleDefaultDisabledHarnessIDsByAgent,
-            contextGraph: contextGraph,
-            mcpSnapshots: mcpSnapshots,
-            harnessRibbonSnapshotsByKind: sessionOverrides.harnessRibbonSnapshotsByKind,
-            mcpRibbonSnapshot: sessionOverrides.mcpRibbonSnapshot,
+    private struct PayloadAssemblyContext {
+        let input: OrchestrationOffloadInput
+        let agentCatalog: AgentCatalogConfiguration
+        let modelCatalog: LLMModelCatalogConfiguration
+        let modelChains: [AgentActorTag: [AgentModelModuleKind: [UUID]]]
+        let sessionOverrides: SessionWorkspaceOverrides
+        let harnessCatalog: HarnessCatalogSnapshot
+        let disabledHarnessIDs: Set<String>
+        let roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
+        let contextGraph: ContextGraphSnapshot
+        let mcpSnapshots: [String: MCPServerSessionSnapshot]
+        let lifecycleStates: [AgentActorTag: SubagentLifecycleState]
+        let workingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
+        let telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+        let roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
+    }
+
+    private nonisolated static func makeOrchestrationOffloadedPayload(
+        _ ctx: PayloadAssemblyContext
+    ) -> OrchestrationOffloadedPayload {
+        OrchestrationOffloadedPayload(
+            activeManifest: ctx.agentCatalog.manifest(for: ctx.input.selectedAgent)
+                ?? AgentManifestDescriptor.defaultManifest(for: ctx.input.selectedAgent),
+            agentCatalog: ctx.agentCatalog,
+            modelChains: ctx.modelChains,
+            lifecycleStates: ctx.lifecycleStates,
+            workingContexts: ctx.workingContexts,
+            harnessCatalog: ctx.harnessCatalog,
+            disabledHarnessIDs: ctx.disabledHarnessIDs,
+            disabledHarnessIDsByAgent: ctx.sessionOverrides.disabledHarnessIDsByAgent,
+            roleDefaultDisabledHarnessIDsByAgent: ctx.roleDefaultDisabledHarnessIDsByAgent,
+            contextGraph: ctx.contextGraph,
+            mcpSnapshots: ctx.mcpSnapshots,
+            harnessRibbonSnapshotsByKind: ctx.sessionOverrides.harnessRibbonSnapshotsByKind,
+            mcpRibbonSnapshot: ctx.sessionOverrides.mcpRibbonSnapshot,
             mcpConnectorPresets: MCPConnectorPresetCatalog.allPresets,
-            configuredMCPSecretKeysByServerID: configuredMCPSecretKeysByServerID,
-            telemetryByAgent: squad.telemetryByAgent,
-            subagentGridSnapshot: sessionOverrides.subagentGridSnapshot,
-            sessionOverriddenSlots: sessionOverrides.sessionOverriddenSlots,
-            roleSpecsByTag: roleSpecsByTag
+            configuredMCPSecretKeysByServerID: loadConfiguredMCPSecrets(
+                mcpSnapshots: ctx.mcpSnapshots,
+                mcpKeychainStore: ctx.input.mcpKeychainStore
+            ),
+            telemetryByAgent: ctx.telemetryByAgent,
+            rateLimitsByModelKey: buildInitialRateLimits(
+                models: ctx.modelCatalog.models,
+                rateLimitCoordinator: ctx.input.rateLimitCoordinator,
+                rateLimitMode: ctx.input.rateLimitMode
+            ),
+            subagentGridSnapshot: ctx.sessionOverrides.subagentGridSnapshot,
+            sessionOverriddenSlots: ctx.sessionOverrides.sessionOverriddenSlots,
+            roleSpecsByTag: ctx.roleSpecsByTag
         )
     }
 
@@ -122,14 +167,55 @@ extension LiveOrchestrationAndInspectorPorts {
         agentCatalogStore: AgentCatalogStore,
         modelCatalogStore: ModelCatalogStore,
         declaredAgents: [AgentActorTag]
-    ) -> (AgentCatalogConfiguration, [AgentActorTag: [AgentModelModuleKind: [UUID]]]) {
+    ) -> (AgentCatalogConfiguration, LLMModelCatalogConfiguration, [AgentActorTag: [AgentModelModuleKind: [UUID]]]) {
         var agentCatalog = (try? agentCatalogStore.loadCatalogConfiguration())
             ?? .defaultSquadConfiguration()
         agentCatalog.synchronizeSystemHarnessDefaults()
         let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
             ?? LLMModelCatalogConfiguration()
         let modelChains = mapModelChains(from: modelCatalog, declaredAgents: declaredAgents)
-        return (agentCatalog, modelChains)
+        return (agentCatalog, modelCatalog, modelChains)
+    }
+
+    private nonisolated static func buildInitialRateLimits(
+        models: [LLMModelDescriptor],
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator,
+        rateLimitMode: AgentAPIRateLimitMode
+    ) -> [String: LLMProviderRateLimitSnapshot] {
+        var snapshots: [String: LLMProviderRateLimitSnapshot] = [:]
+        for model in models {
+            if let snapshot = rateLimitCoordinator.makeLocalQuotaSnapshot(for: model, mode: rateLimitMode) {
+                snapshots[snapshot.modelKey] = snapshot
+            }
+        }
+        return snapshots
+    }
+
+    @concurrent
+    static func resetModelDailyQuotaOffMainActor(
+        modelKey: String,
+        modelCatalogStore: ModelCatalogStore,
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator,
+        rateLimitMode: AgentAPIRateLimitMode,
+        eventBus: AgentEventBus
+    ) async {
+        let normalizedKey = LLMModelCapabilitiesTokens.normalizeModelKey(modelKey)
+        guard !normalizedKey.isEmpty else { return }
+        rateLimitCoordinator.resetDailyQuota(forModelKey: normalizedKey)
+        let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
+        if let matchingModel = modelCatalog.models.first(
+            where: { rateLimitCoordinator.modelKey(for: $0) == normalizedKey }
+        ), let snapshot = rateLimitCoordinator.makeLocalQuotaSnapshot(for: matchingModel, mode: rateLimitMode) {
+            eventBus.publishModelRateLimit(snapshot)
+            return
+        }
+        eventBus.publishModelRateLimit(
+            LLMProviderRateLimitSnapshot(
+                modelKey: normalizedKey,
+                isDailyQuotaExhausted: false,
+                source: .localThrottleWindow
+            )
+        )
     }
 
     private static func loadSessionWorkspaceOverrides(

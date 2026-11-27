@@ -174,6 +174,48 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         }
     }
 
+    @Test
+    func `SettingsModalWidget renders empty models catalog and telemetry metadata accordion cleanly in Light and Dark themes`() {
+        let emptyModelsState = WorkbenchStateContainer.previewMock()
+        emptyModelsState.settings.applySnapshot(SettingsSnapshot(modelCatalog: LLMModelCatalogConfiguration()))
+        renderInHost(SettingsModalWidget(initialSection: .models()), state: emptyModelsState, palette: .light)
+        renderInHost(SettingsModalWidget(initialSection: .models()), state: emptyModelsState, palette: .warmGraphite)
+
+        let quotaModel = LLMModelDescriptor(
+            title: "Claude Opus Quota",
+            provider: LLMProviderPreset.anthropic.rawValue,
+            modelIdentifier: "claude-opus-4-5",
+            recommendedTag: .thinking,
+            isDefault: true,
+            telemetryMetadata: LLMModelTelemetryMetadata(
+                contextWindowTokens: 200_000,
+                rateLimitRequestsPerMinute: 100,
+                rateLimitTokensPerMinute: 120_000,
+                rateLimitRequestsPerDay: 1000,
+                pricingPerMillionTokens: LLMModelTokenPricing(
+                    uncachedInputUSD: 3.0,
+                    cacheReadInputUSD: 0.3,
+                    cacheCreationInputUSD: 3.75,
+                    outputUSD: 15.0
+                )
+            )
+        )
+        let stateWithMetadata = WorkbenchStateContainer.previewMock()
+        stateWithMetadata.settings.applySnapshot(
+            SettingsSnapshot(modelCatalog: LLMModelCatalogConfiguration(models: [quotaModel]))
+        )
+        renderInHost(
+            SettingsModalWidget(initialSection: .models(editingModelID: quotaModel.id)),
+            state: stateWithMetadata,
+            palette: .light
+        )
+        renderInHost(
+            SettingsModalWidget(initialSection: .models(editingModelID: quotaModel.id)),
+            state: stateWithMetadata,
+            palette: .warmGraphite
+        )
+    }
+
     private func renderInHost(
         _ view: some View,
         state: WorkbenchStateContainer,

@@ -25,6 +25,7 @@ package struct OrchestrationSnapshot: Equatable {
     package var configuredMCPSecretKeysByServerID: [String: Set<String>]
     package var sessionTelemetry: AgentSessionTelemetrySnapshot?
     package var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+    package var rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot]
     package var subagentGridSnapshot: SessionTileListSnapshot?
     package var sessionOverriddenSlots: Set<AgentModelModuleKind>
     package var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
@@ -47,6 +48,7 @@ package struct OrchestrationSnapshot: Equatable {
         configuredMCPSecretKeysByServerID: [String: Set<String>] = [:],
         sessionTelemetry: AgentSessionTelemetrySnapshot? = nil,
         telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:],
+        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot] = [:],
         subagentGridSnapshot: SessionTileListSnapshot? = nil,
         sessionOverriddenSlots: Set<AgentModelModuleKind> = [],
         roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec] = [:]
@@ -68,6 +70,7 @@ package struct OrchestrationSnapshot: Equatable {
         self.configuredMCPSecretKeysByServerID = configuredMCPSecretKeysByServerID
         self.sessionTelemetry = sessionTelemetry
         self.telemetryByAgent = telemetryByAgent
+        self.rateLimitsByModelKey = rateLimitsByModelKey
         self.subagentGridSnapshot = subagentGridSnapshot
         self.sessionOverriddenSlots = sessionOverriddenSlots
         self.roleSpecsByTag = roleSpecsByTag
@@ -283,13 +286,16 @@ package struct ContextGraphActionPort: Sendable {
 /// Узкий ISP-порт загрузки среза оркестрации и телеметрии сессии.
 package struct TelemetryActionPort: Sendable {
     package var loadOrchestration: @MainActor @Sendable (_ sessionID: UUID?) async throws -> OrchestrationSnapshot
+    package var resetModelDailyQuota: @MainActor @Sendable (_ modelKey: String) async throws -> Void
 
     package init(
         loadOrchestration: @escaping @MainActor @Sendable (
             _ sessionID: UUID?
-        ) async throws -> OrchestrationSnapshot = { _ in .empty }
+        ) async throws -> OrchestrationSnapshot = { _ in .empty },
+        resetModelDailyQuota: @escaping @MainActor @Sendable (_ modelKey: String) async throws -> Void = { _ in }
     ) {
         self.loadOrchestration = loadOrchestration
+        self.resetModelDailyQuota = resetModelDailyQuota
     }
 
     package static let noop = Self()
@@ -319,6 +325,10 @@ package struct OrchestrationActionPort: Sendable {
 
     package var loadOrchestration: @MainActor @Sendable (_ sessionID: UUID?) async throws -> OrchestrationSnapshot {
         telemetry.loadOrchestration
+    }
+
+    package var resetModelDailyQuota: @MainActor @Sendable (_ modelKey: String) async throws -> Void {
+        telemetry.resetModelDailyQuota
     }
 
     package var assignModelToSlot: PipelineActionPort.AssignSlotHandler {

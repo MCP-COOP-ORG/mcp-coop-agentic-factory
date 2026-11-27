@@ -128,6 +128,11 @@ package extension ChatSessionStore {
                 actorTag: record.actorTag, summary: "\(throttledModel) → \(readyModel)",
                 isWarning: true, sessionID: sessionID
             )
+        case let .llmDailyQuotaExhausted(modelTitle, limit):
+            recordThinkingAndActivityStatus(
+                actorTag: record.actorTag, summary: "\(modelTitle) · \(limit) RPD",
+                isWarning: true, sessionID: sessionID
+            )
         case let .llmRequestFailed(modelTitle, reason):
             upsertLiveActorActivity(
                 actorCode: code,

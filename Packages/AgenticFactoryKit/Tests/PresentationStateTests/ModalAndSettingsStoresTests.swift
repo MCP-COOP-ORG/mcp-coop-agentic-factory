@@ -238,4 +238,48 @@ struct ModalAndSettingsStoresTests {
         let stillHasKey = await store.refreshAPIKeyStatus(forModelID: newModel.id)
         #expect(!stillHasKey)
     }
+
+    @Test
+    func `SettingsStore preserves and updates telemetryMetadata when upserting existing model`() async throws {
+        let initialMeta = LLMModelTelemetryMetadata(
+            contextWindowTokens: 200_000,
+            rateLimitRequestsPerMinute: 100,
+            rateLimitTokensPerMinute: 150_000,
+            rateLimitRequestsPerDay: 1000,
+            pricingPerMillionTokens: LLMModelTokenPricing(
+                uncachedInputUSD: 3.0,
+                cacheReadInputUSD: 0.3,
+                cacheCreationInputUSD: 3.75,
+                outputUSD: 15.0
+            )
+        )
+        var savedCatalogs: [LLMModelCatalogConfiguration] = []
+        var port = SettingsActionPort.noop
+        port.saveModelCatalog = { savedCatalogs.append($0) }
+
+        let store = SettingsStore(port: port)
+        let original = LLMModelDescriptor(
+            title: ModalAndSettingsTestTokens.customModelTitle,
+            provider: LLMProviderPreset.openRouter.rawValue,
+            modelIdentifier: ModalAndSettingsTestTokens.customModelIdentifier,
+            telemetryMetadata: initialMeta
+        )
+        await store.upsertModel(original)
+        #expect(store.models.first?.telemetryMetadata == initialMeta)
+
+        var renamed = original
+        renamed.title = "DeepSeek R1 Updated"
+        await store.upsertModel(renamed)
+        #expect(store.models.count == 1)
+        #expect(store.models.first?.telemetryMetadata == initialMeta)
+
+        var draft = ModelTelemetryFormDraft(metadata: store.models.first?.telemetryMetadata)
+        draft.rpdText = "2500"
+        draft.cacheReadPriceText = "0,25"
+        let updatedMeta = try #require(draft.buildMetadata())
+        renamed.telemetryMetadata = updatedMeta
+        await store.upsertModel(renamed)
+        #expect(savedCatalogs.last?.models.first?.telemetryMetadata?.rateLimitRequestsPerDay == 2500)
+        #expect(savedCatalogs.last?.models.first?.telemetryMetadata?.pricingPerMillionTokens?.cacheReadInputUSD == 0.25)
+    }
 }

@@ -389,7 +389,7 @@ package final class OrchestrationStore: SessionScopedStore {
         )
     }
 
-    private func runSessionPortAction<Result>(
+    func runSessionPortAction<Result>(
         for sessionID: UUID? = nil,
         trackLoading: Bool = false,
         operation: @escaping @MainActor (UUID?) async throws -> Result,

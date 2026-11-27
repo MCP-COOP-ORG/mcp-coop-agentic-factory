@@ -94,7 +94,8 @@ struct ActivityLogModelsAndManifestTests {
             .approvalDenied(commandSummary: "rm -rf build"),
             .browserTakeoverRequired(host: "github.com"),
             .turnCompleted(commandCount: 5, durationMilliseconds: 4200),
-            .turnFailed
+            .turnFailed,
+            .llmDailyQuotaExhausted(modelTitle: "Gemini 2.5 Pro", limit: 250)
         ]
 
         for code in cases {

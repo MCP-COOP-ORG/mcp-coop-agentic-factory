@@ -54,6 +54,9 @@ package extension AppAccessibilityIDs {
             static let telemetryModelRingsRibbon = "telemetry.zone.modelRings"
             static let telemetryModelRingCard = "telemetry.modelRing.card"
             static let telemetryModelRingPinButton = "telemetry.modelRing.pinButton"
+            static let telemetryModelRingDetailsButton = "telemetry.modelRing.detailsButton"
+            static let telemetryModelQuotaPopover = "telemetry.modelRing.quotaPopover"
+            static let telemetryModelResetDailyQuotaButton = "telemetry.modelRing.resetDailyQuotaButton"
             static let telemetryAnalyticsDeck = "telemetry.zone.analytics"
             static let telemetryTurnTraceSection = "telemetry.zone.turnTrace"
             static let telemetryTurnTraceClearButton = "telemetry.turnTrace.clearButton"
@@ -118,6 +121,18 @@ package extension AppAccessibilityIDs {
 
         package static func telemetryModelRingPinButton(_ modelKey: String) -> String {
             scopedID(Tokens.scope, Tokens.telemetryModelRingPinButton, item: modelKey)
+        }
+
+        package static func telemetryModelRingDetailsButton(_ modelKey: String) -> String {
+            scopedID(Tokens.scope, Tokens.telemetryModelRingDetailsButton, item: modelKey)
+        }
+
+        package static func telemetryModelQuotaPopover(_ modelKey: String) -> String {
+            scopedID(Tokens.scope, Tokens.telemetryModelQuotaPopover, item: modelKey)
+        }
+
+        package static func telemetryModelResetDailyQuotaButton(_ modelKey: String) -> String {
+            scopedID(Tokens.scope, Tokens.telemetryModelResetDailyQuotaButton, item: modelKey)
         }
 
         package static let pipelineMainCard = scopedID(Tokens.scope, Tokens.pipelineMainCard)

@@ -5983,6 +5983,23 @@
         }
       }
     },
+    "logs.activity.llmDailyQuotaExhausted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily RPD quota reached for %@ (%lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Суточный лимит RPD исчерпан для %@ (%lld)"
+          }
+        }
+      }
+    },
     "logs.activity.llmFallback": {
       "extractionState": "manual",
       "localizations": {
@@ -8844,6 +8861,24 @@
         }
       }
     },
+    "runtime.llm.rateLimit.dailyQuotaExhausted": {
+      "comment": "Diagnostic message when a model exhausts its configured daily RPD limit",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily quota exhausted for \"%@\" (%lld RPD)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Суточная квота модели «%@» исчерпана (%lld RPD)."
+          }
+        }
+      }
+    },
     "runtime.llm.rateLimit.pacingWait": {
       "comment": "Diagnostic message when pacing an LLM request under rate-limit mode",
       "extractionState": "manual",
@@ -10064,6 +10099,96 @@
         }
       }
     },
+    "settings.models.addButton": {
+      "comment": "Header button to add a new LLM model at the top of the Models catalog",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Model"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить модель"
+          }
+        }
+      }
+    },
+    "settings.models.advanced.pricingLabel": {
+      "comment": "Subheader for optional per-1M token pricing fields in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pricing ($ / 1M tokens)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тарифы ($ / 1M токенов)"
+          }
+        }
+      }
+    },
+    "settings.models.advanced.quotasLabel": {
+      "comment": "Subheader for optional rate limit quotas (RPM, TPM, RPD) in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quotas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Квоты"
+          }
+        }
+      }
+    },
+    "settings.models.advanced.sectionTitle": {
+      "comment": "Disclosure title for optional quotas, context window, and pricing in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quotas, Context & Pricing (optional)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Квоты, контекст и тарифы (опционально)"
+          }
+        }
+      }
+    },
+    "settings.models.advanced.validationError": {
+      "comment": "Validation error shown when optional quota or pricing fields contain invalid values",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use non-negative whole numbers for quotas/context and non-negative decimals for pricing."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите неотрицательные целые числа для квот/контекста и неотрицательные числа для тарифов."
+          }
+        }
+      }
+    },
     "settings.models.contextGraphMode.disabled": {
       "comment": "Option to disable Context Graph index and query_context tool for A/B testing",
       "extractionState": "manual",
@@ -10195,13 +10320,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No models added yet. Add a model below to connect live chat."
+            "value": "No models added yet. Click Add Model above to connect live chat."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Модели ещё не добавлены. Добавьте модель ниже для подключения живого чата."
+            "value": "Модели ещё не добавлены. Нажмите «Добавить модель» выше для подключения живого чата."
           }
         }
       }
@@ -10314,6 +10439,42 @@
         }
       }
     },
+    "settings.models.field.contextWindow": {
+      "comment": "Label for optional Context Window token limit field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context Window (tokens)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контекстное окно (токены)"
+          }
+        }
+      }
+    },
+    "settings.models.field.contextWindowPlaceholder": {
+      "comment": "Placeholder for optional Context Window token limit field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. 200000"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "напр., 200000"
+          }
+        }
+      }
+    },
     "settings.models.field.default": {
       "comment": "Label for the set as default model toggle in the add model form",
       "extractionState": "manual",
@@ -10368,6 +10529,96 @@
         }
       }
     },
+    "settings.models.field.priceCacheRead": {
+      "comment": "Label for optional Cache Read USD per 1M tokens pricing field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Read"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтение кэша (Read)"
+          }
+        }
+      }
+    },
+    "settings.models.field.priceCacheWrite": {
+      "comment": "Label for optional Cache Write USD per 1M tokens pricing field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Write (opt.)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись кэша (опц.)"
+          }
+        }
+      }
+    },
+    "settings.models.field.priceInput": {
+      "comment": "Label for optional uncached Input USD per 1M tokens pricing field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход (Input)"
+          }
+        }
+      }
+    },
+    "settings.models.field.priceOutput": {
+      "comment": "Label for optional Output USD per 1M tokens pricing field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выход (Output)"
+          }
+        }
+      }
+    },
+    "settings.models.field.pricePlaceholder": {
+      "comment": "Placeholder for optional USD per 1M tokens pricing fields",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. 3.00"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "напр., 3.00"
+          }
+        }
+      }
+    },
     "settings.models.field.provider": {
       "comment": "Label for the Provider field in the add model form",
       "extractionState": "manual",
@@ -10400,6 +10651,78 @@
           "stringUnit": {
             "state": "translated",
             "value": "OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek или URL"
+          }
+        }
+      }
+    },
+    "settings.models.field.rpd": {
+      "comment": "Label for optional RPD (requests per day) quota field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RPD (req/day)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RPD (запр./день)"
+          }
+        }
+      }
+    },
+    "settings.models.field.rpdPlaceholder": {
+      "comment": "Placeholder for optional RPD quota field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. 1000"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "напр., 1000"
+          }
+        }
+      }
+    },
+    "settings.models.field.rpm": {
+      "comment": "Label for optional RPM (requests per minute) quota field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RPM (req/min)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RPM (запр./мин)"
+          }
+        }
+      }
+    },
+    "settings.models.field.rpmPlaceholder": {
+      "comment": "Placeholder for optional RPM quota field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. 100"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "напр., 100"
           }
         }
       }
@@ -10454,6 +10777,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "например, Claude Sonnet 4.5"
+          }
+        }
+      }
+    },
+    "settings.models.field.tpm": {
+      "comment": "Label for optional TPM (tokens per minute) quota field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TPM (tokens/min)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TPM (ток./мин)"
+          }
+        }
+      }
+    },
+    "settings.models.field.tpmPlaceholder": {
+      "comment": "Placeholder for optional TPM quota field in model editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. 100000"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "напр., 100000"
           }
         }
       }
@@ -14006,6 +14365,23 @@
         }
       }
     },
+    "telemetry.rings.detailsTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quota & context details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детали квот и контекста"
+          }
+        }
+      }
+    },
     "telemetry.rings.emptyModels": {
       "extractionState": "manual",
       "localizations": {
@@ -14036,6 +14412,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "Закрепить или открепить модель"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.cacheHitLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache Hit Rate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попадание в кэш"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.contextLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context Window"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контекстное окно"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.costLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session Cost"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стоимость сессии"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.dailyResetFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets UTC %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сброс UTC %@"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.noQuotasConfigured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No rate limits configured for this model."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимиты для этой модели не настроены."
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.quotasSection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate Limits"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимиты запросов"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.resetDailyQuotaButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset RPD"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить RPD"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.rpdLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests / day (RPD)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросов в день (RPD)"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.rpmLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests / min (RPM)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросов в мин (RPM)"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model Quotas & Usage"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Квоты и расход модели"
+          }
+        }
+      }
+    },
+    "telemetry.rings.popover.tpmLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens / min (TPM)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токенов в мин (TPM)"
           }
         }
       }

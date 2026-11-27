@@ -6,30 +6,39 @@
 package import Domain
 package import SwiftUI
 
-/// Метрика двойного концентрического кольца для левого полноразмерного слота `DSTileContent`.
+/// Метрика 2 или 3 концентрических колец для левого полноразмерного слота `DSTileContent`.
 package struct DSTileRingMetric: Equatable, Sendable {
     package let outerProgress: Double
+    package let middleProgress: Double?
     package let innerProgress: Double
     package let outerTone: DSTone
+    package let middleTone: DSTone
     package let innerTone: DSTone
     package let outerColor: Color?
+    package let middleColor: Color?
     package let innerColor: Color?
     package let centerLabel: String
 
     package init(
         outerProgress: Double,
+        middleProgress: Double? = nil,
         innerProgress: Double,
         outerTone: DSTone = .accent,
+        middleTone: DSTone = .accent,
         innerTone: DSTone = .violet,
         outerColor: Color? = nil,
+        middleColor: Color? = nil,
         innerColor: Color? = nil,
         centerLabel: String
     ) {
         self.outerProgress = outerProgress
+        self.middleProgress = middleProgress
         self.innerProgress = innerProgress
         self.outerTone = outerTone
+        self.middleTone = middleTone
         self.innerTone = innerTone
         self.outerColor = outerColor
+        self.middleColor = middleColor
         self.innerColor = innerColor
         self.centerLabel = centerLabel
     }
@@ -78,6 +87,14 @@ package struct DSTileTag: Identifiable, Equatable, Sendable {
 package enum DSTileControl {
     case toggle(isOn: Bool, onToggle: () -> Void)
     case action(title: String, systemImage: String? = nil, tone: DSTone = .neutral, onTap: () -> Void)
+    case iconAction(
+        systemImage: String,
+        tone: DSTone = .neutral,
+        isActive: Bool = false,
+        tooltip: String = "",
+        accessibilityID: String? = nil,
+        onTap: () -> Void
+    )
     case chevron
 }
 
@@ -171,7 +188,7 @@ package struct DSTileContent: View {
     private var showsBottomControl: Bool {
         guard let control else { return false }
         switch control {
-        case .action:
+        case .action, .iconAction:
             return density.showsActionButton
         case .toggle, .chevron:
             return true
@@ -225,10 +242,13 @@ package struct DSTileContent: View {
         let scale = targetDiameter / Tokens.fullRingDiameter
         return DSConcentricRingsView(
             outerProgress: metric.outerProgress,
+            middleProgress: metric.middleProgress,
             innerProgress: metric.innerProgress,
             outerTone: metric.outerTone,
+            middleTone: metric.middleTone,
             innerTone: metric.innerTone,
             outerColor: metric.outerColor,
+            middleColor: metric.middleColor,
             innerColor: metric.innerColor,
             centerLabel: metric.centerLabel,
             diameter: Tokens.fullRingDiameter
@@ -367,6 +387,16 @@ package struct DSTileContent: View {
                 DSButtonLabel(title, leadingSymbol: systemImage)
             }
             .buttonStyle(.ds(.pill(tone: tone, size: .s)))
+        case let .iconAction(systemImage, tone, isActive, tooltip, accessibilityID, onTap):
+            Button(action: onTap) {
+                DSButtonLabel(leadingSymbol: systemImage)
+            }
+            .buttonStyle(.ds(.bare(
+                tone: tone,
+                size: .s,
+                behavior: DSButtonBehavior(isActive: isActive, tooltip: tooltip)
+            )))
+            .optionalAccessibilityIdentifier(accessibilityID)
         case .chevron:
             Image(systemName: AppSymbols.chevronDown)
                 .font(.system(size: Tokens.chevronSize, weight: .semibold))
