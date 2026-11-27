@@ -172,6 +172,24 @@ package struct ContextGraphFooterControlBarView: View {
     private var depthSegmentControl: some View {
         let currentDepth = orchestrationStore.contextGraphFilter.maxTreeDepth
         return HStack(spacing: DSSpacing.xs) {
+            let isAllSelected = currentDepth == nil
+            Button {
+                setMaxDepth(nil)
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.contextGraph)
+            }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    isActive: isAllSelected,
+                    tooltip: AppStrings.ContextGraph.filterAllDepths(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphDepthOption(
+                Tokens.allDepthAccessibilityValue
+            ))
+
             ForEach(Tokens.depthOptions, id: \.self) { depth in
                 let isSelected = currentDepth == depth
                 Button {
@@ -190,24 +208,6 @@ package struct ContextGraphFooterControlBarView: View {
                 )))
                 .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphDepthOption("\(depth)"))
             }
-
-            let isAllSelected = currentDepth == nil
-            Button {
-                setMaxDepth(nil)
-            } label: {
-                DSButtonLabel(leadingSymbol: AppSymbols.contextGraph)
-            }
-            .buttonStyle(.ds(.bare(
-                tone: .neutral,
-                size: .m,
-                behavior: DSButtonBehavior(
-                    isActive: isAllSelected,
-                    tooltip: AppStrings.ContextGraph.filterAllDepths(manager: languageManager)
-                )
-            )))
-            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphDepthOption(
-                Tokens.allDepthAccessibilityValue
-            ))
         }
     }
 

@@ -13,7 +13,6 @@ extension ContextGraphCanvasRenderer {
         let screenPos: CGPoint
         let isFocused: Bool
         let isNeighbor: Bool
-        let isDimmedBySelection: Bool
         let hideLabelsByZoom: Bool
     }
 
@@ -38,18 +37,17 @@ extension ContextGraphCanvasRenderer {
         let hideLabelsByZoom = zoom < Metrics.labelHideZoom
             || (scene.shouldFadeLabelsByDefault && zoom < Metrics.largeGraphLabelZoom)
 
-        for projected in scene.visibleNodes {
+        let orderedNodes = scene.visibleNodes.filter(\.isDimmed) + scene.visibleNodes.filter { !$0.isDimmed }
+        for projected in orderedNodes {
             guard let worldPos = positions[projected.id] else { continue }
             let isFocused = activeFocusID == projected.id
             let isNeighbor = activeNeighbors.contains(projected.id)
-            let isDimmedBySelection = activeFocusID != nil && !isFocused && !isNeighbor
             drawSingleNode(
                 SingleNodeDrawContext(
                     projected: projected,
                     screenPos: worldToScreen(worldPos, in: size),
                     isFocused: isFocused,
                     isNeighbor: isNeighbor,
-                    isDimmedBySelection: isDimmedBySelection,
                     hideLabelsByZoom: hideLabelsByZoom
                 ),
                 in: &context
@@ -64,7 +62,7 @@ extension ContextGraphCanvasRenderer {
         let projected = item.projected
         let screenPos = item.screenPos
         let radius = Self.nodeRadius(for: projected)
-        let isDimmed = item.isDimmedBySelection || projected.isDimmed
+        let isDimmed = projected.isDimmed
         let effectiveOpacity = isDimmed ? Metrics.dimOpacity : 1.0
 
         drawNodeRings(
@@ -108,7 +106,9 @@ extension ContextGraphCanvasRenderer {
             )
         }
 
-        let showLabel = !item.isFocused && (!item.hideLabelsByZoom || item.isNeighbor || projected.isPulsing)
+        let showLabel = !projected.isDimmed
+            && !item.isFocused
+            && (!item.hideLabelsByZoom || item.isNeighbor || projected.isPulsing)
         if showLabel {
             drawNodeLabel(
                 title: projected.node.title,

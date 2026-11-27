@@ -320,7 +320,7 @@ struct ContextGraphCanvasView: View {
 
     private func hitTestNode(at screenPoint: CGPoint) -> ContextGraphProjectedNode? {
         for projected in scene.visibleNodes.reversed() {
-            guard let worldPos = layout.positions[projected.id] else { continue }
+            guard !projected.isDimmed, let worldPos = layout.positions[projected.id] else { continue }
             let nodeScreen = worldToScreen(worldPos, in: viewportSize)
             let radius = ContextGraphCanvasRenderer.nodeRadius(for: projected) + Tokens.hitTestPadding
             if hypot(screenPoint.x - nodeScreen.x, screenPoint.y - nodeScreen.y) <= radius {
