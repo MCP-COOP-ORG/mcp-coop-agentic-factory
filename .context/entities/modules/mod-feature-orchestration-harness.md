@@ -5,7 +5,7 @@ title: "FeatureOrchestration — Harness"
 summary: "5-ribbon Harness Control Deck configuring per-agent Rules, Skills, Hooks, and MCP servers with DSCardDragPinRail, Role Defaults, and native glass passports."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-27"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -19,7 +19,6 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessEntityTileAndPopoverView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPRibbonView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPServerPopoverView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessRibbonCardModifiers.swift"
 test_files: []
 relations:
   - type: "USES"
@@ -34,8 +33,8 @@ relations:
 `@MainActor` 5-ribbon agent configuration deck (`Harness Control Deck`) exposing per-agent `Rules`, `Skills`, `Hooks`, and `MCP Servers` bindings with coordinate-anchored hover tooltips and native glass `.popover` passports.
 
 ## 1. Architectural Role
-- Renders 5 typographically separated horizontal ribbons (`Agents` `216pt <-> 300pt`, 5-visible `Rules`/`Skills`/`Hooks` 3-row cards, and 3-group `MCP Servers` with dual `+ Add`).
-- Shares `DSCardDragPinRail` (`20pt` Pin + 6-dot grip) for draggable ribbons while keeping `Hooks` in fixed chronological lifecycle order.
+- Renders 5 fixed-height horizontal `DSTileDeck` ribbons without vertical scroll (`Agents` `L`/`M`, `Rules`/`Skills`/`Hooks` `S`, and `MCP Servers` `L` with header-popover add action and automatic MCP sync on session/tab load).
+- Shares `DSCardDragPinRail` (`28pt` Pin + rail-only 6-dot drag zone) and category tones (`.accent`/`.info`/`.teal`/`.warning`/`.success`, `.neutral` when toggled off) while keeping `Hooks` and `[MA]` locked in fixed order.
 
 ## 2. Hard Invariants & Boundaries
 - Zero direct `Engine*` or `PlatformServices` imports; routes per-agent toggles, Role Defaults, MCP Health/OAuth, and file opening through `OrchestrationStore` and `ModalRouter`.

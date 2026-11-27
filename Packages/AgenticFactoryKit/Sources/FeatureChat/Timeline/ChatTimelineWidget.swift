@@ -8,6 +8,12 @@ import DesignSystem
 import Domain
 import PresentationState
 
+/// Не-наблюдаемое хранилище геометрии видимых сообщений для ScrollSpy (без инвалидации SwiftUI `body` при скролле).
+@MainActor
+private final class ChatScrollSpyStorage {
+    var visibleMessageSpans: [UUID: ChatTimelineScrollSpy.VisibleSpan] = [:]
+}
+
 /// Корневой виджет конвейерной интерактивной ленты чата агентов.
 package struct ChatTimelineWidget: View {
     nonisolated enum Tokens {
@@ -21,7 +27,7 @@ package struct ChatTimelineWidget: View {
     @Environment(LanguageManager.self) var injectedLanguageManager: LanguageManager?
 
     @State var scrollViewportSize: CGSize = .zero
-    @State var visibleMessageSpans: [UUID: ChatTimelineScrollSpy.VisibleSpan] = [:]
+    @State private var scrollSpyStorage = ChatScrollSpyStorage()
     @State var isPinnedToBottom = true
     @State var userScrollPhase: ScrollPhase = .idle
     @State var programmaticScrollTargetID: UUID?
@@ -57,7 +63,7 @@ package struct ChatTimelineWidget: View {
             }
         }
         .onChange(of: chatSession.activeSessionID) { _, _ in
-            visibleMessageSpans.removeAll()
+            scrollSpyStorage.visibleMessageSpans.removeAll()
             programmaticScrollTargetID = nil
             isPinnedToBottom = true
         }
@@ -165,9 +171,9 @@ package struct ChatTimelineWidget: View {
             return ChatTimelineScrollSpy.VisibleSpan(minY: frame.minY, maxY: frame.maxY)
         } action: { span in
             if let span {
-                visibleMessageSpans[messageID] = span
+                scrollSpyStorage.visibleMessageSpans[messageID] = span
             } else {
-                visibleMessageSpans.removeValue(forKey: messageID)
+                scrollSpyStorage.visibleMessageSpans.removeValue(forKey: messageID)
             }
             recomputeScrollSpy()
         }
@@ -263,7 +269,7 @@ package struct ChatTimelineWidget: View {
         }
         let resolved = ChatTimelineScrollSpy.activePromptID(
             messages: chatSession.messages,
-            visibleSpansByMessageID: visibleMessageSpans,
+            visibleSpansByMessageID: scrollSpyStorage.visibleMessageSpans,
             viewportHeight: scrollViewportSize.height,
             isPinnedToBottom: isPinnedToBottom
         )

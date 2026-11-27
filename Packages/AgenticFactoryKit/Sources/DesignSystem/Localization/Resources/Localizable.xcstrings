@@ -1,6 +1,96 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "orchestration.pipeline.department.discovery": {
+      "comment": "Pipeline Research & Discovery department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Research & Discovery"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исследование и анализ"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.engineering": {
+      "comment": "Pipeline Engineering department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engineering"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разработка"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.management": {
+      "comment": "Pipeline Management department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Management"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.management.description": {
+      "comment": "Pipeline Management department ribbon description",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main orchestrator [MA] coordinating subagent departments, active harness categories, and cascade stop."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Главный оркестратор [MA]: координирует департаменты субагентов, активный харнесс и каскадную остановку."
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.qaAudit": {
+      "comment": "Pipeline QA & Audit department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QA & Audit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QA и аудит"
+          }
+        }
+      }
+    },
     "atMention.badge.artifact": {
       "comment": "Localized badge label for ART @-mention",
       "extractionState": "manual",
@@ -8085,6 +8175,176 @@
         }
       }
     },
+    "orchestration.harness.agents.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main orchestrator [MA] and subagent [SA-1..4] configuration: bound Rules/Skills/Hooks/MCP counts, token budget, and permissions (RO/Write)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация главного оркестратора [MA] и субагентов [SA-1..4]: счётчики привязанных Rules/Skills/Hooks/MCP, бюджет токенов и права (RO/Write)."
+          }
+        }
+      }
+    },
+    "orchestration.harness.hooks.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deterministic lifecycle hooks (SessionStart → PreInvocation → PreToolUse → PostToolUse → Stop) executing local commands."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детерминированные lifecycle-хуки оркестратора (SessionStart → PreInvocation → PreToolUse → PostToolUse → Stop), выполняющие локальные команды."
+          }
+        }
+      }
+    },
+    "orchestration.harness.mcp.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External and local Model Context Protocol servers: connection status, transport (HTTP/STDIO), available tools, and activation toggle."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внешние и локальные Model Context Protocol серверы: статус подключения, транспорт (HTTP/STDIO), число инструментов и тумблер активации."
+          }
+        }
+      }
+    },
+    "orchestration.harness.rules.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persistent system instructions (AGENTS.md and project rules) loaded into the selected agent's context with token budget tracking."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Постоянные системные инструкции (AGENTS.md и проектные правила), подгружаемые в контекст выбранного агента с контролем бюджета токенов."
+          }
+        }
+      }
+    },
+    "orchestration.harness.skills.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modular skill instructions (SKILL.md) attached on demand without bloating the system prompt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модульные инструкции навыков (SKILL.md), подключаемые к агенту по требованию без раздувания системного промпта."
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.models.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cognitive model chain for Thinking [THK], Decision [DEC], and Execution [EXC] stages."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когнитивная цепочка моделей оркестратора для этапов мышления [THK], принятия решений [DEC] и исполнения [EXC]."
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.models.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Models"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модели"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.subagents.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autonomous subagent squad ([SA-1..4]) and specialist roles. Shows live status; click an active subagent to open its inspector."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автономный отряд субагентов ([SA-1..4]) и ролей-специалистов. Показывает живой статус; клик по активному субагенту открывает инспектор."
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.subagents.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subagents"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Субагенты"
+          }
+        }
+      }
+    },
+    "orchestration.telemetry.cacheTagFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache: %d%%"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кэш: %d%%"
+          }
+        }
+      }
+    },
     "orchestration.telemetry.emptyTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -8098,6 +8358,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Телеметрия пока не записана"
+          }
+        }
+      }
+    },
+    "orchestration.telemetry.models.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token usage and KV-cache hit rate per session model. Outer ring shows session/quota share; inner ring shows Cache Hit %."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Телеметрия расхода токенов и попаданий в KV-кэш по каждой модели сессии. Внешнее кольцо — доля сессии/квоты, внутреннее — Cache Hit %."
           }
         }
       }

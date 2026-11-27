@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/Harness/HarnessEntityTileAndPopoverView.swift
-// ROLE: Плитка сущности (Rule/Skill/Hook) с независимым DSToggle, Hover-сигналом и нативным .popover-паспортом.
+// ROLE: Плитка сущности (Rule/Skill/Hook) на DSTile(size: .s) + DSTileContent с Toggle и нативным .popover-паспортом.
 // BOUNDARIES: Чистый SwiftUI View в DSPopoverContainer(surface: .nativeGlass); делегирует @Mention в PromptComposerStore.
-// CONTEXT: Реализует Progressive Disclosure для плиток Rules, Skills и Hooks в пультах 5-колоночной сетки.
+// CONTEXT: Реализует Progressive Disclosure для плиток Rules, Skills и Hooks в лентах DSTileDeck.
 
 import DesignSystem
 import Domain
@@ -23,13 +23,7 @@ struct HarnessEntityTileAndPopoverView: View {
     let entity: HarnessEntityDescriptor
     let selectedAgentTag: AgentActorTag
     let isEnabled: Bool
-    let coordinateSpaceName: String
-    let cardWidth: CGFloat
-    let cardHeight: CGFloat
-    let onHoverChanged: ((HarnessEntityDescriptor, CGRect)?) -> Void
 
-    @State private var isHovered = false
-    @State private var isDropTarget = false
     @State private var isPopoverPresented = false
     @State private var popoverBodyHeight: CGFloat = 0
 
@@ -37,117 +31,66 @@ struct HarnessEntityTileAndPopoverView: View {
         injectedLanguageManager ?? .shared
     }
 
-    var body: some View {
-        let supportsDragAndPin = entity.kind != .hookEvent
-        let isPinned = supportsDragAndPin && orchestrationStore.isHarnessEntityPinned(entity.id, kind: entity.kind)
-
-        DSSurfaceCard(padding: .zero) {
-            HStack(spacing: .zero) {
-                if supportsDragAndPin {
-                    DSCardDragPinRail(
-                        isPinned: isPinned,
-                        isHovered: isHovered,
-                        pinTooltip: AppStrings.HarnessDeck.agentPinTooltip(manager: languageManager)
-                    ) {
-                        Task {
-                            await orchestrationStore.togglePinHarnessEntity(entity.id, kind: entity.kind)
-                        }
-                    }
-
-                    DSDivider(axis: .vertical)
-                }
-
-                VStack(alignment: .leading, spacing: .zero) {
-                    Text(entity.title)
-                        .font(DSTypography.bodyMedium)
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: .zero)
-
-                    metricsSummaryLine
-
-                    Spacer(minLength: .zero)
-
-                    entityFooterRow
-                }
-                .padding(.horizontal, DSSpacing.sm)
-                .padding(.vertical, DSSpacing.xs)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            }
-            .frame(
-                width: cardWidth,
-                height: cardHeight,
-                alignment: .leading
-            )
-            .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
+    private var categoryTone: DSTone {
+        switch entity.kind {
+        case .rule: .info
+        case .skill: .teal
+        case .hookEvent: .warning
+        case .mcpServer: .success
         }
-        .harnessInteractiveRibbonCard(
-            itemID: entity.id,
-            isHovered: isHovered,
-            isDropTarget: isDropTarget,
-            allowsDragDrop: supportsDragAndPin,
-            interaction: HarnessRibbonCardInteraction(
-                coordinateSpaceName: coordinateSpaceName,
-                onTap: { isPopoverPresented = true },
-                onHoverChanged: { hovering, rect in
-                    isHovered = hovering
-                    onHoverChanged(hovering ? (entity, rect) : nil)
-                },
-                onDropTargetChanged: { isDropTarget = $0 },
-                onDropItem: { sourceID in
+    }
+
+    private var tileTone: DSTone {
+        isEnabled ? categoryTone : .neutral
+    }
+
+    var body: some View {
+        let scopeText = entity.scope == .local
+            ? AppStrings.HarnessDeck.scopeLocal(manager: languageManager)
+            : AppStrings.HarnessDeck.scopeGlobal(manager: languageManager)
+
+        DSTile(
+            size: .s,
+            tone: tileTone,
+            isSelected: isPopoverPresented
+        ) {
+            isPopoverPresented = true
+        } content: {
+            DSTileContent(
+                model: DSTileModel(
+                    title: entity.title,
+                    subtitle: metricsSummaryText,
+                    tags: [
+                        DSTileTag(
+                            text: scopeText,
+                            tone: entity.scope == .local ? .accent : .neutral
+                        )
+                    ],
+                    isDimmed: !isEnabled
+                ),
+                control: .toggle(isOn: isEnabled) {
                     Task {
-                        await orchestrationStore.reorderHarnessEntity(sourceID, before: entity.id, kind: entity.kind)
+                        await orchestrationStore.setHarnessEntityEnabled(
+                            entity.id,
+                            for: selectedAgentTag,
+                            isEnabled: !isEnabled
+                        )
                     }
                 }
             )
-        )
+        }
         .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
             passportPopoverContent
         }
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.entityTile(entity.id))
     }
 
-    private var scopeBadge: some View {
-        let scopeText = entity.scope == .local
-            ? AppStrings.HarnessDeck.scopeLocal(manager: languageManager)
-            : AppStrings.HarnessDeck.scopeGlobal(manager: languageManager)
-        return DSBadge(text: scopeText, tone: entity.scope == .local ? .accent : .neutral)
-    }
-
-    private var entityFooterRow: some View {
-        HStack(spacing: DSSpacing.xs) {
-            scopeBadge
-            Spacer(minLength: DSSpacing.xs)
-            DSToggle(
-                title: "",
-                isOn: Binding(
-                    get: { isEnabled },
-                    set: { newValue in
-                        Task {
-                            await orchestrationStore.setHarnessEntityEnabled(
-                                entity.id,
-                                for: selectedAgentTag,
-                                isEnabled: newValue
-                            )
-                        }
-                    }
-                ),
-                accessibilityID: AppAccessibilityIDs.HarnessDeck.entityToggle(entity.id)
-            )
-        }
-    }
-
-    @ViewBuilder
-    private var metricsSummaryLine: some View {
+    private var metricsSummaryText: String {
         switch entity.payload {
         case let .rule(sectionCount, estimatedTokens, _):
-            Text(
-                "\(AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)) · \(AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager))"
-            )
-            .font(DSTypography.caption.monospacedDigit())
-            .foregroundStyle(theme.textSecondary)
-            .lineLimit(1)
+            let tokens = AppStrings.HarnessDeck.tokensShort(estimatedTokens, manager: languageManager)
+            let sections = AppStrings.HarnessDeck.sectionsCount(sectionCount, manager: languageManager)
+            return "\(tokens) · \(sections)"
 
         case let .skill(_, scriptNames, referenceNames, _, _):
             let parts = [
@@ -161,21 +104,14 @@ struct HarnessEntityTileAndPopoverView: View {
                     manager: languageManager
                 )
             ].compactMap(\.self)
-            Text(parts.joined(separator: " · "))
-                .font(DSTypography.caption.monospacedDigit())
-                .foregroundStyle(theme.textSecondary)
-                .lineLimit(1)
+            return parts.joined(separator: " · ")
 
         case let .hookEvent(_, groupName, commands, _, _):
             let cmdText = AppStrings.HarnessDeck.commandsCount(commands.count, manager: languageManager)
-            let lineText = groupName.isEmpty ? cmdText : "\(cmdText) · \(groupName)"
-            Text(lineText)
-                .font(DSTypography.caption.monospacedDigit())
-                .foregroundStyle(theme.textSecondary)
-                .lineLimit(1)
+            return groupName.isEmpty ? cmdText : "\(cmdText) · \(groupName)"
 
         case .mcpServer:
-            EmptyView()
+            return ""
         }
     }
 

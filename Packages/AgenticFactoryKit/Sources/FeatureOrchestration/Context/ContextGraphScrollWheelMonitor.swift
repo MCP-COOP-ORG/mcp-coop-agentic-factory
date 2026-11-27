@@ -16,12 +16,14 @@ struct ContextGraphScrollWheelMonitor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
+        context.coordinator.isInteractionEnabled = context.environment.isEnabled
         context.coordinator.attach(to: view)
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         context.coordinator.onScrollWheel = onScrollWheel
+        context.coordinator.isInteractionEnabled = context.environment.isEnabled
         context.coordinator.attach(to: nsView)
     }
 
@@ -31,6 +33,7 @@ struct ContextGraphScrollWheelMonitor: NSViewRepresentable {
 
     final class Coordinator: NSObject {
         var onScrollWheel: @MainActor (NSEvent) -> Bool
+        var isInteractionEnabled: Bool = true
         private weak var hostView: NSView?
         private var monitorToken: Any?
 
@@ -43,6 +46,7 @@ struct ContextGraphScrollWheelMonitor: NSViewRepresentable {
             guard monitorToken == nil else { return }
             monitorToken = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify]) { [weak self] event in
                 guard let self,
+                      self.isInteractionEnabled,
                       let view = self.hostView,
                       !view.isHiddenOrHasHiddenAncestor,
                       let window = unsafe view.window,

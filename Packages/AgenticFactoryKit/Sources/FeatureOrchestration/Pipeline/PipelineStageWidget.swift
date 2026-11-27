@@ -1,30 +1,28 @@
 // ABOUTME: FeatureOrchestration/Pipeline/PipelineStageWidget.swift
-// ROLE: Корневой трёхуровневый хост интерактивной карты-пульта Pipeline ([MA] + сетка субагентов + когнитивные модули).
+// ROLE: Корневой 5-ленточный хост интерактивной карты-пульта Pipeline (Management + 3 департамента субагентов + Models).
 // BOUNDARIES: Чистый SwiftUI-композитор дочерних представлений без прямой бизнес-логики и импортов Engine*.
 // CONTEXT: Точка сборки вкладки Pipeline в модуле FeatureOrchestration пакета AgenticFactoryKit.
 
 package import SwiftUI
 import DesignSystem
-import Domain
 import PresentationState
 
-/// Фиксированный трёхуровневый пульт управления оркестратором, субагентами и когнитивными слотами.
+/// Фиксированный 5-ленточный пульт управления оркестратором, субагентами и когнитивными слотами.
 package struct PipelineStageWidget: View {
     package init() {}
 
     package var body: some View {
-        VStack(spacing: DSSpacing.sm) {
-            PipelineMainOrchestratorCardView()
-                .padding(.horizontal, DSSpacing.md)
-                .padding(.top, DSSpacing.md)
-
-            PipelineSubagentsGridView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            PipelineCognitiveModelsRowView()
-                .padding(.horizontal, DSSpacing.md)
-                .padding(.bottom, DSSpacing.md)
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: DSSpacing.md) {
+                PipelineMainOrchestratorCardView()
+                PipelineSubagentsGridView()
+                PipelineCognitiveModelsRowView()
+            }
+            .padding(DSSpacing.md)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.deckRoot)
     }
 }

@@ -20,4 +20,14 @@ package extension View {
             self
         }
     }
+
+    /// Устанавливает курсор хвата (`openHand`) для области перетаскивания Drag & Drop.
+    @ViewBuilder
+    func dragHandleCursor(enabled: Bool = true) -> some View {
+        if enabled {
+            pointerStyle(.grabIdle)
+        } else {
+            self
+        }
+    }
 }

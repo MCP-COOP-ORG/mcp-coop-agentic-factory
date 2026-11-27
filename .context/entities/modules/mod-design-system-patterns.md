@@ -2,10 +2,10 @@
 id: "mod:design-system.patterns"
 entityType: "Module"
 title: "DesignSystem — Patterns"
-summary: "Reusable multi-part UI molecules including DSCardDragPinRail, DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer."
+summary: "Reusable multi-part UI molecules including DSTile/DSTileContent/DSTileDeck, DSCardDragPinRail, DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-22"
+updated_at: "2026-11-27"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -17,6 +17,9 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSInfoTile.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSModalFrame.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSPopoverAndModal.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSTile.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSTileContent.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSTileDeck.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSTreeRowAndBanner.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/TabbedCardContainer+AccessoryBars.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/TabbedCardContainer.swift"
@@ -30,7 +33,7 @@ relations: []
 Reusable multi-part UI molecules including DSInfoTile, DSTreeRow, DSBanner, DSPopoverContainer, DSModalFrame, and TabbedCardContainer.
 
 ## 1. Architectural Role
-- Composes atomic primitives into standardized tree rows, orchestration tiles, inline alert banners, native macOS 26 Liquid Glass popovers (DSPopoverContainer with .nativeGlass default and .card inline fallback), unified configurable modal frames (DSModalFrame with two-phase ModalCardLayout/AdaptiveModalContentLayout, ViewThatFits vertical auto-scroll, configurable closeButtonTone, and DSModalSize/DSModalPlacement presets), and Liquid Glass trapezoidal folder-tab cards (TabbedCardContainer with edge-anchored .onGeometryChange tab widths for lag-free sidebar animations).
+- Composes atomic primitives into the unified responsive tile system (DSTile in S/M/L/XL sizes, DSTileContent 3-row adaptive layout, DSTileDeck horizontal ribbon with header popover, Pin/Rail-D&D, and fixed-height empty state, plus DSCardDragPinRail), standardized tree rows, inline alert banners, native macOS 26 Liquid Glass popovers (DSPopoverContainer with .nativeGlass default and .card inline fallback), unified configurable modal frames (DSModalFrame with two-phase ModalCardLayout/AdaptiveModalContentLayout, ViewThatFits vertical auto-scroll, configurable closeButtonTone, and DSModalSize/DSModalPlacement presets), and Liquid Glass trapezoidal folder-tab cards (TabbedCardContainer with edge-anchored .onGeometryChange tab widths for lag-free sidebar animations).
 - Both DSModalFrame and TabbedCardContainer share `.dsLiquidGlassSurface` outer frames and `DSRecessedSurfaceBackground` (inner shadow + GPU `fineGrainNoise` shader, plus optional sepia tint and radial fade mask on cards).
 
 ## 2. Hard Invariants & Boundaries

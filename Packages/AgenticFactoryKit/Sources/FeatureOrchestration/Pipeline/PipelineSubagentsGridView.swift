@@ -1,267 +1,231 @@
 // ABOUTME: FeatureOrchestration/Pipeline/PipelineSubagentsGridView.swift
-// ROLE: Центральная 4-колоночная сетка субагентов с Pin, нативным Drag & Drop, Zero-Jump ховер-кнопками и инспектором.
-// BOUNDARIES: Чистый SwiftUI-слой над OrchestrationStore.orderedSubagentEntries без прямого дискового I/O.
-// CONTEXT: Центральный прокручиваемый уровень карты-пульта Pipeline, масштабируемый до ~40 субагентов.
+// ROLE: Три фиксированные горизонтальные ленты департаментов субагентов (Research & Discovery, Engineering, QA & Audit).
+// BOUNDARIES: Чистый SwiftUI-слой над OrchestrationStore.orderedSubagentEntries и статическими заблокированными слотами без дискового I/O.
+// CONTEXT: Формирует 3 средние линии 5-ленточной карты-пульта Pipeline без вертикального скролла и с единым SSOT для Pin/D&D.
 
 import DesignSystem
 import Domain
 import PresentationState
 import SwiftUI
 
-/// Независимо прокручиваемая 4-колоночная сетка субагентов карты Pipeline.
+private struct PipelineSubagentStubDefinition {
+    let index: Int
+    let title: String
+}
+
+private struct PipelineSubagentRibbonItem: Identifiable {
+    let id: String
+    let actorTag: AgentActorTag
+    let displayName: String
+    let isPinned: Bool
+    let isLocked: Bool
+    let isWorking: Bool
+    let statusText: String
+    let statusTone: DSTone
+    let realEntry: PipelineSubagentGridEntry?
+}
+
+/// Три фиксированные горизонтальные ленты департаментов субагентов карты Pipeline.
 struct PipelineSubagentsGridView: View {
+    private enum SubagentSlotIndex {
+        static let explorer = 1
+        static let implementer = 2
+        static let reviewer = 3
+        static let browser = 4
+        static let architect = 5
+        static let businessAnalyst = 6
+        static let docs = 7
+        static let backend = 8
+        static let frontend = 9
+        static let devOps = 10
+        static let data = 11
+        static let qa = 12
+        static let security = 13
+        static let perf = 14
+    }
+
     private enum Tokens {
-        static let columnCount: Int = 4
+        static let discoveryRealIndices: Set<Int> = [SubagentSlotIndex.explorer, SubagentSlotIndex.browser]
+        static let engineeringRealIndices: Set<Int> = [SubagentSlotIndex.implementer]
+        static let qaRealIndices: Set<Int> = [SubagentSlotIndex.reviewer]
+
+        static let discoveryStubs: [PipelineSubagentStubDefinition] = [
+            .init(index: SubagentSlotIndex.architect, title: "Architect"),
+            .init(index: SubagentSlotIndex.businessAnalyst, title: "Business Analyst"),
+            .init(index: SubagentSlotIndex.docs, title: "Docs")
+        ]
+        static let engineeringStubs: [PipelineSubagentStubDefinition] = [
+            .init(index: SubagentSlotIndex.backend, title: "Backend"),
+            .init(index: SubagentSlotIndex.frontend, title: "Frontend"),
+            .init(index: SubagentSlotIndex.devOps, title: "DevOps"),
+            .init(index: SubagentSlotIndex.data, title: "Data")
+        ]
+        static let qaStubs: [PipelineSubagentStubDefinition] = [
+            .init(index: SubagentSlotIndex.qa, title: "QA"),
+            .init(index: SubagentSlotIndex.security, title: "Security"),
+            .init(index: SubagentSlotIndex.perf, title: "Perf")
+        ]
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-    @Environment(\.theme) private var theme
 
     @State private var inspectedActorCode: String?
-    @State private var dropTargetActorCode: String?
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
     }
 
-    private var gridColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: DSSpacing.sm), count: Tokens.columnCount)
+    private func departmentItems(
+        realIndices: Set<Int>,
+        stubs: [PipelineSubagentStubDefinition]
+    ) -> [PipelineSubagentRibbonItem] {
+        let sleepTitle = AppStrings.subagentStateTitle(.sleeping, manager: languageManager)
+        let realItems = orchestrationStore.orderedSubagentEntries
+            .filter { entry in
+                if case let .subAgent(index) = entry.actorTag {
+                    return realIndices.contains(index)
+                }
+                return false
+            }
+            .map { entry in
+                PipelineSubagentRibbonItem(
+                    id: entry.actorTag.code,
+                    actorTag: entry.actorTag,
+                    displayName: entry.displayName,
+                    isPinned: entry.isPinned,
+                    isLocked: false,
+                    isWorking: entry.lifecycleState == .working,
+                    statusText: AppStrings.subagentStateTitle(entry.lifecycleState, manager: languageManager),
+                    statusTone: entry.lifecycleState.pipelineStatusTone,
+                    realEntry: entry
+                )
+            }
+        let stubItems = stubs.map { def in
+            let tag = AgentActorTag.subAgent(index: def.index)
+            return PipelineSubagentRibbonItem(
+                id: tag.code,
+                actorTag: tag,
+                displayName: def.title,
+                isPinned: false,
+                isLocked: true,
+                isWorking: false,
+                statusText: sleepTitle,
+                statusTone: .neutral,
+                realEntry: nil
+            )
+        }
+        return realItems + stubItems
     }
 
     var body: some View {
-        let entries = orchestrationStore.orderedSubagentEntries
-        Group {
-            if entries.isEmpty {
-                VStack(spacing: DSSpacing.xs) {
-                    Text(AppStrings.Orchestration.pipelineEmptyTitle(manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                    Text(AppStrings.Orchestration.pipelineEmptySubtitle(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(DSSpacing.lg)
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: gridColumns, spacing: DSSpacing.sm) {
-                        ForEach(entries) { entry in
-                            subagentCell(for: entry)
-                        }
-                    }
-                    .padding(DSSpacing.md)
-                }
-                .dsScrollEdgeFade()
-            }
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            departmentRibbon(
+                title: AppStrings.Orchestration.pipelineDepartmentDiscovery(manager: languageManager),
+                systemImage: AppSymbols.search,
+                realIndices: Tokens.discoveryRealIndices,
+                stubs: Tokens.discoveryStubs
+            )
+            departmentRibbon(
+                title: AppStrings.Orchestration.pipelineDepartmentEngineering(manager: languageManager),
+                systemImage: AppSymbols.wrench,
+                realIndices: Tokens.engineeringRealIndices,
+                stubs: Tokens.engineeringStubs
+            )
+            departmentRibbon(
+                title: AppStrings.Orchestration.pipelineDepartmentQAAudit(manager: languageManager),
+                systemImage: AppSymbols.securityShield,
+                realIndices: Tokens.qaRealIndices,
+                stubs: Tokens.qaStubs
+            )
         }
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
             inspectedActorCode = nil
-            dropTargetActorCode = nil
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineSubagentGrid)
     }
 
-    private func subagentCell(for entry: PipelineSubagentGridEntry) -> some View {
-        let actorCode = entry.actorTag.code
-        let isInspectorPresented = inspectedActorCode == actorCode
-        let isDropTarget = dropTargetActorCode == actorCode
-
-        return PipelineSubagentGridCellView(
-            entry: entry,
-            isDropTarget: isDropTarget,
-            isInspectorPresented: isInspectorPresented,
-            languageManager: languageManager,
-            onInspect: {
-                inspectedActorCode = isInspectorPresented ? nil : actorCode
-            },
-            onTogglePin: {
-                Task { await orchestrationStore.toggleSubagentPin(entry.actorTag) }
-            },
-            onStop: {
-                Task { await orchestrationStore.setSubagentOverride(.stopped, for: entry.actorTag) }
-            },
-            onSleep: {
-                Task { await orchestrationStore.setSubagentOverride(.sleeping, for: entry.actorTag) }
-            }
-        )
-        .equatable()
-        .draggable(actorCode)
-        .dropDestination(for: String.self) { droppedCodes, _ in
-            dropTargetActorCode = nil
-            guard let sourceCode = droppedCodes.first,
-                  let sourceTag = AgentActorTag.parse(code: sourceCode),
-                  sourceTag.isSubAgent else {
-                return false
-            }
-            Task { await orchestrationStore.moveSubagent(sourceTag, before: entry.actorTag) }
-            return true
-        } isTargeted: { isTargeted in
-            if isTargeted {
-                dropTargetActorCode = actorCode
-            } else if dropTargetActorCode == actorCode {
-                dropTargetActorCode = nil
-            }
+    private func departmentRibbon(
+        title: String,
+        systemImage: String,
+        realIndices: Set<Int>,
+        stubs: [PipelineSubagentStubDefinition]
+    ) -> some View {
+        let items = departmentItems(realIndices: realIndices, stubs: stubs)
+        let allowsReorder = realIndices.count > 1
+        return DSTileDeck(
+            header: DSTileDeckHeader(
+                title: title,
+                systemImage: systemImage,
+                countText: "\(items.count)",
+                description: AppStrings.Orchestration.pipelineSubagentsDescription(manager: languageManager),
+                addButtonTitle: nil
+            ),
+            items: items,
+            behavior: DSTileDeckBehavior(
+                showsPinDragRail: true,
+                allowsReorder: allowsReorder,
+                pinTooltip: AppStrings.Orchestration.pipelineSubagentPinTooltip(manager: languageManager),
+                lockedTooltip: AppStrings.HarnessDeck.agentPinnedLockedTooltip(manager: languageManager),
+                isPinned: \.isPinned,
+                isLocked: \.isLocked,
+                pinAccessibilityID: { AppAccessibilityIDs.Orchestration.pipelineSubagentPinButton($0.actorTag.code) },
+                onTogglePin: { itemID in
+                    guard let entry = orchestrationStore.orderedSubagentEntries.first(
+                        where: { $0.actorTag.code == itemID }
+                    ) else {
+                        return
+                    }
+                    Task { await orchestrationStore.toggleSubagentPin(entry.actorTag) }
+                },
+                onReorder: allowsReorder ? { sourceID, targetID in
+                    let entries = orchestrationStore.orderedSubagentEntries
+                    guard let source = entries.first(where: { $0.actorTag.code == sourceID }),
+                          let target = entries.first(where: { $0.actorTag.code == targetID }) else {
+                        return
+                    }
+                    Task { await orchestrationStore.moveSubagent(source.actorTag, before: target.actorTag) }
+                } : nil
+            )
+        ) { item in
+            subagentTile(for: item)
         }
+    }
+
+    private func subagentTile(for item: PipelineSubagentRibbonItem) -> some View {
+        let isInspectorPresented = inspectedActorCode == item.id && item.realEntry != nil
+        return DSTile(
+            size: .m,
+            tone: .accent,
+            isSelected: isInspectorPresented,
+            onTap: item.realEntry != nil ? {
+                inspectedActorCode = isInspectorPresented ? nil : item.id
+            } : nil
+        ) {
+            DSTileContent(
+                model: DSTileModel(
+                    titleBadge: .actor(item.actorTag, isActive: item.isWorking),
+                    title: item.displayName,
+                    trailingTop: .status(text: item.statusText, tone: item.statusTone),
+                    isDimmed: item.realEntry == nil
+                )
+            )
+        }
+        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentCard(item.actorTag.code))
         .popover(
             isPresented: Binding(
-                get: { inspectedActorCode == actorCode },
+                get: { inspectedActorCode == item.id && item.realEntry != nil },
                 set: { isPresented in
-                    if !isPresented, inspectedActorCode == actorCode {
+                    if !isPresented, inspectedActorCode == item.id {
                         inspectedActorCode = nil
                     }
                 }
             ),
             arrowEdge: .trailing
         ) {
-            PipelineSubagentInspectorPopoverView(entry: entry)
-        }
-    }
-}
-
-/// Компактная `Equatable`-ячейка субагента с фиксированным Zero-Jump ховер-слотом.
-private struct PipelineSubagentGridCellView: View, Equatable {
-    private enum Tokens {
-        static let cellHeight: CGFloat = 62
-        static let hoverSlotSize: CGFloat = 22
-    }
-
-    @Environment(\.theme) private var theme
-    @State private var isHovered = false
-
-    let entry: PipelineSubagentGridEntry
-    let isDropTarget: Bool
-    let isInspectorPresented: Bool
-    let languageManager: LanguageManager
-    let onInspect: () -> Void
-    let onTogglePin: () -> Void
-    let onStop: () -> Void
-    let onSleep: () -> Void
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.entry == rhs.entry
-            && lhs.isDropTarget == rhs.isDropTarget
-            && lhs.isInspectorPresented == rhs.isInspectorPresented
-            && lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
-    }
-
-    private var borderColor: Color {
-        if isDropTarget || isInspectorPresented {
-            return theme.accentPrimary
-        }
-        return isHovered ? theme.borderHover : theme.borderSubtle
-    }
-
-    var body: some View {
-        HStack(spacing: .zero) {
-            DSCardDragPinRail(
-                isPinned: entry.isPinned,
-                isHovered: isHovered,
-                pinTooltip: AppStrings.Orchestration.pipelineSubagentPinTooltip(manager: languageManager),
-                pinAccessibilityID: AppAccessibilityIDs.Orchestration.pipelineSubagentPinButton(entry.actorTag.code),
-                onTogglePin: onTogglePin
-            )
-            DSDivider(axis: .vertical)
-
-            VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                topRow
-                bottomRow
-            }
-            .padding(.horizontal, DSSpacing.sm)
-            .padding(.vertical, DSSpacing.xs)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, minHeight: Tokens.cellHeight, maxHeight: Tokens.cellHeight, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                .fill(isInspectorPresented ? theme.surfaceSelected : theme.surfaceElevated)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                .strokeBorder(
-                    borderColor,
-                    lineWidth: (isDropTarget || isInspectorPresented) ? DSStroke.focused : DSStroke.subtle
-                )
-        )
-        .contentShape(.rect(cornerRadius: DSRadius.md))
-        .onTapGesture(perform: onInspect)
-        .pointingHandCursor()
-        .onHover { hovering in
-            withAnimation(DSAnimation.hover) {
-                isHovered = hovering
+            if let entry = item.realEntry {
+                PipelineSubagentInspectorPopoverView(entry: entry)
             }
         }
-        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentCard(entry.actorTag.code))
-    }
-
-    private var topRow: some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSBadge(
-                text: entry.actorTag.bracketedBadge,
-                tone: entry.lifecycleState == .working ? .accent : .neutral,
-                isMonospaced: true
-            )
-
-            Spacer(minLength: .zero)
-
-            DSActivityRing(isActive: entry.lifecycleState == .working, tone: .accent)
-
-            hoverActionSlot
-        }
-    }
-
-    private var bottomRow: some View {
-        HStack(spacing: DSSpacing.xs) {
-            Text(entry.displayName)
-                .font(DSTypography.bodyMedium)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-
-            Spacer(minLength: DSSpacing.xxs)
-
-            Text(AppStrings.subagentStateTitle(entry.lifecycleState, manager: languageManager))
-                .font(DSTypography.monoMicro)
-                .foregroundStyle(statusColor)
-                .lineLimit(1)
-        }
-    }
-
-    private var hoverActionSlot: some View {
-        Group {
-            if isHovered, entry.lifecycleState == .working {
-                Button(action: onStop) {
-                    DSButtonLabel(leadingSymbol: AppSymbols.stop)
-                }
-                .buttonStyle(.ds(.bare(
-                    tone: .danger,
-                    size: .s,
-                    behavior: DSButtonBehavior(
-                        tooltip: AppStrings.Orchestration.subagentStopButton(manager: languageManager)
-                    )
-                )))
-                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentStopButton)
-            } else if isHovered, entry.lifecycleState == .standby || entry.lifecycleState == .stopped {
-                Button(action: onSleep) {
-                    DSButtonLabel(leadingSymbol: AppSymbols.memoryChip)
-                }
-                .buttonStyle(.ds(.bare(
-                    tone: .neutral,
-                    size: .s,
-                    behavior: DSButtonBehavior(
-                        tooltip: AppStrings.Orchestration.pipelineSubagentSleepShort(manager: languageManager)
-                    )
-                )))
-                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentSleepButton)
-            } else {
-                Color.clear
-            }
-        }
-        .frame(width: Tokens.hoverSlotSize, height: Tokens.hoverSlotSize)
-    }
-
-    private var statusColor: Color {
-        let tone = entry.lifecycleState.pipelineStatusTone
-        return tone == .neutral ? theme.textMuted : theme.toneColor(for: tone)
     }
 }

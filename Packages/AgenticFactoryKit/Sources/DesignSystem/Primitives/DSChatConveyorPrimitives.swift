@@ -6,23 +6,30 @@
 package import Domain
 package import SwiftUI
 
-/// Размерный вариант круглого аватара агента в конвейерном чате.
+/// Размерный вариант круглого аватара агента в конвейерном чате и плитках `DSTile`.
 package nonisolated enum DSAgentAvatarSize: Sendable {
+    private enum Tokens {
+        static let compactDiameter: CGFloat = 22
+    }
+
     case regular
+    case compact
     case micro
 
     var diameter: CGFloat {
         switch self {
         case .regular: DSChatMetrics.avatarSizeRegular
+        case .compact: Tokens.compactDiameter
         case .micro: DSChatMetrics.avatarSizeMicro
         }
     }
 }
 
-/// Круглый аватар агента с сокращённым именем (`MA`, `SA1`, `SA2`…), цветом роли и мягкой пульсацией при активности.
+/// Круглый аватар с коротким кодом (`MA`, `SA1`…, `THK`, `DEC`, `EXC`), цветом роли и мягкой пульсацией.
 package struct DSAgentAvatar: View, Equatable {
     private enum Tokens {
         static let regularFontRatio: CGFloat = 0.37
+        static let compactFontRatio: CGFloat = 0.40
         static let microFontRatio: CGFloat = 0.44
         static let pulseRingExpansion: CGFloat = 3
         static let pulseMinOpacity: Double = 0.22
@@ -33,7 +40,9 @@ package struct DSAgentAvatar: View, Equatable {
 
     @Environment(\.theme) private var theme
 
-    private let actorTag: AgentActorTag
+    private let actorTag: AgentActorTag?
+    private let customLabel: String?
+    private let customTone: DSTone?
     private let size: DSAgentAvatarSize
     private let isActive: Bool
 
@@ -43,30 +52,58 @@ package struct DSAgentAvatar: View, Equatable {
         isActive: Bool = false
     ) {
         self.actorTag = actorTag
+        self.customLabel = nil
+        self.customTone = nil
+        self.size = size
+        self.isActive = isActive
+    }
+
+    package init(
+        label: String,
+        tone: DSTone,
+        size: DSAgentAvatarSize = .compact,
+        isActive: Bool = false
+    ) {
+        self.actorTag = nil
+        self.customLabel = label
+        self.customTone = tone
         self.size = size
         self.isActive = isActive
     }
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.actorTag == rhs.actorTag &&
+            lhs.customLabel == rhs.customLabel &&
+            lhs.customTone == rhs.customTone &&
             lhs.size == rhs.size &&
             lhs.isActive == rhs.isActive
     }
 
     private var shortLabel: String {
+        if let customLabel {
+            return customLabel
+        }
+        guard let actorTag else { return "" }
         switch actorTag {
         case .mainAgent:
-            AgentActorTag.mainAgentCode
+            return AgentActorTag.mainAgentCode
         case let .subAgent(index):
-            "\(AgentActorTag.subAgentCodePrefix)\(max(1, index))"
+            return "\(AgentActorTag.subAgentCodePrefix)\(max(1, index))"
+        }
+    }
+
+    private var fontRatio: CGFloat {
+        switch size {
+        case .regular: Tokens.regularFontRatio
+        case .compact: Tokens.compactFontRatio
+        case .micro: Tokens.microFontRatio
         }
     }
 
     package var body: some View {
-        let tone = theme.tone(for: actorTag)
+        let tone = customTone ?? actorTag.map { theme.tone(for: $0) } ?? .neutral
         let foreground = theme.toneColor(for: tone)
         let diameter = size.diameter
-        let fontRatio = size == .regular ? Tokens.regularFontRatio : Tokens.microFontRatio
 
         Circle()
             .fill(theme.subtleFillColor(for: tone))

@@ -9,7 +9,6 @@ package import SwiftUI
 package struct DSActivityRing: View {
     package enum SizeTokens {
         package static let compact: CGFloat = 12
-        package static let regular: CGFloat = 16
     }
 
     private enum Tokens {

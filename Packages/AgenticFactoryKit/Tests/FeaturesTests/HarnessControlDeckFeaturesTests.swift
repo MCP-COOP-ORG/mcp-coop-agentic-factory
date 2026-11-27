@@ -60,9 +60,9 @@ struct HarnessControlDeckFeaturesTests {
                 onTogglePin: {}
             )
             let host = NSHostingView(rootView: rail)
-            host.frame = NSRect(x: 0, y: 0, width: 20, height: 72)
+            host.frame = NSRect(x: 0, y: 0, width: 28, height: 76)
             host.layoutSubtreeIfNeeded()
-            #expect(host.fittingSize.width == 20)
+            #expect(host.fittingSize.width == 28)
         }
     }
 }

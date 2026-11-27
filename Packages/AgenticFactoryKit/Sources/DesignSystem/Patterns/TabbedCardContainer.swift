@@ -304,7 +304,7 @@ package struct TabbedCardContainer<
         return content(currentTab)
             .padding(.horizontal, innerHorizontalPadding)
             .padding(.vertical, innerVerticalPadding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(minWidth: .zero, maxWidth: .infinity, minHeight: .zero, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 TabbedCardInnerSurface(
                     config: surfaceConfig,

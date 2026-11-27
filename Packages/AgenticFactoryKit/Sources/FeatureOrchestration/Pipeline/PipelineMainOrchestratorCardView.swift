@@ -1,6 +1,6 @@
 // ABOUTME: FeatureOrchestration/Pipeline/PipelineMainOrchestratorCardView.swift
-// ROLE: Верхняя полноширинная карточка главного оркестратора [MA] с режимом Loop/Graph, каскадным Stop и чипами харнесса.
-// BOUNDARIES: Читает OrchestrationStore и SettingsStore; не содержит логики выполнения и не импортирует Engine*.
+// ROLE: Верхняя полноширинная карточка главного оркестратора [MA] на DSTileDeck + DSTile с каскадным Stop и тегами харнесса.
+// BOUNDARIES: Читает OrchestrationStore; не содержит логики выполнения и не импортирует Engine*.
 // CONTEXT: Верхний закреплённый уровень карты-пульта Pipeline в FeatureOrchestration.
 
 import DesignSystem
@@ -8,16 +8,20 @@ import Domain
 import PresentationState
 import SwiftUI
 
-/// Полноширинная карточка `[MA] Orchestrator` с живым кольцом, переключателем режима и 4 чипами харнесса.
+private struct OrchestratorDeckItem: Identifiable {
+    let id: String
+}
+
+/// Полноширинная плитка `[MA] Orchestrator` с живым статусом, каскадным Stop и кликабельными тегами харнесса.
 struct PipelineMainOrchestratorCardView: View {
     private enum Tokens {
+        static let itemID = "main-agent"
         static let harnessPopoverWidth: CGFloat = 320
         static let maxVisiblePopoverRows: Int = 6
         static let popoverRowEstimatedHeight: CGFloat = 46
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
-    @Environment(SettingsStore.self) private var settingsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -27,127 +31,83 @@ struct PipelineMainOrchestratorCardView: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var modeBinding: Binding<AgentEngineeringMode> {
-        Binding(
-            get: { settingsStore.engineeringMode },
-            set: { newMode in
-                Task { await settingsStore.setEngineeringMode(newMode) }
-            }
-        )
-    }
-
     var body: some View {
-        DSSurfaceCard(padding: DSSpacing.md) {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                headerRow
-                harnessChipsRow
+        DSTileDeck(
+            header: DSTileDeckHeader(
+                title: AppStrings.Orchestration.pipelineDepartmentManagement(manager: languageManager),
+                systemImage: AppSymbols.telemetryAgents,
+                countText: "1",
+                description: AppStrings.Orchestration.pipelineDepartmentManagementDescription(manager: languageManager),
+                addButtonTitle: nil
+            ),
+            items: [OrchestratorDeckItem(id: Tokens.itemID)],
+            behavior: DSTileDeckBehavior(
+                showsPinDragRail: true,
+                allowsReorder: false,
+                lockedTooltip: AppStrings.HarnessDeck.agentPinnedLockedTooltip(manager: languageManager),
+                isPinned: { _ in true },
+                isLocked: { _ in true }
+            )
+        ) { _ in
+            DSTile(size: .xl, tone: .accent) {
+                DSTileContent(
+                    model: mainTileModel,
+                    control: cascadeStopControl,
+                    onTapTag: { tagID in
+                        guard let category = PipelineHarnessActivityCategory(rawValue: tagID) else { return }
+                        activeHarnessPopover = (activeHarnessPopover == category) ? nil : category
+                    }
+                )
             }
+        }
+        .popover(item: $activeHarnessPopover, arrowEdge: .bottom) { category in
+            harnessPopover(
+                for: category,
+                items: orchestrationStore.activeHarnessItems(for: category)
+            )
+        }
+        .onChange(of: orchestrationStore.activeSessionID) { _, _ in
+            activeHarnessPopover = nil
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineMainCard)
     }
 
-    private var headerRow: some View {
-        HStack(spacing: DSSpacing.sm) {
-            DSBadge(
-                text: AgentActorTag.mainAgent.bracketedBadge,
-                tone: orchestrationStore.isPipelineActive ? .accent : .neutral,
-                isMonospaced: true
-            )
-
-            Text(AgentActorTag.defaultMainAgentRoleTitle)
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-
-            DSActivityRing(
-                isActive: orchestrationStore.isPipelineActive,
-                count: orchestrationStore.activeWorkingSubagentCount,
-                tone: .accent,
-                size: DSActivityRing.SizeTokens.regular
-            )
-
-            if orchestrationStore.isPipelineActive, let statusText = activeStatusLabel {
-                Text(statusText)
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-
-            Spacer(minLength: DSSpacing.xs)
-
-            modeSegmentedControl
-
-            if orchestrationStore.isPipelineActive {
-                Button {
-                    Task { await orchestrationStore.requestCascadeStop() }
-                } label: {
-                    DSButtonLabel(
-                        AppStrings.Orchestration.pipelineCascadeStop(manager: languageManager),
-                        leadingSymbol: AppSymbols.stop
-                    )
-                }
-                .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineCascadeStopButton)
-            }
+    private var mainTileModel: DSTileModel {
+        let trailing: DSTileTrailingStatus? = if orchestrationStore.isPipelineActive, let status = activeStatusLabel {
+            .status(text: status, tone: .accent)
+        } else {
+            nil
         }
-    }
 
-    private var modeSegmentedControl: some View {
-        DSSegmentedControl(
-            items: [
-                DSSegmentItem(
-                    id: AgentEngineeringMode.loop,
-                    title: AppStrings.Orchestration.pipelineModeLoop(manager: languageManager)
-                ),
-                DSSegmentItem(
-                    id: AgentEngineeringMode.graph,
-                    title: AppStrings.Orchestration.pipelineModeGraph(manager: languageManager)
-                )
-            ],
-            selection: modeBinding,
-            size: .compact,
-            accessibilityID: AppAccessibilityIDs.Orchestration.pipelineModePicker
+        let tags = PipelineHarnessActivityCategory.allCases.map { category in
+            let items = orchestrationStore.activeHarnessItems(for: category)
+            let isCategoryActive = orchestrationStore.liveActivity.activeHarnessCategories.contains(category)
+            let isPopoverOpen = activeHarnessPopover == category
+            return DSTileTag(
+                id: category.rawValue,
+                text: "\(categoryTitle(for: category)) (\(items.count))",
+                systemImage: categorySymbol(for: category),
+                tone: (isCategoryActive || isPopoverOpen) ? .accent : .neutral,
+                accessibilityID: AppAccessibilityIDs.Orchestration.pipelineHarnessChip(category.rawValue)
+            )
+        }
+
+        return DSTileModel(
+            titleBadge: .actor(.mainAgent, isActive: orchestrationStore.isPipelineActive),
+            title: AgentActorTag.defaultMainAgentRoleTitle,
+            trailingTop: trailing,
+            tags: tags
         )
     }
 
-    private var harnessChipsRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DSSpacing.xs) {
-                ForEach(PipelineHarnessActivityCategory.allCases) { category in
-                    harnessChip(for: category)
-                }
-            }
-        }
-    }
-
-    private func harnessChip(for category: PipelineHarnessActivityCategory) -> some View {
-        let items = orchestrationStore.activeHarnessItems(for: category)
-        let isCategoryActive = orchestrationStore.liveActivity.activeHarnessCategories.contains(category)
-        let isPopoverOpen = activeHarnessPopover == category
-        let title = "\(categoryTitle(for: category)) (\(items.count))"
-
-        return DSChip(
-            text: title,
-            systemImage: categorySymbol(for: category),
-            tone: (isCategoryActive || isPopoverOpen) ? .accent : .neutral,
-            accessibilityID: AppAccessibilityIDs.Orchestration.pipelineHarnessChip(category.rawValue)
+    private var cascadeStopControl: DSTileControl? {
+        guard orchestrationStore.isPipelineActive else { return nil }
+        return .action(
+            title: AppStrings.Orchestration.pipelineCascadeStop(manager: languageManager),
+            systemImage: AppSymbols.stop,
+            tone: .danger
         ) {
-            activeHarnessPopover = (activeHarnessPopover == category) ? nil : category
-        }
-        .fixedSize(horizontal: true, vertical: false)
-        .popover(
-            isPresented: Binding(
-                get: { activeHarnessPopover == category },
-                set: { isPresented in
-                    if !isPresented, activeHarnessPopover == category {
-                        activeHarnessPopover = nil
-                    }
-                }
-            ),
-            arrowEdge: .bottom
-        ) {
-            harnessPopover(for: category, items: items)
+            Task { await orchestrationStore.requestCascadeStop() }
         }
     }
 
@@ -226,27 +186,19 @@ struct PipelineMainOrchestratorCardView: View {
 
     private func categoryTitle(for category: PipelineHarnessActivityCategory) -> String {
         switch category {
-        case .skills:
-            AppStrings.Orchestration.pipelineHarnessSkills(manager: languageManager)
-        case .rules:
-            AppStrings.Orchestration.pipelineHarnessRules(manager: languageManager)
-        case .hooks:
-            AppStrings.Orchestration.pipelineHarnessHooks(manager: languageManager)
-        case .mcp:
-            AppStrings.Orchestration.pipelineHarnessMCP(manager: languageManager)
+        case .skills: AppStrings.Orchestration.pipelineHarnessSkills(manager: languageManager)
+        case .rules: AppStrings.Orchestration.pipelineHarnessRules(manager: languageManager)
+        case .hooks: AppStrings.Orchestration.pipelineHarnessHooks(manager: languageManager)
+        case .mcp: AppStrings.Orchestration.pipelineHarnessMCP(manager: languageManager)
         }
     }
 
     private func categorySymbol(for category: PipelineHarnessActivityCategory) -> String {
         switch category {
-        case .skills:
-            AppSymbols.sparkles
-        case .rules:
-            AppSymbols.document
-        case .hooks:
-            AppSymbols.hook
-        case .mcp:
-            AppSymbols.serverRack
+        case .skills: AppSymbols.sparkles
+        case .rules: AppSymbols.document
+        case .hooks: AppSymbols.hook
+        case .mcp: AppSymbols.serverRack
         }
     }
 }

@@ -2,10 +2,10 @@
 id: "mod:feature-orchestration.pipeline"
 entityType: "Module"
 title: "FeatureOrchestration — Pipeline"
-summary: "3-tier Pipeline Mission Control console for live [MA] status, scrollable subagent grid with Pin/Drag-and-Drop, and [THK]/[DEC]/[EXC] model slots."
+summary: "Fixed 5-ribbon Pipeline Mission Control console for [MA] Management, 3 subagent department ribbons, and [THK]/[DEC]/[EXC] cognitive model slots on DSTileDeck."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-27"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -30,11 +30,11 @@ relations:
 ---
 # FeatureOrchestration — Pipeline
 
-Fixed 3-tier `@MainActor` Mission Control console presenting the main `[MA]` orchestrator, scrollable subagent grid, and `[THK]`/`[DEC]`/`[EXC]` cognitive model slots.
+Fixed 5-ribbon `@MainActor` Mission Control console built on `DSTileDeck` presenting `[MA]` Management, 3 subagent department ribbons (`Research & Discovery`, `Engineering`, `QA & Audit`), and `[THK]`/`[DEC]`/`[EXC]` cognitive model slots without vertical scroll.
 
 ## 1. Architectural Role
-- Displays `[MA]` live activity, Loop/Graph mode switching, cascade stop controls, and interactive harness chips (`Skills`, `Rules`, `Hooks`, `MCP`).
-- Renders the 4-column subagent grid with session-scoped `Pin`/`Drag & Drop`, hover `Stop`/`Sleep` actions, subagent inspector popovers, and fallback-ordered cognitive model slots with strict `[DEC]` isolation.
+- Displays `[MA]` (`XL` locked tile) with live activity, cascade stop action, and clickable harness tags (`Skills`, `Rules`, `Hooks`, `MCP`) opening detail popovers.
+- Renders 3 subagent department ribbons (`M` tiles with session-scoped `Pin`/Rail-D&D for real subagents, locked placeholder roles, and inspector popovers) and the `Models` ribbon (`L` `.violet` locked tiles with fallback ordering and strict `[DEC]` isolation).
 
 ## 2. Hard Invariants & Boundaries
 - Never imports `Engine*` or `PlatformServices`; all mutations traverse `OrchestrationStore` action ports and `SettingsStore`.

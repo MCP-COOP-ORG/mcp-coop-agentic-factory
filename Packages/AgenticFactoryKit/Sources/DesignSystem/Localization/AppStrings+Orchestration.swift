@@ -101,6 +101,21 @@ package extension AppStrings {
             static let pipelineSlotModelsCountFormat = "orchestration.pipeline.slot.modelsCountFormat"
             static let pipelineSlotMoveUp = "orchestration.pipeline.slot.moveUp"
             static let pipelineSlotMoveDown = "orchestration.pipeline.slot.moveDown"
+            static let pipelineDepartmentManagement = "orchestration.pipeline.department.management"
+            static let pipelineDepartmentManagementDescription = "orchestration.pipeline.department.management.description"
+            static let pipelineDepartmentDiscovery = "orchestration.pipeline.department.discovery"
+            static let pipelineDepartmentEngineering = "orchestration.pipeline.department.engineering"
+            static let pipelineDepartmentQAAudit = "orchestration.pipeline.department.qaAudit"
+            static let pipelineSubagentsDescription = "orchestration.pipeline.subagents.description"
+            static let pipelineModelsTitle = "orchestration.pipeline.models.title"
+            static let pipelineModelsDescription = "orchestration.pipeline.models.description"
+            static let harnessAgentsDescription = "orchestration.harness.agents.description"
+            static let harnessRulesDescription = "orchestration.harness.rules.description"
+            static let harnessSkillsDescription = "orchestration.harness.skills.description"
+            static let harnessHooksDescription = "orchestration.harness.hooks.description"
+            static let harnessMCPDescription = "orchestration.harness.mcp.description"
+            static let telemetryModelsDescription = "orchestration.telemetry.models.description"
+            static let telemetryCacheTagFormat = "orchestration.telemetry.cacheTagFormat"
         }
 
         package static func pipelineSectionTitle(manager: LanguageManager? = nil) -> String {
@@ -390,6 +405,66 @@ package extension AppStrings {
 
         package static func pipelineHarnessScopeGlobal(manager: LanguageManager? = nil) -> String {
             tr(Keys.pipelineHarnessScopeGlobal, manager: manager)
+        }
+
+        package static func pipelineDepartmentManagement(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineDepartmentManagement, manager: manager)
+        }
+
+        package static func pipelineDepartmentManagementDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineDepartmentManagementDescription, manager: manager)
+        }
+
+        package static func pipelineDepartmentDiscovery(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineDepartmentDiscovery, manager: manager)
+        }
+
+        package static func pipelineDepartmentEngineering(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineDepartmentEngineering, manager: manager)
+        }
+
+        package static func pipelineDepartmentQAAudit(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineDepartmentQAAudit, manager: manager)
+        }
+
+        package static func pipelineSubagentsDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineSubagentsDescription, manager: manager)
+        }
+
+        package static func pipelineModelsTitle(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineModelsTitle, manager: manager)
+        }
+
+        package static func pipelineModelsDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineModelsDescription, manager: manager)
+        }
+
+        package static func harnessAgentsDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.harnessAgentsDescription, manager: manager)
+        }
+
+        package static func harnessRulesDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.harnessRulesDescription, manager: manager)
+        }
+
+        package static func harnessSkillsDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.harnessSkillsDescription, manager: manager)
+        }
+
+        package static func harnessHooksDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.harnessHooksDescription, manager: manager)
+        }
+
+        package static func harnessMCPDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.harnessMCPDescription, manager: manager)
+        }
+
+        package static func telemetryModelsDescription(manager: LanguageManager? = nil) -> String {
+            tr(Keys.telemetryModelsDescription, manager: manager)
+        }
+
+        package static func telemetryCacheTag(_ percent: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Keys.telemetryCacheTagFormat, manager: manager, percent)
         }
     }
 }

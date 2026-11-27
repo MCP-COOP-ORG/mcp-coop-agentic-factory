@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/Harness/HarnessEntitiesRibbonSectionView.swift
-// ROLE: Единая параметризованная горизонтальная лента для Rules, Skills и Hooks с Pin и Drag & Drop.
+// ROLE: Единая параметризованная лента Rules, Skills и Hooks на DSTileDeck с Pin и D&D (Hooks locked).
 // BOUNDARIES: Чистый SwiftUI View поверх DesignSystem и OrchestrationStore без дублирования секций.
-// CONTEXT: Реализует Зоны 2–4 пульта Harness Control Deck, унифицированные с лентами Agents и MCP.
+// CONTEXT: Реализует Зоны 2–4 пульта Harness Control Deck с цветовым кодированием категорий.
 
 import DesignSystem
 import Domain
@@ -10,12 +10,12 @@ import SwiftUI
 
 /// Универсальная горизонтальная лента для категорий `Rules`, `Skills` и `Hooks`.
 struct HarnessEntitiesRibbonSectionView: View {
-    @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
     let entityKind: HarnessEntityKind
     let title: String
+    let description: String
     let systemImage: String
     let emptyMessage: String
     let enabledCount: Int
@@ -23,11 +23,6 @@ struct HarnessEntitiesRibbonSectionView: View {
     let estimatedRuleTokens: Int?
     let selectedAgentTag: AgentActorTag
     let zoneAccessibilityID: String
-    let coordinateSpaceName: String
-    let cardWidth: CGFloat
-    let cardHeight: CGFloat
-    let headerHeight: CGFloat
-    let onHoverEntityChanged: ((HarnessEntityDescriptor, CGRect)?) -> Void
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -35,59 +30,50 @@ struct HarnessEntitiesRibbonSectionView: View {
 
     var body: some View {
         let items = orchestrationStore.orderedHarnessEntities(kind: entityKind)
+        let isHooks = entityKind == .hookEvent
 
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            sectionHeader
-
-            if items.isEmpty {
-                DSEmptyState(
-                    systemImage: systemImage,
-                    title: emptyMessage
-                )
-                .frame(maxWidth: .infinity, minHeight: cardHeight, maxHeight: cardHeight)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DSSpacing.sm) {
-                        ForEach(items) { item in
-                            HarnessEntityTileAndPopoverView(
-                                entity: item,
-                                selectedAgentTag: selectedAgentTag,
-                                isEnabled: orchestrationStore.isHarnessEntityEnabled(item.id, for: selectedAgentTag),
-                                coordinateSpaceName: coordinateSpaceName,
-                                cardWidth: cardWidth,
-                                cardHeight: cardHeight,
-                                onHoverChanged: onHoverEntityChanged
-                            )
-                        }
-                    }
+        DSTileDeck(
+            header: DSTileDeckHeader(
+                title: title,
+                systemImage: systemImage,
+                countText: "\(enabledCount)/\(totalCount)",
+                description: description,
+                addButtonTitle: nil
+            ),
+            items: items,
+            emptyState: DSTileDeckEmptyState(systemImage: systemImage, title: emptyMessage),
+            behavior: DSTileDeckBehavior(
+                showsPinDragRail: true,
+                allowsReorder: !isHooks,
+                pinTooltip: AppStrings.HarnessDeck.agentPinTooltip(manager: languageManager),
+                lockedTooltip: AppStrings.HarnessDeck.agentPinnedLockedTooltip(manager: languageManager),
+                isPinned: { item in
+                    isHooks || orchestrationStore.isHarnessEntityPinned(item.id, kind: entityKind)
+                },
+                isLocked: { _ in isHooks },
+                onTogglePin: isHooks ? nil : { entityID in
+                    Task { await orchestrationStore.togglePinHarnessEntity(entityID, kind: entityKind) }
+                },
+                onReorder: isHooks ? nil : { sourceID, targetID in
+                    Task { await orchestrationStore.reorderHarnessEntity(sourceID, before: targetID, kind: entityKind) }
+                }
+            ),
+            trailingHeader: {
+                if let estimatedRuleTokens {
+                    DSBadge(
+                        text: AppStrings.HarnessDeck.agentRuleTokens(estimatedRuleTokens, manager: languageManager),
+                        tone: .info,
+                        isMonospaced: true
+                    )
                 }
             }
+        ) { item in
+            HarnessEntityTileAndPopoverView(
+                entity: item,
+                selectedAgentTag: selectedAgentTag,
+                isEnabled: orchestrationStore.isHarnessEntityEnabled(item.id, for: selectedAgentTag)
+            )
         }
         .accessibilityIdentifier(zoneAccessibilityID)
-    }
-
-    private var sectionHeader: some View {
-        HStack(spacing: DSSpacing.xs) {
-            Image(systemName: systemImage)
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-            Text(title)
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-            DSBadge(
-                text: "\(enabledCount)/\(totalCount)",
-                tone: enabledCount > 0 ? .accent : .neutral,
-                isMonospaced: true
-            )
-            if let estimatedRuleTokens {
-                DSBadge(
-                    text: AppStrings.HarnessDeck.agentRuleTokens(estimatedRuleTokens, manager: languageManager),
-                    tone: .info,
-                    isMonospaced: true
-                )
-            }
-            Spacer(minLength: DSSpacing.sm)
-        }
-        .frame(height: headerHeight)
     }
 }

@@ -14,18 +14,22 @@ private struct DSLiquidGlassSurfaceModifier<SurfaceShape: Shape>: ViewModifier {
     let containerSpacing: CGFloat
 
     func body(content: Content) -> some View {
-        GlassEffectContainer(spacing: containerSpacing) {
-            content
-                .background {
-                    if hasMatteBacking {
-                        shape.fill(.regularMaterial)
+        content
+            .background {
+                GlassEffectContainer(spacing: containerSpacing) {
+                    ZStack {
+                        if hasMatteBacking {
+                            shape.fill(.regularMaterial)
+                        }
+                        Color.clear
+                            .glassEffect(
+                                .regular.tint(theme.surfaceContent.opacity(tintOpacity)),
+                                in: shape
+                            )
                     }
                 }
-                .glassEffect(
-                    .regular.tint(theme.surfaceContent.opacity(tintOpacity)),
-                    in: shape
-                )
-        }
+                .allowsHitTesting(false)
+            }
     }
 }
 
@@ -106,7 +110,12 @@ package extension View {
         cornerRadius: CGFloat = DSRadius.sm,
         hasSepiaTint: Bool = false
     ) -> some View {
-        background(DSRecessedSurfaceBackground(cornerRadius: cornerRadius, hasSepiaTint: hasSepiaTint))
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        background(
+            DSRecessedSurfaceBackground(
+                cornerRadius: cornerRadius,
+                hasSepiaTint: hasSepiaTint
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }

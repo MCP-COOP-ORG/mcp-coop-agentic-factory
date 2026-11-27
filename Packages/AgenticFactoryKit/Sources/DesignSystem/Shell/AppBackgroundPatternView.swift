@@ -26,6 +26,7 @@ struct AppBackgroundPatternView: View {
                     )
                 )
         }
+        .drawingGroup(opaque: true)
         .ignoresSafeArea()
     }
 }

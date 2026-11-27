@@ -1,399 +1,157 @@
 // ABOUTME: FeatureOrchestration/Harness/HarnessAgentsRibbonView.swift
-// ROLE: Верхняя зона (Зона 1) пульта Harness Control Deck — горизонтальная лента агентов с Pin, DnD и сводкой бюджета.
+// ROLE: Верхняя лента агентов пульта Harness Control Deck на базе DSTileDeck + DSTile (.l для [MA], .m для [SA]).
 // BOUNDARIES: Чистый SwiftUI View поверх OrchestrationStore; запрещены прямые вызовы Engine* и магические числа.
-// CONTEXT: Отображает [MA] (locked) и [SA-1..N] (200pt ↔ 300pt), счётчики R/S/H/M, токены, Eager/Lazy и Save/Reset.
+// CONTEXT: Отображает [MA] (locked + Save Default) и [SA-1..N] со сводкой счётчиков R/S/H/M, токенов и прав RO/Write.
 
 import DesignSystem
 import Domain
 import PresentationState
 import SwiftUI
 
+private struct HarnessAgentDeckItem: Identifiable {
+    let id: String
+    let actorTag: AgentActorTag
+}
+
 /// Горизонтальная лента агентов в верхней зоне пульта `Harness Control Deck`.
 struct HarnessAgentsRibbonView: View {
-    private enum LayoutTokens {
-        static let inactiveCardWidth: CGFloat = 216
-        static let activeCardWidth: CGFloat = 300
-    }
-
-    @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
-
-    @State private var hoveredAgentTag: AgentActorTag?
-    @State private var dropTargetAgentTag: AgentActorTag?
-
-    let coordinateSpaceName: String
-    let cardHeight: CGFloat
-    let headerHeight: CGFloat
-    let onHoverAgentChanged: ((AgentActorTag, CGRect)?) -> Void
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            sectionHeader
+    private var agentItems: [HarnessAgentDeckItem] {
+        orchestrationStore.orderedHarnessAgents.map { tag in
+            HarnessAgentDeckItem(id: tag.code, actorTag: tag)
+        }
+    }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: DSSpacing.sm) {
-                    ForEach(orchestrationStore.orderedHarnessAgents, id: \.self) { actorTag in
-                        agentCard(for: actorTag)
+    var body: some View {
+        let items = agentItems
+        DSTileDeck(
+            header: DSTileDeckHeader(
+                title: AppStrings.HarnessDeck.zoneAgentsTitle(manager: languageManager),
+                systemImage: AppSymbols.telemetryAgents,
+                countText: "\(items.count)",
+                description: AppStrings.Orchestration.harnessAgentsDescription(manager: languageManager),
+                addButtonTitle: nil
+            ),
+            items: items,
+            behavior: DSTileDeckBehavior(
+                showsPinDragRail: true,
+                allowsReorder: true,
+                pinTooltip: AppStrings.HarnessDeck.agentPinTooltip(manager: languageManager),
+                lockedTooltip: AppStrings.HarnessDeck.agentPinnedLockedTooltip(manager: languageManager),
+                isPinned: { orchestrationStore.isHarnessAgentPinned($0.actorTag) },
+                isLocked: { $0.actorTag == .mainAgent },
+                onTogglePin: { itemID in
+                    guard let actorTag = AgentActorTag.parse(code: itemID) else { return }
+                    Task { await orchestrationStore.toggleSubagentPin(actorTag) }
+                },
+                onReorder: { sourceID, targetID in
+                    guard let sourceTag = AgentActorTag.parse(code: sourceID),
+                          let targetTag = AgentActorTag.parse(code: targetID),
+                          sourceTag.isSubAgent,
+                          targetTag.isSubAgent else {
+                        return
                     }
+                    Task { await orchestrationStore.moveSubagent(sourceTag, before: targetTag) }
                 }
-            }
+            )
+        ) { item in
+            agentTile(for: item.actorTag)
         }
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.agentsZone)
     }
 
-    private var sectionHeader: some View {
-        HStack(spacing: DSSpacing.xs) {
-            Image(systemName: AppSymbols.telemetryAgents)
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-            Text(AppStrings.HarnessDeck.zoneAgentsTitle(manager: languageManager))
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-            DSBadge(
-                text: "\(orchestrationStore.orderedHarnessAgents.count)",
-                tone: .neutral,
-                isMonospaced: true
-            )
-            Spacer(minLength: DSSpacing.sm)
-        }
-        .frame(height: headerHeight)
-    }
-
-    private func agentCard(for actorTag: AgentActorTag) -> some View {
+    private func agentTile(for actorTag: AgentActorTag) -> some View {
         let isSelected = orchestrationStore.selectedHarnessAgentTag == actorTag
-        let isHovered = hoveredAgentTag == actorTag
-        let isDropTarget = dropTargetAgentTag == actorTag
-        let isPinned = orchestrationStore.isHarnessAgentPinned(actorTag)
         let summary = orchestrationStore.harnessSummary(for: actorTag)
         let roleSpec = orchestrationStore.roleSpecsByTag[actorTag]
         let manifest = orchestrationStore.agentCatalog.manifest(for: actorTag)
         let displayName = roleSpec?.displayName ?? manifest?.name ?? actorTag.defaultRoleTitle
         let allowsWrite = roleSpec?.filesystemWriteAllowed ?? (actorTag == .mainAgent)
+        let tileSize: DSTileSize = actorTag == .mainAgent ? .l : .m
 
-        return agentCardSurface(
-            AgentCardSurfaceInput(
-                actorTag: actorTag,
-                displayName: displayName,
-                isSelected: isSelected,
-                isHovered: isHovered,
-                isPinned: isPinned,
-                summary: summary,
-                allowsWrite: allowsWrite
-            )
-        )
-        .modifier(
-            HarnessCardChromeModifier(
-                isHighlighted: isSelected || isDropTarget,
-                isTinted: isSelected,
-                isHovered: isHovered
-            )
-        )
-        .onTapGesture {
+        let control: DSTileControl? = if actorTag == .mainAgent {
+            .action(
+                title: AppStrings.HarnessDeck.agentSaveDefault(manager: languageManager),
+                systemImage: AppSymbols.save,
+                tone: .neutral
+            ) {
+                Task { await orchestrationStore.saveCurrentHarnessAsRoleDefaults(for: actorTag) }
+            }
+        } else {
+            nil
+        }
+
+        return DSTile(size: tileSize, tone: .accent, isSelected: isSelected) {
             withAnimation(DSAnimation.panelSpring) {
                 orchestrationStore.selectHarnessAgent(actorTag)
             }
+        } content: {
+            DSTileContent(
+                model: agentTileModel(
+                    actorTag: actorTag,
+                    displayName: displayName,
+                    summary: summary,
+                    allowsWrite: allowsWrite
+                ),
+                control: control
+            )
         }
-        .pointingHandCursor()
-        .harnessHoverTracking(coordinateSpaceName: coordinateSpaceName) { hovering, rect in
-            hoveredAgentTag = hovering ? actorTag : (hoveredAgentTag == actorTag ? nil : hoveredAgentTag)
-            onHoverAgentChanged(hovering ? (actorTag, rect) : nil)
-        }
-        .modifier(subagentDragDropModifier(for: actorTag))
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.agentCard(actorTag.code))
     }
 
-    private func subagentDragDropModifier(for actorTag: AgentActorTag) -> SubagentDragDropModifier {
-        SubagentDragDropModifier(
-            actorTag: actorTag,
-            onTargetChanged: { targeted in
-                if targeted {
-                    dropTargetAgentTag = actorTag
-                } else if dropTargetAgentTag == actorTag {
-                    dropTargetAgentTag = nil
-                }
-            },
-            onDropCode: { sourceCode in
-                guard let sourceTag = AgentActorTag.parse(code: sourceCode),
-                      sourceTag.isSubAgent,
-                      actorTag.isSubAgent else {
-                    return false
-                }
-                Task {
-                    await orchestrationStore.moveSubagent(sourceTag, before: actorTag)
-                }
-                return true
-            }
-        )
-    }
-
-    private struct AgentCardSurfaceInput {
-        let actorTag: AgentActorTag
-        let displayName: String
-        let isSelected: Bool
-        let isHovered: Bool
-        let isPinned: Bool
-        let summary: HarnessAgentConfigurationSummary
-        let allowsWrite: Bool
-    }
-
-    private func agentCardSurface(_ input: AgentCardSurfaceInput) -> some View {
-        DSSurfaceCard(padding: .zero) {
-            HStack(spacing: .zero) {
-                DSCardDragPinRail(
-                    isPinned: input.isPinned,
-                    isHovered: input.isHovered,
-                    isLocked: input.actorTag == .mainAgent,
-                    pinTooltip: AppStrings.HarnessDeck.agentPinTooltip(manager: languageManager),
-                    lockedTooltip: AppStrings.HarnessDeck.agentPinnedLockedTooltip(manager: languageManager),
-                    pinAccessibilityID: AppAccessibilityIDs.HarnessDeck.agentPin(input.actorTag.code)
-                ) {
-                    Task {
-                        await orchestrationStore.toggleSubagentPin(input.actorTag)
-                    }
-                }
-
-                DSDivider(axis: .vertical)
-
-                agentCardBody(
-                    actorTag: input.actorTag,
-                    displayName: input.displayName,
-                    isSelected: input.isSelected,
-                    summary: input.summary,
-                    allowsWrite: input.allowsWrite
-                )
-            }
-            .frame(
-                width: input.isSelected ? LayoutTokens.activeCardWidth : LayoutTokens.inactiveCardWidth,
-                height: cardHeight,
-                alignment: .leading
-            )
-            .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
-        }
-    }
-
-    private func agentCardBody(
+    private func agentTileModel(
         actorTag: AgentActorTag,
         displayName: String,
-        isSelected: Bool,
         summary: HarnessAgentConfigurationSummary,
         allowsWrite: Bool
-    ) -> some View {
-        VStack(alignment: .leading, spacing: .zero) {
-            agentCardHeaderRow(
-                actorTag: actorTag,
-                displayName: displayName,
-                isSelected: isSelected,
-                hasSessionOverride: summary.hasSessionOverride
-            )
-            Spacer(minLength: .zero)
-            agentCardCountersRow(summary: summary)
-            Spacer(minLength: .zero)
-            agentCardFooterRow(for: actorTag, isSelected: isSelected, summary: summary, allowsWrite: allowsWrite)
-        }
-        .padding(.horizontal, DSSpacing.sm)
-        .padding(.vertical, DSSpacing.xs)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    }
-
-    private func agentCardHeaderRow(
-        actorTag: AgentActorTag,
-        displayName: String,
-        isSelected: Bool,
-        hasSessionOverride: Bool
-    ) -> some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSBadge(
-                text: "[\(actorTag.code)]",
-                tone: isSelected ? .accent : .neutral,
-                isMonospaced: true
-            )
-            Text(displayName)
-                .font(DSTypography.bodyMedium)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-
-            Spacer(minLength: DSSpacing.xxs)
-
-            if hasSessionOverride {
-                DSBadge(
-                    text: AppStrings.HarnessDeck.agentOverrideBadge(manager: languageManager),
-                    tone: .warning
-                )
-            }
-        }
-    }
-
-    private func agentCardCountersRow(summary: HarnessAgentConfigurationSummary) -> some View {
-        HStack(spacing: DSSpacing.xs) {
-            Text(
-                AppStrings.HarnessDeck.agentSummaryCounters(
-                    rules: summary.enabledRulesCount,
-                    skills: summary.enabledSkillsCount,
-                    hooks: summary.enabledHooksCount,
-                    mcp: summary.enabledMCPCount,
-                    manager: languageManager
-                )
-            )
-            .font(DSTypography.monoCaption)
-            .foregroundStyle(theme.textSecondary)
-            .lineLimit(1)
-
-            Spacer(minLength: DSSpacing.xxs)
-
-            Text(AppStrings.HarnessDeck.agentRuleTokens(
-                summary.estimatedRuleTokens,
+    ) -> DSTileModel {
+        let disclosureText = summary.isMCPLazyDisclosureActive
+            ? AppStrings.HarnessDeck.agentMCPLazy(toolsCount: summary.activeMCPToolsCount, manager: languageManager)
+            : AppStrings.HarnessDeck.agentMCPEager(
+                toolsCount: summary.activeMCPToolsCount,
+                limit: HarnessControlDeckTokens.mcpEagerToolsLimit,
                 manager: languageManager
-            ))
-            .font(DSTypography.monoCaption)
-            .foregroundStyle(summary.estimatedRuleTokens > 0 ? theme.accentPrimary : theme.textMuted)
-            .lineLimit(1)
-        }
-    }
-
-    @ViewBuilder
-    private func agentCardFooterRow(
-        for actorTag: AgentActorTag,
-        isSelected: Bool,
-        summary: HarnessAgentConfigurationSummary,
-        allowsWrite: Bool
-    ) -> some View {
-        if isSelected {
-            expandedActionsRow(for: actorTag, summary: summary, allowsWrite: allowsWrite)
+            )
+        let permissionTag = DSTileTag(
+            text: allowsWrite
+                ? AppStrings.HarnessDeck.agentWriteAllowed(manager: languageManager)
+                : AppStrings.HarnessDeck.agentReadOnly(manager: languageManager),
+            tone: allowsWrite ? .accent : .neutral
+        )
+        let tags: [DSTileTag] = if actorTag == .mainAgent {
+            [
+                DSTileTag(
+                    text: disclosureText,
+                    tone: summary.isMCPLazyDisclosureActive ? .warning : .success,
+                    isMonospaced: true
+                ),
+                permissionTag
+            ]
         } else {
-            HStack(spacing: DSSpacing.xs) {
-                DSBadge(
-                    text: allowsWrite
-                        ? AppStrings.HarnessDeck.agentWriteAllowed(manager: languageManager)
-                        : AppStrings.HarnessDeck.agentReadOnly(manager: languageManager),
-                    tone: allowsWrite ? .info : .neutral
-                )
-                Spacer(minLength: DSSpacing.xxs)
-                if summary.hasSessionOverride {
-                    DSBadge(
-                        text: AppStrings.HarnessDeck.agentOverrideBadge(manager: languageManager),
-                        tone: .warning
-                    )
-                } else {
-                    Text(AppStrings.HarnessDeck.agentWriteAllowed(manager: languageManager))
-                        .font(DSTypography.microBadge)
-                        .opacity(0)
-                }
-            }
+            [permissionTag]
         }
-    }
 
-    private func expandedActionsRow(
-        for actorTag: AgentActorTag,
-        summary: HarnessAgentConfigurationSummary,
-        allowsWrite: Bool
-    ) -> some View {
-        HStack(spacing: DSSpacing.xs) {
-            let disclosureText = summary.isMCPLazyDisclosureActive
-                ? AppStrings.HarnessDeck.agentMCPLazy(toolsCount: summary.activeMCPToolsCount, manager: languageManager)
-                : AppStrings.HarnessDeck.agentMCPEager(
-                    toolsCount: summary.activeMCPToolsCount,
-                    limit: HarnessControlDeckTokens.mcpEagerToolsLimit,
-                    manager: languageManager
-                )
-            DSBadge(
-                text: disclosureText,
-                tone: summary.isMCPLazyDisclosureActive ? .warning : .success,
-                isMonospaced: true
-            )
-
-            DSBadge(
-                text: allowsWrite
-                    ? AppStrings.HarnessDeck.agentWriteAllowed(manager: languageManager)
-                    : AppStrings.HarnessDeck.agentReadOnly(manager: languageManager),
-                tone: allowsWrite ? .info : .neutral
-            )
-
-            Spacer(minLength: DSSpacing.xxs)
-
-            if summary.hasSessionOverride {
-                Button {
-                    Task {
-                        await orchestrationStore.resetHarnessToRoleDefaults(for: actorTag)
-                    }
-                } label: {
-                    DSButtonLabel(
-                        AppStrings.HarnessDeck.agentResetDefault(manager: languageManager),
-                        leadingSymbol: AppSymbols.resetOverride
-                    )
-                }
-                .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
-                .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.agentResetDefault(actorTag.code))
-            }
-
-            Button {
-                Task {
-                    await orchestrationStore.saveCurrentHarnessAsRoleDefaults(for: actorTag)
-                }
-            } label: {
-                DSButtonLabel(
-                    AppStrings.HarnessDeck.agentSaveDefault(manager: languageManager),
-                    leadingSymbol: AppSymbols.save
-                )
-            }
-            .buttonStyle(.ds(.pill(tone: .neutral, size: .s)))
-            .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.agentSaveDefault(actorTag.code))
-        }
-    }
-}
-
-private struct SubagentDragDropModifier: ViewModifier {
-    let actorTag: AgentActorTag
-    let onTargetChanged: (Bool) -> Void
-    let onDropCode: (String) -> Bool
-
-    func body(content: Content) -> some View {
-        if actorTag.isSubAgent {
-            content
-                .draggable(actorTag.code)
-                .dropDestination(for: String.self) { droppedCodes, _ in
-                    onTargetChanged(false)
-                    guard let sourceCode = droppedCodes.first else { return false }
-                    return onDropCode(sourceCode)
-                } isTargeted: { targeted in
-                    onTargetChanged(targeted)
-                }
-        } else {
-            content
-        }
-    }
-}
-
-struct HarnessCardChromeModifier: ViewModifier {
-    @Environment(\.theme) private var theme
-
-    let isHighlighted: Bool
-    let isTinted: Bool
-    let isHovered: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .overlay(
-                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                    .strokeBorder(
-                        isHighlighted
-                            ? theme.accentPrimary
-                            : (isHovered ? theme.borderHover : Color.clear),
-                        lineWidth: isHighlighted ? DSStroke.focused : DSStroke.subtle
-                    )
-            )
-            .background(
-                RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                    .fill(
-                        isTinted
-                            ? theme.accentPrimary.opacity(DSOpacity.tintSubtle)
-                            : (isHovered ? theme.surfaceHover : Color.clear)
-                    )
-            )
-            .contentShape(.rect(cornerRadius: DSRadius.md))
+        return DSTileModel(
+            titleBadge: .actor(actorTag, isActive: false),
+            title: displayName,
+            subtitle: AppStrings.HarnessDeck.agentSummaryCounters(
+                rules: summary.enabledRulesCount,
+                skills: summary.enabledSkillsCount,
+                hooks: summary.enabledHooksCount,
+                mcp: summary.enabledMCPCount,
+                manager: languageManager
+            ),
+            trailingTop: .metric(
+                text: AppStrings.HarnessDeck.agentRuleTokens(summary.estimatedRuleTokens, manager: languageManager),
+                tone: summary.estimatedRuleTokens > 0 ? .accent : .neutral
+            ),
+            tags: tags
+        )
     }
 }
