@@ -59,7 +59,25 @@ struct TelemetryModelRingsRibbonView: View {
                 onReorder: { sourceKey, targetKey in
                     orchestrationStore.moveTelemetryModel(sourceKey, before: targetKey)
                 }
-            )
+            ),
+            trailingHeader: {
+                if let selectedModelKey = snapshot.selectedModelKey {
+                    Button {
+                        withAnimation(DSAnimation.micro) {
+                            orchestrationStore.toggleTelemetryModelFilter(selectedModelKey)
+                        }
+                    } label: {
+                        DSButtonLabel(leadingSymbol: AppSymbols.resetOverride)
+                    }
+                    .buttonStyle(.ds(.bare(
+                        size: .s,
+                        behavior: DSButtonBehavior(
+                            tooltip: AppStrings.Telemetry.clearFilterButton(manager: languageManager)
+                        )
+                    )))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryModelFilterResetButton)
+                }
+            }
         ) { item in
             modelRingTile(item.card, palette: palette)
         }

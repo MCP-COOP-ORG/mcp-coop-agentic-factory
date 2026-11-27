@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/Telemetry/TelemetryTurnsSplitChartView.swift
 // ROLE: Верхняя зона обсерватории — сплит-график Swift Charts по ходам T1..TN (14pt от левого края) и Summary.
 // BOUNDARIES: Единственный файл с internal import Charts; использует только готовые проекции Domain и DesignSystem.
-// CONTEXT: Разделяет Hover (мини-тултип сегмента сверху) и Click (паспорт хода в DSPopoverContainer сбоку от столбика).
+// CONTEXT: Разделяет Hover (мини-тултип слоя сверху) и Click (выбор хода для фильтрации нижней аналитики и трассировки).
 
 internal import Charts
 import DesignSystem
@@ -19,7 +19,8 @@ struct TelemetryTurnsSplitChartView: View {
         static let barSidePadding: CGFloat = 3
         static let barSlotWidth: CGFloat = barWidth + barSidePadding * 2 // 20pt
         static let summaryChartWidth: CGFloat = 86
-        static let barCornerRadius: CGFloat = 3
+        static let barCornerRadius: CGFloat = 1.5
+        static let fullShareRatio: Double = 1.0
         static let legendDotSize: CGFloat = 7
         static let legendRowHeight: CGFloat = 18
         static let yAxisLabelMinWidth: CGFloat = 38
@@ -36,7 +37,6 @@ struct TelemetryTurnsSplitChartView: View {
         static let miniTooltipMinY: CGFloat = -14
         static let tooltipEdgeMargin: CGFloat = 6
         static let plotTrailingAllowance: CGFloat = 48
-        static let trailingEdgePopoverThreshold: CGFloat = 320
         static let trailingAnchorID = "telemetry_turns_trailing_anchor"
         nonisolated static let chartCoordinateSpace = "telemetry_split_chart_space"
         static let slotAxisKey = "Slot"
@@ -58,11 +58,6 @@ struct TelemetryTurnsSplitChartView: View {
     @State var turnsViewportWidth: CGFloat = Tokens.defaultViewportWidth
     @State private var hoveredModeButton: TelemetryChartGroupingMode?
 
-    @State private var clickedTurnPopover: TelemetryTurnBarProjection?
-    @State private var clickedTurnAnchorRect: CGRect = .zero
-    @State var isSummaryPopoverPresented = false
-    @State var summaryAnchorRect: CGRect = .zero
-
     let snapshot: TelemetryObservatorySnapshot
 
     var languageManager: LanguageManager {
@@ -83,9 +78,7 @@ struct TelemetryTurnsSplitChartView: View {
             }
         }
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
-            hoveredSegment = nil
-            clickedTurnPopover = nil
-            isSummaryPopoverPresented = false
+            clearHover()
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryChartZone)
     }
@@ -112,20 +105,21 @@ struct TelemetryTurnsSplitChartView: View {
 
             Spacer(minLength: DSSpacing.sm)
 
-            if let selectedModelKey = snapshot.selectedModelKey {
+            if let selectedTurnID = snapshot.selectedTurnID {
                 Button {
-                    orchestrationStore.toggleTelemetryModelFilter(selectedModelKey)
+                    withAnimation(DSAnimation.micro) {
+                        orchestrationStore.toggleTelemetryTurnSelection(selectedTurnID)
+                    }
                 } label: {
-                    DSButtonLabel(leadingSymbol: AppSymbols.discardCircle)
+                    DSButtonLabel(leadingSymbol: AppSymbols.resetOverride)
                 }
                 .buttonStyle(.ds(.bare(
-                    tone: .accent,
                     size: .s,
                     behavior: DSButtonBehavior(
-                        isActive: true,
-                        tooltip: AppStrings.Telemetry.clearFilterButton(manager: languageManager)
+                        tooltip: AppStrings.Telemetry.allTurnsButton(manager: languageManager)
                     )
                 )))
+                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryTurnResetButton)
             }
 
             groupingModeSwitcher
@@ -234,27 +228,6 @@ struct TelemetryTurnsSplitChartView: View {
         .overlay(alignment: .topLeading) {
             miniHoverTooltipOverlay(colorMap: colorMap)
         }
-        .popover(
-            item: $clickedTurnPopover,
-            attachmentAnchor: .rect(.rect(clickedTurnAnchorRect)),
-            arrowEdge: clickedTurnAnchorRect
-                .maxX > (splitContainerWidth - Tokens.trailingEdgePopoverThreshold) ? .trailing : .leading
-        ) { turn in
-            TelemetryTurnHoverTooltipView(payload: .from(turn: turn), colorMap: colorMap)
-        }
-        .popover(
-            isPresented: $isSummaryPopoverPresented,
-            attachmentAnchor: .rect(.rect(summaryAnchorRect)),
-            arrowEdge: .trailing
-        ) {
-            TelemetryTurnHoverTooltipView(
-                payload: .from(
-                    summary: snapshot.summary,
-                    title: AppStrings.Telemetry.summaryLabel(manager: languageManager)
-                ),
-                colorMap: colorMap
-            )
-        }
     }
 
     private func scrollableTurnsChart(colorMap: [String: Color]) -> some View {
@@ -313,21 +286,15 @@ struct TelemetryTurnsSplitChartView: View {
     private func turnsBarChart(colorMap: [String: Color]) -> some View {
         Chart {
             ForEach(Array(snapshot.turns.enumerated()), id: \.element.id) { idx, turn in
-                ForEach(turn.segments) { segment in
-                    let opacity = segmentOpacity(for: segment, turn: turn)
-                    let color = TelemetryChartThemeMapper.seriesColor(
-                        for: segment.seriesKind,
-                        colorMap: colorMap,
-                        in: theme
-                    )
-
-                    BarMark(
+                ForEach(TelemetryNestedBarLayout.layers(for: turn.segments)) { layer in
+                    RectangleMark(
                         x: .value(Tokens.slotAxisKey, idx),
-                        y: .value(Tokens.tokensAxisKey, segment.tokens),
+                        yStart: .value(Tokens.tokensAxisKey, 0),
+                        yEnd: .value(Tokens.tokensAxisKey, layer.value),
                         width: .fixed(Tokens.barWidth)
                     )
-                    .foregroundStyle(color.opacity(opacity))
-                    .clipShape(.rect(cornerRadius: Tokens.barCornerRadius))
+                    .foregroundStyle(layerFillColor(for: layer, turn: turn, colorMap: colorMap))
+                    .clipShape(barLayerClipShape())
                 }
 
                 if turn.isRunning {
@@ -387,13 +354,13 @@ struct TelemetryTurnsSplitChartView: View {
         }
         let turn = snapshot.turns[idx]
         guard let yVal = proxy.value(atY: localY, as: Double.self),
-              let segment = segmentAt(yValue: yVal, in: turn.segments) else {
+              let layer = TelemetryNestedBarLayout.layerAt(yValue: yVal, in: turn.segments) else {
             clearHover(); return
         }
         let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
         hoveredAnchorX = spaceFrame.minX + location.x
         hoveredAnchorTopY = spaceFrame.minY + location.y
-        hoveredSegment = TelemetrySegmentHoverPayload(segment: segment)
+        hoveredSegment = hoverPayload(for: layer)
     }
 
     private func handleTurnsTap(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
@@ -405,16 +372,6 @@ struct TelemetryTurnsSplitChartView: View {
         guard snapshot.turns.indices.contains(idx) else { return }
 
         let turn = snapshot.turns[idx]
-        let barPlotX = proxy.position(forX: idx) ?? localX
-        let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
-        let anchorX = spaceFrame.minX + plotRect.origin.x + barPlotX
-        clickedTurnAnchorRect = CGRect(
-            x: anchorX - Tokens.barWidth * Tokens.halfMultiplier,
-            y: plotRect.minY,
-            width: Tokens.barWidth,
-            height: plotRect.height
-        )
-        clickedTurnPopover = turn
         withAnimation(DSAnimation.micro) {
             orchestrationStore.toggleTelemetryTurnSelection(turn.turnID)
         }

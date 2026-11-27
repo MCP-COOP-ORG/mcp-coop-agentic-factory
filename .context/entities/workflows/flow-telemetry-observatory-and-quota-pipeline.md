@@ -5,7 +5,7 @@ title: "Telemetry Observatory Live Projection, Ephemeral Quota Streaming & Model
 summary: "End-to-end flow from LLM SSE usage and HTTP rate-limit headers through JSONL telemetry storage and AgentEventBus into the 3-zone Swift Charts Telemetry Observatory."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-28"
 tags: ["telemetry-observatory", "rate-limit-stream", "swift-charts", "undo-sync"]
 relations:
   - type: "ROUTES_TO"
@@ -33,7 +33,7 @@ End-to-end flow from LLM SSE token usage, tool execution metrics, and HTTP rate-
 - **Step 1 (Wire Extraction & Ephemeral Quota Emission in `EngineRuntime` -> `EngineSandbox`):** `URLSessionLLMStreamingClient` and `LLMHTTPErrorMapper` parse provider HTTP rate-limit headers (`x-ratelimit-*`, `anthropic-ratelimit-*`, `retry-after`) on success and `429` responses, publishing `LLMProviderRateLimitSnapshot` to `AgentEventBus.publishModelRateLimit(_:)` with zero disk writes while `AgentKernel` and `SubagentOrchestrationService` persist `AgentTelemetryStepRecord` (including `toolExecutionDurationMilliseconds`, `toolFailuresCount`, `wasFailoverAttempt`) to `JSONLTelemetryStore`.
 - **Step 2 (Reactive Bridging in `AppComposition` -> `PresentationState`):** `RuntimeEventStreamBinder` consumes `AgentEventBus.subscribeModelRateLimits()` via `modelRateLimitStreamTask` (cancelled in `stop()`) into `OrchestrationStore.applyModelRateLimit(_:)`, while `LiveChatAndComposerPorts` reloads session telemetry off `@MainActor` inside `@concurrent` helpers on step completion, session switch, and `Undo` (`recordUndoRollback()`).
 - **Step 3 (Deterministic Projection in `Domain`):** `OrchestrationStore.telemetryObservatory` invokes pure `nonisolated` `TelemetryObservatoryProjectionEngine.project(...)` combining `[MA]` and `[SA-*]` turns by `turnIndex`, applying `LLMModelDescriptor.telemetryMetadata`, ordering model cards via `TelemetryModelOrderEngine` (`Pinned -> Unpinned`), and scoping bottom analytics by active `selectedTurnID` and/or `selectedModelKey`.
-- **Step 4 (3-Zone Interactive Rendering in `FeatureOrchestration/Telemetry`):** `TelemetryDashboardWidget` renders the flush-left `14pt` `Swift Charts` split bar + `Summary` (per-segment cursor hover pill, side click `.popover`), horizontal Apple Health model ring cards with Pin and Drag & Drop, equal-height bottom analytics cards, and the conditional `[THK]/[DEC]/[EXC]` step trace.
+- **Step 4 (3-Zone Interactive Rendering in `FeatureOrchestration/Telemetry`):** `TelemetryDashboardWidget` renders the flush-left `14pt` `Swift Charts` overlapping `N+1` `RectangleMark` bars + `Summary` (per-layer cursor hover pill, click-to-filter turn selection, and contextual `.bare` reset buttons in the chart header and model ribbon), horizontal Apple Health model ring cards with Pin and Drag & Drop, compact equal-height bottom analytics cards, and the conditional `[THK]/[DEC]/[EXC]` step trace.
 
 ## 2. Behavioral & Failure Guarantees
 - **G1 (Zero Fabricated Telemetry):** Unconfigured `telemetryMetadata` or legacy `JSONL` records without tool timing never synthesize guessed USD prices, guessed context limits, or false `0s`/`100%` tool metrics; UI preserves layout stability with `—` and truthful `Session Share %` outer rings.

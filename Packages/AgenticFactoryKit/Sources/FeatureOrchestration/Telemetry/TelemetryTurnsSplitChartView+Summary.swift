@@ -28,28 +28,23 @@ extension TelemetryTurnsSplitChartView {
     private func summaryBarChart(summaryLabel: String, colorMap: [String: Color]) -> some View {
         Chart {
             if snapshot.summary.segments.isEmpty {
-                BarMark(
+                RectangleMark(
                     x: .value(Tokens.summaryAxisKey, summaryLabel),
-                    y: .value(Tokens.tokensAxisKey, 0),
+                    yStart: .value(Tokens.tokensAxisKey, 0),
+                    yEnd: .value(Tokens.tokensAxisKey, 0),
                     width: .fixed(Tokens.barWidth)
                 )
                 .foregroundStyle(theme.borderSubtle)
             } else {
-                ForEach(snapshot.summary.segments) { segment in
-                    let opacity = segmentOpacity(for: segment, turn: nil)
-                    BarMark(
+                ForEach(TelemetryNestedBarLayout.layers(for: snapshot.summary.segments)) { layer in
+                    RectangleMark(
                         x: .value(Tokens.summaryAxisKey, summaryLabel),
-                        y: .value(Tokens.tokensAxisKey, segment.tokens),
+                        yStart: .value(Tokens.tokensAxisKey, 0),
+                        yEnd: .value(Tokens.tokensAxisKey, layer.value),
                         width: .fixed(Tokens.barWidth)
                     )
-                    .foregroundStyle(
-                        TelemetryChartThemeMapper.seriesColor(
-                            for: segment.seriesKind,
-                            colorMap: colorMap,
-                            in: theme
-                        ).opacity(opacity)
-                    )
-                    .clipShape(.rect(cornerRadius: Tokens.barCornerRadius))
+                    .foregroundStyle(layerFillColor(for: layer, turn: nil, colorMap: colorMap))
+                    .clipShape(barLayerClipShape())
                 }
             }
         }
@@ -96,21 +91,27 @@ extension TelemetryTurnsSplitChartView {
                         let plotOrigin = geometry[plotFrame].origin
                         let localY = location.y - plotOrigin.y
                         guard let yVal = proxy.value(atY: localY, as: Double.self),
-                              let segment = segmentAt(yValue: yVal, in: snapshot.summary.segments) else {
+                              let layer = TelemetryNestedBarLayout.layerAt(
+                                  yValue: yVal,
+                                  in: snapshot.summary.segments
+                              ) else {
                             clearHover()
                             return
                         }
                         let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
                         hoveredAnchorX = spaceFrame.minX + location.x
                         hoveredAnchorTopY = spaceFrame.minY + location.y
-                        hoveredSegment = TelemetrySegmentHoverPayload(segment: segment)
+                        hoveredSegment = hoverPayload(for: layer)
                     case .ended:
                         clearHover()
                     }
                 }
                 .onTapGesture {
-                    summaryAnchorRect = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
-                    isSummaryPopoverPresented = true
+                    if let selectedTurnID = snapshot.selectedTurnID {
+                        withAnimation(DSAnimation.micro) {
+                            orchestrationStore.toggleTelemetryTurnSelection(selectedTurnID)
+                        }
+                    }
                 }
         }
     }
@@ -137,21 +138,80 @@ extension TelemetryTurnsSplitChartView {
         }
     }
 
-    func segmentAt(yValue: Double, in segments: [TelemetryBarSegment]) -> TelemetryBarSegment? {
-        guard yValue >= 0 else { return nil }
-        var cumulative: Double = 0
-        for segment in segments {
-            let next = cumulative + Double(segment.tokens)
-            if yValue >= cumulative, yValue <= next {
-                return segment
-            }
-            cumulative = next
+    func barLayerClipShape() -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: Tokens.barCornerRadius,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: Tokens.barCornerRadius,
+            style: .continuous
+        )
+    }
+
+    func layerFillColor(
+        for layer: TelemetryNestedBarLayer,
+        turn: TelemetryTurnBarProjection?,
+        colorMap: [String: Color]
+    ) -> Color {
+        switch layer.kind {
+        case .total:
+            let base = TelemetryChartThemeMapper.totalLayerBaseColor(in: theme)
+            let opacity = totalLayerOpacity(for: turn)
+            return TelemetryChartThemeMapper.resolvedBarFillColor(base: base, opacity: opacity, in: theme)
+        case let .segment(segment):
+            let base = TelemetryChartThemeMapper.seriesColor(
+                for: segment.seriesKind,
+                colorMap: colorMap,
+                in: theme
+            )
+            let opacity = segmentOpacity(for: segment, turn: turn)
+            return TelemetryChartThemeMapper.resolvedBarFillColor(base: base, opacity: opacity, in: theme)
         }
-        return nil
+    }
+
+    func hoverPayload(for layer: TelemetryNestedBarLayer) -> TelemetrySegmentHoverPayload {
+        switch layer.kind {
+        case let .total(totalTokens):
+            TelemetrySegmentHoverPayload(
+                displayName: AppStrings.Telemetry.tooltipTotalTokens(manager: languageManager),
+                tokens: totalTokens,
+                shareRatio: Tokens.fullShareRatio,
+                seriesKind: nil
+            )
+        case let .segment(segment):
+            TelemetrySegmentHoverPayload(
+                displayName: segment.displayName,
+                tokens: segment.tokens,
+                shareRatio: segment.shareRatio,
+                seriesKind: segment.seriesKind
+            )
+        }
+    }
+
+    private func isDimmedByTurnSelection(for turn: TelemetryTurnBarProjection?) -> Bool {
+        guard let turn, let selectedTurnID = snapshot.selectedTurnID else {
+            return false
+        }
+        return selectedTurnID != turn.turnID
+    }
+
+    private func totalLayerOpacity(for turn: TelemetryTurnBarProjection?) -> Double {
+        if isDimmedByTurnSelection(for: turn) {
+            return Tokens.dimmedOpacity
+        }
+        guard snapshot.selectedModelKey != nil else {
+            return 1.0
+        }
+        switch snapshot.groupingMode {
+        case .byModel:
+            return Tokens.dimmedOpacity
+        case .byAgent:
+            return (turn?.isHighlightedByModelFilter ?? true) ? 1.0 : Tokens.dimmedOpacity
+        }
     }
 
     func segmentOpacity(for segment: TelemetryBarSegment, turn: TelemetryTurnBarProjection?) -> Double {
-        if let turn, let selectedTurnID = snapshot.selectedTurnID, selectedTurnID != turn.turnID {
+        if isDimmedByTurnSelection(for: turn) {
             return Tokens.dimmedOpacity
         }
         guard let selectedModelKey = snapshot.selectedModelKey else {

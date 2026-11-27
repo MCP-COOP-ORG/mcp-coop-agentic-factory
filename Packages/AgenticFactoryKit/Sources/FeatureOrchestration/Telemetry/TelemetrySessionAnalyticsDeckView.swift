@@ -69,7 +69,7 @@ struct TelemetrySessionAnalyticsDeckView: View {
                 economicsPromptLines(econ: econ)
                 DSDivider()
                 moduleShareBar(econ.moduleBreakdown)
-                economicsModuleBreakdownList(econ.moduleBreakdown, dash: dash)
+                economicsModuleBreakdownList(econ.moduleBreakdown)
 
                 Spacer(minLength: 0)
             }
@@ -109,7 +109,8 @@ struct TelemetrySessionAnalyticsDeckView: View {
     }
 
     private func economicsPromptLines(econ: TelemetryEconomicsProjection) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+        let usage = econ.totalUsage
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             metricLine(
                 label: AppStrings.Telemetry.economicsSystemPromptLabel(manager: languageManager),
                 value: "\(AgentTelemetryTokens.formatCompactTokens(econ.averageSystemPromptTokens)) (\(econ.systemPromptSharePercentage)%)"
@@ -118,14 +119,21 @@ struct TelemetrySessionAnalyticsDeckView: View {
                 label: AppStrings.Telemetry.economicsToolsUtilLabel(manager: languageManager),
                 value: "\(econ.totalEmittedTools) / \(econ.totalDeclaredTools)"
             )
+            metricLine(
+                label: AppStrings.Telemetry.tooltipUncached(manager: languageManager),
+                value: AgentTelemetryTokens.formatCompactTokens(usage.uncachedInputTokens)
+            )
+            metricLine(
+                label: AppStrings.Telemetry.tooltipOutputReasoning(manager: languageManager),
+                value: "\(AgentTelemetryTokens.formatCompactTokens(usage.outputTokens)) / \(AgentTelemetryTokens.formatCompactTokens(usage.reasoningOutputTokens))"
+            )
         }
     }
 
-    private func economicsModuleBreakdownList(_ breakdown: [TelemetryModuleShare], dash: String) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+    private func economicsModuleBreakdownList(_ breakdown: [TelemetryModuleShare]) -> some View {
+        HStack(spacing: DSSpacing.sm) {
             ForEach(breakdown) { item in
-                let itemCost = TelemetryChartThemeMapper.formatOptionalCost(item.estimatedCostUSD)
-                HStack(spacing: DSSpacing.xs) {
+                HStack(spacing: DSSpacing.xxs) {
                     DSBadge(
                         text: item.moduleKind.bracketedBadge,
                         tone: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind),
@@ -134,10 +142,16 @@ struct TelemetrySessionAnalyticsDeckView: View {
                     Text(AgentTelemetryTokens.formatCompactTokens(item.tokens))
                         .font(DSTypography.monoCaption)
                         .foregroundStyle(theme.textPrimary)
-                    Spacer(minLength: DSSpacing.xs)
-                    Text(itemCost ?? dash)
-                        .font(DSTypography.monoCaption)
-                        .foregroundStyle(itemCost != nil ? theme.textSecondary : theme.textMuted)
+                        .lineLimit(1)
+                    if let itemCost = TelemetryChartThemeMapper.formatOptionalCost(item.estimatedCostUSD) {
+                        Text(itemCost)
+                            .font(DSTypography.monoCaption)
+                            .foregroundStyle(theme.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                if item.id != breakdown.last?.id {
+                    Spacer(minLength: 0)
                 }
             }
         }
@@ -188,6 +202,7 @@ struct TelemetrySessionAnalyticsDeckView: View {
 
                 cachingContourRows(cache: cache, palette: palette)
                 DSDivider()
+                cachingReadWriteLine(usage: snapshot.economics.totalUsage)
                 cachingHotColdFooter(cache: cache)
 
                 Spacer(minLength: 0)
@@ -233,6 +248,13 @@ struct TelemetrySessionAnalyticsDeckView: View {
                 barColor: contourBarColor(.compaction, in: palette)
             )
         }
+    }
+
+    private func cachingReadWriteLine(usage: LLMTokenUsage) -> some View {
+        metricLine(
+            label: "\(AppStrings.Telemetry.tooltipCacheRead(manager: languageManager)) / \(AppStrings.Telemetry.tooltipCacheWrite(manager: languageManager))",
+            value: "\(AgentTelemetryTokens.formatCompactTokens(usage.cacheReadInputTokens)) (\(usage.cacheHitPercentage)%) / \(AgentTelemetryTokens.formatCompactTokens(usage.cacheCreationInputTokens))"
+        )
     }
 
     private func cachingHotColdFooter(cache: TelemetryFiveContourCacheProjection) -> some View {

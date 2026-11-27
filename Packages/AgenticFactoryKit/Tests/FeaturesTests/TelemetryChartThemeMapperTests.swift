@@ -92,4 +92,97 @@ struct TelemetryChartThemeMapperTests {
         #expect(TelemetryChartThemeMapper.formatCost(0.0025, manager: enManager) == "$0.0025")
         #expect(TelemetryChartThemeMapper.formatCost(1.25, manager: enManager) == "$1.25")
     }
+
+    @Test
+    func `Builds N plus 1 nested bar layers at real Y values and resolves hover hit-testing`() {
+        let singleSegment = [
+            TelemetryBarSegment(
+                seriesKey: "MA",
+                seriesKind: .agent(.mainAgent),
+                displayName: "[MA]",
+                tokens: 10000,
+                shareRatio: 1.0,
+                estimatedCostUSD: nil
+            )
+        ]
+        let singleLayers = TelemetryNestedBarLayout.layers(for: singleSegment)
+        #expect(singleLayers.count == 1)
+        #expect(singleLayers[0].value == 10000)
+
+        let twoSegments: [TelemetryBarSegment] = [
+            TelemetryBarSegment(
+                seriesKey: "SA-4",
+                seriesKind: .agent(.subAgent(index: 4)),
+                displayName: "[SA-4]",
+                tokens: 3000,
+                shareRatio: 0.3,
+                estimatedCostUSD: nil
+            ),
+            TelemetryBarSegment(
+                seriesKey: "MA",
+                seriesKind: .agent(.mainAgent),
+                displayName: "[MA]",
+                tokens: 7000,
+                shareRatio: 0.7,
+                estimatedCostUSD: nil
+            ),
+            TelemetryBarSegment(
+                seriesKey: "ZERO",
+                seriesKind: .agent(.subAgent(index: 3)),
+                displayName: "[SA-3]",
+                tokens: 0,
+                shareRatio: 0,
+                estimatedCostUSD: nil
+            )
+        ]
+
+        let twoLayers = TelemetryNestedBarLayout.layers(for: twoSegments)
+        #expect(twoLayers.count == 3)
+        #expect(twoLayers[0].kind == .total(totalTokens: 10000))
+        #expect(twoLayers.map(\.value) == [10000, 7000, 3000])
+
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: -1, in: twoSegments) == nil)
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 1500, in: twoSegments)?.id == "SA-4")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 5000, in: twoSegments)?.id == "MA")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 8500, in: twoSegments)?.kind == .total(totalTokens: 10000))
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 10001, in: twoSegments) == nil)
+    }
+
+    @Test
+    func `Builds four overlapping layers from zero for three segments`() {
+        let threeSegments: [TelemetryBarSegment] = [
+            TelemetryBarSegment(
+                seriesKey: "SA-2",
+                seriesKind: .agent(.subAgent(index: 2)),
+                displayName: "[SA-2]",
+                tokens: 1000,
+                shareRatio: 0.1,
+                estimatedCostUSD: nil
+            ),
+            TelemetryBarSegment(
+                seriesKey: "MA",
+                seriesKind: .agent(.mainAgent),
+                displayName: "[MA]",
+                tokens: 6000,
+                shareRatio: 0.6,
+                estimatedCostUSD: nil
+            ),
+            TelemetryBarSegment(
+                seriesKey: "SA-1",
+                seriesKind: .agent(.subAgent(index: 1)),
+                displayName: "[SA-1]",
+                tokens: 3000,
+                shareRatio: 0.3,
+                estimatedCostUSD: nil
+            )
+        ]
+
+        let layers = TelemetryNestedBarLayout.layers(for: threeSegments)
+        #expect(layers.count == 4)
+        #expect(layers.map(\.value) == [10000, 6000, 3000, 1000])
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 500, in: threeSegments)?.id == "SA-2")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 2000, in: threeSegments)?.id == "SA-1")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 4500, in: threeSegments)?.id == "MA")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 8000, in: threeSegments)?.kind == .total(totalTokens: 10000))
+    }
 }

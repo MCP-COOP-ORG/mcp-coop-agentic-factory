@@ -60,13 +60,11 @@ struct TelemetryTurnStepsTraceView: View {
                     orchestrationStore.toggleTelemetryTurnSelection(selectedTurn.turnID)
                 }
             } label: {
-                DSButtonLabel(leadingSymbol: AppSymbols.discardCircle)
+                DSButtonLabel(leadingSymbol: AppSymbols.resetOverride)
             }
             .buttonStyle(.ds(.bare(
-                tone: .accent,
                 size: .s,
                 behavior: DSButtonBehavior(
-                    isActive: true,
                     tooltip: AppStrings.Telemetry.allTurnsButton(manager: languageManager)
                 )
             )))

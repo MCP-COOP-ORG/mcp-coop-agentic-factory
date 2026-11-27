@@ -5,7 +5,7 @@ title: "FeatureOrchestration — Telemetry"
 summary: "3-zone Swift Charts Telemetry Observatory: flush-left turn split bar with Summary, Apple Health model quota rings with Pin/Drag-and-Drop, Harness/cache/execution analytics, and step trace."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-27"
+updated_at: "2026-11-28"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -17,6 +17,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryDashboardWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryModelQuotaPopoverView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryModelRingsRibbonView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryNestedBarLayout.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetrySessionAnalyticsDeckView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryTurnHoverTooltipView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryTurnStepsTraceView.swift"
@@ -38,7 +39,7 @@ relations:
 `@MainActor` 3-zone `Swift Charts` Telemetry Observatory visualizing per-turn agent/model token consumption, Apple Health model rings, Harness/KV-cache analytics, and `[THK]/[DEC]/[EXC]` step traces.
 
 ## 1. Architectural Role
-- Renders the flush-left `14pt` stacked turn chart + independent `Summary` column with per-segment cursor hover pills and side-anchored click `.popover` turn passports.
+- Renders the flush-left `14pt` overlapping `N+1` (`Total` + real-Y series) `RectangleMark` turn chart + independent `Summary` column with per-layer cursor hover pills, click-to-filter turn selection (`Summary` click-to-clear), and contextual `.bare` reset buttons in the chart header and model ribbon.
 - Renders the horizontal `Pin`/`Drag & Drop` model ring ribbon (`DSConcentricRingsView`), equal-height bottom analytics cards (`Tokens & Harness`, `Caching & Prefix Health`, `Execution & Reliability`), and conditional turn step trace.
 
 ## 2. Hard Invariants & Boundaries

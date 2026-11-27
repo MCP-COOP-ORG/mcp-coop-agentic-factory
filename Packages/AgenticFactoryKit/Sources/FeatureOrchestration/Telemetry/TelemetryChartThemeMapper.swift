@@ -19,6 +19,23 @@ enum TelemetryChartThemeMapper {
         static let speedFormat = "%.0f tok/s"
         static let stepsPerTurnFormat = "%.1f"
         static let utcLocaleIdentifier = "en_US_POSIX"
+        static let fullOpacity: Double = 1.0
+        static let zeroOpacity: Double = 0.0
+        static let totalLayerMixRatio: Double = 0.55
+    }
+
+    /// Нейтральный плоский цвет для суммарного слоя `Total`.
+    static func totalLayerBaseColor(in theme: ThemePalette) -> Color {
+        theme.textMuted.mix(with: theme.surfaceElevated, by: Tokens.totalLayerMixRatio)
+    }
+
+    /// Возвращает непрозрачный цвет заливки с учётом приглушения поверх фона карточки без просвечивания слоёв.
+    static func resolvedBarFillColor(base: Color, opacity: Double, in theme: ThemePalette) -> Color {
+        if opacity >= Tokens.fullOpacity {
+            return base
+        }
+        let blendRatio = max(Tokens.zeroOpacity, min(Tokens.fullOpacity, Tokens.fullOpacity - opacity))
+        return base.mix(with: theme.surfaceElevated, by: blendRatio)
     }
 
     /// Строит карту гарантированно контрастных цветов для всех серий текущего графика (без коллизий).

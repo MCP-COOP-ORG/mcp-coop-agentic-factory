@@ -48,10 +48,12 @@ package extension AppAccessibilityIDs {
             static let telemetrySummaryCard = "telemetry.summaryCard"
             static let telemetryAgentTile = "telemetry.agentTile"
             static let telemetryChartZone = "telemetry.zone.chart"
+            static let telemetryTurnResetButton = "telemetry.chart.resetTurnButton"
             static let telemetryGroupingPicker = "telemetry.chart.groupingPicker"
             static let telemetrySummaryBar = "telemetry.chart.summaryBar"
             static let telemetryHoverTooltip = "telemetry.chart.hoverTooltip"
             static let telemetryModelRingsRibbon = "telemetry.zone.modelRings"
+            static let telemetryModelFilterResetButton = "telemetry.modelRing.resetFilterButton"
             static let telemetryModelRingCard = "telemetry.modelRing.card"
             static let telemetryModelRingPinButton = "telemetry.modelRing.pinButton"
             static let telemetryModelRingDetailsButton = "telemetry.modelRing.detailsButton"
@@ -107,10 +109,15 @@ package extension AppAccessibilityIDs {
         package static let contextGraphMentionButton = scopedID(Tokens.scope, Tokens.contextGraphMentionButton)
         package static let telemetrySummaryCard = scopedID(Tokens.scope, Tokens.telemetrySummaryCard)
         package static let telemetryChartZone = scopedID(Tokens.scope, Tokens.telemetryChartZone)
+        package static let telemetryTurnResetButton = scopedID(Tokens.scope, Tokens.telemetryTurnResetButton)
         package static let telemetryGroupingPicker = scopedID(Tokens.scope, Tokens.telemetryGroupingPicker)
         package static let telemetrySummaryBar = scopedID(Tokens.scope, Tokens.telemetrySummaryBar)
         package static let telemetryHoverTooltip = scopedID(Tokens.scope, Tokens.telemetryHoverTooltip)
         package static let telemetryModelRingsRibbon = scopedID(Tokens.scope, Tokens.telemetryModelRingsRibbon)
+        package static let telemetryModelFilterResetButton = scopedID(
+            Tokens.scope,
+            Tokens.telemetryModelFilterResetButton
+        )
         package static let telemetryAnalyticsDeck = scopedID(Tokens.scope, Tokens.telemetryAnalyticsDeck)
         package static let telemetryTurnTraceSection = scopedID(Tokens.scope, Tokens.telemetryTurnTraceSection)
         package static let telemetryTurnTraceClearButton = scopedID(Tokens.scope, Tokens.telemetryTurnTraceClearButton)
