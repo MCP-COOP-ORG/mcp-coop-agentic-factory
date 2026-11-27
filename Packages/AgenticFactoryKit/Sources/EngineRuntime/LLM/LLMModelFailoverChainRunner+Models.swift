@@ -184,9 +184,9 @@ package extension LLMModelFailoverChainRunner {
     internal static func isLocalPreflightFailure(_ error: any Error) -> Bool {
         guard let runtimeError = error as? LLMRuntimeError else { return false }
         switch runtimeError {
-        case .missingAPIKey, .invalidEndpoint:
+        case .missingAPIKey, .invalidEndpoint, .noModelConfigured, .networkFailure:
             return true
-        case .noModelConfigured, .authenticationFailed, .rateLimitedOrQuotaExhausted, .serverError, .networkFailure:
+        case .authenticationFailed, .rateLimitedOrQuotaExhausted, .serverError:
             return false
         }
     }

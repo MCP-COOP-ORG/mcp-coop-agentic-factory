@@ -79,9 +79,57 @@ package struct LLMProviderRateLimitSnapshot: Sendable, Equatable, Hashable {
         return delta > 0 ? delta : nil
     }
 
-    /// Объединяет текущий снимок квот с новым live-обновлением, сохраняя накопленный `failoverCount` и недостающие
-    /// поля.
+    /// Объединяет текущий снимок квот с новым live-обновлением, сохраняя приоритет HTTP-заголовков,
+    /// накопленный `failoverCount` и локальные лимиты `RPD`.
     package func mergingIncomingUpdate(_ incoming: LLMProviderRateLimitSnapshot) -> LLMProviderRateLimitSnapshot {
+        if source == .providerHTTPHeaders, incoming.source == .localThrottleWindow {
+            return mergingHTTPWithLocalUpdate(incoming)
+        }
+        if incoming.source == .providerHTTPHeaders {
+            return mergingIncomingHTTPUpdate(incoming)
+        }
+        return LLMProviderRateLimitSnapshot(
+            modelKey: incoming.modelKey,
+            updatedAt: incoming.updatedAt,
+            requestsLimit: incoming.requestsLimit,
+            requestsRemaining: incoming.requestsRemaining,
+            requestsResetAt: incoming.requestsResetAt,
+            tokensLimit: incoming.tokensLimit,
+            tokensRemaining: incoming.tokensRemaining,
+            tokensResetAt: incoming.tokensResetAt,
+            dailyRequestsLimit: incoming.dailyRequestsLimit,
+            dailyRequestsRemaining: incoming.dailyRequestsRemaining,
+            dailyRequestsResetAt: incoming.dailyRequestsResetAt,
+            isDailyQuotaExhausted: incoming.isDailyQuotaExhausted,
+            cooldownUntil: incoming.cooldownUntil,
+            isRateLimited429: incoming.isRateLimited429,
+            failoverCount: max(failoverCount, incoming.failoverCount),
+            source: incoming.source
+        )
+    }
+
+    private func mergingHTTPWithLocalUpdate(_ incoming: LLMProviderRateLimitSnapshot) -> LLMProviderRateLimitSnapshot {
+        LLMProviderRateLimitSnapshot(
+            modelKey: incoming.modelKey,
+            updatedAt: max(updatedAt, incoming.updatedAt),
+            requestsLimit: requestsLimit ?? incoming.requestsLimit,
+            requestsRemaining: requestsRemaining ?? incoming.requestsRemaining,
+            requestsResetAt: requestsResetAt ?? incoming.requestsResetAt,
+            tokensLimit: tokensLimit ?? incoming.tokensLimit,
+            tokensRemaining: tokensRemaining ?? incoming.tokensRemaining,
+            tokensResetAt: tokensResetAt ?? incoming.tokensResetAt,
+            dailyRequestsLimit: incoming.dailyRequestsLimit,
+            dailyRequestsRemaining: incoming.dailyRequestsRemaining,
+            dailyRequestsResetAt: incoming.dailyRequestsResetAt,
+            isDailyQuotaExhausted: incoming.isDailyQuotaExhausted,
+            cooldownUntil: incoming.cooldownUntil ?? cooldownUntil,
+            isRateLimited429: incoming.isRateLimited429 || isRateLimited429,
+            failoverCount: max(failoverCount, incoming.failoverCount),
+            source: .providerHTTPHeaders
+        )
+    }
+
+    private func mergingIncomingHTTPUpdate(_ incoming: LLMProviderRateLimitSnapshot) -> LLMProviderRateLimitSnapshot {
         LLMProviderRateLimitSnapshot(
             modelKey: incoming.modelKey,
             updatedAt: incoming.updatedAt,
@@ -100,7 +148,7 @@ package struct LLMProviderRateLimitSnapshot: Sendable, Equatable, Hashable {
             cooldownUntil: incoming.cooldownUntil,
             isRateLimited429: incoming.isRateLimited429,
             failoverCount: max(failoverCount, incoming.failoverCount),
-            source: incoming.source
+            source: .providerHTTPHeaders
         )
     }
 
@@ -115,9 +163,9 @@ package struct LLMProviderRateLimitSnapshot: Sendable, Equatable, Hashable {
             tokensLimit: tokensLimit ?? baseline.tokensLimit,
             tokensRemaining: tokensRemaining ?? baseline.tokensRemaining,
             tokensResetAt: tokensResetAt ?? baseline.tokensResetAt,
-            dailyRequestsLimit: baseline.dailyRequestsLimit ?? dailyRequestsLimit,
-            dailyRequestsRemaining: baseline.dailyRequestsRemaining ?? dailyRequestsRemaining,
-            dailyRequestsResetAt: baseline.dailyRequestsResetAt ?? dailyRequestsResetAt,
+            dailyRequestsLimit: baseline.dailyRequestsLimit,
+            dailyRequestsRemaining: baseline.dailyRequestsRemaining,
+            dailyRequestsResetAt: baseline.dailyRequestsResetAt,
             isDailyQuotaExhausted: baseline.isDailyQuotaExhausted,
             cooldownUntil: cooldownUntil ?? baseline.cooldownUntil,
             isRateLimited429: isRateLimited429 || baseline.isRateLimited429,

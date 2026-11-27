@@ -254,6 +254,55 @@ struct PipelineQuickMetricsTests {
         #expect(store.isSlotLatestStepFailover(for: .thinking) == true)
     }
 
+    @Test
+    func `Batch stepsByModelKey matches single-model quick metrics across multi-agent steps and models`() {
+        let sessionID = UUID()
+        let baseDate = Date(timeIntervalSince1970: 1_764_200_000)
+        let modelA = makeModel(
+            provider: "anthropic", modelID: "claude-sonnet-4-5",
+            metadata: LLMModelTelemetryMetadata(contextWindowTokens: 200_000, rateLimitRequestsPerDay: 500)
+        )
+        let modelB = makeModel(
+            provider: "openai", modelID: "gpt-5",
+            metadata: LLMModelTelemetryMetadata(contextWindowTokens: 128_000, rateLimitRequestsPerMinute: 60)
+        )
+        let modelUnused = makeModel(provider: "google", modelID: "gemini-2.5-flash", metadata: nil)
+
+        let store = OrchestrationStore(activeSessionID: sessionID, initialSnapshot: .empty)
+        let mainSteps = [
+            makeStep(for: modelA, sessionID: sessionID, fixture: StepFixture(
+                stepIndex: 1, inputTokens: 10000, timestamp: baseDate
+            )),
+            makeStep(for: modelB, sessionID: sessionID, fixture: StepFixture(
+                stepIndex: 2, inputTokens: 24000, timestamp: baseDate.addingTimeInterval(3)
+            ))
+        ]
+        let subSteps = [
+            makeStep(for: modelA, sessionID: sessionID, fixture: StepFixture(
+                actor: .subAgent(index: 1), stepIndex: 1, inputTokens: 45000, cacheReadTokens: 22500,
+                timestamp: baseDate.addingTimeInterval(10), wasFailoverAttempt: true
+            ))
+        ]
+        store.applyTelemetry(AgentSessionTelemetrySnapshot.rebuilding(
+            sessionID: sessionID, agentActor: .mainAgent, from: mainSteps
+        ))
+        store.applyTelemetry(AgentSessionTelemetrySnapshot.rebuilding(
+            sessionID: sessionID, agentActor: .subAgent(index: 1), from: subSteps
+        ))
+
+        let pregrouped = store.pipelineStepsByModelKey()
+        for model in [modelA, modelB, modelUnused] {
+            let batchMetrics = store.pipelineModelQuickMetrics(
+                for: model, pregroupedSteps: pregrouped, referenceDate: baseDate
+            )
+            let singleMetrics = store.pipelineModelQuickMetrics(for: model, referenceDate: baseDate)
+            #expect(batchMetrics == singleMetrics)
+        }
+        #expect(store.pipelineModelQuickMetrics(for: modelA, pregroupedSteps: pregrouped).isFallbackActive == true)
+        #expect(store.pipelineModelQuickMetrics(for: modelA, pregroupedSteps: pregrouped)
+            .compactMetricsLine == "500/500 RPD · 45K/200K · 41%")
+    }
+
     // MARK: - Fixtures
 
     private func modelKey(for model: LLMModelDescriptor) -> String {

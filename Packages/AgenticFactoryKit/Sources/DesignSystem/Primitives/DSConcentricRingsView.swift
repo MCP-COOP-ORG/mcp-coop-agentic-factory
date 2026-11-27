@@ -5,7 +5,8 @@
 
 package import SwiftUI
 
-/// Концентрические кольца прогресса (2 контура: квота/ресурс + кэш; 3 контура: квота + контекст + кэш).
+/// Универсальный индикатор прогресса из 2 или 3 концентрических колец (внешнее, опциональное среднее и внутреннее
+/// кольцо).
 package struct DSConcentricRingsView: View {
     package enum SizeTokens {
         package static let compact: CGFloat = 44
@@ -110,7 +111,7 @@ package struct DSConcentricRingsView: View {
         let minScale = hasThreeRings ? Tokens.threeRingLabelMinScale : Tokens.twoRingLabelMinScale
 
         ZStack {
-            // Внешнее кольцо: узкое горлышко квот (HTTP / RPM / TPM / RPD) или контекст/доля
+            // Внешнее кольцо прогресса
             ringLayer(
                 progress: outerProgress,
                 color: outerColor,
@@ -118,7 +119,7 @@ package struct DSConcentricRingsView: View {
                 ringDiameter: diameter
             )
 
-            // Среднее кольцо (опционально): остаток контекстного окна при наличии квот
+            // Среднее кольцо прогресса (опционально)
             if let middleProgress {
                 ringLayer(
                     progress: middleProgress,
@@ -128,7 +129,7 @@ package struct DSConcentricRingsView: View {
                 )
             }
 
-            // Внутреннее кольцо: процент попадания в кэш модели
+            // Внутреннее кольцо прогресса
             ringLayer(
                 progress: innerProgress,
                 color: innerColor,

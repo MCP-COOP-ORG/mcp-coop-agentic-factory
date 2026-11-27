@@ -208,4 +208,66 @@ struct PipelineLivePortsAndBinderTests {
         #expect(afterReset?.isDailyQuotaExhausted == false)
         #expect(container.services.dailyQuotaStore.dailyUsedCount(for: modelKey) == 0)
     }
+
+    private func waitForRateLimit(
+        in container: AppEnvironmentContainer,
+        modelKey: String,
+        matching predicate: (LLMProviderRateLimitSnapshot?) -> Bool
+    ) async throws -> LLMProviderRateLimitSnapshot? {
+        for _ in 0 ..< 25 {
+            let current = container.workbench.orchestration.modelRateLimitsByKey[modelKey]
+            if predicate(current) {
+                return current
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return container.workbench.orchestration.modelRateLimitsByKey[modelKey]
+    }
+
+    @Test
+    func `Сохранение каталога моделей в Settings синхронизирует локальные квоты в OrchestrationStore с сохранением HTTP-приоритета`(
+    ) async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        let model = LLMModelDescriptor(
+            title: "Sync Model", provider: "OpenAI", modelIdentifier: "gpt-5-sync",
+            recommendedTag: .thinking, isDefault: true,
+            telemetryMetadata: LLMModelTelemetryMetadata(rateLimitRequestsPerMinute: 60, rateLimitRequestsPerDay: 10)
+        )
+        try container.services.modelCatalogStore.saveCatalogConfiguration(
+            LLMModelCatalogConfiguration(models: [model])
+        )
+        let modelKey = container.services.kernel.rateLimitCoordinator.modelKey(for: model)
+        container.services.dailyQuotaStore.incrementDailyUsage(for: modelKey)
+
+        await container.bootstrap()
+        await container.workbench.settings.load()
+        await container.workbench.projects.createScratchSession()
+        await container.eventBinder.waitForPendingSessionReload()
+
+        container.services.eventBus.publishModelRateLimit(LLMProviderRateLimitSnapshot(
+            modelKey: modelKey, requestsLimit: 500, requestsRemaining: 450, source: .providerHTTPHeaders
+        ))
+        _ = try await waitForRateLimit(in: container, modelKey: modelKey) { $0?.source == .providerHTTPHeaders }
+
+        var updatedModel = model
+        updatedModel.telemetryMetadata = LLMModelTelemetryMetadata(rateLimitRequestsPerDay: 20)
+        await container.workbench.settings.upsertModel(updatedModel)
+
+        let synced = try await waitForRateLimit(in: container, modelKey: modelKey) { $0?.dailyRequestsLimit == 20 }
+        #expect(synced?.source == .providerHTTPHeaders)
+        #expect(synced?.requestsLimit == 500)
+        #expect(synced?.requestsRemaining == 450)
+        #expect(synced?.dailyRequestsLimit == 20)
+        #expect(synced?.dailyRequestsRemaining == 19)
+
+        updatedModel.telemetryMetadata = nil
+        await container.workbench.settings.upsertModel(updatedModel)
+
+        let cleared = try await waitForRateLimit(in: container, modelKey: modelKey) { $0?.dailyRequestsLimit == nil }
+        #expect(cleared?.source == .providerHTTPHeaders)
+        #expect(cleared?.requestsLimit == 500)
+        #expect(cleared?.dailyRequestsLimit == nil)
+    }
 }

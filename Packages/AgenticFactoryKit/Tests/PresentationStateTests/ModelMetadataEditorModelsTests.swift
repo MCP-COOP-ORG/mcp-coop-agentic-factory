@@ -119,12 +119,11 @@ struct ModelMetadataEditorModelsTests {
         #expect(updated.pricingPerMillionTokens?.reasoningOutputUSD == 25.0)
         #expect(updated.rateLimitRequestsPerDay == 1000)
 
-        // Очистка всех полей или ввод 0 для квот даёт nil без блокировки сохранения.
+        // Очистка всех полей даёт nil без блокировки сохранения, а бесплатный тариф $0 валиден.
         draft = ModelTelemetryFormDraft()
         #expect(draft.isValid)
         #expect(draft.buildMetadata() == nil)
 
-        draft.rpmText = "0"
         draft.inputPriceText = "0"
         draft.outputPriceText = "0,25"
         #expect(draft.isValid)
@@ -135,8 +134,30 @@ struct ModelMetadataEditorModelsTests {
     }
 
     @Test
-    func `ModelTelemetryFormDraft rejects negative numbers, decimals in integer quotas, and malformed pricing`() {
+    func `ModelTelemetryFormDraft rejects zero in positive capacity fields, negative numbers, and malformed pricing`() {
+        #expect(ModelTelemetryFormDraft.parsePositiveCapacityInteger("") == .empty)
+        #expect(ModelTelemetryFormDraft.parsePositiveCapacityInteger("0") == .invalid)
+        #expect(ModelTelemetryFormDraft.parsePositiveCapacityInteger("000") == .invalid)
+        #expect(ModelTelemetryFormDraft.parsePositiveCapacityInteger("12") == .value(12))
+
         var draft = ModelTelemetryFormDraft()
+        draft.rpmText = "0"
+        #expect(!draft.isValid)
+        #expect(draft.buildMetadata() == nil)
+
+        draft = ModelTelemetryFormDraft()
+        draft.tpmText = "0"
+        #expect(!draft.isValid)
+
+        draft = ModelTelemetryFormDraft()
+        draft.rpdText = "0"
+        #expect(!draft.isValid)
+
+        draft = ModelTelemetryFormDraft()
+        draft.contextWindowText = "0"
+        #expect(!draft.isValid)
+
+        draft = ModelTelemetryFormDraft()
         draft.rpmText = "-10"
         #expect(!draft.isValid)
         #expect(draft.buildMetadata() == nil)

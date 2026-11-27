@@ -89,12 +89,7 @@ package enum LiveProjectsAndSettingsPorts {
             pickCustomIDE: {
                 services.workspaceSystem.pickExternalIDEApplication()
             },
-            saveModelCatalog: { catalog in
-                try await saveModelCatalogOffMainActor(store: services.modelCatalogStore, catalog: catalog)
-                if let activeSessionID = coordinator.workbench?.orchestration.activeSessionID {
-                    await coordinator.workbench?.orchestration.loadOrchestration(for: activeSessionID)
-                }
-            },
+            saveModelCatalog: makeSaveModelCatalogHandler(services: services, coordinator: coordinator),
             saveAPIKey: { modelID, apiKey in
                 try await saveAPIKeyOffMainActor(store: services.llmKeychainStore, modelID: modelID, apiKey: apiKey)
             },
@@ -107,6 +102,24 @@ package enum LiveProjectsAndSettingsPorts {
         )
         attachZeroTrustSettingsHandlers(to: &port, services: services, coordinator: coordinator)
         return port
+    }
+
+    private static func makeSaveModelCatalogHandler(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> @MainActor (LLMModelCatalogConfiguration) async throws -> Void {
+        { catalog in
+            try await saveModelCatalogOffMainActor(
+                store: services.modelCatalogStore,
+                catalog: catalog,
+                rateLimitCoordinator: services.kernel.rateLimitCoordinator,
+                rateLimitMode: services.profileStore.apiRateLimitMode,
+                eventBus: services.eventBus
+            )
+            if let activeSessionID = coordinator.workbench?.orchestration.activeSessionID {
+                await coordinator.workbench?.orchestration.loadOrchestration(for: activeSessionID)
+            }
+        }
     }
 
     private static func buildSettingsSnapshot(

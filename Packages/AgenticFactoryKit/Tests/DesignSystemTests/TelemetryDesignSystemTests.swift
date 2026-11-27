@@ -92,6 +92,15 @@ struct TelemetryDesignSystemTests {
             control: .iconAction(systemImage: AppSymbols.telemetryChart) {}
         )
         _ = tile.body
+        let actionTile = DSTileContent(
+            model: DSTileModel(title: "Claude", subtitle: "70 / 100 RPM", leadingRing: tileMetric),
+            control: .action(title: "Open") {}
+        )
+        for tileSize in [DSTileSize.s, .m, .l, .xl] {
+            #expect(tile.showsBottomControl(for: tileSize) == true)
+            let expectsAction = tileSize == .l || tileSize == .xl
+            #expect(actionTile.showsBottomControl(for: tileSize) == expectsAction)
+        }
     }
 
     @Test

@@ -5,7 +5,6 @@
 
 package import Domain
 package import Foundation
-import CommonFoundation
 
 package extension LLMRateLimitThrottleCoordinator {
     /// Истина, если у модели задан суточный предел `RPD` и он уже достигнут в текущие сутки UTC.
@@ -36,14 +35,6 @@ package extension LLMRateLimitThrottleCoordinator {
         let normalizedKey = LLMModelCapabilitiesTokens.normalizeModelKey(rawModelKey)
         guard !normalizedKey.isEmpty else { return }
         dailyQuotaStore?.resetDailyUsage(for: normalizedKey, at: wallClockProvider())
-    }
-
-    /// Сбрасывает суточный счётчик `RPD` для модели и публикует обновлённый снимок квот.
-    func resetDailyQuota(for model: LLMModelDescriptor, mode: AgentAPIRateLimitMode = .unlimited) {
-        resetDailyQuota(forModelKey: modelKey(for: model))
-        if let snapshot = makeLocalQuotaSnapshot(for: model, mode: mode) {
-            onQuotaSnapshotUpdated?(snapshot)
-        }
     }
 
     private struct MinuteWindowStats {

@@ -30,12 +30,4 @@ package extension ModelDailyQuotaStoring {
     func incrementDailyUsage(for modelKey: String) -> Int {
         incrementDailyUsage(for: modelKey, at: Date())
     }
-
-    func resetDailyUsage(for modelKey: String) {
-        resetDailyUsage(for: modelKey, at: Date())
-    }
-
-    func nextUTCResetDate() -> Date {
-        nextUTCResetDate(after: Date())
-    }
 }

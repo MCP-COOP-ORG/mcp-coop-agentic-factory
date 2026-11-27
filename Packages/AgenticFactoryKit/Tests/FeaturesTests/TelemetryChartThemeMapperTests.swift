@@ -43,6 +43,10 @@ struct TelemetryChartThemeMapperTests {
         #expect(TelemetryChartThemeMapper.quotaBarColor(for: .critical, in: theme) == theme.telemetryPalette
             .ringOuterCritical)
         #expect(TelemetryChartThemeMapper.formatUTCHourMinute(Date(timeIntervalSince1970: 0)) == "00:00")
+        #expect(TelemetryChartThemeMapper
+            .formatUTCHourMinute(Date(timeIntervalSince1970: 9 * 3600 + 5 * 60)) == "09:05")
+        #expect(TelemetryChartThemeMapper
+            .formatUTCHourMinute(Date(timeIntervalSince1970: 23 * 3600 + 59 * 60)) == "23:59")
     }
 
     @Test

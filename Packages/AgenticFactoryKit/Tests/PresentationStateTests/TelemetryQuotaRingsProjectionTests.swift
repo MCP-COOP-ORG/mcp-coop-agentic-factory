@@ -40,7 +40,7 @@ struct TelemetryQuotaRingsProjectionTests {
             )
         ))
         #expect(abs(tpmCard.outerRingRatio - 0.10) < 0.0001)
-        #expect(tpmCard.outerRingDetailLabel == "10.0K / 100.0K TPM")
+        #expect(tpmCard.outerRingDetailLabel == "10K / 100K TPM")
 
         let rpmCard = try #require(projectBottleneckCard(
             model,
@@ -136,6 +136,55 @@ struct TelemetryQuotaRingsProjectionTests {
         #expect(breakdown.contextWindow?.formattedUsedLimit == "110K / 128K")
         #expect(breakdown.cacheHitPercentage == 50)
         #expect(breakdown.estimatedCostUSD != nil)
+    }
+
+    @Test
+    func `Respects providerHTTPHeaders over edited metadata, recalculates local limits from metadata, and drops removed RPD`(
+    ) throws {
+        let model = makeSonnetVariant(contextWindow: 200_000, rpm: 200, rpd: nil)
+        let key = LLMModelCapabilitiesTokens.makeModelKey(provider: model.provider, modelID: model.modelIdentifier)
+
+        // При source == .providerHTTPHeaders приоритет всегда у живых HTTP-лимитов, а удалённый RPD (nil) не залипает
+        let httpWithStaleRPD = LLMProviderRateLimitSnapshot(
+            modelKey: key,
+            requestsLimit: 50,
+            requestsRemaining: 25,
+            dailyRequestsLimit: 100,
+            dailyRequestsRemaining: 0,
+            isDailyQuotaExhausted: true,
+            source: .providerHTTPHeaders
+        )
+        let httpCard = try #require(projectBottleneckCard(model, rateLimit: httpWithStaleRPD))
+        #expect(httpCard.outerRingSource == .providerHTTPHeaders)
+        #expect(httpCard.outerRingDetailLabel == "25 / 50 RPM")
+        #expect(httpCard.quotaBreakdown.rpd == nil)
+        #expect(httpCard.quotaBreakdown.canResetDailyQuota == false)
+
+        // При source == .localThrottleWindow используется обновлённый metaLimit (used = 100 - 85 = 15; rem = 200 - 15 =
+        // 185)
+        let localSnapshot = LLMProviderRateLimitSnapshot(
+            modelKey: key,
+            requestsLimit: 100,
+            requestsRemaining: 85,
+            dailyRequestsLimit: 500,
+            dailyRequestsRemaining: 400,
+            isDailyQuotaExhausted: false,
+            source: .localThrottleWindow
+        )
+        let localCard = try #require(projectBottleneckCard(model, rateLimit: localSnapshot))
+        #expect(localCard.outerRingSource == .localThrottleWindow)
+        #expect(localCard.outerRingDetailLabel == "185 / 200 RPM")
+        #expect(localCard.quotaBreakdown.rpd == nil)
+
+        // Для contextWindowMetadata форматирование унифицировано через formatCompactCount (200K, без .0)
+        let contextOnlyModel = makeSonnetVariant(contextWindow: 200_000, rpm: nil, rpd: nil)
+        let sessionID = UUID()
+        let step = makeStep(for: contextOnlyModel, sessionID: sessionID, input: 50000, output: 1000, cached: 0)
+        let contextCard = try #require(
+            projectSingleModel(contextOnlyModel, rateLimit: nil, sessionID: sessionID, steps: [step]).modelRings.first
+        )
+        #expect(contextCard.outerRingSource == .contextWindowMetadata)
+        #expect(contextCard.outerRingDetailLabel == "150K / 200K ctx")
     }
 
     private func projectBottleneckCard(

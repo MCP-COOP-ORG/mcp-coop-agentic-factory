@@ -19,7 +19,6 @@ enum TelemetryChartThemeMapper {
         static let speedFormat = "%.0f tok/s"
         static let stepsPerTurnFormat = "%.1f"
         static let utcLocaleIdentifier = "en_US_POSIX"
-        static let utcTimeFormat = "HH:mm"
     }
 
     /// Строит карту гарантированно контрастных цветов для всех серий текущего графика (без коллизий).
@@ -135,17 +134,16 @@ enum TelemetryChartThemeMapper {
         }
     }
 
-    private static let utcHourMinuteFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: Tokens.utcLocaleIdentifier)
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = Tokens.utcTimeFormat
-        return formatter
-    }()
+    private static let utcHourMinuteFormatStyle = Date.VerbatimFormatStyle(
+        format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+        locale: Locale(identifier: Tokens.utcLocaleIdentifier),
+        timeZone: .gmt,
+        calendar: Calendar(identifier: .gregorian)
+    )
 
     /// Форматирует время сброса суточной квоты RPD по UTC (`HH:mm`).
     static func formatUTCHourMinute(_ date: Date) -> String {
-        utcHourMinuteFormatter.string(from: date)
+        date.formatted(utcHourMinuteFormatStyle)
     }
 
     /// Цвет и `DSTone` для когнитивного модуля `[THK]`, `[DEC]`, `[EXC]`.

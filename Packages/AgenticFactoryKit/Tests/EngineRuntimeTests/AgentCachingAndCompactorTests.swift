@@ -216,6 +216,57 @@ struct AgentCachingAndCompactorTests {
         #expect(aboveThreshold.savedTokens > 0)
     }
 
+    @Test
+    func `CognitiveNodeChainExecutor compaction targets prioritized ready model when primary is in 429 cooldown`() {
+        let errorToolOutput = String(repeating: "Compiler error diagnostics for failed build step\n", count: 40)
+        let history = makeCompactorTestHistory(errorToolOutput: errorToolOutput)
+        let estimatedTokens = CacheAwareContextCompactor.estimateConversationTokens(
+            systemPrompt: "System",
+            messages: history
+        )
+
+        let primaryWide = LLMModelDescriptor(
+            title: "Primary Wide Cooldown",
+            provider: "OpenAI",
+            modelIdentifier: "gpt-wide",
+            telemetryMetadata: LLMModelTelemetryMetadata(contextWindowTokens: estimatedTokens * 10)
+        )
+        let backupTight = LLMModelDescriptor(
+            title: "Backup Tight Ready",
+            provider: "Anthropic",
+            modelIdentifier: "claude-tight",
+            telemetryMetadata: LLMModelTelemetryMetadata(
+                contextWindowTokens: max(1, Int(Double(estimatedTokens) / AgentCacheTokens.proactiveContextWindowRatio))
+            )
+        )
+
+        let coordinator = LLMRateLimitThrottleCoordinator(
+            minimumPacingMilliseconds: 0,
+            cooldownScheduleSeconds: [30]
+        )
+        _ = coordinator.recordRateLimitHit(for: primaryWide, retryAttempt: 0, mode: .rateLimited)
+
+        let executor = CognitiveNodeChainExecutor(
+            keychainStore: CompactionTestKeychainStore(),
+            llmClient: CompactionNoOpStreamingClient(),
+            rateLimitCoordinator: coordinator,
+            rateLimitMode: .rateLimited,
+            sleepProvider: { _ in }
+        )
+
+        let prepared = executor.prepareStepCachingContext(
+            CognitiveNodeChainExecutor.StepFallbackRequest(
+                actorTag: .mainAgent,
+                chain: [primaryWide, backupTight],
+                messages: history,
+                systemPrompt: "System",
+                tools: []
+            )
+        )
+        #expect(prepared.compactionResult.compactionApplied)
+        #expect(prepared.compactionResult.compactedMessagesCount == 2)
+    }
+
     private func makeCompactorTestHistory(errorToolOutput: String) -> [LLMChatMessage] {
         let heavyReadOutput = String(
             repeating: "// Detailed source line for compaction check with full signature\n",
@@ -262,5 +313,20 @@ struct AgentCachingAndCompactorTests {
             ))
         }
         return history
+    }
+}
+
+private struct CompactionTestKeychainStore: LLMKeychainStoring {
+    func saveAPIKey(_ apiKey: String, forModelID modelID: UUID) throws {}
+    func loadAPIKey(forModelID modelID: UUID) throws -> String? {
+        nil
+    }
+
+    func deleteAPIKey(forModelID modelID: UUID) throws {}
+}
+
+private struct CompactionNoOpStreamingClient: LLMStreamingClientProtocol {
+    func streamChat(request: LLMChatRequest) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { $0.finish() }
     }
 }

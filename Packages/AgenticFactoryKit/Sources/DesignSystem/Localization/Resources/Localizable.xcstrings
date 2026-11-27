@@ -10296,23 +10296,6 @@
         }
       }
     },
-    "settings.models.editTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit Model"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Редактировать модель"
-          }
-        }
-      }
-    },
     "settings.models.emptyPlaceholder": {
       "comment": "Placeholder shown when no models have been added to the catalog",
       "extractionState": "manual",

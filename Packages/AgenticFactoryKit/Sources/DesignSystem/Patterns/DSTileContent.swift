@@ -185,12 +185,16 @@ package struct DSTileContent: View {
         return !footnote.isEmpty
     }
 
-    private var showsBottomControl: Bool {
+    var showsBottomControl: Bool {
+        showsBottomControl(for: tileSize)
+    }
+
+    func showsBottomControl(for size: DSTileSize) -> Bool {
         guard let control else { return false }
         switch control {
-        case .action, .iconAction:
-            return density.showsActionButton
-        case .toggle, .chevron:
+        case .action:
+            return TileDensityProfile(size: size, hasControl: true).showsActionButton
+        case .iconAction, .toggle, .chevron:
             return true
         }
     }

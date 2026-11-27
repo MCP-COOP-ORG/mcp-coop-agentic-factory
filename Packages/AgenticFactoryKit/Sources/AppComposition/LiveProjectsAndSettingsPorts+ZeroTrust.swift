@@ -141,9 +141,21 @@ extension LiveProjectsAndSettingsPorts {
     @concurrent
     nonisolated static func saveModelCatalogOffMainActor(
         store: ModelCatalogStore,
-        catalog: LLMModelCatalogConfiguration
+        catalog: LLMModelCatalogConfiguration,
+        rateLimitCoordinator: LLMRateLimitThrottleCoordinator,
+        rateLimitMode: AgentAPIRateLimitMode,
+        eventBus: AgentEventBus
     ) async throws {
         try store.saveCatalogConfiguration(catalog)
+        for model in catalog.models {
+            let snapshot = rateLimitCoordinator.makeLocalQuotaSnapshot(for: model, mode: rateLimitMode)
+                ?? LLMProviderRateLimitSnapshot(
+                    modelKey: rateLimitCoordinator.modelKey(for: model),
+                    isDailyQuotaExhausted: false,
+                    source: .localThrottleWindow
+                )
+            eventBus.publishModelRateLimit(snapshot)
+        }
     }
 
     @concurrent

@@ -59,14 +59,13 @@ extension TelemetryObservatoryProjectionEngine {
     }
 
     static func resolveOuterRingMetrics(
+        signals: [QuotaSignalCandidate],
         metadata: LLMModelTelemetryMetadata?,
         steps: [AgentTelemetryStepRecord],
         modelTokens: Int,
-        totalSessionTokens: Int,
-        rateLimit: LLMProviderRateLimitSnapshot?
+        totalSessionTokens: Int
     ) -> OuterRingMetrics {
         // Приоритет 1: реальное узкое горлышко по квотам (Live HTTP + RPM/TPM/RPD из rateLimit и метаданных)
-        let signals = collectQuotaSignals(metadata: metadata, rateLimit: rateLimit)
         if let bottleneck = resolveBottleneckQuotaCandidate(from: signals) {
             let percent = roundedPercent(for: bottleneck.ratio)
             return OuterRingMetrics(
@@ -83,8 +82,8 @@ extension TelemetryObservatoryProjectionEngine {
             let ratio = contextRemainingRatio(maxContext: maxContext, steps: steps)
             let remainingContext = max(0, maxContext - lastInputTokens(in: steps))
             let percent = roundedPercent(for: ratio)
-            let remStr = MetricFormatters.formatCompactTokens(remainingContext)
-            let maxStr = MetricFormatters.formatCompactTokens(maxContext)
+            let remStr = MetricFormatters.formatCompactCount(remainingContext)
+            let maxStr = MetricFormatters.formatCompactCount(maxContext)
             return OuterRingMetrics(
                 ratio: ratio,
                 health: TelemetryRingHealthState.from(remainingRatio: ratio),
@@ -163,11 +162,11 @@ extension TelemetryObservatoryProjectionEngine {
         let rateLimit = context.rateLimitsByModelKey[context.acc.modelKey]
         let signals = collectQuotaSignals(metadata: metadata, rateLimit: rateLimit)
         let outer = resolveOuterRingMetrics(
+            signals: signals,
             metadata: metadata,
             steps: context.steps,
             modelTokens: usage.totalTokens,
-            totalSessionTokens: context.totalSessionTokens,
-            rateLimit: rateLimit
+            totalSessionTokens: context.totalSessionTokens
         )
 
         let (middleRatio, middleHealth) = resolveMiddleRingMetrics(
@@ -232,29 +231,11 @@ extension TelemetryObservatoryProjectionEngine {
         metadata: LLMModelTelemetryMetadata?,
         rateLimit: LLMProviderRateLimitSnapshot?
     ) -> QuotaSignalCandidate? {
-        if let rateLimit,
-           isQuotaSnapshotSource(rateLimit.source),
-           let limit = rateLimit.requestsLimit,
-           let remaining = rateLimit.requestsRemaining {
-            return makeCandidate(
-                priority: .rpm,
-                limit: limit,
-                remaining: remaining,
-                source: rateLimit.source,
-                detailFormatter: { rem, lim in
-                    "\(MetricFormatters.formatCompactCount(rem))\(FormatTokens.slashSeparator)\(MetricFormatters.formatCompactCount(lim)) \(FormatTokens.rpmUnit)"
-                }
-            )
-        }
-        guard let metaLimit = metadata?.rateLimitRequestsPerMinute else { return nil }
-        return makeCandidate(
+        resolveMinuteQuotaSignal(
             priority: .rpm,
-            limit: metaLimit,
-            remaining: metaLimit,
-            source: .localThrottleWindow,
-            detailFormatter: { rem, lim in
-                "\(MetricFormatters.formatCompactCount(rem))\(FormatTokens.slashSeparator)\(MetricFormatters.formatCompactCount(lim)) \(FormatTokens.rpmUnit)"
-            }
+            metaLimit: metadata?.rateLimitRequestsPerMinute,
+            rateLimit: rateLimit,
+            snapshotBounds: { ($0.requestsLimit, $0.requestsRemaining) }
         )
     }
 
@@ -262,73 +243,78 @@ extension TelemetryObservatoryProjectionEngine {
         metadata: LLMModelTelemetryMetadata?,
         rateLimit: LLMProviderRateLimitSnapshot?
     ) -> QuotaSignalCandidate? {
-        if let rateLimit,
-           isQuotaSnapshotSource(rateLimit.source),
-           let limit = rateLimit.tokensLimit,
-           let remaining = rateLimit.tokensRemaining {
-            return makeCandidate(
-                priority: .tpm,
-                limit: limit,
-                remaining: remaining,
-                source: rateLimit.source,
-                detailFormatter: { rem, lim in
-                    "\(MetricFormatters.formatCompactTokens(rem))\(FormatTokens.slashSeparator)\(MetricFormatters.formatCompactTokens(lim)) \(FormatTokens.tpmUnit)"
-                }
-            )
-        }
-        guard let metaLimit = metadata?.rateLimitTokensPerMinute else { return nil }
-        return makeCandidate(
+        resolveMinuteQuotaSignal(
             priority: .tpm,
-            limit: metaLimit,
-            remaining: metaLimit,
-            source: .localThrottleWindow,
-            detailFormatter: { rem, lim in
-                "\(MetricFormatters.formatCompactTokens(rem))\(FormatTokens.slashSeparator)\(MetricFormatters.formatCompactTokens(lim)) \(FormatTokens.tpmUnit)"
-            }
+            metaLimit: metadata?.rateLimitTokensPerMinute,
+            rateLimit: rateLimit,
+            snapshotBounds: { ($0.tokensLimit, $0.tokensRemaining) }
         )
+    }
+
+    private static func resolveMinuteQuotaSignal(
+        priority: QuotaSignalCandidate.MetricPriority,
+        metaLimit: Int?,
+        rateLimit: LLMProviderRateLimitSnapshot?,
+        snapshotBounds: (LLMProviderRateLimitSnapshot) -> (limit: Int?, remaining: Int?)
+    ) -> QuotaSignalCandidate? {
+        if let rateLimit {
+            let bounds = snapshotBounds(rateLimit)
+            if rateLimit.source == .providerHTTPHeaders,
+               let limit = bounds.limit,
+               let remaining = bounds.remaining {
+                return makeCandidate(
+                    priority: priority,
+                    limit: limit,
+                    remaining: remaining,
+                    source: .providerHTTPHeaders
+                )
+            }
+            if rateLimit.source == .localThrottleWindow,
+               let snapshotLimit = bounds.limit,
+               let snapshotRemaining = bounds.remaining {
+                let resolvedLimit = metaLimit ?? snapshotLimit
+                let used = max(0, snapshotLimit - snapshotRemaining)
+                let remaining = max(0, resolvedLimit - used)
+                return makeCandidate(
+                    priority: priority,
+                    limit: resolvedLimit,
+                    remaining: remaining,
+                    source: .localThrottleWindow
+                )
+            }
+        }
+        guard let metaLimit else { return nil }
+        return makeCandidate(priority: priority, limit: metaLimit, remaining: metaLimit, source: .localThrottleWindow)
     }
 
     private static func makeRPDSignal(
         metadata: LLMModelTelemetryMetadata?,
         rateLimit: LLMProviderRateLimitSnapshot?
     ) -> QuotaSignalCandidate? {
-        if let rateLimit,
-           let limit = rateLimit.dailyRequestsLimit,
-           let remaining = rateLimit.dailyRequestsRemaining {
-            let effectiveRemaining = rateLimit.isDailyQuotaExhausted ? 0 : remaining
-            return makeCandidate(
-                priority: .rpd,
-                limit: limit,
-                remaining: effectiveRemaining,
-                source: .localThrottleWindow,
-                detailFormatter: { rem, lim in
-                    "\(MetricFormatters.formatCompactCount(rem))\(FormatTokens.slashSeparator)\(MetricFormatters.formatCompactCount(lim)) \(FormatTokens.rpdUnit)"
-                }
-            )
-        }
         guard let metaLimit = metadata?.rateLimitRequestsPerDay else { return nil }
-        return makeCandidate(
-            priority: .rpd,
-            limit: metaLimit,
-            remaining: metaLimit,
-            source: .localThrottleWindow,
-            detailFormatter: { rem, lim in
-                "\(MetricFormatters.formatCompactCount(rem))\(FormatTokens.slashSeparator)\(MetricFormatters.formatCompactCount(lim)) \(FormatTokens.rpdUnit)"
-            }
-        )
+        if let rateLimit,
+           let snapshotLimit = rateLimit.dailyRequestsLimit,
+           let snapshotRemaining = rateLimit.dailyRequestsRemaining {
+            let used = max(0, snapshotLimit - snapshotRemaining)
+            let isExhaustedUnderCurrentLimit = rateLimit.isDailyQuotaExhausted && metaLimit <= snapshotLimit
+            let remaining = isExhaustedUnderCurrentLimit ? 0 : max(0, metaLimit - used)
+            return makeCandidate(priority: .rpd, limit: metaLimit, remaining: remaining, source: .localThrottleWindow)
+        }
+        return makeCandidate(priority: .rpd, limit: metaLimit, remaining: metaLimit, source: .localThrottleWindow)
     }
 
     private static func makeCandidate(
         priority: QuotaSignalCandidate.MetricPriority,
         limit: Int,
         remaining: Int,
-        source: LLMQuotaMeasurementSource,
-        detailFormatter: (Int, Int) -> String
+        source: LLMQuotaMeasurementSource
     ) -> QuotaSignalCandidate {
         let safeLimit = max(1, limit)
         let clampedRemaining = min(safeLimit, max(0, remaining))
         let used = max(0, safeLimit - clampedRemaining)
         let ratio = clampUnitRatio(Double(clampedRemaining) / Double(safeLimit))
+        let remText = MetricFormatters.formatCompactCount(clampedRemaining)
+        let limText = MetricFormatters.formatCompactCount(safeLimit)
         return QuotaSignalCandidate(
             priority: priority,
             limit: safeLimit,
@@ -336,7 +322,7 @@ extension TelemetryObservatoryProjectionEngine {
             used: used,
             ratio: ratio,
             source: source,
-            detailLabel: detailFormatter(clampedRemaining, safeLimit)
+            detailLabel: "\(remText)\(FormatTokens.slashSeparator)\(limText) \(priority.unit)"
         )
     }
 
@@ -423,6 +409,27 @@ extension TelemetryObservatoryProjectionEngine {
         return clampUnitRatio(Double(remaining) / Double(safeMax))
     }
 
+    static func stepsByModelKey(
+        in telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+    ) -> [String: [AgentTelemetryStepRecord]] {
+        var grouped: [String: [AgentTelemetryStepRecord]] = [:]
+        for snapshot in telemetryByAgent.values {
+            for turn in snapshot.turns {
+                for step in turn.steps {
+                    let key = LLMModelCapabilitiesTokens.makeModelKey(
+                        provider: step.providerKind,
+                        modelID: step.modelID
+                    )
+                    grouped[key, default: []].append(step)
+                }
+            }
+        }
+        for key in grouped.keys {
+            grouped[key]?.sort(by: isChronologicallyBefore)
+        }
+        return grouped
+    }
+
     static func chronologicalSteps(
         forModelKey modelKey: String,
         in telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
@@ -433,15 +440,17 @@ extension TelemetryObservatoryProjectionEngine {
             .filter {
                 LLMModelCapabilitiesTokens.makeModelKey(provider: $0.providerKind, modelID: $0.modelID) == modelKey
             }
-            .sorted { lhs, rhs in
-                if lhs.timestamp != rhs.timestamp {
-                    return lhs.timestamp < rhs.timestamp
-                }
-                if lhs.stepIndex != rhs.stepIndex {
-                    return lhs.stepIndex < rhs.stepIndex
-                }
-                return lhs.id.uuidString < rhs.id.uuidString
-            }
+            .sorted(by: isChronologicallyBefore)
+    }
+
+    static func isChronologicallyBefore(_ lhs: AgentTelemetryStepRecord, _ rhs: AgentTelemetryStepRecord) -> Bool {
+        if lhs.timestamp != rhs.timestamp {
+            return lhs.timestamp < rhs.timestamp
+        }
+        if lhs.stepIndex != rhs.stepIndex {
+            return lhs.stepIndex < rhs.stepIndex
+        }
+        return lhs.id.uuidString < rhs.id.uuidString
     }
 
     private static func roundedPercent(for ratio: Double) -> Int {

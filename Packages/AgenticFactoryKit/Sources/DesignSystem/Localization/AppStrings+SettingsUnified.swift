@@ -21,7 +21,6 @@ package extension AppStrings.Settings {
         static let connectorsDeleteTooltip = "settings.connectors.deleteTooltip"
         static let connectorsToolsCountFormat = "settings.connectors.toolsCountFormat"
         static let modelsInlineAddTitle = "settings.models.section.add"
-        static let modelsInlineEditTitle = "settings.models.editTitle"
         static let modelsAddButton = "settings.models.addButton"
         static let modelAdvancedSectionTitle = "settings.models.advanced.sectionTitle"
         static let modelQuotasLabel = "settings.models.advanced.quotasLabel"
@@ -104,10 +103,6 @@ package extension AppStrings.Settings {
 
     static func modelsInlineAddTitle(manager: LanguageManager? = nil) -> String {
         AppStrings.tr(UnifiedKeys.modelsInlineAddTitle, manager: manager)
-    }
-
-    static func modelsInlineEditTitle(manager: LanguageManager? = nil) -> String {
-        AppStrings.tr(UnifiedKeys.modelsInlineEditTitle, manager: manager)
     }
 
     static func modelsAddButton(manager: LanguageManager? = nil) -> String {

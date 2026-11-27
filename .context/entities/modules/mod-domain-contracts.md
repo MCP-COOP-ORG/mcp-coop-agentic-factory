@@ -39,7 +39,7 @@ relations:
 Sendable service protocols and struct-witness contracts decoupling runtime, sandbox, MCP, harness, context, speech, and OS adapters.
 
 ## 1. Architectural Role
-- Declares pure async/Sendable interfaces for tool dispatch, @-mention and slash catalogs, hardened browser sessions, MCP pooling/keychain, telemetry ledgers, speech dictation, and workspace OS integration.
+- Declares pure async/Sendable interfaces for tool dispatch, @-mention and slash catalogs, hardened browser sessions, MCP pooling/keychain, telemetry ledgers, persistent UTC daily RPD quota storage (ModelDailyQuotaStoring), speech dictation, and workspace OS integration.
 - Enables parallel compilation of Engine* and Feature* targets plus deterministic mock injection in hostless unit tests.
 
 ## 2. Hard Invariants & Boundaries

@@ -118,6 +118,11 @@ package extension OrchestrationStore {
         )
     }
 
+    /// Возвращает предварительно сгруппированные и хронологически отсортированные шаги всех агентов по `modelKey`.
+    func pipelineStepsByModelKey() -> [String: [AgentTelemetryStepRecord]] {
+        PipelineModelQuickMetrics.stepsByModelKey(in: telemetryByAgent)
+    }
+
     /// Возвращает быстрые числовые метрики и статус кулдауна/фолбэка модели для ряда Pipeline и поповера цепочки.
     func pipelineModelQuickMetrics(
         for model: LLMModelDescriptor,
@@ -126,6 +131,20 @@ package extension OrchestrationStore {
         PipelineModelQuickMetrics.build(
             for: model,
             telemetryByAgent: telemetryByAgent,
+            rateLimitsByModelKey: modelRateLimitsByKey,
+            referenceDate: referenceDate
+        )
+    }
+
+    /// Возвращает быстрые метрики модели по предварительно сгруппированным шагам `pregroupedSteps` за `O(1)`.
+    func pipelineModelQuickMetrics(
+        for model: LLMModelDescriptor,
+        pregroupedSteps: [String: [AgentTelemetryStepRecord]],
+        referenceDate: Date = Date()
+    ) -> PipelineModelQuickMetrics {
+        PipelineModelQuickMetrics.build(
+            for: model,
+            pregroupedSteps: pregroupedSteps,
             rateLimitsByModelKey: modelRateLimitsByKey,
             referenceDate: referenceDate
         )

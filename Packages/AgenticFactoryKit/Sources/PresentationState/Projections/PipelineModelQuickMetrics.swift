@@ -43,6 +43,13 @@ package struct PipelineModelQuickMetrics: Sendable, Equatable, Hashable {
         self.quotaHealth = quotaHealth
     }
 
+    /// Группирует и хронологически сортирует шаги телеметрии всех агентов по `modelKey` за один проход.
+    package static func stepsByModelKey(
+        in telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
+    ) -> [String: [AgentTelemetryStepRecord]] {
+        TelemetryObservatoryProjectionEngine.stepsByModelKey(in: telemetryByAgent)
+    }
+
     /// Вычисляет числовые метрики, статус кулдауна и фолбэка для конкретной модели из телеметрии сессии и rate-limits.
     package static func build(
         for model: LLMModelDescriptor,
@@ -54,20 +61,57 @@ package struct PipelineModelQuickMetrics: Sendable, Equatable, Hashable {
             provider: model.provider,
             modelID: model.modelIdentifier
         )
-        let metadata = model.telemetryMetadata
-        let rateLimit = rateLimitsByModelKey[modelKey]
         let steps = TelemetryObservatoryProjectionEngine.chronologicalSteps(
             forModelKey: modelKey,
             in: telemetryByAgent
         )
+        return buildFromSteps(
+            for: model,
+            modelKey: modelKey,
+            steps: steps,
+            rateLimitsByModelKey: rateLimitsByModelKey,
+            referenceDate: referenceDate
+        )
+    }
+
+    /// Вычисляет быстрые метрики модели по предварительно сгруппированным и отсортированным шагам `pregroupedSteps`.
+    package static func build(
+        for model: LLMModelDescriptor,
+        pregroupedSteps: [String: [AgentTelemetryStepRecord]],
+        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot],
+        referenceDate: Date = Date()
+    ) -> PipelineModelQuickMetrics {
+        let modelKey = LLMModelCapabilitiesTokens.makeModelKey(
+            provider: model.provider,
+            modelID: model.modelIdentifier
+        )
+        return buildFromSteps(
+            for: model,
+            modelKey: modelKey,
+            steps: pregroupedSteps[modelKey] ?? [],
+            rateLimitsByModelKey: rateLimitsByModelKey,
+            referenceDate: referenceDate
+        )
+    }
+
+    private static func buildFromSteps(
+        for model: LLMModelDescriptor,
+        modelKey: String,
+        steps: [AgentTelemetryStepRecord],
+        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot],
+        referenceDate: Date
+    ) -> PipelineModelQuickMetrics {
+        let metadata = model.telemetryMetadata
+        let rateLimit = rateLimitsByModelKey[modelKey]
         let signals = TelemetryObservatoryProjectionEngine.collectQuotaSignals(
             metadata: metadata,
             rateLimit: rateLimit
         )
         let bottleneck = TelemetryObservatoryProjectionEngine.resolveBottleneckQuotaCandidate(from: signals)
         let cooldownSeconds = rateLimit?.cooldownRemainingSeconds(at: referenceDate)
+        let isDailyExhausted = metadata?.rateLimitRequestsPerDay != nil && (rateLimit?.isDailyQuotaExhausted == true)
         let isFallbackActive = (rateLimit?.failoverCount ?? 0) > 0
-            || (rateLimit?.isDailyQuotaExhausted ?? false)
+            || isDailyExhausted
             || (steps.last?.wasFailoverAttempt == true)
 
         let compactLine = buildCompactMetricsLine(
@@ -82,7 +126,7 @@ package struct PipelineModelQuickMetrics: Sendable, Equatable, Hashable {
         )
         let health = resolveQuotaHealth(
             cooldownSeconds: cooldownSeconds,
-            rateLimit: rateLimit,
+            isDailyExhausted: isDailyExhausted,
             bottleneck: bottleneck,
             maxContext: metadata?.contextWindowTokens,
             steps: steps
@@ -152,12 +196,12 @@ package struct PipelineModelQuickMetrics: Sendable, Equatable, Hashable {
 
     private static func resolveQuotaHealth(
         cooldownSeconds: Int?,
-        rateLimit: LLMProviderRateLimitSnapshot?,
+        isDailyExhausted: Bool,
         bottleneck: TelemetryObservatoryProjectionEngine.QuotaSignalCandidate?,
         maxContext: Int?,
         steps: [AgentTelemetryStepRecord]
     ) -> TelemetryRingHealthState {
-        if cooldownSeconds != nil || rateLimit?.isDailyQuotaExhausted == true {
+        if cooldownSeconds != nil || isDailyExhausted {
             return .critical
         }
         if let bottleneck {

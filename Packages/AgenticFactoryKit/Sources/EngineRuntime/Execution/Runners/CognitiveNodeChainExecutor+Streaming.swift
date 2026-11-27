@@ -154,9 +154,11 @@ extension CognitiveNodeChainExecutor {
         effectiveSystemPrompt: String?,
         prefixPrep: BranchPrefixPreparationResult
     ) -> ContextCompactionResult {
-        let activeModel = request.chain.first {
-            !failoverRunner.rateLimitCoordinator.isDailyQuotaExhausted(for: $0)
-        } ?? request.chain.first
+        let activeModel = failoverRunner.rateLimitCoordinator.prioritizeChainForRateLimit(
+            request.chain,
+            estimatedInputTokens: 0,
+            mode: rateLimitMode
+        ).prioritizedChain.first ?? request.chain.first
         let compactionResult = CacheAwareContextCompactor.compactIfNeeded(
             messages: preMaskedMessages,
             systemPrompt: effectiveSystemPrompt,

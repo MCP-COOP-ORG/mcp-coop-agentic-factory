@@ -46,6 +46,8 @@ package enum ModelTelemetrySummaryFormatter: Sendable {
         static let decimalMaxFractionDigits = 4
     }
 
+    private static let posixLocale = Locale(identifier: SharedUnitTokens.posixLocaleIdentifier)
+
     /// Возвращает компактную сводку заданных метрик (например, `200K · 100 RPM · 1K RPD`), либо `nil`.
     package static func collapsedRowSummary(for metadata: LLMModelTelemetryMetadata?) -> String? {
         guard let metadata, metadata.hasAnyConfiguredMetric else { return nil }
@@ -77,7 +79,7 @@ package enum ModelTelemetrySummaryFormatter: Sendable {
         let clamped = max(0, value)
         return clamped.formatted(
             .number
-                .locale(Locale(identifier: SharedUnitTokens.posixLocaleIdentifier))
+                .locale(posixLocale)
                 .grouping(.never)
                 .precision(.fractionLength(0 ... Tokens.decimalMaxFractionDigits))
         )
@@ -183,7 +185,7 @@ package struct ModelTelemetryFormDraft: Equatable, Sendable {
               let parsed = Int(trimmed) else {
             return .invalid
         }
-        return parsed > 0 ? .value(parsed) : .empty
+        return parsed > 0 ? .value(parsed) : .invalid
     }
 
     package static func parseNonNegativeDecimal(_ rawText: String) -> ParsedOptionalNumericField<Double> {

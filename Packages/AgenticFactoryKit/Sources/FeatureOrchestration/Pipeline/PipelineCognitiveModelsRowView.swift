@@ -43,6 +43,7 @@ struct PipelineCognitiveModelsRowView: View {
     }
 
     var body: some View {
+        let pregroupedSteps = orchestrationStore.pipelineStepsByModelKey()
         DSTileDeck(
             header: DSTileDeckHeader(
                 title: AppStrings.Orchestration.pipelineModelsTitle(manager: languageManager),
@@ -60,14 +61,17 @@ struct PipelineCognitiveModelsRowView: View {
                 isLocked: { _ in true }
             )
         ) { item in
-            slotTile(for: item.slot)
+            slotTile(for: item.slot, pregroupedSteps: pregroupedSteps)
         }
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
             activePopoverSlot = nil
         }
     }
 
-    private func slotTile(for slot: AgentModelModuleKind) -> some View {
+    private func slotTile(
+        for slot: AgentModelModuleKind,
+        pregroupedSteps: [String: [AgentTelemetryStepRecord]]
+    ) -> some View {
         let summary = orchestrationStore.slotSummary(
             for: slot,
             models: settingsStore.models,
@@ -87,7 +91,8 @@ struct PipelineCognitiveModelsRowView: View {
                     for: slot,
                     summary: summary,
                     primaryModel: primaryModel,
-                    isActive: isSlotActive
+                    isActive: isSlotActive,
+                    pregroupedSteps: pregroupedSteps
                 ),
                 control: .chevron
             )
@@ -112,7 +117,8 @@ struct PipelineCognitiveModelsRowView: View {
         for slot: AgentModelModuleKind,
         summary: PipelineSlotResolutionSummary,
         primaryModel: LLMModelDescriptor?,
-        isActive: Bool
+        isActive: Bool,
+        pregroupedSteps: [String: [AgentTelemetryStepRecord]]
     ) -> DSTileModel {
         let title: String = if let primaryModel {
             primaryModel.title
@@ -122,7 +128,9 @@ struct PipelineCognitiveModelsRowView: View {
             AppStrings.Orchestration.modelsNotConnected(manager: languageManager)
         }
 
-        let quickMetrics = primaryModel.map { orchestrationStore.pipelineModelQuickMetrics(for: $0) }
+        let quickMetrics = primaryModel.map {
+            orchestrationStore.pipelineModelQuickMetrics(for: $0, pregroupedSteps: pregroupedSteps)
+        }
         let trailingTop = resolveTrailingTop(
             for: slot,
             summary: summary,
@@ -266,13 +274,19 @@ struct PipelineCognitiveModelsRowView: View {
                 .font(DSTypography.caption)
                 .foregroundStyle(theme.textMuted)
         } else {
+            let pregroupedSteps = orchestrationStore.pipelineStepsByModelKey()
             DSScrollablePopoverList(
                 itemCount: sortedModels.count,
                 maxVisibleItems: Tokens.maxVisibleModels,
                 rowEstimatedHeight: Tokens.rowEstimatedHeight
             ) {
                 ForEach(sortedModels) { model in
-                    popoverModelRow(model: model, slot: slot, summary: summary)
+                    popoverModelRow(
+                        model: model,
+                        slot: slot,
+                        summary: summary,
+                        pregroupedSteps: pregroupedSteps
+                    )
                 }
             }
         }
@@ -281,12 +295,13 @@ struct PipelineCognitiveModelsRowView: View {
     private func popoverModelRow(
         model: LLMModelDescriptor,
         slot: AgentModelModuleKind,
-        summary: PipelineSlotResolutionSummary
+        summary: PipelineSlotResolutionSummary,
+        pregroupedSteps: [String: [AgentTelemetryStepRecord]]
     ) -> some View {
         let chainIndex = summary.resolvedModelIDs.firstIndex(of: model.id)
         let isEnabled = chainIndex != nil
         let showDefaultBadge = summary.showsDefaultFallbackBadge && model.isDefault
-        let metrics = orchestrationStore.pipelineModelQuickMetrics(for: model)
+        let metrics = orchestrationStore.pipelineModelQuickMetrics(for: model, pregroupedSteps: pregroupedSteps)
         let baseSubtitle = showDefaultBadge
             ? AppStrings.Orchestration.pipelineSlotDefaultBadge(manager: languageManager)
             : model.provider

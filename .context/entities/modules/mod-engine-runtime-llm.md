@@ -2,7 +2,7 @@
 id: "mod:engine-runtime.llm"
 entityType: "Module"
 title: "EngineRuntime — LLM"
-summary: "URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and RPM/TPM failover coordinator."
+summary: "URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and per-model RPM/TPM/RPD failover coordinator."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-11-27"
@@ -39,15 +39,15 @@ relations:
 ---
 # EngineRuntime — LLM
 
-URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and RPM/TPM failover coordinator.
+URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and per-model RPM/TPM/RPD failover coordinator.
 
 ## 1. Architectural Role
 - Streams OpenAI-compatible and Anthropic Messages SSE tool/text deltas (with fail-fast 30s request timeouts and collision-safe parallel tool-call index accumulation) and executes calibrated 0-output-token Decisions API evaluations.
-- Coordinates per-slot ([THK], [DEC], [EXC]) primary-to-fallback model rotation, 429 Retry-After cooldowns, RPM/TPM pacing, and canonical KV-cache breakpoint serialization.
+- Coordinates per-slot ([THK], [DEC], [EXC]) primary-to-fallback model rotation, 429 Retry-After cooldowns, per-model RPM/TPM/RPD enforcement (active even under global unlimited mode), instant failover or clean daily-quota exhaustion stops at 100% RPD, and canonical KV-cache breakpoint serialization.
 
 ## 2. Hard Invariants & Boundaries
 - Wire codecs use deterministic sorted-key JSON serialization to preserve server KV-cache prefixes and remain strictly separated from URLSession I/O.
-- Runs 100% off the main thread with zero UI or localization dependencies.
+- Local preflight and network failures (missing API key, invalid endpoint, unconfigured model, offline network errors) never consume daily RPD quota; runs 100% off the main thread with zero UI or localization dependencies.
 
 ## 3. State & Data Rules
-- Tracks rolling-minute RPM/TPM counters and model cooldown windows inside thread-safe LLMRateLimitThrottleCoordinator.
+- Tracks rolling-minute RPM/TPM windows and cooldowns inside MutexBox-backed LLMRateLimitThrottleCoordinator, delegates persistent UTC RPD accounting to ModelDailyQuotaStoring, and publishes local quota snapshots without overriding higher-priority HTTP provider headers.

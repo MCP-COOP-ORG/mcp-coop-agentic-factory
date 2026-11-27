@@ -3,7 +3,6 @@
 // BOUNDARIES: Чистые nonisolated-функции без состояния, SwiftUI, Swift Charts, сетевых вызовов, хардкода тарифов и I/O.
 // CONTEXT: Вынесено из TelemetryObservatoryProjectionEngine.swift для соблюдения потолка размера файлов в Domain.
 
-import CommonFoundation
 import Domain
 import Foundation
 

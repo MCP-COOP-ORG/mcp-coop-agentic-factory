@@ -248,15 +248,7 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             .sorted { $0.turnIndex < $1.turnIndex }
             .map { acc in
                 var copy = acc
-                copy.steps.sort { lhs, rhs in
-                    if lhs.timestamp != rhs.timestamp {
-                        return lhs.timestamp < rhs.timestamp
-                    }
-                    if lhs.stepIndex != rhs.stepIndex {
-                        return lhs.stepIndex < rhs.stepIndex
-                    }
-                    return lhs.id.uuidString < rhs.id.uuidString
-                }
+                copy.steps.sort(by: isChronologicallyBefore)
                 return copy
             }
     }

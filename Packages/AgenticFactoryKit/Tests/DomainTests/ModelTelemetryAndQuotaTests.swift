@@ -83,4 +83,85 @@ struct ModelTelemetryAndQuotaTests {
         #expect(defaultSnapshot.dailyRequestsResetAt == nil)
         #expect(!defaultSnapshot.isDailyQuotaExhausted)
     }
+
+    @Test
+    func `mergingIncomingUpdate сохраняет приоритет .providerHTTPHeaders поверх .localThrottleWindow`() {
+        let httpReset = Date(timeIntervalSince1970: 1_800_000_060)
+        let dailyReset = Date(timeIntervalSince1970: 1_800_086_400)
+        let cooldown = Date(timeIntervalSince1970: 1_800_000_030)
+
+        let httpSnapshot = LLMProviderRateLimitSnapshot(
+            modelKey: "openai::gpt-5",
+            updatedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            requestsLimit: 500, requestsRemaining: 420, requestsResetAt: httpReset,
+            tokensLimit: 200_000, tokensRemaining: 150_000, tokensResetAt: httpReset,
+            failoverCount: 1, source: .providerHTTPHeaders
+        )
+        let localUpdate = LLMProviderRateLimitSnapshot(
+            modelKey: "openai::gpt-5",
+            updatedAt: Date(timeIntervalSince1970: 1_800_000_005),
+            requestsLimit: 12, requestsRemaining: 10,
+            tokensLimit: 24000, tokensRemaining: 20000,
+            dailyRequestsLimit: 100, dailyRequestsRemaining: 95, dailyRequestsResetAt: dailyReset,
+            isDailyQuotaExhausted: false, cooldownUntil: cooldown, isRateLimited429: true,
+            failoverCount: 2, source: .localThrottleWindow
+        )
+
+        let merged = httpSnapshot.mergingIncomingUpdate(localUpdate)
+        #expect(merged.source == .providerHTTPHeaders)
+        #expect(merged.requestsLimit == 500)
+        #expect(merged.requestsRemaining == 420)
+        #expect(merged.requestsResetAt == httpReset)
+        #expect(merged.tokensLimit == 200_000)
+        #expect(merged.tokensRemaining == 150_000)
+        #expect(merged.tokensResetAt == httpReset)
+        #expect(merged.dailyRequestsLimit == 100)
+        #expect(merged.dailyRequestsRemaining == 95)
+        #expect(merged.dailyRequestsResetAt == dailyReset)
+        #expect(!merged.isDailyQuotaExhausted)
+        #expect(merged.cooldownUntil == cooldown)
+        #expect(merged.isRateLimited429)
+        #expect(merged.failoverCount == 2)
+    }
+
+    @Test
+    func `mergingIncomingUpdate при входящем HTTP сохраняет локальный RPD и очищает его при удалении`() {
+        let dailyReset = Date(timeIntervalSince1970: 1_800_086_400)
+        let existing = LLMProviderRateLimitSnapshot(
+            modelKey: "openai::gpt-5",
+            updatedAt: Date(timeIntervalSince1970: 1_800_000_005),
+            requestsLimit: 500, requestsRemaining: 420,
+            tokensLimit: 200_000, tokensRemaining: 150_000,
+            dailyRequestsLimit: 100, dailyRequestsRemaining: 95, dailyRequestsResetAt: dailyReset,
+            failoverCount: 2, source: .providerHTTPHeaders
+        )
+        let nextHTTP = LLMProviderRateLimitSnapshot(
+            modelKey: "openai::gpt-5",
+            updatedAt: Date(timeIntervalSince1970: 1_800_000_010),
+            requestsLimit: 500, requestsRemaining: 419,
+            tokensLimit: 200_000, tokensRemaining: 148_000,
+            source: .providerHTTPHeaders
+        )
+
+        let mergedHTTP = existing.mergingIncomingUpdate(nextHTTP)
+        #expect(mergedHTTP.source == .providerHTTPHeaders)
+        #expect(mergedHTTP.requestsRemaining == 419)
+        #expect(mergedHTTP.tokensRemaining == 148_000)
+        #expect(mergedHTTP.dailyRequestsLimit == 100)
+        #expect(mergedHTTP.dailyRequestsRemaining == 95)
+        #expect(mergedHTTP.dailyRequestsResetAt == dailyReset)
+        #expect(mergedHTTP.failoverCount == 2)
+
+        let clearedLocalRPD = LLMProviderRateLimitSnapshot(
+            modelKey: "openai::gpt-5",
+            updatedAt: Date(timeIntervalSince1970: 1_800_000_020),
+            isDailyQuotaExhausted: false, source: .localThrottleWindow
+        )
+        let afterRPDClear = mergedHTTP.mergingIncomingUpdate(clearedLocalRPD)
+        #expect(afterRPDClear.source == .providerHTTPHeaders)
+        #expect(afterRPDClear.requestsRemaining == 419)
+        #expect(afterRPDClear.dailyRequestsLimit == nil)
+        #expect(afterRPDClear.dailyRequestsRemaining == nil)
+        #expect(!afterRPDClear.isDailyQuotaExhausted)
+    }
 }

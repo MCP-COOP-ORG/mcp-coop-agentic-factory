@@ -97,13 +97,22 @@ struct ModelDailyQuotaStoreTests {
         let modelKey = "google::gemini-2.5-pro"
 
         await withTaskGroup(of: Void.self) { group in
-            for _ in 0 ..< 24 {
+            for idx in 0 ..< 24 {
                 group.addTask {
+                    if idx.isMultiple(of: 4) {
+                        _ = store.dailyUsedCount(for: modelKey, at: now)
+                    }
                     store.incrementDailyUsage(for: modelKey, at: now)
                 }
             }
         }
 
         #expect(store.dailyUsedCount(for: modelKey, at: now) == 24)
+        let reloaded = ModelDailyQuotaStore(storageFileURL: store.storageFileURL)
+        #expect(reloaded.dailyUsedCount(for: modelKey, at: now) == 24)
+
+        let attributes = try FileManager.default.attributesOfItem(atPath: store.storageFileURL.path)
+        let permissions = (attributes[.posixPermissions] as? NSNumber)?.uint16Value ?? 0
+        #expect(mode_t(permissions) & Fixtures.permissionMask == Fixtures.ownerOnlyFileMode)
     }
 }

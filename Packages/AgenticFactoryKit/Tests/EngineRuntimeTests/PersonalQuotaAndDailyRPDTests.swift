@@ -253,4 +253,54 @@ struct PersonalQuotaAndDailyRPDTests {
         #expect(sleeps.isEmpty)
         #expect(logs.contains { $0.level == .error && $0.diagnosticCode == expectedCode })
     }
+
+    @Test
+    func `Локальные и сетевые ошибки preflight (.noModelConfigured, .networkFailure) не инкрементят суточный RPD`(
+    ) async throws {
+        let tempDir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let fixedNow = Date(timeIntervalSince1970: 1_764_260_000)
+        let dailyStore = ModelDailyQuotaStore(telemetryRootURL: tempDir)
+        let model = Self.makeModel(
+            idSuffix: "30", title: "Preflight Guard Model", provider: "OpenAI",
+            modelIdentifier: "gpt-5-preflight", metadata: LLMModelTelemetryMetadata(rateLimitRequestsPerDay: 5)
+        )
+        let coordinator = LLMRateLimitThrottleCoordinator(
+            minimumPacingMilliseconds: 0, dailyQuotaStore: dailyStore, wallClockProvider: { fixedNow }
+        )
+        let runner = LLMModelFailoverChainRunner(
+            rateLimitCoordinator: coordinator, rateLimitMode: .unlimited, sleepProvider: { _ in }
+        )
+
+        #expect(LLMModelFailoverChainRunner
+            .isLocalPreflightFailure(LLMRuntimeError.noModelConfigured(module: .thinking)))
+        #expect(LLMModelFailoverChainRunner.isLocalPreflightFailure(LLMRuntimeError.networkFailure(message: "Offline")))
+        #expect(!LLMModelFailoverChainRunner.isLocalPreflightFailure(LLMRuntimeError.serverError(
+            statusCode: 500, message: "500"
+        )))
+
+        let skippedErrors: [LLMRuntimeError] = [
+            .missingAPIKey(modelTitle: model.title), .invalidEndpoint(provider: model.provider),
+            .noModelConfigured(module: .thinking), .networkFailure(message: "DNS offline")
+        ]
+        for error in skippedErrors {
+            let outcome: LLMChainExecutionOutcome<String> = await runner.execute(
+                actorTag: .mainAgent, chain: [model], estimatedInputTokens: 50, attemptOperation: { _ in throw error }
+            )
+            if case .success = outcome {
+                Issue.record("Expected failure for \(error)")
+            }
+        }
+        #expect(coordinator.dailyUsedCount(for: model) == 0)
+
+        let serverOutcome: LLMChainExecutionOutcome<String> = await runner.execute(
+            actorTag: .mainAgent, chain: [model], estimatedInputTokens: 50,
+            attemptOperation: { _ in throw LLMRuntimeError.serverError(statusCode: 503, message: "Upstream") }
+        )
+        if case .success = serverOutcome {
+            Issue.record("Expected failure for serverError")
+        }
+        #expect(coordinator.dailyUsedCount(for: model) == 1)
+    }
 }
