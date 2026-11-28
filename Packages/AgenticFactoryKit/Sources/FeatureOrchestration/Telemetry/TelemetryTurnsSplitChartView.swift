@@ -56,7 +56,6 @@ struct TelemetryTurnsSplitChartView: View {
     @State var miniTooltipHeight: CGFloat = Tokens.miniTooltipDefaultHeight
     @State var splitContainerWidth: CGFloat = 0
     @State var turnsViewportWidth: CGFloat = Tokens.defaultViewportWidth
-    @State private var hoveredModeButton: TelemetryChartGroupingMode?
 
     let snapshot: TelemetryObservatorySnapshot
 
@@ -126,55 +125,31 @@ struct TelemetryTurnsSplitChartView: View {
         }
     }
 
-    private var groupingModeSwitcher: some View {
-        HStack(spacing: DSSpacing.xxs) {
-            groupingButton(
-                mode: .byAgent,
-                title: AppStrings.Telemetry.groupingByAgent(manager: languageManager),
-                systemImage: AppSymbols.telemetryAgents
-            )
-            groupingButton(
-                mode: .byModel,
-                title: AppStrings.Telemetry.groupingByModel(manager: languageManager),
-                systemImage: AppSymbols.cpu
-            )
-        }
-        .padding(DSSpacing.xxs)
-        .background(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous).fill(theme.surfaceInput))
-        .overlay(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous).strokeBorder(
-            theme.borderSubtle,
-            lineWidth: DSStroke.subtle
-        ))
-        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryGroupingPicker)
+    private var groupingModeBinding: Binding<TelemetryChartGroupingMode> {
+        Binding(
+            get: { snapshot.groupingMode },
+            set: { orchestrationStore.setTelemetryGroupingMode($0) }
+        )
     }
 
-    private func groupingButton(mode: TelemetryChartGroupingMode, title: String, systemImage: String) -> some View {
-        let isSelected = snapshot.groupingMode == mode
-        let isHovered = hoveredModeButton == mode
-        return Button {
-            orchestrationStore.setTelemetryGroupingMode(mode)
-        } label: {
-            HStack(spacing: DSSpacing.xs) {
-                Image(systemName: systemImage).font(DSTypography.captionMedium)
-                Text(title).font(DSTypography.caption)
-            }
-            .foregroundStyle(isSelected ? theme.accentPrimary : (isHovered ? theme.textPrimary : theme.textSecondary))
-            .padding(.horizontal, DSSpacing.sm)
-            .padding(.vertical, DSSpacing.xs)
-            .background(RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous).fill(
-                isSelected ? theme.accentPrimary
-                    .opacity(DSOpacity.tintSubtle) : (isHovered ? theme.surfaceHover : Color.clear)
-            ))
-            .overlay(RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous).strokeBorder(
-                isSelected ? theme.accentPrimary.opacity(DSOpacity.borderTint) : Color.clear, lineWidth: DSStroke.subtle
-            ))
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .pointingHandCursor()
-        .onHover { hovering in
-            hoveredModeButton = hovering ? mode : (hoveredModeButton == mode ? nil : hoveredModeButton)
-        }
+    private var groupingModeSwitcher: some View {
+        DSSegmentedControl(
+            items: [
+                DSSegmentItem(
+                    id: TelemetryChartGroupingMode.byAgent,
+                    title: AppStrings.Telemetry.groupingByAgent(manager: languageManager),
+                    systemImage: AppSymbols.telemetryAgents
+                ),
+                DSSegmentItem(
+                    id: TelemetryChartGroupingMode.byModel,
+                    title: AppStrings.Telemetry.groupingByModel(manager: languageManager),
+                    systemImage: AppSymbols.cpu
+                )
+            ],
+            selection: groupingModeBinding,
+            size: .compact,
+            accessibilityID: AppAccessibilityIDs.Orchestration.telemetryGroupingPicker
+        )
     }
 
     // MARK: - Legend

@@ -392,10 +392,7 @@ package struct DSTileContent: View {
                 )
             )
             .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .tint(theme.tabActiveIcon)
-            .pointingHandCursor()
+            .toggleStyle(DSSwitchToggleStyle(isCompact: true))
         case let .action(title, systemImage, tone, onTap):
             Button(action: onTap) {
                 DSButtonLabel(title, leadingSymbol: systemImage)

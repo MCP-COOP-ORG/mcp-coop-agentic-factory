@@ -5,7 +5,7 @@ title: "DesignSystem — Primitives"
 summary: "Foundational atomic controls built on unified DSButtonStyle (Bare/Pill x S/M/L x DSTone) and DSButtonLabel (DSMenuOptionButton, DSIconFilterBar, DSTextField, DSToggle, DSSegmentedControl, DSSurfaceCard, DSBadge, DSChip, DSDivider)."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-28"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -34,10 +34,11 @@ Foundational atomic controls built on unified DSButtonStyle (Bare/Pill x S/M/L x
 
 ## 1. Architectural Role
 - Implements the single-source-of-truth native ButtonStyle strategy (`DSButtonStyle` + `DSButtonTokenResolver`), unified Liquid Glass and recessed Metal-grain surface primitives (`DSGlassSurfacePrimitives`: `.dsLiquidGlassSurface` with optional matte backing for thin bars, `DSRecessedSurfaceBackground` / `.dsRecessedSurface`), and core surface/input atoms over ThemePalette, DSTypography, PointerHoverBridge, and DesignSystem scale tokens.
+- Unifies all binary toggles (`DSToggle`, tile toggles in `DSTileContent` via `DSSwitchToggleStyle`) and multi-option segmented switchers (`DSSegmentedControl`) onto a single switch engine sharing concentric track geometry, sliding Liquid Glass thumb (`matchedGeometryEffect` + `DSAnimation.panelSpring`), green `statusSuccess` active tint on toggles, keyboard arrow navigation (`←`/`→`), per-item tooltips, and VoiceOver traits.
 - Eliminates system Aqua bezels via `.buttonStyle(.ds(...))` for all interactive buttons and `.buttonStyle(.plain)` strictly for structural containers/toggles/segments, with `.focusEffectDisabled()`, native press feedback, tooltips, and unified pointer hover.
 
 ## 2. Hard Invariants & Boundaries
-- Forbids .bordered/.borderedProminent styles, magic layout numbers, domain entity imports, and store dependencies.
+- Forbids .bordered/.borderedProminent styles, bespoke hand-rolled segmented switchers outside `DSSegmentedControl`, raw `.toggleStyle(.switch)` controls outside `DSSwitchToggleStyle`, magic layout numbers, domain entity imports, and store dependencies.
 
 ## 3. State & Data Rules
 - Tracks only local hover/press visual feedback and caller-supplied value bindings.

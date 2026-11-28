@@ -52,7 +52,11 @@ struct GeneralAppearanceSectionView: View {
             case .dark:
                 AppSymbols.themeDark
             }
-            return DSSegmentItem(id: mode, title: "", systemImage: symbol)
+            return DSSegmentItem(
+                id: mode,
+                systemImage: symbol,
+                tooltip: AppStrings.themeTitle(mode, manager: languageManager)
+            )
         }
     }
 

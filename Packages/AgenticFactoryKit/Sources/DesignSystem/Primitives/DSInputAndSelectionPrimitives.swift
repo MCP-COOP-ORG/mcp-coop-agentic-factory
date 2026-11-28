@@ -164,7 +164,128 @@ package struct DSTextField: View {
     }
 }
 
-/// Переключатель в стиле `DesignSystem` на базе нативного macOS `Toggle(.switch)` с цветом `theme.tabActiveIcon`.
+// MARK: - Единый движок свитчеров (SSOT для DSToggle и DSSegmentedControl)
+
+private enum DSSwitchTokens {
+    static let trackPadding: CGFloat = DSSpacing.xxs
+    static let trackPaddingDouble: CGFloat = DSSpacing.xxs * 2
+    static let trackRadius: CGFloat = DSRadius.md
+    static let thumbRadius: CGFloat = DSRadius.sm
+    static let thumbShadowRadius: CGFloat = 2
+    static let thumbShadowY: CGFloat = 1
+    static let thumbShadowOpacity: Double = 0.22
+    static let indicatorGeometryID = "ds.switch.active.thumb"
+    static let accessibilityOnValue = "1"
+    static let accessibilityOffValue = "0"
+    static let stepBackward = -1
+    static let stepForward = 1
+    static let toggleRegularWidth: CGFloat = 38
+    static let toggleRegularHeight: CGFloat = 22
+    static let toggleCompactWidth: CGFloat = 32
+    static let toggleCompactHeight: CGFloat = 18
+    static let toggleOnTrackOpacity: Double = 0.06
+    static let toggleOnThumbTintOpacity: Double = 0.42
+}
+
+/// Единая стеклянная плашка-ползунок для всех свитчеров (`DSToggle` и `DSSegmentedControl`).
+private struct DSSwitchGlassThumb: View {
+    @Environment(\.theme) private var theme
+
+    var tintColor: Color?
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DSSwitchTokens.thumbRadius, style: .continuous)
+        let glassTint = tintColor?.opacity(DSSwitchTokens.toggleOnThumbTintOpacity)
+            ?? theme.surfaceContent.opacity(DSOpacity.glassTint)
+
+        GlassEffectContainer(spacing: DSSpacing.sm) {
+            Color.clear
+                .glassEffect(.regular.tint(glassTint).interactive(), in: shape)
+        }
+        .allowsHitTesting(false)
+        .overlay(shape.strokeBorder(theme.borderHover, lineWidth: DSStroke.subtle))
+        .shadow(
+            color: theme.cardShadowColor.opacity(DSSwitchTokens.thumbShadowOpacity),
+            radius: DSSwitchTokens.thumbShadowRadius,
+            x: .zero,
+            y: DSSwitchTokens.thumbShadowY
+        )
+    }
+}
+
+/// Единый трек для всех свитчеров (`DSToggle` и `DSSegmentedControl`) с деликатной подсветкой `ON`.
+private struct DSSwitchTrackModifier: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    var highlightColor: Color?
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: DSSwitchTokens.trackRadius, style: .continuous)
+        content
+            .padding(DSSwitchTokens.trackPadding)
+            .background {
+                ZStack {
+                    shape.fill(theme.surfaceInput)
+                    if let highlightColor {
+                        shape.fill(highlightColor.opacity(DSSwitchTokens.toggleOnTrackOpacity))
+                    }
+                }
+            }
+            .overlay(
+                shape.strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
+            )
+    }
+}
+
+/// Единый `ToggleStyle` для бинарных тумблеров поверх общего трека и стеклянного ползунка `DesignSystem`.
+struct DSSwitchToggleStyle: ToggleStyle {
+    @Environment(\.theme) private var theme
+
+    var isCompact = false
+
+    private var trackWidth: CGFloat {
+        isCompact ? DSSwitchTokens.toggleCompactWidth : DSSwitchTokens.toggleRegularWidth
+    }
+
+    private var trackHeight: CGFloat {
+        isCompact ? DSSwitchTokens.toggleCompactHeight : DSSwitchTokens.toggleRegularHeight
+    }
+
+    private var thumbSide: CGFloat {
+        trackHeight - DSSwitchTokens.trackPaddingDouble
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let activeColor: Color? = configuration.isOn ? theme.statusSuccess : nil
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                Color.clear
+                    .frame(
+                        width: trackWidth - DSSwitchTokens.trackPaddingDouble,
+                        height: thumbSide
+                    )
+                DSSwitchGlassThumb(tintColor: activeColor)
+                    .frame(width: thumbSide, height: thumbSide)
+            }
+            .animation(DSAnimation.panelSpring, value: configuration.isOn)
+            .modifier(DSSwitchTrackModifier(highlightColor: activeColor))
+            .contentShape(.rect(cornerRadius: DSSwitchTokens.trackRadius))
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .pointingHandCursor()
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(
+            Text(verbatim: configuration.isOn
+                ? DSSwitchTokens.accessibilityOnValue
+                : DSSwitchTokens.accessibilityOffValue)
+        )
+    }
+}
+
+/// Переключатель в стиле `DesignSystem` поверх единого трека и стеклянного ползунка (`DSSwitchToggleStyle`).
 package struct DSToggle: View {
     @Environment(\.theme) private var theme
 
@@ -202,10 +323,7 @@ package struct DSToggle: View {
 
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .tint(theme.tabActiveIcon)
-                .pointingHandCursor()
+                .toggleStyle(DSSwitchToggleStyle())
                 .optionalAccessibilityIdentifier(accessibilityID)
         }
     }
@@ -216,32 +334,36 @@ package struct DSSegmentItem<ID: Hashable & Sendable>: Identifiable, Sendable {
     package let id: ID
     package let title: String
     package let systemImage: String?
+    package let tooltip: String
     package let isDisabled: Bool
-    package let accessibilityID: String?
 
     package init(
         id: ID,
-        title: String,
+        title: String = "",
         systemImage: String? = nil,
-        isDisabled: Bool = false,
-        accessibilityID: String? = nil
+        tooltip: String = "",
+        isDisabled: Bool = false
     ) {
         self.id = id
         self.title = title
         self.systemImage = systemImage
+        self.tooltip = tooltip
         self.isDisabled = isDisabled
-        self.accessibilityID = accessibilityID
+    }
+
+    var effectiveAccessibilityLabel: String {
+        if !title.isEmpty {
+            return title
+        }
+        return tooltip
     }
 }
 
-private enum SegmentedControlTokens {
-    static let trackPadding: CGFloat = 2
-    static let disabledOpacity: Double = 0.45
-}
-
-/// Горизонтальный сегментный переключатель в треке `surfaceInput` с активной плашкой `surfaceContent`.
+/// Единый горизонтальный сегментный переключатель macOS поверх общего трека и стеклянного ползунка `DesignSystem`
+/// с концентрическими углами, клавиатурной навигацией (`←`/`→`) и VoiceOver.
 package struct DSSegmentedControl<ID: Hashable & Sendable>: View {
     @Environment(\.theme) private var theme
+    @Namespace private var selectionNamespace
     @State private var hoveredID: ID?
 
     private let items: [DSSegmentItem<ID>]
@@ -261,21 +383,26 @@ package struct DSSegmentedControl<ID: Hashable & Sendable>: View {
         self.accessibilityID = accessibilityID
     }
 
+    private var segmentHeight: CGFloat {
+        max(
+            DSControlMetrics.compactHeight - DSSwitchTokens.trackPaddingDouble,
+            size.height - DSSwitchTokens.trackPaddingDouble
+        )
+    }
+
     package var body: some View {
         HStack(spacing: DSSpacing.xxs) {
             ForEach(items) { item in
                 segmentButton(for: item)
             }
         }
-        .padding(SegmentedControlTokens.trackPadding)
-        .background(
-            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                .fill(theme.surfaceInput)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
-        )
+        .animation(DSAnimation.panelSpring, value: selection)
+        .modifier(DSSwitchTrackModifier())
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) { moveSelection(by: DSSwitchTokens.stepBackward) }
+        .onKeyPress(.rightArrow) { moveSelection(by: DSSwitchTokens.stepForward) }
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(accessibilityID)
     }
 
@@ -284,46 +411,71 @@ package struct DSSegmentedControl<ID: Hashable & Sendable>: View {
         let isHovered = hoveredID == item.id && !item.isDisabled
 
         return Button {
-            withAnimation(DSAnimation.micro) {
-                selection = item.id
-            }
+            select(item.id)
         } label: {
-            HStack(spacing: DSSpacing.xs) {
-                if let systemImage = item.systemImage {
-                    Image(systemName: systemImage)
-                        .font(.system(size: size.iconPointSize, weight: .medium))
+            segmentLabel(for: item)
+                .foregroundStyle(isSelected || isHovered ? theme.textPrimary : theme.textSecondary)
+                .padding(.horizontal, item.title.isEmpty ? DSSpacing.md : size.horizontalPadding)
+                .frame(height: segmentHeight)
+                .background {
+                    segmentBackground(isSelected: isSelected)
                 }
-                Text(item.title)
-                    .font(size.font)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(isSelected || isHovered ? theme.textPrimary : theme.textSecondary)
-            .padding(.horizontal, size.horizontalPadding)
-            .frame(height: max(
-                DSControlMetrics.compactHeight - SegmentedControlTokens.trackPadding * 2,
-                size.height - SegmentedControlTokens.trackPadding * 2
-            ))
-            .background(
-                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                    .fill(isSelected ? theme.surfaceContent : (isHovered ? theme.surfaceHover : .clear))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? theme.borderHover : .clear,
-                        lineWidth: DSStroke.subtle
-                    )
-            )
-            .contentShape(.rect(cornerRadius: DSRadius.sm))
+                .contentShape(.rect(cornerRadius: DSSwitchTokens.thumbRadius))
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .disabled(item.isDisabled)
-        .opacity(item.isDisabled ? SegmentedControlTokens.disabledOpacity : 1)
+        .opacity(item.isDisabled ? DSOpacity.disabled : 1)
         .pointingHandCursor()
         .onHover { hovering in
             hoveredID = (hovering && !item.isDisabled) ? item.id : (hoveredID == item.id ? nil : hoveredID)
         }
-        .optionalAccessibilityIdentifier(item.accessibilityID)
+        .help(item.tooltip)
+        .accessibilityLabel(item.effectiveAccessibilityLabel)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
+    }
+
+    private func segmentLabel(for item: DSSegmentItem<ID>) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            if let systemImage = item.systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: size.iconPointSize, weight: .medium))
+            }
+            if !item.title.isEmpty {
+                Text(item.title)
+                    .font(size.font)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func segmentBackground(isSelected: Bool) -> some View {
+        if isSelected {
+            DSSwitchGlassThumb()
+                .matchedGeometryEffect(
+                    id: DSSwitchTokens.indicatorGeometryID,
+                    in: selectionNamespace
+                )
+        }
+    }
+
+    private func select(_ id: ID) {
+        guard selection != id else { return }
+        selection = id
+    }
+
+    private func moveSelection(by delta: Int) -> KeyPress.Result {
+        let enabledItems = items.filter { !$0.isDisabled }
+        guard !enabledItems.isEmpty,
+              let currentIndex = enabledItems.firstIndex(where: { $0.id == selection }) else {
+            return .ignored
+        }
+        let targetIndex = min(max(currentIndex + delta, 0), enabledItems.count - 1)
+        guard targetIndex != currentIndex else {
+            return .handled
+        }
+        select(enabledItems[targetIndex].id)
+        return .handled
     }
 }
