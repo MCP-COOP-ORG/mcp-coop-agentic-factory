@@ -178,7 +178,10 @@ package final class RuntimeEventStreamBinder {
     /// Запускает асинхронную перезагрузку контекста при переключении выбранной сессии в `ProjectsStore`.
     package func handleSessionSelectionChanged(_ sessionID: UUID?) {
         services.profileStore.lastActiveSessionID = sessionID
-        workbench.context.selectSession(sessionID, projectID: workbench.projects.activeProjectID)
+        workbench.context.selectSession(
+            sessionID,
+            projectID: workbench.projects.pendingNewChatProjectID ?? workbench.projects.activeProjectID
+        )
         sessionReloadTask?.cancel()
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
@@ -193,12 +196,12 @@ package final class RuntimeEventStreamBinder {
         )
 
         guard let sessionID else {
-            sessionReloadTask = nil
             workbench.chatSession.clearActiveSession()
             workbench.orchestration.clearActiveSession()
             workbench.sourceControl.clearActiveSession()
             workbench.diagnostics.clearActiveSession()
             workbench.browserSession.clearActiveSession()
+            scheduleIdleCatalogHydration()
             return
         }
 

@@ -105,7 +105,7 @@ struct CompactProjectRowView: View {
     private var projectHoverActions: some View {
         HStack(spacing: DSSpacing.md) {
             Button {
-                Task { await projectsStore.createProjectSession(projectID: project.id) }
+                projectsStore.beginNewChatDraft(projectID: project.id)
             } label: {
                 DSButtonLabel(leadingSymbol: AppSymbols.plus)
             }

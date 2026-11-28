@@ -28,7 +28,7 @@ struct FeatureLocalizationAndAccessibilityTests {
                 AppStrings.Orchestration.pipelineSectionTitle(manager: ru)
             ),
             (AppStrings.Diagnostics.allTitle(manager: en), AppStrings.Diagnostics.allTitle(manager: ru)),
-            (AppStrings.Chat.emptyPlaceholder(manager: en), AppStrings.Chat.emptyPlaceholder(manager: ru)),
+            (AppStrings.Chat.workingStatus(manager: en), AppStrings.Chat.workingStatus(manager: ru)),
             (AppStrings.PromptComposer.placeholder(manager: en), AppStrings.PromptComposer.placeholder(manager: ru)),
             (AppStrings.Terminal.promptModeTitle(manager: en), AppStrings.Terminal.promptModeTitle(manager: ru)),
             (AppStrings.SourceControl.changesTitle(manager: en), AppStrings.SourceControl.changesTitle(manager: ru))

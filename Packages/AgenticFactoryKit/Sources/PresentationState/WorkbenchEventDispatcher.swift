@@ -105,6 +105,9 @@ package final class WorkbenchEventDispatcher {
         case let .selectSession(sessionID):
             projects?.selectSession(sessionID)
             context?.selectSession(sessionID, projectID: projects?.activeProjectID)
+        case let .beginNewChatDraft(projectID):
+            projects?.beginNewChatDraft(projectID: projectID)
+            context?.selectSession(nil, projectID: projectID)
         case let .deleteSession(sessionID):
             clearSessionScopedState(sessionID)
             Task { [weak projects] in
@@ -343,13 +346,26 @@ package final class WorkbenchEventDispatcher {
         guard let submission = promptComposer.consumeSubmission(actorTag: actorTag) else {
             return
         }
-        if !shouldStopVoice {
-            chatSession.submitOrEnqueue(submission, for: sessionID)
+        if let targetSessionID = sessionID ?? activeSessionID {
+            if !shouldStopVoice {
+                chatSession.submitOrEnqueue(submission, for: targetSessionID)
+                return
+            }
+            Task {
+                await promptComposer.stopVoiceRecording()
+                await chatSession.enqueueOrSubmit(submission, for: targetSessionID)
+            }
             return
         }
-        Task {
-            await promptComposer.stopVoiceRecording()
-            await chatSession.enqueueOrSubmit(submission, for: sessionID)
+        Task { [weak self] in
+            guard let self else { return }
+            if shouldStopVoice {
+                await promptComposer.stopVoiceRecording()
+            }
+            guard let created = await self.projects?.materializeNewChatSession() else {
+                return
+            }
+            await chatSession.enqueueOrSubmit(submission, for: created.sessionID)
         }
     }
 

@@ -76,8 +76,8 @@ package struct ChatTimelineWidget: View {
            !chatSession.isTurnInFlight,
            chatSession.queuedPrompts.isEmpty {
             DSEmptyState(
-                systemImage: AppSymbols.chatBubble,
-                title: AppStrings.Chat.emptyPlaceholder(manager: languageManager),
+                assetImageName: AppBackgroundAssetTokens.chatWelcomeLogoName,
+                maxImageWidth: DSChatMetrics.welcomeLogoMaxWidth,
                 accessibilityID: AppAccessibilityIDs.Chat.emptyState
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

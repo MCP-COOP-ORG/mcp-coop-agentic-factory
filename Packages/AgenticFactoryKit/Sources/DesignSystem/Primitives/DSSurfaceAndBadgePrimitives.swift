@@ -220,17 +220,22 @@ package struct DSDivider: View {
     }
 }
 
-/// Универсальная заглушка пустого состояния с иконкой, заголовком, подзаголовком и опциональным действием.
+/// Универсальная заглушка пустого состояния с иконкой или графическим ассетом, заголовком, подзаголовком и действием.
 package struct DSEmptyState: View {
     private enum Tokens {
         static let iconSize: CGFloat = DSControlMetrics.iconSlot
         static let maxTextWidth: CGFloat = 320
     }
 
+    private enum Visual {
+        case systemIcon(String)
+        case brandAsset(name: String, maxWidth: CGFloat)
+    }
+
     @Environment(\.theme) private var theme
 
-    private let systemImage: String
-    private let title: String
+    private let visual: Visual
+    private let title: String?
     private let subtitle: String?
     private let actionTitle: String?
     private let onAction: (() -> Void)?
@@ -244,7 +249,7 @@ package struct DSEmptyState: View {
         onAction: (() -> Void)? = nil,
         accessibilityID: String? = nil
     ) {
-        self.systemImage = systemImage
+        self.visual = .systemIcon(systemImage)
         self.title = title
         self.subtitle = subtitle
         self.actionTitle = actionTitle
@@ -252,26 +257,43 @@ package struct DSEmptyState: View {
         self.accessibilityID = accessibilityID
     }
 
+    package init(
+        assetImageName: String,
+        maxImageWidth: CGFloat,
+        title: String? = nil,
+        subtitle: String? = nil,
+        accessibilityID: String? = nil
+    ) {
+        self.visual = .brandAsset(name: assetImageName, maxWidth: maxImageWidth)
+        self.title = title
+        self.subtitle = subtitle
+        self.actionTitle = nil
+        self.onAction = nil
+        self.accessibilityID = accessibilityID
+    }
+
     package var body: some View {
         VStack(spacing: DSSpacing.md) {
-            Image(systemName: systemImage)
-                .font(.system(size: Tokens.iconSize, weight: .regular))
-                .foregroundStyle(theme.textMuted)
+            visualHeader
 
-            VStack(spacing: DSSpacing.xs) {
-                Text(title)
-                    .font(DSTypography.cardTitle)
-                    .foregroundStyle(theme.textPrimary)
-                    .multilineTextAlignment(.center)
+            if hasTextBlock {
+                VStack(spacing: DSSpacing.xs) {
+                    if let title, !title.isEmpty {
+                        Text(title)
+                            .font(titleFont)
+                            .foregroundStyle(titleColor)
+                            .multilineTextAlignment(.center)
+                    }
 
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                        .multilineTextAlignment(.center)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(DSTypography.caption)
+                            .foregroundStyle(theme.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
+                .frame(maxWidth: Tokens.maxTextWidth)
             }
-            .frame(maxWidth: Tokens.maxTextWidth)
 
             if let actionTitle, let onAction {
                 Button(action: onAction) {
@@ -283,5 +305,45 @@ package struct DSEmptyState: View {
         .padding(DSSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .optionalAccessibilityIdentifier(accessibilityID)
+    }
+
+    @ViewBuilder
+    private var visualHeader: some View {
+        switch visual {
+        case let .systemIcon(systemImage):
+            Image(systemName: systemImage)
+                .font(.system(size: Tokens.iconSize, weight: .regular))
+                .foregroundStyle(theme.textMuted)
+        case let .brandAsset(name, maxWidth):
+            Image(name, bundle: .module)
+                .renderingMode(.template)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(maxWidth: maxWidth)
+                .foregroundStyle(theme.textSecondary)
+                .opacity(DSChatMetrics.welcomeLogoOpacity)
+        }
+    }
+
+    private var hasTextBlock: Bool {
+        !(title?.isEmpty ?? true) || !(subtitle?.isEmpty ?? true)
+    }
+
+    private var titleFont: Font {
+        switch visual {
+        case .systemIcon:
+            DSTypography.cardTitle
+        case .brandAsset:
+            DSTypography.caption
+        }
+    }
+
+    private var titleColor: Color {
+        switch visual {
+        case .systemIcon:
+            theme.textPrimary
+        case .brandAsset:
+            theme.textSecondary
+        }
     }
 }

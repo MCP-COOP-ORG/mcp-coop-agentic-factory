@@ -186,7 +186,7 @@ public struct WorkbenchSidebarCommands: Commands {
     public var body: some Commands {
         CommandGroup(after: .newItem) {
             Button(AppStrings.Projects.newConversationTitle()) {
-                Task { await container.workbench.projects.createScratchSession() }
+                container.workbench.dispatcher.dispatch(.beginNewChatDraft(projectID: nil))
             }
             .keyboardShortcut(AppShortcuts.newSessionKey, modifiers: .command)
 

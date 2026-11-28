@@ -77,11 +77,7 @@ public final class AppEnvironmentContainer {
         _ = await (settingsLoad, projectsLoad, zeroSecretWarmup)
         languageManager.currentLanguage = workbench.settings.languageCode
 
-        if let candidateSessionID = resolveInitialSessionID() {
-            workbench.projects.selectSession(candidateSessionID)
-        } else {
-            eventBinder.scheduleIdleCatalogHydration()
-        }
+        eventBinder.scheduleIdleCatalogHydration()
 
         isBootstrapped = true
 
@@ -181,26 +177,5 @@ public final class AppEnvironmentContainer {
             autoCleanEmptyScratchSessions: profile.autoCleanEmptyScratchSessions,
             externalIDE: profile.externalIDE
         )
-    }
-
-    private func resolveInitialSessionID() -> UUID? {
-        let availableSessions = workbench.projects.sessions
-        if let savedID = services.profileStore.lastActiveSessionID,
-           availableSessions.contains(where: { $0.sessionID == savedID && !$0.isArchived }) {
-            return savedID
-        }
-        return availableSessions
-            .filter { !$0.isArchived }
-            .sorted { lhs, rhs in
-                if lhs.isPinned != rhs.isPinned {
-                    return lhs.isPinned && !rhs.isPinned
-                }
-                if lhs.updatedAt != rhs.updatedAt {
-                    return lhs.updatedAt > rhs.updatedAt
-                }
-                return lhs.sessionID.uuidString < rhs.sessionID.uuidString
-            }
-            .first?
-            .sessionID
     }
 }

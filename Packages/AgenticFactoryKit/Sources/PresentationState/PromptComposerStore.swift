@@ -118,6 +118,7 @@ package struct PromptComposerActionPort {
 package final class PromptComposerStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var draftsBySessionID: [UUID: ComposerSessionDraft] = [:]
+    package private(set) var newChatDraft = ComposerSessionDraft()
     package private(set) var draftText: String
     package internal(set) var cursorUTF16Offset: Int?
     package private(set) var slashCatalog: [SlashCommandDescriptor]
@@ -177,21 +178,17 @@ package final class PromptComposerStore: SessionScopedStore {
 
     // MARK: - Переключение сессии и загрузка каталогов `/` и `@`
 
-    /// Сохраняет черновик уходящей сессии, останавливает диктовку и загружает черновик новой сессии.
+    /// Сохраняет черновик уходящей сессии (или драфта нового чата), останавливает диктовку и загружает новый черновик.
     package func switchSession(
         from previousSessionID: UUID?,
         to nextSessionID: UUID?,
         defaultPermissionMode: AgentLocalPermissionMode = .defaultValue
     ) {
+        let outgoing = currentDraftSnapshot()
         if let previousSessionID {
-            draftsBySessionID[previousSessionID] = ComposerSessionDraft(
-                draftText: draftText,
-                cursorUTF16Offset: cursorUTF16Offset,
-                selectedMentions: selectedMentions,
-                inlineInsertedMentionIDs: inlineInsertedMentionIDs,
-                attachments: attachments,
-                localPermissionMode: localPermissionMode
-            )
+            draftsBySessionID[previousSessionID] = outgoing
+        } else {
+            newChatDraft = outgoing
         }
         if voiceState.isActive {
             voiceState = .idle
@@ -200,8 +197,11 @@ package final class PromptComposerStore: SessionScopedStore {
             }
         }
         activeSessionID = nextSessionID
-        let restored = nextSessionID.flatMap { draftsBySessionID[$0] }
-            ?? ComposerSessionDraft(localPermissionMode: defaultPermissionMode)
+        let restored: ComposerSessionDraft = if let nextSessionID {
+            draftsBySessionID[nextSessionID] ?? ComposerSessionDraft(localPermissionMode: defaultPermissionMode)
+        } else {
+            newChatDraft
+        }
         draftText = restored.draftText
         cursorUTF16Offset = restored.cursorUTF16Offset
         selectedMentions = restored.selectedMentions
@@ -213,6 +213,17 @@ package final class PromptComposerStore: SessionScopedStore {
         lastErrorMessage = nil
         clearAutocompleteState()
         recomputeAutocompleteMatches()
+    }
+
+    private func currentDraftSnapshot() -> ComposerSessionDraft {
+        ComposerSessionDraft(
+            draftText: draftText,
+            cursorUTF16Offset: cursorUTF16Offset,
+            selectedMentions: selectedMentions,
+            inlineInsertedMentionIDs: inlineInsertedMentionIDs,
+            attachments: attachments,
+            localPermissionMode: localPermissionMode
+        )
     }
 
     /// Удаляет сохранённый черновик удалённой сессии (и сбрасывает `activeSessionID`, если она была активна).
@@ -369,6 +380,9 @@ package final class PromptComposerStore: SessionScopedStore {
         )
 
         resetComposerDraft()
+        if activeSessionID == nil {
+            newChatDraft = ComposerSessionDraft(localPermissionMode: localPermissionMode)
+        }
         return submission
     }
 

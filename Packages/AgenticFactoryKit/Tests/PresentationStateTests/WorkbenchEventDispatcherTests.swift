@@ -151,4 +151,105 @@ struct WorkbenchEventDispatcherTests {
         #expect(container.context.activeActorTag == .subAgent(index: 2))
         #expect(container.chatSession.selectedActorTag == .subAgent(index: 2))
     }
+
+    @Test
+    func `Эфемерный драфт нового чата сохраняет текст при переключении и материализуется только при отправке`(
+    ) async throws {
+        let existingID = UUID()
+        let materializedID = UUID()
+        let harness = makeNewChatDraftHarness(existingID: existingID, materializedID: materializedID)
+
+        harness.dispatcher.dispatch(.beginNewChatDraft(projectID: nil))
+        #expect(harness.projects.selectedSessionID == nil)
+        #expect(harness.projects.sessions.count == 1)
+        #expect(harness.createdCount() == 0)
+
+        harness.promptComposer.updateDraftText("Unsent draft prompt")
+        harness.dispatcher.dispatch(.selectSession(existingID))
+        #expect(harness.projects.selectedSessionID == existingID)
+        #expect(harness.promptComposer.draftText.isEmpty)
+
+        harness.dispatcher.dispatch(.beginNewChatDraft(projectID: nil))
+        #expect(harness.projects.selectedSessionID == nil)
+        #expect(harness.promptComposer.draftText == "Unsent draft prompt")
+        #expect(harness.createdCount() == 0)
+
+        harness.dispatcher.dispatch(.submitCurrentPrompt(sessionID: nil))
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(harness.createdCount() == 1)
+        #expect(harness.projects.selectedSessionID == materializedID)
+        #expect(harness.projects.sessions.contains(where: { $0.sessionID == materializedID }))
+        #expect(harness.submittedSessionIDs() == [materializedID])
+        #expect(harness.promptComposer.newChatDraft.draftText.isEmpty)
+    }
+
+    private struct NewChatDraftHarness {
+        let projects: ProjectsStore
+        let promptComposer: PromptComposerStore
+        let dispatcher: WorkbenchEventDispatcher
+        let createdCount: @MainActor () -> Int
+        let submittedSessionIDs: @MainActor () -> [UUID]
+    }
+
+    private func makeDraftManifest(id: UUID, title: String) -> AgentSessionManifest {
+        let rootURL = URL(fileURLWithPath: "/tmp/scratch-\(id.uuidString)")
+        return AgentSessionManifest(
+            sessionID: id,
+            title: title,
+            authority: WorkspaceAuthority(
+                sessionID: id,
+                mode: .scratch(sessionID: id),
+                rootDirectoryURL: rootURL,
+                isWorkspaceTrusted: false
+            )
+        )
+    }
+
+    private func makeNewChatDraftHarness(existingID: UUID, materializedID: UUID) -> NewChatDraftHarness {
+        var createdCount = 0
+        var submittedSessionIDs: [UUID] = []
+        var projectsPort = ProjectsActionPort.noop
+        projectsPort.createScratchSession = {
+            createdCount += 1
+            return self.makeDraftManifest(id: materializedID, title: "New Chat")
+        }
+        var chatPort = ChatSessionActionPort.noop
+        chatPort.submitTurn = { sessionID, _ in
+            submittedSessionIDs.append(sessionID)
+            return ChatTimelineSnapshot()
+        }
+
+        let projects = ProjectsStore(
+            initialSnapshot: ProjectsCatalogSnapshot(
+                projects: [],
+                sessions: [makeDraftManifest(id: existingID, title: "Existing")]
+            ),
+            port: projectsPort
+        )
+        let chatSession = ChatSessionStore(port: chatPort)
+        let promptComposer = PromptComposerStore()
+        let dispatcher = WorkbenchEventDispatcher(
+            context: AppWorkspaceContext(),
+            projects: projects,
+            chatSession: chatSession,
+            promptComposer: promptComposer
+        )
+        projects.onSessionSelected = { sessionID in
+            let previousID = promptComposer.activeSessionID ?? chatSession.activeSessionID
+            promptComposer.switchSession(from: previousID, to: sessionID)
+            if let sessionID {
+                chatSession.prepareForSessionSwitch(sessionID)
+            } else {
+                chatSession.clearActiveSession()
+            }
+        }
+        return NewChatDraftHarness(
+            projects: projects,
+            promptComposer: promptComposer,
+            dispatcher: dispatcher,
+            createdCount: { createdCount },
+            submittedSessionIDs: { submittedSessionIDs }
+        )
+    }
 }

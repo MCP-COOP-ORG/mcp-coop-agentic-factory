@@ -90,7 +90,7 @@ package struct ProjectsCatalogWidget: View {
                 tooltip: AppStrings.Projects.newConversationTooltip(manager: languageManager),
                 accessibilityID: AppAccessibilityIDs.Projects.newConversationButton
             ) {
-                Task { await projectsStore.createScratchSession() }
+                projectsStore.beginNewChatDraft(projectID: nil)
             }
         } else {
             headerActionButton(

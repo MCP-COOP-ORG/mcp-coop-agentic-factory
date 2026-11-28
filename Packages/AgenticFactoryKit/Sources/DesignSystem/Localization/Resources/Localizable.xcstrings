@@ -16670,24 +16670,6 @@
         }
       }
     },
-    "workspace.output.emptyPlaceholder": {
-      "comment": "Subtle placeholder shown in the borderless Workspace output area before any messages are sent",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent output and conversation stream will appear here"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Здесь появится вывод агента и поток сообщений диалога"
-          }
-        }
-      }
-    },
     "workspace.output.expandPromptTooltip": {
       "comment": "Tooltip for expanding or collapsing a long user prompt bubble",
       "extractionState": "manual",

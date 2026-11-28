@@ -263,8 +263,8 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
     private func submitDraftAction() {
         if let onSubmit {
             onSubmit()
-        } else if let sessionID = chatSession.activeSessionID {
-            dispatcher?.dispatch(.submitCurrentPrompt(sessionID: sessionID))
+        } else {
+            dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
         }
     }
 

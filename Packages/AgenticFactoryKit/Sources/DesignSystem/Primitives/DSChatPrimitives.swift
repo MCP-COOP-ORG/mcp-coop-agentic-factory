@@ -33,6 +33,8 @@ package nonisolated enum DSChatMetrics {
     package static let anchorDotDiameter: CGFloat = 4
     package static let anchorActiveDotDiameter: CGFloat = 6
     package static let anchorGroupBarWidth: CGFloat = 3
+    package static let welcomeLogoMaxWidth: CGFloat = 360
+    package static let welcomeLogoOpacity: Double = 0.72
     package static let anchorGroupBarHeight: CGFloat = 14
     package static let anchorRailSpacing: CGFloat = 5
     package static let overlayCornerRadius: CGFloat = 12

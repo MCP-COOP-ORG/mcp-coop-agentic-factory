@@ -10,6 +10,7 @@ package import SwiftUI
 package enum AppBackgroundAssetTokens {
     package static let lightPatternName = "MathBackgroundPatternLight"
     package static let darkPatternName = "MathBackgroundPatternDark"
+    package static let chatWelcomeLogoName = "ChatWelcomeLogo"
 }
 
 /// Семантический тон компонента дизайн-системы, транслируемый в цвета текущей `ThemePalette`.

@@ -9,7 +9,6 @@ import Foundation
 package extension AppStrings {
     enum Chat {
         private enum Tokens {
-            static let emptyPlaceholderKey = "workspace.output.emptyPlaceholder"
             static let workingStatusKey = "workspace.output.workingStatus"
             static let thoughtForKey = "workspace.output.thoughtFor"
             static let workedForKey = "workspace.output.workedFor"
@@ -88,10 +87,6 @@ package extension AppStrings {
             static let errorDetailsShowKey = "chat.conveyor.errorDetailsShow"
             static let errorDetailsHideKey = "chat.conveyor.errorDetailsHide"
             static let liveConveyorActiveCountKey = "chat.conveyor.liveActiveCount"
-        }
-
-        package static func emptyPlaceholder(manager: LanguageManager? = nil) -> String {
-            tr(Tokens.emptyPlaceholderKey, manager: manager)
         }
 
         package static func workingStatus(manager: LanguageManager? = nil) -> String {

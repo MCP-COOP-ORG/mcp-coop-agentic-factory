@@ -170,7 +170,12 @@ struct AppCompositionIntegrationTests {
         let secondContainer = harness.makeContainer()
         await secondContainer.bootstrap()
 
-        #expect(secondContainer.workbench.projects.selectedSessionID == created.sessionID)
+        #expect(secondContainer.workbench.projects.selectedSessionID == nil)
+        #expect(secondContainer.workbench.projects.sessions.contains(where: { $0.sessionID == created.sessionID }))
+        #expect(secondContainer.workbench.chatSession.activeManifest == nil)
+
+        secondContainer.workbench.projects.selectSession(created.sessionID)
+        await secondContainer.waitForPendingSessionHydration()
         #expect(secondContainer.workbench.chatSession.activeManifest?.sessionID == created.sessionID)
         #expect(secondContainer.workbench.diagnostics.activeSessionID == created.sessionID)
 
@@ -331,13 +336,18 @@ struct AppCompositionIntegrationTests {
 
         await relaunched.bootstrap(awaitSessionHydration: false)
         #expect(relaunched.isBootstrapped)
-        #expect(relaunched.workbench.projects.selectedSessionID == savedSession.sessionID)
+        #expect(relaunched.workbench.projects.selectedSessionID == nil)
+        #expect(relaunched.workbench.projects.sessions.contains(where: { $0.sessionID == savedSession.sessionID }))
 
+        await relaunched.waitForPendingSessionHydration()
+        #expect(relaunched.workbench.chatSession.activeManifest == nil)
+        #expect(!relaunched.workbench.promptComposer.slashCatalog.isEmpty)
+
+        relaunched.workbench.projects.selectSession(savedSession.sessionID)
         await relaunched.waitForPendingSessionHydration()
         #expect(relaunched.workbench.chatSession.activeManifest?.sessionID == savedSession.sessionID)
         #expect(relaunched.workbench.orchestration.activeSessionID == savedSession.sessionID)
         #expect(relaunched.workbench.diagnostics.activeSessionID == savedSession.sessionID)
-        #expect(!relaunched.workbench.promptComposer.slashCatalog.isEmpty)
 
         await relaunched.shutdown()
     }

@@ -73,9 +73,7 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                 PromptComposerControlBarView(
                     onPermissionModeSelected: onPermissionModeSelected,
                     onSubmit: {
-                        if let sessionID = chatSession.activeSessionID {
-                            dispatcher?.dispatch(.submitCurrentPrompt(sessionID: sessionID))
-                        }
+                        dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
                     }
                 ) {
                     leadingControlAccessory
@@ -188,8 +186,8 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                     composerStore.dismissAutocompletePalette()
                 },
                 onSubmit: {
-                    guard composerStore.canSubmit, let sessionID = chatSession.activeSessionID else { return }
-                    dispatcher?.dispatch(.submitCurrentPrompt(sessionID: sessionID))
+                    guard composerStore.canSubmit else { return }
+                    dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

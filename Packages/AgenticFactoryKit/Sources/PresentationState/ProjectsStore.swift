@@ -21,6 +21,7 @@ package final class ProjectsStore {
     package private(set) var projects: [ProjectResourceConfig]
     package private(set) var sessions: [AgentSessionManifest]
     package private(set) var selectedSessionID: UUID?
+    package private(set) var pendingNewChatProjectID: UUID?
     package private(set) var searchQuery: String = ""
     package internal(set) var expandedProjectID: UUID?
     package internal(set) var isActiveProjectExpanded: Bool = true
@@ -79,6 +80,9 @@ package final class ProjectsStore {
     package func selectSession(_ sessionID: UUID?) {
         let previous = selectedSessionID
         let previousActiveProjectID = activeProjectID
+        if sessionID != nil {
+            pendingNewChatProjectID = nil
+        }
         selectedSessionID = sessionID
         if let projectID = Self.resolveProjectID(forSessionID: sessionID, in: sessions, projects: projects) {
             if projectID != previousActiveProjectID {
@@ -89,6 +93,26 @@ package final class ProjectsStore {
         if previous != sessionID {
             onSessionSelected?(sessionID)
         }
+    }
+
+    /// Переводит рабочую область в эфемерный черновик нового чата без создания файла сессии на диске.
+    package func beginNewChatDraft(projectID: UUID? = nil) {
+        pendingNewChatProjectID = projectID
+        if let projectID {
+            expandedProjectID = projectID
+        }
+        selectSession(nil)
+    }
+
+    /// Материализует эфемерный черновик нового чата в реальную сессию при отправке первого промпта.
+    @discardableResult
+    package func materializeNewChatSession() async -> AgentSessionManifest? {
+        let targetProjectID = pendingNewChatProjectID
+        pendingNewChatProjectID = nil
+        if let targetProjectID {
+            return await createProjectSession(projectID: targetProjectID)
+        }
+        return await createScratchSession()
     }
 
     package func toggleProjectExpansion(_ projectID: UUID) {
