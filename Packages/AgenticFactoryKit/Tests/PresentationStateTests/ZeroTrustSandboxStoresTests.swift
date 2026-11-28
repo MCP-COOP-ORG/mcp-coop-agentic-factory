@@ -258,8 +258,9 @@ struct ZeroTrustSandboxStoresTests {
         #expect(store.securityAuditEvents.map(\.id) == [newer.id, older.id])
         #expect(store.blockedSecurityEventsCount == 2)
 
-        store.setSecurityAuditKindFilter(.ssrfBlocked)
-        #expect(store.filteredSecurityAuditEvents.map(\.id) == [older.id])
+        store.setLogFilter(.security)
+        #expect(store.filteredLogFeedItems.count == 2)
+        #expect(store.filteredLogFeedItems.allSatisfy { $0.filterKind == .security })
     }
 
     @Test

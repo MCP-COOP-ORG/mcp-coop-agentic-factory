@@ -52,9 +52,9 @@ package enum WorkbenchTrailingSidebarTab: String, CaseIterable, Identifiable, Se
         static let artifactsSymbol = AppSymbols.artifactsAll
     }
 
-    case logs
     case changes
     case artifacts
+    case logs
 
     package var id: String {
         rawValue

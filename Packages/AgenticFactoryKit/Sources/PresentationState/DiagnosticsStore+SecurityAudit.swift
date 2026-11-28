@@ -7,14 +7,6 @@ package import Domain
 import Foundation
 
 package extension DiagnosticsStore {
-    /// Отфильтрованные события аудита безопасности (newest-first).
-    var filteredSecurityAuditEvents: [SecurityAuditEvent] {
-        guard let selectedSecurityAuditKindFilter else {
-            return securityAuditEvents
-        }
-        return securityAuditEvents.filter { $0.kind == selectedSecurityAuditKindFilter }
-    }
-
     /// Количество зафиксированных инцидентов безопасности в текущем буфере.
     var blockedSecurityEventsCount: Int {
         securityAuditEvents.count

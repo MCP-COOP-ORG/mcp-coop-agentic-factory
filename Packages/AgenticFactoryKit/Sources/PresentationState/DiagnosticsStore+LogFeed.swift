@@ -1,0 +1,228 @@
+// ABOUTME: PresentationState/DiagnosticsStore+LogFeed.swift
+// ROLE: Единая проекция ленты логов (Activity + Security Audit), 5-видовая фильтрация и настраиваемая сортировка.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/WebKit/Engine* и модификация доменных моделей в Domain.
+// CONTEXT: Расширение DiagnosticsStore в модуле PresentationState пакета AgenticFactoryKit.
+
+package import Domain
+package import Foundation
+
+/// Пять категорий фильтрации единой ленты логов: четыре уровня активности и события безопасности.
+package enum DiagnosticsLogFilterKind: String, CaseIterable, Sendable, Equatable, Hashable, Identifiable {
+    case success
+    case info
+    case warning
+    case error
+    case security
+
+    package var id: String {
+        rawValue
+    }
+
+    package var activityLevel: AgentLogLevel? {
+        switch self {
+        case .success: .success
+        case .info: .info
+        case .warning: .warning
+        case .error: .error
+        case .security: nil
+        }
+    }
+}
+
+/// Порядок сортировки единой ленты логов по реальным полям и тегам записей.
+package enum DiagnosticsLogSortOrder: String, CaseIterable, Sendable, Equatable, Hashable, Identifiable {
+    case newest
+    case oldest
+    case severity
+    case actor
+
+    package var id: String {
+        rawValue
+    }
+}
+
+/// Элемент объединённой ленты логов правого сайдбара (запись активности или событие аудита безопасности).
+package enum DiagnosticsLogFeedItem: Identifiable, Sendable, Equatable {
+    case activity(AgentLogEntry)
+    case security(SecurityAuditEvent)
+
+    private enum SortRankTokens {
+        static let criticalSeverity = 4
+        static let warningSeverity = 3
+        static let infoSeverity = 2
+        static let successSeverity = 1
+
+        static let mainActorGroup = 0
+        static let subActorGroup = 1
+        static let systemActorGroup = 2
+    }
+
+    package var id: String {
+        switch self {
+        case let .activity(entry):
+            "activity-\(entry.id.uuidString)"
+        case let .security(event):
+            "security-\(event.id.uuidString)"
+        }
+    }
+
+    package var timestamp: Date {
+        switch self {
+        case let .activity(entry):
+            entry.runtimeRecord.timestamp
+        case let .security(event):
+            event.timestamp
+        }
+    }
+
+    package var filterKind: DiagnosticsLogFilterKind {
+        switch self {
+        case let .activity(entry):
+            switch entry.level {
+            case .success: .success
+            case .info: .info
+            case .warning: .warning
+            case .error: .error
+            }
+        case .security:
+            .security
+        }
+    }
+
+    package var actorTag: AgentActorTag? {
+        switch self {
+        case let .activity(entry):
+            entry.actorTag
+        case .security:
+            nil
+        }
+    }
+
+    fileprivate var severityRank: Int {
+        switch self {
+        case let .activity(entry):
+            switch entry.level {
+            case .error: SortRankTokens.criticalSeverity
+            case .warning: SortRankTokens.warningSeverity
+            case .info: SortRankTokens.infoSeverity
+            case .success: SortRankTokens.successSeverity
+            }
+        case let .security(event):
+            event.kind.isHighSeverity
+                ? SortRankTokens.criticalSeverity
+                : SortRankTokens.warningSeverity
+        }
+    }
+
+    fileprivate var actorSortKey: (group: Int, index: Int) {
+        switch actorTag {
+        case .mainAgent:
+            (SortRankTokens.mainActorGroup, 0)
+        case let .subAgent(index):
+            (SortRankTokens.subActorGroup, index)
+        case nil:
+            (SortRankTokens.systemActorGroup, 0)
+        }
+    }
+}
+
+package extension DiagnosticsStore {
+    /// Единая отфильтрованная и отсортированная лента логов активности и событий безопасности.
+    var filteredLogFeedItems: [DiagnosticsLogFeedItem] {
+        let activityItems = logs.map(DiagnosticsLogFeedItem.activity)
+        let securityItems = securityAuditEvents.map(DiagnosticsLogFeedItem.security)
+        let filtered = (activityItems + securityItems).filter { item in
+            let matchesKind = selectedLogFilter == nil || item.filterKind == selectedLogFilter
+            let matchesActor = selectedActorFilter == nil || item.actorTag == selectedActorFilter
+            return matchesKind && matchesActor
+        }
+        return sortLogFeedItems(filtered, by: logSortOrder)
+    }
+
+    /// Уникальные теги акторов, реально присутствующие в логах, в детерминированном порядке (`MA`, `SA-1`, `SA-2`,
+    /// ...).
+    var availableLogActors: [AgentActorTag] {
+        Self.sortedUniqueActors(logs.map(\.actorTag), including: selectedActorFilter)
+    }
+
+    /// Уникальные теги акторов, реально присутствующие в артефактах, в детерминированном порядке.
+    var availableArtifactActors: [AgentActorTag] {
+        Self.sortedUniqueActors(artifacts.map(\.actorTag), including: selectedArtifactActorFilter)
+    }
+
+    /// Общее количество записей в памяти (активность + аудит безопасности).
+    var totalLogCount: Int {
+        logs.count + securityAuditEvents.count
+    }
+
+    private static func sortedUniqueActors(
+        _ tags: [AgentActorTag],
+        including selected: AgentActorTag?
+    ) -> [AgentActorTag] {
+        var unique = Set(tags)
+        if let selected {
+            unique.insert(selected)
+        }
+        return unique.sorted { lhs, rhs in
+            switch (lhs, rhs) {
+            case (.mainAgent, .subAgent):
+                true
+            case (.subAgent, .mainAgent):
+                false
+            case (.mainAgent, .mainAgent):
+                false
+            case let (.subAgent(lhsIndex), .subAgent(rhsIndex)):
+                lhsIndex < rhsIndex
+            }
+        }
+    }
+
+    /// Очищает релевантный журнал логов с учётом активного фильтра в объединённой ленте.
+    func clearUnifiedLogsPersisting() async {
+        switch selectedLogFilter {
+        case .security:
+            await clearSecurityAuditEventsPersisting()
+        case nil:
+            await clearLogsPersisting()
+            await clearSecurityAuditEventsPersisting()
+        case .success, .info, .warning, .error:
+            await clearLogsPersisting()
+        }
+    }
+
+    private func sortLogFeedItems(
+        _ items: [DiagnosticsLogFeedItem],
+        by order: DiagnosticsLogSortOrder
+    ) -> [DiagnosticsLogFeedItem] {
+        items.sorted { lhs, rhs in
+            switch order {
+            case .newest:
+                return compareNewestFirst(lhs, rhs)
+            case .oldest:
+                if lhs.timestamp != rhs.timestamp {
+                    return lhs.timestamp < rhs.timestamp
+                }
+                return lhs.id < rhs.id
+            case .severity:
+                if lhs.severityRank != rhs.severityRank {
+                    return lhs.severityRank > rhs.severityRank
+                }
+                return compareNewestFirst(lhs, rhs)
+            case .actor:
+                let lhsKey = lhs.actorSortKey
+                let rhsKey = rhs.actorSortKey
+                if lhsKey != rhsKey {
+                    return lhsKey < rhsKey
+                }
+                return compareNewestFirst(lhs, rhs)
+            }
+        }
+    }
+
+    private func compareNewestFirst(_ lhs: DiagnosticsLogFeedItem, _ rhs: DiagnosticsLogFeedItem) -> Bool {
+        if lhs.timestamp != rhs.timestamp {
+            return lhs.timestamp > rhs.timestamp
+        }
+        return lhs.id < rhs.id
+    }
+}

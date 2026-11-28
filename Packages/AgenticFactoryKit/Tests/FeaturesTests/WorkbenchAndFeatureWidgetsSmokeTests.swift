@@ -129,8 +129,8 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         let expectedTitles = titles.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
         #expect(titles == expectedTitles)
 
-        state.diagnostics.setLevelFilter(.error)
-        #expect(state.diagnostics.filteredLogs.allSatisfy { $0.level == .error })
+        state.diagnostics.setLogFilter(.error)
+        #expect(state.diagnostics.filteredLogFeedItems.allSatisfy { $0.filterKind == .error })
     }
 
     @Test

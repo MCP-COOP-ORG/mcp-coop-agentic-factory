@@ -18,6 +18,12 @@ package extension AppStrings {
             static let logsEmptyTitle = "diagnostics.logs.emptyTitle"
             static let logsEmptySubtitle = "diagnostics.logs.emptySubtitle"
             static let logsErrorTitle = "diagnostics.logs.errorTitle"
+            static let logsFilterSecurity = "diagnostics.logs.filterSecurity"
+            static let logsFilterTooltip = "diagnostics.logs.filterTooltip"
+            static let logsSortNewest = "diagnostics.logs.sortNewest"
+            static let logsSortOldest = "diagnostics.logs.sortOldest"
+            static let logsSortSeverity = "diagnostics.logs.sortSeverity"
+            static let logsSortActor = "diagnostics.logs.sortActor"
 
             static let artifactsTitle = "inspector.artifacts.title"
             static let artifactsEmptyTitle = "diagnostics.artifacts.emptyTitle"
@@ -91,6 +97,30 @@ package extension AppStrings {
 
         package static func logsErrorTitle(manager: LanguageManager? = nil) -> String {
             tr(Keys.logsErrorTitle, manager: manager)
+        }
+
+        package static func logsFilterSecurity(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsFilterSecurity, manager: manager)
+        }
+
+        package static func logsFilterTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsFilterTooltip, manager: manager)
+        }
+
+        package static func logsSortNewest(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsSortNewest, manager: manager)
+        }
+
+        package static func logsSortOldest(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsSortOldest, manager: manager)
+        }
+
+        package static func logsSortSeverity(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsSortSeverity, manager: manager)
+        }
+
+        package static func logsSortActor(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsSortActor, manager: manager)
         }
 
         package static func artifactsTitle(manager: LanguageManager? = nil) -> String {

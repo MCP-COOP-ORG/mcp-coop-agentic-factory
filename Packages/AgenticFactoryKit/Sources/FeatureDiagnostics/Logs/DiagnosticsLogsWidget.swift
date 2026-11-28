@@ -9,22 +9,11 @@ import DesignSystem
 import Domain
 import PresentationState
 
-/// Отображает фильтруемый поток активности агентов и вкладку Security Audit с плоской иконочной шапкой.
+/// Отображает объединённый поток активности агентов и событий безопасности с 5-видовым фильтром и сортировкой.
 package struct DiagnosticsLogsWidget: View {
-    private enum LogsSubtab: String, CaseIterable, Identifiable {
-        case activityLogs
-        case securityAudit
-
-        var id: String {
-            rawValue
-        }
-    }
-
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
-
-    @State private var selectedSubtab: LogsSubtab = .activityLogs
 
     package init() {}
 
@@ -32,49 +21,19 @@ package struct DiagnosticsLogsWidget: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var subtabItems: [DSSegmentItem<LogsSubtab>] {
-        [
-            DSSegmentItem(
-                id: .activityLogs,
-                title: AppStrings.Diagnostics.logsTitle(manager: languageManager)
-            ),
-            DSSegmentItem(
-                id: .securityAudit,
-                title: AppStrings.ZeroTrust.securityAuditTabTitle(manager: languageManager)
-            )
-        ]
-    }
-
-    private var levelFilterItems: [DSIconFilterItem<AgentLogLevel>] {
-        AgentLogLevel.allCases.map { level in
+    private var filterKindItems: [DSIconFilterItem<DiagnosticsLogFilterKind>] {
+        DiagnosticsLogFilterKind.allCases.map { kind in
             DSIconFilterItem(
-                id: level,
-                systemImage: Self.symbol(for: level),
-                tooltip: AppStrings.logLevelTitle(level, manager: languageManager),
-                tone: theme.tone(for: level),
-                accessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilter(level.rawValue)
+                id: kind,
+                systemImage: Self.symbol(for: kind),
+                tooltip: filterTooltip(for: kind),
+                tone: kind.activityLevel.map { theme.tone(for: $0) } ?? .warning,
+                accessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilter(kind.rawValue)
             )
         }
     }
 
     package var body: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-            DSSegmentedControl(
-                items: subtabItems,
-                selection: $selectedSubtab,
-                size: .compact
-            )
-
-            switch selectedSubtab {
-            case .activityLogs:
-                activityLogsScaffold
-            case .securityAudit:
-                SecurityAuditLogView()
-            }
-        }
-    }
-
-    private var activityLogsScaffold: some View {
         DiagnosticsSidebarScaffold(
             rootAccessibilityID: AppAccessibilityIDs.Diagnostics.logsRoot,
             errorBannerTitle: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
@@ -83,7 +42,7 @@ package struct DiagnosticsLogsWidget: View {
             onDismissError: {
                 diagnosticsStore.dismissError()
             },
-            isEmpty: diagnosticsStore.filteredLogs.isEmpty,
+            isEmpty: diagnosticsStore.filteredLogFeedItems.isEmpty,
             emptySymbol: AppSymbols.logsEmpty,
             emptyTitle: AppStrings.Diagnostics.logsEmptyTitle(manager: languageManager),
             emptySubtitle: AppStrings.Diagnostics.logsEmptySubtitle(manager: languageManager),
@@ -91,21 +50,32 @@ package struct DiagnosticsLogsWidget: View {
                 filterHeaderRow
             },
             content: {
-                ForEach(diagnosticsStore.filteredLogs) { entry in
-                    DiagnosticsLogRowView(
-                        entry: entry,
-                        symbolName: Self.symbol(for: entry.level),
-                        languageManager: languageManager
-                    )
+                ForEach(diagnosticsStore.filteredLogFeedItems) { item in
+                    switch item {
+                    case let .activity(entry):
+                        DiagnosticsLogRowView(
+                            entry: entry,
+                            symbolName: Self.symbol(for: entry.level),
+                            languageManager: languageManager
+                        )
+                    case let .security(event):
+                        SecurityAuditEventRowView(
+                            event: event,
+                            languageManager: languageManager
+                        )
+                    }
                 }
             }
         )
+        .task(id: diagnosticsStore.activeSessionID) {
+            await diagnosticsStore.loadSecurityAuditEvents()
+        }
     }
 
     private var filterHeaderRow: some View {
-        let levelBinding = Binding(
-            get: { diagnosticsStore.selectedLevelFilter },
-            set: { diagnosticsStore.setLevelFilter($0) }
+        let kindBinding = Binding(
+            get: { diagnosticsStore.selectedLogFilter },
+            set: { diagnosticsStore.setLogFilter($0) }
         )
 
         return HStack(spacing: DSSpacing.xs) {
@@ -113,31 +83,44 @@ package struct DiagnosticsLogsWidget: View {
                 allSystemImage: AppSymbols.logsEmpty,
                 allTooltip: AppStrings.Diagnostics.allTooltip(manager: languageManager),
                 allAccessibilityID: AppAccessibilityIDs.Diagnostics.logsLevelFilterAll,
-                items: levelFilterItems,
-                selection: levelBinding
+                items: filterKindItems,
+                selection: kindBinding
             )
 
             Spacer(minLength: 0)
 
             HStack(spacing: DSSpacing.md) {
-                actorFilterMenu
+                sortAndActorMenu
 
-                if !diagnosticsStore.logs.isEmpty {
+                if diagnosticsStore.totalLogCount > 0 {
                     clearLogsButton
                 }
             }
         }
     }
 
-    private var actorFilterMenu: some View {
+    private var sortAndActorMenu: some View {
         let actorBinding = Binding(
             get: { diagnosticsStore.selectedActorFilter },
             set: { diagnosticsStore.setActorFilter($0) }
         )
 
         return Menu {
+            ForEach(DiagnosticsLogSortOrder.allCases) { order in
+                DSMenuOptionButton(
+                    title: sortTitle(for: order),
+                    isSelected: diagnosticsStore.logSortOrder == order
+                ) {
+                    diagnosticsStore.setLogSortOrder(order)
+                }
+                .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsSortOption(order.rawValue))
+            }
+
+            Divider()
+
             DiagnosticsActorFilterMenuSection(
                 selectedActor: actorBinding,
+                availableActors: diagnosticsStore.availableLogActors,
                 languageManager: languageManager,
                 itemAccessibilityID: { AppAccessibilityIDs.Diagnostics.logsActorFilter($0.code) }
             )
@@ -150,9 +133,8 @@ package struct DiagnosticsLogsWidget: View {
             tone: .neutral,
             size: .m,
             behavior: DSButtonBehavior(
-                isActive: diagnosticsStore.selectedActorFilter != nil,
-                tooltip: diagnosticsStore.selectedActorFilter.map(AppStrings.actorBadge)
-                    ?? AppStrings.Diagnostics.allTitle(manager: languageManager)
+                isActive: diagnosticsStore.selectedActorFilter != nil || diagnosticsStore.logSortOrder != .newest,
+                tooltip: AppStrings.Diagnostics.logsFilterTooltip(manager: languageManager)
             )
         )))
         .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsActorMenuButton)
@@ -164,7 +146,7 @@ package struct DiagnosticsLogsWidget: View {
             tooltip: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
             confirmTitle: AppStrings.Diagnostics.logsClearConfirmTitle(manager: languageManager),
             confirmMessage: AppStrings.Diagnostics.logsClearConfirmMessage(
-                diagnosticsStore.logs.count,
+                diagnosticsStore.totalLogCount,
                 manager: languageManager
             ),
             confirmActionTitle: AppStrings.Diagnostics.logsClearButton(manager: languageManager),
@@ -175,9 +157,32 @@ package struct DiagnosticsLogsWidget: View {
             cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.logsClearCancelButton
         ) {
             Task {
-                await diagnosticsStore.clearLogsPersisting()
+                await diagnosticsStore.clearUnifiedLogsPersisting()
             }
         }
+    }
+
+    private func filterTooltip(for kind: DiagnosticsLogFilterKind) -> String {
+        if let level = kind.activityLevel {
+            return AppStrings.logLevelTitle(level, manager: languageManager)
+        }
+        return AppStrings.Diagnostics.logsFilterSecurity(manager: languageManager)
+    }
+
+    private func sortTitle(for order: DiagnosticsLogSortOrder) -> String {
+        switch order {
+        case .newest: AppStrings.Diagnostics.logsSortNewest(manager: languageManager)
+        case .oldest: AppStrings.Diagnostics.logsSortOldest(manager: languageManager)
+        case .severity: AppStrings.Diagnostics.logsSortSeverity(manager: languageManager)
+        case .actor: AppStrings.Diagnostics.logsSortActor(manager: languageManager)
+        }
+    }
+
+    private static func symbol(for kind: DiagnosticsLogFilterKind) -> String {
+        if let level = kind.activityLevel {
+            return symbol(for: level)
+        }
+        return AppSymbols.securityShield
     }
 
     private static func symbol(for level: AgentLogLevel) -> String {

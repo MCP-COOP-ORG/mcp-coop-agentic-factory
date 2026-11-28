@@ -10,6 +10,7 @@ import SwiftUI
 /// Общая секция выбора актора для выпадающих меню вкладок `FeatureDiagnostics` (`DRY` для Logs и Artifacts).
 struct DiagnosticsActorFilterMenuSection: View {
     @Binding var selectedActor: AgentActorTag?
+    let availableActors: [AgentActorTag]
     let languageManager: LanguageManager
     var itemAccessibilityID: ((AgentActorTag) -> String)?
 
@@ -21,15 +22,17 @@ struct DiagnosticsActorFilterMenuSection: View {
             selectedActor = nil
         }
 
-        Divider()
+        if !availableActors.isEmpty {
+            Divider()
 
-        ForEach(AgentActorTag.sampleMultiAgentSquad) { actor in
-            DSMenuOptionButton(
-                title: "\(AppStrings.actorBadge(actor)) \(AppStrings.actorRoleTitle(actor, manager: languageManager))",
-                isSelected: selectedActor == actor,
-                accessibilityID: itemAccessibilityID?(actor)
-            ) {
-                selectedActor = actor
+            ForEach(availableActors) { actor in
+                DSMenuOptionButton(
+                    title: "\(AppStrings.actorBadge(actor)) \(AppStrings.actorRoleTitle(actor, manager: languageManager))",
+                    isSelected: selectedActor == actor,
+                    accessibilityID: itemAccessibilityID?(actor)
+                ) {
+                    selectedActor = actor
+                }
             }
         }
     }

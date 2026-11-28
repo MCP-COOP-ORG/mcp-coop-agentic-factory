@@ -99,13 +99,13 @@ package final class DiagnosticsStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var logs: [AgentLogEntry] = []
     package private(set) var selectedActorFilter: AgentActorTag?
-    package private(set) var selectedLevelFilter: AgentLogLevel?
+    package private(set) var selectedLogFilter: DiagnosticsLogFilterKind?
+    package private(set) var logSortOrder: DiagnosticsLogSortOrder = .newest
     package private(set) var artifacts: [AgentArtifactItem] = []
     package private(set) var selectedArtifactKindFilter: AgentArtifactKind?
     package private(set) var selectedArtifactActorFilter: AgentActorTag?
     package private(set) var artifactSortOrder: DiagnosticsArtifactSortOrder = .newest
     package internal(set) var securityAuditEvents: [SecurityAuditEvent] = []
-    package private(set) var selectedSecurityAuditKindFilter: SecurityAuditEventKind?
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
 
@@ -138,8 +138,12 @@ package final class DiagnosticsStore: SessionScopedStore {
         selectedActorFilter = actor
     }
 
-    package func setLevelFilter(_ level: AgentLogLevel?) {
-        selectedLevelFilter = level
+    package func setLogFilter(_ filter: DiagnosticsLogFilterKind?) {
+        selectedLogFilter = filter
+    }
+
+    package func setLogSortOrder(_ order: DiagnosticsLogSortOrder) {
+        logSortOrder = order
     }
 
     package func setArtifactKindFilter(_ kind: AgentArtifactKind?) {
@@ -154,19 +158,7 @@ package final class DiagnosticsStore: SessionScopedStore {
         artifactSortOrder = order
     }
 
-    package func setSecurityAuditKindFilter(_ kind: SecurityAuditEventKind?) {
-        selectedSecurityAuditKindFilter = kind
-    }
-
     // MARK: - Отфильтрованные коллекции для UI
-
-    package var filteredLogs: [AgentLogEntry] {
-        logs.filter { entry in
-            let matchesActor = selectedActorFilter == nil || entry.actorTag == selectedActorFilter
-            let matchesLevel = selectedLevelFilter == nil || entry.level == selectedLevelFilter
-            return matchesActor && matchesLevel
-        }
-    }
 
     package var filteredArtifacts: [AgentArtifactItem] {
         let filtered = artifacts.filter { item in

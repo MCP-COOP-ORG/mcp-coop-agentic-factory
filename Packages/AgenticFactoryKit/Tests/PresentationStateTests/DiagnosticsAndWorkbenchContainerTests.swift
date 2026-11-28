@@ -91,20 +91,79 @@ struct DiagnosticsAndWorkbenchContainerTests {
     }
 
     @Test
-    func `Фильтрация логов по актору и уровню серьёзности`() {
+    func `Фильтрация единой ленты логов по 5 видам, актору и сортировке`() {
         let store = DiagnosticsStore()
-        store.appendLog(AgentLogEntry(level: .info, actorTag: .mainAgent, message: TestTokens.logOldest))
-        store.appendLog(AgentLogEntry(level: .warning, actorTag: .subAgent(index: 1), message: TestTokens.logMiddle))
-        store.appendLog(AgentLogEntry(level: .error, actorTag: .subAgent(index: 1), message: TestTokens.logLiveTwo))
+        let oldest = AgentLogEntry(
+            level: .info,
+            actorTag: .subAgent(index: 1),
+            message: TestTokens.logOldest,
+            timestamp: TestTokens.baseTimestamp
+        )
+        let middle = AgentLogEntry(
+            level: .warning,
+            actorTag: .mainAgent,
+            message: TestTokens.logMiddle,
+            timestamp: TestTokens.baseTimestamp.addingTimeInterval(10)
+        )
+        let newest = AgentLogEntry(
+            level: .error,
+            actorTag: .subAgent(index: 1),
+            message: TestTokens.logLiveTwo,
+            timestamp: TestTokens.baseTimestamp.addingTimeInterval(20)
+        )
+        let security = SecurityAuditEvent(
+            timestamp: TestTokens.baseTimestamp.addingTimeInterval(15),
+            kind: .ssrfBlocked,
+            summary: "Blocked SSRF"
+        )
+        store.appendLog(oldest)
+        store.appendLog(middle)
+        store.appendLog(newest)
+        store.appendSecurityAuditEvent(security)
 
-        #expect(store.filteredLogs.count == 3)
+        #expect(store.filteredLogFeedItems.count == 4)
+        #expect(store.filteredLogFeedItems.first?.id == "activity-\(newest.id.uuidString)")
 
+        store.setLogSortOrder(.oldest)
+        #expect(store.filteredLogFeedItems.first?.id == "activity-\(oldest.id.uuidString)")
+
+        store.setLogSortOrder(.severity)
+        #expect(store.filteredLogFeedItems.prefix(2).map(\.filterKind) == [.error, .security])
+
+        store.setLogSortOrder(.actor)
+        #expect(store.filteredLogFeedItems.first?.actorTag == .mainAgent)
+        #expect(store.filteredLogFeedItems.last?.filterKind == .security)
+
+        store.setLogFilter(.security)
+        #expect(store.filteredLogFeedItems.map(\.id) == ["security-\(security.id.uuidString)"])
+
+        store.setLogFilter(nil)
         store.setActorFilter(.subAgent(index: 1))
-        #expect(store.filteredLogs.count == 2)
+        #expect(store.filteredLogFeedItems.count == 2)
 
-        store.setLevelFilter(.error)
-        #expect(store.filteredLogs.count == 1)
-        #expect(store.filteredLogs.first?.message == TestTokens.logLiveTwo)
+        store.setLogFilter(.error)
+        #expect(store.filteredLogFeedItems.count == 1)
+
+        store.appendLog(AgentLogEntry(level: .info, actorTag: .subAgent(index: 4), message: "SA-4 log"))
+        #expect(store.availableLogActors == [.mainAgent, .subAgent(index: 1), .subAgent(index: 4)])
+    }
+
+    @Test
+    func `Очистка единой ленты логов очищает активность и аудит безопасности`() async {
+        var clearedLogs = false
+        var clearedSecurity = false
+        let port = DiagnosticsActionPort(
+            clearLogs: { _ in clearedLogs = true },
+            clearSecurityAuditEvents: { _ in clearedSecurity = true }
+        )
+        let store = DiagnosticsStore(activeSessionID: TestTokens.sessionID, port: port)
+        store.appendLog(AgentLogEntry(level: .info, actorTag: .mainAgent, message: TestTokens.logOldest))
+        store.appendSecurityAuditEvent(SecurityAuditEvent(kind: .ssrfBlocked, summary: "Blocked SSRF"))
+
+        await store.clearUnifiedLogsPersisting()
+        #expect(clearedLogs)
+        #expect(clearedSecurity)
+        #expect(store.totalLogCount == 0)
     }
 
     @Test

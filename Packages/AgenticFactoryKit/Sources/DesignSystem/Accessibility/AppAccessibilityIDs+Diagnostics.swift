@@ -15,6 +15,7 @@ package extension AppAccessibilityIDs {
             static let logsLevelFilter = "logs.level"
             static let logsActorMenuButton = "logs.actorMenuButton"
             static let logsActorFilter = "logs.actor"
+            static let logsSortOption = "logs.sort"
             static let logsClearButton = "logs.clearButton"
             static let logsClearConfirmPopover = "logs.clearConfirmPopover"
             static let logsClearConfirmButton = "logs.clearConfirmButton"
@@ -109,6 +110,10 @@ package extension AppAccessibilityIDs {
 
         package static func logsActorFilter(_ rawActor: String) -> String {
             scopedID(Tokens.scope, Tokens.logsActorFilter, item: rawActor)
+        }
+
+        package static func logsSortOption(_ rawOrder: String) -> String {
+            scopedID(Tokens.scope, Tokens.logsSortOption, item: rawOrder)
         }
 
         package static func logsEntryRow(_ entryID: String) -> String {

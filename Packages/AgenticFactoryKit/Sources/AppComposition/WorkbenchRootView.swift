@@ -56,7 +56,6 @@ public struct WorkbenchRootView: View {
             leadingSidebar: {
                 TabbedCardContainer(
                     items: WorkbenchLeadingSidebarTab.cardItems(manager: manager),
-                    initialSelection: .projects,
                     tabPlacement: .topLeading,
                     innerHorizontalPadding: TabbedCardMetrics.sidebarInnerPadding,
                     innerVerticalPadding: TabbedCardMetrics.sidebarInnerPadding
@@ -67,7 +66,6 @@ public struct WorkbenchRootView: View {
             centerMain: {
                 TabbedCardContainer(
                     items: WorkbenchCenterMainTab.cardItems(manager: manager),
-                    initialSelection: .chat,
                     tabPlacement: .bottomLeading,
                     surfaceConfig: .sepiaRadial,
                     barVisibility: TabbedCardBarVisibility(
@@ -124,7 +122,6 @@ public struct WorkbenchRootView: View {
             trailingSidebar: {
                 TabbedCardContainer(
                     items: WorkbenchTrailingSidebarTab.cardItems(manager: manager),
-                    initialSelection: .logs,
                     tabPlacement: .topLeading,
                     innerHorizontalPadding: TabbedCardMetrics.sidebarInnerPadding,
                     innerVerticalPadding: TabbedCardMetrics.sidebarInnerPadding

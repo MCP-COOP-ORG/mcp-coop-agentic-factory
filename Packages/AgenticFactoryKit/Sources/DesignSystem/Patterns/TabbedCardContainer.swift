@@ -68,10 +68,11 @@ package struct TabbedCardContainer<
     BottomBar: View,
     LeadingGutter: View
 >: View {
-    @State private var internalSelectedTab: ID
+    @State private var internalSelectedTab: ID?
     @State private var tabWidths: [ID: CGFloat] = [:]
 
     private let externalSelection: Binding<ID>?
+    private let initialSelection: ID?
     private let items: [TabbedCardItem<ID>]
     private let tabPlacement: TabbedCardTabPlacement
     private let surfaceConfig: TabbedCardSurfaceConfig
@@ -83,13 +84,22 @@ package struct TabbedCardContainer<
     private let leadingGutter: (ID) -> LeadingGutter
     private let content: (ID) -> Content
 
-    private var activeSelection: ID {
-        externalSelection?.wrappedValue ?? internalSelectedTab
+    private var activeSelection: ID? {
+        externalSelection?.wrappedValue
+            ?? internalSelectedTab
+            ?? Self.defaultEdgeTabID(in: items, placement: tabPlacement)
+    }
+
+    package static func defaultEdgeTabID(
+        in items: [TabbedCardItem<ID>],
+        placement: TabbedCardTabPlacement
+    ) -> ID? {
+        placement.isLeading ? items.first?.id : items.last?.id
     }
 
     private init(
         items: [TabbedCardItem<ID>],
-        initialSelection: ID,
+        initialSelection: ID?,
         externalSelection: Binding<ID>?,
         tabPlacement: TabbedCardTabPlacement,
         surfaceConfig: TabbedCardSurfaceConfig,
@@ -102,8 +112,10 @@ package struct TabbedCardContainer<
         content: @escaping (ID) -> Content
     ) {
         self.items = items
+        self.initialSelection = initialSelection
         self.externalSelection = externalSelection
-        self._internalSelectedTab = State(initialValue: initialSelection)
+        let resolvedInitial = initialSelection ?? Self.defaultEdgeTabID(in: items, placement: tabPlacement)
+        self._internalSelectedTab = State(initialValue: resolvedInitial)
         self.tabPlacement = tabPlacement
         self.surfaceConfig = surfaceConfig
         self.barVisibility = barVisibility
@@ -118,7 +130,7 @@ package struct TabbedCardContainer<
     /// Автономный инициализатор без левого гаттера (обратная совместимость).
     package init(
         items: [TabbedCardItem<ID>],
-        initialSelection: ID,
+        initialSelection: ID? = nil,
         tabPlacement: TabbedCardTabPlacement = .topLeading,
         surfaceConfig: TabbedCardSurfaceConfig = .sepia,
         barVisibility: TabbedCardBarVisibility<ID> = .automatic,
@@ -179,7 +191,7 @@ package struct TabbedCardContainer<
     ) -> TabbedCardContainer<ID, Content, TopBar, BottomBar, G> {
         TabbedCardContainer<ID, Content, TopBar, BottomBar, G>(
             items: items,
-            initialSelection: internalSelectedTab,
+            initialSelection: initialSelection,
             externalSelection: externalSelection,
             tabPlacement: tabPlacement,
             surfaceConfig: surfaceConfig,
@@ -194,12 +206,17 @@ package struct TabbedCardContainer<
     }
 
     package var body: some View {
-        let currentTab = activeSelection
+        if let currentTab = activeSelection {
+            bodyContent(for: currentTab)
+        }
+    }
+
+    private func bodyContent(for currentTab: ID) -> some View {
         let showsTopBar = barVisibility.showsTop(currentTab, TopBar.self != EmptyView.self)
         let showsBottomBar = barVisibility.showsBottom(currentTab, BottomBar.self != EmptyView.self)
         let activeMetrics = activeTabLayoutMetrics(for: currentTab)
 
-        VStack(spacing: .zero) {
+        return VStack(spacing: .zero) {
             if !tabPlacement.isBottom {
                 interactiveTabRow(currentTab: currentTab)
             }
@@ -251,7 +268,6 @@ package struct TabbedCardContainer<
 
     private func inactiveTabsBackgroundRow(currentTab: ID) -> some View {
         let bleed = TabbedCardMetrics.inactiveTabSeamBleed
-        let tabShape = InactiveFolderTabShape(isBottom: tabPlacement.isBottom, seamBleed: bleed)
         return HStack(
             alignment: tabPlacement.isBottom ? .top : .bottom,
             spacing: TabbedCardMetrics.tabSpacing
@@ -259,6 +275,14 @@ package struct TabbedCardContainer<
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 let width = tabWidths[item.id] ?? .zero
                 let inactiveZ = tabPlacement.isLeading ? Double(items.count - index) : Double(index + 1)
+                let flatLeading = tabPlacement.isLeading && index == 0
+                let flatTrailing = !tabPlacement.isLeading && index == items.count - 1
+                let tabShape = InactiveFolderTabShape(
+                    isBottom: tabPlacement.isBottom,
+                    seamBleed: bleed,
+                    flatLeading: flatLeading,
+                    flatTrailing: flatTrailing
+                )
                 if item.id == currentTab || width <= .zero {
                     Color.clear
                         .frame(width: width, height: TabbedCardMetrics.tabHeight)

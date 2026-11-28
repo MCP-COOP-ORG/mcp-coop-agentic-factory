@@ -24,18 +24,35 @@ private nonisolated enum FolderTabGeometry {
 struct InactiveFolderTabShape: Shape {
     let isBottom: Bool
     let seamBleed: CGFloat
+    let flatLeading: Bool
+    let flatTrailing: Bool
 
-    init(isBottom: Bool, seamBleed: CGFloat = .zero) {
+    init(
+        isBottom: Bool,
+        seamBleed: CGFloat = .zero,
+        flatLeading: Bool = false,
+        flatTrailing: Bool = false
+    ) {
         self.isBottom = isBottom
         self.seamBleed = seamBleed
+        self.flatLeading = flatLeading
+        self.flatTrailing = flatTrailing
     }
 
     nonisolated func path(in rect: CGRect) -> Path {
         let slant = min(TabbedCardMetrics.tabSlantWidth, rect.width * FolderTabGeometry.maxSlantWidthRatio)
+        let leftSlant = flatLeading ? .zero : slant
+        let rightSlant = flatTrailing ? .zero : slant
         let seamY = rect.maxY - seamBleed
-        let radius = min(
-            TabbedCardMetrics.tabTopCornerRadius,
-            (rect.width - slant * FolderTabGeometry.halfDivisor) / FolderTabGeometry.halfDivisor,
+        let maxAvailableRadius = (rect.width - leftSlant - rightSlant) / FolderTabGeometry.halfDivisor
+        let leftRadius = min(
+            flatLeading ? TabbedCardMetrics.bodyCornerRadius : TabbedCardMetrics.tabTopCornerRadius,
+            maxAvailableRadius,
+            max(.zero, seamY - rect.minY)
+        )
+        let rightRadius = min(
+            flatTrailing ? TabbedCardMetrics.bodyCornerRadius : TabbedCardMetrics.tabTopCornerRadius,
+            maxAvailableRadius,
             max(.zero, seamY - rect.minY)
         )
 
@@ -43,14 +60,14 @@ struct InactiveFolderTabShape: Shape {
         path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.minX, y: seamY))
         path.addArc(
-            tangent1End: CGPoint(x: rect.minX + slant, y: rect.minY),
+            tangent1End: CGPoint(x: rect.minX + leftSlant, y: rect.minY),
             tangent2End: CGPoint(x: rect.midX, y: rect.minY),
-            radius: radius
+            radius: leftRadius
         )
         path.addArc(
-            tangent1End: CGPoint(x: rect.maxX - slant, y: rect.minY),
+            tangent1End: CGPoint(x: rect.maxX - rightSlant, y: rect.minY),
             tangent2End: CGPoint(x: rect.maxX, y: seamY),
-            radius: radius
+            radius: rightRadius
         )
         path.addLine(to: CGPoint(x: rect.maxX, y: seamY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
@@ -163,20 +180,29 @@ struct UnifiedFolderCardShape: Shape {
         }
 
         if metrics.tabActive {
+            let isFlushLeading = metrics.tabLeft <= metrics.left
+            let isFlushTrailing = metrics.tabRight >= metrics.right
+            let leftSlant = isFlushLeading ? .zero : metrics.slant
+            let rightSlant = isFlushTrailing ? .zero : metrics.slant
+            let leftRadius = isFlushLeading ? metrics.bodyRadius : metrics.tabRadius
+            let rightRadius = isFlushTrailing ? metrics.bodyRadius : metrics.tabRadius
+
             path.addArc(
-                tangent1End: CGPoint(x: metrics.tabLeft + metrics.slant, y: metrics.tabTopY),
+                tangent1End: CGPoint(x: metrics.tabLeft + leftSlant, y: metrics.tabTopY),
                 tangent2End: CGPoint(
                     x: (metrics.tabLeft + metrics.tabRight) / FolderTabGeometry.halfDivisor,
                     y: metrics.tabTopY
                 ),
-                radius: metrics.tabRadius
+                radius: leftRadius
             )
             path.addArc(
-                tangent1End: CGPoint(x: metrics.tabRight - metrics.slant, y: metrics.tabTopY),
+                tangent1End: CGPoint(x: metrics.tabRight - rightSlant, y: metrics.tabTopY),
                 tangent2End: CGPoint(x: metrics.tabRight, y: metrics.top),
-                radius: metrics.tabRadius
+                radius: rightRadius
             )
-            path.addLine(to: CGPoint(x: metrics.tabRight, y: metrics.top))
+            if !isFlushTrailing {
+                path.addLine(to: CGPoint(x: metrics.tabRight, y: metrics.top))
+            }
         }
 
         if metrics.tabActive, metrics.tabRight >= metrics.right {

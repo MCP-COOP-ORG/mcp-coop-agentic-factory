@@ -31,7 +31,7 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
     /// Автономный инициализатор без дополнительных панелей контролов.
     init(
         items: [TabbedCardItem<ID>],
-        initialSelection: ID,
+        initialSelection: ID? = nil,
         tabPlacement: TabbedCardTabPlacement = .topLeading,
         surfaceConfig: TabbedCardSurfaceConfig = .sepia,
         innerHorizontalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
@@ -81,7 +81,7 @@ package extension TabbedCardContainer where TopBar == EmptyView, LeadingGutter =
     /// Автономный инициализатор с `initialSelection` и нижней панелью контролов.
     init(
         items: [TabbedCardItem<ID>],
-        initialSelection: ID,
+        initialSelection: ID? = nil,
         tabPlacement: TabbedCardTabPlacement = .topLeading,
         surfaceConfig: TabbedCardSurfaceConfig = .sepia,
         barVisibility: TabbedCardBarVisibility<ID> = .automatic,

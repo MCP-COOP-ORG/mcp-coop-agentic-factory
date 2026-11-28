@@ -112,6 +112,7 @@ package struct DiagnosticsArtifactsWidget: View {
 
                 DiagnosticsActorFilterMenuSection(
                     selectedActor: actorBinding,
+                    availableActors: diagnosticsStore.availableArtifactActors,
                     languageManager: languageManager
                 )
             } label: {
