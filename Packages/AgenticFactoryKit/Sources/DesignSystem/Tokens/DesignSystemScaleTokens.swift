@@ -100,6 +100,7 @@ package enum DSAnimation {
         static let hoverDuration: Double = 0.12
         static let microDuration: Double = 0.15
         static let panelDuration: Double = 0.24
+        static let smoothScrollDuration: Double = 0.48
         static let listResponse: Double = 0.26
         static let listDamping: Double = 0.82
         static let orbitDuration: Double = 1.15
@@ -109,6 +110,7 @@ package enum DSAnimation {
     package static let hover = Animation.easeInOut(duration: Tokens.hoverDuration)
     package static let micro = Animation.easeInOut(duration: Tokens.microDuration)
     package static let panelSpring = Animation.spring(duration: Tokens.panelDuration, bounce: 0)
+    package static let smoothScroll = Animation.easeInOut(duration: Tokens.smoothScrollDuration)
     package static let listReorder = Animation.spring(
         response: Tokens.listResponse,
         dampingFraction: Tokens.listDamping

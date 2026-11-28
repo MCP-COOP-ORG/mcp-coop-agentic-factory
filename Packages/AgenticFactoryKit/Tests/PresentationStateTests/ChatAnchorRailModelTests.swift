@@ -1,5 +1,5 @@
 // ABOUTME: PresentationStateTests/ChatAnchorRailModelTests.swift
-// ROLE: Модульные тесты сворачивания и скользящего окна ChatAnchorRailFoldEngine.
+// ROLE: Модульные тесты сворачивания по 16 бусин и скользящего окна ChatAnchorRailFoldEngine.
 // BOUNDARIES: Чистые unit-тесты PresentationState без SwiftUI/AppKit и файлового I/O.
 // CONTEXT: Тестовый сьют PresentationStateTests пакета AgenticFactoryKit.
 
@@ -10,10 +10,15 @@ import Testing
 
 @Suite("ChatAnchorRailFoldEngine")
 struct ChatAnchorRailModelTests {
-    @Test(arguments: [0, 1, 7, 15, 25, 55])
+    @Test(arguments: [0, 1, 10, 16, 25, 55])
     func `ChatAnchorRailFoldEngine handles empty, small, and folded prompt lists`(promptCount: Int) {
+        let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
         let prompts = (0 ..< promptCount).map { index in
-            ChatAnchorRailInput(id: UUID(), preview: "Prompt \(index + 1)")
+            ChatAnchorRailInput(
+                id: UUID(),
+                preview: "Prompt \(index + 1)",
+                timestamp: baseDate.addingTimeInterval(Double(index * 60))
+            )
         }
 
         let segments = ChatAnchorRailFoldEngine.buildSegments(
@@ -45,8 +50,8 @@ struct ChatAnchorRailModelTests {
                 switch segment {
                 case .dot:
                     sum + 1
-                case let .foldedGroup(_, _, count, _):
-                    sum + count
+                case let .foldedGroup(group):
+                    sum + group.entries.count
                 }
             }
             #expect(totalRepresented == promptCount)
@@ -54,34 +59,40 @@ struct ChatAnchorRailModelTests {
     }
 
     @Test
-    func `ChatAnchorRailFoldEngine centers sliding window around active prompt in middle`() {
-        let prompts = (0 ..< 35).map { index in
-            ChatAnchorRailInput(id: UUID(), preview: "Prompt \(index + 1)")
+    func `ChatAnchorRailFoldEngine folds outer prompts in buckets of 16 and preserves metadata`() {
+        let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
+        let prompts = (0 ..< 50).map { index in
+            ChatAnchorRailInput(
+                id: UUID(),
+                preview: "Prompt \(index + 1)",
+                timestamp: baseDate.addingTimeInterval(Double(index * 60))
+            )
         }
-        let middleIndex = 17
+        let middleIndex = 24
         let segments = ChatAnchorRailFoldEngine.buildSegments(
             prompts: prompts,
             activeMessageID: prompts[middleIndex].id
         )
 
-        let activeDots = segments.filter {
-            if case let .dot(_, _, isActive) = $0 {
-                return isActive
+        let activeDots = segments.compactMap { segment -> ChatAnchorRailDotItem? in
+            if case let .dot(item) = segment, item.isActive {
+                return item
             }
-            return false
+            return nil
         }
         #expect(activeDots.count == 1)
-        if case let .dot(messageID, _, _) = activeDots.first {
-            #expect(messageID == prompts[middleIndex].id)
-        }
+        #expect(activeDots.first?.messageID == prompts[middleIndex].id)
+        #expect(activeDots.first?.index == middleIndex + 1)
+        #expect(activeDots.first?.totalCount == 50)
 
-        let foldedGroups = segments.compactMap { segment -> (Int, String)? in
-            if case let .foldedGroup(_, _, count, label) = segment {
-                return (count, label)
+        let foldedGroups = segments.compactMap { segment -> ChatAnchorRailGroupItem? in
+            if case let .foldedGroup(group) = segment {
+                return group
             }
             return nil
         }
         #expect(!foldedGroups.isEmpty)
-        #expect(foldedGroups.allSatisfy { $0.0 <= ChatAnchorRailConfiguration.defaultGroupBucketSize })
+        #expect(ChatAnchorRailConfiguration.defaultGroupBucketSize == 16)
+        #expect(foldedGroups.allSatisfy { !$0.entries.isEmpty && $0.entries.count <= 16 && $0.totalCount == 50 })
     }
 }

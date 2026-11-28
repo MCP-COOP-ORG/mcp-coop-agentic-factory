@@ -132,56 +132,24 @@ struct FloatingMenuPanelSurface<Content: View>: View {
             tailHeight: tailHeight,
             tailLeadingInset: FloatingMenuPanelTokens.tailLeadingInset
         )
-        let tintOpacity = theme.colorScheme == .dark
-            ? FloatingMenuPanelTokens.darkGlassTintOpacity
-            : FloatingMenuPanelTokens.lightGlassTintOpacity
 
         content
             .frame(width: width, alignment: .topLeading)
             .padding(.bottom, tailHeight)
-            .background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
-            .contentShape(shape)
-            .glassEffect(.regular.tint(theme.surfaceContent.opacity(tintOpacity)), in: shape)
-            .overlay(shape.stroke(
-                theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha),
-                lineWidth: DSStroke.subtle
-            ))
+            .floatingGlassBubbleSurface(in: shape, theme: theme)
             .appAppearanceEnvironment(palette: theme, locale: locale)
             .environment(languageManager)
     }
 }
 
-/// Переиспользуемая оболочка тултипа Liquid Glass с центрированным нижним хвостиком Безье (как у нативных поповеров
-/// macOS 26).
-package struct DSBubbleTooltipSurface<Content: View>: View {
-    @Environment(\.theme) private var theme
-
-    private let width: CGFloat
-    private let content: Content
-
-    package init(width: CGFloat, @ViewBuilder content: () -> Content) {
-        self.width = width
-        self.content = content()
-    }
-
-    package var body: some View {
-        let tailHeight = FloatingMenuPanelTokens.tailHeight
-        let centeredTailInset = max(0, (width - FloatingMenuPanelTokens.tailWidth) * FloatingMenuPanelTokens.halfFactor)
-        let shape = FloatingMenuBubbleShape(
-            cornerRadius: FloatingMenuPanelTokens.cornerRadius,
-            tailWidth: FloatingMenuPanelTokens.tailWidth,
-            tailHeight: tailHeight,
-            tailLeadingInset: centeredTailInset
-        )
+extension View {
+    func floatingGlassBubbleSurface(in shape: FloatingMenuBubbleShape, theme: ThemePalette) -> some View {
         let tintOpacity = theme.colorScheme == .dark
             ? FloatingMenuPanelTokens.darkGlassTintOpacity
             : FloatingMenuPanelTokens.lightGlassTintOpacity
 
-        content
-            .padding(DSSpacing.md)
-            .frame(width: width, alignment: .leading)
-            .padding(.bottom, tailHeight)
-            .background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
+        return background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
+            .contentShape(shape)
             .glassEffect(.regular.tint(theme.surfaceContent.opacity(tintOpacity)), in: shape)
             .overlay(shape.stroke(
                 theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha),

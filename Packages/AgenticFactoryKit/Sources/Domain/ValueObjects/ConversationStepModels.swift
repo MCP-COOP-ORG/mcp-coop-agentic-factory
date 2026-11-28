@@ -128,16 +128,25 @@ package struct ConversationAgentStepItem: Identifiable, Sendable, Equatable, Has
     }
 }
 
-/// Структурированный блок форматирования ответа агента: обычный текст или блок кода с подсветкой.
+/// Структурированный блок форматирования ответа агента: заголовки, абзацы, списки, цитаты, разделители и блоки кода.
 package enum ConversationMarkdownBlock: Identifiable, Sendable, Equatable, Hashable {
+    case heading(id: Int, level: Int, text: String)
     case textParagraph(id: Int, text: String)
+    case bulletList(id: Int, items: [String])
+    case orderedList(id: Int, start: Int, items: [String])
+    case blockquote(id: Int, text: String)
+    case thematicBreak(id: Int)
     case codeBlock(id: Int, language: String?, code: String)
 
     package var id: Int {
         switch self {
-        case let .textParagraph(id, _):
-            id
-        case let .codeBlock(id, _, _):
+        case let .heading(id, _, _),
+             let .textParagraph(id, _),
+             let .bulletList(id, _),
+             let .orderedList(id, _, _),
+             let .blockquote(id, _),
+             let .thematicBreak(id),
+             let .codeBlock(id, _, _):
             id
         }
     }

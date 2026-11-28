@@ -58,6 +58,60 @@ struct ConversationContentParserTests {
     }
 
     @Test
+    func `Парсит заголовки, списки, цитаты, разделители и абзацы Markdown`() {
+        let input = """
+        ## Summary
+
+        First paragraph line.
+
+        - Alpha item
+        - Beta item
+
+        1. Step one
+        2. Step two
+
+        > Quoted note
+
+        ---
+        """
+        let blocks = ConversationContentParser.parseMarkdownBlocks(from: input)
+        #expect(blocks.count == 6)
+
+        if case let .heading(_, level, title) = blocks[0] {
+            #expect(level == 2)
+            #expect(title == "Summary")
+        } else {
+            Issue.record("Ожидался заголовок уровня 2")
+        }
+        if case let .textParagraph(_, text) = blocks[1] {
+            #expect(text == "First paragraph line.")
+        } else {
+            Issue.record("Ожидался абзац")
+        }
+        if case let .bulletList(_, items) = blocks[2] {
+            #expect(items == ["Alpha item", "Beta item"])
+        } else {
+            Issue.record("Ожидался маркированный список")
+        }
+        if case let .orderedList(_, start, items) = blocks[3] {
+            #expect(start == 1)
+            #expect(items == ["Step one", "Step two"])
+        } else {
+            Issue.record("Ожидался нумерованный список")
+        }
+        if case let .blockquote(_, text) = blocks[4] {
+            #expect(text == "Quoted note")
+        } else {
+            Issue.record("Ожидалась цитата")
+        }
+        if case .thematicBreak = blocks[5] {
+            // OK
+        } else {
+            Issue.record("Ожидался горизонтальный разделитель")
+        }
+    }
+
+    @Test
     func `Извлекает легаси инлайн-шаги инструментов и очищает текст ответа`() {
         let raw = """
         Thinking finished.

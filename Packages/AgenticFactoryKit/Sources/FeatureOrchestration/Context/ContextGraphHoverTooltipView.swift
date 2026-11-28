@@ -1,6 +1,6 @@
 // ABOUTME: FeatureOrchestration/Context/ContextGraphHoverTooltipView.swift
 // ROLE: Неинтерактивный тултип беглого взгляда Liquid Glass с хвостиком Безье при наведении на узел карты контекста.
-// BOUNDARIES: Чистый SwiftUI View поверх DSBubbleTooltipSurface с allowsHitTesting(false) без мутаций сторов.
+// BOUNDARIES: Чистый SwiftUI View поверх DSPopoverContainer(surface: .floatingGlass(showsBottomTail: true)) с allowsHitTesting(false).
 // CONTEXT: Реализует первый уровень Progressive Disclosure (Hover Tooltip) поверх ContextGraphCanvasView.
 
 import DesignSystem
@@ -44,7 +44,7 @@ struct ContextGraphHoverTooltipView: View {
     }
 
     var body: some View {
-        DSBubbleTooltipSurface(width: Tokens.maxWidth) {
+        DSPopoverContainer(width: Tokens.maxWidth, surface: .floatingGlass(showsBottomTail: true)) {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
                 HStack(spacing: DSSpacing.xs) {
                     DSBadge(

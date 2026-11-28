@@ -11,15 +11,33 @@ package nonisolated enum DSChatMetrics {
     package static let userBubbleExpandedWidthRatio: CGFloat = 0.80
     package static let userBubbleMaxWidthRatio: CGFloat = 0.72
     package static let agentBubbleMaxWidthRatio: CGFloat = 0.86
+    package static let agentBubbleMaxReadableWidth: CGFloat = 740
     package static let telegramBubbleCornerRadius: CGFloat = 14
     package static let groupedBubbleInnerCornerRadius: CGFloat = 6
+    package static let bubblePaddingHorizontal: CGFloat = 14
+    package static let bubblePaddingVertical: CGFloat = 11
+    package static let bodyLineSpacing: CGFloat = 4
+    package static let codeLineSpacing: CGFloat = 3
+    package static let paragraphSpacing: CGFloat = 10
+    package static let listItemSpacing: CGFloat = 4
+    package static let listMarkerWidth: CGFloat = 18
+    package static let blockquoteBarWidth: CGFloat = 3
+    package static let turnBlockSpacing: CGFloat = 16
+    package static let bubbleContactShadowRadius: CGFloat = 2
+    package static let bubbleContactShadowY: CGFloat = 1
+    package static let bubbleContactShadowOpacity: Double = 0.14
+    package static let bubbleAmbientShadowRadius: CGFloat = 10
+    package static let bubbleAmbientShadowY: CGFloat = 4
+    package static let bubbleAmbientShadowOpacity: Double = 0.08
+    package static let bubbleTopBevelOpacityDark: Double = 0.14
+    package static let bubbleTopBevelOpacityLight: Double = 0.55
     package static let avatarSizeRegular: CGFloat = DSControlMetrics.largeIconSlot
     package static let avatarSizeMicro: CGFloat = 16
     package static let centeredPillMaxWidth: CGFloat = 560
     package static let queuedBubbleOpacity: Double = 0.78
     package static let userBubbleCollapsedLineLimit: Int = 4
     package static let userBubbleCollapsedFadeHeight: CGFloat = 24
-    package static let userHoverBarHeight: CGFloat = 24
+    package static let userActionFooterHeight: CGFloat = 24
     package static let scrollEdgeFadeHeight: CGFloat = 18
     package static let timelineTopPadding: CGFloat = 28
     package static let timelineBottomPadding: CGFloat = 32
@@ -30,13 +48,24 @@ package nonisolated enum DSChatMetrics {
     package static let macScrollbarTrailingClearance: CGFloat = 14
     package static let stepDetailMaxHeight: CGFloat = 220
     package static let compactSummaryMaxHeight: CGFloat = 200
-    package static let anchorDotDiameter: CGFloat = 4
-    package static let anchorActiveDotDiameter: CGFloat = 6
-    package static let anchorGroupBarWidth: CGFloat = 3
+    package static let anchorDotDiameter: CGFloat = 4.5
+    package static let anchorActiveDotDiameter: CGFloat = 5.5
+    package static let anchorHoveredDotDiameter: CGFloat = 6.5
+    package static let anchorGroupPillWidth: CGFloat = 4
+    package static let anchorGroupPillHeight: CGFloat = 12
+    package static let anchorGroupPillHoveredHeight: CGFloat = 15
+    package static let anchorBeadHitWidth: CGFloat = 16
+    package static let anchorDotSlotHeight: CGFloat = 10
+    package static let anchorGroupSlotHeight: CGFloat = 16
+    package static let anchorPreviewPopoverWidth: CGFloat = 264
+    package static let anchorGroupPopoverWidth: CGFloat = 310
+    package static let anchorGroupPopoverMaxListHeight: CGFloat = 230
+    package static let anchorPreviewLineLimit: Int = 2
+    package static let anchorPopoverLeadingGap: CGFloat = 6
     package static let welcomeLogoMaxWidth: CGFloat = 360
     package static let welcomeLogoOpacity: Double = 0.72
-    package static let anchorGroupBarHeight: CGFloat = 14
-    package static let anchorRailSpacing: CGFloat = 5
+    package static let anchorRailSpacing: CGFloat = 2
+    package static let scrollToBottomBottomPadding: CGFloat = 14
     package static let overlayCornerRadius: CGFloat = 12
     package static let overlayShadowRadius: CGFloat = 12
     package static let overlayShadowOpacity: Double = 0.18
@@ -112,6 +141,48 @@ package extension View {
     /// Оформляет интерактивную строку-плашку на приподнятой поверхности с контуром и курсором руки.
     func dsElevatedInteractiveRow() -> some View {
         modifier(DSElevatedInteractiveRowModifier())
+    }
+
+    /// Применяет объёмную поверхность бабла чата: мягкую двухуровневую тень и верхний specular-блик.
+    func dsChatBubbleElevation(in shape: some InsettableShape) -> some View {
+        modifier(DSChatBubbleElevationModifier(shape: shape))
+    }
+}
+
+private struct DSChatBubbleElevationModifier<BubbleShape: InsettableShape>: ViewModifier {
+    @Environment(\.theme) private var theme
+    let shape: BubbleShape
+
+    func body(content: Content) -> some View {
+        let bevelOpacity = theme.colorScheme == .dark
+            ? DSChatMetrics.bubbleTopBevelOpacityDark
+            : DSChatMetrics.bubbleTopBevelOpacityLight
+        let bevelGradient = LinearGradient(
+            colors: [
+                theme.borderHover.opacity(bevelOpacity),
+                theme.borderSubtle,
+                theme.borderSubtle
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+
+        content
+            .overlay(
+                shape.strokeBorder(bevelGradient, lineWidth: DSStroke.subtle)
+            )
+            .shadow(
+                color: theme.cardShadowColor.opacity(DSChatMetrics.bubbleContactShadowOpacity),
+                radius: DSChatMetrics.bubbleContactShadowRadius,
+                x: .zero,
+                y: DSChatMetrics.bubbleContactShadowY
+            )
+            .shadow(
+                color: theme.cardShadowColor.opacity(DSChatMetrics.bubbleAmbientShadowOpacity),
+                radius: DSChatMetrics.bubbleAmbientShadowRadius,
+                x: .zero,
+                y: DSChatMetrics.bubbleAmbientShadowY
+            )
     }
 }
 

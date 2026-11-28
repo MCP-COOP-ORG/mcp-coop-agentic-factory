@@ -30,6 +30,8 @@ package extension AppAccessibilityIDs {
             static let planProceedButton = "planProceedButton"
             static let anchorRailItem = "anchorRailItem"
             static let anchorRailGroup = "anchorRailGroup"
+            static let anchorPreviewPopover = "anchorPreviewPopover"
+            static let scrollToBottomButton = "scrollToBottomButton"
             static let stepsAccordion = "stepsAccordion"
             static let interactiveOverlay = "interactiveOverlay"
             static let overlayMinimizeButton = "overlayMinimizeButton"
@@ -71,6 +73,8 @@ package extension AppAccessibilityIDs {
         package static let queuePausedBanner = scopedID(Tokens.scope, Tokens.queuePausedBanner)
         package static let resumeQueueButton = scopedID(Tokens.scope, Tokens.resumeQueueButton)
         package static let clearQueueButton = scopedID(Tokens.scope, Tokens.clearQueueButton)
+        package static let anchorPreviewPopover = scopedID(Tokens.scope, Tokens.anchorPreviewPopover)
+        package static let scrollToBottomButton = scopedID(Tokens.scope, Tokens.scrollToBottomButton)
 
         package static func turn(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.turn, item: id.uuidString)

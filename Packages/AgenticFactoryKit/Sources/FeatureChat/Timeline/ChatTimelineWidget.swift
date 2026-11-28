@@ -21,6 +21,7 @@ package struct ChatTimelineWidget: View {
         static let streamingTurnID = "streaming-turn"
         static let bottomSentinelID = "chat-timeline-bottom-sentinel"
         static let streamScrollThrottleSeconds: TimeInterval = 0.12
+        static let scrollStabilizeDelayMs = 520
     }
 
     @Environment(ChatSessionStore.self) var chatSession
@@ -32,6 +33,8 @@ package struct ChatTimelineWidget: View {
     @State var userScrollPhase: ScrollPhase = .idle
     @State var programmaticScrollTargetID: UUID?
     @State private var lastStreamScrollAt: Date = .distantPast
+    @State private var scrollToBottomNonce: Int = 0
+    @State private var scrollStabilizationTask: Task<Void, Never>?
 
     package init() {}
 
@@ -50,31 +53,67 @@ package struct ChatTimelineWidget: View {
             + (hasExpandedOverlay ? DSChatMetrics.timelineBottomOverlayExtraPadding : 0)
     }
 
+    private var isTimelineEmpty: Bool {
+        chatSession.messages.isEmpty
+            && !chatSession.isTurnInFlight
+            && chatSession.queuedPrompts.isEmpty
+    }
+
+    private var showsScrollToBottomButton: Bool {
+        !isPinnedToBottom && !isTimelineEmpty
+    }
+
     package var body: some View {
         ZStack(alignment: .bottom) {
             timelineScrollHost
 
-            if let overlayKind = chatSession.activeInteractiveOverlay {
-                ChatInteractiveOverlayView(
-                    kind: overlayKind,
-                    languageManager: languageManager
-                )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+            VStack(spacing: DSSpacing.sm) {
+                if showsScrollToBottomButton {
+                    Button {
+                        scrollToBottomNonce &+= 1
+                    } label: {
+                        DSButtonLabel(leadingSymbol: AppSymbols.downloadCircle)
+                    }
+                    .buttonStyle(.ds(.bare(
+                        tone: .neutral,
+                        size: .l,
+                        behavior: DSButtonBehavior(
+                            tooltip: AppStrings.Chat.scrollToBottomTooltip(manager: languageManager)
+                        )
+                    )))
+                    .accessibilityIdentifier(AppAccessibilityIDs.Chat.scrollToBottomButton)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(
+                        .bottom,
+                        chatSession.activeInteractiveOverlay == nil ? DSChatMetrics.scrollToBottomBottomPadding : 0
+                    )
+                }
+
+                if let overlayKind = chatSession.activeInteractiveOverlay {
+                    ChatInteractiveOverlayView(
+                        kind: overlayKind,
+                        languageManager: languageManager
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .animation(DSAnimation.panelSpring, value: showsScrollToBottomButton)
         }
         .onChange(of: chatSession.activeSessionID) { _, _ in
+            cancelScrollStabilization()
             scrollSpyStorage.visibleMessageSpans.removeAll()
             programmaticScrollTargetID = nil
             isPinnedToBottom = true
+        }
+        .onDisappear {
+            cancelScrollStabilization()
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.timeline)
     }
 
     @ViewBuilder
     private var timelineScrollHost: some View {
-        if chatSession.messages.isEmpty,
-           !chatSession.isTurnInFlight,
-           chatSession.queuedPrompts.isEmpty {
+        if isTimelineEmpty {
             DSEmptyState(
                 assetImageName: AppBackgroundAssetTokens.chatWelcomeLogoName,
                 maxImageWidth: DSChatMetrics.welcomeLogoMaxWidth,
@@ -92,7 +131,7 @@ package struct ChatTimelineWidget: View {
         let lastFileChangeIndex = chatSession.messages.lastIndex(where: \.hasFileChangesInTurn)
         let lastSystemStatusIndex = chatSession.messages.lastIndex(where: { $0.role == .systemStatus })
         return ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: DSSpacing.md) {
+            LazyVStack(alignment: .leading, spacing: DSChatMetrics.turnBlockSpacing) {
                 ForEach(Array(chatSession.messages.enumerated()), id: \.element.id) { index, message in
                     trackMessageVisibility(
                         messageBlockView(
@@ -145,6 +184,7 @@ package struct ChatTimelineWidget: View {
         .onScrollPhaseChange { _, newPhase in
             userScrollPhase = newPhase
             if newPhase == .interacting || newPhase == .decelerating {
+                cancelScrollStabilization()
                 programmaticScrollTargetID = nil
             }
         }
@@ -211,6 +251,12 @@ package struct ChatTimelineWidget: View {
             .onChange(of: chatSession.scrollRequestNonce) { _, _ in
                 handleAnchorRailScrollRequest(proxy: proxy)
             }
+            .onChange(of: scrollToBottomNonce) { _, _ in
+                cancelScrollStabilization()
+                programmaticScrollTargetID = nil
+                isPinnedToBottom = true
+                scrollToLatest(proxy: proxy, animated: true)
+            }
     }
 
     private func attachLiveStreamScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
@@ -251,13 +297,55 @@ package struct ChatTimelineWidget: View {
             }
     }
 
+    private func cancelScrollStabilization() {
+        scrollStabilizationTask?.cancel()
+        scrollStabilizationTask = nil
+    }
+
     private func handleAnchorRailScrollRequest(proxy: ScrollViewProxy) {
         guard let targetID = chatSession.scrollRequestTargetID else { return }
+        cancelScrollStabilization()
+
+        let lastUserPromptID = chatSession.messages.last(where: { $0.role == .user })?.id
+        chatSession.updateActiveVisibleUserMessage(targetID)
+
+        if targetID == lastUserPromptID {
+            programmaticScrollTargetID = nil
+            isPinnedToBottom = true
+            scrollToLatest(proxy: proxy, animated: true)
+            scheduleBottomStabilization(proxy: proxy)
+            return
+        }
+
         programmaticScrollTargetID = targetID
         isPinnedToBottom = false
-        chatSession.updateActiveVisibleUserMessage(targetID)
-        withAnimation(DSAnimation.micro) {
+        withAnimation(DSAnimation.smoothScroll) {
             proxy.scrollTo(targetID, anchor: .top)
+        }
+        scheduleTopStabilization(targetID: targetID, proxy: proxy)
+    }
+
+    private func scheduleTopStabilization(targetID: UUID, proxy: ScrollViewProxy) {
+        scrollStabilizationTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Tokens.scrollStabilizeDelayMs))
+            guard !Task.isCancelled,
+                  programmaticScrollTargetID == targetID,
+                  userScrollPhase != .interacting else {
+                return
+            }
+            withAnimation(DSAnimation.micro) {
+                proxy.scrollTo(targetID, anchor: .top)
+            }
+        }
+    }
+
+    private func scheduleBottomStabilization(proxy: ScrollViewProxy) {
+        scrollStabilizationTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Tokens.scrollStabilizeDelayMs))
+            guard !Task.isCancelled, isPinnedToBottom, userScrollPhase != .interacting else { return }
+            withAnimation(DSAnimation.micro) {
+                proxy.scrollTo(Tokens.bottomSentinelID, anchor: .bottom)
+            }
         }
     }
 
@@ -283,7 +371,7 @@ package struct ChatTimelineWidget: View {
             proxy.scrollTo(Tokens.bottomSentinelID, anchor: .bottom)
         }
         if animated {
-            withAnimation(DSAnimation.micro, scrollAction)
+            withAnimation(DSAnimation.smoothScroll, scrollAction)
         } else {
             scrollAction()
         }

@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/Projections/ChatAnchorRailModel.swift
-// ROLE: Чистый доменный движок динамического схлопывания якорной навигации по промптам пользователя.
+// ROLE: Чистый доменный движок динамического схлопывания якорной навигации по промптам пользователя (группы по 16 бусин).
 // BOUNDARIES: Запрещены зависимости от SwiftUI, AppKit и геометрии скролла.
-// CONTEXT: Вычисляет скользящее окно точек и группы по 10 дальних сообщений для левого бордера ленты чата.
+// CONTEXT: Вычисляет скользящее окно бусин и крупные группы по 16 дальних сообщений для левого бордера ленты чата.
 
 package import Foundation
 
@@ -9,17 +9,19 @@ package import Foundation
 package struct ChatAnchorRailInput: Sendable, Equatable, Hashable {
     package let id: UUID
     package let preview: String
+    package let timestamp: Date
 
-    package init(id: UUID, preview: String) {
+    package init(id: UUID, preview: String, timestamp: Date = Date()) {
         self.id = id
         self.preview = preview
+        self.timestamp = timestamp
     }
 }
 
 /// Конфигурация скользящего окна и размера бакета схлопывания для якорной шкалы.
 package struct ChatAnchorRailConfiguration: Sendable, Equatable, Hashable {
-    package static let defaultVisibleWindowSize: Int = 9
-    package static let defaultGroupBucketSize: Int = 10
+    package static let defaultVisibleWindowSize: Int = 16
+    package static let defaultGroupBucketSize: Int = 16
 
     package let visibleWindowSize: Int
     package let groupBucketSize: Int
@@ -35,26 +37,47 @@ package struct ChatAnchorRailConfiguration: Sendable, Equatable, Hashable {
     }
 }
 
-/// Сегмент левой навигационной шкалы: отдельная точка промпта или схлопнутая группа.
+/// Метаданные отдельной бусины промпта в якорной шкале.
+package struct ChatAnchorRailDotItem: Sendable, Equatable, Hashable {
+    package let messageID: UUID
+    package let preview: String
+    package let index: Int
+    package let totalCount: Int
+    package let timestamp: Date
+    package let isActive: Bool
+}
+
+/// Метаданные капсулы-группы (до 16 схлопнутых промптов) в якорной шкале.
+package struct ChatAnchorRailGroupItem: Sendable, Equatable, Hashable {
+    package let id: String
+    package let firstMessageID: UUID
+    package let rangeLabel: String
+    package let totalCount: Int
+    package let startTimestamp: Date
+    package let endTimestamp: Date
+    package let entries: [ChatAnchorRailDotItem]
+}
+
+/// Сегмент левой навигационной шкалы: отдельная бусина промпта или крупная схлопнутая группа.
 package enum ChatAnchorRailSegment: Identifiable, Sendable, Equatable, Hashable {
     private enum Tokens {
         static let dotIDPrefix = "dot-"
     }
 
-    case dot(messageID: UUID, preview: String, isActive: Bool)
-    case foldedGroup(id: String, firstMessageID: UUID, count: Int, rangeLabel: String)
+    case dot(ChatAnchorRailDotItem)
+    case foldedGroup(ChatAnchorRailGroupItem)
 
     package var id: String {
         switch self {
-        case let .dot(messageID, _, _):
-            Tokens.dotIDPrefix + messageID.uuidString
-        case let .foldedGroup(id, _, _, _):
-            id
+        case let .dot(item):
+            Tokens.dotIDPrefix + item.messageID.uuidString
+        case let .foldedGroup(group):
+            group.id
         }
     }
 }
 
-/// Детерминированный движок построения сегментов якорной навигации со скользящим окном.
+/// Детерминированный движок построения сегментов якорной навигации со скользящим окном и бакетами по 16.
 package enum ChatAnchorRailFoldEngine {
     private enum Tokens {
         static let topPrefix = "top"
@@ -71,21 +94,22 @@ package enum ChatAnchorRailFoldEngine {
     ) -> [ChatAnchorRailSegment] {
         guard !prompts.isEmpty else { return [] }
 
+        let totalCount = prompts.count
         let activeIndex = activeMessageID.flatMap { targetID in
             prompts.firstIndex { $0.id == targetID }
-        } ?? (prompts.count - 1)
+        } ?? (totalCount - 1)
 
         let windowSize = configuration.visibleWindowSize
-        if prompts.count <= windowSize {
+        if totalCount <= windowSize {
             return prompts.enumerated().map { index, item in
-                .dot(messageID: item.id, preview: item.preview, isActive: index == activeIndex)
+                .dot(makeDotItem(item, index: index, totalCount: totalCount, isActive: index == activeIndex))
             }
         }
 
         let halfWindow = windowSize / 2
         var windowStart = max(0, activeIndex - halfWindow)
-        let windowEnd = min(prompts.count, windowStart + windowSize)
-        if windowEnd == prompts.count {
+        let windowEnd = min(totalCount, windowStart + windowSize)
+        if windowEnd == totalCount {
             windowStart = max(0, windowEnd - windowSize)
         }
 
@@ -100,21 +124,36 @@ package enum ChatAnchorRailFoldEngine {
         )
 
         for index in windowStart ..< windowEnd {
-            let item = prompts[index]
             segments.append(
-                .dot(messageID: item.id, preview: item.preview, isActive: index == activeIndex)
+                .dot(makeDotItem(prompts[index], index: index, totalCount: totalCount, isActive: index == activeIndex))
             )
         }
 
         segments.append(
             contentsOf: makeFoldedGroups(
                 prompts: prompts,
-                range: windowEnd ..< prompts.count,
+                range: windowEnd ..< totalCount,
                 bucketSize: configuration.groupBucketSize,
                 prefix: Tokens.bottomPrefix
             )
         )
         return segments
+    }
+
+    private static func makeDotItem(
+        _ input: ChatAnchorRailInput,
+        index: Int,
+        totalCount: Int,
+        isActive: Bool
+    ) -> ChatAnchorRailDotItem {
+        ChatAnchorRailDotItem(
+            messageID: input.id,
+            preview: input.preview,
+            index: index + 1,
+            totalCount: totalCount,
+            timestamp: input.timestamp,
+            isActive: isActive
+        )
     }
 
     private static func makeFoldedGroups(
@@ -124,17 +163,28 @@ package enum ChatAnchorRailFoldEngine {
         prefix: String
     ) -> [ChatAnchorRailSegment] {
         guard !range.isEmpty else { return [] }
+        let totalCount = prompts.count
         var groups: [ChatAnchorRailSegment] = []
         var cursor = range.lowerBound
         while cursor < range.upperBound {
             let bucketEnd = min(cursor + bucketSize, range.upperBound)
             let rangeLabel = "\(cursor + 1)\(Tokens.rangeDash)\(bucketEnd)"
+            let firstPrompt = prompts[cursor]
+            let lastPrompt = prompts[bucketEnd - 1]
+            let entries = (cursor ..< bucketEnd).map { idx in
+                makeDotItem(prompts[idx], index: idx, totalCount: totalCount, isActive: false)
+            }
             groups.append(
                 .foldedGroup(
-                    id: "\(prefix)\(Tokens.idSeparator)\(cursor)\(Tokens.idSeparator)\(bucketEnd)",
-                    firstMessageID: prompts[cursor].id,
-                    count: bucketEnd - cursor,
-                    rangeLabel: rangeLabel
+                    ChatAnchorRailGroupItem(
+                        id: "\(prefix)\(Tokens.idSeparator)\(cursor)\(Tokens.idSeparator)\(bucketEnd)",
+                        firstMessageID: firstPrompt.id,
+                        rangeLabel: rangeLabel,
+                        totalCount: totalCount,
+                        startTimestamp: firstPrompt.timestamp,
+                        endTimestamp: lastPrompt.timestamp,
+                        entries: entries
+                    )
                 )
             )
             cursor = bucketEnd

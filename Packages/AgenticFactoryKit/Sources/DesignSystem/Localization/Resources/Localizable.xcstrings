@@ -1346,23 +1346,6 @@
         }
       }
     },
-    "chat.timeline.anchorGroupTooltip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prompts %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Промпты %@"
-          }
-        }
-      }
-    },
     "chat.timeline.copyPath": {
       "extractionState": "manual",
       "localizations": {
@@ -18702,6 +18685,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Доверять рабочей области"
+          }
+        }
+      }
+    },
+    "chat.timeline.anchorPreviewCounter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld из %lld"
+          }
+        }
+      }
+    },
+    "chat.timeline.anchorGroupPreviewCounter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ из %lld"
+          }
+        }
+      }
+    },
+    "chat.timeline.scrollToBottomTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll to bottom"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прокрутить вниз"
           }
         }
       }

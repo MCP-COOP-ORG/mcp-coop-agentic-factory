@@ -7,11 +7,10 @@ package import DesignSystem
 package import Domain
 package import SwiftUI
 
-/// Бабл сообщения пользователя с адаптивной шириной, сворачиванием, контекстным меню чипов и поповером отката.
+/// Бабл сообщения пользователя с адаптивной шириной, объёмной тенью, сворачиванием и всегда видимыми действиями.
 package struct ChatUserTurnBubbleView: View, Equatable {
     @Environment(\.theme) private var theme
     @State private var isExpanded = false
-    @State private var isHovered = false
     @State private var revertFileChanges = false
 
     package let message: ConversationMessage
@@ -57,23 +56,19 @@ package struct ChatUserTurnBubbleView: View, Equatable {
     }
 
     package var body: some View {
-        VStack(alignment: .trailing, spacing: DSSpacing.xxs) {
+        VStack(alignment: .trailing, spacing: DSSpacing.xs) {
             bubbleCard
                 .frame(maxWidth: targetBubbleWidth, alignment: .trailing)
 
-            hoverActionBar
+            userActionFooter
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .onHover { hovering in
-            withAnimation(DSAnimation.hover) {
-                isHovered = hovering
-            }
-        }
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.turn(message.id))
     }
 
     private var bubbleCard: some View {
-        VStack(alignment: .trailing, spacing: DSSpacing.xs) {
+        let shape = RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
+        return VStack(alignment: .trailing, spacing: DSSpacing.sm) {
             if !message.mentions.isEmpty || !message.attachments.isEmpty {
                 chipsHeaderRow
             }
@@ -91,16 +86,10 @@ package struct ChatUserTurnBubbleView: View, Equatable {
                 )
             }
         }
-        .padding(.horizontal, DSSpacing.md)
-        .padding(.vertical, DSSpacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
-                .fill(theme.surfaceElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
-                .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
-        )
+        .padding(.horizontal, DSChatMetrics.bubblePaddingHorizontal)
+        .padding(.vertical, DSChatMetrics.bubblePaddingVertical)
+        .background(shape.fill(theme.surfaceElevated))
+        .dsChatBubbleElevation(in: shape)
         .contentShape(.rect(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius))
         .onTapGesture {
             guard message.isLongUserPrompt else { return }
@@ -154,6 +143,7 @@ package struct ChatUserTurnBubbleView: View, Equatable {
         Text(highlightedPromptText)
             .font(DSTypography.body)
             .foregroundStyle(theme.textPrimary)
+            .lineSpacing(DSChatMetrics.bodyLineSpacing)
             .lineLimit(shouldCollapse ? DSChatMetrics.userBubbleCollapsedLineLimit : nil)
             .fixedSize(horizontal: false, vertical: true)
             .multilineTextAlignment(.leading)
@@ -171,7 +161,7 @@ package struct ChatUserTurnBubbleView: View, Equatable {
             }
     }
 
-    private var hoverActionBar: some View {
+    private var userActionFooter: some View {
         HStack(spacing: DSSpacing.xs) {
             DSCopyIconButton(
                 tooltip: AppStrings.Chat.copyTooltip(manager: languageManager),
@@ -212,9 +202,7 @@ package struct ChatUserTurnBubbleView: View, Equatable {
                 }
             )
         }
-        .frame(height: DSChatMetrics.userHoverBarHeight)
-        .opacity(isHovered ? 1 : 0)
-        .allowsHitTesting(isHovered)
+        .frame(height: DSChatMetrics.userActionFooterHeight)
     }
 
     private var highlightedPromptText: AttributedString {

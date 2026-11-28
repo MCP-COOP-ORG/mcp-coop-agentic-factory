@@ -100,7 +100,7 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
     private var targetMaxBubbleWidth: CGFloat? {
         guard layout.containerWidth > 0 else { return nil }
         let available = max(0, layout.containerWidth - DSChatMetrics.avatarSizeRegular - DSSpacing.sm)
-        return available * DSChatMetrics.agentBubbleMaxWidthRatio
+        return min(available * DSChatMetrics.agentBubbleMaxWidthRatio, DSChatMetrics.agentBubbleMaxReadableWidth)
     }
 
     private var bubbleShape: UnevenRoundedRectangle {
@@ -185,10 +185,10 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
                 }
             }
         }
-        .padding(.horizontal, DSSpacing.md)
-        .padding(.vertical, DSSpacing.sm)
+        .padding(.horizontal, DSChatMetrics.bubblePaddingHorizontal)
+        .padding(.vertical, DSChatMetrics.bubblePaddingVertical)
         .background(bubbleShape.fill(theme.surfaceContent))
-        .overlay(bubbleShape.strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle))
+        .dsChatBubbleElevation(in: bubbleShape)
         .task(id: StreamingRevealKey(isStreaming: message.isStreaming, targetCount: message.text.count)) {
             await driveStreamingRevealLoop()
         }
@@ -201,6 +201,7 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
             Text(verbatim: displayedText)
                 .font(DSTypography.body)
                 .foregroundStyle(theme.textPrimary)
+                .lineSpacing(DSChatMetrics.bodyLineSpacing)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
@@ -212,21 +213,14 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
     }
 
     private var completedMarkdownBody: some View {
-        let blocks = ChatMarkdownBlockCache.shared.blocks(for: message.text)
-        return ForEach(blocks) { block in
-            switch block {
-            case let .textParagraph(_, text):
-                Text(ChatMarkdownBlockCache.shared.attributed(for: text))
-                    .font(DSTypography.body)
-                    .foregroundStyle(theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
-                    .textSelection(.enabled)
-
-            case let .codeBlock(blockID, language, code):
-                codeBlockCard(blockID: blockID, language: language, code: code)
-            }
+        DSMarkdownBlocksView(
+            turnID: message.id,
+            rawText: message.text,
+            languageManager: languageManager
+        ) { code in
+            ChatPasteboard.copy(code)
         }
+        .equatable()
     }
 
     private func driveStreamingRevealLoop() async {
@@ -254,46 +248,6 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
             max(StreamingTokens.minStepChars, lag / StreamingTokens.lagDivisor)
         )
         revealedCharCount = min(targetCount, revealedCharCount + step)
-    }
-
-    private func codeBlockCard(blockID: Int, language: String?, code: String) -> some View {
-        VStack(alignment: .leading, spacing: .zero) {
-            HStack(spacing: DSSpacing.xs) {
-                Text(verbatim: language?.trimmedNonEmpty ?? AppStrings.Chat
-                    .defaultCodeLanguage(manager: languageManager))
-                    .font(DSTypography.monoMicro)
-                    .foregroundStyle(theme.textMuted)
-                Spacer(minLength: 0)
-                DSCopyIconButton(
-                    tooltip: AppStrings.Chat.copyCodeTooltip(manager: languageManager),
-                    copiedTooltip: AppStrings.Chat.copiedTooltip(manager: languageManager),
-                    accessibilityID: AppAccessibilityIDs.Chat.copyCodeButton(turnID: message.id, blockID: blockID)
-                ) {
-                    ChatPasteboard.copy(code)
-                }
-            }
-            .padding(.horizontal, DSSpacing.sm)
-            .padding(.vertical, DSSpacing.xxs)
-            .background(theme.surfaceElevated)
-
-            DSDivider()
-
-            ScrollView([.horizontal, .vertical]) {
-                Text(verbatim: code)
-                    .font(DSTypography.monoCaption)
-                    .foregroundStyle(theme.textPrimary)
-                    .fixedSize(horizontal: true, vertical: true)
-                    .textSelection(.enabled)
-                    .padding(DSSpacing.sm)
-            }
-            .frame(maxHeight: DSChatMetrics.codeCardMaxHeight)
-            .background(theme.surfaceInput)
-        }
-        .clipShape(.rect(cornerRadius: DSRadius.md))
-        .overlay(
-            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
-        )
     }
 
     @ViewBuilder
@@ -374,7 +328,7 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
 
             if isCompactSummaryExpanded {
                 ScrollView(.vertical) {
-                    Text(ChatMarkdownBlockCache.shared.attributed(for: compaction.summaryMarkdown))
+                    Text(DSMarkdownBlockCache.shared.attributed(for: compaction.summaryMarkdown))
                         .font(DSTypography.caption)
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -415,44 +369,5 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
                 onRateTurn(message.id, rating)
             }
         }
-    }
-}
-
-/// Ограниченный по объёму `@MainActor`-кэш разобранных Markdown-блоков и `AttributedString` для бабблов чата.
-private final class ChatMarkdownBlockCache {
-    private nonisolated enum Limits {
-        static let maxEntries = 256
-    }
-
-    static let shared = ChatMarkdownBlockCache()
-
-    private var blocksByText: [String: [ConversationMarkdownBlock]] = [:]
-    private var attributedByText: [String: AttributedString] = [:]
-
-    func blocks(for text: String) -> [ConversationMarkdownBlock] {
-        if let cached = blocksByText[text] {
-            return cached
-        }
-        if blocksByText.count >= Limits.maxEntries {
-            blocksByText.removeAll(keepingCapacity: true)
-        }
-        let parsed = ConversationContentParser.parseMarkdownBlocks(from: text)
-        blocksByText[text] = parsed
-        return parsed
-    }
-
-    func attributed(for rawText: String) -> AttributedString {
-        if let cached = attributedByText[rawText] {
-            return cached
-        }
-        if attributedByText.count >= Limits.maxEntries {
-            attributedByText.removeAll(keepingCapacity: true)
-        }
-        let options = AttributedString.MarkdownParsingOptions(
-            interpretedSyntax: .inlineOnlyPreservingWhitespace
-        )
-        let parsed = (try? AttributedString(markdown: rawText, options: options)) ?? AttributedString(rawText)
-        attributedByText[rawText] = parsed
-        return parsed
     }
 }

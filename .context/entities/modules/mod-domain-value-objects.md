@@ -5,7 +5,7 @@ title: "Domain — Value Objects"
 summary: "Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry."
 layer: "Domain"
 status: "active"
-updated_at: "2026-11-27"
+updated_at: "2026-11-28"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -29,6 +29,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/BrowserViewportAndTelemetryModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ComposerTriggerScanner.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ContextGraphMissionMapModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationContentParser+LineDiff.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationContentParser.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationStepModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/HarnessControlDeckModels.swift"
@@ -68,7 +69,7 @@ Immutable Sendable value types modeling cognitive graph transitions, tool JSON s
 
 ## 1. Architectural Role
 - Defines structural types for [THK]/[DEC]/[EXC] routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diff computation, and user profile preferences.
-- Supplies deterministic formatting tokens and structural comparison primitives shared across runtime and inspector stores.
+- Supplies deterministic formatting tokens, structured Markdown block parsing (`ConversationContentParser`: headings, paragraphs, lists, blockquotes, thematic breaks, code fences), LCS line-diff statistics (`ConversationContentParser+LineDiff`), and structural comparison primitives shared across runtime and inspector stores.
 
 ## 2. Hard Invariants & Boundaries
 - Strictly stateless Equatable/Hashable/Sendable value types; forbids actors, mutable caches, subprocess calls, or TextKit/UI dependencies.

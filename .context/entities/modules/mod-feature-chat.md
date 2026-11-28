@@ -12,29 +12,13 @@ visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["chat-timeline", "prompt-composer", "interactive-cards"]
-source_files:
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptAutocompletePaletteView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerAttachmentStripView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerControlBarView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerDropHelper.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptNativeTextEditor.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatAgentTurnBubbleView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatConveyorCenterPillView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatInteractiveOverlayView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatOperationsStripView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatPromptAnchorRailView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatQueuedPromptBubbleView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineWidget+Blocks.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatUserTurnBubbleView.swift"
-test_files:
-  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/ChatTimelineViewTests.swift"
+source_files: []
+test_files: []
 relations:
-  - type: "USES"
-    target: "[[mod-design-system]]"
-  - type: "USES"
-    target: "[[mod-presentation-state]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-chat-composer]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-chat-timeline]]"
   - type: "USES"
     target: "[[con-slash-commands-and-at-mentions]]"
   - type: "USES"

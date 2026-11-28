@@ -68,7 +68,9 @@ package extension AppStrings {
             static let outcomeLearnSavedKey = "chat.timeline.outcomeLearnSaved"
             static let outcomeLearnDismissedKey = "chat.timeline.outcomeLearnDismissed"
             static let outcomePlanConfirmedKey = "chat.timeline.outcomePlanConfirmed"
-            static let anchorGroupTooltipKey = "chat.timeline.anchorGroupTooltip"
+            static let anchorPreviewCounterKey = "chat.timeline.anchorPreviewCounter"
+            static let anchorGroupPreviewCounterKey = "chat.timeline.anchorGroupPreviewCounter"
+            static let scrollToBottomTooltipKey = "chat.timeline.scrollToBottomTooltip"
             static let rateTurnPositiveTooltipKey = "chat.timeline.rateTurnPositiveTooltip"
             static let rateTurnNegativeTooltipKey = "chat.timeline.rateTurnNegativeTooltip"
             static let thinkingStatusKey = "chat.conveyor.thinkingStatus"
@@ -347,12 +349,34 @@ package extension AppStrings {
             tr(Tokens.outcomePlanConfirmedKey, manager: manager)
         }
 
-        package static func anchorGroupTooltip(rangeLabel: String, manager: LanguageManager? = nil) -> String {
+        package static func anchorPreviewCounter(
+            index: Int,
+            total: Int,
+            manager: LanguageManager? = nil
+        ) -> String {
             trFormat(
-                Tokens.anchorGroupTooltipKey,
+                Tokens.anchorPreviewCounterKey,
                 manager: manager,
-                rangeLabel
+                Int64(index),
+                Int64(total)
             )
+        }
+
+        package static func anchorGroupPreviewCounter(
+            rangeLabel: String,
+            total: Int,
+            manager: LanguageManager? = nil
+        ) -> String {
+            trFormat(
+                Tokens.anchorGroupPreviewCounterKey,
+                manager: manager,
+                rangeLabel,
+                Int64(total)
+            )
+        }
+
+        package static func scrollToBottomTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.scrollToBottomTooltipKey, manager: manager)
         }
 
         package static func rateTurnPositiveTooltip(manager: LanguageManager? = nil) -> String {

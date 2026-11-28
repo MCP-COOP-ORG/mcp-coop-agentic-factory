@@ -5,20 +5,15 @@
 
 package import SwiftUI
 
-private enum PopoverContainerTokens {
-    static let shadowRadius: CGFloat = 14
-    static let shadowYOffset: CGFloat = 6
-}
-
 /// Режим поверхности контейнера `DSPopoverContainer`.
-package enum DSPopoverSurface: Sendable {
+package enum DSPopoverSurface: Sendable, Equatable {
     /// Системный нативный Liquid Glass внутри SwiftUI `.popover` (macOS 26+).
     case nativeGlass
-    /// Непрозрачная карточная подложка для встроенных плавающих оверлеев.
-    case card
+    /// Самостоятельная Liquid Glass поверхность для плавающих оверлеев и hover-карточек (с опциональным хвостиком).
+    case floatingGlass(showsBottomTail: Bool = false)
 }
 
-/// Всплывающий контейнер поповера с поддержкой нативного Liquid Glass и карточного режима.
+/// Единый контейнер поповеров и плавающих карточек с нативным и автономным Liquid Glass.
 package struct DSPopoverContainer<Content: View>: View {
     @Environment(\.theme) private var theme
 
@@ -41,28 +36,33 @@ package struct DSPopoverContainer<Content: View>: View {
             content()
         }
         .padding(DSSpacing.md)
-        .frame(width: width)
+        .frame(width: width, alignment: .leading)
 
         switch surface {
         case .nativeGlass:
             stack
-        case .card:
-            stack
-                .background(
-                    RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                        .fill(theme.surfaceContent)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                        .strokeBorder(theme.borderHover, lineWidth: DSStroke.subtle)
-                )
-                .shadow(
-                    color: theme.cardShadowColor.opacity(DSOpacity.popoverShadow),
-                    radius: PopoverContainerTokens.shadowRadius,
-                    x: .zero,
-                    y: PopoverContainerTokens.shadowYOffset
-                )
+        case let .floatingGlass(showsBottomTail):
+            floatingGlassSurface(for: stack, showsBottomTail: showsBottomTail)
         }
+    }
+
+    private func floatingGlassSurface(for contentView: some View, showsBottomTail: Bool) -> some View {
+        let resolvedWidth = width ?? DSControlMetrics.popoverDefaultWidth
+        let tailHeight = showsBottomTail ? FloatingMenuPanelTokens.tailHeight : 0
+        let centeredTailInset = max(
+            0,
+            (resolvedWidth - FloatingMenuPanelTokens.tailWidth) * FloatingMenuPanelTokens.halfFactor
+        )
+        let shape = FloatingMenuBubbleShape(
+            cornerRadius: FloatingMenuPanelTokens.cornerRadius,
+            tailWidth: FloatingMenuPanelTokens.tailWidth,
+            tailHeight: tailHeight,
+            tailLeadingInset: centeredTailInset
+        )
+
+        return contentView
+            .padding(.bottom, tailHeight)
+            .floatingGlassBubbleSurface(in: shape, theme: theme)
     }
 }
 

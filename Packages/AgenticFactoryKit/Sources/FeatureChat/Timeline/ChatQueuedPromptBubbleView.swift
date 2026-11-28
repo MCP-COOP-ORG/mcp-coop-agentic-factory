@@ -46,7 +46,8 @@ struct ChatQueuedPromptBubbleView: View, Equatable {
     }
 
     private var bubbleCard: some View {
-        VStack(alignment: .trailing, spacing: DSSpacing.xs) {
+        let shape = RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
+        return VStack(alignment: .trailing, spacing: DSSpacing.sm) {
             if !item.resolvedMentions.isEmpty || !item.attachmentURLs.isEmpty {
                 chipsRow
             }
@@ -55,6 +56,7 @@ struct ChatQueuedPromptBubbleView: View, Equatable {
                 Text(verbatim: item.prompt)
                     .font(DSTypography.body)
                     .foregroundStyle(theme.textPrimary)
+                    .lineSpacing(DSChatMetrics.bodyLineSpacing)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             }
@@ -67,16 +69,10 @@ struct ChatQueuedPromptBubbleView: View, Equatable {
                 DSMessageStatusGlyph(status: .queued)
             }
         }
-        .padding(.horizontal, DSSpacing.md)
-        .padding(.vertical, DSSpacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
-                .fill(theme.surfaceElevated.opacity(DSChatMetrics.queuedBubbleOpacity))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius, style: .continuous)
-                .strokeBorder(theme.borderSubtle, lineWidth: DSStroke.subtle)
-        )
+        .padding(.horizontal, DSChatMetrics.bubblePaddingHorizontal)
+        .padding(.vertical, DSChatMetrics.bubblePaddingVertical)
+        .background(shape.fill(theme.surfaceElevated.opacity(DSChatMetrics.queuedBubbleOpacity)))
+        .dsChatBubbleElevation(in: shape)
     }
 
     private var chipsRow: some View {

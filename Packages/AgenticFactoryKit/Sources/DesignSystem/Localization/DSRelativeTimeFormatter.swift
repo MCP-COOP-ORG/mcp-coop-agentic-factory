@@ -38,6 +38,15 @@ package enum DSRelativeTimeFormatter {
         return date.formatted(style)
     }
 
+    /// Возвращает короткое локальное время формата `HH:mm` (например, `14:22`) для превью якорной навигации.
+    package static func shortClockTime(from date: Date, manager: LanguageManager? = nil) -> String {
+        let activeManager = manager ?? .shared
+        let style = Date.FormatStyle(locale: activeManager.activeLocale)
+            .hour(.twoDigits(amPM: .omitted))
+            .minute(.twoDigits)
+        return date.formatted(style)
+    }
+
     /// Возвращает компактную строку длительности операции (`420ms`, `3.2s`, `1m 12s`).
     package nonisolated static func duration(milliseconds: Int) -> String {
         let clamped = max(0, milliseconds)
