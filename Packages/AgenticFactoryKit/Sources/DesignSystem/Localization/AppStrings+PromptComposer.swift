@@ -14,6 +14,7 @@ package extension AppStrings {
             static let addContextImagesKey = "workspace.prompt.addContext.images"
             static let addContextConnectorsKey = "workspace.prompt.addContext.connectors"
             static let attachmentRemoveTooltipKey = "workspace.prompt.attachment.removeTooltip"
+            static let attachmentImageLimitExceededKey = "workspace.prompt.attachments.imageLimitExceeded"
             static let sendTooltipKey = "workspace.prompt.sendTooltip"
             static let stopTooltipKey = "workspace.prompt.stopTooltip"
             static let voiceTooltipKey = "workspace.prompt.voiceTooltip"
@@ -55,6 +56,13 @@ package extension AppStrings {
 
         package static func attachmentRemoveTooltip(manager: LanguageManager? = nil) -> String {
             tr(Tokens.attachmentRemoveTooltipKey, manager: manager)
+        }
+
+        package static func attachmentImageLimitExceeded(
+            _ maxCount: Int,
+            manager: LanguageManager? = nil
+        ) -> String {
+            trFormat(Tokens.attachmentImageLimitExceededKey, manager: manager, Int64(maxCount))
         }
 
         package static func sendTooltip(manager: LanguageManager? = nil) -> String {

@@ -42,9 +42,29 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         envLanguageManager ?? .shared
     }
 
+    private var hasStripContent: Bool {
+        !composerStore.attachments.isEmpty || !composerStore.selectedMentions.isEmpty
+    }
+
     package var body: some View {
         HStack(spacing: DSSpacing.md) {
             attachmentButton
+                .layoutPriority(1)
+
+            if hasStripContent {
+                PromptComposerAttachmentStripView(
+                    attachments: composerStore.attachments,
+                    mentions: composerStore.selectedMentions,
+                    languageManager: languageManager,
+                    onRemoveAttachment: { id in
+                        composerStore.removeAttachment(id: id)
+                    },
+                    onRemoveMention: { id in
+                        composerStore.removeMention(id: id)
+                    }
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             if let stickyMode = chatSession.activeStickyMode {
                 DSChip(
@@ -58,11 +78,15 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                         chatSession.dismissStickyMode()
                     }
                 )
+                .layoutPriority(1)
             }
 
             leadingControlAccessory
+                .layoutPriority(1)
 
-            Spacer(minLength: DSSpacing.xs)
+            if !hasStripContent {
+                Spacer(minLength: DSSpacing.xs)
+            }
 
             HStack(spacing: DSSpacing.md) {
                 permissionModeButton
@@ -72,6 +96,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                 }
                 submitActionButton
             }
+            .layoutPriority(1)
         }
     }
 

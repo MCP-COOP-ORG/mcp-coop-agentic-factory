@@ -29,6 +29,8 @@ struct PromptNativeTextEditor: NSViewRepresentable {
     let onConfirmAutocomplete: () -> Bool
     let onDismissAutocomplete: () -> Void
     let onSubmit: () -> Void
+    var onDropTargetedChange: (Bool) -> Void = { _ in }
+    var onAttachPayloads: ([ComposerDropPayload]) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -66,6 +68,13 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         applyAppearance(to: textView)
         applyEnabledState(to: textView)
         textView.string = text
+        let coordinator = context.coordinator
+        textView.onDropTargetedChange = { isTargeted in
+            coordinator.parent.onDropTargetedChange(isTargeted)
+        }
+        textView.onAttachPayloads = { payloads in
+            coordinator.parent.onAttachPayloads(payloads)
+        }
 
         scrollView.documentView = textView
         context.coordinator.textView = textView
@@ -192,10 +201,12 @@ struct PromptNativeTextEditor: NSViewRepresentable {
     }
 }
 
-/// Подкласс `NSTextView`, уважающий SwiftUI `@Environment(\.isEnabled)` и не регистрирующий `I-beam`, когда редактор
-/// отключён.
+/// Подкласс `NSTextView`, уважающий SwiftUI `@Environment(\.isEnabled)`, поддерживающий вставку файлов/картинок и
+/// передачу Drag & Drop вложений без текстовой вставки пути.
 private final class PromptComposerTextView: NSTextView {
     var isInteractionEnabled = true
+    var onDropTargetedChange: (Bool) -> Void = { _ in }
+    var onAttachPayloads: ([ComposerDropPayload]) -> Void = { _ in }
 
     override func resetCursorRects() {
         guard isInteractionEnabled else {
@@ -213,5 +224,60 @@ private final class PromptComposerTextView: NSTextView {
     override func mouseMoved(with event: NSEvent) {
         guard isInteractionEnabled else { return }
         super.mouseMoved(with: event)
+    }
+
+    override func paste(_ sender: Any?) {
+        guard isInteractionEnabled else { return }
+        let resolution = PromptComposerDropHelper.extractPasteboardPayloadsIfPreferred(from: NSPasteboard.general)
+        if resolution.handled {
+            onAttachPayloads(resolution.payloads)
+            return
+        }
+        super.paste(sender)
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard isInteractionEnabled else { return [] }
+        if PromptComposerDropHelper.containsAttachableContent(in: sender.draggingPasteboard) {
+            onDropTargetedChange(true)
+            return .copy
+        }
+        return super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard isInteractionEnabled else { return [] }
+        if PromptComposerDropHelper.containsAttachableContent(in: sender.draggingPasteboard) {
+            onDropTargetedChange(true)
+            return .copy
+        }
+        return super.draggingUpdated(sender)
+    }
+
+    override func draggingExited(_ sender: any NSDraggingInfo?) {
+        onDropTargetedChange(false)
+        super.draggingExited(sender)
+    }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard isInteractionEnabled else { return false }
+        if PromptComposerDropHelper.containsAttachableContent(in: sender.draggingPasteboard) {
+            return true
+        }
+        return super.prepareForDragOperation(sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        onDropTargetedChange(false)
+        guard isInteractionEnabled else { return false }
+        let pasteboard = sender.draggingPasteboard
+        if PromptComposerDropHelper.containsAttachableContent(in: pasteboard) {
+            let payloads = PromptComposerDropHelper.extractPasteboardPayloads(from: pasteboard)
+            if !payloads.isEmpty {
+                onAttachPayloads(payloads)
+            }
+            return true
+        }
+        return super.performDragOperation(sender)
     }
 }

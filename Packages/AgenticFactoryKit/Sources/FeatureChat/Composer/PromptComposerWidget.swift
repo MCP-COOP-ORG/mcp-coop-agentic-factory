@@ -5,6 +5,7 @@
 
 package import Domain
 package import SwiftUI
+internal import UniformTypeIdentifiers
 import DesignSystem
 import PresentationState
 
@@ -18,6 +19,7 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
     @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
+    @State private var isDropTargeted = false
 
     package init(
         showsControlBar: Bool = true,
@@ -61,8 +63,8 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
 
     package var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
-            if !composerStore.attachments.isEmpty || !composerStore.selectedMentions.isEmpty {
-                attachmentsAndMentionsStrip
+            if let maxImages = composerStore.attachmentLimitExceededCount {
+                attachmentLimitNotice(maxImages: maxImages)
             }
 
             inputArea
@@ -82,6 +84,16 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         }
         .padding(showsControlBar ? DSSpacing.md : .zero)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay {
+            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                .strokeBorder(theme.accentPrimary, lineWidth: DSControlMetrics.composerDropBorderWidth)
+                .opacity(isDropTargeted ? 1 : 0)
+                .allowsHitTesting(false)
+                .animation(DSAnimation.hover, value: isDropTargeted)
+        }
+        .onDrop(of: [UTType.fileURL, UTType.image], isTargeted: $isDropTargeted) { providers in
+            handleDropProviders(providers)
+        }
         .dsFloatingMenuPanel(
             isPresented: composerStore.isAutocompletePaletteVisible,
             hasSubmenu: hasActiveSubmenu,
@@ -113,35 +125,57 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         }
     }
 
-    private var attachmentsAndMentionsStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DSSpacing.xs) {
-                ForEach(composerStore.attachments) { attachment in
-                    DSChip(
-                        text: attachment.displayName,
-                        systemImage: AppSymbols.document,
-                        tone: .neutral,
-                        accessibilityID: AppAccessibilityIDs.PromptComposer.attachmentChip(attachment.id),
-                        onRemove: {
-                            composerStore.removeAttachment(id: attachment.id)
-                        }
-                    )
-                    .optionalHelp(AppStrings.PromptComposer.attachmentRemoveTooltip(manager: languageManager))
-                }
+    private func attachmentLimitNotice(maxImages: Int) -> some View {
+        HStack(spacing: DSSpacing.xs) {
+            Image(systemName: AppSymbols.statusWarning)
+                .font(.system(size: DSControlMetrics.buttonSizeS, weight: .semibold))
+                .foregroundStyle(theme.statusWarning)
 
-                ForEach(composerStore.selectedMentions) { mention in
-                    DSChip(
-                        text: mention.displayTitle,
-                        codePrefix: AppStrings.atMentionBadgeLabel(mention.badge, manager: languageManager),
-                        tone: theme.tone(for: mention.badge),
-                        accessibilityID: AppAccessibilityIDs.PromptComposer.mentionChip(mention.id),
-                        onRemove: {
-                            composerStore.removeMention(id: mention.id)
-                        }
-                    )
-                    .optionalHelp(AppStrings.PromptComposer.atMentionChipRemoveTooltip(manager: languageManager))
-                }
+            Text(AppStrings.PromptComposer.attachmentImageLimitExceeded(maxImages, manager: languageManager))
+                .font(DSTypography.caption)
+                .foregroundStyle(theme.textPrimary)
+
+            Spacer(minLength: DSSpacing.xs)
+
+            Button {
+                composerStore.dismissAttachmentLimitNotice()
+            } label: {
+                Image(systemName: AppSymbols.clearText)
+                    .font(.system(size: DSControlMetrics.composerAttachmentRemoveSize))
+                    .foregroundStyle(theme.textMuted)
             }
+            .buttonStyle(.plain)
+            .help(AppStrings.PromptComposer.attachmentRemoveTooltip(manager: languageManager))
+        }
+        .padding(.horizontal, DSSpacing.sm)
+        .padding(.vertical, DSSpacing.xs)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous)
+                .fill(theme.subtleFillColor(for: .warning))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DSRadius.xs, style: .continuous)
+                .strokeBorder(theme.subtleBorderColor(for: .warning), lineWidth: DSStroke.subtle)
+        )
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.attachmentLimitNotice)
+    }
+
+    private func handleDropProviders(_ providers: [NSItemProvider]) -> Bool {
+        guard PromptComposerDropHelper.canAcceptDrop(providers: providers) else {
+            return false
+        }
+        Task {
+            let drafts = await PromptComposerDropHelper.extractDrafts(from: providers)
+            composerStore.addAttachmentDrafts(drafts)
+        }
+        return true
+    }
+
+    private func handleAttachPayloads(_ payloads: [ComposerDropPayload]) {
+        guard !payloads.isEmpty else { return }
+        Task {
+            let drafts = await PromptComposerDropHelper.materializeDrafts(from: payloads)
+            composerStore.addAttachmentDrafts(drafts)
         }
     }
 
@@ -156,43 +190,53 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                     .allowsHitTesting(false)
             }
 
-            PromptNativeTextEditor(
-                text: composerStore.draftText,
-                cursorUTF16Offset: composerStore.cursorUTF16Offset,
-                isAutocompleteVisible: composerStore.isAutocompletePaletteVisible,
-                accessibilityID: AppAccessibilityIDs.PromptComposer.textEditor,
-                onTextAndCursorChange: { newText, caretOffset in
-                    composerStore.updateDraftText(newText, cursorUTF16Offset: caretOffset)
-                },
-                onCursorChange: { caretOffset in
-                    composerStore.updateCursorUTF16Offset(caretOffset)
-                },
-                onMoveUp: {
-                    composerStore.moveAutocompleteSelectionUp()
-                },
-                onMoveDown: {
-                    composerStore.moveAutocompleteSelectionDown()
-                },
-                onOpenSubmenu: {
-                    composerStore.openAutocompleteSubmenu()
-                },
-                onCloseSubmenu: {
-                    composerStore.closeAutocompleteSubmenu()
-                },
-                onConfirmAutocomplete: {
-                    composerStore.confirmAutocompleteSelection()
-                },
-                onDismissAutocomplete: {
-                    composerStore.dismissAutocompletePalette()
-                },
-                onSubmit: {
-                    guard composerStore.canSubmit else { return }
-                    dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
-                }
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            promptTextEditor
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var promptTextEditor: some View {
+        PromptNativeTextEditor(
+            text: composerStore.draftText,
+            cursorUTF16Offset: composerStore.cursorUTF16Offset,
+            isAutocompleteVisible: composerStore.isAutocompletePaletteVisible,
+            accessibilityID: AppAccessibilityIDs.PromptComposer.textEditor,
+            onTextAndCursorChange: { newText, caretOffset in
+                composerStore.updateDraftText(newText, cursorUTF16Offset: caretOffset)
+            },
+            onCursorChange: { caretOffset in
+                composerStore.updateCursorUTF16Offset(caretOffset)
+            },
+            onMoveUp: {
+                composerStore.moveAutocompleteSelectionUp()
+            },
+            onMoveDown: {
+                composerStore.moveAutocompleteSelectionDown()
+            },
+            onOpenSubmenu: {
+                composerStore.openAutocompleteSubmenu()
+            },
+            onCloseSubmenu: {
+                composerStore.closeAutocompleteSubmenu()
+            },
+            onConfirmAutocomplete: {
+                composerStore.confirmAutocompleteSelection()
+            },
+            onDismissAutocomplete: {
+                composerStore.dismissAutocompletePalette()
+            },
+            onSubmit: {
+                guard composerStore.canSubmit else { return }
+                dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
+            },
+            onDropTargetedChange: { targeted in
+                isDropTargeted = targeted
+            },
+            onAttachPayloads: { payloads in
+                handleAttachPayloads(payloads)
+            }
+        )
     }
 }
 

@@ -10,7 +10,10 @@ package extension AppAccessibilityIDs {
         private enum Tokens {
             static let scope = "composer"
             static let textEditor = "textEditor"
+            static let attachmentStrip = "attachmentStrip"
             static let attachmentChip = "attachmentChip"
+            static let attachmentRemoveButton = "attachmentRemoveButton"
+            static let attachmentLimitNotice = "attachmentLimitNotice"
             static let mentionChip = "mentionChip"
             static let addContextButton = "addContextButton"
             static let addContextFiles = "addContextFiles"
@@ -31,6 +34,8 @@ package extension AppAccessibilityIDs {
         }
 
         package static let textEditor = scopedID(Tokens.scope, Tokens.textEditor)
+        package static let attachmentStrip = scopedID(Tokens.scope, Tokens.attachmentStrip)
+        package static let attachmentLimitNotice = scopedID(Tokens.scope, Tokens.attachmentLimitNotice)
         package static let addContextButton = scopedID(Tokens.scope, Tokens.addContextButton)
         package static let addContextFiles = scopedID(Tokens.scope, Tokens.addContextFiles)
         package static let addContextImages = scopedID(Tokens.scope, Tokens.addContextImages)
@@ -46,6 +51,10 @@ package extension AppAccessibilityIDs {
 
         package static func attachmentChip(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.attachmentChip, item: id.uuidString)
+        }
+
+        package static func attachmentRemoveButton(_ id: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.attachmentRemoveButton, item: id.uuidString)
         }
 
         package static func mentionChip(_ id: String) -> String {

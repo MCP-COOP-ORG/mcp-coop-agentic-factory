@@ -32,23 +32,6 @@ package struct PromptAutocompleteCatalogs: Equatable {
     )
 }
 
-/// Прикреплённый пользователем файл или изображение в черновике промпта до отправки хода.
-package struct ComposerAttachmentDraft: Identifiable, Equatable {
-    package let id: UUID
-    package let fileURL: URL
-    package let displayName: String
-
-    package init(
-        id: UUID = UUID(),
-        fileURL: URL,
-        displayName: String? = nil
-    ) {
-        self.id = id
-        self.fileURL = fileURL
-        self.displayName = displayName ?? fileURL.lastPathComponent
-    }
-}
-
 /// Изолированный черновик композера для конкретной чат-сессии.
 package struct ComposerSessionDraft: Equatable {
     package var draftText: String
@@ -82,6 +65,7 @@ package struct PromptComposerActionPort {
 
     package var loadAutocompleteCatalogs: @MainActor (_ sessionID: UUID?) async throws -> PromptAutocompleteCatalogs
     package var pickAttachmentFiles: @MainActor (_ mode: PromptContextAttachmentMode) async -> [ComposerAttachmentDraft]
+    package var cleanupTemporaryAttachment: @Sendable (_ fileURL: URL) async -> Void
     package var startVoiceRecording: VoiceStartHandler
     package var stopVoiceRecording: @MainActor () async -> Void
 
@@ -90,11 +74,13 @@ package struct PromptComposerActionPort {
             -> PromptAutocompleteCatalogs = { _ in .empty },
         pickAttachmentFiles: @escaping @MainActor (_ mode: PromptContextAttachmentMode) async
             -> [ComposerAttachmentDraft] = { _ in [] },
+        cleanupTemporaryAttachment: @escaping @Sendable (_ fileURL: URL) async -> Void = { _ in },
         startVoiceRecording: @escaping VoiceStartHandler = { _ in },
         stopVoiceRecording: @escaping @MainActor () async -> Void = {}
     ) {
         self.loadAutocompleteCatalogs = loadAutocompleteCatalogs
         self.pickAttachmentFiles = pickAttachmentFiles
+        self.cleanupTemporaryAttachment = cleanupTemporaryAttachment
         self.startVoiceRecording = startVoiceRecording
         self.stopVoiceRecording = stopVoiceRecording
     }
@@ -132,13 +118,14 @@ package final class PromptComposerStore: SessionScopedStore {
     package internal(set) var highlightedSubmenuIndex: Int = 0
     package internal(set) var keyboardScrollNonce: Int = 0
     package private(set) var selectedMentions: [AtMentionAttachment]
-    package private(set) var attachments: [ComposerAttachmentDraft]
+    package internal(set) var attachments: [ComposerAttachmentDraft]
+    package internal(set) var attachmentLimitExceededCount: Int?
     package private(set) var voiceState: VoiceRecordingState = .idle
     package var bottomInputMode: WorkspaceBottomInputMode = .prompt
     package private(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
     package private(set) var lastErrorMessage: String?
 
-    @ObservationIgnored private let port: PromptComposerActionPort
+    @ObservationIgnored let port: PromptComposerActionPort
     @ObservationIgnored private var speechAccumulator = PromptSpeechTranscriptAccumulator()
     @ObservationIgnored private var inlineInsertedMentionIDs: Set<String> = []
     @ObservationIgnored var dismissedTriggerSignature: String?
@@ -207,6 +194,7 @@ package final class PromptComposerStore: SessionScopedStore {
         selectedMentions = restored.selectedMentions
         inlineInsertedMentionIDs = restored.inlineInsertedMentionIDs
         attachments = restored.attachments
+        attachmentLimitExceededCount = nil
         localPermissionMode = restored.localPermissionMode
         dismissedTriggerSignature = nil
         speechAccumulator = PromptSpeechTranscriptAccumulator()
@@ -228,7 +216,9 @@ package final class PromptComposerStore: SessionScopedStore {
 
     /// Удаляет сохранённый черновик удалённой сессии (и сбрасывает `activeSessionID`, если она была активна).
     package func evictSession(_ sessionID: UUID) {
-        draftsBySessionID.removeValue(forKey: sessionID)
+        if let evicted = draftsBySessionID.removeValue(forKey: sessionID) {
+            cleanupTemporaryAttachments(evicted.attachments)
+        }
         if activeSessionID == sessionID {
             activeSessionID = nil
         }
@@ -309,18 +299,7 @@ package final class PromptComposerStore: SessionScopedStore {
         recomputeAutocompleteMatches()
     }
 
-    // MARK: - Вложения и голосовая диктовка
-
-    package func pickAttachments(mode: PromptContextAttachmentMode = .files) async {
-        let picked = await port.pickAttachmentFiles(mode)
-        for item in picked where !attachments.contains(where: { $0.fileURL == item.fileURL }) {
-            attachments.append(item)
-        }
-    }
-
-    package func removeAttachment(id: UUID) {
-        attachments.removeAll { $0.id == id }
-    }
+    // MARK: - Голосовая диктовка
 
     package func startVoiceRecording() async {
         guard !voiceState.isActive else { return }
@@ -379,19 +358,23 @@ package final class PromptComposerStore: SessionScopedStore {
             invokedSlashCommand: parseLeadingSlashCommand(in: trimmedPrompt)
         )
 
-        resetComposerDraft()
+        resetComposerDraft(cleanupTemporaryFiles: false)
         if activeSessionID == nil {
             newChatDraft = ComposerSessionDraft(localPermissionMode: localPermissionMode)
         }
         return submission
     }
 
-    package func resetComposerDraft() {
+    package func resetComposerDraft(cleanupTemporaryFiles: Bool = true) {
+        if cleanupTemporaryFiles {
+            cleanupTemporaryAttachments(attachments)
+        }
         draftText = ""
         cursorUTF16Offset = nil
         selectedMentions = []
         inlineInsertedMentionIDs = []
         attachments = []
+        attachmentLimitExceededCount = nil
         dismissedTriggerSignature = nil
         speechAccumulator = PromptSpeechTranscriptAccumulator()
         clearAutocompleteState()
@@ -440,6 +423,7 @@ package final class PromptComposerStore: SessionScopedStore {
                 .map(\.id)
         )
         attachments = attachmentDrafts
+        attachmentLimitExceededCount = nil
         dismissedTriggerSignature = nil
         recomputeAutocompleteMatches()
     }

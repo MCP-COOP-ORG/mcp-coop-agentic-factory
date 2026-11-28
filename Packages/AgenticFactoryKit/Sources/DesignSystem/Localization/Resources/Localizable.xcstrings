@@ -17474,6 +17474,24 @@
         }
       }
     },
+    "workspace.prompt.attachments.imageLimitExceeded": {
+      "comment": "Warning banner when user tries to attach more than the maximum allowed image count",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum %lld images per message"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимум %lld изображения в одном сообщении"
+          }
+        }
+      }
+    },
     "workspace.prompt.connectorsPicker.empty": {
       "comment": "Empty state text when no MCP resources are available to attach",
       "extractionState": "manual",

@@ -167,6 +167,9 @@ enum LiveChatAndComposerPorts {
                     ComposerAttachmentDraft(fileURL: fileURL)
                 }
             },
+            cleanupTemporaryAttachment: { fileURL in
+                await removeTemporaryAttachmentFile(at: fileURL)
+            },
             startVoiceRecording: { onSegment in
                 services.activeVoiceTranscriptionTask?.cancel()
                 let stream = services.speechService.startTranscribing(
@@ -192,5 +195,10 @@ enum LiveChatAndComposerPorts {
                 await services.speechService.stopTranscribing()
             }
         )
+    }
+
+    @concurrent
+    private static func removeTemporaryAttachmentFile(at fileURL: URL) async {
+        try? FileManager.default.removeItem(at: fileURL)
     }
 }

@@ -51,6 +51,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Ports.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore+Projections.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ProjectsStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore+Attachments.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore+Autocomplete.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SessionScopedStoreGuard.swift"
@@ -63,6 +64,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchStateContainer.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/HarnessControlDeckFeaturesTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/PromptComposerDropAndStripTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/AppWorkspaceContextTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAnchorRailModelTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAndPromptComposerStoresTests.swift"
@@ -84,6 +86,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PipelineQuickMetricsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreSearchAndArchiveTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PromptComposerAttachmentsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/TelemetryObservatoryProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/TelemetryQuotaRingsProjectionTests.swift"
@@ -122,4 +125,4 @@ Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter 
 
 ## 3. State & Data Rules
 - Isolates live turn buffers (`ChatSessionStore.liveStateBySessionID` with single-SSOT chronological `liveTimelineEntries`), composer drafts (`PromptComposerStore.draftsBySessionID`), and pipeline activity (`OrchestrationStore.liveActivityBySessionID`) per `sessionID`; on `S1 -> S2` switch, `prepareForSessionSwitch` clears stale `S1` state immediately, buffers incoming `S2` events in `pendingHydrationEvents` until `loadTimeline` replays them, and routes `.submitCurrentPrompt(sessionID:)` strictly to the explicit `sessionID`.
-- Enforces stale-await `activeSessionID == sessionID` guards, safe active-turn cancellation with non-empty queue pause on Undo rollback, running-first sorting in `ProjectsStore`, and reference-counted `activeLoadCount`/`activeBusyCount` spinners across async loaders while preserving accumulated `securityAuditEvents` across snapshot refreshes.
+- Enforces stale-await `activeSessionID == sessionID` guards, safe active-turn cancellation with non-empty queue pause on Undo rollback, running-first sorting in `ProjectsStore`, `PromptComposerAttachmentConfig.maxImageAttachments` (3-image draft cap independent of documents, standardized-URL deduplication, and temp-PNG cleanup delegated through `PromptComposerActionPort.cleanupTemporaryAttachment` on discard/removal while preserving draft files until submit handoff), and reference-counted `activeLoadCount`/`activeBusyCount` spinners across async loaders while preserving accumulated `securityAuditEvents` across snapshot refreshes.

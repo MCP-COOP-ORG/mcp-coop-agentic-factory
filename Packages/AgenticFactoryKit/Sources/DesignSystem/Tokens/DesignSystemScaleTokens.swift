@@ -65,6 +65,9 @@ package nonisolated enum DSControlMetrics {
     package static let codeLineHeight: CGFloat = 20
     package static let barIconSize: CGFloat = 14
     package static let barTitleCharacterLimit: Int = 24
+    package static let composerAttachmentThumbSize: CGFloat = 22
+    package static let composerAttachmentRemoveSize: CGFloat = 12
+    package static let composerDropBorderWidth: CGFloat = 1.5
     package static let buttonSizeS: CGFloat = 10
     package static let buttonSizeM: CGFloat = 14
     package static let buttonSizeL: CGFloat = 18
