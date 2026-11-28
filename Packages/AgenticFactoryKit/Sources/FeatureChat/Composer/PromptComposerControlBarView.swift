@@ -202,11 +202,11 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                 }
             }
         } label: {
-            DSButtonLabel(leadingSymbol: isRecording ? AppSymbols.stop : AppSymbols.microphone)
+            DSButtonLabel(leadingSymbol: isRecording ? AppSymbols.stopCircle : AppSymbols.microphone)
         }
         .buttonStyle(.ds(.bare(
             tone: isRecording ? .danger : .neutral,
-            size: .m,
+            size: .l,
             behavior: DSButtonBehavior(isActive: isRecording, tooltip: tooltip)
         )))
         .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.voiceButton)
@@ -218,11 +218,11 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                 await chatSession.cancelTurn()
             }
         } label: {
-            DSButtonLabel(leadingSymbol: AppSymbols.stop)
+            DSButtonLabel(leadingSymbol: AppSymbols.stopCircle)
         }
         .buttonStyle(.ds(.bare(
             tone: .danger,
-            size: .m,
+            size: .l,
             behavior: DSButtonBehavior(
                 isActive: true,
                 tooltip: AppStrings.PromptComposer.stopTooltip(manager: languageManager)
@@ -231,10 +231,16 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.sendStopButton)
     }
 
-    /// Единая круглая кнопка отправки/постановки в очередь: меняет только иконку, подсказку и accessibilityID.
+    /// Единая кнопка отправки/постановки в очередь через `DSButtonStyle.bare`: меняет контурную/залитую иконку,
+    /// подсказку и accessibilityID.
     private var submitActionButton: some View {
         let isQueueing = chatSession.isTurnInFlight
         let isReady = composerStore.canSubmit
+        let symbolName = if isQueueing {
+            isReady ? AppSymbols.queueFilled : AppSymbols.queue
+        } else {
+            isReady ? AppSymbols.sendFilled : AppSymbols.send
+        }
         let tooltip = isQueueing
             ? AppStrings.PromptComposer.queueButtonTooltip(
                 queuedCount: chatSession.queuedPrompts.count,
@@ -245,11 +251,11 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         return Button {
             submitDraftAction()
         } label: {
-            DSButtonLabel(leadingSymbol: isQueueing ? AppSymbols.textAppend : AppSymbols.send)
+            DSButtonLabel(leadingSymbol: symbolName)
         }
-        .buttonStyle(.ds(.circleFilled(
+        .buttonStyle(.ds(.bare(
             tone: .accent,
-            size: .m,
+            size: .l,
             behavior: DSButtonBehavior(isActive: isReady, tooltip: tooltip)
         )))
         .disabled(!isReady)

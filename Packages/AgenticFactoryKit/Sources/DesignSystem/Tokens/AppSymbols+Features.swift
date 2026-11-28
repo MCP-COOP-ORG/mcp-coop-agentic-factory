@@ -21,7 +21,6 @@ package nonisolated extension AppSymbols {
     static let clock = "clock"
     static let pause = "pause.fill"
     static let forward = "forward.fill"
-    static let textAppend = "text.append"
 
     // Проекты и сессии
     static let newConversation = "plus.bubble"
@@ -113,12 +112,12 @@ package nonisolated extension AppSymbols {
         statusSuccess, statusInfo, statusWarning, statusError, securityShield,
         pin, pinFilled, infoOutline, cpu, serverRack, link, bolt, gripDots,
         folder, document,
-        send, microphone, stop, terminal, chatBubble, sparkles,
+        send, sendFilled, queue, queueFilled, microphone, stop, stopCircle, terminal, chatBubble, sparkles,
         gitBranch, gitWorktree, undo, openExternalApp,
         changeAdded, changeModified, changeDeleted,
         paperclip, photo, globe, wrench, wandAndStars, copy, chevronUp,
         thumbsUp, thumbsUpFill, thumbsDown, thumbsDownFill,
-        clock, pause, forward, textAppend,
+        clock, pause, forward,
         newConversation, newFolder, revealInFinder,
         archive, unarchive, pencil, trash, markRead, markUnread, trustToggle,
         refresh, contextGraph, lensArchitecture, lensTokens, lensHealth,

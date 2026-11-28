@@ -49,9 +49,13 @@ package nonisolated enum AppSymbols {
     package static let document = "doc.text"
 
     // Чат, промпт и терминал
-    package static let send = "arrow.up"
-    package static let microphone = "mic"
+    package static let send = "arrow.forward.circle"
+    package static let sendFilled = "arrow.forward.circle.fill"
+    package static let queue = "list.bullet.circle"
+    package static let queueFilled = "list.bullet.circle.fill"
+    package static let microphone = "mic.circle"
     package static let stop = "stop.fill"
+    package static let stopCircle = "stop.circle"
     package static let terminal = "terminal"
     package static let chatBubble = "text.bubble"
     package static let sparkles = "sparkles"

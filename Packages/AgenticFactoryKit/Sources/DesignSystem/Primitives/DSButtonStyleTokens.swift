@@ -5,25 +5,10 @@
 
 package import SwiftUI
 
-/// Три базовых представления кнопки: чистая без фона (`.bare`), в капсуле (`.pill`) и круглая с заливкой
-/// (`.circleFilled`).
+/// Два базовых представления кнопки: чистая без фона (`.bare`) и в капсуле (`.pill`).
 package nonisolated enum DSButtonPresentation: String, CaseIterable, Sendable {
     case bare
     case pill
-    case circleFilled
-}
-
-private nonisolated enum DSCircleButtonTokens {
-    static let diameterS: CGFloat = 22
-    static let diameterM: CGFloat = 26
-    static let diameterL: CGFloat = 30
-    static let iconSizeS: CGFloat = 10
-    static let iconSizeM: CGFloat = 12
-    static let iconSizeL: CGFloat = 14
-    static let highlightBorderOpacity: Double = 0.28
-    static let shadowOpacity: Double = 0.36
-    static let shadowRadius: CGFloat = 6
-    static let shadowYOffset: CGFloat = 2
 }
 
 /// Три унифицированных размера кнопок `DSButtonStyle` (`S = 10pt`, `M = 14pt`, `L = 18pt`).
@@ -38,22 +23,6 @@ package nonisolated enum DSButtonSize: String, CaseIterable, Sendable {
         case .s: DSControlMetrics.buttonSizeS
         case .m: DSControlMetrics.buttonSizeM
         case .l: DSControlMetrics.buttonSizeL
-        }
-    }
-
-    var circleDiameter: CGFloat {
-        switch self {
-        case .s: DSCircleButtonTokens.diameterS
-        case .m: DSCircleButtonTokens.diameterM
-        case .l: DSCircleButtonTokens.diameterL
-        }
-    }
-
-    var circleIconSize: CGFloat {
-        switch self {
-        case .s: DSCircleButtonTokens.iconSizeS
-        case .m: DSCircleButtonTokens.iconSizeM
-        case .l: DSCircleButtonTokens.iconSizeL
         }
     }
 
@@ -136,15 +105,6 @@ package extension DSButtonConfiguration {
     ) -> Self {
         Self(presentation: .pill, tone: tone, size: size, behavior: behavior)
     }
-
-    /// Круглая акцентная кнопка с объёмной заливкой и мягкой тенью в активном состоянии.
-    static func circleFilled(
-        tone: DSTone = .accent,
-        size: DSButtonSize = .m,
-        behavior: DSButtonBehavior = .standard
-    ) -> Self {
-        Self(presentation: .circleFilled, tone: tone, size: size, behavior: behavior)
-    }
 }
 
 /// Мгновенное интерактивное состояние кнопки для детерминированного расчёта токенов.
@@ -180,9 +140,6 @@ package nonisolated struct DSButtonResolvedTokens: Sendable, Equatable {
     package let borderWidth: CGFloat
     package let opacity: Double
     package let scale: CGFloat
-    package let shadowColor: Color
-    package let shadowRadius: CGFloat
-    package let shadowYOffset: CGFloat
 }
 
 /// Детерминированный `@MainActor`-резолвер единого стиля кнопок поверх `ThemePalette`.
@@ -195,7 +152,7 @@ package enum DSButtonTokenResolver {
         let isInteractiveHovered: Bool
     }
 
-    /// Вычисляет визуальные токены кнопки для `.bare`, `.pill` и `.circleFilled` с любым `DSTone`.
+    /// Вычисляет визуальные токены кнопки для `.bare` и `.pill` с любым `DSTone`.
     package static func resolve(
         theme: ThemePalette,
         configuration: DSButtonConfiguration,
@@ -203,15 +160,6 @@ package enum DSButtonTokenResolver {
     ) -> DSButtonResolvedTokens {
         let isInteractivePressed = state.isPressed && state.isInteractive
         let scale: CGFloat = isInteractivePressed ? DSControlMetrics.pressedScale : 1.0
-
-        if configuration.presentation == .circleFilled {
-            return resolveCircleFilled(
-                theme: theme,
-                tone: configuration.tone,
-                isActive: state.isActive && state.isInteractive,
-                scale: scale
-            )
-        }
 
         let context = ResolveContext(
             theme: theme,
@@ -227,33 +175,7 @@ package enum DSButtonTokenResolver {
             border: resolveBorder(context),
             borderWidth: configuration.presentation == .pill ? DSStroke.subtle : .zero,
             opacity: state.isDisabled ? DSOpacity.disabled : 1.0,
-            scale: scale,
-            shadowColor: .clear,
-            shadowRadius: .zero,
-            shadowYOffset: .zero
-        )
-    }
-
-    private static func resolveCircleFilled(
-        theme: ThemePalette,
-        tone: DSTone,
-        isActive: Bool,
-        scale: CGFloat
-    ) -> DSButtonResolvedTokens {
-        let accent = theme.toneColor(for: tone)
-        let foreground = isActive ? theme.textOnAccent : theme.textMuted
-        return DSButtonResolvedTokens(
-            foreground: foreground,
-            iconForeground: foreground,
-            background: isActive ? accent : theme.surfaceElevated,
-            border: isActive ? theme.textOnAccent.opacity(DSCircleButtonTokens.highlightBorderOpacity) : theme
-                .borderSubtle,
-            borderWidth: DSStroke.subtle,
-            opacity: 1.0,
-            scale: scale,
-            shadowColor: isActive ? accent.opacity(DSCircleButtonTokens.shadowOpacity) : .clear,
-            shadowRadius: isActive ? DSCircleButtonTokens.shadowRadius : .zero,
-            shadowYOffset: isActive ? DSCircleButtonTokens.shadowYOffset : .zero
+            scale: scale
         )
     }
 

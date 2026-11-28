@@ -38,29 +38,21 @@ private extension DSButtonStyle {
                     isDisabled: !isEnabled
                 )
             )
-            let isCircle = styleConfig.presentation == .circleFilled
-            let iconPointSize = isCircle ? styleConfig.size.circleIconSize : styleConfig.size.pointSize
-            let minDimension = isCircle ? styleConfig.size.circleDiameter : styleConfig.size.pointSize
+            let iconPointSize = styleConfig.size.pointSize
 
             buttonConfiguration.label
-                .font(.system(size: iconPointSize, weight: isCircle ? .bold : .semibold))
+                .font(.system(size: iconPointSize, weight: .semibold))
                 .foregroundStyle(tokens.iconForeground)
                 .environment(\.dsButtonForeground, tokens.foreground)
                 .environment(\.dsButtonIconSize, iconPointSize)
                 .padding(.horizontal, styleConfig.horizontalPadding)
                 .padding(.vertical, styleConfig.verticalPadding)
                 .frame(
-                    minWidth: minDimension,
-                    minHeight: minDimension
+                    minWidth: iconPointSize,
+                    minHeight: iconPointSize
                 )
                 .background(presentationBackground(tokens))
                 .overlay(presentationBorder(tokens))
-                .shadow(
-                    color: tokens.shadowColor,
-                    radius: tokens.shadowRadius,
-                    x: .zero,
-                    y: tokens.shadowYOffset
-                )
                 .opacity(tokens.opacity)
                 .scaleEffect(tokens.scale)
                 .animation(DSAnimation.hover, value: isHovered)
@@ -98,7 +90,6 @@ private extension DSButtonStyle {
             switch styleConfig.presentation {
             case .bare: nil
             case .pill: AnyShape(Capsule(style: .continuous))
-            case .circleFilled: AnyShape(Circle())
             }
         }
     }
@@ -110,7 +101,6 @@ private extension View {
         switch presentation {
         case .bare: contentShape(.rect)
         case .pill: contentShape(Capsule(style: .continuous))
-        case .circleFilled: contentShape(.circle)
         }
     }
 
