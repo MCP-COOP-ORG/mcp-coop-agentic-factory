@@ -37,6 +37,7 @@ package final class BrowserSessionRegistry {
         dlpScrubber: OutputDLPScrubber = OutputDLPScrubber(),
         auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
         securityPolicyProvider: (@MainActor () -> ProjectSecurityPolicy)? = nil,
+        downloadApprovalHandler: QuarantinedWebDownloadHandler.DownloadApprovalHandler? = nil,
         sessionFactory: SessionFactory? = nil
     ) {
         self.egressProxyService = egressProxyService
@@ -57,7 +58,8 @@ package final class BrowserSessionRegistry {
                 artifactStore: store,
                 dlpScrubber: dlpScrubber,
                 auditLogger: auditLogger,
-                securityPolicyProvider: securityPolicyProvider
+                securityPolicyProvider: securityPolicyProvider,
+                downloadApprovalHandler: downloadApprovalHandler
             )
         }
     }
@@ -116,9 +118,7 @@ package final class BrowserSessionRegistry {
     /// Уничтожает эфемерную сессию браузера, очищая временные staging-папки и синхронизируя разрешённые порты прокси.
     package func invalidateSession(_ sessionID: UUID) async {
         guard let removed = sessionsByID.removeValue(forKey: sessionID) else { return }
-        if let webViewProvider = removed as? any HardenedWebViewProviding {
-            webViewProvider.webView.stopLoading()
-        }
+        removed.invalidate()
         try? FileManager.default.removeItem(at: SandboxTokens.browserUploadStagingDirectoryURL(sessionID: sessionID))
         try? FileManager.default.removeItem(at: SandboxTokens.browserDownloadStagingDirectoryURL(sessionID: sessionID))
         await refreshAllowedLoopbackPorts()

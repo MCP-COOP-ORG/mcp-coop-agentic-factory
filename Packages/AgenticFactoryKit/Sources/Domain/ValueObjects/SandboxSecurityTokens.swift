@@ -28,6 +28,7 @@ package enum SandboxSecurityTokens: Sendable {
     package static let defaultConcurrentSandboxes = 2
 
     package static let millisecondsPerSecond = SharedUnitTokens.millisecondsPerSecondInt
+    package static let appShutdownTimeoutSeconds = 4
     package static let httpSchemePrefix = "http://"
     package static let httpsSchemePrefix = "https://"
 

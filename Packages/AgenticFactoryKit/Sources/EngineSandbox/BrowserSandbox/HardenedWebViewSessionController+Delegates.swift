@@ -10,6 +10,10 @@ import Domain
 // MARK: - Соответствие WKNavigationDelegate и WKUIDelegate
 
 extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
+    private enum DelegateTokens {
+        static let webContentTerminatedMessage = "WebKit WebContent process terminated unexpectedly."
+    }
+
     package func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction,
@@ -21,6 +25,25 @@ extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
             return
         }
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+        let isSyntheticMainFrameLoad = isSyntheticHTMLLoadActive
+            && isMainFrame
+            && navigationAction.navigationType == .other
+        if !isSyntheticMainFrameLoad,
+           activeHorizonMode == .externalWeb,
+           proxyEndpoint == nil,
+           targetURL.absoluteString.lowercased() != SandboxTokens.browserAboutBlankURLString {
+            let originLabel = BrowserSplitHorizonPolicy.canonicalOrigin(for: targetURL) ?? targetURL.absoluteString
+            appendUnique(originLabel, to: &blockedOriginsOrdered)
+            recordPolicyBlockedAudit(
+                targetURL: targetURL,
+                summary: "Blocked external navigation without active proxy endpoint."
+            )
+            if isMainFrame {
+                completeInFlightNavigation(with: .failure(BrowserSandboxError.blockedHorizonOrigin(originLabel)))
+            }
+            decisionHandler(.cancel)
+            return
+        }
         switch validateAndRecordURLPolicy(targetURL) {
         case .success:
             decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
@@ -93,6 +116,13 @@ extension HardenedWebViewSessionController: WKNavigationDelegate, WKUIDelegate {
     ) {
         markNavigationFinished()
         completeInFlightNavigation(with: .failure(BrowserSandboxError.navigationFailed(error.localizedDescription)))
+    }
+
+    package func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        markNavigationFinished()
+        completeInFlightNavigation(
+            with: .failure(BrowserSandboxError.navigationFailed(DelegateTokens.webContentTerminatedMessage))
+        )
     }
 
     package func webView(

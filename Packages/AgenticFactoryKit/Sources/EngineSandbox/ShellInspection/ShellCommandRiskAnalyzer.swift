@@ -34,7 +34,10 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
         static let privateTmpSlashPrefix = "/private/tmp/"
         static let tmpPrefix = "/tmp"
         static let tilde = "~"
-        static let tildeSlash = "~/"
+        static let dollarHome = "$HOME"
+        static let bracedHome = "${HOME}"
+        static let dollarPwd = "$PWD"
+        static let bracedPwd = "${PWD}"
         static let parentDotDot = ".."
         static let parentDotDotSlash = "../"
         static let schemeDelimiter = "://"
@@ -86,6 +89,9 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
         if lexResult.hasUnterminatedConstruct {
             ambiguous.append("Command contains unterminated quote or subshell construct")
         }
+        if lexResult.hasVariableExpansion {
+            ambiguous.append("Command uses shell variable expansion that cannot be statically verified")
+        }
 
         for idx in segments.indices where segments[idx].precededByPipe && idx > 0 {
             if let upstream = Self.primaryBinaryName(in: segments[idx - 1].words),
@@ -128,7 +134,7 @@ package struct ShellCommandRiskAnalyzer: ShellCommandRiskAnalyzing, Sendable {
         for assignment in assignments {
             let upper = assignment.uppercased()
             if Rules.dangerousEnvPrefixes.contains(where: { upper.hasPrefix($0) }) {
-                ambiguous.append("Environment override '\(assignment)' alters execution lookup")
+                critical.append("Dangerous environment override '\(assignment)' alters execution lookup")
             }
             checkPathToken(assignment, isExec: false, context: context, critical: &critical)
         }

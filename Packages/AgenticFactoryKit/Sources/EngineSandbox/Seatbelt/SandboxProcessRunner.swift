@@ -10,22 +10,33 @@ import Synchronization
 
 /// Основной исполнитель команд внутри `Seatbelt`-песочницы со стерильным `Clean ENV` и квотами `SandboxResourceQuota`.
 package struct SandboxProcessRunner: SandboxExecuting, Sendable {
-    private struct CaptureState {
+    struct CaptureState {
         var stdout = Data()
         var stderr = Data()
         var totalCapturedBytes = 0
         var isClosed = false
+        var isCancelled = false
         var didTimeout = false
         var wasOutputTruncated = false
+        var processID: pid_t = 0
         var processGroupID: pid_t = 0
+        var didReap = false
+        var exitSource: any DispatchSourceProcess?
         var continuation: CheckedContinuation<Result<Int32, SandboxExecutionError>, Never>?
     }
 
-    private final class CaptureStateBox: Sendable {
+    final class CaptureStateBox: Sendable {
         let mutex = Mutex(CaptureState())
     }
 
-    private struct ProcessBuildInput {
+    struct SpawnSpecification {
+        let executablePath: String
+        let arguments: [String]
+        let workingDirectoryPath: String
+        let environment: [String: String]
+    }
+
+    struct ProcessBuildInput {
         let command: SandboxCommandSpec
         let authority: WorkspaceAuthority
         let workingDirectoryURL: URL
@@ -34,7 +45,7 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         let proxyEndpoint: SandboxEgressProxyEndpoint?
     }
 
-    private struct ProcessLaunchContext {
+    struct ProcessLaunchContext: Sendable {
         let stdinPayload: Data?
         let stdinPipe: Pipe?
         let stdoutHandle: FileHandle
@@ -42,6 +53,28 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         let maxOutputBytes: Int
         let state: CaptureStateBox
     }
+
+    private struct ResultFinalizationInput {
+        let exitCode: Int32
+        let durationMs: Int
+        let timeoutMs: Int
+        let quota: SandboxResourceQuota
+        let executablePath: String
+        let sessionID: UUID
+        let state: CaptureStateBox
+    }
+
+    static let processMonitorQueue = DispatchQueue(
+        label: SandboxTokens.processMonitorQueueLabel,
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
+
+    static let pipeDrainQueue = DispatchQueue(
+        label: SandboxTokens.pipeDrainQueueLabel,
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
 
     package let useSeatbeltWrapper: Bool
     package let throwOnTimeout: Bool
@@ -117,12 +150,12 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             throw .pathOutsideBoundary(path: command.workingDirectoryPath, rootPath: canonicalRootPath)
         }
 
-        let effectiveQuota = resolveEffectiveQuota(for: command, overrideQuota: resourceQuota)
+        let effectiveQuota = resolveEffectiveQuota(overrideQuota: resourceQuota)
         let effectiveProxyEndpoint = overrideProxyEndpoint ?? egressProxyEndpoint
         let sessionTempURL = try CleanEnvironmentBuilder.prepareSessionTempDirectory(for: authority)
         let mergedEnv = command.additionalEnvironment.merging(additionalEnvironment) { _, new in new }
 
-        let process = try buildConfiguredProcess(
+        let spawnSpec = try buildSpawnSpecification(
             ProcessBuildInput(
                 command: command,
                 authority: authority,
@@ -132,35 +165,22 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
                 proxyEndpoint: effectiveProxyEndpoint
             )
         )
-        return try await runProcess(process, command: command, quota: effectiveQuota, sessionID: authority.sessionID)
+        return try await runSpawnedProcess(
+            spawnSpec,
+            command: command,
+            quota: effectiveQuota,
+            sessionID: authority.sessionID
+        )
     }
 
-    private func resolveEffectiveQuota(
-        for command: SandboxCommandSpec,
-        overrideQuota: SandboxResourceQuota?
-    ) -> SandboxResourceQuota {
-        if let overrideQuota {
-            return overrideQuota.clamped()
-        }
-        if command.timeoutMilliseconds != SandboxCommandSpec.defaultTimeoutMilliseconds {
-            let seconds = max(
-                SandboxSecurityTokens.minTimeoutSeconds,
-                (command.timeoutMilliseconds + SandboxSecurityTokens.millisecondsPerSecond - 1)
-                    / SandboxSecurityTokens.millisecondsPerSecond
-            )
-            return SandboxResourceQuota(
-                maxCPUCount: defaultQuota.maxCPUCount,
-                maxMemoryMB: defaultQuota.maxMemoryMB,
-                commandTimeoutSeconds: seconds,
-                maxOutputBytes: defaultQuota.maxOutputBytes,
-                maxConcurrentSandboxes: defaultQuota.maxConcurrentSandboxes
-            ).clamped()
-        }
-        return defaultQuota
+    private func resolveEffectiveQuota(overrideQuota: SandboxResourceQuota?) -> SandboxResourceQuota {
+        overrideQuota?.clamped() ?? defaultQuota
     }
 
-    private func buildConfiguredProcess(_ input: ProcessBuildInput) throws(SandboxExecutionError) -> Process {
-        let process = Process()
+    private func buildSpawnSpecification(_ input: ProcessBuildInput) throws(SandboxExecutionError)
+        -> SpawnSpecification {
+        let executablePath: String
+        let arguments: [String]
         if useSeatbeltWrapper {
             guard FileManager.default.isExecutableFile(atPath: SandboxTokens.sandboxExecBinaryPath) else {
                 throw .executableNotFound(path: SandboxTokens.sandboxExecBinaryPath)
@@ -170,28 +190,34 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
                 sessionTempDirectoryURL: input.sessionTempURL,
                 egressProxyEndpoint: input.proxyEndpoint
             )
-            process.executableURL = URL(fileURLWithPath: SandboxTokens.sandboxExecBinaryPath)
-            process.arguments = [
+            executablePath = SandboxTokens.sandboxExecBinaryPath
+            arguments = [
+                SandboxTokens.sandboxExecBinaryPath,
                 SandboxTokens.seatbeltProfileFlag,
                 profile,
                 input.command.executablePath
             ] + input.command.arguments
         } else {
-            process.executableURL = URL(fileURLWithPath: input.command.executablePath)
-            process.arguments = input.command.arguments
+            executablePath = input.command.executablePath
+            arguments = [input.command.executablePath] + input.command.arguments
         }
-        process.currentDirectoryURL = input.workingDirectoryURL
-        process.environment = environmentBuilder.buildEnvironment(
+
+        let environment = environmentBuilder.buildEnvironment(
             for: input.authority,
             sessionTempDirectoryURL: input.sessionTempURL,
             additionalEnvironment: input.additionalEnvironment,
             egressProxyEndpoint: input.proxyEndpoint
         )
-        return process
+        return SpawnSpecification(
+            executablePath: executablePath,
+            arguments: arguments,
+            workingDirectoryPath: input.workingDirectoryURL.path,
+            environment: environment
+        )
     }
 
-    private func runProcess(
-        _ process: Process,
+    private func runSpawnedProcess(
+        _ spec: SpawnSpecification,
         command: SandboxCommandSpec,
         quota: SandboxResourceQuota,
         sessionID: UUID
@@ -199,11 +225,6 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
         let stdinPipe = command.stdinPayload != nil ? Pipe() : nil
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
-        if let stdinPipe {
-            process.standardInput = stdinPipe
-        }
 
         let stdoutHandle = stdoutPipe.fileHandleForReading
         let stderrHandle = stderrPipe.fileHandleForReading
@@ -215,14 +236,12 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             state: state
         )
 
-        let timeoutMs = command.timeoutMilliseconds != SandboxCommandSpec.defaultTimeoutMilliseconds
-            ? command.timeoutMilliseconds
-            : quota.commandTimeoutMilliseconds
-        let timeoutDuration = Duration.milliseconds(max(1, timeoutMs))
+        let timeoutMs = max(1, min(command.timeoutMilliseconds, quota.commandTimeoutMilliseconds))
+        let timeoutDuration = Duration.milliseconds(timeoutMs)
 
         let clock = ContinuousClock()
         let startInstant = clock.now
-        let timeoutTask = scheduleTimeoutTask(for: process, timeoutDuration: timeoutDuration, state: state)
+        let timeoutTask = scheduleTimeoutTask(timeoutDuration: timeoutDuration, state: state)
 
         let launchContext = ProcessLaunchContext(
             stdinPayload: command.stdinPayload,
@@ -232,7 +251,12 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             maxOutputBytes: quota.maxOutputBytes,
             state: state
         )
-        let outcome = await runWithCancellation(process, context: launchContext)
+        let outcome = await runWithCancellation(
+            spec: spec,
+            stdoutPipe: stdoutPipe,
+            stderrPipe: stderrPipe,
+            context: launchContext
+        )
         timeoutTask.cancel()
         let durationMs = SandboxTokens.elapsedMilliseconds(from: startInstant, to: clock.now)
         let exitCode = try outcome.get()
@@ -250,26 +274,24 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
     }
 
     private func runWithCancellation(
-        _ process: Process,
+        spec: SpawnSpecification,
+        stdoutPipe: Pipe,
+        stderrPipe: Pipe,
         context: ProcessLaunchContext
     ) async -> Result<Int32, SandboxExecutionError> {
         await withTaskCancellationHandler {
-            await launchAndAwaitProcess(process, context: context)
+            await launchAndAwaitProcess(
+                spec: spec,
+                stdoutPipe: stdoutPipe,
+                stderrPipe: stderrPipe,
+                context: context
+            )
         } onCancel: {
+            context.state.mutex.withLock { $0.isCancelled = true }
             Task.detached {
-                await Self.terminateProcessGroup(process: process, state: context.state)
+                await Self.terminateProcessGroup(state: context.state)
             }
         }
-    }
-
-    private struct ResultFinalizationInput {
-        let exitCode: Int32
-        let durationMs: Int
-        let timeoutMs: Int
-        let quota: SandboxResourceQuota
-        let executablePath: String
-        let sessionID: UUID
-        let state: CaptureStateBox
     }
 
     private func finalizeExecutionResult(
@@ -315,165 +337,5 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
                 tier: .seatbeltProcess
             )
         )
-    }
-
-    private func installPipeHandlers(
-        stdoutHandle: FileHandle,
-        stderrHandle: FileHandle,
-        maxOutputBytes: Int,
-        state: CaptureStateBox
-    ) {
-        stdoutHandle.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
-            state.mutex.withLock { locked in
-                Self.appendChunk(chunk, toStdout: true, maxOutputBytes: maxOutputBytes, state: &locked)
-            }
-        }
-        stderrHandle.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
-            state.mutex.withLock { locked in
-                Self.appendChunk(chunk, toStdout: false, maxOutputBytes: maxOutputBytes, state: &locked)
-            }
-        }
-    }
-
-    private static func appendChunk(
-        _ chunk: Data,
-        toStdout: Bool,
-        maxOutputBytes: Int,
-        state: inout CaptureState
-    ) {
-        guard !state.isClosed, !chunk.isEmpty else { return }
-        let remaining = max(0, maxOutputBytes - state.totalCapturedBytes)
-        guard remaining > 0 else {
-            state.wasOutputTruncated = true
-            return
-        }
-        let slice = chunk.count > remaining ? chunk.prefix(remaining) : chunk[...]
-        if chunk.count > remaining {
-            state.wasOutputTruncated = true
-        }
-        if toStdout {
-            state.stdout.append(contentsOf: slice)
-        } else {
-            state.stderr.append(contentsOf: slice)
-        }
-        state.totalCapturedBytes += slice.count
-    }
-
-    private func scheduleTimeoutTask(
-        for process: Process,
-        timeoutDuration: Duration,
-        state: CaptureStateBox
-    ) -> Task<Void, Never> {
-        Task.detached {
-            try? await Task.sleep(for: timeoutDuration)
-            guard !Task.isCancelled, process.isRunning else { return }
-            state.mutex.withLock { $0.didTimeout = true }
-            await Self.terminateProcessGroup(process: process, state: state)
-        }
-    }
-
-    private static func terminateProcessGroup(process: Process, state: CaptureStateBox) async {
-        let pid = process.processIdentifier
-        guard pid > 0 else { return }
-        let trackedPGID = state.mutex.withLock { $0.processGroupID }
-        let pgid = trackedPGID > 0 ? trackedPGID : Darwin.getpgid(pid)
-
-        if pgid > 0, pgid == pid {
-            _ = Darwin.kill(-pgid, SIGTERM)
-        } else {
-            process.terminate()
-        }
-
-        if #available(macOS 27.0, *) {
-            await withTaskCancellationShield {
-                try? await Task.sleep(for: .milliseconds(SandboxTokens.processTerminationGraceMilliseconds))
-            }
-        } else {
-            await Task.detached {
-                try? await Task.sleep(for: .milliseconds(SandboxTokens.processTerminationGraceMilliseconds))
-            }.value
-        }
-
-        if process.isRunning {
-            if pgid > 0, pgid == pid {
-                _ = Darwin.kill(-pgid, SIGKILL)
-            }
-            _ = Darwin.kill(pid, SIGKILL)
-        }
-    }
-
-    private func launchAndAwaitProcess(
-        _ process: Process,
-        context: ProcessLaunchContext
-    ) async -> Result<Int32, SandboxExecutionError> {
-        await withCheckedContinuation { continuation in
-            context.state.mutex.withLock { $0.continuation = continuation }
-            process.terminationHandler = { terminated in
-                Self.handleProcessTermination(terminated, context: context)
-            }
-            do {
-                try process.run()
-                Self.trackProcessGroup(for: process, state: context.state)
-                if let payload = context.stdinPayload, let writeHandle = context.stdinPipe?.fileHandleForWriting {
-                    try? writeHandle.write(contentsOf: payload)
-                    try? writeHandle.close()
-                }
-            } catch {
-                Self.handleProcessLaunchFailure(error, context: context)
-            }
-        }
-    }
-
-    private static func handleProcessTermination(_ terminated: Process, context: ProcessLaunchContext) {
-        context.stdoutHandle.readabilityHandler = nil
-        context.stderrHandle.readabilityHandler = nil
-        let cont = context.state.mutex.withLock { locked -> CheckedContinuation<
-            Result<Int32, SandboxExecutionError>,
-            Never
-        >? in
-            if !locked.isClosed {
-                if let outTail = try? context.stdoutHandle.readToEnd() {
-                    appendChunk(outTail, toStdout: true, maxOutputBytes: context.maxOutputBytes, state: &locked)
-                }
-                if let errTail = try? context.stderrHandle.readToEnd() {
-                    appendChunk(errTail, toStdout: false, maxOutputBytes: context.maxOutputBytes, state: &locked)
-                }
-                locked.isClosed = true
-            }
-            defer { locked.continuation = nil }
-            return locked.continuation
-        }
-        cont?.resume(returning: .success(terminated.terminationStatus))
-    }
-
-    private static func trackProcessGroup(for process: Process, state: CaptureStateBox) {
-        let pid = process.processIdentifier
-        guard pid > 0 else { return }
-        if Darwin.setpgid(pid, pid) == 0 {
-            state.mutex.withLock { $0.processGroupID = pid }
-        } else {
-            let currentPGID = Darwin.getpgid(pid)
-            if currentPGID > 0 {
-                state.mutex.withLock { $0.processGroupID = currentPGID }
-            }
-        }
-    }
-
-    private static func handleProcessLaunchFailure(_ error: any Error, context: ProcessLaunchContext) {
-        context.stdoutHandle.readabilityHandler = nil
-        context.stderrHandle.readabilityHandler = nil
-        let cont = context.state.mutex.withLock { locked -> CheckedContinuation<
-            Result<Int32, SandboxExecutionError>,
-            Never
-        >? in
-            locked.isClosed = true
-            defer { locked.continuation = nil }
-            return locked.continuation
-        }
-        cont?.resume(returning: .failure(.processLaunchFailed(reason: error.localizedDescription)))
     }
 }

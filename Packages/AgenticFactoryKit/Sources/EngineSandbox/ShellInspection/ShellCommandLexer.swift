@@ -35,14 +35,20 @@ package enum ShellToken: Sendable, Equatable {
     case subshell(String)
 }
 
-/// Результат лексического разбора shell-строки с флагом незакрытых кавычек или подоболочек.
+/// Результат лексического разбора shell-строки с флагом незакрытых кавычек, подоболочек и раскрытия переменных.
 package struct ShellLexResult: Sendable, Equatable {
     package let tokens: [ShellToken]
     package let hasUnterminatedConstruct: Bool
+    package let hasVariableExpansion: Bool
 
-    package init(tokens: [ShellToken], hasUnterminatedConstruct: Bool) {
+    package init(
+        tokens: [ShellToken],
+        hasUnterminatedConstruct: Bool,
+        hasVariableExpansion: Bool = false
+    ) {
         self.tokens = tokens
         self.hasUnterminatedConstruct = hasUnterminatedConstruct
+        self.hasVariableExpansion = hasVariableExpansion
     }
 }
 
@@ -74,7 +80,7 @@ package enum ShellCommandLexer: Sendable {
         static let triple = 3
     }
 
-    private struct LexerCursor {
+    struct LexerCursor {
         let chars: [Character]
         var index = 0
         var tokens: [ShellToken] = []
@@ -82,6 +88,7 @@ package enum ShellCommandLexer: Sendable {
         var hasWordContent = false
         var pendingSubshells: [String] = []
         var hasUnterminated = false
+        var hasVariableExpansion = false
 
         var count: Int {
             chars.count
@@ -118,13 +125,20 @@ package enum ShellCommandLexer: Sendable {
             if consumeSubshellOrOperator(char, cursor: &cursor) {
                 continue
             }
+            if char == Syntax.dollar, isVariableExpansionStart(in: cursor.chars, at: cursor.index) {
+                cursor.hasVariableExpansion = true
+            }
             cursor.hasWordContent = true
             cursor.currentWord.append(char)
             cursor.index += 1
         }
 
         cursor.flushWord()
-        return ShellLexResult(tokens: cursor.tokens, hasUnterminatedConstruct: cursor.hasUnterminated)
+        return ShellLexResult(
+            tokens: cursor.tokens,
+            hasUnterminatedConstruct: cursor.hasUnterminated,
+            hasVariableExpansion: cursor.hasVariableExpansion
+        )
     }
 
     private static func consumeWhitespaceOrComment(_ char: Character, cursor: inout LexerCursor) -> Bool {
@@ -160,6 +174,12 @@ package enum ShellCommandLexer: Sendable {
                 cursor.hasUnterminated = true
                 cursor.index += 1
             }
+            return true
+        }
+        if char == Syntax.dollar,
+           cursor.index + 1 < cursor.count,
+           cursor.chars[cursor.index + 1] == Syntax.singleQuote {
+            consumeANSICQuoted(cursor: &cursor)
             return true
         }
         if char == Syntax.singleQuote {
@@ -220,6 +240,9 @@ package enum ShellCommandLexer: Sendable {
                 cursor.currentWord.append("$(\(subExpr))")
                 cursor.index = nextIdx
                 continue
+            }
+            if inner == Syntax.dollar, isVariableExpansionStart(in: cursor.chars, at: cursor.index) {
+                cursor.hasVariableExpansion = true
             }
             if inner == Syntax.backtick {
                 let (subExpr, nextIdx, subClosed) = consumeBackticks(in: cursor.chars, from: cursor.index + 1)

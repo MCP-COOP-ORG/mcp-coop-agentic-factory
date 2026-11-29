@@ -52,7 +52,19 @@ package struct SeatbeltProfileBuilder: Sendable {
         static let denyFileReadWritePrefix = "(deny file-read* file-write*"
         static let subpathPrefix = "(subpath \""
         static let pathPrefixFilter = "(prefix \""
-        static let dotenvVariantDot = "."
+        static let regexPrefix = "(regex #\""
+        static let regexSuffix = "\")"
+        static let regexAnchorStart = "^"
+        static let regexOptionalSubdirPrefix = "/(.*/)?"
+        static let regexSegmentBoundary = "(/|$)"
+        static let regexAnyNonSlashStar = "[^/]*"
+        static let regexAnyNonSlashChar = "[^/]"
+        static let regexAlternation = "|"
+        static let regexOpenGroup = "("
+        static let regexCloseGroup = ")"
+        static let regexMetacharacters: Set<Character> = [
+            "\\", "^", "$", ".", "|", "?", "*", "+", "(", ")", "[", "]", "{", "}"
+        ]
         static let subpathSuffix = "\")"
         static let clauseSeparator = " "
         static let closingParenthesis = ")"
@@ -267,10 +279,37 @@ package struct SeatbeltProfileBuilder: Sendable {
                 escapedPath: escapedProtectedPath
             ))
             if protectedSubpath == ProtectedPathPolicy.dotenvFilePrefix {
-                let dotenvPrefixRule = "\(Directives.denyFileWritePrefix) \(Directives.pathPrefixFilter)\(escapedProtectedPath)\(Directives.dotenvVariantDot)\(Directives.subpathSuffix)\(Directives.closingParenthesis)"
+                let dotenvPrefixRule = "\(Directives.denyFileWritePrefix) \(Directives.pathPrefixFilter)\(escapedProtectedPath)\(Directives.subpathSuffix)\(Directives.closingParenthesis)"
                 lines.append(dotenvPrefixRule)
             }
         }
+
+        let regexRootPrefix = "\(Directives.regexAnchorStart)\(Self.escapeRegexLiteral(rootPath))\(Directives.regexOptionalSubdirPrefix)"
+        let gitChildrenPattern = ProtectedPathPolicy.protectedGitChildNames
+            .sorted()
+            .map { Self.caseInsensitiveRegexLiteral($0) }
+            .joined(separator: Directives.regexAlternation)
+        let gitPattern = "\(regexRootPrefix)\(Self.caseInsensitiveRegexLiteral(ProtectedPathPolicy.gitDirectoryName))/\(Directives.regexOpenGroup)\(gitChildrenPattern)\(Directives.regexCloseGroup)\(Directives.regexSegmentBoundary)"
+        lines
+            .append(
+                "\(Directives.denyFileWritePrefix) \(Directives.regexPrefix)\(gitPattern)\(Directives.regexSuffix)\(Directives.closingParenthesis)"
+            )
+
+        let harnessAlternation = ProtectedPathPolicy.protectedHarnessNames
+            .sorted()
+            .map { Self.caseInsensitiveRegexLiteral($0) }
+            .joined(separator: Directives.regexAlternation)
+        let harnessPattern = "\(regexRootPrefix)\(Directives.regexOpenGroup)\(harnessAlternation)\(Directives.regexCloseGroup)\(Directives.regexSegmentBoundary)"
+        lines
+            .append(
+                "\(Directives.denyFileWritePrefix) \(Directives.regexPrefix)\(harnessPattern)\(Directives.regexSuffix)\(Directives.closingParenthesis)"
+            )
+
+        let dotenvPattern = "\(regexRootPrefix)\(Self.caseInsensitiveRegexLiteral(ProtectedPathPolicy.dotenvFilePrefix))\(Directives.regexAnyNonSlashStar)\(Directives.regexSegmentBoundary)"
+        lines
+            .append(
+                "\(Directives.denyFileWritePrefix) \(Directives.regexPrefix)\(dotenvPattern)\(Directives.regexSuffix)\(Directives.closingParenthesis)"
+            )
     }
 
     private func appendHostCredentialsDenials(to lines: inout [String], homeDirectoryURL: URL) {
@@ -321,6 +360,39 @@ package struct SeatbeltProfileBuilder: Sendable {
 
     private static func makeSingleSubpathRule(prefix: String, escapedPath: String) -> String {
         "\(prefix) \(Directives.subpathPrefix)\(escapedPath)\(Directives.subpathSuffix)\(Directives.closingParenthesis)"
+    }
+
+    private static func escapeRegexLiteral(_ raw: String) -> String {
+        var result = ""
+        result.reserveCapacity(raw.count)
+        for character in raw {
+            if character == "\"" {
+                result.append(Directives.regexAnyNonSlashChar)
+            } else if Directives.regexMetacharacters.contains(character) {
+                result.append(Directives.backslash)
+                result.append(character)
+            } else {
+                result.append(character)
+            }
+        }
+        return result
+    }
+
+    private static func caseInsensitiveRegexLiteral(_ raw: String) -> String {
+        var result = ""
+        for character in raw {
+            let lower = String(character).lowercased()
+            let upper = String(character).uppercased()
+            if lower != upper {
+                result.append("[\(lower)\(upper)]")
+            } else if Directives.regexMetacharacters.contains(character) {
+                result.append(Directives.backslash)
+                result.append(character)
+            } else {
+                result.append(character)
+            }
+        }
+        return result
     }
 
     private static func trimmedTrailingSlash(from path: String) -> String {

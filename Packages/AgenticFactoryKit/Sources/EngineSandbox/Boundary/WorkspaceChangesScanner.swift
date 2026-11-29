@@ -22,7 +22,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
     }
 
     /// Выполняет полное безопасное сканирование изменений в активной корневой директории `authority`.
-    // swiftlint:disable:next async_without_await
+    @concurrent
     package func scanChanges(for authority: WorkspaceAuthority) async -> WorkspaceChangesScanResult {
         let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
         guard FileManager.default.fileExists(atPath: rootURL.path) else {
@@ -30,7 +30,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         }
 
         if gitRunner.isGitRepository(at: rootURL) {
-            return scanGitRepository(rootURL: rootURL, authority: authority)
+            return await scanGitRepository(rootURL: rootURL, authority: authority)
         }
 
         return scanNonGitWorkspace(rootURL: rootURL, authority: authority)
@@ -41,12 +41,12 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
     private func scanGitRepository(
         rootURL: URL,
         authority: WorkspaceAuthority
-    ) -> WorkspaceChangesScanResult {
-        let branchName = gitRunner.detectCurrentBranch(in: rootURL)
-        let availableBranches = gitRunner.listLocalBranches(in: rootURL)
-        let unpushedCommits = collectUnpushedCommits(in: rootURL)
-        let numstatMap = collectGitNumstat(in: rootURL)
-        let statusOutput = gitRunner.runGit(
+    ) async -> WorkspaceChangesScanResult {
+        async let branchNameTask = gitRunner.detectCurrentBranchAsync(in: rootURL)
+        async let availableBranchesTask = gitRunner.listLocalBranchesAsync(in: rootURL)
+        async let unpushedCommitsTask = collectUnpushedCommits(in: rootURL)
+        async let numstatMapTask = collectGitNumstat(in: rootURL)
+        async let statusOutputTask = gitRunner.runGitAsync(
             subcommandArguments: [
                 SandboxTokens.gitSubcommandStatus,
                 SandboxTokens.gitFlagPorcelainV1,
@@ -54,6 +54,14 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
                 SandboxTokens.gitFlagUntrackedAll
             ],
             in: rootURL
+        )
+
+        let (branchName, availableBranches, unpushedCommits, numstatMap, statusOutput) = await (
+            branchNameTask,
+            availableBranchesTask,
+            unpushedCommitsTask,
+            numstatMapTask,
+            statusOutputTask
         )
 
         guard statusOutput.isSuccess else {
@@ -68,35 +76,43 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         }
 
         let statusEntries = GitStatusOutputParser.parsePorcelainV1Status(statusOutput.stdout)
-        var changedFiles: [AgentChangedFileItem] = []
-        var securityWarnings: [WorkspaceChangeSecurityWarning] = []
-        var seenRelativePaths: Set<String> = []
         let scanContext = GitFileScanContext(
             rootURL: rootURL,
             authority: authority,
             numstatMap: numstatMap,
             timestamp: Date()
         )
+        let collected = collectGitChangedFiles(statusEntries: statusEntries, context: scanContext)
+
+        return WorkspaceChangesScanResult(
+            changedFiles: AgentChangedFileItem.sortDeterministically(collected.changedFiles),
+            unpushedCommits: unpushedCommits,
+            detectedBranchName: branchName,
+            availableBranches: availableBranches,
+            isGitRepository: true,
+            securityWarnings: collected.securityWarnings
+        )
+    }
+
+    private func collectGitChangedFiles(
+        statusEntries: [GitPorcelainStatusEntry],
+        context: GitFileScanContext
+    ) -> (changedFiles: [AgentChangedFileItem], securityWarnings: [WorkspaceChangeSecurityWarning]) {
+        var changedFiles: [AgentChangedFileItem] = []
+        var securityWarnings: [WorkspaceChangeSecurityWarning] = []
+        var seenRelativePaths: Set<String> = []
 
         for statusEntry in statusEntries {
             if let item = buildValidatedGitChangedFile(
                 statusEntry: statusEntry,
-                context: scanContext,
+                context: context,
                 seenRelativePaths: &seenRelativePaths,
                 securityWarnings: &securityWarnings
             ) {
                 changedFiles.append(item)
             }
         }
-
-        return WorkspaceChangesScanResult(
-            changedFiles: AgentChangedFileItem.sortDeterministically(changedFiles),
-            unpushedCommits: unpushedCommits,
-            detectedBranchName: branchName,
-            availableBranches: availableBranches,
-            isGitRepository: true,
-            securityWarnings: securityWarnings
-        )
+        return (changedFiles, securityWarnings)
     }
 
     private struct GitFileScanContext {
@@ -166,8 +182,8 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         )
     }
 
-    private func collectUnpushedCommits(in rootURL: URL) -> [AgentUnpushedCommitItem] {
-        let headVerify = gitRunner.runGit(
+    private func collectUnpushedCommits(in rootURL: URL) async -> [AgentUnpushedCommitItem] {
+        let headVerify = await gitRunner.runGitAsync(
             subcommandArguments: [
                 SandboxTokens.gitSubcommandRevParse,
                 SandboxTokens.gitFlagVerify,
@@ -177,21 +193,21 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         )
         guard headVerify.isSuccess else { return [] }
 
-        let logArguments = [SandboxTokens.gitSubcommandLog]
+        let logArguments = await [SandboxTokens.gitSubcommandLog]
             + resolveUnpushedRevisionArguments(in: rootURL)
             + [
                 SandboxTokens.gitUnpushedCommitsMaxCountFlag,
                 SandboxTokens.gitUnpushedLogFormatFlag,
                 SandboxTokens.gitFlagNumstat
             ]
-        let logOutput = gitRunner.runGit(subcommandArguments: logArguments, in: rootURL)
+        let logOutput = await gitRunner.runGitAsync(subcommandArguments: logArguments, in: rootURL)
         let rawLog = logOutput.stdoutUTF8
         guard logOutput.isSuccess, !rawLog.isEmpty else { return [] }
         return GitStatusOutputParser.parseUnpushedCommitsLog(rawLog)
     }
 
-    private func resolveUnpushedRevisionArguments(in rootURL: URL) -> [String] {
-        let upstreamCheck = gitRunner.runGit(
+    private func resolveUnpushedRevisionArguments(in rootURL: URL) async -> [String] {
+        let upstreamCheck = await gitRunner.runGitAsync(
             subcommandArguments: [
                 SandboxTokens.gitSubcommandRevParse,
                 SandboxTokens.gitFlagAbbrevRef,
@@ -204,7 +220,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
             return [SandboxTokens.gitUpstreamRangeToHead]
         }
 
-        let remotesCheck = gitRunner.runGit(
+        let remotesCheck = await gitRunner.runGitAsync(
             subcommandArguments: [
                 SandboxTokens.gitSubcommandForEachRef,
                 SandboxTokens.gitFlagCountOne,
@@ -219,8 +235,8 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         return [SandboxTokens.gitHeadRefLiteral]
     }
 
-    private func collectGitNumstat(in rootURL: URL) -> [String: (added: Int, deleted: Int)] {
-        let headDiffOutput = gitRunner.runGit(
+    private func collectGitNumstat(in rootURL: URL) async -> [String: (added: Int, deleted: Int)] {
+        let headDiffOutput = await gitRunner.runGitAsync(
             subcommandArguments: [
                 SandboxTokens.gitSubcommandDiff,
                 SandboxTokens.gitHeadRefLiteral,
@@ -234,7 +250,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
         }
 
         var combined: [String: (added: Int, deleted: Int)] = [:]
-        let unstagedOutput = gitRunner.runGit(
+        let unstagedOutput = await gitRunner.runGitAsync(
             subcommandArguments: [
                 SandboxTokens.gitSubcommandDiff,
                 SandboxTokens.gitFlagNumstat,
@@ -249,7 +265,7 @@ package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
             )
         }
 
-        let stagedOutput = gitRunner.runGit(
+        let stagedOutput = await gitRunner.runGitAsync(
             subcommandArguments: [
                 SandboxTokens.gitSubcommandDiff,
                 SandboxTokens.gitFlagCached,

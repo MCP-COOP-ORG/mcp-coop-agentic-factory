@@ -436,7 +436,7 @@ extension LiveOrchestrationAndInspectorPorts {
         authority: WorkspaceAuthority
     ) async -> SafeGitCommandRunner.CommandOutput {
         let runner = SafeGitCommandRunner()
-        return runner.checkoutBranch(branchName, in: authority.rootDirectoryURL)
+        return await runner.checkoutBranchAsync(branchName, in: authority.rootDirectoryURL)
     }
 
     @concurrent
@@ -445,6 +445,6 @@ extension LiveOrchestrationAndInspectorPorts {
         authority: WorkspaceAuthority
     ) async -> SafeGitCommandRunner.CommandOutput {
         let runner = SafeGitCommandRunner()
-        return runner.commitAllChanges(message: message, in: authority.rootDirectoryURL)
+        return await runner.commitAllChangesAsync(message: message, in: authority.rootDirectoryURL)
     }
 }

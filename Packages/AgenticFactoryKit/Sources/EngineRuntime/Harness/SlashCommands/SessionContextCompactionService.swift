@@ -37,6 +37,7 @@ package final class SessionContextCompactionService: SessionContextCompacting, S
     }
 
     /// Выполняет потоковую суммаризацию истории диалога через приоритетную модель `[THK]` или фолбэки цепочки.
+    @concurrent
     package func compactSessionContext(
         request: SessionContextCompactionRequest
     ) async throws -> ContextCompactionSummaryMetadata {

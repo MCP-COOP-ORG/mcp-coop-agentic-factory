@@ -18,7 +18,6 @@ package extension HardenedWebViewSessionController {
 
         let targetHorizon = Self.resolvedHorizonMode(for: url)
         if targetHorizon != activeHorizonMode {
-            await resetEphemeralData()
             try await setHorizonMode(targetHorizon)
         }
         _ = try await navigate(to: url, horizonMode: nil)

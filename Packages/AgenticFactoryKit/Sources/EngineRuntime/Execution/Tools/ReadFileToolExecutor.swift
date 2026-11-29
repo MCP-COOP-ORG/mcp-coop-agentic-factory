@@ -4,8 +4,8 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
+package import EngineSandbox
 import CommonFoundation
-import EngineSandbox
 import Foundation
 import SystemHarness
 
@@ -13,11 +13,13 @@ import SystemHarness
 package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
     private enum Tokens {
         static let fileNotFoundPrefix = "File not found or unreadable at path: "
+        static let protectedPathBlockedPrefix = "Access denied: protected or secret path cannot be read via read_file: "
         static let emptyFileNotice = "[Empty file]"
         static let rangeHeaderPrefix = "Showing lines "
         static let rangeHeaderInfix = "-"
         static let rangeHeaderTotalPrefix = " of "
         static let linePrefixSeparator = ": "
+        static let dlpSourceName = "read_file"
         static let firstLineIndex = 1
         static let fallbackStepIndex = 0
     }
@@ -25,13 +27,16 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
     package let kind: AgentToolKind = .readFile
     private let boundaryValidator: any WorkspaceBoundaryValidating
     private let readCacheStore: ToolOutputReadCacheStore?
+    private let dlpScrubber: any OutputDLPScrubbing?
 
     package init(
         boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
-        readCacheStore: ToolOutputReadCacheStore? = nil
+        readCacheStore: ToolOutputReadCacheStore? = nil,
+        dlpScrubber: any OutputDLPScrubbing? = OutputDLPScrubber()
     ) {
         self.boundaryValidator = boundaryValidator
         self.readCacheStore = readCacheStore
+        self.dlpScrubber = dlpScrubber
     }
 
     package func execute(
@@ -39,55 +44,99 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID,
-                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
-            let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
-                in: args,
-                intent: .read,
-                context: context,
-                boundaryValidator: boundaryValidator
-            )
-
-            guard let content = try? String(contentsOf: resolved.canonicalURL, encoding: .utf8) else {
-                return errorResult(
-                    callID: callID,
-                    content: AgentToolArgumentDecoder.formatMissingPathError(
-                        prefix: Tokens.fileNotFoundPrefix,
-                        rawPath: resolved.rawPath,
-                        in: context.workspaceAuthority.rootDirectoryURL
-                    )
-                )
-            }
-
-            let rawStart = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.startLineParam, in: args)
-            let rawEnd = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.endLineParam, in: args)
-            let formattedOutput = Self.formatReadOutput(content: content, rawStart: rawStart, rawEnd: rawEnd)
-
-            if let readCacheStore {
-                let targetPathKey = resolved.relativeWorkspacePath ?? resolved.canonicalURL.path
-                let targetKey = ToolOutputReadCacheStore.makeReadFileTargetKey(
-                    path: targetPathKey,
-                    startLine: rawStart,
-                    endLine: rawEnd
-                )
-                let fileGuardDigest = SHA256Digest.hex(for: content)
-                let deduplicated = readCacheStore.deduplicateIfUnchanged(
-                    branch: AgentBranchCacheKey(
-                        sessionID: context.sessionID,
-                        actorTag: context.actorTag,
-                        moduleKind: context.activeModuleKind ?? .thinking
-                    ),
-                    stepIndex: Tokens.fallbackStepIndex,
-                    toolName: kind.rawValue,
-                    targetKey: targetKey,
-                    freshOutput: formattedOutput,
-                    fileModificationGuardSHA256: fileGuardDigest
-                )
-                return successResult(callID: callID, content: deduplicated.output)
-            }
-
-            return successResult(callID: callID, content: formattedOutput)
+        await withDecodedArguments(
+            callID: callID,
+            argumentsJSON: argumentsJSON
+        ) { args throws(AgentToolValidationError) in
+            try await executeDecodedRead(callID: callID, args: args, context: context)
         }
+    }
+
+    private func executeDecodedRead(
+        callID: String,
+        args: [String: Any],
+        context: AgentToolExecutionContext
+    ) async throws(AgentToolValidationError) -> AgentToolResult {
+        let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
+            in: args,
+            intent: .read,
+            context: context,
+            boundaryValidator: boundaryValidator
+        )
+
+        if ProtectedPathPolicy.isSecretOrProtectedAttachment(
+            url: resolved.canonicalURL,
+            relativePath: resolved.relativeWorkspacePath
+        ) {
+            return errorResult(
+                callID: callID,
+                content: "\(Tokens.protectedPathBlockedPrefix)\(resolved.rawPath)"
+            )
+        }
+
+        guard let content = try? String(contentsOf: resolved.canonicalURL, encoding: .utf8) else {
+            return errorResult(
+                callID: callID,
+                content: AgentToolArgumentDecoder.formatMissingPathError(
+                    prefix: Tokens.fileNotFoundPrefix,
+                    rawPath: resolved.rawPath,
+                    in: context.workspaceAuthority.rootDirectoryURL
+                )
+            )
+        }
+
+        let rawStart = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.startLineParam, in: args)
+        let rawEnd = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.endLineParam, in: args)
+        let formattedOutput = Self.formatReadOutput(content: content, rawStart: rawStart, rawEnd: rawEnd)
+        let scrubbedOutput = await scrubOutput(formattedOutput, sessionID: context.sessionID)
+        let targetPathKey = resolved.relativeWorkspacePath ?? resolved.canonicalURL.path
+        let finalOutput = deduplicateReadOutput(
+            scrubbedOutput: scrubbedOutput,
+            rawContent: content,
+            targetPathKey: targetPathKey,
+            range: (rawStart, rawEnd),
+            context: context
+        )
+        return successResult(callID: callID, content: finalOutput)
+    }
+
+    private func scrubOutput(_ text: String, sessionID: UUID) async -> String {
+        guard let dlpScrubber else { return text }
+        return await dlpScrubber.scrubAndAudit(
+            text,
+            sessionSecrets: [],
+            sessionID: sessionID,
+            source: Tokens.dlpSourceName,
+            tier: nil
+        ).text
+    }
+
+    private func deduplicateReadOutput(
+        scrubbedOutput: String,
+        rawContent: String,
+        targetPathKey: String,
+        range: (startLine: Int?, endLine: Int?),
+        context: AgentToolExecutionContext
+    ) -> String {
+        guard let readCacheStore else { return scrubbedOutput }
+        let targetKey = ToolOutputReadCacheStore.makeReadFileTargetKey(
+            path: targetPathKey,
+            startLine: range.startLine,
+            endLine: range.endLine
+        )
+        let fileGuardDigest = SHA256Digest.hex(for: rawContent)
+        return readCacheStore.deduplicateIfUnchanged(
+            branch: AgentBranchCacheKey(
+                sessionID: context.sessionID,
+                actorTag: context.actorTag,
+                moduleKind: context.activeModuleKind ?? .thinking
+            ),
+            stepIndex: Tokens.fallbackStepIndex,
+            toolName: kind.rawValue,
+            targetKey: targetKey,
+            freshOutput: scrubbedOutput,
+            fileModificationGuardSHA256: fileGuardDigest
+        ).output
     }
 
     private static func formatReadOutput(content: String, rawStart: Int?, rawEnd: Int?) -> String {

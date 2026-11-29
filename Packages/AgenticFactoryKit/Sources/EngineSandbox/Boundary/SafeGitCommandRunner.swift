@@ -16,6 +16,7 @@ package enum SafeGitCommandTokens: Sendable {
     package static let pushTimeoutMilliseconds: Int = 60000
     package static let minimumTimeoutMilliseconds: Int = 50
     package static let terminationGraceMilliseconds: Int = 50
+    package static let pipeDrainGraceMilliseconds: Int = 500
     package static let pipeReaderQueueLabel = "com.mcp-coop.agentic-factory.safe-git-pipe"
     package static let invalidBranchNameMessage = "Invalid branch name"
     package static let emptyCommitMessageError = "Commit message cannot be empty"
@@ -64,6 +65,12 @@ package struct SafeGitCommandRunner: Sendable {
             self.wasTimedOut = wasTimedOut
         }
     }
+
+    static let sharedPipeReaderQueue = DispatchQueue(
+        label: SafeGitCommandTokens.pipeReaderQueueLabel,
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
 
     package let defaultTimeoutMilliseconds: Int
 
@@ -268,16 +275,39 @@ package struct SafeGitCommandRunner: Sendable {
         }
 
         let upstreamCheck = runGit(
-            subcommandArguments: [
-                SandboxTokens.gitSubcommandRevParse,
-                SandboxTokens.gitFlagAbbrevRef,
-                SandboxTokens.gitFlagSymbolicFullName,
-                SandboxTokens.gitUpstreamRefExpression
-            ],
+            subcommandArguments: Self.upstreamCheckArguments,
             in: repositoryDirectoryURL
         )
         let hasUpstream = upstreamCheck.isSuccess && !upstreamCheck.stdoutUTF8.isEmpty
+        let request = makePushInvocation(
+            branchName: branchName,
+            hasUpstream: hasUpstream,
+            repositoryDirectoryURL: repositoryDirectoryURL,
+            userHomeDirectoryURL: userHomeDirectoryURL
+        )
 
+        let resolvedTimeout = max(SafeGitCommandTokens.minimumTimeoutMilliseconds, timeoutMilliseconds)
+        let output = executeGitProcess(
+            arguments: request.arguments,
+            environment: request.environment,
+            timeoutMilliseconds: resolvedTimeout
+        )
+        return (branchName, output)
+    }
+
+    static let upstreamCheckArguments: [String] = [
+        SandboxTokens.gitSubcommandRevParse,
+        SandboxTokens.gitFlagAbbrevRef,
+        SandboxTokens.gitFlagSymbolicFullName,
+        SandboxTokens.gitUpstreamRefExpression
+    ]
+
+    func makePushInvocation(
+        branchName: String,
+        hasUpstream: Bool,
+        repositoryDirectoryURL: URL,
+        userHomeDirectoryURL: URL
+    ) -> (arguments: [String], environment: [String: String]) {
         let pushSubcommandArguments: [String] = if hasUpstream {
             [
                 SandboxTokens.gitSubcommandPush,
@@ -307,13 +337,7 @@ package struct SafeGitCommandRunner: Sendable {
             environment[SandboxTokens.envKeySSHAuthSock] = sshAuthSock
         }
 
-        let resolvedTimeout = max(SafeGitCommandTokens.minimumTimeoutMilliseconds, timeoutMilliseconds)
-        let output = executeGitProcess(
-            arguments: safetyFlags + pushSubcommandArguments,
-            environment: environment,
-            timeoutMilliseconds: resolvedTimeout
-        )
-        return (branchName, output)
+        return (safetyFlags + pushSubcommandArguments, environment)
     }
 
     // MARK: - Запуск процесса с параллельным вычитыванием потоков и таймаутом
@@ -368,24 +392,21 @@ package struct SafeGitCommandRunner: Sendable {
         let stdoutBox = MutexBox(Data())
         let stderrBox = MutexBox(Data())
         let readGroup = DispatchGroup()
-        let readerQueue = DispatchQueue(
-            label: SafeGitCommandTokens.pipeReaderQueueLabel,
-            qos: .userInitiated,
-            attributes: .concurrent
-        )
 
         let stdoutHandle = stdoutPipe.fileHandleForReading
         let stderrHandle = stderrPipe.fileHandleForReading
 
         readGroup.enter()
-        readerQueue.async {
+        Self.sharedPipeReaderQueue.async {
             stdoutBox.value = stdoutHandle.readDataToEndOfFile()
+            try? stdoutHandle.close()
             readGroup.leave()
         }
 
         readGroup.enter()
-        readerQueue.async {
+        Self.sharedPipeReaderQueue.async {
             stderrBox.value = stderrHandle.readDataToEndOfFile()
+            try? stderrHandle.close()
             readGroup.leave()
         }
 
@@ -404,11 +425,15 @@ package struct SafeGitCommandRunner: Sendable {
             )
             if graceWait == .timedOut, pid > 0 {
                 _ = Darwin.kill(pid, SIGKILL)
-                terminationSemaphore.wait()
+                _ = terminationSemaphore.wait(
+                    timeout: .now() + .milliseconds(SafeGitCommandTokens.terminationGraceMilliseconds)
+                )
             }
         }
 
-        readGroup.wait()
+        _ = readGroup.wait(
+            timeout: .now() + .milliseconds(SafeGitCommandTokens.pipeDrainGraceMilliseconds)
+        )
 
         return CommandOutput(
             exitCode: didTimeOut ? SafeGitCommandTokens.timedOutExitCode : process.terminationStatus,
@@ -418,20 +443,24 @@ package struct SafeGitCommandRunner: Sendable {
         )
     }
 
-    private func baseSafetyFlags(
+    func baseSafetyFlags(
         for repositoryDirectoryURL: URL,
         extraConfigOverrides: [String] = []
     ) -> [String] {
-        var flags = [
-            SandboxTokens.gitFlagNoOptionalLocks,
-            SandboxTokens.gitFlagConfigOverride,
+        var overrides = [
             SandboxTokens.gitConfigDisableFSMonitor,
-            SandboxTokens.gitFlagConfigOverride,
             SandboxTokens.gitConfigDisableExternalDiff,
-            SandboxTokens.gitFlagConfigOverride,
-            SandboxTokens.gitConfigCatPager
+            SandboxTokens.gitConfigCatPager,
+            SandboxTokens.gitConfigDisableHooksPath,
+            SandboxTokens.gitConfigDisableGitProxy,
+            SandboxTokens.gitConfigDisableCredentialHelper,
+            SandboxTokens.gitConfigDisableSSHCommand
         ]
-        for override in extraConfigOverrides {
+        overrides.append(contentsOf: Self.filterNeutralizationOverrides(for: repositoryDirectoryURL))
+        overrides.append(contentsOf: extraConfigOverrides)
+
+        var flags = [SandboxTokens.gitFlagNoOptionalLocks]
+        for override in overrides {
             flags.append(SandboxTokens.gitFlagConfigOverride)
             flags.append(override)
         }
@@ -440,7 +469,7 @@ package struct SafeGitCommandRunner: Sendable {
         return flags
     }
 
-    private func baseEnvironment(homeDirectoryURL: URL) -> [String: String] {
+    func baseEnvironment(homeDirectoryURL: URL) -> [String: String] {
         [
             SandboxTokens.envKeyPath: SandboxTokens.defaultSafePathValue,
             SandboxTokens.envKeyLang: SandboxTokens.defaultLocaleValue,

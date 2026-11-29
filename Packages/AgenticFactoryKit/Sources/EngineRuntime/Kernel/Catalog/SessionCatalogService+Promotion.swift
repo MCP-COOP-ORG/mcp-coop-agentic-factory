@@ -141,6 +141,7 @@ package extension SessionCatalogService {
 
     /// Создаёт изолированную `Scratch`-сессию с каноническим техническим заголовком по умолчанию и сохраняет её
     /// манифест.
+    @concurrent
     @discardableResult
     func createScratchSession(
         sessionID: UUID = UUID(),
@@ -160,6 +161,7 @@ package extension SessionCatalogService {
     }
 
     /// Создаёт новую сессию в рамках зарегистрированного проекта с обогащением Git-метаданных и сохранением манифеста.
+    @concurrent
     @discardableResult
     func createProjectSession(
         for project: ProjectResourceConfig,
@@ -189,6 +191,7 @@ package extension SessionCatalogService {
     }
 
     /// Атомарно обновляет метаданные сессии в `manifest.json`.
+    @concurrent
     @discardableResult
     func updateSessionManifest(
         sessionID: UUID,
@@ -205,6 +208,7 @@ package extension SessionCatalogService {
     /// Удаляет сессию, её эфемерную `Scratch`-папку и изолированные worktree
     /// `~/.mcp-coop/sandbox/worktrees/<sessionID>-*`,
     /// гарантированно сохраняя любую проектную директорию пользователя.
+    @concurrent
     func deleteSessionFromDisk(sessionID: UUID) async throws {
         let manifest = try await sessionStore.loadManifest(sessionID: sessionID)
         let fileManager = FileManager.default
@@ -257,6 +261,7 @@ package extension SessionCatalogService {
     }
 
     /// Промоутирует фоновую `Scratch`-сессию в выбранный проект с переносом файлов и обогащением `Checkout`-метаданных.
+    @concurrent
     @discardableResult
     func promoteStoredSessionToProject(
         sessionID: UUID,
@@ -286,6 +291,7 @@ package extension SessionCatalogService {
     }
 
     /// Персистентно сохраняет выбранный пользователем вариант интерактивной карточки `/grill-me` в `JSONL`.
+    @concurrent
     func updateSelectedGrillOption(
         sessionID: UUID,
         actorTag: AgentActorTag,
@@ -343,6 +349,7 @@ package extension SessionCatalogService {
 
     /// Персистентно фиксирует компактный итог завершённого интерактива (`/grill-me`, `/learn`, `/plan`) в событии
     /// ответа агента.
+    @concurrent
     func recordInteractiveOutcome(
         sessionID: UUID,
         actorTag: AgentActorTag,

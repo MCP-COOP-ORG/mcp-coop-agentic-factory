@@ -13,6 +13,10 @@ import FeatureTerminal
 /// Корневой контейнер окружения приложения, связывающий фоновые сервисы и реактивные сторы.
 @Observable
 public final class AppEnvironmentContainer {
+    public static var shutdownTimeoutSeconds: Int {
+        SandboxSecurityTokens.appShutdownTimeoutSeconds
+    }
+
     public private(set) var isBootstrapped: Bool = false
 
     @ObservationIgnored package let services: RuntimeServiceGraph
@@ -91,7 +95,8 @@ public final class AppEnvironmentContainer {
         await eventBinder.waitForPendingSessionReload()
     }
 
-    /// Корректно останавливает фоновые потоки событий, MCP-пул, прокси и `AgentKernel`.
+    /// Корректно останавливает фоновые потоки событий, MCP-пул, прокси, Zero-Secret шлюз, теневые дельты и
+    /// `AgentKernel`.
     public func shutdown() async {
         eventBinder.stop()
         workbench.modalRouter.cancelAllEscalations()
@@ -101,7 +106,15 @@ public final class AppEnvironmentContainer {
         TerminalSessionPool.shared.evictAll()
         await services.sandboxPolicyService.cleanupAllBrowserSessions()
         await services.mcpSessionPool.disconnectAll()
+        await services.zeroSecretGateway.stop()
         await services.sandboxPolicyService.stopEgressProxy()
+
+        let stagedDeltas = Array(services.stagedShadowDeltasByID.values)
+        services.stagedShadowDeltasByID.removeAll()
+        for delta in stagedDeltas {
+            await services.shadowDryRunService.discardShadowWorkspace(delta)
+        }
+
         await services.appleContainerRuntime.shutdownAll()
         await services.kernel.shutdown(
             autoCleanEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions

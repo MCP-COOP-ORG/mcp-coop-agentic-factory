@@ -115,7 +115,8 @@ extension RuntimeServiceGraph {
         homeURL: URL,
         mcpKeychain: any MCPKeychainStoring,
         profileStore: AppProfileStore,
-        environmentOverride: [String: String]?
+        environmentOverride: [String: String]?,
+        escalationBridge: RuntimeEscalationBridge? = nil
     ) -> WorkspaceServicesBundle {
         let sessionsRootURL = SandboxTokens.sessionsRootURL(homeDirectoryURL: homeURL)
         let projectsRootURL = SandboxTokens.projectsConfigRootURL(homeDirectoryURL: homeURL)
@@ -130,11 +131,14 @@ extension RuntimeServiceGraph {
         let zeroTrust = makeZeroTrustServices(homeURL: homeURL, mcpKeychain: mcpKeychain, eventBus: eventBus)
         let securityPolicyBox = RuntimeSecurityPolicyBox()
         let browserRegistry = makeBrowserSessionRegistry(
-            egressProxyService: egressProxyService,
-            artifactStore: artifactStore,
-            zeroTrust: zeroTrust,
-            securityPolicyBox: securityPolicyBox,
-            profileStore: profileStore
+            BrowserRegistrySetup(
+                egressProxyService: egressProxyService,
+                artifactStore: artifactStore,
+                zeroTrust: zeroTrust,
+                securityPolicyBox: securityPolicyBox,
+                profileStore: profileStore,
+                escalationBridge: escalationBridge
+            )
         )
         return WorkspaceServicesBundle(
             speechService: SpeechAnalyzerService(),
@@ -171,18 +175,24 @@ extension RuntimeServiceGraph {
         )
     }
 
-    private static func makeBrowserSessionRegistry(
-        egressProxyService: SandboxEgressProxyService,
-        artifactStore: SessionArtifactStore,
-        zeroTrust: ZeroTrustServicesBundle,
-        securityPolicyBox: RuntimeSecurityPolicyBox,
-        profileStore: AppProfileStore
-    ) -> BrowserSessionRegistry {
-        BrowserSessionRegistry(
-            egressProxyService: egressProxyService,
-            artifactStore: artifactStore,
-            dlpScrubber: zeroTrust.dlpScrubber,
-            auditLogger: zeroTrust.auditLogger,
+    private struct BrowserRegistrySetup {
+        let egressProxyService: SandboxEgressProxyService
+        let artifactStore: SessionArtifactStore
+        let zeroTrust: ZeroTrustServicesBundle
+        let securityPolicyBox: RuntimeSecurityPolicyBox
+        let profileStore: AppProfileStore
+        let escalationBridge: RuntimeEscalationBridge?
+    }
+
+    private static func makeBrowserSessionRegistry(_ setup: BrowserRegistrySetup) -> BrowserSessionRegistry {
+        let bridge = setup.escalationBridge
+        let securityPolicyBox = setup.securityPolicyBox
+        let profileStore = setup.profileStore
+        return BrowserSessionRegistry(
+            egressProxyService: setup.egressProxyService,
+            artifactStore: setup.artifactStore,
+            dlpScrubber: setup.zeroTrust.dlpScrubber,
+            auditLogger: setup.zeroTrust.auditLogger,
             securityPolicyProvider: { [weak securityPolicyBox, profileStore] in
                 if let coordinator = securityPolicyBox?.coordinator,
                    let session = coordinator.workbench?.projects.selectedSession,
@@ -190,6 +200,20 @@ extension RuntimeServiceGraph {
                     return project.projectSecurityPolicy
                 }
                 return profileStore.projectSecurityPolicy
+            },
+            downloadApprovalHandler: { [weak bridge] sessionID, filename, byteCount in
+                guard let bridge else { return false }
+                let request = MCPUserEscalationRequest(
+                    sessionID: sessionID,
+                    serverID: "browser-download",
+                    serverTitle: "Browser Quarantine Download",
+                    kind: .destructiveToolConfirmation(
+                        toolName: "browser_download",
+                        argumentsSummary: "\(filename) (\(byteCount) bytes)"
+                    )
+                )
+                let resolution = await bridge.resolveCommandEscalation(request)
+                return resolution.isApproved
             }
         )
     }

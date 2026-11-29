@@ -143,7 +143,18 @@ package enum BrowserSplitHorizonPolicy: Sendable {
         case .externalWeb:
             guard let proxyEndpoint,
                   let nwPort = NWEndpoint.Port(rawValue: proxyEndpoint.port) else {
-                dataStore.proxyConfigurations = []
+                // Fail-closed: при отсутствии валидного прокси направляем трафик на закрытый loopback-порт вместо прямого выхода.
+                if let closedPort = NWEndpoint.Port(rawValue: 1) {
+                    let closedEndpoint = NWEndpoint.hostPort(
+                        host: NWEndpoint.Host(SandboxEgressProxyEndpoint.defaultLoopbackHost),
+                        port: closedPort
+                    )
+                    var closedConfig = ProxyConfiguration(httpCONNECTProxy: closedEndpoint)
+                    closedConfig.allowFailover = false
+                    dataStore.proxyConfigurations = [closedConfig]
+                } else {
+                    dataStore.proxyConfigurations = []
+                }
                 return
             }
             let connectEndpoint = NWEndpoint.hostPort(

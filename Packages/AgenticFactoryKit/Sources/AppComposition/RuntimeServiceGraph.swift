@@ -167,7 +167,8 @@ package final class RuntimeServiceGraph {
             homeURL: core.homeURL,
             mcpKeychain: core.mcpKeychain,
             profileStore: core.profileStore,
-            environmentOverride: environmentOverride
+            environmentOverride: environmentOverride,
+            escalationBridge: self.escalationBridge
         )
         self.speechService = ws.speechService
         self.workspaceSystem = ws.workspaceSystem

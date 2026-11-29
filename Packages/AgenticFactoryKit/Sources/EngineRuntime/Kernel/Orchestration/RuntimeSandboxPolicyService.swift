@@ -170,6 +170,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
 
     /// Лениво запускает или возвращает активный эндпоинт сессионного loopback-прокси (при наличии `sessionID`
     /// выдаёт изолированный per-session токен).
+    @concurrent
     package func ensureEgressProxyEndpoint(for sessionID: UUID? = nil) async -> SandboxEgressProxyEndpoint? {
         if let existing = await egressProxyService.currentEndpoint(for: sessionID) {
             return existing
@@ -178,11 +179,13 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Останавливает сессионный loopback-прокси.
+    @concurrent
     package func stopEgressProxy() async {
         await egressProxyService.stop()
     }
 
     /// Добавляет нормализованный домен в паспорт проекта и опционально открывает его в активном сессионном прокси.
+    @concurrent
     @discardableResult
     package func addAllowedNetworkDomain(
         _ rawDomain: String,
@@ -213,6 +216,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Атомарно применяет подтверждённую теневую дельту к живому воркспейсу и инвалидирует `ToolOutputReadCacheStore`.
+    @concurrent
     package func applyShadowDelta(
         _ delta: ShadowExecutionDelta,
         authority: WorkspaceAuthority,
@@ -246,6 +250,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Отклоняет и удаляет теневой клон воркспейса без касания живых файлов.
+    @concurrent
     package func discardShadowDelta(
         _ delta: ShadowExecutionDelta,
         actorTag: AgentActorTag = .mainAgent,
@@ -263,6 +268,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Возвращает актуальный статус локального OCI-образа `Micro-VM`.
+    @concurrent
     package func ociImageStatusSnapshot() async -> OCIImageStatusSnapshot {
         await ociImageManager.inspectStatus()
     }
@@ -280,12 +286,13 @@ package final class RuntimeSandboxPolicyService: Sendable {
 
     /// Выполняет безопасный `git push` непушнутых коммитов рабочей области и возвращает типизированный
     /// `RuntimeDiagnosticCode`.
+    @concurrent
     package func pushUnpushedCommits(
         authority: WorkspaceAuthority,
         actorTag: AgentActorTag = .mainAgent,
         kernel: AgentKernel? = nil
     ) async -> RuntimeGitPushOutcome {
-        let (branchName, output) = gitRunner.pushUnpushedCommits(
+        let (branchName, output) = await gitRunner.pushUnpushedCommitsAsync(
             in: authority.rootDirectoryURL,
             userHomeDirectoryURL: homeDirectoryURL
         )
@@ -315,6 +322,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     }
 
     /// Откатывает изменения одного файла через `WorkspaceChangesReverting` и эмитирует `.changesFileReverted`.
+    @concurrent
     package func revertChangedFile(
         _ fileItem: AgentChangedFileItem,
         authority: WorkspaceAuthority,
@@ -339,6 +347,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
 
     /// Откатывает все указанные изменения рабочей области через `WorkspaceChangesReverting` и эмитирует
     /// `.changesAllFilesReverted`.
+    @concurrent
     package func revertAllChangedFiles(
         _ files: [AgentChangedFileItem],
         authority: WorkspaceAuthority,

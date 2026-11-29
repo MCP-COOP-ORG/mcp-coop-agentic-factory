@@ -4,7 +4,7 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
-import EngineSandbox
+package import EngineSandbox
 import Foundation
 import SystemHarness
 
@@ -15,14 +15,20 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
         static let pathNotFoundPrefix = "Search path not found in workspace: "
         static let matchSeparator = ":"
         static let matchTextSeparator = ": "
+        static let dlpSourceName = "search_codebase"
         static let lineIndexOffset = 1
     }
 
     package let kind: AgentToolKind = .searchCodebase
     private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let dlpScrubber: any OutputDLPScrubbing?
 
-    package init(boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer()) {
+    package init(
+        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        dlpScrubber: any OutputDLPScrubbing? = OutputDLPScrubber()
+    ) {
         self.boundaryValidator = boundaryValidator
+        self.dlpScrubber = dlpScrubber
     }
 
     package func execute(
@@ -30,59 +36,78 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID,
-                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
-            let query = try AgentToolArgumentDecoder.requireString(AgentToolTokens.queryParam, in: args)
-            let rawPath = AgentToolArgumentDecoder.optionalString(AgentToolTokens.pathParam, in: args)
-                ?? AgentToolTokens.currentDirectoryDot
-            let filePattern = AgentToolArgumentDecoder.optionalString(AgentToolTokens.filePatternParam, in: args)
-            let mode = (AgentToolArgumentDecoder.optionalString(AgentToolTokens.modeParam, in: args)
-                ?? AgentToolTokens.searchModeGrep).lowercased()
-
-            let resolvedRoot = try AgentToolArgumentDecoder.resolveValidatedURL(
-                rawPath: rawPath,
-                intent: .read,
-                context: context,
-                boundaryValidator: boundaryValidator
-            )
-
-            let workspaceRootPath = context.workspaceAuthority.rootDirectoryURL
-                .resolvingSymlinksInPath()
-                .standardizedFileURL
-                .path
-
-            guard FileManager.default.fileExists(atPath: resolvedRoot.canonicalURL.path) else {
-                return errorResult(
-                    callID: callID,
-                    content: AgentToolArgumentDecoder.formatMissingPathError(
-                        prefix: Tokens.pathNotFoundPrefix,
-                        rawPath: rawPath,
-                        in: context.workspaceAuthority.rootDirectoryURL
-                    )
-                )
-            }
-
-            let candidateFiles = collectCandidateFiles(
-                under: resolvedRoot.canonicalURL,
-                workspaceRootPath: workspaceRootPath,
-                filePattern: filePattern,
-                authority: context.workspaceAuthority
-            )
-
-            let matches = Self.collectMatches(
-                query: query,
-                isGlobMode: mode == AgentToolTokens.searchModeGlob,
-                candidateFiles: candidateFiles
-            )
-
-            if matches.isEmpty {
-                return successResult(callID: callID, content: Tokens.noMatchesFound)
-            }
-
-            let joined = matches.joined(separator: AgentToolTokens.newlineString)
-            let output = AgentToolArgumentDecoder.truncateOutputIfNeeded(joined)
-            return successResult(callID: callID, content: output)
+        await withDecodedArguments(
+            callID: callID,
+            argumentsJSON: argumentsJSON
+        ) { args throws(AgentToolValidationError) in
+            try await executeDecodedSearch(callID: callID, args: args, context: context)
         }
+    }
+
+    private func executeDecodedSearch(
+        callID: String,
+        args: [String: Any],
+        context: AgentToolExecutionContext
+    ) async throws(AgentToolValidationError) -> AgentToolResult {
+        let query = try AgentToolArgumentDecoder.requireString(AgentToolTokens.queryParam, in: args)
+        let rawPath = AgentToolArgumentDecoder.optionalString(AgentToolTokens.pathParam, in: args)
+            ?? AgentToolTokens.currentDirectoryDot
+        let filePattern = AgentToolArgumentDecoder.optionalString(AgentToolTokens.filePatternParam, in: args)
+        let mode = (AgentToolArgumentDecoder.optionalString(AgentToolTokens.modeParam, in: args)
+            ?? AgentToolTokens.searchModeGrep).lowercased()
+
+        let resolvedRoot = try AgentToolArgumentDecoder.resolveValidatedURL(
+            rawPath: rawPath,
+            intent: .read,
+            context: context,
+            boundaryValidator: boundaryValidator
+        )
+
+        guard FileManager.default.fileExists(atPath: resolvedRoot.canonicalURL.path) else {
+            return errorResult(
+                callID: callID,
+                content: AgentToolArgumentDecoder.formatMissingPathError(
+                    prefix: Tokens.pathNotFoundPrefix,
+                    rawPath: rawPath,
+                    in: context.workspaceAuthority.rootDirectoryURL
+                )
+            )
+        }
+
+        let workspaceRootPath = context.workspaceAuthority.rootDirectoryURL
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        let candidateFiles = collectCandidateFiles(
+            under: resolvedRoot.canonicalURL,
+            workspaceRootPath: workspaceRootPath,
+            filePattern: filePattern,
+            authority: context.workspaceAuthority
+        )
+        let matches = Self.collectMatches(
+            query: query,
+            isGlobMode: mode == AgentToolTokens.searchModeGlob,
+            candidateFiles: candidateFiles
+        )
+        if matches.isEmpty {
+            return successResult(callID: callID, content: Tokens.noMatchesFound)
+        }
+
+        let joined = matches.joined(separator: AgentToolTokens.newlineString)
+        let truncated = AgentToolArgumentDecoder.truncateOutputIfNeeded(joined)
+        let scrubbedOutput = await scrubOutput(truncated, sessionID: context.sessionID)
+        return successResult(callID: callID, content: scrubbedOutput)
+    }
+
+    private func scrubOutput(_ text: String, sessionID: UUID) async -> String {
+        guard let dlpScrubber else { return text }
+        return await dlpScrubber.scrubAndAudit(
+            text,
+            sessionSecrets: [],
+            sessionID: sessionID,
+            source: Tokens.dlpSourceName,
+            tier: nil
+        ).text
     }
 
     private static func collectMatches(

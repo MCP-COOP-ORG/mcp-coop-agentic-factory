@@ -255,13 +255,14 @@ struct NetworkAndShellInspectionTests {
             "pwd && uname -m",
             "swift --version",
             "find Sources -name \"*.swift\"",
-            "env LANG=en_US.UTF-8 git status"
+            "env git status"
         ]
         for command in safeCommands {
             #expect(evaluate(command) == .safeReadOrTest, "Expected safeReadOrTest for \(command)")
         }
 
         let ambiguousCommands = [
+            "env LANG=en_US.UTF-8 git status",
             "echo \"x\" > out.txt",
             "echo \"append\" >> notes.md",
             "swift test",

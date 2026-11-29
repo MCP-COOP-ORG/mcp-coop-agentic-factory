@@ -10,6 +10,79 @@ import AVFoundation
 import CoreMedia
 import Speech
 
+/// Изолированный актор жизненного цикла `AVCaptureSession` на выделенной последовательной очереди вне `@MainActor`.
+private actor CaptureSessionWorker {
+    private static let queueLabel = "com.mcp-coop.agentic-factory.speech-capture-lifecycle"
+
+    private let queue = DispatchSerialQueue(label: CaptureSessionWorker.queueLabel, qos: .userInitiated)
+    private var session: AVCaptureSession?
+    private var inputProvider: Any?
+    private var isStopped = false
+
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+        // UnownedSerialExecutor использует внутренний указатель очереди на время жизни актора.
+        unsafe queue.asUnownedSerialExecutor()
+    }
+
+    @available(macOS 27.0, *)
+    func prepareSession(
+        resolvedLocales: [Locale],
+        contextualStrings: [String]
+    ) async throws -> (
+        analyzer: SpeechAnalyzer,
+        primaryTranscriber: DictationTranscriber,
+        secondaryTranscriber: DictationTranscriber?
+    ) {
+        let transcribers = resolvedLocales.map { SpeechAnalyzerService.makeDictationTranscriber(locale: $0) }
+        guard let primaryTranscriber = transcribers.first else {
+            throw VoiceInputFailureReason.speechModelUnavailable
+        }
+
+        if let installationRequest = try await AssetInventory.assetInstallationRequest(supporting: transcribers) {
+            try await installationRequest.downloadAndInstall()
+        }
+        try Task.checkCancellation()
+
+        let analysisContext = AnalysisContext()
+        if !contextualStrings.isEmpty {
+            analysisContext.contextualStrings[.general] = contextualStrings
+        }
+
+        guard let audioDevice = AVCaptureDevice.default(for: .audio) else {
+            throw VoiceInputFailureReason.audioCaptureFailed
+        }
+
+        let provider = try await CaptureInputSequenceProvider.providerWithSession(
+            from: audioDevice,
+            compatibleWith: transcribers
+        )
+        try Task.checkCancellation()
+
+        let analyzer = SpeechAnalyzer(
+            inputSequence: provider.analyzerInputs,
+            modules: transcribers,
+            analysisContext: analysisContext
+        )
+        inputProvider = provider
+        session = provider.captureSession
+        return (analyzer, primaryTranscriber, transcribers.dropFirst().first)
+    }
+
+    func startRunning() {
+        guard !isStopped, inputProvider != nil, let session, !session.isRunning else { return }
+        session.startRunning()
+    }
+
+    func stopRunning() {
+        isStopped = true
+        if let session, session.isRunning {
+            session.stopRunning()
+        }
+        session = nil
+        inputProvider = nil
+    }
+}
+
 /// Инфраструктурная реализация `SpeechTranscribing` с каскадным выбором до двух системных локалей и билингвальным
 /// слиянием.
 @MainActor
@@ -17,16 +90,14 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
     private var activeSessionTask: Task<Void, Never>?
     private var activeSecondaryTask: Task<Void, Never>?
     private var activeAnalyzer: SpeechAnalyzer?
-    private var activeCaptureSession: AVCaptureSession?
-    // Удерживает провайдер входного аудиопотока на время жизни активной сессии SpeechAnalyzer.
-    private var activeInputProvider: Any?
+    private var activeCaptureWorker: CaptureSessionWorker?
     private var secondaryFinalizedRuns: [TimedTranscriptionRun] = []
     private var activeRecordingToken: UUID?
 
     package init() {}
 
     package var hasActiveSession: Bool {
-        activeSessionTask != nil || activeAnalyzer != nil || activeCaptureSession != nil
+        activeSessionTask != nil || activeAnalyzer != nil || activeCaptureWorker != nil
     }
 
     package func startTranscribing(
@@ -62,7 +133,12 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
 
     package func stopTranscribing() async {
         let analyzer = activeAnalyzer
+        let worker = activeCaptureWorker
+        activeCaptureWorker = nil
         cleanupCurrentSessionSynchronously()
+        if let worker {
+            await worker.stopRunning()
+        }
         if let analyzer {
             try? await analyzer.finalizeAndFinishThroughEndOfInput()
         }
@@ -128,15 +204,22 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         contextualStrings: [String],
         continuation: AsyncThrowingStream<SpeechTranscriptionSegment, any Error>.Continuation
     ) async {
+        let sessionToken = activeRecordingToken
         do {
-            let (primaryTranscriber, secondaryTranscriber, captureSession) = try await prepareSpeechPipeline(
+            let (primaryTranscriber, secondaryTranscriber, captureWorker) = try await prepareSpeechPipeline(
                 preferredLocale: preferredLocale,
-                contextualStrings: contextualStrings
+                contextualStrings: contextualStrings,
+                sessionToken: sessionToken
             )
             if let secondaryTranscriber {
                 activeSecondaryTask = startSecondaryTranscriptionTask(transcriber: secondaryTranscriber)
             }
-            captureSession.startRunning()
+            await captureWorker.startRunning()
+            guard !Task.isCancelled, activeRecordingToken == sessionToken else {
+                await captureWorker.stopRunning()
+                continuation.finish()
+                return
+            }
             try await streamPrimaryResults(from: primaryTranscriber, continuation: continuation)
             continuation.finish()
         } catch is CancellationError {
@@ -150,11 +233,12 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
 
     private func prepareSpeechPipeline(
         preferredLocale: Locale,
-        contextualStrings: [String]
+        contextualStrings: [String],
+        sessionToken: UUID?
     ) async throws -> (
         primary: DictationTranscriber,
         secondary: DictationTranscriber?,
-        captureSession: AVCaptureSession
+        captureWorker: CaptureSessionWorker
     ) {
         try await verifyMicrophoneAuthorization()
         try Task.checkCancellation()
@@ -162,45 +246,24 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         let resolvedLocales = try await Self.resolveActiveDictationLocales(preferredLocale: preferredLocale)
         try Task.checkCancellation()
 
-        let transcribers = resolvedLocales.map { Self.makeDictationTranscriber(locale: $0) }
-        guard let primaryTranscriber = transcribers.first else {
-            throw VoiceInputFailureReason.speechModelUnavailable
-        }
-
-        if let installationRequest = try await AssetInventory.assetInstallationRequest(supporting: transcribers) {
-            try await installationRequest.downloadAndInstall()
-        }
-        try Task.checkCancellation()
-
-        let analysisContext = AnalysisContext()
-        if !contextualStrings.isEmpty {
-            analysisContext.contextualStrings[.general] = contextualStrings
-        }
-
-        guard let audioDevice = AVCaptureDevice.default(for: .audio) else {
-            throw VoiceInputFailureReason.audioCaptureFailed
-        }
         guard #available(macOS 27.0, *) else {
             throw VoiceInputFailureReason.speechModelUnavailable
         }
 
-        let inputProvider = try await CaptureInputSequenceProvider.providerWithSession(
-            from: audioDevice,
-            compatibleWith: transcribers
+        let worker = CaptureSessionWorker()
+        let prepared = try await worker.prepareSession(
+            resolvedLocales: resolvedLocales,
+            contextualStrings: contextualStrings
         )
-        try Task.checkCancellation()
-
-        let analyzer = SpeechAnalyzer(
-            inputSequence: inputProvider.analyzerInputs,
-            modules: transcribers,
-            analysisContext: analysisContext
-        )
-        activeInputProvider = inputProvider
-        activeCaptureSession = inputProvider.captureSession
-        activeAnalyzer = analyzer
+        guard !Task.isCancelled, activeRecordingToken == sessionToken else {
+            await worker.stopRunning()
+            throw CancellationError()
+        }
+        activeCaptureWorker = worker
+        activeAnalyzer = prepared.analyzer
         secondaryFinalizedRuns.removeAll()
 
-        return (primaryTranscriber, transcribers.dropFirst().first, inputProvider.captureSession)
+        return (prepared.primaryTranscriber, prepared.secondaryTranscriber, worker)
     }
 
     private func startSecondaryTranscriptionTask(transcriber: DictationTranscriber) -> Task<Void, Never> {
@@ -258,12 +321,11 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         activeSecondaryTask?.cancel()
         activeSecondaryTask = nil
 
-        if let session = activeCaptureSession, session.isRunning {
-            session.stopRunning()
-        }
-        activeCaptureSession = nil
-        if activeInputProvider != nil {
-            activeInputProvider = nil
+        if let worker = activeCaptureWorker {
+            activeCaptureWorker = nil
+            Task {
+                await worker.stopRunning()
+            }
         }
         activeAnalyzer = nil
         secondaryFinalizedRuns.removeAll()
@@ -286,7 +348,7 @@ package final class SpeechAnalyzerService: SpeechTranscribing {
         }
     }
 
-    private static func makeDictationTranscriber(locale: Locale) -> DictationTranscriber {
+    fileprivate nonisolated static func makeDictationTranscriber(locale: Locale) -> DictationTranscriber {
         let preset = DictationTranscriber.Preset.progressiveLongDictation
         return DictationTranscriber(
             locale: locale,

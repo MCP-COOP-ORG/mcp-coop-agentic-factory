@@ -61,6 +61,7 @@ package struct RuntimeMCPManagementService: Sendable {
     }
 
     /// Синхронизирует `MCP Roots` активной рабочей области, сканирует каталог Харнеса и обновляет живой пул сессий MCP.
+    @concurrent
     package func synchronizeServersAndRoots(
         workspaceAuthority: WorkspaceAuthority?,
         preScannedCatalog: HarnessCatalogSnapshot? = nil
@@ -86,6 +87,7 @@ package struct RuntimeMCPManagementService: Sendable {
     }
 
     /// Подключает или тестирует отдельный MCP-сервер и возвращает актуальный снимок его сессии и инструментов.
+    @concurrent
     @discardableResult
     package func connectOrTestServer(
         _ server: HarnessEntityDescriptor,
@@ -98,6 +100,7 @@ package struct RuntimeMCPManagementService: Sendable {
     }
 
     /// Отключает указанный MCP-сервер и возвращает обновлённую карту снимков пула.
+    @concurrent
     @discardableResult
     package func disconnectServer(serverID: String) async -> [String: MCPServerSessionSnapshot] {
         await sessionPool.disconnectServer(serverID: serverID)
@@ -106,6 +109,7 @@ package struct RuntimeMCPManagementService: Sendable {
 
     /// Сохраняет или обновляет конфигурацию MCP-сервера на диске, записывает секреты в `Keychain` и переподключает
     /// сервер.
+    @concurrent
     package func saveServerConfiguration(
         _ draft: MCPServerConfigurationDraft,
         secrets: [String: String] = [:],
@@ -148,6 +152,7 @@ package struct RuntimeMCPManagementService: Sendable {
     }
 
     /// Отключает сервер, очищает его секреты и OAuth-токены из `Keychain` и удаляет запись из файла конфигурации.
+    @concurrent
     package func deleteServerConfiguration(
         _ server: HarnessEntityDescriptor,
         workspaceAuthority: WorkspaceAuthority?
@@ -183,6 +188,7 @@ package struct RuntimeMCPManagementService: Sendable {
 
     /// Считывает ресурс `mcp://` через `MCPResourceAttaching`, помещает его в карантин сессии и фиксирует событие в
     /// `AgentKernel`.
+    @concurrent
     package func attachResource(
         serverID: String,
         uri: String,
@@ -213,6 +219,7 @@ package struct RuntimeMCPManagementService: Sendable {
 
     /// Разбирает канонический URI `mcp://<serverID>/<resourceURI>` и прикрепляет соответствующий ресурс в карантин
     /// сессии.
+    @concurrent
     package func attachResourceFromCanonicalURI(
         _ canonicalMCPURI: String,
         sessionID: UUID,

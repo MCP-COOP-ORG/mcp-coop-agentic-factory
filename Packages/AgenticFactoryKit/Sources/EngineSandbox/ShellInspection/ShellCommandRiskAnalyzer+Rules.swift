@@ -34,6 +34,8 @@ extension ShellCommandRiskAnalyzer {
             return evaluateGit(args: args)
         case "find":
             return evaluateFind(args: args, context: context, depth: depth)
+        case Rules.ripgrepBinary:
+            return evaluateRg(args: args)
         case "swift":
             return (args.count == 1 && (args[0] == "--version" || args[0] == "-version"))
                 ? .safeReadOrTest
@@ -57,12 +59,7 @@ extension ShellCommandRiskAnalyzer {
     ) -> ShellCommandRiskAssessment? {
         switch executable {
         case "env":
-            let unwrapped = Self.unwrapEnvArguments(args)
-            return unwrapped.isEmpty ? .safeReadOrTest : evaluateCommandWords(
-                unwrapped,
-                context: context,
-                depth: depth + 1
-            )
+            return evaluateEnvWrapper(args: args, context: context, depth: depth)
         case "command":
             if let first = args.first, first == "-v" || first == "-V" {
                 return .safeReadOrTest
@@ -196,17 +193,20 @@ extension ShellCommandRiskAnalyzer {
     }
 
     private func evaluateGit(args: [String]) -> ShellCommandRiskAssessment {
-        var idx = 0, hasConfigOverride = false
+        var idx = 0
+        var hasConfigOverride = false
         while idx < args.count {
             let token = args[idx]
             if token == "--no-pager" || token == SandboxTokens.gitFlagNoOptionalLocks {
                 idx += 1
-            } else if token == SandboxTokens.gitFlagRepositoryPath || token == SandboxTokens.gitFlagConfigOverride {
-                if token == SandboxTokens.gitFlagConfigOverride {
-                    hasConfigOverride = true
-                }
+            } else if let consumed = Self.gitOverrideConsumedCount(for: token) {
+                hasConfigOverride = true
+                idx += consumed
+            } else if token == SandboxTokens.gitFlagRepositoryPath {
                 idx += 2
-            } else if token == "--version" || token == "-v" {
+            } else if token.hasPrefix(SandboxTokens.gitFlagRepositoryPath) {
+                idx += 1
+            } else if !hasConfigOverride, idx == 0, args.count == 1, token == "--version" || token == "-v" {
                 return .safeReadOrTest
             } else if token.hasPrefix("-") {
                 idx += 1
@@ -214,12 +214,34 @@ extension ShellCommandRiskAnalyzer {
                 break
             }
         }
-        guard idx < args.count else { return .safeReadOrTest }
+        guard idx < args.count else {
+            return hasConfigOverride
+                ? .ambiguousMutationOrNetwork(reasons: ["'git' invoked with config or path override"])
+                : .safeReadOrTest
+        }
         return evaluateGitSubcommand(
             sub: args[idx],
             subArgs: Array(args[(idx + 1)...]),
             hasConfigOverride: hasConfigOverride
         )
+    }
+
+    private static func gitOverrideConsumedCount(for token: String) -> Int? {
+        if token == SandboxTokens.gitFlagConfigOverride
+            || token == "--config-env"
+            || token == "--git-dir"
+            || token == "--work-tree"
+            || token == "--exec-path" {
+            return 2
+        }
+        if (token.hasPrefix(SandboxTokens.gitFlagConfigOverride) && token.count > 2)
+            || token.hasPrefix("--config-env=")
+            || token.hasPrefix("--git-dir=")
+            || token.hasPrefix("--work-tree=")
+            || token.hasPrefix("--exec-path=") {
+            return 1
+        }
+        return nil
     }
 
     private func evaluateGitSubcommand(
@@ -231,8 +253,13 @@ extension ShellCommandRiskAnalyzer {
             return destructive
         }
         if Rules.gitSafeSubcommands.contains(sub) {
-            if hasConfigOverride || subArgs.contains(where: { $0 == "--output" || $0.hasPrefix("--output=") }) {
-                return .ambiguousMutationOrNetwork(reasons: ["'git \(sub)' with config override or file output"])
+            let hasUnsafeFlag = hasConfigOverride || subArgs.contains {
+                $0 == "--output" || $0.hasPrefix("--output=")
+                    || $0 == "--ext-diff"
+                    || $0 == "--exec-path" || $0.hasPrefix("--exec-path=")
+            }
+            if hasUnsafeFlag {
+                return .ambiguousMutationOrNetwork(reasons: ["'git \(sub)' with config override, ext-diff, or output"])
             }
             return .safeReadOrTest
         }
@@ -247,6 +274,23 @@ extension ShellCommandRiskAnalyzer {
         return .ambiguousMutationOrNetwork(
             reasons: ["Git subcommand 'git \(sub)' mutates repository or accesses remote"]
         )
+    }
+
+    private func evaluateRg(args: [String]) -> ShellCommandRiskAssessment {
+        for arg in args {
+            if arg == SandboxTokens.gitPathspecSeparator {
+                break
+            }
+            if arg == Rules.ripgrepPreprocessorFlag
+                || arg.hasPrefix(Rules.ripgrepPreprocessorEqualsPrefix)
+                || arg == Rules.ripgrepPreprocessorGlobFlag
+                || arg.hasPrefix(Rules.ripgrepPreprocessorGlobEqualsPrefix) {
+                return .ambiguousMutationOrNetwork(
+                    reasons: ["'rg' preprocessor flag '\(arg)' executes external commands"]
+                )
+            }
+        }
+        return .safeReadOrTest
     }
 
     private static func destructiveGitAssessment(sub: String, subArgs: [String]) -> ShellCommandRiskAssessment? {
@@ -270,134 +314,35 @@ extension ShellCommandRiskAnalyzer {
     }
 
     private func evaluateFind(args: [String], context: AnalysisContext, depth: Int) -> ShellCommandRiskAssessment {
-        if let execIdx = args
-            .firstIndex(where: { $0 == "-exec" || $0 == "-execdir" || $0 == "-ok" || $0 == "-okdir" }) {
-            let tail = Array(args[(execIdx + 1)...].prefix { $0 != ";" && $0 != "+" })
-            if !tail.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(
-                tail,
-                context: context,
-                depth: depth + 1
-            ) {
-                return .criticalDestructive(reasons: reasons)
+        var criticalReasons: [String] = []
+        var hasExec = false
+        var idx = 0
+        while idx < args.count {
+            let arg = args[idx]
+            if arg == "-exec" || arg == "-execdir" || arg == "-ok" || arg == "-okdir" {
+                hasExec = true
+                let tailSlice = args[(idx + 1)...].prefix { $0 != ";" && $0 != "+" }
+                let tail = Array(tailSlice)
+                if !tail.isEmpty, case let .criticalDestructive(reasons) = evaluateCommandWords(
+                    tail,
+                    context: context,
+                    depth: depth + 1
+                ) {
+                    criticalReasons.append(contentsOf: reasons)
+                }
+                idx += 1 + tail.count + 1
+                continue
             }
+            idx += 1
+        }
+        if !criticalReasons.isEmpty {
+            return .criticalDestructive(reasons: criticalReasons)
+        }
+        if hasExec {
             return .ambiguousMutationOrNetwork(reasons: ["'find' executes external command per match"])
         }
         return args.contains(where: { Rules.findForbiddenFlags.contains($0) })
             ? .ambiguousMutationOrNetwork(reasons: ["'find' contains deleting or file-writing predicate"])
             : .safeReadOrTest
-    }
-
-    // MARK: - Лексическая проверка границ путей, учётных данных и разворачивание флагов
-
-    func checkPathToken(_ rawToken: String, isExec: Bool, context: AnalysisContext, critical: inout [String]) {
-        let candidate = Self.extractPathCandidate(from: rawToken)
-        guard !candidate.isEmpty,
-              !candidate.contains(LexLiterals.schemeDelimiter),
-              !candidate.hasPrefix(LexLiterals.sshGitPrefix),
-              !Rules.allowedDevPseudoPaths.contains(candidate) else { return }
-        if isExec, Rules.safeSystemExecPrefixes.contains(where: { candidate.hasPrefix($0) }) {
-            return
-        }
-
-        let looksLikePath = candidate.hasPrefix(SandboxTokens.pathSeparator)
-            || candidate.hasPrefix(LexLiterals.tilde)
-            || candidate == LexLiterals.parentDotDot
-            || candidate.hasPrefix(LexLiterals.parentDotDotSlash)
-            || candidate.contains(SandboxTokens.pathSeparator)
-            || ProtectedPathPolicy.protectedRelativeSubpaths.contains(candidate)
-            || ProtectedPathPolicy.hostCredentialHomeSubpaths.contains(candidate)
-        guard looksLikePath else { return }
-
-        let resolved = Self.resolveLexicalPath(candidate, context: context)
-        for cred in ProtectedPathPolicy.hostCredentialHomeSubpaths
-            where SandboxTokens.isSubpath(resolved, withinRoot: "\(context.homeDirectoryPath)/\(cred)") {
-            critical.append("Command accesses protected host credential path '\(cred)'")
-            return
-        }
-        if !SandboxTokens.isSubpath(resolved, withinRoot: context.workspaceRootPath) {
-            critical.append("Path '\(candidate)' escapes workspace boundary")
-            return
-        }
-        for prot in ProtectedPathPolicy.protectedRelativeSubpaths
-            where SandboxTokens.isSubpath(resolved, withinRoot: "\(context.workspaceRootPath)/\(prot)") {
-            critical.append("Command targets protected workspace path '\(prot)'")
-            return
-        }
-    }
-
-    private static func unwrapEnvArguments(_ args: [String]) -> [String] {
-        var idx = 0
-        while idx < args.count {
-            let arg = args[idx]
-            if arg == "--" {
-                idx += 1; break
-            }
-            if arg == "-u" || arg == "--unset" || arg == "-C" || arg == "--chdir" {
-                idx += 2; continue
-            }
-            if arg.hasPrefix("-") || isShellAssignment(arg) {
-                idx += 1; continue
-            }
-            break
-        }
-        return idx < args.count ? Array(args[idx...]) : []
-    }
-
-    private static func unwrapXargsTarget(_ args: [String]) -> [String] {
-        var idx = 0
-        while idx < args.count {
-            let arg = args[idx]
-            if arg == "--" {
-                idx += 1; break
-            }
-            if Rules.xargsValuedFlags.contains(arg) {
-                idx += 2; continue
-            }
-            if arg.hasPrefix("-") {
-                idx += 1; continue
-            }
-            break
-        }
-        return idx < args.count ? Array(args[idx...]) : []
-    }
-
-    private static func extractShellDashCExpression(from args: [String]) -> String? {
-        for idx in args.indices where args[idx] == "-c"
-            || (args[idx].hasPrefix("-") && !args[idx].hasPrefix("--") && args[idx].dropFirst().contains("c")) {
-            if idx + 1 < args.count {
-                return args[idx + 1]
-            }
-        }
-        return nil
-    }
-
-    private static func extractPathCandidate(from token: String) -> String {
-        if token.hasPrefix("-") || isShellAssignment(token), let eq = token.firstIndex(of: "=") {
-            return String(token[token.index(after: eq)...])
-        }
-        return token.hasPrefix("-") ? "" : token
-    }
-
-    static func resolveLexicalPath(_ rawPath: String, context: AnalysisContext) -> String {
-        let expanded: String = if rawPath == LexLiterals.tilde {
-            context.homeDirectoryPath
-        } else if rawPath.hasPrefix(LexLiterals.tildeSlash) {
-            "\(context.homeDirectoryPath)/\(rawPath.dropFirst(2))"
-        } else if rawPath.hasPrefix(SandboxTokens.pathSeparator) {
-            rawPath
-        } else {
-            "\(context.workingDirectoryPath)/\(rawPath)"
-        }
-        return normalizeAliasPath(URL(fileURLWithPath: expanded).standardizedFileURL.path)
-    }
-
-    static func normalizeAliasPath(_ path: String) -> String {
-        if path == LexLiterals.privateVarPrefix || path.hasPrefix(LexLiterals.privateVarSlashPrefix) {
-            return LexLiterals.varPrefix + path.dropFirst(LexLiterals.privateVarPrefix.count)
-        }
-        if path == LexLiterals.privateTmpPrefix || path.hasPrefix(LexLiterals.privateTmpSlashPrefix) {
-            return LexLiterals.tmpPrefix + path.dropFirst(LexLiterals.privateTmpPrefix.count)
-        }
-        return path
     }
 }

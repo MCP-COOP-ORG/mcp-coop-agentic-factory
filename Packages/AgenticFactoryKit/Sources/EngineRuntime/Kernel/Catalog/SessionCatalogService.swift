@@ -28,12 +28,14 @@ package struct SessionCatalogService: Sendable {
     }
 
     /// Загружает все манифесты сессий из `~/.mcp-coop/sessions/`, отсортированные по закреплению и дате обновления.
+    @concurrent
     package func loadAllSessionManifests() async throws -> [AgentSessionManifest] {
         try await sessionStore.loadAllManifests()
     }
 
     /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту с подгрузкой вынесенных блобов `> 64
     /// KB`.
+    @concurrent
     package func loadConversationHistory(
         sessionID: UUID,
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
@@ -222,6 +224,7 @@ package struct SessionCatalogService: Sendable {
     }
 
     /// Собирает единую хронологическую ленту группового чата для всех активных агентов сессии (`[MA]` + `[SA-1..N]`).
+    @concurrent
     package func loadUnifiedGroupConversationHistory(
         sessionID: UUID,
         agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
@@ -241,6 +244,7 @@ package struct SessionCatalogService: Sendable {
     }
 
     /// Фиксирует пользовательскую оценку качества выполнения задачи агентом в журнале событий сессии для телеметрии.
+    @concurrent
     package func recordAgentTurnRating(
         sessionID: UUID,
         messageID: UUID,
@@ -255,101 +259,9 @@ package struct SessionCatalogService: Sendable {
         try await sessionStore.appendEvent(event)
     }
 
-    /// Загружает хронологически упорядоченную историю диагностических записей лога сессии с учётом отметки очистки
-    /// `clearedAfter`.
-    package func loadSessionLogRecords(
-        sessionID: UUID,
-        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,
-        clearedAfter: Date? = nil
-    ) async throws -> [AgentRuntimeLogRecord] {
-        let events = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
-            if case .logEmitted = $0 {
-                return true
-            }
-            return false
-        }
-        return events.compactMap { event in
-            guard case let .logEmitted(record) = event.payload else { return nil }
-            if let clearedAfter, record.timestamp <= clearedAfter {
-                return nil
-            }
-            return record
-        }.sorted { $0.timestamp < $1.timestamp }
-    }
-
-    /// Реконструирует детерминированный список изменённых файлов сессии из событий `.fileChanged`.
-    package func loadSessionChangedFiles(
-        sessionID: UUID,
-        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents,
-        workspaceRootPath: String? = nil
-    ) async throws -> [AgentChangedFileItem] {
-        let chronologicalEvents = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
-            if case .fileChanged = $0 {
-                return true
-            }
-            return false
-        }
-
-        var latestByRelativePath: [String: AgentChangedFileItem] = [:]
-        for event in chronologicalEvents {
-            guard case let .fileChanged(dirPath, fileName, kind, added, deleted) = event.payload else { continue }
-            let item = AgentChangedFileItem(
-                id: event.id,
-                directoryPath: dirPath,
-                fileName: fileName,
-                kind: kind,
-                addedLines: added,
-                deletedLines: deleted,
-                timestamp: event.timestamp,
-                actorTag: event.actorTag,
-                workspaceRootPath: workspaceRootPath
-            )
-            latestByRelativePath[item.relativePath] = item
-        }
-        return AgentChangedFileItem.sortDeterministically(Array(latestByRelativePath.values))
-    }
-
-    /// Реконструирует детерминированный список артефактов сессии с учётом `.artifactProduced` и `.artifactRemoved`.
-    package func loadSessionArtifacts(
-        sessionID: UUID,
-        agents: [AgentActorTag] = DefaultSystemHarnessProvider.shared.declaredSquadAgents
-    ) async throws -> [AgentArtifactItem] {
-        let chronologicalEvents = try await collectChronologicalEvents(sessionID: sessionID, agents: agents) {
-            switch $0 {
-            case .artifactProduced, .artifactRemoved: true
-            default: false
-            }
-        }
-
-        var latestByIdentityKey: [String: AgentArtifactItem] = [:]
-        for event in chronologicalEvents {
-            switch event.payload {
-            case let .artifactProduced(fileName, kind, filePath, byteCount, sha256Hex):
-                let item = AgentArtifactItem(
-                    id: event.id,
-                    fileName: fileName,
-                    kind: kind,
-                    timestamp: event.timestamp,
-                    actorTag: event.actorTag,
-                    artifactFilePath: filePath,
-                    byteCount: byteCount,
-                    sha256Hex: sha256Hex
-                )
-                latestByIdentityKey[item.runtimeIdentityKey] = item
-            case let .artifactRemoved(fileName, kind):
-                latestByIdentityKey.removeValue(forKey: AgentArtifactItem.runtimeIdentityKey(
-                    kind: kind,
-                    fileName: fileName
-                ))
-            default:
-                break
-            }
-        }
-        return AgentArtifactItem.sortDeterministically(Array(latestByIdentityKey.values))
-    }
-
     /// Собирает активное окно диалога для вызова LLM с учётом сброса памяти сабагента и последнего чекпоинта
     /// `/compact`.
+    @concurrent
     package func loadActiveLLMConversationMessages(
         sessionID: UUID,
         actorTag: AgentActorTag,
@@ -393,6 +305,7 @@ package struct SessionCatalogService: Sendable {
     }
 
     /// Реконструирует изолированные ветки диалоговой памяти (`[DEC]` и `[EXC]`) после последнего сброса и `/compact`.
+    @concurrent
     package func loadCognitiveBranchHistories(
         sessionID: UUID,
         actorTag: AgentActorTag
@@ -473,21 +386,5 @@ package struct SessionCatalogService: Sendable {
             resolved.append(step)
         }
         return resolved
-    }
-
-    private func collectChronologicalEvents(
-        sessionID: UUID,
-        agents: [AgentActorTag],
-        matching predicate: (AgentSessionEventPayload) -> Bool
-    ) async throws -> [AgentSessionEvent] {
-        var matched: [AgentSessionEvent] = []
-        for agent in agents {
-            let events = try await sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)
-            for event in events where predicate(event.payload) {
-                matched.append(event)
-            }
-        }
-        matched.sort { $0.timestamp < $1.timestamp }
-        return matched
     }
 }

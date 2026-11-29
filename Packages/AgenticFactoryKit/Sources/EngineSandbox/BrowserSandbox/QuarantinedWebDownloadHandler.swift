@@ -24,25 +24,34 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         static let quarantineFailurePrefix = "Failed to quarantine download: "
     }
 
-    private struct TrackedDownloadContext {
+    struct TrackedDownloadContext {
+        weak var download: WKDownload?
         let stagingFileURL: URL
         let suggestedFilename: String
         var progressObservation: NSKeyValueObservation?
         var cancelledForSizeLimitBytes: Int64?
     }
 
-    package let sessionID: UUID
-    package let actorTag: AgentActorTag
-    package let maxDownloadBytes: Int64
-    package let downloadPolicy: BrowserDownloadPolicy
-    private let artifactStore: any SessionArtifactStoring
+    package typealias DownloadApprovalHandler = @Sendable (
+        _ sessionID: UUID,
+        _ suggestedFilename: String,
+        _ byteCount: Int64
+    ) async -> Bool
+
+    let sessionID: UUID
+    let actorTag: AgentActorTag
+    let maxDownloadBytes: Int64
+    let downloadPolicyProvider: @MainActor () -> BrowserDownloadPolicy
+    let downloadApprovalHandler: DownloadApprovalHandler?
+    let artifactStore: any SessionArtifactStoring
     private let auditLogger: any SecurityAuditLogging?
     private let stagingDirectoryURL: URL
     private let redirectValidator: @MainActor (URL) -> Result<URL, BrowserSandboxError>
-    private let onArtifactQuarantined: @MainActor (AgentArtifactItem) -> Void
+    let onArtifactQuarantined: @MainActor (AgentArtifactItem) -> Void
     private let onDownloadRejected: @MainActor (BrowserSandboxError) -> Void
 
     private var activeDownloads: [ObjectIdentifier: TrackedDownloadContext] = [:]
+    var isInvalidated = false
     package private(set) var lastRecordedError: BrowserSandboxError?
 
     package init(
@@ -50,6 +59,8 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),
         maxDownloadBytes: Int64 = SandboxTokens.maxBrowserDownloadBytes,
         downloadPolicy: BrowserDownloadPolicy = .quarantineWithApproval,
+        downloadPolicyProvider: (@MainActor () -> BrowserDownloadPolicy)? = nil,
+        downloadApprovalHandler: DownloadApprovalHandler? = nil,
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
         auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
         stagingDirectoryURL: URL? = nil,
@@ -60,7 +71,8 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         self.sessionID = sessionID
         self.actorTag = actorTag
         self.maxDownloadBytes = max(DownloadTokens.minimumLimitBytes, maxDownloadBytes)
-        self.downloadPolicy = downloadPolicy
+        self.downloadPolicyProvider = downloadPolicyProvider ?? { downloadPolicy }
+        self.downloadApprovalHandler = downloadApprovalHandler
         self.artifactStore = artifactStore
         self.auditLogger = auditLogger
         self.stagingDirectoryURL = stagingDirectoryURL
@@ -71,6 +83,22 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         super.init()
     }
 
+    isolated deinit {
+        cancelAllDownloads()
+    }
+
+    /// Отменяет все активные `WKDownload`, снимает KVO-подписки и удаляет временные файлы staging.
+    package func cancelAllDownloads() {
+        isInvalidated = true
+        let contexts = Array(activeDownloads.values)
+        activeDownloads.removeAll()
+        for context in contexts {
+            context.progressObservation?.invalidate()
+            context.download?.cancel { _ in }
+            try? FileManager.default.removeItem(at: context.stagingFileURL)
+        }
+    }
+
     // MARK: - Детерминированная подготовка и финализация карантинного скачивания
 
     /// Проверяет ожидаемый размер `expectedContentLength` и выделяет несуществующий путь во временной папке `0o700`.
@@ -78,22 +106,12 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         expectedContentLength: Int64,
         suggestedFilename: String
     ) -> URL? {
-        if downloadPolicy == .denyAll {
+        if downloadPolicyProvider() == .denyAll {
             recordFailure(.navigationFailed("Browser downloads are blocked by project policy (denyAll)."))
-            if let auditLogger {
-                let targetSessionID = sessionID
-                Task {
-                    await auditLogger.record(
-                        SecurityAuditEvent(
-                            sessionID: targetSessionID,
-                            kind: .browserPolicyBlocked,
-                            summary: "Browser download '\(suggestedFilename)' blocked by denyAll policy.",
-                            target: suggestedFilename,
-                            tier: nil
-                        )
-                    )
-                }
-            }
+            recordPolicyBlockedAudit(
+                summary: "Browser download '\(suggestedFilename)' blocked by denyAll policy.",
+                target: suggestedFilename
+            )
             return nil
         }
         if expectedContentLength > maxDownloadBytes {
@@ -228,12 +246,32 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         recordFailure(.downloadExceedsSizeLimit(observedBytes))
     }
 
-    private func recordFailure(_ error: BrowserSandboxError) {
+    func recordFailure(_ error: BrowserSandboxError) {
         lastRecordedError = error
         onDownloadRejected(error)
     }
 
-    private static func sanitizedDownloadFileName(from rawSuggestedName: String) -> String {
+    func recordClearSuccess() {
+        lastRecordedError = nil
+    }
+
+    func recordPolicyBlockedAudit(summary: String, target: String) {
+        guard let auditLogger else { return }
+        let targetSessionID = sessionID
+        Task {
+            await auditLogger.record(
+                SecurityAuditEvent(
+                    sessionID: targetSessionID,
+                    kind: .browserPolicyBlocked,
+                    summary: summary,
+                    target: target,
+                    tier: nil
+                )
+            )
+        }
+    }
+
+    static func sanitizedDownloadFileName(from rawSuggestedName: String) -> String {
         let sanitized = InspectorFileSyntaxTokens.sanitizeArtifactFileName(rawSuggestedName)
         return sanitized.isEmpty ? SandboxTokens.browserDownloadFallbackFileName : sanitized
     }
@@ -273,6 +311,7 @@ extension QuarantinedWebDownloadHandler: WKDownloadDelegate {
         }
 
         activeDownloads[key] = TrackedDownloadContext(
+            download: download,
             stagingFileURL: destinationURL,
             suggestedFilename: suggestedFilename,
             progressObservation: observation,
@@ -313,10 +352,9 @@ extension QuarantinedWebDownloadHandler: WKDownloadDelegate {
             return
         }
 
-        _ = finalizeStagedDownload(
-            at: context.stagingFileURL,
-            suggestedFilename: context.suggestedFilename
-        )
+        Task { @MainActor [weak self] in
+            await self?.finalizeCompletedDownloadAsync(context)
+        }
     }
 
     func download(

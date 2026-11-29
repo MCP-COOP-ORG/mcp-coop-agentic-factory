@@ -50,10 +50,22 @@ struct BoundaryProcessExecutor: SandboxExecuting, Sendable {
 
                 let startedAt = Date()
                 try process.run()
-                process.waitUntilExit()
 
-                let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-                let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                let stdoutHandle = stdoutPipe.fileHandleForReading
+                let stderrHandle = stderrPipe.fileHandleForReading
+                async let stdoutTask: Data = Task.detached {
+                    let data = stdoutHandle.readDataToEndOfFile()
+                    try? stdoutHandle.close()
+                    return data
+                }.value
+                async let stderrTask: Data = Task.detached {
+                    let data = stderrHandle.readDataToEndOfFile()
+                    try? stderrHandle.close()
+                    return data
+                }.value
+
+                let (stdoutData, stderrData) = await (stdoutTask, stderrTask)
+                process.waitUntilExit()
                 let durationMs = max(
                     0,
                     Int(Date().timeIntervalSince(startedAt) * Double(SandboxSecurityTokens.millisecondsPerSecond))

@@ -349,7 +349,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         quota: SandboxResourceQuota = .defaultValue,
         zeroSecretEnv: [String: String] = [:]
     ) async throws -> (SandboxExecutionResult, String?) {
-        guard spec.tier != .microVMContainer, let shadowDryRunService else {
+        guard let shadowDryRunService else {
             let direct = try await executeDirectCommand(
                 spec: spec,
                 authority: authority,
@@ -366,7 +366,13 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             workspaceRootURL: authority.rootDirectoryURL,
             workingDirectoryURL: workdirURL
         )
-        guard shadowPlan.shouldRunInShadow else {
+        let skipShadowForMicroVMReadOnly = spec.tier == .microVMContainer
+            && (effectiveRouter as? SandboxTierRouter)?.isReadOnlyMicroVMGuestInspection(
+                commandLine,
+                workspaceRootURL: authority.rootDirectoryURL,
+                workingDirectoryURL: workdirURL
+            ) == true
+        guard shadowPlan.shouldRunInShadow, !skipShadowForMicroVMReadOnly else {
             let direct = try await executeDirectCommand(
                 spec: spec,
                 authority: authority,
@@ -377,11 +383,21 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             return (direct, nil)
         }
 
+        let adapter =
+            DirectTierSandboxAdapter { shadowSpec, shadowAuthority, shadowProxy throws(SandboxExecutionError) in
+                try await self.executeDirectCommand(
+                    spec: shadowSpec,
+                    authority: shadowAuthority,
+                    proxyEndpoint: shadowProxy,
+                    quota: quota,
+                    zeroSecretEnv: zeroSecretEnv
+                )
+            }
         let dryRun = try await shadowDryRunService.executeDryRun(
             command: spec,
             commandLine: commandLine,
             authority: authority,
-            sandboxExecutor: sandboxExecutor,
+            sandboxExecutor: adapter,
             egressProxyEndpoint: proxyEndpoint,
             forceManualReview: shadowPlan.forceManualReview
         )

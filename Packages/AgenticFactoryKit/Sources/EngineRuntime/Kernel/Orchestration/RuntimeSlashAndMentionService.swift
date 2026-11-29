@@ -219,6 +219,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
 
     /// Исполняет сервисное сжатие `/compact` через `SessionContextCompacting`, фиксируя `.contextCompacted` в
     /// `AgentKernel`.
+    @concurrent
     package func executeCompaction(
         sessionID: UUID,
         actorTag: AgentActorTag = .mainAgent,
@@ -313,6 +314,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
 
     /// Сохраняет утверждённое пользователем предложение `/learn` на диске через `HarnessLearningWriting` и
     /// пересканирует каталог.
+    @concurrent
     package func persistLearnProposal(
         _ proposal: HarnessLearnProposal,
         targetScope: HarnessScope,
@@ -347,6 +349,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
 
     /// Резолвит паспорта `@`-меншенов, прогревает `ToolOutputReadCacheStore` по `SHA-256` и объединяет контекст с
     /// артефактами.
+    @concurrent
     package func resolveMentionsAndWarmReadCache(
         request: AtMentionResolutionRequest,
         readCacheStore: ToolOutputReadCacheStore,

@@ -25,6 +25,19 @@ package extension SandboxTokens {
     static let gitConfigDisableFSMonitor = "core.fsmonitor=false"
     static let gitConfigDisableExternalDiff = "diff.external="
     static let gitConfigCatPager = "core.pager=cat"
+    static let gitConfigDisableHooksPath = "core.hooksPath=/dev/null"
+    static let gitConfigDisableGitProxy = "core.gitProxy=none"
+    static let gitConfigDisableCredentialHelper = "credential.helper="
+    static let gitConfigDisableSSHCommand = "core.sshCommand=false"
+    static let gitConfigFileName = "config"
+    static let gitWorktreeFilePrefix = "gitdir:"
+    static let gitCommonDirFileName = "commondir"
+    static let gitFilterSectionLowerPrefix = "[filter \""
+    static let gitFilterDriverPrefix = "filter."
+    static let gitFilterCleanSuffix = ".clean="
+    static let gitFilterSmudgeSuffix = ".smudge="
+    static let gitFilterProcessSuffix = ".process="
+    static let gitFilterRequiredFalseSuffix = ".required=false"
     static let gitFlagRepositoryPath = "-C"
     static let gitSubcommandWorktree = "worktree"
     static let gitWorktreeActionAdd = "add"
@@ -104,8 +117,13 @@ package extension SandboxTokens {
     enum ShellInspection: Sendable {
         package static let maxUnwrapDepth: Int = 8
         package static let safeReadOnlyBinaries: Set<String> = [
-            "ls", "pwd", "cat", "head", "tail", "wc", "stat", "grep", "rg", "which", "uname", "echo", "true", "false"
+            "ls", "pwd", "cat", "head", "tail", "wc", "stat", "grep", "which", "uname", "echo", "true", "false"
         ]
+        package static let ripgrepBinary = "rg"
+        package static let ripgrepPreprocessorFlag = "--pre"
+        package static let ripgrepPreprocessorEqualsPrefix = "--pre="
+        package static let ripgrepPreprocessorGlobFlag = "--pre-glob"
+        package static let ripgrepPreprocessorGlobEqualsPrefix = "--pre-glob="
         package static let shellInterpreters: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "fish"]
         package static let remotePipeSinks: Set<String> = [
             "sh", "bash", "zsh", "dash", "ksh", "fish", "eval", "python", "python3", "ruby", "perl", "node", "osascript"
@@ -120,7 +138,13 @@ package extension SandboxTokens {
             "/usr/local/bin/", "/Library/Developer/CommandLineTools/usr/bin/"
         ]
         package static let allowedDevPseudoPaths: Set<String> = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/fd"]
-        package static let dangerousEnvPrefixes: [String] = ["DYLD_", "LD_", "GIT_SSH_COMMAND", "PATH="]
+        package static let dangerousEnvPrefixes: [String] = [
+            "DYLD_", "LD_", "GIT_SSH_COMMAND", "GIT_PAGER", "GIT_EXTERNAL_DIFF",
+            "GIT_EXEC_PATH", "GIT_CONFIG", "PATH=", "IFS=", "BASH_ENV=", "ENV="
+        ]
+        package static let envMutationFlagsWithArgument: Set<String> = [
+            "-u", "--unset", "-C", "--chdir", "-S", "--split-string", "-P"
+        ]
         package static let findForbiddenFlags: Set<String> = [
             "-delete",
             "-exec",

@@ -108,9 +108,21 @@ package extension SandboxTokens {
     static let mcpHandshakeTimeoutMilliseconds: Int = 15000
     static let mcpToolCallTimeoutMilliseconds: Int = 30000
     static let mcpStderrRingBufferMaxLines: Int = 40
+    static let mcpStderrRingBufferMaxBytes: Int = 65536
+    static let mcpStderrRemainderMaxBytes: Int = 65536
     static let mcpProcessShutdownGraceMilliseconds: Int = 400
     static let mcpProcessTerminationPollMilliseconds: Int = 25
     static let wildcardHostname = "*"
+
+    static let posixWaitStatusMask: Int32 = 0x7F
+    static let posixWaitExitByteMask: Int32 = 0xFF
+    static let posixWaitExitShiftBits: Int32 = 8
+    static let posixWaitSignalExitBase: Int32 = 128
+    static let pipeDrainChunkBytes: Int = 4096
+    static let pipeDrainGraceMilliseconds: Int32 = 25
+    static let processMonitorQueueLabel = "com.mcp-coop.agentic-factory.sandbox-process-monitor"
+    static let pipeDrainQueueLabel = "com.mcp-coop.agentic-factory.sandbox-pipe-drain"
+    static let devNullPath = "/dev/null"
 
     static let minimumDurationMilliseconds: Int = 1
 

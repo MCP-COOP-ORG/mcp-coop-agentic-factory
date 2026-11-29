@@ -5,7 +5,7 @@ title: "EngineSandbox — Shell Inspection"
 summary: "Sub-millisecond deterministic O(N) shell command lexer and AST risk analyzer powering the four-tier local permission gate."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-30"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -13,7 +13,9 @@ constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["Containerization"]
 tags: ["shell-lexer", "risk-analysis", "permission-gate"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandLexer+Escapes.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandLexer.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer+PathAndWrappers.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer+Rules.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer.swift"
 test_files:

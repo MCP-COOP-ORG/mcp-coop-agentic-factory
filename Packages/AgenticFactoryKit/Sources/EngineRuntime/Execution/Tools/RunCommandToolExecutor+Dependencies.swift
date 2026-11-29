@@ -91,3 +91,27 @@ package struct RunCommandToolDependencies: Sendable {
         self.auditLogger = auditLogger
     }
 }
+
+/// Адаптер прямого выполнения в целевом контуре (`Seatbelt`/`Micro-VM`) для передачи в `ShadowWorkspaceDryRunService`.
+struct DirectTierSandboxAdapter: SandboxExecuting {
+    let executeHandler: @Sendable (
+        SandboxCommandSpec,
+        WorkspaceAuthority,
+        SandboxEgressProxyEndpoint?
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult
+
+    func execute(
+        command: SandboxCommandSpec,
+        authority: WorkspaceAuthority
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        try await executeHandler(command, authority, nil)
+    }
+
+    func execute(
+        command: SandboxCommandSpec,
+        authority: WorkspaceAuthority,
+        egressProxyEndpoint: SandboxEgressProxyEndpoint?
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        try await executeHandler(command, authority, egressProxyEndpoint)
+    }
+}

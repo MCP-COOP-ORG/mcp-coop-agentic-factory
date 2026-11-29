@@ -55,11 +55,12 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async
             -> Void)? = nil
     ) {
+        let resolvedScrubber = zeroTrustDependencies.dlpScrubber ?? OutputDLPScrubber()
         var defaultExecutors: [any AgentToolExecuting] = [
-            ReadFileToolExecutor(readCacheStore: readCacheStore),
+            ReadFileToolExecutor(readCacheStore: readCacheStore, dlpScrubber: resolvedScrubber),
             WriteFileToolExecutor(readCacheStore: readCacheStore),
             EditFileToolExecutor(readCacheStore: readCacheStore),
-            SearchCodebaseToolExecutor(),
+            SearchCodebaseToolExecutor(dlpScrubber: resolvedScrubber),
             RunCommandToolExecutor(
                 dependencies: RunCommandToolDependencies(
                     sandboxExecutor: sandboxExecutor,
@@ -74,7 +75,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                     onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
                     readCacheStore: readCacheStore,
                     zeroSecretGateway: zeroTrustDependencies.zeroSecretGateway,
-                    dlpScrubber: zeroTrustDependencies.dlpScrubber ?? OutputDLPScrubber(),
+                    dlpScrubber: resolvedScrubber,
                     auditLogger: zeroTrustDependencies.auditLogger
                 )
             ),

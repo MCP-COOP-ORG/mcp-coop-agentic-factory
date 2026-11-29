@@ -68,7 +68,7 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
         static let envFlagsWithArgument: Set<String> = ["-u", "--unset", "-C", "--chdir"]
 
         static let macOSNativeToolchains: Set<String> = [
-            "swift", "swiftc", "xcodebuild", "xcrun", "codesign", "plutil", "git", "sips", "osascript"
+            "swift", "swiftc", "xcodebuild", "xcrun", "codesign", "plutil", "git", "sips"
         ]
 
         static let microVMInterpreterWorkloads: Set<String> = [
@@ -117,7 +117,11 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
         }
 
         let summary = inspectCommandLine(trimmed, depth: 0)
-        if summary.executables.contains(where: { Catalog.macOSNativeToolchains.contains($0) }) {
+        let isPureNativeToolchain = !summary.executables.isEmpty
+            && summary.executables.allSatisfy { Catalog.macOSNativeToolchains.contains($0) }
+            && !summary.hasScriptExecution
+            && !summary.hasNetworkFetcher
+        if isPureNativeToolchain {
             return .seatbeltProcess
         }
 
@@ -163,6 +167,97 @@ package struct SandboxTierRouter: SandboxTierRouting, Sendable {
             }
             return (true, hasRecursiveDeletionSegment(commandLine))
         }
+    }
+
+    /// Разрешает прямой запуск в Micro-VM без APFS CoW только для сугубо read-only команд инспекции гостевой
+    /// ОС/воркспейса
+    /// (без редиректов, подоболочек, переменных, секретов хоста и защищённых путей).
+    package func isReadOnlyMicroVMGuestInspection(
+        _ commandLine: String,
+        workspaceRootURL: URL,
+        workingDirectoryURL: URL? = nil,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> Bool {
+        let trimmed = commandLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let lexResult = ShellCommandLexer.lex(trimmed)
+        guard !lexResult.hasUnterminatedConstruct, !lexResult.hasVariableExpansion else {
+            return false
+        }
+
+        let summary = inspectCommandLine(trimmed, depth: 0)
+        guard !summary.executables.isEmpty,
+              !summary.hasScriptExecution,
+              !summary.hasNetworkFetcher,
+              summary.executables.allSatisfy({ SandboxTokens.ShellInspection.safeReadOnlyBinaries.contains($0) }) else {
+            return false
+        }
+
+        var currentWords: [String] = []
+        let resolvedWorkDir = (workingDirectoryURL ?? workspaceRootURL).standardizedFileURL
+        for token in lexResult.tokens {
+            switch token {
+            case .redirection, .subshell:
+                return false
+            case let .controlOperator(op):
+                if op == .background || !Self.areMicroVMReadOnlyWordsSafe(
+                    currentWords,
+                    workspaceRootURL: workspaceRootURL,
+                    workingDirectoryURL: resolvedWorkDir,
+                    homeDirectoryURL: homeDirectoryURL
+                ) {
+                    return false
+                }
+                currentWords.removeAll(keepingCapacity: true)
+            case let .word(word):
+                currentWords.append(word)
+            }
+        }
+        return Self.areMicroVMReadOnlyWordsSafe(
+            currentWords,
+            workspaceRootURL: workspaceRootURL,
+            workingDirectoryURL: resolvedWorkDir,
+            homeDirectoryURL: homeDirectoryURL
+        )
+    }
+
+    private static func areMicroVMReadOnlyWordsSafe(
+        _ words: [String],
+        workspaceRootURL: URL,
+        workingDirectoryURL: URL,
+        homeDirectoryURL: URL
+    ) -> Bool {
+        guard !words.isEmpty else { return false }
+        let stripped = dropLeadingAssignments(from: words)
+        guard stripped.count == words.count,
+              let commandWord = stripped.first,
+              !commandWord.contains(SandboxTokens.pathSeparator),
+              SandboxTokens.ShellInspection.safeReadOnlyBinaries.contains(commandWord.lowercased()) else {
+            return false
+        }
+        let homePath = homeDirectoryURL.standardizedFileURL.path
+        for token in stripped.dropFirst() where !token.hasPrefix(Catalog.optionPrefix) {
+            if ProtectedPathPolicy.isWriteProtected(relativePath: token)
+                || ProtectedPathPolicy.isSecretOrProtectedAttachment(
+                    url: URL(fileURLWithPath: token, relativeTo: workingDirectoryURL),
+                    relativePath: token
+                ) {
+                return false
+            }
+            if token.hasPrefix("~/") || token.hasPrefix(homePath) || token.hasPrefix("/Users/") {
+                return false
+            }
+            let resolvedURL = URL(fileURLWithPath: token, relativeTo: workingDirectoryURL).standardizedFileURL
+            let relPath = PathCanonicalizer.relativePath(
+                fromRootPath: workspaceRootURL.standardizedFileURL.path,
+                toTargetPath: resolvedURL.path
+            )
+            if ProtectedPathPolicy.isWriteProtected(relativePath: relPath)
+                || ProtectedPathPolicy.isSecretOrProtectedAttachment(url: resolvedURL, relativePath: relPath) {
+                return false
+            }
+        }
+        return true
     }
 
     private func hasRecursiveDeletionSegment(_ commandLine: String) -> Bool {

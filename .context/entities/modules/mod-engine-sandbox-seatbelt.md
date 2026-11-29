@@ -5,7 +5,7 @@ title: "EngineSandbox — Seatbelt"
 summary: "Deny-default Seatbelt SBPL profile generator, sterile Clean ENV builder, tier router, and streaming/bounded sandboxed subprocess runners."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -13,6 +13,8 @@ constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["Containerization"]
 tags: ["seatbelt-sbpl", "clean-env", "tier-routing"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/SandboxProcessRunner+PipeDrain.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/SandboxProcessRunner+ProcessSpawn.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/SandboxProcessRunner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/SandboxStreamingProcessChannel.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Seatbelt/SandboxTierRouter.swift"

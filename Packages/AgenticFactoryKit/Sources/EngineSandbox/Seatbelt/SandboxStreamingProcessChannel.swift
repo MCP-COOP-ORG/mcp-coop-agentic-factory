@@ -14,7 +14,6 @@ package final class SandboxStreamingProcessChannel: Sendable {
     // MARK: - Константы и ошибки канала
 
     private enum ChannelTokens {
-        static let stderrReadChunkBytes = 4096
         static let launchFailedPrefix = "Failed to launch sandboxed MCP process: "
         static let executableNotFoundPrefix = "Executable for MCP server not found at path: "
     }
@@ -39,8 +38,7 @@ package final class SandboxStreamingProcessChannel: Sendable {
     private let stderrPipe: Pipe
     package let stdinWriteDescriptor: FileDescriptor
     package let stdoutReadDescriptor: FileDescriptor
-    private let stderrReadDescriptor: FileDescriptor
-    private let stderrState = Mutex<(lines: [String], remainder: Data)>(([], Data()))
+    private let stderrState = Mutex<(lines: [String], totalBytes: Int, remainder: Data)>(([], 0, Data()))
     private let isClosed = Mutex<Bool>(false)
 
     private init(
@@ -49,8 +47,7 @@ package final class SandboxStreamingProcessChannel: Sendable {
         stdoutPipe: Pipe,
         stderrPipe: Pipe,
         stdinWriteDescriptor: FileDescriptor,
-        stdoutReadDescriptor: FileDescriptor,
-        stderrReadDescriptor: FileDescriptor
+        stdoutReadDescriptor: FileDescriptor
     ) {
         self.process = process
         self.stdinPipe = stdinPipe
@@ -58,7 +55,6 @@ package final class SandboxStreamingProcessChannel: Sendable {
         self.stderrPipe = stderrPipe
         self.stdinWriteDescriptor = stdinWriteDescriptor
         self.stdoutReadDescriptor = stdoutReadDescriptor
-        self.stderrReadDescriptor = stderrReadDescriptor
     }
 
     // MARK: - Фабричный запуск процесса под sandbox-exec
@@ -160,59 +156,70 @@ package final class SandboxStreamingProcessChannel: Sendable {
 
         let inDesc = FileDescriptor(rawValue: inPipe.fileHandleForWriting.fileDescriptor)
         let outDesc = FileDescriptor(rawValue: outPipe.fileHandleForReading.fileDescriptor)
-        let errDesc = FileDescriptor(rawValue: errPipe.fileHandleForReading.fileDescriptor)
 
-        let errFlags = fcntl(errDesc.rawValue, F_GETFL)
-        if errFlags >= 0 {
-            _ = fcntl(errDesc.rawValue, F_SETFL, errFlags | O_NONBLOCK)
-        }
-
-        return SandboxStreamingProcessChannel(
+        let channel = SandboxStreamingProcessChannel(
             process: process,
             stdinPipe: inPipe,
             stdoutPipe: outPipe,
             stderrPipe: errPipe,
             stdinWriteDescriptor: inDesc,
-            stdoutReadDescriptor: outDesc,
-            stderrReadDescriptor: errDesc
+            stdoutReadDescriptor: outDesc
         )
+        channel.installStderrReader()
+        return channel
     }
 
-    // MARK: - Неблокирующее чтение кольцевого буфера stderr
+    // MARK: - Фоновое неблокирующее чтение кольцевого буфера stderr (64 КБ)
 
-    private func drainAvailableStderr() {
-        guard !isClosed.withLock({ $0 }) else { return }
-        var chunkBuffer = [UInt8](repeating: 0, count: ChannelTokens.stderrReadChunkBytes)
-        var collected = Data()
-        while true {
-            // Буфер chunkBuffer фиксированного размера передаётся синхронно на время вызова Darwin.read.
-            let bytesRead = unsafe Darwin.read(stderrReadDescriptor.rawValue, &chunkBuffer, chunkBuffer.count)
-            if bytesRead > 0 {
-                collected.append(contentsOf: chunkBuffer[..<bytesRead])
-            } else {
-                break
+    private func installStderrReader() {
+        stderrPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+                return
             }
+            self?.appendStderrChunk(chunk)
         }
-        guard !collected.isEmpty else { return }
+    }
+
+    private func appendStderrChunk(_ collected: Data) {
+        guard !isClosed.withLock({ $0 }), !collected.isEmpty else { return }
 
         stderrState.withLock { state in
             state.remainder.append(collected)
-            guard let text = String(data: state.remainder, encoding: .utf8) else { return }
-            state.remainder.removeAll(keepingCapacity: true)
-            let newLines = text.components(separatedBy: .newlines).filter { !$0.isEmpty }
+            let decodedText: String
+            if let validText = String(data: state.remainder, encoding: .utf8) {
+                decodedText = validText
+                state.remainder.removeAll(keepingCapacity: true)
+            } else if state.remainder.count >= SandboxTokens.mcpStderrRemainderMaxBytes {
+                if state.remainder.count > SandboxTokens.mcpStderrRemainderMaxBytes {
+                    let overflow = state.remainder.count - SandboxTokens.mcpStderrRemainderMaxBytes
+                    state.remainder.removeFirst(overflow)
+                }
+                decodedText = String(decoding: state.remainder, as: UTF8.self)
+                state.remainder.removeAll(keepingCapacity: true)
+            } else {
+                return
+            }
+
+            let newLines = decodedText.components(separatedBy: .newlines).filter { !$0.isEmpty }
             guard !newLines.isEmpty else { return }
-            state.lines.append(contentsOf: newLines)
-            if state.lines.count > SandboxTokens.mcpStderrRingBufferMaxLines {
-                let excess = state.lines.count - SandboxTokens.mcpStderrRingBufferMaxLines
-                state.lines.removeFirst(excess)
+            for line in newLines {
+                state.lines.append(line)
+                state.totalBytes += line.utf8.count
+            }
+            while state.lines.count > SandboxTokens.mcpStderrRingBufferMaxLines
+                || state.totalBytes > SandboxTokens.mcpStderrRingBufferMaxBytes,
+                !state.lines.isEmpty {
+                let evicted = state.lines.removeFirst()
+                state.totalBytes = max(0, state.totalBytes - evicted.utf8.count)
             }
         }
     }
 
     /// Возвращает последние диагностические строки `stderr` из кольцевого буфера.
     package func recentStderrLines() -> [String] {
-        drainAvailableStderr()
-        return stderrState.withLock { Array($0.lines) }
+        stderrState.withLock { Array($0.lines) }
     }
 
     package var isRunning: Bool {
@@ -235,7 +242,6 @@ package final class SandboxStreamingProcessChannel: Sendable {
     }
 
     private func performShutdownSequence() async {
-        drainAvailableStderr()
         let alreadyClosed = isClosed.withLock { closed in
             if closed {
                 return true
@@ -244,6 +250,8 @@ package final class SandboxStreamingProcessChannel: Sendable {
             return false
         }
         guard !alreadyClosed else { return }
+
+        stderrPipe.fileHandleForReading.readabilityHandler = nil
 
         if process.isRunning {
             process.terminate()
@@ -263,6 +271,7 @@ package final class SandboxStreamingProcessChannel: Sendable {
     }
 
     deinit {
+        stderrPipe.fileHandleForReading.readabilityHandler = nil
         if process.isRunning {
             _ = kill(process.processIdentifier, SIGKILL)
         }

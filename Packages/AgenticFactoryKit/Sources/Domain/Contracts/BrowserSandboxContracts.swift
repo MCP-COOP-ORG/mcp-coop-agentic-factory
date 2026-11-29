@@ -25,6 +25,7 @@ package protocol HardenedWebViewSessionControlling: AnyObject, Sendable {
     func setViewportPreset(_ preset: BrowserViewportPreset)
     func resetEphemeralData() async
     func resumeFromHandoff()
+    func invalidate()
 }
 
 @MainActor
@@ -32,4 +33,6 @@ package extension HardenedWebViewSessionControlling {
     func loadHTMLString(_ html: String) async throws -> BrowserDOMSnapshot {
         try await loadHTMLString(html, baseURL: nil)
     }
+
+    func invalidate() {}
 }
