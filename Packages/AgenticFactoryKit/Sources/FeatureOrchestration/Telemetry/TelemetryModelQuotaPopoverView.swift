@@ -11,7 +11,6 @@ import SwiftUI
 /// 3-барный поповер детализации квот, контекстного окна и ручного сброса суточного лимита модели.
 struct TelemetryModelQuotaPopoverView: View {
     private enum Tokens {
-        static let popoverWidth: CGFloat = 296
         static let progressBarHeight: CGFloat = 6
     }
 
@@ -73,28 +72,25 @@ struct TelemetryModelQuotaPopoverView: View {
     }
 
     var body: some View {
-        DSPopoverContainer(width: Tokens.popoverWidth, surface: .nativeGlass) {
-            VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                headerRow
+        DSPopoverContainer(width: DSControlMetrics.popoverDefaultWidth, surface: .nativeGlass) {
+            headerRow
+            rateLimitsSection
+
+            if let contextBar = breakdown.contextWindow {
                 DSDivider()
-                rateLimitsSection
+                quotaBarRow(
+                    title: AppStrings.Telemetry.ringsPopoverContextLabel(manager: languageManager),
+                    bar: contextBar,
+                    footnote: nil
+                )
+            }
 
-                if let contextBar = breakdown.contextWindow {
-                    DSDivider()
-                    quotaBarRow(
-                        title: AppStrings.Telemetry.ringsPopoverContextLabel(manager: languageManager),
-                        bar: contextBar,
-                        footnote: nil
-                    )
-                }
+            DSDivider()
+            sessionMetricsSection
 
+            if breakdown.canResetDailyQuota {
                 DSDivider()
-                sessionMetricsSection
-
-                if breakdown.canResetDailyQuota {
-                    DSDivider()
-                    resetDailyQuotaFooter
-                }
+                resetDailyQuotaFooter
             }
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryModelQuotaPopover(card.modelKey))
@@ -102,21 +98,12 @@ struct TelemetryModelQuotaPopoverView: View {
     }
 
     private var headerRow: some View {
-        HStack(spacing: DSSpacing.xs) {
-            Image(systemName: AppSymbols.telemetryGauge)
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.accentPrimary)
-            VStack(alignment: .leading, spacing: .zero) {
-                Text(card.modelDisplayName)
-                    .font(DSTypography.cardTitle)
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(1)
-                Text(AppStrings.Telemetry.ringsPopoverTitle(manager: languageManager))
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textMuted)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: DSSpacing.xs)
+        DSPopoverHeader(
+            systemImage: AppSymbols.telemetryGauge,
+            title: card.modelDisplayName,
+            subtitle: AppStrings.Telemetry.ringsPopoverTitle(manager: languageManager),
+            tone: .accent
+        ) {
             if let cooldown = card.cooldownRemainingSeconds {
                 DSBadge(
                     text: AppStrings.Telemetry.ringsCooldown(seconds: cooldown, manager: languageManager),

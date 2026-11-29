@@ -10,11 +10,6 @@ import SwiftUI
 
 /// Плитка сущности харнесса (`Rule` / `Skill` / `Hook`) с тумблером и нативным `.popover`-паспортом.
 struct HarnessEntityTileAndPopoverView: View {
-    private enum LayoutTokens {
-        static let popoverWidth: CGFloat = DSControlMetrics.popoverInspectorWidth
-        static let maxPopoverBodyHeight: CGFloat = DSControlMetrics.popoverMaxBodyHeight
-    }
-
     @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(PromptComposerStore.self) private var promptComposerStore: PromptComposerStore?
@@ -25,7 +20,6 @@ struct HarnessEntityTileAndPopoverView: View {
     let isEnabled: Bool
 
     @State private var isPopoverPresented = false
-    @State private var popoverBodyHeight: CGFloat = 0
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -116,54 +110,49 @@ struct HarnessEntityTileAndPopoverView: View {
     }
 
     private var passportPopoverContent: some View {
-        DSPopoverContainer(width: LayoutTokens.popoverWidth, surface: .nativeGlass) {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                popoverHeader
+        DSPopoverContainer(
+            width: DSControlMetrics.popoverInspectorWidth,
+            spacing: DSSpacing.sm,
+            surface: .nativeGlass
+        ) {
+            popoverHeader
+            DSAdaptivePopoverScrollView {
+                Text(entity.canonicalFilePath)
+                    .font(DSTypography.monoCaption)
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                        Text(entity.canonicalFilePath)
-                            .font(DSTypography.monoCaption)
-                            .foregroundStyle(theme.textMuted)
-                            .lineLimit(2)
-                            .truncationMode(.middle)
-
-                        popoverPayloadDetails
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { proxy in
-                        proxy.size.height
-                    } action: { newHeight in
-                        if newHeight > 0 {
-                            popoverBodyHeight = newHeight
-                        }
-                    }
-                }
-                .frame(height: popoverBodyHeight > 0 ? min(popoverBodyHeight, LayoutTokens.maxPopoverBodyHeight) : nil)
-                .scrollDisabled(popoverBodyHeight <= LayoutTokens.maxPopoverBodyHeight)
-
-                DSDivider()
-                popoverFooter
+                popoverPayloadDetails
             }
+            DSDivider()
+            popoverFooter
         }
         .onExitCommand { isPopoverPresented = false }
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.entityPopover)
     }
 
+    private var entityIcon: String {
+        switch entity.kind {
+        case .rule: AppSymbols.document
+        case .skill: AppSymbols.sparkles
+        case .hookEvent: AppSymbols.hook
+        case .mcpServer: AppSymbols.serverRack
+        }
+    }
+
     private var popoverHeader: some View {
-        HStack(spacing: DSSpacing.xs) {
+        DSPopoverHeader(
+            systemImage: entityIcon,
+            title: entity.title,
+            tone: categoryTone
+        ) {
             DSBadge(
                 text: entity.scope == .local
                     ? AppStrings.HarnessDeck.scopeLocal(manager: languageManager)
                     : AppStrings.HarnessDeck.scopeGlobal(manager: languageManager),
                 tone: entity.scope == .local ? .accent : .neutral
             )
-            Text(entity.title)
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-            Spacer()
             DSBadge(
                 text: isEnabled
                     ? AppStrings.HarnessDeck.popoverEnabledForAgent(manager: languageManager)

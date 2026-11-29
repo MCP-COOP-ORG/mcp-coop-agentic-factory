@@ -8,7 +8,6 @@ import SwiftUI
 enum BrowserModalTokens {
     static let progressBarHeight: CGFloat = 2
     static let viewportFrameBorderWidth: CGFloat = 1
-    static let auditPopoverWidth: CGFloat = 380
     static let auditScrollMaxHeight: CGFloat = 260
     static let auditAlertDotSize: CGFloat = 6
     static let auditAlertDotOffset: CGFloat = 4

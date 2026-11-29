@@ -10,11 +10,6 @@ import SwiftUI
 
 /// Компактный поповер-паспорт выбранного узла графа контекста.
 struct ContextGraphNodePopoverView: View {
-    private enum Tokens {
-        static let popoverWidth: CGFloat = DSControlMetrics.popoverInspectorWidth
-        static let maxBodyScrollHeight: CGFloat = DSControlMetrics.popoverMaxBodyHeight
-    }
-
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(PromptComposerStore.self) private var promptComposerStore: PromptComposerStore?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
@@ -31,7 +26,6 @@ struct ContextGraphNodePopoverView: View {
     @State private var isIssuesExpanded = true
     @State private var isFilesExpanded = false
     @State private var isRelationsExpanded = false
-    @State private var bodyContentHeight: CGFloat = 0
 
     init(
         projectedNode: ContextGraphProjectedNode,
@@ -60,32 +54,20 @@ struct ContextGraphNodePopoverView: View {
     }
 
     var body: some View {
-        DSPopoverContainer(width: Tokens.popoverWidth, surface: .nativeGlass) {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                headerSection
-                ScrollView {
-                    VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                        metadataRow
-                        summaryAndChipsSection
-                        collapsibleSections
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { proxy in
-                        proxy.size.height
-                    } action: { newHeight in
-                        if newHeight > 0 {
-                            bodyContentHeight = newHeight
-                        }
-                    }
-                }
-                .frame(height: bodyContentHeight > 0 ? min(bodyContentHeight, Tokens.maxBodyScrollHeight) : nil)
-                .scrollDisabled(bodyContentHeight <= Tokens.maxBodyScrollHeight)
-                DSDivider()
-                footerActions
+        DSPopoverContainer(
+            width: DSControlMetrics.popoverInspectorWidth,
+            spacing: DSSpacing.sm,
+            surface: .nativeGlass
+        ) {
+            headerSection
+            DSAdaptivePopoverScrollView {
+                metadataRow
+                summaryAndChipsSection
+                collapsibleSections
             }
+            DSDivider()
+            footerActions
         }
-        .animation(DSAnimation.panelSpring, value: bodyContentHeight)
         .onExitCommand(perform: onDismiss)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphNodePopover)
     }
@@ -93,17 +75,16 @@ struct ContextGraphNodePopoverView: View {
     // MARK: - Секции паспорта узла
 
     private var headerSection: some View {
-        HStack(spacing: DSSpacing.xs) {
+        DSPopoverHeader(
+            systemImage: AppSymbols.contextGraph,
+            title: node.title,
+            tone: theme.tone(for: node.kind)
+        ) {
             DSBadge(
                 text: node.kind.codeBadge,
                 tone: theme.tone(for: node.kind),
                 isMonospaced: true
             )
-            Text(node.title)
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-            Spacer()
             if !node.validationIssues.isEmpty {
                 DSBadge(
                     text: AppStrings.Orchestration.contextIssues(

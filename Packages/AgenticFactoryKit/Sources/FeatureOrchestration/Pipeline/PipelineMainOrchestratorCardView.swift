@@ -16,7 +16,6 @@ private struct OrchestratorDeckItem: Identifiable {
 struct PipelineMainOrchestratorCardView: View {
     private enum Tokens {
         static let itemID = "main-agent"
-        static let harnessPopoverWidth: CGFloat = 320
         static let maxVisiblePopoverRows: Int = 6
         static let popoverRowEstimatedHeight: CGFloat = 46
     }
@@ -115,7 +114,7 @@ struct PipelineMainOrchestratorCardView: View {
         for category: PipelineHarnessActivityCategory,
         items: [HarnessEntityDescriptor]
     ) -> some View {
-        DSPopoverContainer(width: Tokens.harnessPopoverWidth) {
+        DSPopoverContainer(width: DSControlMetrics.popoverInspectorWidth) {
             VStack(alignment: .leading, spacing: DSSpacing.sm) {
                 HStack(spacing: DSSpacing.xs) {
                     Image(systemName: categorySymbol(for: category))

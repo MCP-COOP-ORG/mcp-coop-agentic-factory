@@ -6,7 +6,7 @@ summary: "Presentation and feature decisions governing zero-magic tokens, .plain
 layer: "Presentation"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-25"
+updated_at: "2026-11-29"
 tags: ["design-tokens", "plain-controls", "observable-stores", "workbench-shell"]
 decisions:
   - id: "DEC-2026-11-17-13"
@@ -25,6 +25,9 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-25-18"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-29-19"
     status: "active"
     superseded_by: null
 relations: []
@@ -57,3 +60,7 @@ Active presentation, state-management, and widget composition decisions owned by
 ## `DEC-2026-11-25-18`: Cohesive `OrchestrationSubStates`, Hydration Buffering & Reference-Counted Async Spinners
 - **Why:** Flat 38-property store classes, unbuffered async session reloads (`S1 -> S2`), and unconditional `defer { isLoading = false }` resets caused cross-session prompt misrouting, dropped live events, and flickering loading indicators.
 - **Decision:** Partition `OrchestrationStore` state into 4 cohesive `OrchestrationSubStates` structs, clear stale timeline state immediately via `prepareForSessionSwitch` while buffering live `S2` events in `pendingHydrationEvents` and routing `.submitCurrentPrompt(sessionID:)` explicitly, and track overlapping async calls via `activeLoadCount`/`activeBusyCount`.
+
+## `DEC-2026-11-29-19`: Two-Entity Popover Taxonomy, Material SSOT & Four-Template Anatomy
+- **Why:** Separate `.glassEffect` recipes (`DSFloatingMenuBubbleSurface` hardcoded opacities, custom `TelemetryTurnHoverTooltipView` capsule), an uncontained `BrowserSecurityAuditPopover`, missing `accessibilityReduceTransparency` fallback, and divergent inspector headers created visual inconsistency across 26 transient overlays and risked `glass-on-glass` GPU overdraw on macOS 26 Tahoe.
+- **Decision:** Standardize all transient popovers and floating overlays onto two entities—`DSPopover` (native `.popover` + `DSPopoverContainer(surface: .nativeGlass)`) and `DSFloatingSurface` (`DSPopoverContainer(surface: .floatingGlass | .floatingCapsule)` + `NonActivatingMenuPanel`)—backed by `.dsLiquidGlassSurface` as the single Material SSOT (with `accessibilityReduceTransparency` opaque `surfaceElevated` fallback and optional `hasMatteBacking`/`showsRimStroke`), forbid direct `.glassEffect` calls in `Feature*`, and unify internal anatomy around four templates (`Selector`, `Inspector/Passport` with `DSPopoverHeader`, `Confirm` via `DSDestructiveConfirmIconButton`, and `Hover/Preview`).

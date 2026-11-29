@@ -11,7 +11,6 @@ import SwiftUI
 /// Поповер-инспектор рабочего контекста, прав роли и жизненного цикла субагента.
 struct PipelineSubagentInspectorPopoverView: View {
     private enum Tokens {
-        static let popoverWidth: CGFloat = DSControlMetrics.popoverInspectorWidth
         static let maxFilesVisible: Int = 5
         static let listSeparator = HarnessTokens.commaSeparator
     }
@@ -27,24 +26,25 @@ struct PipelineSubagentInspectorPopoverView: View {
     }
 
     var body: some View {
-        DSPopoverContainer(width: Tokens.popoverWidth) {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                headerSection
+        DSPopoverContainer(
+            width: DSControlMetrics.popoverInspectorWidth,
+            spacing: DSSpacing.sm,
+            surface: .nativeGlass
+        ) {
+            headerSection
+            briefSection
+            if !entry.workingContext.touchedFiles.isEmpty {
+                filesSection
+            }
+            if let roleSpec = entry.roleSpec {
+                permissionsSection(roleSpec: roleSpec)
+            }
+            contextAndMemorySection
+            if entry.lifecycleState == .working
+                || entry.lifecycleState == .standby
+                || entry.lifecycleState == .stopped {
                 DSDivider()
-                briefSection
-                if !entry.workingContext.touchedFiles.isEmpty {
-                    filesSection
-                }
-                if let roleSpec = entry.roleSpec {
-                    permissionsSection(roleSpec: roleSpec)
-                }
-                contextAndMemorySection
-                if entry.lifecycleState == .working
-                    || entry.lifecycleState == .standby
-                    || entry.lifecycleState == .stopped {
-                    DSDivider()
-                    actionsFooter
-                }
+                actionsFooter
             }
         }
         .accessibilityIdentifier(
@@ -53,17 +53,16 @@ struct PipelineSubagentInspectorPopoverView: View {
     }
 
     private var headerSection: some View {
-        HStack(spacing: DSSpacing.xs) {
+        DSPopoverHeader(
+            systemImage: AppSymbols.telemetryAgents,
+            title: entry.displayName,
+            tone: entry.lifecycleState.pipelineStatusTone
+        ) {
             DSBadge(
                 text: entry.actorTag.bracketedBadge,
                 tone: entry.lifecycleState == .working ? .accent : .neutral,
                 isMonospaced: true
             )
-            Text(entry.displayName)
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-            Spacer(minLength: DSSpacing.xs)
             DSBadge(
                 text: AppStrings.subagentStateTitle(entry.lifecycleState, manager: languageManager),
                 tone: entry.lifecycleState.pipelineStatusTone

@@ -11,7 +11,6 @@ import SwiftUI
 /// Компактный раздел настроек внешнего вида: тема, язык и выбор внешней IDE через поповер.
 struct GeneralAppearanceSectionView: View {
     private enum LayoutTokens {
-        static let idePopoverWidth: CGFloat = 280
         static let maxVisibleIDERows: Int = 6
     }
 
@@ -141,7 +140,7 @@ struct GeneralAppearanceSectionView: View {
     }
 
     private var externalIDEPopoverContent: some View {
-        DSPopoverContainer(width: LayoutTokens.idePopoverWidth) {
+        DSPopoverContainer(width: DSControlMetrics.popoverDefaultWidth) {
             DSScrollablePopoverList(
                 itemCount: displayedIDEs.count + 1,
                 maxVisibleItems: LayoutTokens.maxVisibleIDERows

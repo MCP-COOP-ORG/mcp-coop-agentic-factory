@@ -5,7 +5,7 @@ title: "DesignSystem — Tokens"
 summary: "Single source of truth for 23-slot ThemePalette presets (Light, WarmGraphite), scale/typography/animation tokens, AppSymbols registry, and appearance KVO."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-29"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -22,6 +22,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/Themes/LightTheme.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Tokens/Themes/WarmGraphiteTheme.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/DSPopoverSurfaceTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/DesignSystemVisualKitTests.swift"
 relations: []
 ---

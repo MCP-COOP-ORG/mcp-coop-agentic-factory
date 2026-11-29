@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Patterns/DSPopoverAndModal.swift
-// ROLE: Составные паттерны всплывающих поповеров (DSPopoverContainer, DSScrollablePopoverList, DSPopoverOptionRow) и модальных окон (DSModalFrame).
+// ROLE: Составные паттерны всплывающих поповеров (DSPopoverContainer, DSPopoverHeader, DSAdaptivePopoverScrollView, DSScrollablePopoverList, DSPopoverOptionRow).
 // BOUNDARIES: Чистые презентационные обёртки без прямой зависимости от ModalRouter или сторов PresentationState.
-// CONTEXT: Оверлейные контейнеры DesignSystem/Patterns для контекстных селекторов, модальных листов и диалогов безопасности.
+// CONTEXT: Оверлейные контейнеры DesignSystem/Patterns для контекстных селекторов, инспекторов и плавающих тултипов.
 
 package import SwiftUI
 
@@ -11,39 +11,54 @@ package enum DSPopoverSurface: Sendable, Equatable {
     case nativeGlass
     /// Самостоятельная Liquid Glass поверхность для плавающих оверлеев и hover-карточек (с опциональным хвостиком).
     case floatingGlass(showsBottomTail: Bool = false)
+    /// Компактная плавающая Liquid Glass капсула для ховер-тултипов и мини-превью.
+    case floatingCapsule
 }
 
 /// Единый контейнер поповеров и плавающих карточек с нативным и автономным Liquid Glass.
 package struct DSPopoverContainer<Content: View>: View {
-    @Environment(\.theme) private var theme
-
     private let width: CGFloat?
+    private let spacing: CGFloat
     private let surface: DSPopoverSurface
     private let content: () -> Content
 
     package init(
         width: CGFloat? = DSControlMetrics.popoverDefaultWidth,
+        spacing: CGFloat = DSSpacing.xs,
         surface: DSPopoverSurface = .nativeGlass,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.width = width
+        self.spacing = spacing
         self.surface = surface
         self.content = content
     }
 
     package var body: some View {
-        let stack = VStack(alignment: .leading, spacing: DSSpacing.xs) {
+        switch surface {
+        case .nativeGlass:
+            popoverStack
+        case let .floatingGlass(showsBottomTail):
+            floatingGlassSurface(for: popoverStack, showsBottomTail: showsBottomTail)
+        case .floatingCapsule:
+            content()
+                .padding(.horizontal, DSSpacing.sm)
+                .padding(.vertical, DSSpacing.xs)
+                .dsLiquidGlassSurface(
+                    in: Capsule(style: .continuous),
+                    tintOpacity: DSOpacity.glassTint,
+                    hasMatteBacking: true,
+                    showsRimStroke: true
+                )
+        }
+    }
+
+    private var popoverStack: some View {
+        VStack(alignment: .leading, spacing: spacing) {
             content()
         }
         .padding(DSSpacing.md)
         .frame(width: width, alignment: .leading)
-
-        switch surface {
-        case .nativeGlass:
-            stack
-        case let .floatingGlass(showsBottomTail):
-            floatingGlassSurface(for: stack, showsBottomTail: showsBottomTail)
-        }
     }
 
     private func floatingGlassSurface(for contentView: some View, showsBottomTail: Bool) -> some View {
@@ -62,7 +77,123 @@ package struct DSPopoverContainer<Content: View>: View {
 
         return contentView
             .padding(.bottom, tailHeight)
-            .floatingGlassBubbleSurface(in: shape, theme: theme)
+            .floatingGlassBubbleSurface(in: shape)
+    }
+}
+
+/// Унифицированная шапка инспекторного и паспортного поповера с опциональным подзаголовком, слотом справа и
+/// разделителем.
+package struct DSPopoverHeader<Trailing: View>: View {
+    @Environment(\.theme) private var theme
+
+    private let systemImage: String
+    private let title: String
+    private let subtitle: String?
+    private let tone: DSTone
+    private var showsDivider = true
+    private let trailing: () -> Trailing
+
+    package init(
+        systemImage: String,
+        title: String,
+        subtitle: String? = nil,
+        tone: DSTone = .accent,
+        @ViewBuilder trailing: @escaping () -> Trailing
+    ) {
+        self.systemImage = systemImage
+        self.title = title
+        self.subtitle = subtitle
+        self.tone = tone
+        self.trailing = trailing
+    }
+
+    package func showsDivider(_ visible: Bool) -> Self {
+        var copy = self
+        copy.showsDivider = visible
+        return copy
+    }
+
+    package var body: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.sm) {
+            HStack(spacing: DSSpacing.xs) {
+                Image(systemName: systemImage)
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.toneColor(for: tone))
+                VStack(alignment: .leading, spacing: .zero) {
+                    Text(title)
+                        .font(DSTypography.cardTitle)
+                        .foregroundStyle(theme.textPrimary)
+                        .lineLimit(1)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(DSTypography.caption)
+                            .foregroundStyle(theme.textMuted)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: DSSpacing.xs)
+                trailing()
+            }
+            if showsDivider {
+                DSDivider()
+            }
+        }
+    }
+}
+
+package extension DSPopoverHeader where Trailing == EmptyView {
+    init(
+        systemImage: String,
+        title: String,
+        subtitle: String? = nil,
+        tone: DSTone = .accent
+    ) {
+        self.init(
+            systemImage: systemImage,
+            title: title,
+            subtitle: subtitle,
+            tone: tone,
+            trailing: { EmptyView() }
+        )
+    }
+}
+
+/// Адаптивная прокручиваемая область инспекторного поповера с автоматическим ограничением высоты и пружинной анимацией.
+package struct DSAdaptivePopoverScrollView<Content: View>: View {
+    @State private var contentHeight: CGFloat = 0
+
+    private let maxHeight: CGFloat
+    private let spacing: CGFloat
+    private let content: () -> Content
+
+    package init(
+        maxHeight: CGFloat = DSControlMetrics.popoverMaxBodyHeight,
+        spacing: CGFloat = DSSpacing.sm,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.maxHeight = maxHeight
+        self.spacing = spacing
+        self.content = content
+    }
+
+    package var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) {
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { newHeight in
+                if newHeight > 0 {
+                    contentHeight = newHeight
+                }
+            }
+        }
+        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
+        .scrollDisabled(contentHeight <= maxHeight)
+        .animation(DSAnimation.panelSpring, value: contentHeight)
     }
 }
 

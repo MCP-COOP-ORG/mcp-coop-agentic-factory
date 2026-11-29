@@ -11,7 +11,6 @@ import SwiftUI
 /// Поповер фильтров, поиска и скоупа субагентов для Context Graph Mission Map.
 struct ContextGraphFilterPopoverView: View {
     private enum Tokens {
-        static let popoverWidth: CGFloat = 310
         static let entityChipMinWidth: CGFloat = 72
     }
 
@@ -45,33 +44,35 @@ struct ContextGraphFilterPopoverView: View {
     }
 
     var body: some View {
-        DSPopoverContainer(width: Tokens.popoverWidth, surface: .nativeGlass) {
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                HStack {
-                    Text(AppStrings.ContextGraph.filterTitle(manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                    Spacer()
-                    if orchestrationStore.contextGraphFilter.isActive {
-                        Button {
-                            orchestrationStore.resetContextGraphFilters()
-                        } label: {
-                            DSButtonLabel(AppStrings.ContextGraph.filterReset(manager: languageManager))
-                        }
-                        .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
+        DSPopoverContainer(
+            width: DSControlMetrics.popoverInspectorWidth,
+            spacing: DSSpacing.md,
+            surface: .nativeGlass
+        ) {
+            HStack {
+                Text(AppStrings.ContextGraph.filterTitle(manager: languageManager))
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.textPrimary)
+                Spacer()
+                if orchestrationStore.contextGraphFilter.isActive {
+                    Button {
+                        orchestrationStore.resetContextGraphFilters()
+                    } label: {
+                        DSButtonLabel(AppStrings.ContextGraph.filterReset(manager: languageManager))
                     }
+                    .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
                 }
-
-                DSTextField(
-                    placeholder: AppStrings.ContextGraph.filterSearchPlaceholder(manager: languageManager),
-                    text: searchBinding,
-                    isSearch: true
-                )
-
-                entityTypesSection
-
-                actorScopeSection
             }
+
+            DSTextField(
+                placeholder: AppStrings.ContextGraph.filterSearchPlaceholder(manager: languageManager),
+                text: searchBinding,
+                isSearch: true
+            )
+
+            entityTypesSection
+
+            actorScopeSection
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphFilterPopover)
     }

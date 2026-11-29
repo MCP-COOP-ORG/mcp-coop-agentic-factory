@@ -21,27 +21,17 @@ struct BrowserSecurityAuditPopover: View {
     var body: some View {
         let facts = browserSession.browserHostFacts ?? BrowserHostFactsSnapshot()
 
-        VStack(alignment: .leading, spacing: DSSpacing.md) {
-            popoverHeader
-            DSDivider()
+        DSPopoverContainer(width: DSControlMetrics.popoverInspectorWidth, surface: .nativeGlass) {
+            DSPopoverHeader(
+                systemImage: AppSymbols.securityShield,
+                title: AppStrings.browserAuditTitle(manager: languageManager),
+                tone: .info
+            )
             auditSectionsScrollView(facts: facts)
             DSDivider()
             popoverFooter
         }
-        .padding(DSSpacing.md)
-        .frame(width: BrowserModalTokens.auditPopoverWidth)
         .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserAuditPopover)
-    }
-
-    private var popoverHeader: some View {
-        HStack(spacing: DSSpacing.sm) {
-            Image(systemName: AppSymbols.securityShield)
-                .foregroundStyle(theme.accentPrimary)
-            Text(AppStrings.browserAuditTitle(manager: languageManager))
-                .font(DSTypography.sectionTitle)
-                .foregroundStyle(theme.textPrimary)
-            Spacer()
-        }
     }
 
     private func auditSectionsScrollView(facts: BrowserHostFactsSnapshot) -> some View {

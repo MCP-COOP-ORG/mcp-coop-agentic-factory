@@ -26,6 +26,7 @@ package struct DesignSystemGalleryView: View {
     private enum GallerySectionKind: String, CaseIterable {
         case palette
         case buttons
+        case popovers
         case inputs
         case badges
         case patterns
@@ -41,8 +42,6 @@ package struct DesignSystemGalleryView: View {
     @State private var searchQuery = ""
     @State private var toggleValue = true
     @State private var selectedSegment = 0
-    @State private var isPopoverPresented = false
-    @State private var popoverSelection = "default"
     @State private var isTileSelected = true
     @State private var isTilePinned = true
     @State private var isTreeExpanded = true
@@ -70,8 +69,19 @@ package struct DesignSystemGalleryView: View {
                 if matchesSection(.palette, keywords: "palette color theme tone badge") {
                     paletteSection
                 }
-                if matchesSection(.buttons, keywords: "button icon popover banner modal escalation") {
-                    buttonsAndOverlaysSection
+                if matchesSection(.buttons, keywords: "button icon size variant") {
+                    buttonsSection
+                }
+                if matchesSection(
+                    .popovers,
+                    keywords: "popover tooltip floating glass capsule inspector confirm selector banner modal escalation"
+                ) {
+                    DesignSystemGalleryPopoversSectionView(
+                        manager: manager,
+                        onTriggerBanner: onTriggerBanner,
+                        onTriggerEscalation: onTriggerEscalation,
+                        onTriggerModal: onTriggerModal
+                    )
                 }
                 if matchesSection(.inputs, keywords: "input field search toggle segment") {
                     inputsSection
@@ -135,11 +145,10 @@ package struct DesignSystemGalleryView: View {
         }
     }
 
-    private var buttonsAndOverlaysSection: some View {
+    private var buttonsSection: some View {
         sectionContainer(title: AppStrings.DesignSystem.sectionButtons(manager: manager)) {
             buttonVariantsRow
-            buttonSizesAndPopoverRow
-            overlayTriggersRow
+            buttonSizesRow
         }
     }
 
@@ -154,7 +163,7 @@ package struct DesignSystemGalleryView: View {
         }
     }
 
-    private var buttonSizesAndPopoverRow: some View {
+    private var buttonSizesRow: some View {
         HStack(spacing: DSSpacing.md) {
             demoButton("Small", .pill(tone: .neutral, size: .s))
             demoButton("Medium", .pill(tone: .neutral, size: .m))
@@ -169,20 +178,6 @@ package struct DesignSystemGalleryView: View {
                     size: .m,
                     behavior: DSButtonBehavior(isActive: true, tooltip: "Pinned")
                 )))
-
-            Button {
-                isPopoverPresented.toggle()
-            } label: {
-                DSButtonLabel(
-                    AppStrings.DesignSystem.demoPopoverButton(manager: manager),
-                    trailingSymbol: AppSymbols.chevronDown
-                )
-            }
-            .buttonStyle(.ds(.pill(tone: .neutral, size: .m, behavior: DSButtonBehavior(isActive: isPopoverPresented))))
-            .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoPopoverButton)
-            .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
-                popoverDemoContent
-            }
         }
     }
 
@@ -195,70 +190,6 @@ package struct DesignSystemGalleryView: View {
             DSButtonLabel(title, leadingSymbol: leadingSymbol)
         }
         .buttonStyle(.ds(configuration))
-    }
-
-    private var popoverDemoContent: some View {
-        DSPopoverContainer {
-            DSPopoverOptionRow(
-                title: "Default Policy",
-                subtitle: "Balanced sandbox",
-                systemImage: AppSymbols.securityShield,
-                isSelected: popoverSelection == "default",
-                tone: .accent
-            ) {
-                popoverSelection = "default"
-                isPopoverPresented = false
-            }
-            DSPopoverOptionRow(
-                title: "Strict Isolation",
-                subtitle: "Read-only workspace",
-                systemImage: AppSymbols.bolt,
-                isSelected: popoverSelection == "strict",
-                tone: .warning
-            ) {
-                popoverSelection = "strict"
-                isPopoverPresented = false
-            }
-        }
-        .padding(DSSpacing.xs)
-    }
-
-    @ViewBuilder
-    private var overlayTriggersRow: some View {
-        if onTriggerBanner != nil || onTriggerEscalation != nil || onTriggerModal != nil {
-            HStack(spacing: DSSpacing.md) {
-                if let onTriggerBanner {
-                    Button(action: onTriggerBanner) {
-                        DSButtonLabel(
-                            AppStrings.DesignSystem.demoBannerButton(manager: manager),
-                            leadingSymbol: AppSymbols.statusInfo
-                        )
-                    }
-                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoBannerButton)
-                }
-                if let onTriggerEscalation {
-                    Button(action: onTriggerEscalation) {
-                        DSButtonLabel(
-                            AppStrings.DesignSystem.demoEscalationButton(manager: manager),
-                            leadingSymbol: AppSymbols.securityShield
-                        )
-                    }
-                    .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoEscalationButton)
-                }
-                if let onTriggerModal {
-                    Button(action: onTriggerModal) {
-                        DSButtonLabel(
-                            AppStrings.DesignSystem.demoModalButton(manager: manager),
-                            leadingSymbol: AppSymbols.openExternalApp
-                        )
-                    }
-                    .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.DesignSystem.demoModalButton)
-                }
-            }
-        }
     }
 
     private var inputsSection: some View {

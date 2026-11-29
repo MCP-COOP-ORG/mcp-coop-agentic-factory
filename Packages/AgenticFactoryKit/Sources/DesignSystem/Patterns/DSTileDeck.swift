@@ -161,37 +161,36 @@ package struct DSTileDeck<
     }
 
     private func headerPopoverContent(for header: DSTileDeckHeader) -> some View {
-        DSPopoverContainer(width: DSControlMetrics.popoverDefaultWidth, surface: .nativeGlass) {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                HStack(spacing: DSSpacing.xs) {
-                    Image(systemName: header.systemImage)
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.accentPrimary)
-                    Text(header.title)
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                    Spacer(minLength: DSSpacing.xs)
-                    DSBadge(text: header.countText, tone: .accent, isMonospaced: true)
+        DSPopoverContainer(
+            width: DSControlMetrics.popoverDefaultWidth,
+            spacing: DSSpacing.sm,
+            surface: .nativeGlass
+        ) {
+            DSPopoverHeader(
+                systemImage: header.systemImage,
+                title: header.title,
+                tone: .accent
+            ) {
+                DSBadge(text: header.countText, tone: .accent, isMonospaced: true)
+            }
+
+            Text(header.description)
+                .font(DSTypography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let addButtonTitle = header.addButtonTitle,
+               !addButtonTitle.isEmpty,
+               let onAddAction = behavior.onAddAction {
+                DSDivider()
+
+                Button {
+                    onAddAction()
+                    isHeaderPopoverPresented = false
+                } label: {
+                    DSButtonLabel(addButtonTitle, leadingSymbol: AppSymbols.plus)
                 }
-
-                Text(header.description)
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let addButtonTitle = header.addButtonTitle,
-                   !addButtonTitle.isEmpty,
-                   let onAddAction = behavior.onAddAction {
-                    DSDivider()
-
-                    Button {
-                        onAddAction()
-                        isHeaderPopoverPresented = false
-                    } label: {
-                        DSButtonLabel(addButtonTitle, leadingSymbol: AppSymbols.plus)
-                    }
-                    .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
-                }
+                .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
             }
         }
         .onExitCommand {

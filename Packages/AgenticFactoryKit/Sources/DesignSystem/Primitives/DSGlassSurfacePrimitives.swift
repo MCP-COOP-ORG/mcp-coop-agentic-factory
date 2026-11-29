@@ -7,28 +7,44 @@ package import SwiftUI
 
 private struct DSLiquidGlassSurfaceModifier<SurfaceShape: Shape>: ViewModifier {
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     let shape: SurfaceShape
     let tintOpacity: Double
     let hasMatteBacking: Bool
+    let showsRimStroke: Bool
     let containerSpacing: CGFloat
 
     func body(content: Content) -> some View {
         content
             .background {
-                GlassEffectContainer(spacing: containerSpacing) {
-                    ZStack {
-                        if hasMatteBacking {
-                            shape.fill(.regularMaterial)
+                if reduceTransparency {
+                    shape.fill(theme.surfaceElevated)
+                        .allowsHitTesting(false)
+                } else {
+                    GlassEffectContainer(spacing: containerSpacing) {
+                        ZStack {
+                            if hasMatteBacking {
+                                shape.fill(.regularMaterial)
+                            }
+                            Color.clear
+                                .glassEffect(
+                                    .regular.tint(theme.surfaceContent.opacity(tintOpacity)),
+                                    in: shape
+                                )
                         }
-                        Color.clear
-                            .glassEffect(
-                                .regular.tint(theme.surfaceContent.opacity(tintOpacity)),
-                                in: shape
-                            )
                     }
+                    .allowsHitTesting(false)
                 }
-                .allowsHitTesting(false)
+            }
+            .overlay {
+                if showsRimStroke {
+                    shape.stroke(
+                        theme.borderHover.opacity(DSOpacity.borderTint),
+                        lineWidth: DSStroke.subtle
+                    )
+                    .allowsHitTesting(false)
+                }
             }
     }
 }
@@ -88,11 +104,13 @@ struct DSRecessedSurfaceBackground: View {
 }
 
 package extension View {
-    /// Оборачивает представление в единую Liquid Glass подложку (`GlassEffectContainer` + `.regular.tint`).
+    /// Оборачивает представление в единую Liquid Glass подложку (`GlassEffectContainer` + `.regular.tint`,
+    /// с непрозрачным фолбэком при `accessibilityReduceTransparency` и опциональной контурной окаёмкой).
     func dsLiquidGlassSurface(
         in shape: some Shape,
         tintOpacity: Double = DSOpacity.glassTint,
         hasMatteBacking: Bool = false,
+        showsRimStroke: Bool = false,
         containerSpacing: CGFloat = DSSpacing.md
     ) -> some View {
         modifier(
@@ -100,6 +118,7 @@ package extension View {
                 shape: shape,
                 tintOpacity: tintOpacity,
                 hasMatteBacking: hasMatteBacking,
+                showsRimStroke: showsRimStroke,
                 containerSpacing: containerSpacing
             )
         )

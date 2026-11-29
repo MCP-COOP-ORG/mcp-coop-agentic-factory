@@ -11,7 +11,6 @@ import PresentationState
 /// Отображает интерактивную карту `.context/` v3.0 в стиле Obsidian с прогрессивным раскрытием деталей.
 package struct ContextGraphWidget: View {
     private enum Tokens {
-        static let untrackedPopoverWidth: CGFloat = 320
         static let untrackedPopoverMaxHeight: CGFloat = 220
         static let centerFraction: CGFloat = DSControlMetrics.unitCenterFraction
         static let diameterMultiplier: CGFloat = 2
@@ -255,7 +254,7 @@ package struct ContextGraphWidget: View {
     }
 
     private func untrackedFilesPopover(paths: [String]) -> some View {
-        DSPopoverContainer(width: Tokens.untrackedPopoverWidth, surface: .nativeGlass) {
+        DSPopoverContainer(width: DSControlMetrics.popoverInspectorWidth, surface: .nativeGlass) {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
                 Text(AppStrings.ContextGraph.untrackedPopoverTitle(paths.count, manager: languageManager))
                     .font(DSTypography.cardTitle)

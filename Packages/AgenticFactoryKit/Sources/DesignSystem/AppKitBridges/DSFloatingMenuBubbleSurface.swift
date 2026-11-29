@@ -12,9 +12,6 @@ nonisolated enum FloatingMenuPanelTokens {
     static let submenuGapX: CGFloat = DSSpacing.sm
     static let screenMargin: CGFloat = DSSpacing.md
     static let cornerRadius: CGFloat = 16
-    static let borderAlpha: CGFloat = 0.20
-    static let darkGlassTintOpacity: Double = 0.74
-    static let lightGlassTintOpacity: Double = 0.84
     static let hitTestBackdropOpacity: Double = 0.01
     static let minPanelHeight: CGFloat = 48
     static let appearDuration: TimeInterval = 0.14
@@ -136,24 +133,32 @@ struct FloatingMenuPanelSurface<Content: View>: View {
         content
             .frame(width: width, alignment: .topLeading)
             .padding(.bottom, tailHeight)
-            .floatingGlassBubbleSurface(in: shape, theme: theme)
+            .floatingGlassBubbleSurface(in: shape)
             .appAppearanceEnvironment(palette: theme, locale: locale)
             .environment(languageManager)
     }
 }
 
-extension View {
-    func floatingGlassBubbleSurface(in shape: FloatingMenuBubbleShape, theme: ThemePalette) -> some View {
-        let tintOpacity = theme.colorScheme == .dark
-            ? FloatingMenuPanelTokens.darkGlassTintOpacity
-            : FloatingMenuPanelTokens.lightGlassTintOpacity
+private struct DSFloatingGlassBubbleSurfaceModifier: ViewModifier {
+    @Environment(\.theme) private var theme
 
-        return background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
+    let shape: FloatingMenuBubbleShape
+
+    func body(content: Content) -> some View {
+        content
+            .background(shape.fill(theme.surfaceContent.opacity(FloatingMenuPanelTokens.hitTestBackdropOpacity)))
             .contentShape(shape)
-            .glassEffect(.regular.tint(theme.surfaceContent.opacity(tintOpacity)), in: shape)
-            .overlay(shape.stroke(
-                theme.borderHover.opacity(FloatingMenuPanelTokens.borderAlpha),
-                lineWidth: DSStroke.subtle
-            ))
+            .dsLiquidGlassSurface(
+                in: shape,
+                tintOpacity: DSOpacity.glassTint,
+                hasMatteBacking: true,
+                showsRimStroke: true
+            )
+    }
+}
+
+extension View {
+    func floatingGlassBubbleSurface(in shape: FloatingMenuBubbleShape) -> some View {
+        modifier(DSFloatingGlassBubbleSurfaceModifier(shape: shape))
     }
 }

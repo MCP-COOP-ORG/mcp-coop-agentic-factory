@@ -10,11 +10,6 @@ import SwiftUI
 
 /// Нативный `.popover`-паспорт MCP-сервера с диагностикой, инструментами, ресурсами и авторизацией.
 struct HarnessMCPServerPopoverView: View {
-    private enum LayoutTokens {
-        static let popoverWidth: CGFloat = 360
-        static let maxPopoverBodyHeight: CGFloat = DSControlMetrics.popoverMaxBodyHeight
-    }
-
     @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(ModalRouter.self) private var modalRouter
@@ -25,7 +20,6 @@ struct HarnessMCPServerPopoverView: View {
     let onDismiss: () -> Void
 
     @State private var secretDraftByKey: [String: String] = [:]
-    @State private var bodyContentHeight: CGFloat = 0
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -40,49 +34,33 @@ struct HarnessMCPServerPopoverView: View {
     }
 
     var body: some View {
-        DSPopoverContainer(width: LayoutTokens.popoverWidth, surface: .nativeGlass) {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                headerSection
-                ScrollView {
-                    VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                        statusAndHealthRow
-                        authAndSecretsSection
-                        toolsSection
-                        resourcesSection
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { proxy in
-                        proxy.size.height
-                    } action: { newHeight in
-                        if newHeight > 0 {
-                            bodyContentHeight = newHeight
-                        }
-                    }
-                }
-                .frame(height: bodyContentHeight > 0 ? min(bodyContentHeight, LayoutTokens.maxPopoverBodyHeight) : nil)
-                .scrollDisabled(bodyContentHeight <= LayoutTokens.maxPopoverBodyHeight)
-
-                DSDivider()
-                footerActions
+        DSPopoverContainer(
+            width: DSControlMetrics.popoverInspectorWidth,
+            spacing: DSSpacing.sm,
+            surface: .nativeGlass
+        ) {
+            headerSection
+            DSAdaptivePopoverScrollView {
+                statusAndHealthRow
+                authAndSecretsSection
+                toolsSection
+                resourcesSection
             }
+            DSDivider()
+            footerActions
         }
         .onExitCommand(perform: onDismiss)
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpPopover)
     }
 
     private var headerSection: some View {
-        HStack(spacing: DSSpacing.xs) {
-            Image(systemName: AppSymbols.serverRack)
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.toneColor(for: theme.tone(for: snapshot.status)))
-            Text(snapshot.serverTitle)
-                .font(DSTypography.cardTitle)
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
+        DSPopoverHeader(
+            systemImage: AppSymbols.serverRack,
+            title: snapshot.serverTitle,
+            tone: theme.tone(for: snapshot.status)
+        ) {
             DSBadge(text: snapshot.transport.shortLabel, tone: .neutral, isMonospaced: true)
             DSBadge(text: snapshot.scope.displayBadgeText, tone: snapshot.scope == .local ? .accent : .neutral)
-            Spacer()
             Button(action: onDismiss) {
                 DSButtonLabel(leadingSymbol: AppSymbols.close)
             }

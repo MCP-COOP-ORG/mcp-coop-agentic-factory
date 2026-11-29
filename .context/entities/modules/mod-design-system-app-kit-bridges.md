@@ -26,7 +26,7 @@ Encapsulated AppKit interaction bridges providing cursor hover styling and non-a
 
 ## 1. Architectural Role
 - Provides `pointingHandCursor()` and `dsFloatingMenuPanel(...)` view modifiers for interactive controls and non-activating primary/submenu floating panels.
-- Isolates AppKit windowing (`NSPanel`, per-slot `FloatingMenuPanelSlot` lifecycle, `.scrollWheel` pass-through blocking, screen-bounds clamping, smooth `NSAnimationContext` fade/morph) and macOS 26 Liquid Glass `DSFloatingMenuBubbleSurface` / `DSBubbleTooltipSurface` away from feature widgets without business-model coupling.
+- Isolates AppKit windowing (`NSPanel`, per-slot `FloatingMenuPanelSlot` lifecycle, `.scrollWheel` pass-through blocking, screen-bounds clamping, smooth `NSAnimationContext` fade/morph) and `DSFloatingMenuBubbleSurface` (delegating Liquid Glass rendering directly to `.dsLiquidGlassSurface` with `hasMatteBacking: true` and `showsRimStroke: true`, zero duplicate `.glassEffect`) away from feature widgets without business-model coupling.
 
 ## 2. Hard Invariants & Boundaries
 - Exposes pure SwiftUI view-modifier APIs via `internal import AppKit` strictly inside `DSFloatingMenuPanelBridge`; never leaks AppKit types or `AnyView` across module boundaries.
