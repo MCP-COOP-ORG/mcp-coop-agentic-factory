@@ -421,6 +421,7 @@ package final class ProjectsStore {
 
     package func upsertSessionManifest(_ manifest: AgentSessionManifest) {
         if let index = sessions.firstIndex(where: { $0.sessionID == manifest.sessionID }) {
+            guard sessions[index] != manifest else { return }
             sessions[index] = manifest
         } else {
             sessions.append(manifest)

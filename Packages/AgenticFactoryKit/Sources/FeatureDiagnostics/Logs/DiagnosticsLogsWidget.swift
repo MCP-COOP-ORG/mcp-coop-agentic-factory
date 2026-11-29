@@ -34,6 +34,8 @@ package struct DiagnosticsLogsWidget: View {
     }
 
     package var body: some View {
+        let feedItems = diagnosticsStore.filteredLogFeedItems
+
         DiagnosticsSidebarScaffold(
             rootAccessibilityID: AppAccessibilityIDs.Diagnostics.logsRoot,
             errorBannerTitle: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
@@ -42,7 +44,7 @@ package struct DiagnosticsLogsWidget: View {
             onDismissError: {
                 diagnosticsStore.dismissError()
             },
-            isEmpty: diagnosticsStore.filteredLogFeedItems.isEmpty,
+            isEmpty: feedItems.isEmpty,
             emptySymbol: AppSymbols.logsEmpty,
             emptyTitle: AppStrings.Diagnostics.logsEmptyTitle(manager: languageManager),
             emptySubtitle: AppStrings.Diagnostics.logsEmptySubtitle(manager: languageManager),
@@ -50,7 +52,7 @@ package struct DiagnosticsLogsWidget: View {
                 filterHeaderRow
             },
             content: {
-                ForEach(diagnosticsStore.filteredLogFeedItems) { item in
+                ForEach(feedItems) { item in
                     switch item {
                     case let .activity(entry):
                         DiagnosticsLogRowView(
@@ -58,11 +60,13 @@ package struct DiagnosticsLogsWidget: View {
                             symbolName: Self.symbol(for: entry.level),
                             languageManager: languageManager
                         )
+                        .equatable()
                     case let .security(event):
                         SecurityAuditEventRowView(
                             event: event,
                             languageManager: languageManager
                         )
+                        .equatable()
                     }
                 }
             }
@@ -196,7 +200,7 @@ package struct DiagnosticsLogsWidget: View {
 }
 
 /// Изолированная строка записи Activity Flow с Progressive Disclosure (раскрытие технических деталей и копирование).
-private struct DiagnosticsLogRowView: View {
+private struct DiagnosticsLogRowView: View, Equatable {
     private enum Tokens {
         static let copiedResetDelayMilliseconds = 1400
         static let detailsMaxLines = 12
@@ -206,6 +210,12 @@ private struct DiagnosticsLogRowView: View {
     let entry: AgentLogEntry
     let symbolName: String
     let languageManager: LanguageManager
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.entry == rhs.entry &&
+            lhs.symbolName == rhs.symbolName &&
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+    }
 
     @Environment(\.theme) private var theme
     @State private var isExpanded: Bool = false

@@ -84,7 +84,7 @@ struct EgressDomainAuthorizationTests {
     }
 
     @Test
-    func `Неизвестный домен запрашивает эскалацию: approveOnce открывает сессию, deny блокирует без повторов`(
+    func `Неизвестный домен запрашивает эскалацию: approveOnce разрешает однократно без записи в сессию, deny блокирует без повторов`(
     ) async throws {
         let (graph, _, cleanup) = try await makeGraphWithActiveProject()
         defer { cleanup() }
@@ -106,15 +106,15 @@ struct EgressDomainAuthorizationTests {
 
         let swiftSecondCheck = await graph.authorizeEgressDomain("swift.org", port: 443, sessionID: sessionID)
         #expect(swiftSecondCheck)
-        #expect(requestedKinds.count == 1)
+        #expect(requestedKinds.count == 2)
 
         let blockedFirst = await graph.authorizeEgressDomain("blocked.example", port: 443, sessionID: sessionID)
         #expect(!blockedFirst)
-        #expect(requestedKinds.count == 2)
+        #expect(requestedKinds.count == 3)
 
         let blockedSecond = await graph.authorizeEgressDomain("blocked.example", port: 443, sessionID: sessionID)
         #expect(!blockedSecond)
-        #expect(requestedKinds.count == 2)
+        #expect(requestedKinds.count == 3)
     }
 
     @Test
@@ -254,5 +254,35 @@ struct EgressDomainAuthorizationTests {
         await container.workbench.projects.deleteSession(id: created.sessionID)
         #expect(container.services.browserSessionRegistry.session(for: created.sessionID) == nil)
         await container.shutdown()
+    }
+
+    @Test
+    func `RuntimeServiceGraph retains EgressPolicyCoordinator strongly and prompts again after approveOnce`(
+    ) async throws {
+        let (graph, _, cleanup) = try await makeGraphWithActiveProject()
+        defer { cleanup() }
+
+        let sessionID = try #require(await graph.kernel.sessions.keys.first)
+        var escalationCount = 0
+        graph.escalationBridge.onCommandEscalation = { _ in
+            escalationCount += 1
+            return .approveOnce
+        }
+
+        try await Task.sleep(for: .milliseconds(30))
+        let firstAllowed = await graph.egressProxyService.authorizeDomain(
+            "one-shot.example",
+            port: 443,
+            sessionID: sessionID
+        )
+        let secondAllowed = await graph.egressProxyService.authorizeDomain(
+            "one-shot.example",
+            port: 443,
+            sessionID: sessionID
+        )
+
+        #expect(firstAllowed)
+        #expect(secondAllowed)
+        #expect(escalationCount == 2)
     }
 }

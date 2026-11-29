@@ -138,6 +138,7 @@ package final class RuntimeServiceGraph {
     package let mcpManagementService: RuntimeMCPManagementService
     package let slashAndMentionService: RuntimeSlashAndMentionService
     package let sandboxPolicyService: RuntimeSandboxPolicyService
+    package let egressPolicyCoordinator: EgressPolicyCoordinator
 
     let escalationBridge = RuntimeEscalationBridge()
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
@@ -151,10 +152,8 @@ package final class RuntimeServiceGraph {
         environmentOverride: [String: String]? = nil
     ) {
         let core = Self.bootstrapCore(
-            profileRootURL: profileRootURL,
-            userDefaults: userDefaults,
-            llmKeychainStore: llmKeychainStore,
-            mcpKeychainStore: mcpKeychainStore,
+            profileRootURL: profileRootURL, userDefaults: userDefaults,
+            llmKeychainStore: llmKeychainStore, mcpKeychainStore: mcpKeychainStore,
             environmentOverride: environmentOverride
         )
         self.homeDirectoryURL = core.homeURL
@@ -164,11 +163,9 @@ package final class RuntimeServiceGraph {
         self.mcpKeychainStore = core.mcpKeychain
 
         let ws = Self.makeWorkspaceServices(
-            homeURL: core.homeURL,
-            mcpKeychain: core.mcpKeychain,
-            profileStore: core.profileStore,
-            environmentOverride: environmentOverride,
-            escalationBridge: self.escalationBridge
+            homeURL: core.homeURL, mcpKeychain: core.mcpKeychain,
+            profileStore: core.profileStore, environmentOverride: environmentOverride,
+            escalationBridge: escalationBridge
         )
         self.speechService = ws.speechService
         self.workspaceSystem = ws.workspaceSystem
@@ -193,11 +190,7 @@ package final class RuntimeServiceGraph {
         self.contextGraphScanner = ws.contextGraphScanner
         self.harnessScanner = ws.harnessScanner
 
-        let exec = Self.makeExecutionBundle(
-            ws: ws,
-            core: core,
-            bridge: self.escalationBridge
-        )
+        let exec = Self.makeExecutionBundle(ws: ws, core: core, bridge: escalationBridge)
         self.mcpSessionPool = exec.mcpSessionPool
         self.catalogService = exec.catalogService
         self.kernel = exec.kernel
@@ -205,6 +198,11 @@ package final class RuntimeServiceGraph {
         self.mcpManagementService = exec.mcpManagementService
         self.slashAndMentionService = exec.slashAndMentionService
         self.turnOrchestrator = exec.turnOrchestrator
+        self.egressPolicyCoordinator = Self.makeEgressPolicyCoordinator(
+            ws: ws,
+            exec: exec,
+            bridge: escalationBridge
+        )
         self.bindEgressProxyDomainAuthorization()
     }
 

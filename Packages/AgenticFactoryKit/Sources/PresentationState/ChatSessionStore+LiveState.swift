@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ChatSessionStore+LiveState.swift
-// ROLE: Вычисляемые проекции активного ChatSessionLiveState и per-session мутаторы потокового состояния, очереди и Thinking.
-// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; мутации изолированы в liveStateBySessionID[sessionID].
-// CONTEXT: Расширение ChatSessionStore, обеспечивающее обратную совместимость View-геттеров и строгую изоляцию по sessionID.
+// ROLE: Гранулярные проекции активного SessionLiveStateModel и per-session мутаторы потокового состояния, очереди и Thinking.
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; фоновые мутации изолированы в @ObservationIgnored liveModelsBySessionID.
+// CONTEXT: Расширение ChatSessionStore, изолирующее AttributeGraph от фоновых сессий и высокочастотных дельт стриминга.
 
 package import Domain
 package import Foundation
@@ -20,29 +20,55 @@ package extension ChatSessionStore {
         activeSessionID ?? Self.unboundLiveStateKey
     }
 
-    private var activeLiveState: ChatSessionLiveState {
-        liveStateBySessionID[effectiveLiveStateSessionID] ?? .idle
+    /// Не-наблюдаемый словарь моделей живого состояния по сессиям (`@ObservationIgnored`), безопасный для чтения
+    /// вне активного UI.
+    var liveStateBySessionID: [UUID: SessionLiveStateModel] {
+        liveModelsBySessionID
     }
 
-    /// Выполняет мутацию per-session живого состояния для указанной сессии.
-    func mutateLiveState(for sessionID: UUID?, _ body: (inout ChatSessionLiveState) -> Void) {
+    /// Синхронизирует `activeLiveState` с текущей активной сессией без лишних нотификаций Observation.
+    func syncActiveLiveState() {
+        let model = ensureLiveModel(for: effectiveLiveStateSessionID)
+        if activeLiveState !== model {
+            activeLiveState = model
+        }
+    }
+
+    /// Возвращает существующую модель или создаёт новую в `@ObservationIgnored`-словаре.
+    func ensureLiveModel(for sessionID: UUID) -> SessionLiveStateModel {
+        if let existing = liveModelsBySessionID[sessionID] {
+            return existing
+        }
+        let created = SessionLiveStateModel()
+        liveModelsBySessionID[sessionID] = created
+        return created
+    }
+
+    /// Выполняет точечную мутацию per-session `SessionLiveStateModel` без полного `Equatable`-сравнения и без
+    /// инвалидации неактивных/активных графов других сессий.
+    func mutateLiveState(for sessionID: UUID?, _ body: (SessionLiveStateModel) -> Void) {
         let targetSessionID = sessionID ?? effectiveLiveStateSessionID
-        let current = liveStateBySessionID[targetSessionID] ?? .idle
-        var updated = current
-        body(&updated)
-        guard updated != current else { return }
-        liveStateBySessionID[targetSessionID] = updated
-        if updated.isTurnInFlight != current.isTurnInFlight {
+        let model = ensureLiveModel(for: targetSessionID)
+        if targetSessionID == effectiveLiveStateSessionID, activeLiveState !== model {
+            activeLiveState = model
+        }
+        let wasRunning = model.isTurnInFlight
+        body(model)
+        if model.isTurnInFlight != wasRunning {
             onRunningSessionsChanged?(runningSessionIDs)
         }
     }
 
-    /// Удаляет накопленное живое состояние закрытой или удалённой сессии.
+    /// Удаляет накопленное живое состояние закрытой или удалённой сессии и отменяет её отложенные задачи.
     func evictSession(_ sessionID: UUID) {
-        let wasRunning = liveStateBySessionID[sessionID]?.isTurnInFlight == true
-        liveStateBySessionID.removeValue(forKey: sessionID)
+        stickyDismissTaskBySessionID.removeValue(forKey: sessionID)?.task.cancel()
+        let wasRunning = liveModelsBySessionID[sessionID]?.isTurnInFlight == true
+        liveModelsBySessionID.removeValue(forKey: sessionID)
         if wasRunning {
             onRunningSessionsChanged?(runningSessionIDs)
+        }
+        if activeSessionID == sessionID {
+            syncActiveLiveState()
         }
     }
 
@@ -58,6 +84,7 @@ package extension ChatSessionStore {
         activeManifest = nil
         messages = []
         events = []
+        knownEventIDs.removeAll()
         activeStickyMode = nil
         pendingGrillPayload = nil
         pendingPlanConfirmationMessageID = nil
@@ -66,12 +93,15 @@ package extension ChatSessionStore {
         requestedSessionID = sessionID
         isHydratingTimeline = true
         pendingHydrationEvents.removeAll()
+        pendingHydrationEventIDs.removeAll()
+        syncActiveLiveState()
     }
 
     internal func replayPendingHydrationEvents(for sessionID: UUID?) {
         guard !pendingHydrationEvents.isEmpty else { return }
         let bufferedEvents = pendingHydrationEvents
         pendingHydrationEvents.removeAll()
+        pendingHydrationEventIDs.removeAll()
         guard let sessionID else { return }
         for bufferedEvent in bufferedEvents where bufferedEvent.sessionID == sessionID {
             applySessionEvent(bufferedEvent)
@@ -81,7 +111,7 @@ package extension ChatSessionStore {
     internal func acceptsIncomingEvent(_ event: AgentSessionEvent) -> Bool {
         if isHydratingTimeline {
             if event.sessionID == requestedSessionID,
-               !pendingHydrationEvents.contains(where: { $0.id == event.id }) {
+               pendingHydrationEventIDs.insert(event.id).inserted {
                 pendingHydrationEvents.append(event)
             }
             return false
@@ -90,10 +120,10 @@ package extension ChatSessionStore {
         if let currentTargetID, event.sessionID != currentTargetID {
             return false
         }
-        return !events.contains(where: { $0.id == event.id })
+        return !knownEventIDs.contains(event.id)
     }
 
-    // MARK: - Проекции на активную сессию
+    // MARK: - Гранулярные проекции на активную сессию
 
     var isTurnInFlight: Bool {
         get { activeLiveState.isTurnInFlight }
@@ -129,7 +159,7 @@ package extension ChatSessionStore {
     /// Множество идентификаторов чат-сессий, в которых прямо сейчас выполняется ход агента.
     var runningSessionIDs: Set<UUID> {
         Set(
-            liveStateBySessionID.compactMap { sessionID, state in
+            liveModelsBySessionID.compactMap { sessionID, state in
                 guard sessionID != Self.unboundLiveStateKey, state.isTurnInFlight else { return nil }
                 return sessionID
             }
@@ -210,54 +240,25 @@ package extension ChatSessionStore {
         mutateLiveState(for: targetSessionID) { state in
             if !state.isTurnInFlight {
                 state.turnStartedAt = Date()
+                state.isTurnInFlight = true
             }
-            state.isTurnInFlight = true
             if isReasoning {
                 state.streamingReasoningText.append(chunk)
                 var thinking = state.thinkingActorsByCode[actorTag.code] ?? ChatActorThinkingState(actorTag: actorTag)
                 thinking.reasoningText.append(chunk)
                 state.thinkingActorsByCode[actorTag.code] = thinking
             } else {
-                appendAssistantChunk(chunk, for: actorTag, into: &state)
+                let hadText = state.appendChronologicalTextChunk(chunk, for: actorTag)
+                if hadText {
+                    if state.thinkingActorsByCode[actorTag.code] != nil {
+                        state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
+                    }
+                    if state.liveActorActivities.contains(where: { $0.actorCode == actorTag.code }) {
+                        state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
+                    }
+                }
             }
         }
-    }
-
-    private func appendAssistantChunk(
-        _ chunk: String,
-        for actorTag: AgentActorTag,
-        into state: inout ChatSessionLiveState
-    ) {
-        let hadText = appendChronologicalTextChunk(chunk, for: actorTag, into: &state.liveTimelineEntries)
-        if hadText {
-            state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
-            state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
-        }
-    }
-
-    @discardableResult
-    private func appendChronologicalTextChunk(
-        _ chunk: String,
-        for actorTag: AgentActorTag,
-        into entries: inout [ChatLiveTimelineEntry]
-    ) -> Bool {
-        if case let .text(id, lastActor, roleTitle, existing) = entries.last, lastActor == actorTag {
-            var updated = existing + chunk
-            if existing.trimmedNonEmpty == nil, updated.trimmedNonEmpty != nil {
-                updated = String(updated.drop(while: \.isWhitespace))
-            }
-            entries[entries.count - 1] = .text(id: id, actorTag: actorTag, actorRoleTitle: roleTitle, text: updated)
-            return updated.trimmedNonEmpty != nil
-        }
-        let cleaned = String(chunk.drop(while: \.isWhitespace))
-        guard cleaned.trimmedNonEmpty != nil else { return false }
-        entries.append(.text(
-            id: UUID(),
-            actorTag: actorTag,
-            actorRoleTitle: actorTag.defaultRoleTitle,
-            text: cleaned
-        ))
-        return true
     }
 
     /// Сбрасывает незавершённый потоковый буфер конкретного актора при ретрае/фолбэке модели, возвращая его в
@@ -265,10 +266,7 @@ package extension ChatSessionStore {
     func resetActorPartialStreaming(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
-            if let lastIndex = state.liveTimelineEntries.lastIndex(where: { $0.actorTag == actorTag }),
-               case .text = state.liveTimelineEntries[lastIndex] {
-                state.liveTimelineEntries.remove(at: lastIndex)
-            }
+            state.removeTrailingTextEntry(for: actorTag)
             if state.isTurnInFlight {
                 state.thinkingActorsByCode[actorTag.code] = ChatActorThinkingState(
                     actorTag: actorTag,
@@ -283,19 +281,16 @@ package extension ChatSessionStore {
     func clearSubagentStreamingAndSteps(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
-            state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
-            state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
-            state.liveStreamingSteps.removeAll { $0.actorTag == actorTag && $0.status != .running }
-            state.liveTimelineEntries = state.liveTimelineEntries.compactMap { entry in
-                guard entry.actorTag == actorTag else { return entry }
-                switch entry {
-                case .text:
-                    return nil
-                case let .steps(id, actor, items):
-                    let running = items.filter { $0.status == .running }
-                    return running.isEmpty ? nil : .steps(id: id, actorTag: actor, items: running)
-                }
+            if state.thinkingActorsByCode[actorTag.code] != nil {
+                state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
             }
+            if state.liveActorActivities.contains(where: { $0.actorCode == actorTag.code }) {
+                state.liveActorActivities.removeAll { $0.actorCode == actorTag.code }
+            }
+            if state.liveStreamingSteps.contains(where: { $0.actorTag == actorTag && $0.status != .running }) {
+                state.liveStreamingSteps.removeAll { $0.actorTag == actorTag && $0.status != .running }
+            }
+            state.pruneCompletedEntries(for: actorTag)
         }
     }
 
@@ -328,13 +323,19 @@ package extension ChatSessionStore {
                 moduleSlot: moduleSlot
             )
             entry.moduleSlot = moduleSlot
-            state.thinkingActorsByCode[actorTag.code] = entry
+            if state.thinkingActorsByCode[actorTag.code] != entry {
+                state.thinkingActorsByCode[actorTag.code] = entry
+            }
         }
     }
 
     func setActiveModuleSlot(_ slot: AgentModelModuleKind?, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
-        mutateLiveState(for: targetSessionID) { $0.activeModuleSlot = slot }
+        mutateLiveState(for: targetSessionID) { state in
+            if state.activeModuleSlot != slot {
+                state.activeModuleSlot = slot
+            }
+        }
     }
 
     /// Фиксирует фазу ожидания ответа LLM (`Thinking`) для конкретного актора в указанной сессии.
@@ -358,7 +359,9 @@ package extension ChatSessionStore {
             if let reasoningChunk, !reasoningChunk.isEmpty {
                 entry.reasoningText.append(reasoningChunk)
             }
-            state.thinkingActorsByCode[actorTag.code] = entry
+            if state.thinkingActorsByCode[actorTag.code] != entry {
+                state.thinkingActorsByCode[actorTag.code] = entry
+            }
         }
     }
 
@@ -366,15 +369,21 @@ package extension ChatSessionStore {
     func clearActorThinking(for actorTag: AgentActorTag, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
-            state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
+            if state.thinkingActorsByCode[actorTag.code] != nil {
+                state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
+            }
         }
     }
 
     func updateSandboxContourBadge(_ badge: ActiveSandboxContourBadge, sessionID: UUID? = nil) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
-            state.activeSandboxContourBadge = badge
-            state.blockedSecurityEventsCount = badge.blockedThreatsCount
+            if state.activeSandboxContourBadge != badge {
+                state.activeSandboxContourBadge = badge
+            }
+            if state.blockedSecurityEventsCount != badge.blockedThreatsCount {
+                state.blockedSecurityEventsCount = badge.blockedThreatsCount
+            }
         }
     }
 
@@ -385,12 +394,15 @@ package extension ChatSessionStore {
     ) {
         let targetSessionID = sessionID ?? activeSessionID
         mutateLiveState(for: targetSessionID) { state in
-            state.activeSandboxContourBadge = ActiveSandboxContourBadge(
+            let nextBadge = ActiveSandboxContourBadge(
                 tier: tier,
                 isShadowDryRunActive: isShadowDryRunActive,
                 blockedThreatsCount: state.blockedSecurityEventsCount,
                 latestEventKind: state.activeSandboxContourBadge.latestEventKind
             )
+            if state.activeSandboxContourBadge != nextBadge {
+                state.activeSandboxContourBadge = nextBadge
+            }
         }
     }
 

@@ -96,6 +96,46 @@ package enum PrivateIPRangeGuard: Sendable {
         static let shift24Bits: UInt32 = 24
         static let shift16Bits: UInt32 = 16
         static let shift8Bits: UInt32 = 8
+        static let exactLoopbackIPv4String = "127.0.0.1"
+        static let exactLoopbackIPv6String = "::1"
+        static let localhostHostname = "localhost"
+        static let reasonNonLoopbackAddress = "Address is not an exact loopback target"
+    }
+
+    /// Проверяет, является ли хост точным локальным loopback-именем или литералом (`127.0.0.1`, `::1`, `localhost`).
+    package static func isExactLoopbackHostName(_ host: String) -> Bool {
+        let normalizedHost = LocalPermissionTokens.normalizeDomain(host)
+        return normalizedHost == Masks.exactLoopbackIPv4String
+            || normalizedHost == Masks.exactLoopbackIPv6String
+            || normalizedHost == Masks.localhostHostname
+    }
+
+    /// Проверяет, что хост является loopback-адресом (`127.0.0.1`, `::1`, `localhost`) и все DNS-записи ведут только на
+    /// loopback.
+    package static func resolveAndValidateLoopbackOnly(
+        _ host: String,
+        port: UInt16
+    ) throws(PrivateIPRangeGuardError) -> String {
+        guard port > 0 else {
+            throw .invalidPort(port)
+        }
+        let normalizedHost = LocalPermissionTokens.normalizeDomain(host)
+        guard isExactLoopbackHostName(normalizedHost) else {
+            throw .blockedIPAddress(
+                host: host,
+                resolvedIP: normalizedHost,
+                reason: Masks.reasonNonLoopbackAddress
+            )
+        }
+        if normalizedHost == Masks.exactLoopbackIPv4String || normalizedHost == Masks.exactLoopbackIPv6String {
+            return normalizedHost
+        }
+        return try resolveAndValidateViaGetAddrInfo(
+            normalizedHost: normalizedHost,
+            port: port,
+            allowedLoopbackPorts: [port],
+            loopbackOnly: true
+        )
     }
 
     /// Быстрая булева проверка строкового IPv4/IPv6 адреса с опциональным белым списком loopback-портов.
@@ -260,7 +300,8 @@ package enum PrivateIPRangeGuard: Sendable {
     private static func resolveAndValidateViaGetAddrInfo(
         normalizedHost: String,
         port: UInt16,
-        allowedLoopbackPorts: Set<UInt16>
+        allowedLoopbackPorts: Set<UInt16>,
+        loopbackOnly: Bool = false
     ) throws(PrivateIPRangeGuardError) -> String {
         // Системный вызов getaddrinfo и обход списка addrinfo освобождаются через defer freeaddrinfo.
         var hints = unsafe addrinfo()
@@ -292,6 +333,13 @@ package enum PrivateIPRangeGuard: Sendable {
                 port: port,
                 allowedLoopbackPorts: allowedLoopbackPorts
             )
+            if loopbackOnly, !isExactLoopbackIPText(validatedIP) {
+                throw .blockedIPAddress(
+                    host: normalizedHost,
+                    resolvedIP: validatedIP,
+                    reason: Masks.reasonNonLoopbackAddress
+                )
+            }
             if family == AF_INET, firstValidatedIPv4 == nil {
                 firstValidatedIPv4 = validatedIP
             } else if family == AF_INET6, firstValidatedIPv6 == nil {
@@ -306,6 +354,13 @@ package enum PrivateIPRangeGuard: Sendable {
             return fallbackIPv6
         }
         throw .dnsResolutionFailed(host: normalizedHost, reason: Masks.noUsableRecordsReason)
+    }
+
+    private static func isExactLoopbackIPText(_ ipText: String) -> Bool {
+        let lower = ipText.lowercased()
+        return lower == Masks.exactLoopbackIPv4String
+            || lower == Masks.exactLoopbackIPv6String
+            || lower == "::ffff:\(Masks.exactLoopbackIPv4String)"
     }
 
     // MARK: - Внутренние классификаторы диапазонов IPv4 и IPv6

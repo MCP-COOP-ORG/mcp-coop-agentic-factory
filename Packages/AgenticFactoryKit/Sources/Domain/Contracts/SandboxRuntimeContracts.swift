@@ -66,6 +66,7 @@ package struct SandboxSessionCreateRequest: Codable, Sendable, Equatable, Hashab
     package let ociImageReference: String?
     package let egressProxyEndpoint: SandboxEgressProxyEndpoint?
     package let zeroSecretEnvironment: [String: String]
+    package let zeroSecretGatewayPort: UInt16?
 
     package init(
         sessionID: SandboxSessionID = UUID(),
@@ -74,7 +75,8 @@ package struct SandboxSessionCreateRequest: Codable, Sendable, Equatable, Hashab
         isReadOnlyWorkspace: Bool = false,
         ociImageReference: String? = nil,
         egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil,
-        zeroSecretEnvironment: [String: String] = [:]
+        zeroSecretEnvironment: [String: String] = [:],
+        zeroSecretGatewayPort: UInt16? = nil
     ) {
         self.sessionID = sessionID
         self.workspaceAuthority = workspaceAuthority
@@ -83,6 +85,7 @@ package struct SandboxSessionCreateRequest: Codable, Sendable, Equatable, Hashab
         self.ociImageReference = ociImageReference
         self.egressProxyEndpoint = egressProxyEndpoint
         self.zeroSecretEnvironment = zeroSecretEnvironment
+        self.zeroSecretGatewayPort = zeroSecretGatewayPort
     }
 }
 

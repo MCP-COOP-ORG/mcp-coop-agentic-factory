@@ -31,6 +31,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
     private let hookDispatcher: any AgentHookDispatching
     private let mcpToolExecutor: MCPToolCallExecutor?
     private let readCacheStore: ToolOutputReadCacheStore?
+    private let auditLogger: any SecurityAuditLogging?
     private let onContextNodeQueried: (@Sendable (_ sessionID: UUID, _ actorTag: AgentActorTag, _ nodeID: String) async
         -> Void)?
 
@@ -103,6 +104,7 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
         self.hookDispatcher = hookDispatcher
         self.mcpToolExecutor = mcpToolExecutor
         self.readCacheStore = readCacheStore
+        self.auditLogger = zeroTrustDependencies.auditLogger
         self.onContextNodeQueried = onContextNodeQueried
     }
 
@@ -289,12 +291,33 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             targetRelativePath: summary.isEmpty ? call.toolName : summary
         )
 
-        guard let preDecisions = try? await hookDispatcher.dispatch(
-            payload: prePayload,
-            authority: context.workspaceAuthority,
-            customHooks: context.customHooks
-        ) else {
-            return nil
+        let preDecisions: [AgentHookDecision]
+        do {
+            preDecisions = try await hookDispatcher.dispatch(
+                payload: prePayload,
+                authority: context.workspaceAuthority,
+                customHooks: context.customHooks
+            )
+        } catch {
+            let reason = error.localizedDescription
+            let blockMessage = "\(Tokens.hookBlockedPrefix)\(reason)"
+            await auditLogger?.record(
+                SecurityAuditEvent(
+                    sessionID: context.sessionID,
+                    kind: .protectedPathBlocked,
+                    summary: blockMessage,
+                    target: summary.isEmpty ? call.toolName : summary,
+                    tier: nil,
+                    metadata: ["tool": call.toolName, "hook": AgentHookEventKind.preToolUse.rawValue]
+                )
+            )
+            return makePreToolBlockedOutcome(
+                call: call,
+                actorTag: context.actorTag,
+                reason: reason,
+                summary: summary,
+                logs: &logs
+            )
         }
 
         for decision in preDecisions {
@@ -304,12 +327,27 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
             return nil
         }
 
-        let reason = blocked.reason ?? Tokens.defaultBlockReason
+        return makePreToolBlockedOutcome(
+            call: call,
+            actorTag: context.actorTag,
+            reason: blocked.reason ?? Tokens.defaultBlockReason,
+            summary: summary,
+            logs: &logs
+        )
+    }
+
+    private func makePreToolBlockedOutcome(
+        call: AgentToolCall,
+        actorTag: AgentActorTag,
+        reason: String,
+        summary: String,
+        logs: inout [AgentRuntimeLogRecord]
+    ) -> AgentToolDispatchOutcome {
         let blockMessage = "\(Tokens.hookBlockedPrefix)\(reason)"
         logs.append(
             AgentRuntimeLogRecord(
                 level: .warning,
-                actorTag: context.actorTag,
+                actorTag: actorTag,
                 message: "\(AgentToolTokens.logToolPrefix)\(AgentToolTokens.singleSpaceString)\(blockMessage)"
             )
         )

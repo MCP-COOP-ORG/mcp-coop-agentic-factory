@@ -105,7 +105,10 @@ package final class PromptComposerStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
     package private(set) var draftsBySessionID: [UUID: ComposerSessionDraft] = [:]
     package private(set) var newChatDraft = ComposerSessionDraft()
-    package private(set) var draftText: String
+    package private(set) var draftText: String {
+        didSet { updateSubmissionState() }
+    }
+
     package internal(set) var cursorUTF16Offset: Int?
     package private(set) var slashCatalog: [SlashCommandDescriptor]
     package private(set) var atMentionCatalog: [AtMentionCandidateDescriptor]
@@ -118,20 +121,32 @@ package final class PromptComposerStore: SessionScopedStore {
     package internal(set) var highlightedSubmenuIndex: Int = 0
     package internal(set) var keyboardScrollNonce: Int = 0
     package private(set) var selectedMentions: [AtMentionAttachment]
-    package internal(set) var attachments: [ComposerAttachmentDraft]
+    package internal(set) var attachments: [ComposerAttachmentDraft] {
+        didSet { updateSubmissionState() }
+    }
+
     package internal(set) var attachmentLimitExceededCount: Int?
     package private(set) var voiceState: VoiceRecordingState = .idle
     package var bottomInputMode: WorkspaceBottomInputMode = .prompt
     package private(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
     package private(set) var lastErrorMessage: String?
+    package private(set) var canSubmit: Bool
+    package private(set) var isDraftEmpty: Bool
 
     @ObservationIgnored let port: PromptComposerActionPort
     @ObservationIgnored private var speechAccumulator = PromptSpeechTranscriptAccumulator()
     @ObservationIgnored private var inlineInsertedMentionIDs: Set<String> = []
     @ObservationIgnored var dismissedTriggerSignature: String?
 
-    package var canSubmit: Bool {
-        draftText.trimmedNonEmpty != nil || !attachments.isEmpty
+    private func updateSubmissionState() {
+        let nextCanSubmit = draftText.trimmedNonEmpty != nil || !attachments.isEmpty
+        if canSubmit != nextCanSubmit {
+            canSubmit = nextCanSubmit
+        }
+        let nextIsEmpty = draftText.isEmpty
+        if isDraftEmpty != nextIsEmpty {
+            isDraftEmpty = nextIsEmpty
+        }
     }
 
     /// Принудительно откатывает режим `Турбо` на `По умолчанию`, если образ Micro-VM не готов.
@@ -159,6 +174,8 @@ package final class PromptComposerStore: SessionScopedStore {
         self.atMentionCatalog = initialCatalogs.atMentions
         self.selectedMentions = selectedMentions
         self.attachments = attachments
+        self.canSubmit = initialDraftText.trimmedNonEmpty != nil || !attachments.isEmpty
+        self.isDraftEmpty = initialDraftText.isEmpty
         self.port = port
         recomputeAutocompleteMatches()
     }

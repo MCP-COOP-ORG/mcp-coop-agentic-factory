@@ -97,23 +97,69 @@ package enum DiagnosticsArtifactSortOrder: String, CaseIterable, Sendable, Equat
 @Observable
 package final class DiagnosticsStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
-    package private(set) var logs: [AgentLogEntry] = []
-    package private(set) var selectedActorFilter: AgentActorTag?
-    package private(set) var selectedLogFilter: DiagnosticsLogFilterKind?
-    package private(set) var logSortOrder: DiagnosticsLogSortOrder = .newest
-    package private(set) var artifacts: [AgentArtifactItem] = []
-    package private(set) var selectedArtifactKindFilter: AgentArtifactKind?
-    package private(set) var selectedArtifactActorFilter: AgentActorTag?
-    package private(set) var artifactSortOrder: DiagnosticsArtifactSortOrder = .newest
-    package internal(set) var securityAuditEvents: [SecurityAuditEvent] = []
+    package private(set) var logs: [AgentLogEntry] = [] {
+        didSet { invalidateLogFeedCache() }
+    }
+
+    package private(set) var selectedActorFilter: AgentActorTag? {
+        didSet { invalidateLogFeedCache() }
+    }
+
+    package private(set) var selectedLogFilter: DiagnosticsLogFilterKind? {
+        didSet { invalidateLogFeedCache() }
+    }
+
+    package private(set) var logSortOrder: DiagnosticsLogSortOrder = .newest {
+        didSet { invalidateLogFeedCache() }
+    }
+
+    package private(set) var artifacts: [AgentArtifactItem] = [] {
+        didSet { invalidateArtifactsCache() }
+    }
+
+    package private(set) var selectedArtifactKindFilter: AgentArtifactKind? {
+        didSet { invalidateArtifactsCache() }
+    }
+
+    package private(set) var selectedArtifactActorFilter: AgentActorTag? {
+        didSet { invalidateArtifactsCache() }
+    }
+
+    package private(set) var artifactSortOrder: DiagnosticsArtifactSortOrder = .newest {
+        didSet { invalidateArtifactsCache() }
+    }
+
+    package internal(set) var securityAuditEvents: [SecurityAuditEvent] = [] {
+        didSet { invalidateLogFeedCache() }
+    }
+
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
+
+    package private(set) var logFeedRevision: Int = 0
+    package private(set) var artifactsRevision: Int = 0
 
     package let maxRetainedLogEntries: Int
 
     @ObservationIgnored let port: DiagnosticsActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
     @ObservationIgnored private var activeLoadCount: Int = 0
+    @ObservationIgnored var cachedFilteredLogFeedItems: [DiagnosticsLogFeedItem]?
+    @ObservationIgnored var cachedAvailableLogActors: [AgentActorTag]?
+    @ObservationIgnored var cachedArtifactCategoryGroups: [AgentArtifactCategoryGroup]?
+    @ObservationIgnored var cachedAvailableArtifactActors: [AgentActorTag]?
+
+    private func invalidateLogFeedCache() {
+        cachedFilteredLogFeedItems = nil
+        cachedAvailableLogActors = nil
+        logFeedRevision &+= 1
+    }
+
+    private func invalidateArtifactsCache() {
+        cachedArtifactCategoryGroups = nil
+        cachedAvailableArtifactActors = nil
+        artifactsRevision &+= 1
+    }
 
     package init(
         activeSessionID: UUID? = nil,
@@ -183,12 +229,18 @@ package final class DiagnosticsStore: SessionScopedStore {
     }
 
     package var artifactCategoryGroups: [AgentArtifactCategoryGroup] {
+        _ = artifactsRevision
+        if let cached = cachedArtifactCategoryGroups {
+            return cached
+        }
         let visibleItems = filteredArtifacts
-        return AgentArtifactKind.allCases.compactMap { kind in
+        let computed: [AgentArtifactCategoryGroup] = AgentArtifactKind.allCases.compactMap { kind in
             let kindItems = visibleItems.filter { $0.kind == kind }
             guard !kindItems.isEmpty else { return nil }
             return AgentArtifactCategoryGroup(kind: kind, items: kindItems)
         }
+        cachedArtifactCategoryGroups = computed
+        return computed
     }
 
     // MARK: - Синхронные приёмники живых событий

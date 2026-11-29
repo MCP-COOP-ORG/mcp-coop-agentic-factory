@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/Telemetry/TelemetryTurnsSplitChartView+Summary.swift
-// ROLE: Правый закреплённый график Summary, оверлей мини-тултипа по курсору и хелперы сегментов сплит-графика.
-// BOUNDARIES: Чистое расширение SwiftUI-вьюхи с локальным internal import Charts; запрещены импорты Engine* и I/O.
-// CONTEXT: Выделено из TelemetryTurnsSplitChartView.swift для сохранения запаса по размеру файла (< 500 строк) и когезивности SRP.
+// ROLE: Изолированный Summary-график, оверлей мини-тултипа по курсору и общие стилистические хелперы сплит-графика.
+// BOUNDARIES: Чистая SwiftUI-вьюха с локальным internal import Charts; запрещены импорты Engine* и I/O.
+// CONTEXT: Выделено из TelemetryTurnsSplitChartView.swift для изоляции hover-оверлея от перерисовки графиков.
 
 internal import Charts
 import DesignSystem
@@ -9,11 +9,27 @@ import Domain
 import PresentationState
 import SwiftUI
 
-extension TelemetryTurnsSplitChartView {
-    func pinnedSummaryChart(colorMap: [String: Color]) -> some View {
+/// Изолированный `Equatable` правый закреплённый график Summary: движение мыши не перестраивает `Chart`.
+struct TelemetryPinnedSummaryChartView: View, Equatable {
+    private typealias Tokens = TelemetryTurnsSplitChartView.Tokens
+
+    let snapshot: TelemetryObservatorySnapshot
+    let colorMap: [String: Color]
+    let theme: ThemePalette
+    let languageManager: LanguageManager
+    let hoverState: TelemetryChartHoverState
+    let onSelectTurn: (UUID) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.snapshot == rhs.snapshot &&
+            lhs.theme.id == rhs.theme.id &&
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+    }
+
+    var body: some View {
         let summaryLabel = AppStrings.Telemetry.summaryLabel(manager: languageManager)
         let summaryYMax = Int(ceil(Double(max(1, snapshot.summary.totalTokens)) * Tokens.yScaleHeadroomMultiplier))
-        return summaryBarChart(summaryLabel: summaryLabel, colorMap: colorMap)
+        return summaryBarChart(summaryLabel: summaryLabel)
             .padding(.top, Tokens.chartTopPadding)
             .chartYScale(domain: 0 ... summaryYMax)
             .chartYAxis { summaryYAxis }
@@ -25,7 +41,7 @@ extension TelemetryTurnsSplitChartView {
             .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetrySummaryBar)
     }
 
-    private func summaryBarChart(summaryLabel: String, colorMap: [String: Color]) -> some View {
+    private func summaryBarChart(summaryLabel: String) -> some View {
         Chart {
             if snapshot.summary.segments.isEmpty {
                 RectangleMark(
@@ -43,8 +59,14 @@ extension TelemetryTurnsSplitChartView {
                         yEnd: .value(Tokens.tokensAxisKey, layer.value),
                         width: .fixed(Tokens.barWidth)
                     )
-                    .foregroundStyle(layerFillColor(for: layer, turn: nil, colorMap: colorMap))
-                    .clipShape(barLayerClipShape())
+                    .foregroundStyle(TelemetryTurnsSplitChartStyle.layerFillColor(
+                        for: layer,
+                        turn: nil,
+                        snapshot: snapshot,
+                        colorMap: colorMap,
+                        theme: theme
+                    ))
+                    .clipShape(TelemetryTurnsSplitChartStyle.barLayerClipShape())
                 }
             }
         }
@@ -85,7 +107,7 @@ extension TelemetryTurnsSplitChartView {
                     switch phase {
                     case let .active(location):
                         guard let plotFrame = proxy.plotFrame else {
-                            clearHover()
+                            hoverState.clear()
                             return
                         }
                         let plotOrigin = geometry[plotFrame].origin
@@ -95,33 +117,48 @@ extension TelemetryTurnsSplitChartView {
                                   yValue: yVal,
                                   in: snapshot.summary.segments
                               ) else {
-                            clearHover()
+                            hoverState.clear()
                             return
                         }
                         let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
-                        hoveredAnchorX = spaceFrame.minX + location.x
-                        hoveredAnchorTopY = spaceFrame.minY + location.y
-                        hoveredSegment = hoverPayload(for: layer)
+                        hoverState.update(
+                            segment: TelemetryTurnsSplitChartStyle.hoverPayload(
+                                for: layer,
+                                languageManager: languageManager
+                            ),
+                            anchorX: spaceFrame.minX + location.x,
+                            anchorTopY: spaceFrame.minY + location.y
+                        )
                     case .ended:
-                        clearHover()
+                        hoverState.clear()
                     }
                 }
                 .onTapGesture {
                     if let selectedTurnID = snapshot.selectedTurnID {
-                        withAnimation(DSAnimation.micro) {
-                            orchestrationStore.toggleTelemetryTurnSelection(selectedTurnID)
-                        }
+                        onSelectTurn(selectedTurnID)
                     }
                 }
         }
     }
+}
 
-    @ViewBuilder
-    func miniHoverTooltipOverlay(colorMap: [String: Color]) -> some View {
-        if let hoveredSegment, let anchorX = hoveredAnchorX, let anchorTopY = hoveredAnchorTopY {
+/// Изолированный оверлей мини-тултипа: единственный читатель `TelemetryChartHoverState`.
+struct TelemetryMiniHoverTooltipOverlay: View {
+    private typealias Tokens = TelemetryTurnsSplitChartView.Tokens
+
+    let hoverState: TelemetryChartHoverState
+    let colorMap: [String: Color]
+
+    @State private var miniTooltipWidth: CGFloat = Tokens.miniTooltipDefaultWidth
+    @State private var miniTooltipHeight: CGFloat = Tokens.miniTooltipDefaultHeight
+
+    var body: some View {
+        if let hoveredSegment = hoverState.hoveredSegment,
+           let anchorX = hoverState.hoveredAnchorX,
+           let anchorTopY = hoverState.hoveredAnchorTopY {
             let maxOffsetX = max(
                 Tokens.tooltipEdgeMargin,
-                splitContainerWidth - miniTooltipWidth - Tokens.tooltipEdgeMargin
+                hoverState.splitContainerWidth - miniTooltipWidth - Tokens.tooltipEdgeMargin
             )
             let clampedX = min(
                 maxOffsetX,
@@ -137,8 +174,13 @@ extension TelemetryTurnsSplitChartView {
                 .allowsHitTesting(false)
         }
     }
+}
 
-    func barLayerClipShape() -> UnevenRoundedRectangle {
+/// Общие расчёты цветов, клипов и payload тултипа для левого и правого графиков телеметрии.
+enum TelemetryTurnsSplitChartStyle {
+    private typealias Tokens = TelemetryTurnsSplitChartView.Tokens
+
+    static func barLayerClipShape() -> UnevenRoundedRectangle {
         UnevenRoundedRectangle(
             topLeadingRadius: Tokens.barCornerRadius,
             bottomLeadingRadius: 0,
@@ -148,15 +190,17 @@ extension TelemetryTurnsSplitChartView {
         )
     }
 
-    func layerFillColor(
+    static func layerFillColor(
         for layer: TelemetryNestedBarLayer,
         turn: TelemetryTurnBarProjection?,
-        colorMap: [String: Color]
+        snapshot: TelemetryObservatorySnapshot,
+        colorMap: [String: Color],
+        theme: ThemePalette
     ) -> Color {
         switch layer.kind {
         case .total:
             let base = TelemetryChartThemeMapper.totalLayerBaseColor(in: theme)
-            let opacity = totalLayerOpacity(for: turn)
+            let opacity = totalLayerOpacity(for: turn, snapshot: snapshot)
             return TelemetryChartThemeMapper.resolvedBarFillColor(base: base, opacity: opacity, in: theme)
         case let .segment(segment):
             let base = TelemetryChartThemeMapper.seriesColor(
@@ -164,12 +208,15 @@ extension TelemetryTurnsSplitChartView {
                 colorMap: colorMap,
                 in: theme
             )
-            let opacity = segmentOpacity(for: segment, turn: turn)
+            let opacity = segmentOpacity(for: segment, turn: turn, snapshot: snapshot)
             return TelemetryChartThemeMapper.resolvedBarFillColor(base: base, opacity: opacity, in: theme)
         }
     }
 
-    func hoverPayload(for layer: TelemetryNestedBarLayer) -> TelemetrySegmentHoverPayload {
+    static func hoverPayload(
+        for layer: TelemetryNestedBarLayer,
+        languageManager: LanguageManager
+    ) -> TelemetrySegmentHoverPayload {
         switch layer.kind {
         case let .total(totalTokens):
             TelemetrySegmentHoverPayload(
@@ -188,15 +235,21 @@ extension TelemetryTurnsSplitChartView {
         }
     }
 
-    private func isDimmedByTurnSelection(for turn: TelemetryTurnBarProjection?) -> Bool {
+    private static func isDimmedByTurnSelection(
+        for turn: TelemetryTurnBarProjection?,
+        snapshot: TelemetryObservatorySnapshot
+    ) -> Bool {
         guard let turn, let selectedTurnID = snapshot.selectedTurnID else {
             return false
         }
         return selectedTurnID != turn.turnID
     }
 
-    private func totalLayerOpacity(for turn: TelemetryTurnBarProjection?) -> Double {
-        if isDimmedByTurnSelection(for: turn) {
+    private static func totalLayerOpacity(
+        for turn: TelemetryTurnBarProjection?,
+        snapshot: TelemetryObservatorySnapshot
+    ) -> Double {
+        if isDimmedByTurnSelection(for: turn, snapshot: snapshot) {
             return Tokens.dimmedOpacity
         }
         guard snapshot.selectedModelKey != nil else {
@@ -210,8 +263,12 @@ extension TelemetryTurnsSplitChartView {
         }
     }
 
-    func segmentOpacity(for segment: TelemetryBarSegment, turn: TelemetryTurnBarProjection?) -> Double {
-        if isDimmedByTurnSelection(for: turn) {
+    private static func segmentOpacity(
+        for segment: TelemetryBarSegment,
+        turn: TelemetryTurnBarProjection?,
+        snapshot: TelemetryObservatorySnapshot
+    ) -> Double {
+        if isDimmedByTurnSelection(for: turn, snapshot: snapshot) {
             return Tokens.dimmedOpacity
         }
         guard let selectedModelKey = snapshot.selectedModelKey else {
@@ -223,11 +280,5 @@ extension TelemetryTurnsSplitChartView {
         case .byAgent:
             return (turn?.isHighlightedByModelFilter ?? true) ? 1.0 : Tokens.dimmedOpacity
         }
-    }
-
-    func clearHover() {
-        hoveredSegment = nil
-        hoveredAnchorX = nil
-        hoveredAnchorTopY = nil
     }
 }

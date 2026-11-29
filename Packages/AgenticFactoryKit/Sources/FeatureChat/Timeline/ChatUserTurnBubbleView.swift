@@ -88,8 +88,7 @@ package struct ChatUserTurnBubbleView: View, Equatable {
         }
         .padding(.horizontal, DSChatMetrics.bubblePaddingHorizontal)
         .padding(.vertical, DSChatMetrics.bubblePaddingVertical)
-        .background(shape.fill(theme.surfaceElevated))
-        .dsChatBubbleElevation(in: shape)
+        .dsChatBubbleElevation(in: shape, fill: theme.surfaceElevated)
         .contentShape(.rect(cornerRadius: DSChatMetrics.telegramBubbleCornerRadius))
         .onTapGesture {
             guard message.isLongUserPrompt else { return }

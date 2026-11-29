@@ -71,8 +71,10 @@ struct ChatQueuedPromptBubbleView: View, Equatable {
         }
         .padding(.horizontal, DSChatMetrics.bubblePaddingHorizontal)
         .padding(.vertical, DSChatMetrics.bubblePaddingVertical)
-        .background(shape.fill(theme.surfaceElevated.opacity(DSChatMetrics.queuedBubbleOpacity)))
-        .dsChatBubbleElevation(in: shape)
+        .dsChatBubbleElevation(
+            in: shape,
+            fill: theme.surfaceElevated.opacity(DSChatMetrics.queuedBubbleOpacity)
+        )
     }
 
     private var chipsRow: some View {

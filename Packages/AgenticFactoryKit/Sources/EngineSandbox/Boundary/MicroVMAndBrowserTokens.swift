@@ -119,6 +119,8 @@ package extension SandboxTokens {
     static let zeroSecretHTTPStatusNotFound: Int = 404
     static let zeroSecretHTTPStatusBadGateway: Int = 502
     static let zeroSecretMaxHeaderBytes: Int = 65536
+    static let zeroSecretMaxUpstreamResponseBytes: Int = 16_777_216
+    static let zeroSecretRequestLineFullPartsCount: Int = 3
 
     // MARK: - Hardened Browser Sandbox, Split-Horizon и DOM-санитайзер
 

@@ -227,4 +227,44 @@ struct MultiSessionBinderIsolationTests {
         #expect(rolledBack == true)
         #expect(container.workbench.chatSession.activeStickyMode?.commandKind == .grillMe)
     }
+
+    @Test
+    func `RuntimeDeltaBatcher coalesces consecutive chunks and flushes tail before structural events`() async {
+        let sessionID = UUID()
+        var deliveredBatches: [[RuntimeDomainEvent]] = []
+        let batcher = RuntimeDeltaBatcher(coalesceInterval: .milliseconds(500)) { events in
+            deliveredBatches.append(events)
+        }
+
+        let (stream, continuation) = AsyncStream<RuntimeDomainEvent>.makeStream()
+        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "Hel")))
+        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "lo ")))
+        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "world")))
+        continuation.yield(.turnDelta(
+            sessionID: sessionID,
+            delta: .activeModuleChanged(actorTag: .mainAgent, moduleKind: .execution)
+        ))
+        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "Tail")))
+        continuation.finish()
+
+        await batcher.run(stream: stream)
+
+        let flattened = deliveredBatches.flatMap(\.self)
+        #expect(flattened.count == 3)
+        if case let .turnDelta(_, .chunkEmitted(_, firstText)) = flattened[0] {
+            #expect(firstText == "Hello world")
+        } else {
+            Issue.record("Expected coalesced chunkEmitted before structural event")
+        }
+        if case let .turnDelta(_, .activeModuleChanged(_, moduleKind)) = flattened[1] {
+            #expect(moduleKind == .execution)
+        } else {
+            Issue.record("Expected activeModuleChanged immediately after tail-flush")
+        }
+        if case let .turnDelta(_, .chunkEmitted(_, tailText)) = flattened[2] {
+            #expect(tailText == "Tail")
+        } else {
+            Issue.record("Expected remaining chunk flushed on stream completion")
+        }
+    }
 }

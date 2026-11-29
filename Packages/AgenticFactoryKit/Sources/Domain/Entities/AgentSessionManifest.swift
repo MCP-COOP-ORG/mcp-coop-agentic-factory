@@ -116,6 +116,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
     package var workspaceSnapshot: SessionWorkspaceSnapshot?
     package var inspectorSnapshot: SessionInspectorSnapshot?
     package var logsClearedAt: Date?
+    package var securityAuditClearedAt: Date?
 
     package var id: UUID {
         sessionID
@@ -155,6 +156,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         case workspaceSnapshot
         case inspectorSnapshot
         case logsClearedAt
+        case securityAuditClearedAt
     }
 
     package init(
@@ -171,7 +173,8 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         isCustomTitle: Bool = false,
         workspaceSnapshot: SessionWorkspaceSnapshot? = nil,
         inspectorSnapshot: SessionInspectorSnapshot? = nil,
-        logsClearedAt: Date? = nil
+        logsClearedAt: Date? = nil,
+        securityAuditClearedAt: Date? = nil
     ) {
         self.sessionID = sessionID
         self.title = title
@@ -187,6 +190,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         self.workspaceSnapshot = workspaceSnapshot
         self.inspectorSnapshot = inspectorSnapshot
         self.logsClearedAt = logsClearedAt
+        self.securityAuditClearedAt = securityAuditClearedAt
     }
 
     package init(from decoder: any Decoder) throws {
@@ -212,6 +216,7 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
             forKey: .inspectorSnapshot
         )
         self.logsClearedAt = try container.decodeIfPresent(Date.self, forKey: .logsClearedAt)
+        self.securityAuditClearedAt = try container.decodeIfPresent(Date.self, forKey: .securityAuditClearedAt)
     }
 
     package func encode(to encoder: any Encoder) throws {
@@ -238,5 +243,6 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         try container.encodeIfPresent(workspaceSnapshot, forKey: .workspaceSnapshot)
         try container.encodeIfPresent(inspectorSnapshot, forKey: .inspectorSnapshot)
         try container.encodeIfPresent(logsClearedAt, forKey: .logsClearedAt)
+        try container.encodeIfPresent(securityAuditClearedAt, forKey: .securityAuditClearedAt)
     }
 }

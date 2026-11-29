@@ -129,6 +129,7 @@ extension LiveOrchestrationAndInspectorPorts {
             )
             async let auditEvents = loadSecurityAuditEventsConcurrently(
                 logger: services.auditLogger,
+                sessionEventStore: services.sessionEventStore,
                 sessionID: sessionID
             )
             let (diagnosticsPayload, resolvedAuditEvents) = await (loaded, auditEvents)
@@ -166,22 +167,39 @@ extension LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph
     ) {
         port.loadSecurityAuditEvents = { sessionID in
-            let logger = services.auditLogger
-            return await loadSecurityAuditEventsConcurrently(logger: logger, sessionID: sessionID)
+            await loadSecurityAuditEventsConcurrently(
+                logger: services.auditLogger,
+                sessionEventStore: services.sessionEventStore,
+                sessionID: sessionID
+            )
         }
-        port.clearSecurityAuditEvents = { _ in
-            // Append-only журнал не удаляется с диска; очистка затрагивает только UI-буфер стора.
+        port.clearSecurityAuditEvents = { sessionID in
+            // Append-only журнал на диске не удаляется; сохраняем watermark очистки в манифесте сессии.
+            guard let sessionID else { return }
+            let clearedAt = Date()
+            _ = try await services.kernel.updateSessionManifest(sessionID: sessionID) { manifest in
+                manifest.securityAuditClearedAt = clearedAt
+            }
         }
     }
 
     @concurrent
     private nonisolated static func loadSecurityAuditEventsConcurrently(
         logger: SecurityAuditLedgerStore,
+        sessionEventStore: JSONLSessionEventStore,
         sessionID: UUID?
     ) async -> [SecurityAuditEvent] {
         let events = await logger.loadRecentEvents()
         guard let sessionID else { return events }
-        return events.filter { $0.sessionID == nil || $0.sessionID == sessionID }
+        let clearedAfter = await (try? sessionEventStore.loadManifest(sessionID: sessionID))?.securityAuditClearedAt
+        return events.filter { event in
+            let matchesSession = event.sessionID == nil || event.sessionID == sessionID
+            guard matchesSession else { return false }
+            if let clearedAfter {
+                return event.timestamp > clearedAfter
+            }
+            return true
+        }
     }
 
     private static func handleRevertFile(

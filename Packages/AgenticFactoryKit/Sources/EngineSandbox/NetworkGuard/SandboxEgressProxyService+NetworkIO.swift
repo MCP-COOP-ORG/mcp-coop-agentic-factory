@@ -14,6 +14,9 @@ extension SandboxEgressProxyService {
     private enum RequestParseTokens {
         static let requestLineMaxSplits = 2
         static let requestLinePartsCount = 3
+        static let connectionHeaderLower = "connection"
+        static let connectionCloseHeader = "Connection: close"
+        static let hostHeaderPrefix = "Host: "
     }
 
     private struct ParsedHeaders {
@@ -27,17 +30,25 @@ extension SandboxEgressProxyService {
     nonisolated static func parseProxyRequest(headerBytes: Data, bodyRemainder: Data) -> ParsedProxyRequest? {
         guard let rawText = String(data: headerBytes, encoding: .utf8) else { return nil }
         let lines = rawText.components(separatedBy: Wire.crlf)
-        guard let requestLine = lines.first else { return nil }
+        guard let requestLine = lines.first,
+              !SandboxHTTPWireSanitizer.containsDisallowedLineBytes(requestLine) else {
+            return nil
+        }
         let parts = requestLine.split(
             separator: SandboxTokens.spaceCharacter,
             maxSplits: RequestParseTokens.requestLineMaxSplits,
-            omittingEmptySubsequences: true
+            omittingEmptySubsequences: false
         )
         guard parts.count == RequestParseTokens.requestLinePartsCount else { return nil }
         let method = String(parts[0])
         let rawTarget = String(parts[1])
         let httpVersion = String(parts[2])
-        let parsedHeaders = parseHTTPHeaders(from: lines.dropFirst())
+        guard SandboxHTTPWireSanitizer.isValidHTTPMethodToken(method),
+              SandboxHTTPWireSanitizer.isValidRequestTarget(rawTarget),
+              SandboxHTTPWireSanitizer.isValidHTTPVersion(httpVersion),
+              let parsedHeaders = parseHTTPHeaders(from: lines.dropFirst()) else {
+            return nil
+        }
 
         if method.uppercased() == Wire.connectMethod {
             guard let (host, port) = splitHostPort(rawTarget, defaultPort: Wire.defaultHTTPSPort) else { return nil }
@@ -51,13 +62,20 @@ extension SandboxEgressProxyService {
             )
         }
         guard let (host, port, originPath) = extractHTTPTarget(
-            rawTarget: rawTarget,
-            fallbackHostHeader: parsedHeaders.hostHeader
-        ) else {
+                  rawTarget: rawTarget,
+                  fallbackHostHeader: parsedHeaders.hostHeader
+              ),
+              SandboxHTTPWireSanitizer.isValidRequestTarget(originPath) else {
             return nil
         }
-        let rebuilt = Data((["\(method) \(originPath) \(httpVersion)"] + parsedHeaders.cleanHeaders + ["", ""])
-            .joined(separator: Wire.crlf).utf8)
+        let rebuilt = rebuildPlainHTTPHeaders(
+            method: method,
+            originPath: originPath,
+            httpVersion: httpVersion,
+            host: host,
+            port: port,
+            cleanHeaders: parsedHeaders.cleanHeaders
+        )
         return ParsedProxyRequest(
             isConnectTunnel: false,
             targetHost: host,
@@ -68,25 +86,52 @@ extension SandboxEgressProxyService {
         )
     }
 
-    private nonisolated static func parseHTTPHeaders(from lines: ArraySlice<String>) -> ParsedHeaders {
+    private nonisolated static func rebuildPlainHTTPHeaders(
+        method: String,
+        originPath: String,
+        httpVersion: String,
+        host: String,
+        port: UInt16,
+        cleanHeaders: [String]
+    ) -> Data {
+        let formattedHost = host.contains(":") ? "[\(host)]" : host
+        let canonicalHostHeader = port == Wire.defaultHTTPPort
+            ? "\(RequestParseTokens.hostHeaderPrefix)\(formattedHost)"
+            : "\(RequestParseTokens.hostHeaderPrefix)\(formattedHost):\(port)"
+        let outboundHeaders = [canonicalHostHeader] + cleanHeaders + [RequestParseTokens.connectionCloseHeader]
+        return Data((["\(method) \(originPath) \(httpVersion)"] + outboundHeaders + ["", ""])
+            .joined(separator: Wire.crlf).utf8)
+    }
+
+    private nonisolated static func parseHTTPHeaders(from lines: ArraySlice<String>) -> ParsedHeaders? {
         var proxyAuth: String?
         var hostHeader: String?
         var cleanHeaders: [String] = []
         for line in lines where !line.isEmpty {
-            guard let colon = line.firstIndex(of: ":") else { continue }
-            let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+            guard !SandboxHTTPWireSanitizer.containsDisallowedLineBytes(line),
+                  let colon = line.firstIndex(of: ":") else {
+                return nil
+            }
+            let rawKey = line[..<colon].trimmingCharacters(in: .whitespaces)
+            let key = rawKey.lowercased()
             let val = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            guard SandboxHTTPWireSanitizer.isCleanHeaderLine(name: rawKey, value: val) else {
+                return nil
+            }
             if key == Wire.proxyAuthHeaderLower {
                 proxyAuth = val
                 continue
             }
-            if key == Wire.proxyConnectionHeaderLower {
+            if key == Wire.proxyConnectionHeaderLower || key == RequestParseTokens.connectionHeaderLower {
                 continue
             }
             if key == Wire.hostHeaderLower {
-                hostHeader = val
+                if hostHeader == nil {
+                    hostHeader = val
+                }
+                continue
             }
-            cleanHeaders.append(line)
+            cleanHeaders.append("\(rawKey): \(val)")
         }
         return ParsedHeaders(proxyAuth: proxyAuth, hostHeader: hostHeader, cleanHeaders: cleanHeaders)
     }
@@ -172,29 +217,45 @@ extension SandboxEgressProxyService {
         _ listener: NWListener,
         on queue: DispatchQueue
     ) async throws -> UInt16 {
-        try await withCheckedThrowingContinuation { continuation in
-            let box = MutexBox<CheckedContinuation<UInt16, any Error>?>(continuation)
-            listener.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    if let cont = box.swap(nil) {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let box = MutexBox<CheckedContinuation<UInt16, any Error>?>(continuation)
+                listener.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        guard let cont = box.swap(nil) else { return }
+                        listener.stateUpdateHandler = nil
                         if let rawPort = listener.port?.rawValue, rawPort > 0 {
                             cont.resume(returning: rawPort)
                         } else {
                             cont.resume(throwing: SandboxEgressProxyError.missingAssignedPort)
                         }
+                    case let .failed(err):
+                        guard let cont = box.swap(nil) else { return }
+                        listener.stateUpdateHandler = nil
+                        cont
+                            .resume(throwing: SandboxEgressProxyError
+                                .listenerSetupFailed(reason: err.localizedDescription))
+                    case .cancelled:
+                        guard let cont = box.swap(nil) else { return }
+                        listener.stateUpdateHandler = nil
+                        cont.resume(throwing: CancellationError())
+                    default:
+                        break
                     }
-                case let .failed(err):
-                    box.swap(nil)?.resume(
-                        throwing: SandboxEgressProxyError.listenerSetupFailed(reason: err.localizedDescription)
-                    )
-                case .cancelled:
-                    box.swap(nil)?.resume(throwing: CancellationError())
-                default:
-                    break
                 }
+                if Task.isCancelled {
+                    if let cont = box.swap(nil) {
+                        listener.stateUpdateHandler = nil
+                        listener.cancel()
+                        cont.resume(throwing: CancellationError())
+                    }
+                    return
+                }
+                listener.start(queue: queue)
             }
-            listener.start(queue: queue)
+        } onCancel: {
+            listener.cancel()
         }
     }
 

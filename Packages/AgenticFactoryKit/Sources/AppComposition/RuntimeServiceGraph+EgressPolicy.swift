@@ -11,7 +11,7 @@ import EngineSandbox
 extension RuntimeServiceGraph {
     /// Подключает обработчик авторизации доменов `SandboxEgressProxyService` к `EgressPolicyCoordinator`.
     func bindEgressProxyDomainAuthorization() {
-        Task { [coordinator = makeEgressPolicyCoordinator()] in
+        Task { [coordinator = egressPolicyCoordinator] in
             await coordinator.bindSessionDomainAuthorization()
         }
     }
@@ -22,29 +22,35 @@ extension RuntimeServiceGraph {
         port: UInt16,
         sessionID: UUID? = nil
     ) async -> Bool {
-        await makeEgressPolicyCoordinator().authorizeEgressDomain(
+        await egressPolicyCoordinator.authorizeEgressDomain(
             rawDomain,
             port: port,
             sessionID: sessionID
         )
     }
 
-    private func makeEgressPolicyCoordinator() -> EgressPolicyCoordinator {
-        let policyService = sandboxPolicyService
-        let catalog = catalogService
-        let bridge = escalationBridge
+    static func makeEgressPolicyCoordinator(
+        ws: WorkspaceServicesBundle,
+        exec: RuntimeExecutionBundle,
+        bridge: RuntimeEscalationBridge
+    ) -> EgressPolicyCoordinator {
+        let policyService = exec.sandboxPolicyService
+        let catalog = exec.catalogService
+        let eventStore = ws.sessionEventStore
         let hooks = EgressPolicyHooks(
-            resolveManifest: { [weak self] sessionID in
-                await self?.resolveManifest(for: sessionID)
+            resolveManifest: { sessionID in
+                try? await eventStore.loadManifest(sessionID: sessionID)
             },
             cachedDomainResolution: { domain, projectID, sessionID in
-                policyService.matchingPermissionResolution(
+                let resolution = policyService.matchingPermissionResolution(
                     for: .networkDomain(domain),
                     projectID: projectID,
                     sessionID: sessionID
                 )
+                return resolution == .approveOnce ? nil : resolution
             },
             recordDomainResolution: { resolution, domain, projectID, sessionID in
+                guard resolution != .approveOnce else { return }
                 let isProjectRule = resolution == .allowForProject && projectID != nil
                 policyService.upsertPermissionRule(
                     LocalPermissionRule(
@@ -70,8 +76,8 @@ extension RuntimeServiceGraph {
             }
         )
         return EgressPolicyCoordinator(
-            egressProxyService: egressProxyService,
-            projectConfigStore: projectConfigStore,
+            egressProxyService: ws.egressProxyService,
+            projectConfigStore: ws.projectConfigStore,
             hooks: hooks
         )
     }

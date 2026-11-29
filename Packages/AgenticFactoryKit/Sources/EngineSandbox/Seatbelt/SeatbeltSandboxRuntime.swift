@@ -62,9 +62,12 @@ package actor SeatbeltSandboxRuntime: SandboxRuntimePort {
         return try await processRunner.execute(
             command: request.commandSpec,
             authority: authority,
-            resourceQuota: request.resourceQuota,
-            egressProxyEndpoint: session.request.egressProxyEndpoint,
-            additionalEnvironment: session.request.zeroSecretEnvironment
+            options: SandboxProcessRunner.ExecutionOptions(
+                resourceQuota: request.resourceQuota,
+                egressProxyEndpoint: session.request.egressProxyEndpoint,
+                additionalEnvironment: session.request.zeroSecretEnvironment,
+                zeroSecretGatewayPort: session.request.zeroSecretGatewayPort
+            )
         )
     }
 

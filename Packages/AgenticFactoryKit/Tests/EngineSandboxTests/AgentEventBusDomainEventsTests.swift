@@ -74,7 +74,14 @@ struct AgentEventBusDomainEventsTests {
     }
 
     private func makeFixtures(sessionID: UUID) -> DomainEventFixtures {
-        DomainEventFixtures(
+        let auditEvent = SecurityAuditEvent(
+            sessionID: sessionID,
+            kind: .pathBoundaryBlocked,
+            summary: "Blocked traversal",
+            target: "../secret",
+            tier: .seatbeltProcess
+        )
+        return DomainEventFixtures(
             sessionEvent: AgentSessionEvent(
                 sessionID: sessionID,
                 actorTag: .mainAgent,
@@ -88,14 +95,54 @@ struct AgentEventBusDomainEventsTests {
                 requestsRemaining: 99,
                 source: .providerHTTPHeaders
             ),
-            auditEvent: SecurityAuditEvent(
-                sessionID: sessionID,
-                kind: .pathBoundaryBlocked,
-                summary: "Blocked traversal",
-                target: "../secret",
-                tier: .seatbeltProcess
-            )
+            auditEvent: auditEvent
         )
+    }
+
+    @Test
+    func `Dual-channel stream preserves all control and security audit events across delta bursts`() async {
+        let bus = AgentEventBus()
+        let sessionID = UUID()
+        let fixtures = makeFixtures(sessionID: sessionID)
+        let stream = bus.subscribeDomainEvents(deltaBufferCapacity: 4)
+
+        for idx in 0 ..< 60 {
+            bus.publishTurnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "tok-\(idx)-"))
+        }
+        await bus.publish(fixtures.sessionEvent)
+        bus.publishSecurityAudit(fixtures.auditEvent)
+
+        for idx in 60 ..< 120 {
+            bus.publishTurnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "tok-\(idx)-"))
+        }
+        let completionEvent = AgentSessionEvent(
+            sessionID: sessionID,
+            actorTag: .mainAgent,
+            payload: .stickyModeChanged(mode: SessionStickySlashMode(commandKind: .plan))
+        )
+        await bus.publish(completionEvent)
+
+        var receivedSessionEvents: [UUID] = []
+        var receivedAuditEvents: [UUID] = []
+        var receivedDeltaCount = 0
+        for await event in stream {
+            switch event {
+            case let .sessionEvent(ev):
+                receivedSessionEvents.append(ev.id)
+                if ev.id == completionEvent.id {
+                    #expect(receivedSessionEvents == [fixtures.sessionEvent.id, completionEvent.id])
+                    #expect(receivedAuditEvents == [fixtures.auditEvent.id])
+                    #expect(receivedDeltaCount <= 8)
+                    return
+                }
+            case let .securityAudit(audit):
+                receivedAuditEvents.append(audit.id)
+            case .turnDelta:
+                receivedDeltaCount += 1
+            default:
+                break
+            }
+        }
     }
 }
 

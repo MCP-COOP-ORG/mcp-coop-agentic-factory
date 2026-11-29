@@ -315,4 +315,53 @@ struct HookPipelineTests {
             )
         ]
     }
+
+    @Test
+    func `AgentToolDispatcher fails closed and emits audit event when PreToolUse hook throws`() async throws {
+        let projectDir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(atPath: projectDir.path) }
+
+        let auditFileURL = projectDir.appendingPathComponent("security-audit.jsonl")
+        let auditStore = SecurityAuditLedgerStore(fileURL: auditFileURL)
+        let stubExecutor = RecordingSandboxExecutorStub(
+            nextResult: SandboxExecutionResult(exitCode: 0, stdout: Data("should not run".utf8), stderr: Data())
+        )
+        let dispatcher = AgentToolDispatcher(
+            executors: [ReadFileToolExecutor()],
+            hookDispatcher: ThrowingPreToolHookDispatcherStub(),
+            zeroTrustDependencies: ZeroTrustRuntimeDependencies(auditLogger: auditStore)
+        )
+        let authority = WorkspaceAuthority(
+            mode: .projectFolder(bookmarkData: nil, displayPath: projectDir.path),
+            rootDirectoryURL: projectDir
+        )
+        let context = AgentToolExecutionContext(
+            sessionID: authority.sessionID,
+            actorTag: .mainAgent,
+            workspaceAuthority: authority
+        )
+        let call = AgentToolCall(id: "call-1", toolName: "read_file", argumentsJSON: #"{"path":"README.md"}"#)
+
+        let outcome = await dispatcher.dispatch(call: call, context: context)
+        #expect(outcome.result.isError == true)
+        #expect(stubExecutor.recordedCalls.isEmpty)
+
+        let events = await auditStore.loadRecentEvents(limit: 10)
+        #expect(events.contains { $0.kind == .protectedPathBlocked && $0.sessionID == authority.sessionID })
+    }
+}
+
+private struct ThrowingPreToolHookDispatcherStub: AgentHookDispatching {
+    func dispatch(
+        payload: AgentHookPayload,
+        authority: WorkspaceAuthority,
+        customHooks: [AgentHookDescriptor]
+    ) async throws(SandboxExecutionError) -> [AgentHookDecision] {
+        await Task.yield()
+        _ = (authority, customHooks)
+        if payload.eventKind == .preToolUse {
+            throw .processLaunchFailed(reason: "Hook runner crashed")
+        }
+        return []
+    }
 }

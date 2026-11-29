@@ -125,10 +125,10 @@ extension RuntimeServiceGraph {
         let worktreesRootURL = SandboxTokens.worktreesRootURL(homeDirectoryURL: homeURL)
         let shadowRootURL = SandboxTokens.shadowWorkspacesRootURL(homeDirectoryURL: homeURL)
         let artifactStore = SessionArtifactStore(sessionsRootURL: sessionsRootURL)
-        let egressProxyService = SandboxEgressProxyService()
         let eventBus = AgentEventBus()
         let dailyQuotaStore = ModelDailyQuotaStore(telemetryRootURL: telemetryRootURL)
         let zeroTrust = makeZeroTrustServices(homeURL: homeURL, mcpKeychain: mcpKeychain, eventBus: eventBus)
+        let egressProxyService = SandboxEgressProxyService(auditLogger: zeroTrust.auditLogger)
         let securityPolicyBox = RuntimeSecurityPolicyBox()
         let browserRegistry = makeBrowserSessionRegistry(
             BrowserRegistrySetup(
@@ -404,8 +404,14 @@ extension RuntimeServiceGraph {
             escalationHandler: { @Sendable [weak bridge] request in
                 await bridge?.resolveMCPEscalation(request) ?? false
             },
-            egressProxyEndpointProvider: { @Sendable [egressProxyService] in
-                await egressProxyService.currentEndpoint()
+            sessionScopedProxyEndpointProvider: { @Sendable [egressProxyService] sessionID in
+                if let existing = await egressProxyService.currentEndpoint(for: sessionID) {
+                    return existing
+                }
+                return try? await egressProxyService.start(for: sessionID)
+            },
+            domainAuthorizer: { @Sendable [egressProxyService] domain, port, sessionID in
+                await egressProxyService.authorizeDomain(domain, port: port, sessionID: sessionID)
             }
         )
     }

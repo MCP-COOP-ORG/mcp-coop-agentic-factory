@@ -121,7 +121,7 @@ package final class BrowserSessionRegistry {
         removed.invalidate()
         try? FileManager.default.removeItem(at: SandboxTokens.browserUploadStagingDirectoryURL(sessionID: sessionID))
         try? FileManager.default.removeItem(at: SandboxTokens.browserDownloadStagingDirectoryURL(sessionID: sessionID))
-        await refreshAllowedLoopbackPorts()
+        await egressProxyService?.updateAllowedLoopbackPorts([], sessionID: sessionID)
     }
 
     /// Уничтожает все активные эфемерные сессии браузера, освобождая `WKWebView` и staging-папки.
@@ -153,16 +153,11 @@ package final class BrowserSessionRegistry {
         for targetMode: BrowserNetworkHorizonMode,
         updatingSessionID: UUID
     ) async -> SandboxEgressProxyEndpoint? {
-        var activePorts = Set<UInt16>()
-        for (id, session) in sessionsByID where id != updatingSessionID {
-            if case let .localDevPreview(port) = session.hostFacts.horizonMode {
-                activePorts.insert(port)
-            }
-        }
+        var sessionPorts = Set<UInt16>()
         if case let .localDevPreview(port) = targetMode {
-            activePorts.insert(port)
+            sessionPorts.insert(port)
         }
-        await egressProxyService?.updateAllowedLoopbackPorts(activePorts)
+        await egressProxyService?.updateAllowedLoopbackPorts(sessionPorts, sessionID: updatingSessionID)
 
         guard targetMode == .externalWeb else { return nil }
         if let egressProxyEndpointProvider, let provided = await egressProxyEndpointProvider() {
@@ -172,15 +167,5 @@ package final class BrowserSessionRegistry {
             return existing
         }
         return try? await egressProxyService?.start(for: updatingSessionID)
-    }
-
-    private func refreshAllowedLoopbackPorts() async {
-        var activePorts = Set<UInt16>()
-        for session in sessionsByID.values {
-            if case let .localDevPreview(port) = session.hostFacts.horizonMode {
-                activePorts.insert(port)
-            }
-        }
-        await egressProxyService?.updateAllowedLoopbackPorts(activePorts)
     }
 }

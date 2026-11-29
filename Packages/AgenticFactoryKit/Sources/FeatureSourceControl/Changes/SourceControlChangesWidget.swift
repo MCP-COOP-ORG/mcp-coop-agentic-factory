@@ -21,7 +21,6 @@ package struct SourceControlChangesWidget: View {
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
     @State private var isCommitPopoverPresented = false
-    @State private var commitMessageDraft = ""
 
     package init() {}
 
@@ -31,10 +30,6 @@ package struct SourceControlChangesWidget: View {
 
     private var isScratchSession: Bool {
         projectsStore.selectedSession?.authority.mode.isScratch == true
-    }
-
-    private var trimmedCommitMessage: String {
-        commitMessageDraft.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var changeFilterItems: [DSIconFilterItem<AgentChangeKind>] {
@@ -78,7 +73,6 @@ package struct SourceControlChangesWidget: View {
             }
         }
         .onChange(of: projectsStore.selectedSessionID) { _, _ in
-            commitMessageDraft = ""
             isCommitPopoverPresented = false
         }
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.changesRoot)
@@ -233,7 +227,19 @@ package struct SourceControlChangesWidget: View {
             .disabled(sourceControlStore.isBusy)
             .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitButton)
             .popover(isPresented: $isCommitPopoverPresented, arrowEdge: .bottom) {
-                commitConfirmPopover
+                CommitConfirmPopoverView(
+                    languageManager: languageManager,
+                    isBusy: sourceControlStore.isBusy,
+                    onCancel: {
+                        isCommitPopoverPresented = false
+                    },
+                    onCommit: { message in
+                        isCommitPopoverPresented = false
+                        Task {
+                            await sourceControlStore.commitChanges(message: message)
+                        }
+                    }
+                )
             }
         }
     }
@@ -335,60 +341,7 @@ package struct SourceControlChangesWidget: View {
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.pushButton)
     }
 
-    // MARK: - Поповер коммита и баннеры
-
-    private var commitConfirmPopover: some View {
-        DSPopoverContainer {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                HStack(spacing: DSSpacing.xs) {
-                    Image(systemName: AppSymbols.statusSuccess)
-                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                        .foregroundStyle(theme.statusSuccess)
-                    Text(AppStrings.SourceControl.commitPopoverTitle(manager: languageManager))
-                        .font(DSTypography.cardTitle)
-                        .foregroundStyle(theme.textPrimary)
-                }
-
-                DSTextField(
-                    placeholder: AppStrings.SourceControl.commitMessagePlaceholder(manager: languageManager),
-                    text: $commitMessageDraft,
-                    accessibilityID: AppAccessibilityIDs.SourceControl.commitMessageField,
-                    onSubmit: submitCommit
-                )
-
-                HStack(spacing: DSSpacing.md) {
-                    Spacer(minLength: 0)
-
-                    Button {
-                        isCommitPopoverPresented = false
-                    } label: {
-                        DSButtonLabel(AppStrings.SourceControl.revertAllCancelAction(manager: languageManager))
-                    }
-                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitCancelButton)
-
-                    Button(action: submitCommit) {
-                        DSButtonLabel(AppStrings.SourceControl.commitButtonTitle(manager: languageManager))
-                    }
-                    .buttonStyle(.ds(.pill(tone: .success, size: .m)))
-                    .disabled(trimmedCommitMessage.isEmpty || sourceControlStore.isBusy)
-                    .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitConfirmButton)
-                }
-            }
-            .padding(DSSpacing.xs)
-        }
-        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitConfirmPopover)
-    }
-
-    private func submitCommit() {
-        let message = trimmedCommitMessage
-        guard !message.isEmpty else { return }
-        isCommitPopoverPresented = false
-        commitMessageDraft = ""
-        Task {
-            await sourceControlStore.commitChanges(message: message)
-        }
-    }
+    // MARK: - Баннеры
 
     private var bannersSection: some View {
         VStack(spacing: DSSpacing.xs) {
@@ -441,4 +394,67 @@ package struct SourceControlChangesWidget: View {
         .environment(LanguageManager.shared)
         .appAppearanceEnvironment(palette: .warmGraphite, locale: .current)
         .frame(width: 340, height: 520)
+}
+
+/// Изолированный поповер ввода сообщения коммита: посимвольный набор не перестраивает список изменений и коммитов.
+private struct CommitConfirmPopoverView: View {
+    @Environment(\.theme) private var theme
+    @State private var commitMessageDraft = ""
+
+    let languageManager: LanguageManager
+    let isBusy: Bool
+    let onCancel: () -> Void
+    let onCommit: (String) -> Void
+
+    private var trimmedCommitMessage: String {
+        commitMessageDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        DSPopoverContainer {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                HStack(spacing: DSSpacing.xs) {
+                    Image(systemName: AppSymbols.statusSuccess)
+                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                        .foregroundStyle(theme.statusSuccess)
+                    Text(AppStrings.SourceControl.commitPopoverTitle(manager: languageManager))
+                        .font(DSTypography.cardTitle)
+                        .foregroundStyle(theme.textPrimary)
+                }
+
+                DSTextField(
+                    placeholder: AppStrings.SourceControl.commitMessagePlaceholder(manager: languageManager),
+                    text: $commitMessageDraft,
+                    accessibilityID: AppAccessibilityIDs.SourceControl.commitMessageField,
+                    onSubmit: submitCommit
+                )
+
+                HStack(spacing: DSSpacing.md) {
+                    Spacer(minLength: 0)
+
+                    Button(action: onCancel) {
+                        DSButtonLabel(AppStrings.SourceControl.revertAllCancelAction(manager: languageManager))
+                    }
+                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                    .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitCancelButton)
+
+                    Button(action: submitCommit) {
+                        DSButtonLabel(AppStrings.SourceControl.commitButtonTitle(manager: languageManager))
+                    }
+                    .buttonStyle(.ds(.pill(tone: .success, size: .m)))
+                    .disabled(trimmedCommitMessage.isEmpty || isBusy)
+                    .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitConfirmButton)
+                }
+            }
+            .padding(DSSpacing.xs)
+        }
+        .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.commitConfirmPopover)
+    }
+
+    private func submitCommit() {
+        let message = trimmedCommitMessage
+        guard !message.isEmpty else { return }
+        commitMessageDraft = ""
+        onCommit(message)
+    }
 }

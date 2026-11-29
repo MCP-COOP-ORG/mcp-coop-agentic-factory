@@ -21,6 +21,33 @@ private enum DiffMetrics {
     static let padCharacter: Character = " "
     static let columnSeparator = " "
     static let prefixTrailingSeparator = "  "
+    static let topLongestLineSampleCount = 3
+    static let tabWeight = 4
+    static let nonASCIIWeight = 2
+    static let maxCachedHunkWidths = 512
+}
+
+@MainActor
+private final class DiffHunkWidthCache {
+    private struct CacheKey: Hashable {
+        let hunkID: UUID
+        let lineCount: Int
+    }
+
+    private var widthByKey: [CacheKey: CGFloat] = [:]
+
+    func maxLineWidth(for hunkID: UUID, lines: [AgentDiffLine]) -> CGFloat {
+        let key = CacheKey(hunkID: hunkID, lineCount: lines.count)
+        if let cached = widthByKey[key] {
+            return cached
+        }
+        let computed = DiffTextThemeAdapter.maxLineWidth(for: lines)
+        if widthByKey.count >= DiffMetrics.maxCachedHunkWidths {
+            widthByKey.removeAll(keepingCapacity: true)
+        }
+        widthByKey[key] = computed
+        return computed
+    }
 }
 
 struct STUnifiedDiffTextViewBridge: View {
@@ -29,17 +56,18 @@ struct STUnifiedDiffTextViewBridge: View {
     let onExpandRange: (UUID) -> Void
 
     @Environment(\.theme) private var theme
+    @State private var widthCache = DiffHunkWidthCache()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+        LazyVStack(alignment: .leading, spacing: DSSpacing.xs) {
             ForEach(document.segments) { segment in
                 switch segment {
-                case let .hunk(_, lines):
+                case let .hunk(hunkID, lines):
                     let contentHeight = max(
                         DiffMetrics.minViewportHeight,
                         CGFloat(max(1, lines.count)) * DiffMetrics.codeLineHeight
                     )
-                    let contentWidth = DiffTextThemeAdapter.maxLineWidth(for: lines)
+                    let contentWidth = widthCache.maxLineWidth(for: hunkID, lines: lines)
                     ScrollView(.horizontal, showsIndicators: true) {
                         STDiffTextViewRepresentable(lines: lines, theme: theme)
                             .containerRelativeFrame(.horizontal, alignment: .leading) { viewportWidth, _ in
@@ -166,7 +194,11 @@ private final class DiffSTTextView: STTextView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        guard !diffLines.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
+        let firstLine = max(0, Int(floor(dirtyRect.minY / DiffMetrics.codeLineHeight)))
+        let lastLine = min(diffLines.count - 1, Int(ceil(dirtyRect.maxY / DiffMetrics.codeLineHeight)))
+        guard firstLine <= lastLine else { return }
+
         let font = NSFont.monospacedSystemFont(ofSize: DiffMetrics.codeFontSize, weight: .regular)
         let glyphHeight = ceil(font.ascender - font.descender + font.leading)
         let verticalOffset = max(
@@ -175,7 +207,8 @@ private final class DiffSTTextView: STTextView {
         )
 
         context.saveGState()
-        for (index, line) in diffLines.enumerated() {
+        for index in firstLine ... lastLine {
+            let line = diffLines[index]
             let rowY = CGFloat(index) * DiffMetrics.codeLineHeight
             let rowRect = CGRect(
                 x: bounds.minX,
@@ -239,13 +272,46 @@ private enum DiffTextThemeAdapter {
     }
 
     static func maxLineWidth(for lines: [AgentDiffLine]) -> CGFloat {
+        guard !lines.isEmpty else { return DiffMetrics.horizontalTrailingPadding }
+        let topIndices = topLongestLineIndices(in: lines, limit: DiffMetrics.topLongestLineSampleCount)
         let font = NSFont.monospacedSystemFont(ofSize: DiffMetrics.codeFontSize, weight: .regular)
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        let widest = lines.reduce(CGFloat.zero) { partial, line in
-            let fullText = formattedPlainLine(for: line)
-            return max(partial, ceil((fullText as NSString).size(withAttributes: attributes).width))
+        var widest: CGFloat = .zero
+        for index in topIndices {
+            let fullText = formattedPlainLine(for: lines[index])
+            widest = max(widest, ceil((fullText as NSString).size(withAttributes: attributes).width))
         }
         return widest + DiffMetrics.horizontalTrailingPadding
+    }
+
+    private static func topLongestLineIndices(in lines: [AgentDiffLine], limit: Int) -> [Int] {
+        var topEntries: [(weight: Int, index: Int)] = []
+        topEntries.reserveCapacity(limit + 1)
+        for (index, line) in lines.enumerated() {
+            let weight = weightedLength(of: line.text)
+            if topEntries.count < limit || weight > (topEntries.last?.weight ?? -1) {
+                topEntries.append((weight: weight, index: index))
+                topEntries.sort { $0.weight > $1.weight }
+                if topEntries.count > limit {
+                    topEntries.removeLast()
+                }
+            }
+        }
+        return topEntries.map(\.index)
+    }
+
+    private static func weightedLength(of text: String) -> Int {
+        var weight = 0
+        for scalar in text.unicodeScalars {
+            if scalar == "\t" {
+                weight += DiffMetrics.tabWeight
+            } else if !scalar.isASCII {
+                weight += DiffMetrics.nonASCIIWeight
+            } else {
+                weight += 1
+            }
+        }
+        return weight
     }
 
     private static func formattedPlainLine(for line: AgentDiffLine) -> String {

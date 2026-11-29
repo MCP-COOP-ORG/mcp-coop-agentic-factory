@@ -30,7 +30,6 @@ package struct SeatbeltProfileBuilder: Sendable {
         static let denyDefault = "(deny default)"
         static let importBsdProfile = "(import \"bsd.sb\")"
         static let denyNetwork = "(deny network*)"
-        static let allowNetworkOutbound = "(allow network-outbound)"
         static let allowNetworkOutboundLocalProxyPrefix = "(allow network-outbound (remote ip \"localhost:"
         static let allowNetworkOutboundLocalProxySuffix = "\"))"
         static let allowSystemSocket = "(allow system-socket)"
@@ -78,6 +77,31 @@ package struct SeatbeltProfileBuilder: Sendable {
 
     package init() {}
 
+    package struct ProfileBuildInput: Sendable {
+        package let authority: WorkspaceAuthority
+        package let sessionTempDirectoryURL: URL
+        package let policy: SandboxExecutionPolicyKind
+        package let homeDirectoryURL: URL
+        package let egressProxyEndpoint: SandboxEgressProxyEndpoint?
+        package let zeroSecretGatewayPort: UInt16?
+
+        package init(
+            authority: WorkspaceAuthority,
+            sessionTempDirectoryURL: URL = FileManager.default.temporaryDirectory,
+            policy: SandboxExecutionPolicyKind = .standardCommand,
+            homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+            egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil,
+            zeroSecretGatewayPort: UInt16? = nil
+        ) {
+            self.authority = authority
+            self.sessionTempDirectoryURL = sessionTempDirectoryURL
+            self.policy = policy
+            self.homeDirectoryURL = homeDirectoryURL
+            self.egressProxyEndpoint = egressProxyEndpoint
+            self.zeroSecretGatewayPort = zeroSecretGatewayPort
+        }
+    }
+
     // MARK: - Генерация профиля Seatbelt
 
     /// Формирует полный текст профиля `sandbox-exec` с учётом ролевых полномочий `WorkspaceAuthority`,
@@ -89,13 +113,26 @@ package struct SeatbeltProfileBuilder: Sendable {
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
         egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil
     ) -> String {
+        buildProfile(
+            ProfileBuildInput(
+                authority: authority,
+                sessionTempDirectoryURL: sessionTempDirectoryURL,
+                policy: policy,
+                homeDirectoryURL: homeDirectoryURL,
+                egressProxyEndpoint: egressProxyEndpoint
+            )
+        )
+    }
+
+    /// Формирует полный текст профиля `sandbox-exec` по структурированному входу `ProfileBuildInput`.
+    package func buildProfile(_ input: ProfileBuildInput) -> String {
         let canonicalRootPath = Self.resolveKernelPath(
-            Self.trimmedTrailingSlash(from: authority.rootDirectoryPath)
+            Self.trimmedTrailingSlash(from: input.authority.rootDirectoryPath)
         )
         let escapedRootPath = Self.escapePath(canonicalRootPath)
         let escapedTempPath = Self.escapePath(
             Self.resolveKernelPath(
-                Self.trimmedTrailingSlash(from: sessionTempDirectoryURL.path)
+                Self.trimmedTrailingSlash(from: input.sessionTempDirectoryURL.path)
             )
         )
 
@@ -105,7 +142,12 @@ package struct SeatbeltProfileBuilder: Sendable {
             Directives.importBsdProfile
         ]
 
-        appendNetworkPolicy(to: &lines, policy: policy, egressProxyEndpoint: egressProxyEndpoint)
+        appendNetworkPolicy(
+            to: &lines,
+            policy: input.policy,
+            egressProxyEndpoint: input.egressProxyEndpoint,
+            zeroSecretGatewayPort: input.zeroSecretGatewayPort
+        )
 
         lines.append(contentsOf: [
             Directives.allowProcessExec,
@@ -129,14 +171,14 @@ package struct SeatbeltProfileBuilder: Sendable {
         lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escapedTempPath))
         appendWorkspacePolicy(
             to: &lines,
-            policy: policy,
-            authority: authority,
+            policy: input.policy,
+            authority: input.authority,
             canonicalRootPath: canonicalRootPath,
             escapedRootPath: escapedRootPath,
             escapedTempPath: escapedTempPath
         )
 
-        appendHostCredentialsDenials(to: &lines, homeDirectoryURL: homeDirectoryURL)
+        appendHostCredentialsDenials(to: &lines, homeDirectoryURL: input.homeDirectoryURL)
 
         return lines.joined(separator: Directives.lineBreak)
     }
@@ -144,8 +186,14 @@ package struct SeatbeltProfileBuilder: Sendable {
     private func appendNetworkPolicy(
         to lines: inout [String],
         policy: SandboxExecutionPolicyKind,
-        egressProxyEndpoint: SandboxEgressProxyEndpoint?
+        egressProxyEndpoint: SandboxEgressProxyEndpoint?,
+        zeroSecretGatewayPort: UInt16? = nil
     ) {
+        if let zeroSecretGatewayPort, zeroSecretGatewayPort > 0 {
+            lines.append(
+                "\(Directives.allowNetworkOutboundLocalProxyPrefix)\(zeroSecretGatewayPort)\(Directives.allowNetworkOutboundLocalProxySuffix)"
+            )
+        }
         if let egressProxyEndpoint {
             if case .mcpStdioServer = policy {
                 lines.append(Directives.allowNetworkBindLocal)
@@ -158,14 +206,13 @@ package struct SeatbeltProfileBuilder: Sendable {
         }
         switch policy {
         case .standardCommand:
-            lines.append(Directives.denyNetwork)
-        case let .mcpStdioServer(_, _, allowedOutboundHostnames):
+            if zeroSecretGatewayPort == nil || zeroSecretGatewayPort == 0 {
+                lines.append(Directives.denyNetwork)
+            }
+        case .mcpStdioServer:
             lines.append(Directives.allowSystemSocket)
             lines.append(Directives.allowNetworkBindLocal)
             lines.append(Directives.allowNetworkInboundLocal)
-            if !allowedOutboundHostnames.isEmpty {
-                lines.append(Directives.allowNetworkOutbound)
-            }
         }
     }
 

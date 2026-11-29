@@ -175,7 +175,7 @@ package final class ChatSessionStore {
     package internal(set) var messages: [ConversationMessage]
     package internal(set) var events: [AgentSessionEvent]
     package internal(set) var activeStickyMode: SessionStickySlashMode?
-    package internal(set) var liveStateBySessionID: [UUID: ChatSessionLiveState] = [:]
+    package internal(set) var activeLiveState: SessionLiveStateModel = .init()
     package var pendingGrillPayload: InteractiveGrillQuestionPayload?
     package var pendingPlanConfirmationMessageID: UUID?
     package var isInteractiveOverlayMinimized: Bool = false
@@ -189,11 +189,14 @@ package final class ChatSessionStore {
 
     @ObservationIgnored let port: ChatSessionActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
+    @ObservationIgnored var liveModelsBySessionID: [UUID: SessionLiveStateModel] = [:]
     @ObservationIgnored var requestedSessionID: UUID?
     @ObservationIgnored var isHydratingTimeline: Bool = false
     @ObservationIgnored var pendingHydrationEvents: [AgentSessionEvent] = []
+    @ObservationIgnored var pendingHydrationEventIDs: Set<UUID> = []
+    @ObservationIgnored var knownEventIDs: Set<UUID> = []
     @ObservationIgnored var activeTurnTokenBySessionID: [UUID: UUID] = [:]
-    @ObservationIgnored var stickyDismissTaskBySessionID: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored var stickyDismissTaskBySessionID: [UUID: (id: UUID, task: Task<Void, Never>)] = [:]
     /// Хук уведомления каталога проектов об изменении множества сессий с активным ходом.
     @ObservationIgnored package var onRunningSessionsChanged: ((Set<UUID>) -> Void)?
 
@@ -208,10 +211,12 @@ package final class ChatSessionStore {
         self.selectedActorTag = selectedActorTag
         self.messages = initialSnapshot.messages
         self.events = initialSnapshot.events
+        self.knownEventIDs = Set(initialSnapshot.events.map(\.id))
         self.activeStickyMode = initialSnapshot.activeStickyMode
         self.pendingGrillPayload = initialSnapshot.messages.last?.grillQuestionPayload
         self.port = port
         self.formatError = formatError
+        syncActiveLiveState()
     }
 
     // MARK: - Загрузка и переключение контекста сессии
@@ -239,6 +244,7 @@ package final class ChatSessionStore {
         } catch {
             if requestedSessionID == sessionID {
                 pendingHydrationEvents.removeAll()
+                pendingHydrationEventIDs.removeAll()
             }
             // Загрузочная ошибка не сбрасывает текущий контекст переключённой сессии.
         }
@@ -248,14 +254,17 @@ package final class ChatSessionStore {
         requestedSessionID = nil
         isHydratingTimeline = false
         pendingHydrationEvents.removeAll()
+        pendingHydrationEventIDs.removeAll()
         activeManifest = nil
         messages = []
         events = []
+        knownEventIDs.removeAll()
         activeStickyMode = nil
         pendingGrillPayload = nil
         pendingPlanConfirmationMessageID = nil
         isInteractiveOverlayMinimized = false
-        liveStateBySessionID.removeValue(forKey: Self.unboundLiveStateKey)
+        liveModelsBySessionID.removeValue(forKey: Self.unboundLiveStateKey)
+        syncActiveLiveState()
         resetTimelineUIState()
     }
 
@@ -275,6 +284,7 @@ package final class ChatSessionStore {
         activeManifest = snapshot.manifest
         messages = snapshot.messages
         events = snapshot.events
+        knownEventIDs = Set(snapshot.events.map(\.id))
         isHydratingTimeline = false
         activeStickyMode = snapshot.activeStickyMode
         pendingGrillPayload = snapshot.messages.last?.grillQuestionPayload
@@ -287,6 +297,7 @@ package final class ChatSessionStore {
             pendingPlanConfirmationMessageID = nil
         }
         isInteractiveOverlayMinimized = false
+        syncActiveLiveState()
         replayPendingHydrationEvents(for: snapshot.manifest?.sessionID)
     }
 
@@ -309,11 +320,17 @@ package final class ChatSessionStore {
         activeStickyMode = nil
         pendingPlanConfirmationMessageID = nil
         if let sessionID = activeManifest?.sessionID {
-            let previousTask = stickyDismissTaskBySessionID[sessionID]
-            stickyDismissTaskBySessionID[sessionID] = Task {
+            let previousTask = stickyDismissTaskBySessionID[sessionID]?.task
+            let taskID = UUID()
+            let task = Task { [weak self] in
                 await previousTask?.value
-                await port.dismissStickyMode(sessionID)
+                guard !Task.isCancelled, let self else { return }
+                await self.port.dismissStickyMode(sessionID)
+                if self.stickyDismissTaskBySessionID[sessionID]?.id == taskID {
+                    self.stickyDismissTaskBySessionID.removeValue(forKey: sessionID)
+                }
             }
+            stickyDismissTaskBySessionID[sessionID] = (id: taskID, task: task)
         }
     }
 
@@ -322,6 +339,7 @@ package final class ChatSessionStore {
     package func applySessionEvent(_ event: AgentSessionEvent) {
         guard acceptsIncomingEvent(event) else { return }
         events.append(event)
+        knownEventIDs.insert(event.id)
 
         switch event.payload {
         case let .userPromptSubmitted(promptPreview, _, attachments, slashCommandSlug, mentions)

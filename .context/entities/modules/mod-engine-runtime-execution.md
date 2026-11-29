@@ -49,6 +49,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/CommandContextAndDispatcherToolsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/CommandPermissionSafetyGateTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/FileAndSearchToolExecutorsTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HookPipelineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ToolSecurityAndShadowMicroVMTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ZeroTrustRuntimeIntegrationTests.swift"
 relations:

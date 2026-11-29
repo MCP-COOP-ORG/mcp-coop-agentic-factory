@@ -137,12 +137,25 @@ package final class SourceControlStore: SessionScopedStore {
     // MARK: - Синхронные мутации и приёмники событий
 
     package func applySnapshot(_ snapshot: SourceControlSnapshot) {
-        changedFiles = AgentChangedFileItem.sortDeterministically(snapshot.changedFiles)
-        unpushedCommits = snapshot.unpushedCommits
-        branchName = snapshot.branchName
-        availableBranches = snapshot.availableBranches
-        isolationMode = snapshot.isolationMode
-        isGitRepository = snapshot.isGitRepository
+        let sortedFiles = AgentChangedFileItem.sortDeterministically(snapshot.changedFiles)
+        if changedFiles != sortedFiles {
+            changedFiles = sortedFiles
+        }
+        if unpushedCommits != snapshot.unpushedCommits {
+            unpushedCommits = snapshot.unpushedCommits
+        }
+        if branchName != snapshot.branchName {
+            branchName = snapshot.branchName
+        }
+        if availableBranches != snapshot.availableBranches {
+            availableBranches = snapshot.availableBranches
+        }
+        if isolationMode != snapshot.isolationMode {
+            isolationMode = snapshot.isolationMode
+        }
+        if isGitRepository != snapshot.isGitRepository {
+            isGitRepository = snapshot.isGitRepository
+        }
     }
 
     package func upsertChangedFile(_ candidate: AgentChangedFileItem) {

@@ -318,6 +318,11 @@ final class FloatingMenuPanelCoordinator<PrimaryContent: View, SubmenuContent: V
     ) {
         self.onWindowDismiss = request.onWindowDismiss
 
+        if !request.isPresented, !primarySlot.isVisible, !submenuSlot.isVisible {
+            lastLayoutSignature = nil
+            return
+        }
+
         // NSView.window объявлен как unowned(unsafe); на MainActor в updateNSView ссылка валидна.
         guard request.isPresented, let parentWindow = unsafe anchorView.window else {
             hideAllPanels()

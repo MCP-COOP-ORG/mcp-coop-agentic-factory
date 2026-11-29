@@ -13,39 +13,22 @@ package extension OrchestrationStore {
         telemetryObservatory(models: [])
     }
 
-    /// Детерминированно проецирует 3-зонную обсерваторию с учётом привязанных к слотам `[THK]/[DEC]/[EXC]` моделей.
+    /// Детерминированно проецирует 3-зонную обсерваторию с учётом привязанных к слотам `[THK]/[DEC]/[EXC]` моделей
+    /// (с мемоизацией в `OrchestrationTelemetryViewState`).
     func telemetryObservatory(
         models: [LLMModelDescriptor],
         referenceDate: Date = Date()
     ) -> TelemetryObservatorySnapshot {
-        let modelsByID = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
-        var boundModelsBySlot: [AgentModelModuleKind: LLMModelDescriptor] = [:]
-        for slot in AgentModelModuleKind.allCases {
-            if let primaryID = modelChain(for: .mainAgent, slot: slot).first,
-               let descriptor = modelsByID[primaryID] {
-                boundModelsBySlot[slot] = descriptor
-            }
-        }
-
-        return TelemetryObservatoryProjectionEngine.project(
-            .init(
-                telemetryByAgent: telemetryByAgent,
-                boundModelsBySlot: boundModelsBySlot,
-                allModels: models,
-                rateLimitsByModelKey: modelRateLimitsByKey,
-                groupingMode: telemetryGroupingMode,
-                selectedTurnID: selectedTelemetryTurnID,
-                selectedModelKey: selectedTelemetryModelKey,
-                pinnedModelKeys: pinnedTelemetryModelKeys,
-                orderedModelKeys: orderedTelemetryModelKeys,
-                undoRollbacksCount: sessionUndoRollbacksCount,
-                referenceDate: referenceDate
-            )
+        telemetryState.memoizedObservatory(
+            models: models,
+            mainAgentChains: modelChainsByAgent[.mainAgent] ?? [:],
+            referenceDate: referenceDate
         )
     }
 
     /// Переключает режим сегментации столбцов верхнего графика (`Агенты` ↔ `Модели`).
     func setTelemetryGroupingMode(_ mode: TelemetryChartGroupingMode) {
+        guard telemetryGroupingMode != mode else { return }
         telemetryGroupingMode = mode
     }
 

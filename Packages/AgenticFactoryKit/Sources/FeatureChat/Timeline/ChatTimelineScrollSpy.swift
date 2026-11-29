@@ -1,5 +1,5 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineScrollSpy.swift
-// ROLE: Чистый расчёт активного пользовательского промпта (ScrollSpy) по видимым секциям ленты чата.
+// ROLE: Чистый расчёт активного пользовательского промпта (ScrollSpy) по видимым секциям ленты чата с квантованием и кэшем.
 // BOUNDARIES: Чистая nonisolated математика видимых диапазонов без SwiftUI View и мутабельного состояния.
 // CONTEXT: Выделено из ChatPromptAnchorRailView для соблюдения SRP в модуле FeatureChat (Timeline).
 
@@ -9,6 +9,10 @@ import Foundation
 
 /// Чистый расчёт активного пользовательского промпта (ScrollSpy) по видимым секциям ленты чата.
 nonisolated enum ChatTimelineScrollSpy {
+    private enum QuantizationTokens {
+        static let bucketPoints: CGFloat = 20
+    }
+
     /// Вертикальный диапазон элемента в системе координат прокручиваемой области.
     struct VisibleSpan: Equatable, Sendable {
         let minY: CGFloat
@@ -16,6 +20,11 @@ nonisolated enum ChatTimelineScrollSpy {
 
         var height: CGFloat {
             max(0, maxY - minY)
+        }
+
+        /// Квантует координату до сетки `20pt` для подавления 120Hz субпиксельных перезапусков `.onGeometryChange`.
+        static func quantized(_ value: CGFloat) -> CGFloat {
+            (value / QuantizationTokens.bucketPoints).rounded() * QuantizationTokens.bucketPoints
         }
     }
 
@@ -42,10 +51,26 @@ nonisolated enum ChatTimelineScrollSpy {
         viewportHeight: CGFloat,
         isPinnedToBottom: Bool
     ) -> UUID? {
+        activePromptID(
+            messages: messages,
+            ownerByMessage: ownerPromptByMessageID(in: messages),
+            visibleSpansByMessageID: visibleSpansByMessageID,
+            viewportHeight: viewportHeight,
+            isPinnedToBottom: isPinnedToBottom
+        )
+    }
+
+    /// Определяет активный ID пользовательского промпта с использованием предкэшированной карты владельцев.
+    static func activePromptID(
+        messages: [ConversationMessage],
+        ownerByMessage: [UUID: UUID],
+        visibleSpansByMessageID: [UUID: VisibleSpan],
+        viewportHeight: CGFloat,
+        isPinnedToBottom: Bool
+    ) -> UUID? {
         let promptIDs = messages.compactMap { $0.role == .user ? $0.id : nil }
         guard !promptIDs.isEmpty else { return nil }
 
-        let ownerByMessage = ownerPromptByMessageID(in: messages)
         var sectionSpans: [UUID: VisibleSpan] = [:]
         for (messageID, span) in visibleSpansByMessageID {
             guard let promptID = ownerByMessage[messageID] else { continue }

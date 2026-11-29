@@ -219,6 +219,10 @@ package final class TerminalSessionPool {
         activeSessionIDs.removeAll()
     }
 
+    func existingController(for sessionID: UUID) -> TerminalSessionController? {
+        controllersBySessionID[sessionID]
+    }
+
     func controller(for sessionID: UUID, workingDirectoryPath: String) -> TerminalSessionController {
         if let existing = controllersBySessionID[sessionID] {
             existing.synchronizeWorkingDirectory(workingDirectoryPath)
@@ -326,7 +330,7 @@ final class TerminalHostNSView: NSView {
             terminalView.setAccessibilityIdentifier(AppAccessibilityIDs.Terminal.surface)
         }
 
-        if lastAppliedThemeID != theme.id {
+        if hostedTerminalView !== terminalView || lastAppliedThemeID != theme.id {
             lastAppliedThemeID = theme.id
             TerminalThemeAdapter.apply(theme: theme, to: terminalView)
         }

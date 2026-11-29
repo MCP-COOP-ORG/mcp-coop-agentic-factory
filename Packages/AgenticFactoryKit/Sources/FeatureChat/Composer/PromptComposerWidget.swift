@@ -35,39 +35,21 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var primaryMenuWidth: CGFloat {
-        if composerStore.activeAtMentionMatch != nil, composerStore.isAtMentionQueryEmpty {
-            return PromptAutocompleteMenuMetrics.primaryWidth
-        }
-        return PromptAutocompleteMenuMetrics.fuzzyPrimaryWidth
-    }
-
-    private var hasActiveSubmenu: Bool {
-        composerStore.activeAtMentionMatch != nil
-            && composerStore.isAtMentionQueryEmpty
-            && composerStore.openSubmenuCategory != nil
-    }
-
-    /// Стабильная подпись геометрии панелей: пересчитывает размер NSPanel только при смене режима, списка или открытого
-    /// подменю.
-    private var panelLayoutSignature: Int {
-        var hasher = Hasher()
-        hasher.combine(composerStore.activeSlashMatch != nil)
-        hasher.combine(composerStore.activeAtMentionMatch != nil)
-        hasher.combine(composerStore.isAtMentionQueryEmpty)
-        hasher.combine(composerStore.primaryAutocompleteItemCount)
-        hasher.combine(composerStore.openSubmenuCategory)
-        hasher.combine(composerStore.submenuAtMentionCandidates.count)
-        return hasher.finalize()
-    }
-
     package var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
             if let maxImages = composerStore.attachmentLimitExceededCount {
                 attachmentLimitNotice(maxImages: maxImages)
             }
 
-            inputArea
+            PromptComposerEditorHostView(
+                languageManager: languageManager,
+                onDropTargetedChange: { targeted in
+                    isDropTargeted = targeted
+                },
+                onAttachPayloads: { payloads in
+                    handleAttachPayloads(payloads)
+                }
+            )
 
             if showsControlBar {
                 DSDivider()
@@ -94,25 +76,9 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         .onDrop(of: [UTType.fileURL, UTType.image], isTargeted: $isDropTargeted) { providers in
             handleDropProviders(providers)
         }
-        .dsFloatingMenuPanel(
-            isPresented: composerStore.isAutocompletePaletteVisible,
-            hasSubmenu: hasActiveSubmenu,
-            primaryWidth: primaryMenuWidth,
-            submenuWidth: PromptAutocompleteMenuMetrics.submenuWidth,
-            anchorOffsetY: PromptAutocompleteMenuMetrics.anchorOffsetY,
-            layoutSignature: panelLayoutSignature,
-            onWindowDismiss: {
-                composerStore.dismissAutocompletePalette()
-            },
-            primaryContent: {
-                PromptPrimaryAutocompleteMenuView(languageManager: languageManager)
-                    .environment(composerStore)
-            },
-            submenuContent: {
-                PromptAtMentionSubmenuView(languageManager: languageManager)
-                    .environment(composerStore)
-            }
-        )
+        .background {
+            PromptAutocompletePanelHostView(languageManager: languageManager)
+        }
         .onAppear {
             if let snapshotMode = chatSession.activeManifest?.workspaceSnapshot?.localPermissionMode {
                 composerStore.syncLocalPermissionMode(chatSession.effectivePermissionMode(snapshotMode))
@@ -178,10 +144,23 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
             composerStore.addAttachmentDrafts(drafts)
         }
     }
+}
 
-    private var inputArea: some View {
+/// Изолированная область текстового редактора промпта, принимающая посимвольные обновления без инвалидации
+/// `PromptComposerWidget`, `PromptComposerControlBarView` и панели автодополнения.
+private struct PromptComposerEditorHostView: View {
+    @Environment(PromptComposerStore.self) private var composerStore
+    @Environment(ChatSessionStore.self) private var chatSession
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
+    @Environment(\.theme) private var theme
+
+    let languageManager: LanguageManager
+    let onDropTargetedChange: (Bool) -> Void
+    let onAttachPayloads: ([ComposerDropPayload]) -> Void
+
+    var body: some View {
         ZStack(alignment: .topLeading) {
-            if composerStore.draftText.isEmpty {
+            if composerStore.isDraftEmpty {
                 Text(AppStrings.PromptComposer.placeholder(manager: languageManager))
                     .font(DSTypography.body)
                     .foregroundStyle(theme.textMuted)
@@ -190,53 +169,99 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                     .allowsHitTesting(false)
             }
 
-            promptTextEditor
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            PromptNativeTextEditor(
+                text: composerStore.draftText,
+                cursorUTF16Offset: composerStore.cursorUTF16Offset,
+                isAutocompleteVisible: composerStore.isAutocompletePaletteVisible,
+                accessibilityID: AppAccessibilityIDs.PromptComposer.textEditor,
+                onTextAndCursorChange: { newText, caretOffset in
+                    composerStore.updateDraftText(newText, cursorUTF16Offset: caretOffset)
+                },
+                onCursorChange: { caretOffset in
+                    composerStore.updateCursorUTF16Offset(caretOffset)
+                },
+                onMoveUp: {
+                    composerStore.moveAutocompleteSelectionUp()
+                },
+                onMoveDown: {
+                    composerStore.moveAutocompleteSelectionDown()
+                },
+                onOpenSubmenu: {
+                    composerStore.openAutocompleteSubmenu()
+                },
+                onCloseSubmenu: {
+                    composerStore.closeAutocompleteSubmenu()
+                },
+                onConfirmAutocomplete: {
+                    composerStore.confirmAutocompleteSelection()
+                },
+                onDismissAutocomplete: {
+                    composerStore.dismissAutocompletePalette()
+                },
+                onSubmit: {
+                    guard composerStore.canSubmit else { return }
+                    dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
+                },
+                onDropTargetedChange: onDropTargetedChange,
+                onAttachPayloads: onAttachPayloads
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
 
-    private var promptTextEditor: some View {
-        PromptNativeTextEditor(
-            text: composerStore.draftText,
-            cursorUTF16Offset: composerStore.cursorUTF16Offset,
-            isAutocompleteVisible: composerStore.isAutocompletePaletteVisible,
-            accessibilityID: AppAccessibilityIDs.PromptComposer.textEditor,
-            onTextAndCursorChange: { newText, caretOffset in
-                composerStore.updateDraftText(newText, cursorUTF16Offset: caretOffset)
-            },
-            onCursorChange: { caretOffset in
-                composerStore.updateCursorUTF16Offset(caretOffset)
-            },
-            onMoveUp: {
-                composerStore.moveAutocompleteSelectionUp()
-            },
-            onMoveDown: {
-                composerStore.moveAutocompleteSelectionDown()
-            },
-            onOpenSubmenu: {
-                composerStore.openAutocompleteSubmenu()
-            },
-            onCloseSubmenu: {
-                composerStore.closeAutocompleteSubmenu()
-            },
-            onConfirmAutocomplete: {
-                composerStore.confirmAutocompleteSelection()
-            },
-            onDismissAutocomplete: {
-                composerStore.dismissAutocompletePalette()
-            },
-            onSubmit: {
-                guard composerStore.canSubmit else { return }
-                dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
-            },
-            onDropTargetedChange: { targeted in
-                isDropTargeted = targeted
-            },
-            onAttachPayloads: { payloads in
-                handleAttachPayloads(payloads)
-            }
-        )
+/// Изолированный хост неактивируемого NSPanel автодополнения: не читает `draftText` и `cursorUTF16Offset`.
+private struct PromptAutocompletePanelHostView: View {
+    @Environment(PromptComposerStore.self) private var composerStore
+
+    let languageManager: LanguageManager
+
+    private var primaryMenuWidth: CGFloat {
+        if composerStore.activeAtMentionMatch != nil, composerStore.isAtMentionQueryEmpty {
+            return PromptAutocompleteMenuMetrics.primaryWidth
+        }
+        return PromptAutocompleteMenuMetrics.fuzzyPrimaryWidth
+    }
+
+    private var hasActiveSubmenu: Bool {
+        composerStore.activeAtMentionMatch != nil
+            && composerStore.isAtMentionQueryEmpty
+            && composerStore.openSubmenuCategory != nil
+    }
+
+    private var panelLayoutSignature: Int {
+        var hasher = Hasher()
+        hasher.combine(composerStore.activeSlashMatch != nil)
+        hasher.combine(composerStore.activeAtMentionMatch != nil)
+        hasher.combine(composerStore.isAtMentionQueryEmpty)
+        hasher.combine(composerStore.primaryAutocompleteItemCount)
+        hasher.combine(composerStore.openSubmenuCategory)
+        hasher.combine(composerStore.submenuAtMentionCandidates.count)
+        return hasher.finalize()
+    }
+
+    var body: some View {
+        Color.clear
+            .dsFloatingMenuPanel(
+                isPresented: composerStore.isAutocompletePaletteVisible,
+                hasSubmenu: hasActiveSubmenu,
+                primaryWidth: primaryMenuWidth,
+                submenuWidth: PromptAutocompleteMenuMetrics.submenuWidth,
+                anchorOffsetY: PromptAutocompleteMenuMetrics.anchorOffsetY,
+                layoutSignature: panelLayoutSignature,
+                onWindowDismiss: {
+                    composerStore.dismissAutocompletePalette()
+                },
+                primaryContent: {
+                    PromptPrimaryAutocompleteMenuView(languageManager: languageManager)
+                        .environment(composerStore)
+                },
+                submenuContent: {
+                    PromptAtMentionSubmenuView(languageManager: languageManager)
+                        .environment(composerStore)
+                }
+            )
     }
 }
 

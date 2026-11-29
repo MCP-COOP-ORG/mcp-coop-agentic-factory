@@ -5,7 +5,7 @@ title: "EngineRuntime — MCP"
 summary: "Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP transports, session pooling, progressive tool disclosure, and resource quarantine."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-30"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -19,10 +19,12 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPResourceAttachmentService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSandboxStdioTransport.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSessionPool+Connection.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSessionPool+StreamableHTTP.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSessionPool.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPToolSchemaAdapter.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/MCPSchemaAndSessionPoolTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/MCPSessionPoolHardeningTests.swift"
 relations:
   - type: "CONTAINS"
     target: "[[con-mcp-connectors-and-progressive-disclosure]]"
@@ -39,7 +41,7 @@ Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP tr
 
 ## 2. Hard Invariants & Boundaries
 - Enforces strict internal import MCP; zero third-party SDK types may cross package boundaries.
-- Stdio child processes always launch through Seatbelt streaming channels with clean environments.
+- Fails closed on missing URL elicitation handlers, requires HTTPS with post-DNS `PrivateIPRangeGuard` + domain policy checks for Streamable HTTP, and launches Stdio children solely through Seatbelt channels with clean environments.
 
 ## 3. State & Data Rules
-- Maintains actor-isolated MCP session handles keyed by `(workspaceRootPath, serverID)` in `MCPSessionPool` so switching active chat tabs never disconnects in-flight project servers, and persists OAuth credentials solely via `MCPKeychainStoring`.
+- Maintains actor-isolated single-flight MCP session handles keyed by `(workspaceRootPath, serverID)` in `MCPSessionPool` with timeout session eviction so switching active chat tabs preserves live project servers, and persists OAuth credentials solely via `MCPKeychainStoring`.

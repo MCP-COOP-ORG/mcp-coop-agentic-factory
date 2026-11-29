@@ -50,4 +50,4 @@ Crash-safe ~/.mcp-coop/ storage layer for append-only JSONL session/telemetry le
 - Uses actor isolation or MutexBox (never NSLock or main-actor locks), separates in-memory quota state locks from serialized 0o600 disk writes so concurrent reads never block on I/O, and delegates all API keys/tokens to Keychain contracts.
 
 ## 3. State & Data Rules
-- Owns durable on-disk state under ~/.mcp-coop/ and bounded ring-buffer AsyncStream subscriptions in AgentEventBus.
+- Owns durable on-disk state under ~/.mcp-coop/ and dual-channel `AsyncStream` subscriptions in `AgentEventBus` that deliver unbounded control/audit events alongside bounded `.turnDelta` ring buffers in monotonic sequence order.

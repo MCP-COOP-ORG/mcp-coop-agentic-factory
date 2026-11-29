@@ -139,10 +139,10 @@ package extension ChatSessionStore {
     }
 
     func awaitPendingStickyDismissal(for sessionID: UUID) async {
-        guard let task = stickyDismissTaskBySessionID.removeValue(forKey: sessionID) else {
+        guard let entry = stickyDismissTaskBySessionID.removeValue(forKey: sessionID) else {
             return
         }
-        await task.value
+        await entry.task.value
     }
 
     func applyStickyTransitionForSlashSlug(_ slug: String?, eventID: UUID) {

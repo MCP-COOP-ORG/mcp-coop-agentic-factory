@@ -5,7 +5,7 @@ title: "EngineSandbox — Network Guard"
 summary: "Per-session loopback HTTP/CONNECT egress proxy enforcing project domain allowlists and post-DNS PrivateIPRangeGuard anti-SSRF protection."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -17,6 +17,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/PrivateIPRangeGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService+NetworkIO.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/SandboxEgressProxyService.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService+HTTPCodec.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService+NetworkIO.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService.swift"
 test_files:
@@ -36,7 +37,7 @@ Per-session loopback HTTP/CONNECT egress proxy enforcing project domain allowlis
 - Resolves DNS and blocks connections targeting loopback, RFC1918, CGNAT, link-local, multicast, or cloud metadata IPv4/IPv6 CIDR ranges.
 
 ## 2. Hard Invariants & Boundaries
-- Enforces Proxy-Authorization per session, prevents DNS-rebinding SSRF before socket connect, and runs strictly nonisolated on Network.framework.
+- Enforces per-session Proxy-Authorization, canonicalized plain HTTP Host/Connection headers, non-redirecting pinned-IP TLS SNI upstream delivery in `ZeroSecretGatewayService`, and DNS-rebinding SSRF blocking before socket connect on `Network.framework`.
 
 ## 3. State & Data Rules
-- Holds actor-isolated listener endpoints, per-session `sessionAllowedDomainsBySessionID` allowlists in `SandboxEgressProxyService`, and per-session `placeholdersBySessionID` / `evictSession` secret bindings in `ZeroSecretGatewayService`.
+- Holds actor-isolated single-flight listener endpoints, per-session `sessionAllowedDomainsBySessionID` and `allowedLoopbackPortsBySessionID` allowlists in `SandboxEgressProxyService`, and per-session `placeholdersBySessionID` / `evictSession` secret bindings in `ZeroSecretGatewayService`.

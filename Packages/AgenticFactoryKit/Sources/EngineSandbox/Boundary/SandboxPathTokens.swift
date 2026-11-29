@@ -12,6 +12,7 @@ package enum SandboxTokens: Sendable {
     // MARK: - Иерархия скрытого профиля ~/.mcp-coop/
 
     package static let pathSeparator = "/"
+    package static let maxSymlinkHops: Int = 40
     package static let userProfileRootFolderName = ".mcp-coop"
     package static let configFolderName = "config"
     package static let projectsFolderName = "projects"

@@ -81,7 +81,6 @@ struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
                     .padding(.trailing, DSSpacing.xxs)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .compositingGroup()
                 .clipShape(Rectangle())
             }
         }

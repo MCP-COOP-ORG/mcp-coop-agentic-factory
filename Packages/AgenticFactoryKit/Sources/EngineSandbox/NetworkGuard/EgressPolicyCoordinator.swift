@@ -87,7 +87,8 @@ package final class EgressPolicyCoordinator: Sendable {
         }
 
         let primaryProjectID = activeProjects.first?.id
-        if let existingResolution = hooks.cachedDomainResolution(normalizedDomain, primaryProjectID, sessionID) {
+        if let existingResolution = hooks.cachedDomainResolution(normalizedDomain, primaryProjectID, sessionID),
+           existingResolution != .approveOnce {
             guard existingResolution != .deny else { return false }
             await allowDomainAndCompanionInSessionProxy(normalizedDomain, sessionID: sessionID)
             return true
@@ -121,8 +122,6 @@ package final class EgressPolicyCoordinator: Sendable {
             return false
 
         case .approveOnce:
-            await allowDomainAndCompanionInSessionProxy(normalizedDomain, sessionID: sessionID)
-            hooks.recordDomainResolution(.approveOnce, normalizedDomain, activeProjectID, sessionID)
             return true
 
         case .allowForSession:

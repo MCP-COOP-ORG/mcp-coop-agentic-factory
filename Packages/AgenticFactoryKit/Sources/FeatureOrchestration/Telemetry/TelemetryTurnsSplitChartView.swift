@@ -1,13 +1,48 @@
 // ABOUTME: FeatureOrchestration/Telemetry/TelemetryTurnsSplitChartView.swift
-// ROLE: Верхняя зона обсерватории — сплит-график Swift Charts по ходам T1..TN (14pt от левого края) и Summary.
+// ROLE: Верхняя зона обсерватории — сплит-график Swift Charts по ходам T1..TN (14pt от левого края) и Summary с изоляцией hover.
 // BOUNDARIES: Единственный файл с internal import Charts; использует только готовые проекции Domain и DesignSystem.
-// CONTEXT: Разделяет Hover (мини-тултип слоя сверху) и Click (выбор хода для фильтрации нижней аналитики и трассировки).
+// CONTEXT: Разделяет Hover (TelemetryChartHoverState читает только оверлей) и Click (выбор хода для аналитики и трассировки).
 
 internal import Charts
 import DesignSystem
 import Domain
+import Observation
 import PresentationState
 import SwiftUI
+
+/// Изолированное состояние hover-координат сплит-графика: читается исключительно оверлеем
+/// `TelemetryMiniHoverTooltipOverlay`.
+@Observable
+final class TelemetryChartHoverState {
+    var hoveredSegment: TelemetrySegmentHoverPayload?
+    var hoveredAnchorX: CGFloat?
+    var hoveredAnchorTopY: CGFloat?
+    var splitContainerWidth: CGFloat = 0
+
+    func update(segment: TelemetrySegmentHoverPayload, anchorX: CGFloat, anchorTopY: CGFloat) {
+        if hoveredSegment != segment {
+            hoveredSegment = segment
+        }
+        if hoveredAnchorX != anchorX {
+            hoveredAnchorX = anchorX
+        }
+        if hoveredAnchorTopY != anchorTopY {
+            hoveredAnchorTopY = anchorTopY
+        }
+    }
+
+    func clear() {
+        if hoveredSegment != nil {
+            hoveredSegment = nil
+        }
+        if hoveredAnchorX != nil {
+            hoveredAnchorX = nil
+        }
+        if hoveredAnchorTopY != nil {
+            hoveredAnchorTopY = nil
+        }
+    }
+}
 
 /// Верхняя зона обсерватории: слева скроллируемый stacked bar от левого края, справа закреплённый Summary.
 struct TelemetryTurnsSplitChartView: View {
@@ -49,12 +84,7 @@ struct TelemetryTurnsSplitChartView: View {
     @Environment(OrchestrationStore.self) var orchestrationStore
     @Environment(LanguageManager.self) var injectedLanguageManager: LanguageManager?
 
-    @State var hoveredSegment: TelemetrySegmentHoverPayload?
-    @State var hoveredAnchorX: CGFloat?
-    @State var hoveredAnchorTopY: CGFloat?
-    @State var miniTooltipWidth: CGFloat = Tokens.miniTooltipDefaultWidth
-    @State var miniTooltipHeight: CGFloat = Tokens.miniTooltipDefaultHeight
-    @State var splitContainerWidth: CGFloat = 0
+    @State var hoverState = TelemetryChartHoverState()
     @State var turnsViewportWidth: CGFloat = Tokens.defaultViewportWidth
 
     let snapshot: TelemetryObservatorySnapshot
@@ -77,7 +107,7 @@ struct TelemetryTurnsSplitChartView: View {
             }
         }
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
-            clearHover()
+            hoverState.clear()
         }
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryChartZone)
     }
@@ -191,17 +221,31 @@ struct TelemetryTurnsSplitChartView: View {
         HStack(alignment: .bottom, spacing: DSSpacing.sm) {
             scrollableTurnsChart(colorMap: colorMap)
                 .frame(maxWidth: .infinity)
-            pinnedSummaryChart(colorMap: colorMap)
+            TelemetryPinnedSummaryChartView(
+                snapshot: snapshot,
+                colorMap: colorMap,
+                theme: theme,
+                languageManager: languageManager,
+                hoverState: hoverState
+            ) { selectedTurnID in
+                withAnimation(DSAnimation.micro) {
+                    orchestrationStore.toggleTelemetryTurnSelection(selectedTurnID)
+                }
+            }
+            .equatable()
         }
         .animation(nil, value: snapshot.groupingMode)
         .coordinateSpace(name: Tokens.chartCoordinateSpace)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { newWidth in
-            splitContainerWidth = newWidth
+            hoverState.splitContainerWidth = newWidth
         }
         .overlay(alignment: .topLeading) {
-            miniHoverTooltipOverlay(colorMap: colorMap)
+            TelemetryMiniHoverTooltipOverlay(
+                hoverState: hoverState,
+                colorMap: colorMap
+            )
         }
     }
 
@@ -213,8 +257,20 @@ struct TelemetryTurnsSplitChartView: View {
         return ScrollViewReader { scrollProxy in
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 0) {
-                    turnsChartView(colorMap: colorMap, chartWidth: contentWidth)
-                        .frame(width: contentWidth, height: Tokens.chartHeight)
+                    TelemetryTurnsBarChartView(
+                        snapshot: snapshot,
+                        colorMap: colorMap,
+                        chartWidth: contentWidth,
+                        theme: theme,
+                        languageManager: languageManager,
+                        hoverState: hoverState
+                    ) { turnID in
+                        withAnimation(DSAnimation.micro) {
+                            orchestrationStore.toggleTelemetryTurnSelection(turnID)
+                        }
+                    }
+                    .equatable()
+                    .frame(width: contentWidth, height: Tokens.chartHeight)
                     Color.clear
                         .frame(width: 1, height: 1)
                         .id(Tokens.trailingAnchorID)
@@ -235,31 +291,35 @@ struct TelemetryTurnsSplitChartView: View {
             }
         }
     }
+}
 
-    private func turnsChartView(colorMap: [String: Color], chartWidth: CGFloat) -> some View {
+/// Изолированный `Equatable` левый график ходов: движение мыши не перестраивает `Chart`.
+private struct TelemetryTurnsBarChartView: View, Equatable {
+    private typealias Tokens = TelemetryTurnsSplitChartView.Tokens
+
+    let snapshot: TelemetryObservatorySnapshot
+    let colorMap: [String: Color]
+    let chartWidth: CGFloat
+    let theme: ThemePalette
+    let languageManager: LanguageManager
+    let hoverState: TelemetryChartHoverState
+    let onSelectTurn: (UUID) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.snapshot == rhs.snapshot &&
+            lhs.chartWidth == rhs.chartWidth &&
+            lhs.theme.id == rhs.theme.id &&
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+    }
+
+    var body: some View {
         let maxTurnTokens = max(1, snapshot.turns.map(\.totalTokens).max() ?? 1)
         let yMax = Int(ceil(Double(maxTurnTokens) * Tokens.yScaleHeadroomMultiplier))
         let usablePlotWidth = max(Tokens.barSlotWidth, chartWidth - Tokens.plotTrailingAllowance)
         let minVisibleSlots = max(snapshot.turns.count, Int(floor(usablePlotWidth / Tokens.barSlotWidth)))
         let xIndices = snapshot.turns.indices.map(\.self)
 
-        return turnsBarChart(colorMap: colorMap)
-            .padding(.top, Tokens.chartTopPadding)
-            .chartXScale(domain: -Tokens.slotHalfExtent ... (Double(max(1, minVisibleSlots)) - Tokens.slotHalfExtent))
-            .chartYScale(domain: 0 ... yMax)
-            .chartYAxis { turnsYAxis }
-            .chartXAxis { turnsXAxis(xIndices: xIndices) }
-            .chartOverlay { proxy in
-                GeometryReader { geometry in
-                    Rectangle().fill(Color.clear).contentShape(Rectangle()).pointingHandCursor()
-                        .onContinuousHover { handleTurnsHover(phase: $0, proxy: proxy, geometry: geometry) }
-                        .onTapGesture { handleTurnsTap(at: $0, proxy: proxy, geometry: geometry) }
-                }
-            }
-    }
-
-    private func turnsBarChart(colorMap: [String: Color]) -> some View {
-        Chart {
+        return Chart {
             ForEach(Array(snapshot.turns.enumerated()), id: \.element.id) { idx, turn in
                 ForEach(TelemetryNestedBarLayout.layers(for: turn.segments)) { layer in
                     RectangleMark(
@@ -268,8 +328,14 @@ struct TelemetryTurnsSplitChartView: View {
                         yEnd: .value(Tokens.tokensAxisKey, layer.value),
                         width: .fixed(Tokens.barWidth)
                     )
-                    .foregroundStyle(layerFillColor(for: layer, turn: turn, colorMap: colorMap))
-                    .clipShape(barLayerClipShape())
+                    .foregroundStyle(TelemetryTurnsSplitChartStyle.layerFillColor(
+                        for: layer,
+                        turn: turn,
+                        snapshot: snapshot,
+                        colorMap: colorMap,
+                        theme: theme
+                    ))
+                    .clipShape(TelemetryTurnsSplitChartStyle.barLayerClipShape())
                 }
 
                 if turn.isRunning {
@@ -277,6 +343,18 @@ struct TelemetryTurnsSplitChartView: View {
                         .foregroundStyle(theme.accentPrimary.opacity(DSOpacity.borderTint))
                         .lineStyle(StrokeStyle(lineWidth: Tokens.activeRingStroke, dash: Tokens.runningRuleDash))
                 }
+            }
+        }
+        .padding(.top, Tokens.chartTopPadding)
+        .chartXScale(domain: -Tokens.slotHalfExtent ... (Double(max(1, minVisibleSlots)) - Tokens.slotHalfExtent))
+        .chartYScale(domain: 0 ... yMax)
+        .chartYAxis { turnsYAxis }
+        .chartXAxis { turnsXAxis(xIndices: xIndices) }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(Color.clear).contentShape(Rectangle()).pointingHandCursor()
+                    .onContinuousHover { handleTurnsHover(phase: $0, proxy: proxy, geometry: geometry) }
+                    .onTapGesture { handleTurnsTap(at: $0, proxy: proxy, geometry: geometry) }
             }
         }
     }
@@ -314,28 +392,30 @@ struct TelemetryTurnsSplitChartView: View {
 
     private func handleTurnsHover(phase: HoverPhase, proxy: ChartProxy, geometry: GeometryProxy) {
         guard case let .active(location) = phase, let plotFrame = proxy.plotFrame else {
-            clearHover()
+            hoverState.clear()
             return
         }
         let plotOrigin = geometry[plotFrame].origin
         let localX = location.x - plotOrigin.x
         let localY = location.y - plotOrigin.y
         guard let rawIndex = proxy.value(atX: localX, as: Double.self) else {
-            clearHover(); return
+            hoverState.clear(); return
         }
         let idx = Int(rawIndex.rounded())
         guard snapshot.turns.indices.contains(idx) else {
-            clearHover(); return
+            hoverState.clear(); return
         }
         let turn = snapshot.turns[idx]
         guard let yVal = proxy.value(atY: localY, as: Double.self),
               let layer = TelemetryNestedBarLayout.layerAt(yValue: yVal, in: turn.segments) else {
-            clearHover(); return
+            hoverState.clear(); return
         }
         let spaceFrame = geometry.frame(in: .named(Tokens.chartCoordinateSpace))
-        hoveredAnchorX = spaceFrame.minX + location.x
-        hoveredAnchorTopY = spaceFrame.minY + location.y
-        hoveredSegment = hoverPayload(for: layer)
+        hoverState.update(
+            segment: TelemetryTurnsSplitChartStyle.hoverPayload(for: layer, languageManager: languageManager),
+            anchorX: spaceFrame.minX + location.x,
+            anchorTopY: spaceFrame.minY + location.y
+        )
     }
 
     private func handleTurnsTap(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
@@ -345,10 +425,6 @@ struct TelemetryTurnsSplitChartView: View {
         guard let rawIndex = proxy.value(atX: localX, as: Double.self) else { return }
         let idx = Int(rawIndex.rounded())
         guard snapshot.turns.indices.contains(idx) else { return }
-
-        let turn = snapshot.turns[idx]
-        withAnimation(DSAnimation.micro) {
-            orchestrationStore.toggleTelemetryTurnSelection(turn.turnID)
-        }
+        onSelectTurn(snapshot.turns[idx].turnID)
     }
 }

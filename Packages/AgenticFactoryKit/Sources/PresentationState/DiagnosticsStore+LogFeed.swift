@@ -129,6 +129,10 @@ package enum DiagnosticsLogFeedItem: Identifiable, Sendable, Equatable {
 package extension DiagnosticsStore {
     /// Единая отфильтрованная и отсортированная лента логов активности и событий безопасности.
     var filteredLogFeedItems: [DiagnosticsLogFeedItem] {
+        _ = logFeedRevision
+        if let cached = cachedFilteredLogFeedItems {
+            return cached
+        }
         let activityItems = logs.map(DiagnosticsLogFeedItem.activity)
         let securityItems = securityAuditEvents.map(DiagnosticsLogFeedItem.security)
         let filtered = (activityItems + securityItems).filter { item in
@@ -136,18 +140,32 @@ package extension DiagnosticsStore {
             let matchesActor = selectedActorFilter == nil || item.actorTag == selectedActorFilter
             return matchesKind && matchesActor
         }
-        return sortLogFeedItems(filtered, by: logSortOrder)
+        let sorted = sortLogFeedItems(filtered, by: logSortOrder)
+        cachedFilteredLogFeedItems = sorted
+        return sorted
     }
 
     /// Уникальные теги акторов, реально присутствующие в логах, в детерминированном порядке (`MA`, `SA-1`, `SA-2`,
     /// ...).
     var availableLogActors: [AgentActorTag] {
-        Self.sortedUniqueActors(logs.map(\.actorTag), including: selectedActorFilter)
+        _ = logFeedRevision
+        if let cached = cachedAvailableLogActors {
+            return cached
+        }
+        let computed = Self.sortedUniqueActors(logs.map(\.actorTag), including: selectedActorFilter)
+        cachedAvailableLogActors = computed
+        return computed
     }
 
     /// Уникальные теги акторов, реально присутствующие в артефактах, в детерминированном порядке.
     var availableArtifactActors: [AgentActorTag] {
-        Self.sortedUniqueActors(artifacts.map(\.actorTag), including: selectedArtifactActorFilter)
+        _ = artifactsRevision
+        if let cached = cachedAvailableArtifactActors {
+            return cached
+        }
+        let computed = Self.sortedUniqueActors(artifacts.map(\.actorTag), including: selectedArtifactActorFilter)
+        cachedAvailableArtifactActors = computed
+        return computed
     }
 
     /// Общее количество записей в памяти (активность + аудит безопасности).

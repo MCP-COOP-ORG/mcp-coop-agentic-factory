@@ -1,46 +1,104 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineWidget+Blocks.swift
-// ROLE: Рендеринг хронологических блоков сообщений пользователя, агента, сегментов хода и системных карточек ошибок.
-// BOUNDARIES: Расширение ChatTimelineWidget поверх DesignSystem, Domain и PresentationState без обращений к Engine*.
-// CONTEXT: Выделяет построение строк ленты и сегментов хода для соблюдения лимита размера файлов в модуле FeatureChat.
+// ROLE: Изолированная секция истории сообщений ленты чата и рендеринг бабблов пользователя, агента и карточек ошибок.
+// BOUNDARIES: Читает только историю сообщений и флаги сворачивания в ChatSessionStore без подписки на живой стрим.
+// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
 import DesignSystem
 import Domain
 import PresentationState
 import SwiftUI
 
-extension ChatTimelineWidget {
-    func userMessageBlock(
-        _ message: ConversationMessage,
-        at index: Int,
-        lastFileChangeIndex: Int?
-    ) -> some View {
-        let hasFileChangesOnward = lastFileChangeIndex.map { $0 >= index } ?? false
-        var effectiveMessage = message
-        if chatSession.isTurnInFlight, chatSession.activeUserMessageID == message.id {
-            effectiveMessage.deliveryStatus = .inProgress
-        }
+/// Изолированная секция завершённых и исторических сообщений ленты чата (не пересчитывается на чанках стриминга).
+struct ChatHistoryMessagesSectionView: View {
+    @Environment(ChatSessionStore.self) private var chatSession
 
-        return ChatUserTurnBubbleView(
-            message: effectiveMessage,
-            hasFileChangesFromTurnOnward: hasFileChangesOnward,
-            containerWidth: scrollViewportSize.width,
-            languageManager: languageManager,
-            onRevealInFinder: { path in
-                chatSession.revealFileInFinder(path)
-            },
-            onConfirmUndo: { id, revertFiles in
-                Task {
-                    _ = await chatSession.confirmUndo(for: id, revertFileChanges: revertFiles)
-                }
-            }
-        )
-        .equatable()
+    let containerWidth: CGFloat
+    let viewportHeight: CGFloat
+    let languageManager: LanguageManager
+    let scrollSpyStorage: ChatScrollSpyStorage
+    let onScheduleScrollSpy: () -> Void
+
+    var body: some View {
+        let messages = chatSession.messages
+        let lastFileChangeIndex = messages.lastIndex(where: \.hasFileChangesInTurn)
+        let lastSystemStatusIndex = messages.lastIndex(where: { $0.role == .systemStatus })
+
+        ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+            trackMessageVisibility(
+                messageBlockView(
+                    message,
+                    in: messages,
+                    at: index,
+                    lastFileChangeIndex: lastFileChangeIndex,
+                    lastSystemStatusIndex: lastSystemStatusIndex
+                ),
+                messageID: message.id
+            )
+            .id(message.id)
+        }
     }
 
-    func agentMessageBlock(_ message: ConversationMessage, at index: Int) -> some View {
-        let groupPosition = agentGroupPosition(at: index)
+    private func trackMessageVisibility(_ content: some View, messageID: UUID) -> some View {
+        content.onGeometryChange(
+            for: ChatTimelineScrollSpy.VisibleSpan?.self
+        ) { geo in
+            let frame = geo.frame(in: .named(ChatTimelineWidget.Tokens.scrollCoordinateSpace))
+            guard frame.maxY > 0, frame.minY < max(1, viewportHeight) else {
+                return nil
+            }
+            return ChatTimelineScrollSpy.VisibleSpan(
+                minY: ChatTimelineScrollSpy.VisibleSpan.quantized(frame.minY),
+                maxY: ChatTimelineScrollSpy.VisibleSpan.quantized(frame.maxY)
+            )
+        } action: { span in
+            if let span {
+                scrollSpyStorage.visibleMessageSpans[messageID] = span
+            } else {
+                scrollSpyStorage.visibleMessageSpans.removeValue(forKey: messageID)
+            }
+            onScheduleScrollSpy()
+        }
+    }
+
+    @ViewBuilder
+    private func messageBlockView(
+        _ message: ConversationMessage,
+        in messages: [ConversationMessage],
+        at index: Int,
+        lastFileChangeIndex: Int?,
+        lastSystemStatusIndex: Int?
+    ) -> some View {
+        switch message.role {
+        case .user:
+            let hasFileChangesOnward = lastFileChangeIndex.map { $0 >= index } ?? false
+            ChatUserMessageRowHostView(
+                message: message,
+                hasFileChangesFromTurnOnward: hasFileChangesOnward,
+                containerWidth: containerWidth,
+                languageManager: languageManager
+            )
+        case .agent:
+            agentMessageBlock(message, in: messages, at: index)
+        case .systemStatus:
+            if let turnError = message.turnError {
+                ChatSystemStatusRowHostView(
+                    messageID: message.id,
+                    turnError: turnError,
+                    isLatestSystemStatus: lastSystemStatusIndex == index,
+                    languageManager: languageManager
+                )
+            }
+        }
+    }
+
+    private func agentMessageBlock(
+        _ message: ConversationMessage,
+        in messages: [ConversationMessage],
+        at index: Int
+    ) -> some View {
+        let groupPosition = agentGroupPosition(in: messages, at: index)
         let layout = ChatAgentBubbleLayoutContext(
-            containerWidth: scrollViewportSize.width,
+            containerWidth: containerWidth,
             groupPosition: groupPosition,
             isActorActive: false
         )
@@ -63,8 +121,7 @@ extension ChatTimelineWidget {
             operationsStripView(
                 messageID: message.id,
                 steps: message.externalHookSteps,
-                durationMs: message.externalHookSteps.compactMap(\.durationMilliseconds).reduce(0, +),
-                isStreaming: false
+                durationMs: message.externalHookSteps.compactMap(\.durationMilliseconds).reduce(0, +)
             )
         }
         let lastTextSegmentID = message.timelineSegments.last(where: \.isText)?.id
@@ -74,8 +131,7 @@ extension ChatTimelineWidget {
                 operationsStripView(
                     messageID: segmentID,
                     steps: items,
-                    durationMs: items.compactMap(\.durationMilliseconds).reduce(0, +),
-                    isStreaming: false
+                    durationMs: items.compactMap(\.durationMilliseconds).reduce(0, +)
                 )
             case let .text(segmentID, content, _):
                 chronologicalTextSegmentBubble(
@@ -133,8 +189,7 @@ extension ChatTimelineWidget {
             operationsStripView(
                 messageID: message.id,
                 steps: allSteps,
-                durationMs: message.resolvedWorkedDurationMilliseconds,
-                isStreaming: false
+                durationMs: message.resolvedWorkedDurationMilliseconds
             )
         }
 
@@ -153,21 +208,22 @@ extension ChatTimelineWidget {
         }
     }
 
-    func operationsStripView(
+    private func operationsStripView(
         messageID: UUID,
         steps: [ConversationAgentStepItem],
-        durationMs: Int,
-        isStreaming: Bool
+        durationMs: Int
     ) -> some View {
-        ChatOperationsStripView(
+        let stepIDs = Set(steps.map(\.id))
+        let scopedExpandedStepIDs = chatSession.expandedStepIDs.intersection(stepIDs)
+        return ChatOperationsStripView(
             messageID: messageID,
             steps: steps,
             totalDurationMilliseconds: durationMs,
-            isStreaming: isStreaming,
-            isGroupExpanded: isStreaming ? true : chatSession.isStepGroupExpanded(for: messageID),
-            expandedStepIDs: chatSession.expandedStepIDs,
+            isStreaming: false,
+            isGroupExpanded: chatSession.isStepGroupExpanded(for: messageID),
+            expandedStepIDs: scopedExpandedStepIDs,
             languageManager: languageManager,
-            onToggleGroup: isStreaming ? {} : { chatSession.toggleStepGroupExpansion(for: messageID) },
+            onToggleGroup: { chatSession.toggleStepGroupExpansion(for: messageID) },
             onToggleStep: { stepID in chatSession.toggleStepDetailExpansion(for: stepID) },
             onRevealInFinder: { path in chatSession.revealFileInFinder(path) },
             onOpenLiveBrowser: { chatSession.openLiveBrowser() }
@@ -175,80 +231,21 @@ extension ChatTimelineWidget {
         .equatable()
     }
 
-    @ViewBuilder
-    func systemStatusBlock(
-        _ message: ConversationMessage,
-        at index: Int,
-        lastSystemStatusIndex: Int?
-    ) -> some View {
-        if let turnError = message.turnError {
-            let isLatestSystemStatus = lastSystemStatusIndex == index
-            let showsQueueControls = isLatestSystemStatus && chatSession.isQueuePaused && !chatSession.queuedPrompts
-                .isEmpty
-            ChatErrorCenterCardView(
-                messageID: message.id,
-                errorInfo: turnError,
-                showsQueueControls: showsQueueControls,
-                languageManager: languageManager,
-                actions: ChatErrorRecoveryActions(
-                    onRetry: turnError.sourceUserMessageID.map { sourceID in
-                        { Task { await chatSession.retryFailedTurn(sourceUserMessageID: sourceID) } }
-                    },
-                    onResumeQueue: { Task { await chatSession.resumePausedQueue() } },
-                    onClearQueue: { chatSession.clearPausedQueue() }
-                )
-            )
-            .equatable()
-        }
-    }
-
-    @ViewBuilder
-    func liveTimelineEntryView(_ entry: ChatLiveTimelineEntry) -> some View {
-        switch entry {
-        case let .text(id, actorTag, actorRoleTitle, text):
-            let streamingMessage = ConversationMessage(
-                id: id,
-                role: .agent,
-                text: text,
-                isStreaming: true,
-                actorTag: actorTag,
-                actorRoleTitle: actorRoleTitle ?? actorTag.defaultRoleTitle
-            )
-            ChatAgentTurnBubbleView(
-                message: streamingMessage,
-                languageManager: languageManager,
-                layout: ChatAgentBubbleLayoutContext(
-                    containerWidth: scrollViewportSize.width,
-                    groupPosition: .standalone,
-                    isActorActive: true
-                )
-            )
-            .equatable()
-        case let .steps(id, _, items):
-            operationsStripView(
-                messageID: id,
-                steps: items,
-                durationMs: 0,
-                isStreaming: true
-            )
-        }
-    }
-
-    private func agentGroupPosition(at index: Int) -> AgentBubbleGroupPosition {
-        let current = chatSession.messages[index]
+    private func agentGroupPosition(in messages: [ConversationMessage], at index: Int) -> AgentBubbleGroupPosition {
+        let current = messages[index]
         guard current.role == .agent, current.compactionSummary == nil else {
             return .standalone
         }
         let hasPrevSameActor: Bool = {
             guard index > 0 else { return false }
-            let prev = chatSession.messages[index - 1]
+            let prev = messages[index - 1]
             let currentHasSteps = !(current.externalHookSteps + current.executionSteps).isEmpty
             return prev.role == .agent && prev.compactionSummary == nil &&
                 prev.actorTag == current.actorTag && !currentHasSteps
         }()
         let hasNextSameActor: Bool = {
-            guard index + 1 < chatSession.messages.count else { return false }
-            let next = chatSession.messages[index + 1]
+            guard index + 1 < messages.count else { return false }
+            let next = messages[index + 1]
             let nextHasSteps = !(next.externalHookSteps + next.executionSteps).isEmpty
             return next.role == .agent && next.compactionSummary == nil &&
                 next.actorTag == current.actorTag && !nextHasSteps
@@ -259,5 +256,69 @@ extension ChatTimelineWidget {
         case (true, true): return .middle
         case (true, false): return .last
         }
+    }
+}
+
+/// Тонкая обёртка для баббла пользователя, изолирующая чтение `isTurnInFlight`/`activeUserMessageID`.
+private struct ChatUserMessageRowHostView: View {
+    @Environment(ChatSessionStore.self) private var chatSession
+
+    let message: ConversationMessage
+    let hasFileChangesFromTurnOnward: Bool
+    let containerWidth: CGFloat
+    let languageManager: LanguageManager
+
+    var body: some View {
+        var effectiveMessage = message
+        if message.deliveryStatus == .inProgress ||
+            (chatSession.activeUserMessageID == message.id && chatSession.isTurnInFlight) {
+            effectiveMessage.deliveryStatus = .inProgress
+        }
+
+        return ChatUserTurnBubbleView(
+            message: effectiveMessage,
+            hasFileChangesFromTurnOnward: hasFileChangesFromTurnOnward,
+            containerWidth: containerWidth,
+            languageManager: languageManager,
+            onRevealInFinder: { path in
+                chatSession.revealFileInFinder(path)
+            },
+            onConfirmUndo: { id, revertFiles in
+                Task {
+                    _ = await chatSession.confirmUndo(for: id, revertFileChanges: revertFiles)
+                }
+            }
+        )
+        .equatable()
+    }
+}
+
+/// Тонкая обёртка для системной карточки ошибки, изолирующая чтение состояния паузы очереди.
+private struct ChatSystemStatusRowHostView: View {
+    @Environment(ChatSessionStore.self) private var chatSession
+
+    let messageID: UUID
+    let turnError: ConversationTurnErrorInfo
+    let isLatestSystemStatus: Bool
+    let languageManager: LanguageManager
+
+    var body: some View {
+        let showsQueueControls = isLatestSystemStatus
+            && chatSession.isQueuePaused
+            && !chatSession.queuedPrompts.isEmpty
+        ChatErrorCenterCardView(
+            messageID: messageID,
+            errorInfo: turnError,
+            showsQueueControls: showsQueueControls,
+            languageManager: languageManager,
+            actions: ChatErrorRecoveryActions(
+                onRetry: turnError.sourceUserMessageID.map { sourceID in
+                    { Task { await chatSession.retryFailedTurn(sourceUserMessageID: sourceID) } }
+                },
+                onResumeQueue: { Task { await chatSession.resumePausedQueue() } },
+                onClearQueue: { chatSession.clearPausedQueue() }
+            )
+        )
+        .equatable()
     }
 }

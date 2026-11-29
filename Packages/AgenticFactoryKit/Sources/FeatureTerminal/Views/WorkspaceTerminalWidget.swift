@@ -1,5 +1,5 @@
-// ABOUTME: Slot-ready SwiftUI widget hosting the interactive PTY terminal for the active session.
-// ROLE: Connects ProjectsStore.selectedSession to TerminalSessionPool with a decoupled bottom control bar (WorkspaceTerminalControlBarView).
+// ABOUTME: FeatureTerminal/Views/WorkspaceTerminalWidget.swift
+// ROLE: Slot-ready SwiftUI widget hosting the interactive PTY terminal for the active session.
 // BOUNDARIES: Pure SwiftUI entry point; zero SwiftTerm or AppKit types exposed in package signatures.
 // CONTEXT: Mounted in WorkbenchShell's bottom .terminal tab via AppComposition.
 
@@ -7,6 +7,11 @@ package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
+
+private struct TerminalSessionSyncKey: Equatable {
+    let sessionID: UUID
+    let workingDirectoryPath: String
+}
 
 package struct WorkspaceTerminalWidget: View {
     @Environment(ProjectsStore.self) private var projectsStore
@@ -27,20 +32,29 @@ package struct WorkspaceTerminalWidget: View {
     package var body: some View {
         if let session = projectsStore.selectedSession {
             let workingDirectory = session.authority.rootDirectoryURL
-            let controller = pool.controller(
-                for: session.id,
+            let _ = pool.activeSessionIDs
+            let controller = pool.existingController(for: session.id)
+            let syncKey = TerminalSessionSyncKey(
+                sessionID: session.id,
                 workingDirectoryPath: workingDirectory.path
             )
+
             VStack(spacing: .zero) {
-                TerminalSurfaceRepresentable(
-                    controller: controller,
-                    theme: theme
-                )
+                Group {
+                    if let controller {
+                        TerminalSurfaceRepresentable(
+                            controller: controller,
+                            theme: theme
+                        )
+                        .onTapGesture {
+                            controller.focus()
+                        }
+                    } else {
+                        Color.clear
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    controller.focus()
-                }
 
                 if showsStatusBar {
                     DSDivider()
@@ -49,6 +63,12 @@ package struct WorkspaceTerminalWidget: View {
                         .padding(.horizontal, DSSpacing.sm)
                         .padding(.vertical, DSSpacing.xs)
                 }
+            }
+            .task(id: syncKey) {
+                _ = pool.controller(
+                    for: syncKey.sessionID,
+                    workingDirectoryPath: syncKey.workingDirectoryPath
+                )
             }
             .accessibilityIdentifier(AppAccessibilityIDs.Terminal.container)
         } else {
@@ -80,7 +100,12 @@ package struct WorkspaceTerminalControlBarView: View {
             let workingDirectory = session.authority.rootDirectoryURL
             let directoryName = workingDirectory.lastPathComponent
             let fullPath = workingDirectory.path
-            let controller = pool.controller(for: session.id, workingDirectoryPath: fullPath)
+            let _ = pool.activeSessionIDs
+            let controller = pool.existingController(for: session.id)
+            let syncKey = TerminalSessionSyncKey(
+                sessionID: session.id,
+                workingDirectoryPath: fullPath
+            )
 
             HStack(spacing: DSSpacing.xs) {
                 WorkbenchBreadcrumbButton(
@@ -92,7 +117,7 @@ package struct WorkspaceTerminalControlBarView: View {
                 ) {}
                     .optionalHelp(fullPath)
 
-                if !controller.isShellRunning {
+                if let controller, !controller.isShellRunning {
                     DSBadge(
                         text: AppStrings.Terminal.previewModeBadge(manager: languageManager),
                         tone: .info
@@ -101,37 +126,56 @@ package struct WorkspaceTerminalControlBarView: View {
 
                 Spacer(minLength: DSSpacing.xs)
 
-                HStack(spacing: DSSpacing.md) {
-                    Button {
-                        controller.clearBuffer()
-                    } label: {
-                        DSButtonLabel(leadingSymbol: AppSymbols.trash)
-                    }
-                    .buttonStyle(.ds(.bare(
-                        tone: .danger,
-                        size: .m,
-                        behavior: DSButtonBehavior(
-                            tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager)
-                        )
-                    )))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Terminal.clearButton)
-
-                    Button {
-                        controller.restartShell()
-                    } label: {
-                        DSButtonLabel(leadingSymbol: AppSymbols.refresh)
-                    }
-                    .buttonStyle(.ds(.bare(
-                        tone: .neutral,
-                        size: .m,
-                        behavior: DSButtonBehavior(
-                            tooltip: AppStrings.Terminal.restartShellTooltip(manager: languageManager)
-                        )
-                    )))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Terminal.restartButton)
-                }
+                terminalActionButtons(controller: controller, sessionID: session.id, fullPath: fullPath)
+            }
+            .task(id: syncKey) {
+                _ = pool.controller(
+                    for: syncKey.sessionID,
+                    workingDirectoryPath: syncKey.workingDirectoryPath
+                )
             }
             .accessibilityIdentifier(AppAccessibilityIDs.Terminal.statusBar)
+        }
+    }
+
+    private func terminalActionButtons(
+        controller: TerminalSessionController?,
+        sessionID: UUID,
+        fullPath: String
+    ) -> some View {
+        HStack(spacing: DSSpacing.md) {
+            Button {
+                controller?.clearBuffer()
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.trash)
+            }
+            .buttonStyle(.ds(.bare(
+                tone: .danger,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Terminal.clearBufferTooltip(manager: languageManager)
+                )
+            )))
+            .disabled(controller == nil)
+            .accessibilityIdentifier(AppAccessibilityIDs.Terminal.clearButton)
+
+            Button {
+                let resolved = controller ?? pool.controller(
+                    for: sessionID,
+                    workingDirectoryPath: fullPath
+                )
+                resolved.restartShell()
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.refresh)
+            }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    tooltip: AppStrings.Terminal.restartShellTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Terminal.restartButton)
         }
     }
 }

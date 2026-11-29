@@ -8,6 +8,12 @@ import DesignSystem
 import Domain
 import PresentationState
 
+/// Не-наблюдаемое хранилище геометрии бусин якорной полосы без каскадной перерисовки SwiftUI `body`.
+@MainActor
+private final class AnchorRailGeometryStorage {
+    var segmentMidYByID: [String: CGFloat] = [:]
+}
+
 /// Компактная полоса якорной навигации в левом гаттере `TabbedCardContainer`.
 package struct ChatPromptAnchorRailView: View {
     private nonisolated enum Tokens {
@@ -32,7 +38,7 @@ package struct ChatPromptAnchorRailView: View {
     @State private var hidePreviewTask: Task<Void, Never>?
     @State private var railHeight: CGFloat = 0
     @State private var previewCardHeight: CGFloat = 0
-    @State private var segmentMidYByID: [String: CGFloat] = [:]
+    @State private var geometryStorage = AnchorRailGeometryStorage()
 
     package init() {}
 
@@ -40,7 +46,7 @@ package struct ChatPromptAnchorRailView: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var segments: [ChatAnchorRailSegment] {
+    private func computeSegments() -> [ChatAnchorRailSegment] {
         let prompts = chatSession.messages
             .filter { $0.role == .user }
             .map { message in
@@ -54,12 +60,13 @@ package struct ChatPromptAnchorRailView: View {
         )
     }
 
-    private var activeHoveredSegment: ChatAnchorRailSegment? {
+    private func activeHoveredSegment(in segments: [ChatAnchorRailSegment]) -> ChatAnchorRailSegment? {
         guard let hoveredSegmentID else { return nil }
         return segments.first { $0.id == hoveredSegmentID }
     }
 
     package var body: some View {
+        let segments = computeSegments()
         if !segments.isEmpty {
             VStack(spacing: DSChatMetrics.anchorRailSpacing) {
                 ForEach(segments) { segment in
@@ -75,7 +82,7 @@ package struct ChatPromptAnchorRailView: View {
                 railHeight = newHeight
             }
             .overlay(alignment: .topLeading) {
-                if let segment = activeHoveredSegment {
+                if let segment = activeHoveredSegment(in: segments) {
                     floatingPreviewOverlay(for: segment)
                         .transition(.opacity)
                 }
@@ -83,7 +90,7 @@ package struct ChatPromptAnchorRailView: View {
             .animation(DSAnimation.hover, value: hoveredSegmentID)
             .onChange(of: chatSession.activeSessionID) { _, _ in
                 resetHoverState()
-                segmentMidYByID.removeAll()
+                geometryStorage.segmentMidYByID.removeAll()
             }
             .onDisappear {
                 resetHoverState()
@@ -147,7 +154,7 @@ package struct ChatPromptAnchorRailView: View {
         .onGeometryChange(for: CGFloat.self) { geo in
             geo.frame(in: .named(Tokens.railCoordinateSpace)).midY
         } action: { midY in
-            segmentMidYByID[segmentID] = midY
+            geometryStorage.segmentMidYByID[segmentID] = midY
         }
         .onHover { hovering in
             handleBeadHover(hovering, segmentID: segmentID)
@@ -156,7 +163,7 @@ package struct ChatPromptAnchorRailView: View {
     }
 
     private func floatingPreviewOverlay(for segment: ChatAnchorRailSegment) -> some View {
-        let midY = segmentMidYByID[segment.id] ?? (railHeight / 2)
+        let midY = geometryStorage.segmentMidYByID[segment.id] ?? (railHeight / 2)
         let isGroup = if case .foldedGroup = segment {
             true
         } else {

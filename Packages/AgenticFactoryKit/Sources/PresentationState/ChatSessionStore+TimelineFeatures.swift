@@ -206,26 +206,7 @@ package extension ChatSessionStore {
             } else {
                 state.liveStreamingSteps.append(step)
             }
-            upsertChronologicalStep(step, into: &state.liveTimelineEntries)
-        }
-    }
-
-    private func upsertChronologicalStep(
-        _ step: ConversationAgentStepItem,
-        into entries: inout [ChatLiveTimelineEntry]
-    ) {
-        for index in entries.indices {
-            guard case let .steps(id, actorTag, items) = entries[index],
-                  let stepIndex = items.firstIndex(where: { $0.id == step.id }) else { continue }
-            var updatedItems = items
-            updatedItems[stepIndex] = step
-            entries[index] = .steps(id: id, actorTag: actorTag, items: updatedItems)
-            return
-        }
-        if case let .steps(id, lastActor, items) = entries.last, lastActor == step.actorTag {
-            entries[entries.count - 1] = .steps(id: id, actorTag: lastActor, items: items + [step])
-        } else {
-            entries.append(.steps(id: UUID(), actorTag: step.actorTag, items: [step]))
+            state.upsertChronologicalStep(step)
         }
     }
 

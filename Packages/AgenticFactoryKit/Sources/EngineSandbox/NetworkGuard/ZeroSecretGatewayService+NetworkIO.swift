@@ -7,6 +7,7 @@ package import Domain
 import Dispatch
 import Foundation
 import Network
+import Security
 import Synchronization
 
 package extension ZeroSecretGatewayService {
@@ -70,25 +71,43 @@ extension ZeroSecretGatewayService {
     }
 
     func awaitListenerReady(_ nwListener: NWListener) async throws -> UInt16 {
-        try await withCheckedThrowingContinuation { continuation in
-            let resumed = LockedFlag()
-            nwListener.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    guard resumed.claim() else { return }
-                    if let port = nwListener.port?.rawValue, port > 0 {
-                        continuation.resume(returning: port)
-                    } else {
-                        continuation.resume(throwing: SandboxEgressProxyError.missingAssignedPort)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let resumed = LockedFlag()
+                nwListener.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        guard resumed.claim() else { return }
+                        nwListener.stateUpdateHandler = nil
+                        if let port = nwListener.port?.rawValue, port > 0 {
+                            continuation.resume(returning: port)
+                        } else {
+                            continuation.resume(throwing: SandboxEgressProxyError.missingAssignedPort)
+                        }
+                    case let .failed(error):
+                        guard resumed.claim() else { return }
+                        nwListener.stateUpdateHandler = nil
+                        continuation.resume(throwing: error)
+                    case .cancelled:
+                        guard resumed.claim() else { return }
+                        nwListener.stateUpdateHandler = nil
+                        continuation.resume(throwing: CancellationError())
+                    default:
+                        break
                     }
-                case let .failed(error):
-                    guard resumed.claim() else { return }
-                    continuation.resume(throwing: error)
-                default:
-                    break
                 }
+                if Task.isCancelled {
+                    if resumed.claim() {
+                        nwListener.stateUpdateHandler = nil
+                        nwListener.cancel()
+                        continuation.resume(throwing: CancellationError())
+                    }
+                    return
+                }
+                nwListener.start(queue: networkQueue)
             }
-            nwListener.start(queue: networkQueue)
+        } onCancel: {
+            nwListener.cancel()
         }
     }
 
@@ -157,37 +176,13 @@ extension ZeroSecretGatewayService {
         }
     }
 
-    static func parseRawHTTPRequest(_ data: Data) -> ParsedHTTPRequest? {
-        guard let rawText = String(data: data, encoding: .utf8),
-              let separatorRange = rawText.range(of: Wire.headerBodySeparator) else {
-            return nil
-        }
-        let headerSection = String(rawText[..<separatorRange.lowerBound])
-        let bodyText = String(rawText[separatorRange.upperBound...])
-        let lines = headerSection.components(separatedBy: Wire.lineSeparator)
-        guard let requestLine = lines.first else { return nil }
-        let parts = requestLine.split(separator: " ")
-        guard parts.count >= 2 else { return nil }
-
-        var headers: [String: String] = [:]
-        for line in lines.dropFirst() {
-            guard let colonIndex = line.firstIndex(of: ":") else { continue }
-            let key = line[..<colonIndex].trimmingCharacters(in: .whitespacesAndNewlines)
-            let value = line[line.index(after: colonIndex)...].trimmingCharacters(in: .whitespacesAndNewlines)
-            headers[key] = value
-        }
-        return ParsedHTTPRequest(
-            method: String(parts[0]),
-            path: String(parts[1]),
-            headers: headers,
-            body: Data(bodyText.utf8)
-        )
-    }
-
     struct ForwardRequestInput {
         let method: String
         let baseURL: URL
         let subpath: String
+        let targetHost: String
+        let targetPort: UInt16
+        let resolvedIP: String
         let binding: ZeroSecretServiceBinding
         let secret: String
         let normalizedHeaders: [String: String]
@@ -225,20 +220,33 @@ extension ZeroSecretGatewayService {
         )
 
         do {
-            let (data, response) = try await urlSession.data(for: request)
-            let httpResponse = response as? HTTPURLResponse
-            let statusCode = httpResponse?.statusCode ?? SandboxTokens.zeroSecretHTTPStatusOK
-            var responseHeaders: [String: String] = [:]
-            if let contentType = httpResponse?.value(forHTTPHeaderField: Wire.contentTypeHeader) {
-                responseHeaders[Wire.contentTypeHeader] = contentType
+            if usesCustomURLSession {
+                let (data, response) = try await urlSession.data(for: request)
+                return buildResponse(from: data, urlResponse: response)
             }
-            return ZeroSecretHTTPResponse(statusCode: statusCode, headers: responseHeaders, body: data)
+            return try await performPinnedTLSRequest(
+                request: request,
+                targetURL: targetURL,
+                targetHost: input.targetHost,
+                targetPort: input.targetPort,
+                resolvedIP: input.resolvedIP
+            )
         } catch {
             return ZeroSecretHTTPResponse(
                 statusCode: SandboxTokens.zeroSecretHTTPStatusBadGateway,
                 body: Data("Upstream request failed".utf8)
             )
         }
+    }
+
+    private func buildResponse(from data: Data, urlResponse: URLResponse) -> ZeroSecretHTTPResponse {
+        let httpResponse = urlResponse as? HTTPURLResponse
+        let statusCode = httpResponse?.statusCode ?? SandboxTokens.zeroSecretHTTPStatusOK
+        var responseHeaders: [String: String] = [:]
+        if let contentType = httpResponse?.value(forHTTPHeaderField: Wire.contentTypeHeader) {
+            responseHeaders[Wire.contentTypeHeader] = contentType
+        }
+        return ZeroSecretHTTPResponse(statusCode: statusCode, headers: responseHeaders, body: data)
     }
 
     private func resolveValidatedTargetURL(
@@ -250,27 +258,16 @@ extension ZeroSecretGatewayService {
                 summary: "Blocked host override attempt via subpath '\(input.subpath)' for '\(input.binding.serviceID)'.",
                 target: input.subpath
             )
-            return .failure(
-                ZeroSecretHTTPResponseError(
-                    response: ZeroSecretHTTPResponse(
-                        statusCode: SandboxTokens.zeroSecretHTTPStatusForbidden,
-                        body: Data("Target host override blocked".utf8)
-                    )
-                )
+            return failureResult(
+                status: SandboxTokens.zeroSecretHTTPStatusForbidden,
+                message: "Target host override blocked"
             )
         }
         let cleanSubpath = input.subpath.hasPrefix("/") ? String(input.subpath.dropFirst()) : input.subpath
         guard let targetURL = cleanSubpath.isEmpty
             ? input.baseURL
             : URL(string: cleanSubpath, relativeTo: input.baseURL)?.absoluteURL else {
-            return .failure(
-                ZeroSecretHTTPResponseError(
-                    response: ZeroSecretHTTPResponse(
-                        statusCode: SandboxTokens.zeroSecretHTTPStatusBadRequest,
-                        body: Data("Invalid target path".utf8)
-                    )
-                )
-            )
+            return failureResult(status: SandboxTokens.zeroSecretHTTPStatusBadRequest, message: "Invalid target path")
         }
         guard targetURL.scheme?.lowercased() == Wire.httpsScheme,
               let resolvedHost = targetURL.host,
@@ -280,16 +277,80 @@ extension ZeroSecretGatewayService {
                 summary: "Blocked target host mismatch '\(targetURL.absoluteString)' for '\(input.binding.serviceID)'.",
                 target: targetURL.absoluteString
             )
-            return .failure(
-                ZeroSecretHTTPResponseError(
-                    response: ZeroSecretHTTPResponse(
-                        statusCode: SandboxTokens.zeroSecretHTTPStatusForbidden,
-                        body: Data("Target host override blocked".utf8)
-                    )
-                )
+            return failureResult(
+                status: SandboxTokens.zeroSecretHTTPStatusForbidden,
+                message: "Target host override blocked"
             )
         }
         return .success(targetURL)
+    }
+
+    private func failureResult(status: Int, message: String) -> Result<URL, ZeroSecretHTTPResponseError> {
+        .failure(ZeroSecretHTTPResponseError(response: ZeroSecretHTTPResponse(
+            statusCode: status,
+            body: Data(message.utf8)
+        )))
+    }
+
+    private func performPinnedTLSRequest(
+        request: URLRequest,
+        targetURL: URL,
+        targetHost: String,
+        targetPort: UInt16,
+        resolvedIP: String
+    ) async throws -> ZeroSecretHTTPResponse {
+        guard let nwPort = NWEndpoint.Port(rawValue: targetPort) else {
+            throw URLError(.cannotConnectToHost)
+        }
+        let tlsOptions = NWProtocolTLS.Options()
+        targetHost.withCString { cHost in
+            unsafe sec_protocol_options_set_tls_server_name(tlsOptions.securityProtocolOptions, cHost)
+        }
+        let parameters = NWParameters(tls: tlsOptions, tcp: NWProtocolTCP.Options())
+        let connection = NWConnection(host: NWEndpoint.Host(resolvedIP), port: nwPort, using: parameters)
+        defer { connection.cancel() }
+
+        try await SandboxEgressProxyService.startConnection(connection, on: networkQueue)
+        let payload = try Self.serializeUpstreamHTTPRequest(
+            request: request,
+            targetURL: targetURL,
+            targetHost: targetHost,
+            targetPort: targetPort
+        )
+        try await SandboxEgressProxyService.sendAll(payload, on: connection)
+        let rawResponse = try await Self.receiveFullHTTPResponse(from: connection)
+        return Self.parseUpstreamHTTPResponse(rawResponse)
+    }
+
+    private static func receiveFullHTTPResponse(from connection: NWConnection) async throws -> Data {
+        var buffer = Data()
+        let maxBytes = SandboxTokens.zeroSecretMaxUpstreamResponseBytes
+        while buffer.count < maxBytes {
+            let (chunk, isComplete) = try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(Data?, Bool), any Error>) in
+                    connection.receive(
+                        minimumIncompleteLength: 1,
+                        maximumLength: SandboxTokens.EgressProxy.relayChunkBytes
+                    ) { data, _, done, error in
+                        if let error {
+                            cont.resume(throwing: error)
+                        } else {
+                            cont.resume(returning: (data, done))
+                        }
+                    }
+                }
+            } onCancel: {
+                connection.cancel()
+            }
+            if let chunk, !chunk.isEmpty {
+                let allowed = min(chunk.count, maxBytes - buffer.count)
+                buffer.append(chunk.prefix(allowed))
+            }
+            if isComplete {
+                break
+            }
+        }
+        return buffer
     }
 }
 

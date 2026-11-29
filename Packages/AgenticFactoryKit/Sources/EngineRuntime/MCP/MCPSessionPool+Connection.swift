@@ -14,6 +14,85 @@ enum TransportResolutionOutcome {
 }
 
 extension MCPSessionPool {
+    func performConnectForKey(
+        server: HarnessEntityDescriptor,
+        transportKind: HarnessMCPTransportKind,
+        envKeys: [String],
+        workspaceAuthority: WorkspaceAuthority?,
+        poolKey: MCPSessionPoolKey,
+        expectedEpoch: UInt64
+    ) async -> MCPServerSessionSnapshot {
+        if let missingSecretSnapshot = checkMissingSecretsSnapshot(
+            server: server,
+            transportKind: transportKind,
+            envKeys: envKeys,
+            poolKey: poolKey
+        ) {
+            return missingSecretSnapshot
+        }
+
+        await disconnectSession(for: poolKey, preservingInFlightEpoch: true)
+        guard connectionEpochsByKey[poolKey, default: 0] == expectedEpoch else {
+            return disconnectedFallbackSnapshot(
+                for: server, transportKind: transportKind, envKeys: envKeys, poolKey: poolKey
+            )
+        }
+
+        let transport: any Transport
+        switch await resolveServerTransport(
+            server: server,
+            transportKind: transportKind,
+            envKeys: envKeys,
+            workspaceAuthority: workspaceAuthority,
+            poolKey: poolKey
+        ) {
+        case let .success(resolvedTransport):
+            transport = resolvedTransport
+        case let .failure(errorSnapshot):
+            return errorSnapshot
+        }
+
+        guard connectionEpochsByKey[poolKey, default: 0] == expectedEpoch else {
+            await transport.disconnect()
+            return disconnectedFallbackSnapshot(
+                for: server, transportKind: transportKind, envKeys: envKeys, poolKey: poolKey
+            )
+        }
+
+        let client = await makeConfiguredClient(
+            serverID: server.id,
+            serverTitle: server.title,
+            sessionID: workspaceAuthority?.sessionID
+        )
+        return await performHandshakeAndRecordSnapshot(
+            HandshakeRequest(
+                server: server,
+                transportKind: transportKind,
+                envKeys: envKeys,
+                client: client,
+                transport: transport,
+                poolKey: poolKey,
+                expectedEpoch: expectedEpoch
+            )
+        )
+    }
+
+    private func disconnectedFallbackSnapshot(
+        for server: HarnessEntityDescriptor,
+        transportKind: HarnessMCPTransportKind,
+        envKeys: [String],
+        poolKey: MCPSessionPoolKey
+    ) -> MCPServerSessionSnapshot {
+        snapshotsByKey[poolKey] ?? MCPServerSessionSnapshot(
+            serverID: server.id,
+            serverTitle: server.title,
+            scope: server.scope,
+            transport: transportKind,
+            requiredEnvKeys: envKeys,
+            status: .disconnected
+        )
+    }
+
     func resolveServerTransport(
         server: HarnessEntityDescriptor,
         transportKind: HarnessMCPTransportKind,
@@ -36,7 +115,11 @@ extension MCPSessionPool {
                 return .failure(snap)
             }
             let secrets = keychain.loadConfiguredSecrets(for: server.id, keyNames: envKeys)
-            let proxyEndpoint = await egressProxyEndpointProvider?()
+            let proxyEndpoint: SandboxEgressProxyEndpoint? = if let sessionScopedProxyEndpointProvider {
+                await sessionScopedProxyEndpointProvider(authority.sessionID)
+            } else {
+                await egressProxyEndpointProvider?()
+            }
             return .success(
                 MCPSandboxStdioTransport(
                     executablePath: command,
@@ -50,24 +133,16 @@ extension MCPSessionPool {
             )
 
         case let .streamableHTTP(urlStr):
-            guard let url = URL(string: urlStr), url.scheme != nil else {
-                let snap = MCPServerSessionSnapshot(
-                    serverID: server.id,
-                    serverTitle: server.title,
-                    scope: server.scope,
-                    transport: transportKind,
-                    requiredEnvKeys: envKeys,
-                    status: .error(message: "\(MCPSessionPoolTokens.invalidServerURLPrefix)\(urlStr)")
-                )
-                snapshotsByKey[poolKey] = snap
-                return .failure(snap)
-            }
-            return .success(
-                MCPHTTPTransportFactory.makeTransport(
-                    endpoint: url,
-                    serverID: server.id,
-                    keychain: keychain,
-                    requiredEnvKeys: envKeys
+            return await resolveStreamableHTTPTransport(
+                StreamableResolutionRequest(
+                    urlString: urlStr,
+                    workspaceAuthority: workspaceAuthority,
+                    failureContext: StreamableFailureContext(
+                        server: server,
+                        transportKind: transportKind,
+                        envKeys: envKeys,
+                        poolKey: poolKey
+                    )
                 )
             )
         }
@@ -109,14 +184,17 @@ extension MCPSessionPool {
         return client
     }
 
-    func performHandshakeAndRecordSnapshot(
-        server: HarnessEntityDescriptor,
-        transportKind: HarnessMCPTransportKind,
-        envKeys: [String],
-        client: Client,
-        transport: any Transport,
-        poolKey: MCPSessionPoolKey
-    ) async -> MCPServerSessionSnapshot {
+    struct HandshakeRequest {
+        let server: HarnessEntityDescriptor
+        let transportKind: HarnessMCPTransportKind
+        let envKeys: [String]
+        let client: Client
+        let transport: any Transport
+        let poolKey: MCPSessionPoolKey
+        let expectedEpoch: UInt64
+    }
+
+    func performHandshakeAndRecordSnapshot(_ request: HandshakeRequest) async -> MCPServerSessionSnapshot {
         do {
             let handshakeTimeoutMs = handshakeTimeoutMilliseconds
             let timeoutMessage =
@@ -125,42 +203,76 @@ extension MCPSessionPool {
                 milliseconds: handshakeTimeoutMs,
                 timeoutMessage: timeoutMessage,
                 onTimeout: {
-                    await client.disconnect()
-                    await transport.disconnect()
+                    await request.client.disconnect()
+                    await request.transport.disconnect()
                 }
             ) {
-                _ = try await client.connect(transport: transport)
-                let (listedTools, _) = try await client.listTools()
-                let (listedResources, _) = await (try? client.listResources()) ?? ([], nil)
+                _ = try await request.client.connect(transport: request.transport)
+                let (listedTools, _) = try await request.client.listTools()
+                let (listedResources, _) = await (try? request.client.listResources()) ?? ([], nil)
                 return (listedTools, listedResources)
             }
-
-            let snapshot = await buildConnectedSnapshot(
-                server: server,
-                transportKind: transportKind,
-                envKeys: envKeys,
-                sessionData: ConnectedSessionData(tools: tools, resources: resources, transport: transport)
-            )
-            sessions[poolKey] = (client, transport)
-            snapshotsByKey[poolKey] = snapshot
-            connectedDescriptorsByKey[poolKey] = server
-            return snapshot
+            return await finalizeConnectedHandshake(request, tools: tools, resources: resources)
         } catch {
-            let recentStderr = await (transport as? MCPSandboxStdioTransport)?.recentStderrLines() ?? []
-            await client.disconnect()
-            await transport.disconnect()
-            let snapshot = MCPServerSessionSnapshot(
-                serverID: server.id,
-                serverTitle: server.title,
-                scope: server.scope,
-                transport: transportKind,
-                requiredEnvKeys: envKeys,
-                status: .error(message: error.localizedDescription),
-                recentStderrLines: recentStderr
-            )
-            snapshotsByKey[poolKey] = snapshot
-            return snapshot
+            return await finalizeFailedHandshake(request, error: error)
         }
+    }
+
+    private func finalizeConnectedHandshake(
+        _ request: HandshakeRequest,
+        tools: [Tool],
+        resources: [Resource]
+    ) async -> MCPServerSessionSnapshot {
+        guard connectionEpochsByKey[request.poolKey, default: 0] == request.expectedEpoch else {
+            await request.client.disconnect()
+            await request.transport.disconnect()
+            return disconnectedFallbackSnapshot(for: request)
+        }
+        let snapshot = await buildConnectedSnapshot(
+            server: request.server,
+            transportKind: request.transportKind,
+            envKeys: request.envKeys,
+            sessionData: ConnectedSessionData(tools: tools, resources: resources, transport: request.transport)
+        )
+        guard connectionEpochsByKey[request.poolKey, default: 0] == request.expectedEpoch else {
+            await request.client.disconnect()
+            await request.transport.disconnect()
+            return disconnectedFallbackSnapshot(for: request)
+        }
+        sessions[request.poolKey] = (request.client, request.transport)
+        snapshotsByKey[request.poolKey] = snapshot
+        connectedDescriptorsByKey[request.poolKey] = request.server
+        return snapshot
+    }
+
+    private func finalizeFailedHandshake(_ request: HandshakeRequest,
+                                         error: any Error) async -> MCPServerSessionSnapshot {
+        let recentStderr = await (request.transport as? MCPSandboxStdioTransport)?.recentStderrLines() ?? []
+        await request.client.disconnect()
+        await request.transport.disconnect()
+        guard connectionEpochsByKey[request.poolKey, default: 0] == request.expectedEpoch else {
+            return disconnectedFallbackSnapshot(for: request)
+        }
+        let snapshot = MCPServerSessionSnapshot(
+            serverID: request.server.id,
+            serverTitle: request.server.title,
+            scope: request.server.scope,
+            transport: request.transportKind,
+            requiredEnvKeys: request.envKeys,
+            status: .error(message: error.localizedDescription),
+            recentStderrLines: recentStderr
+        )
+        snapshotsByKey[request.poolKey] = snapshot
+        return snapshot
+    }
+
+    private func disconnectedFallbackSnapshot(for request: HandshakeRequest) -> MCPServerSessionSnapshot {
+        disconnectedFallbackSnapshot(
+            for: request.server,
+            transportKind: request.transportKind,
+            envKeys: request.envKeys,
+            poolKey: request.poolKey
+        )
     }
 
     private struct ConnectedSessionData {
@@ -213,7 +325,7 @@ extension MCPSessionPool {
         urlString: String,
         message: String
     ) async -> Bool {
-        guard let escalationHandler else { return true }
+        guard let escalationHandler else { return false }
         let request = MCPUserEscalationRequest(
             sessionID: sessionID,
             serverID: serverID,

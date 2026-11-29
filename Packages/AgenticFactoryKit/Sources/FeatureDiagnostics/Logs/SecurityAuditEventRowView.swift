@@ -8,7 +8,7 @@ import Domain
 import SwiftUI
 
 /// Компактная строка события аудита безопасности для объединённой ленты логов.
-struct SecurityAuditEventRowView: View {
+struct SecurityAuditEventRowView: View, Equatable {
     private enum Tokens {
         static let summaryLineLimit = 3
     }
@@ -17,6 +17,11 @@ struct SecurityAuditEventRowView: View {
 
     let event: SecurityAuditEvent
     let languageManager: LanguageManager
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.event == rhs.event &&
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+    }
 
     var body: some View {
         DSSurfaceCard(padding: DSSpacing.sm) {

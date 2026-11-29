@@ -9,10 +9,9 @@ import Domain
 import SwiftUI
 
 /// Компактная строка сессии: вложенное выравнивание без иконки, точка непрочитанного, белое выделение активного чата.
-struct SessionTreeRowView: View {
+struct SessionTreeRowView: View, Equatable {
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
-    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -20,6 +19,8 @@ struct SessionTreeRowView: View {
     let projectName: String?
     let leadingIndent: CGFloat
     let showsLeadingIcon: Bool
+    let isSelected: Bool
+    let isRunning: Bool
 
     @State private var isHovered = false
     @State private var isRenaming = false
@@ -30,25 +31,29 @@ struct SessionTreeRowView: View {
         session: AgentSessionManifest,
         projectName: String? = nil,
         leadingIndent: CGFloat = SidebarRowMetrics.nestedIndent,
-        showsLeadingIcon: Bool = false
+        showsLeadingIcon: Bool = false,
+        isSelected: Bool = false,
+        isRunning: Bool = false
     ) {
         self.session = session
         self.projectName = projectName
         self.leadingIndent = leadingIndent
         self.showsLeadingIcon = showsLeadingIcon
+        self.isSelected = isSelected
+        self.isRunning = isRunning
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.session == rhs.session &&
+            lhs.projectName == rhs.projectName &&
+            lhs.leadingIndent == rhs.leadingIndent &&
+            lhs.showsLeadingIcon == rhs.showsLeadingIcon &&
+            lhs.isSelected == rhs.isSelected &&
+            lhs.isRunning == rhs.isRunning
     }
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
-    }
-
-    private var isSelected: Bool {
-        (workspaceContext?.selectedSessionID ?? projectsStore.selectedSessionID) == session.sessionID
-    }
-
-    private var isRunning: Bool {
-        workspaceContext?.runningSessionIDs.contains(session.sessionID)
-            ?? projectsStore.isSessionRunning(session.sessionID)
     }
 
     var body: some View {

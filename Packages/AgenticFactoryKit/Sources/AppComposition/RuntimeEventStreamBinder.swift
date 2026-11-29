@@ -14,18 +14,27 @@ import EngineSandbox
 package final class RuntimeEventStreamBinder {
     private enum TimingNumbers {
         static let contextGraphRefreshDebounceMilliseconds: Int = 600
+        static let telemetryRefreshDebounceMilliseconds: Int = 300
+        static let backgroundManifestDebounceMilliseconds: Int = 300
     }
 
     private enum Tokens {
         static let contextGraphRefreshDebounce: Duration = .milliseconds(TimingNumbers
             .contextGraphRefreshDebounceMilliseconds)
+        static let telemetryRefreshDebounce: Duration = .milliseconds(TimingNumbers
+            .telemetryRefreshDebounceMilliseconds)
+        static let backgroundManifestDebounce: Duration = .milliseconds(TimingNumbers
+            .backgroundManifestDebounceMilliseconds)
     }
 
     private let services: RuntimeServiceGraph
     private unowned let workbench: WorkbenchStateContainer
     private var domainEventStreamTask: Task<Void, Never>?
+    private var deltaBatcher: RuntimeDeltaBatcher?
     private var sessionReloadTask: Task<Void, Never>?
     private var contextGraphRefreshTask: Task<Void, Never>?
+    private var telemetryRefreshTasksBySessionID: [UUID: Task<Void, Never>] = [:]
+    private var backgroundManifestTasksBySessionID: [UUID: Task<Void, Never>] = [:]
 
     package init(
         services: RuntimeServiceGraph,
@@ -48,16 +57,7 @@ package final class RuntimeEventStreamBinder {
         }
 
         workbench.dispatcher.onBackgroundSessionEvent = { [weak self] event in
-            guard let self else { return }
-            Task { [weak self] in
-                guard let self,
-                      let refreshed = try? await self.services.sessionEventStore.loadManifest(
-                          sessionID: event.sessionID
-                      ) else {
-                    return
-                }
-                self.workbench.projects.upsertSessionManifest(refreshed)
-            }
+            self?.scheduleDebouncedBackgroundManifestRefresh(for: event.sessionID)
         }
         workbench.dispatcher.onFileChanged = { [weak self] sessionID in
             self?.scheduleDebouncedContextGraphRefresh(for: sessionID)
@@ -73,14 +73,7 @@ package final class RuntimeEventStreamBinder {
             self.workbench.orchestration.applySubagentContext(workingContext, for: actorTag)
         }
         workbench.dispatcher.onTelemetryUpdated = { [weak self] sessionID, _ in
-            guard let self else { return }
-            Task { [weak self] in
-                guard let self else { return }
-                let snapshots = await self.services.kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
-                for snapshot in snapshots.values {
-                    self.workbench.orchestration.applyTelemetry(snapshot, for: sessionID)
-                }
-            }
+            self?.scheduleDebouncedTelemetryRefresh(for: sessionID)
         }
 
         bindBrowserAndEscalationCallbacks()
@@ -143,11 +136,15 @@ package final class RuntimeEventStreamBinder {
 
     private func startDomainEventStream() {
         let stream = services.eventBus.subscribeDomainEvents()
-        domainEventStreamTask = Task { [weak self] in
-            for await event in stream {
-                guard !Task.isCancelled, let self else { break }
+        let batcher = RuntimeDeltaBatcher { [weak self] batch in
+            guard let self else { return }
+            for event in batch {
                 self.workbench.dispatcher.reduce(event)
             }
+        }
+        deltaBatcher = batcher
+        domainEventStreamTask = Task.detached {
+            await batcher.run(stream: stream)
         }
     }
 
@@ -155,10 +152,25 @@ package final class RuntimeEventStreamBinder {
     package func stop() {
         domainEventStreamTask?.cancel()
         domainEventStreamTask = nil
+        let activeBatcher = deltaBatcher
+        deltaBatcher = nil
+        if let activeBatcher {
+            Task.detached {
+                await activeBatcher.cancel()
+            }
+        }
         sessionReloadTask?.cancel()
         sessionReloadTask = nil
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
+        for task in telemetryRefreshTasksBySessionID.values {
+            task.cancel()
+        }
+        telemetryRefreshTasksBySessionID.removeAll()
+        for task in backgroundManifestTasksBySessionID.values {
+            task.cancel()
+        }
+        backgroundManifestTasksBySessionID.removeAll()
         workbench.dispatcher.cancelPendingPulseTasks()
         workbench.modalRouter.cancelAllEscalations()
         workbench.dispatcher.onBackgroundSessionEvent = nil
@@ -260,10 +272,10 @@ package final class RuntimeEventStreamBinder {
         case .autoHybrid, .seatbeltOnly:
             .seatbeltProcess
         }
-        let liveState = workbench.chatSession.liveStateBySessionID[sessionID] ?? .idle
-        let currentBadge = liveState.activeSandboxContourBadge
+        let liveState = workbench.chatSession.liveStateBySessionID[sessionID]
+        let currentBadge = liveState?.activeSandboxContourBadge ?? .initial
         let blockedThreatsCount = max(
-            liveState.blockedSecurityEventsCount,
+            liveState?.blockedSecurityEventsCount ?? 0,
             workbench.diagnostics.blockedSecurityEventsCount
         )
         workbench.chatSession.updateSandboxContourBadge(
@@ -283,6 +295,35 @@ package final class RuntimeEventStreamBinder {
             try? await Task.sleep(for: Tokens.contextGraphRefreshDebounce)
             guard !Task.isCancelled, let self, self.workbench.projects.selectedSessionID == sessionID else { return }
             await self.workbench.orchestration.refreshContextGraph()
+        }
+    }
+
+    private func scheduleDebouncedTelemetryRefresh(for sessionID: UUID) {
+        telemetryRefreshTasksBySessionID[sessionID]?.cancel()
+        telemetryRefreshTasksBySessionID[sessionID] = Task { [weak self] in
+            try? await Task.sleep(for: Tokens.telemetryRefreshDebounce)
+            guard !Task.isCancelled, let self else { return }
+            self.telemetryRefreshTasksBySessionID.removeValue(forKey: sessionID)
+            let snapshots = await self.services.kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
+            guard !Task.isCancelled else { return }
+            for snapshot in snapshots.values {
+                self.workbench.orchestration.applyTelemetry(snapshot, for: sessionID)
+            }
+        }
+    }
+
+    private func scheduleDebouncedBackgroundManifestRefresh(for sessionID: UUID) {
+        backgroundManifestTasksBySessionID[sessionID]?.cancel()
+        backgroundManifestTasksBySessionID[sessionID] = Task { [weak self] in
+            try? await Task.sleep(for: Tokens.backgroundManifestDebounce)
+            guard !Task.isCancelled, let self else { return }
+            self.backgroundManifestTasksBySessionID.removeValue(forKey: sessionID)
+            guard let refreshed = try? await self.services.sessionEventStore.loadManifest(
+                sessionID: sessionID
+            ), !Task.isCancelled else {
+                return
+            }
+            self.workbench.projects.upsertSessionManifest(refreshed)
         }
     }
 }

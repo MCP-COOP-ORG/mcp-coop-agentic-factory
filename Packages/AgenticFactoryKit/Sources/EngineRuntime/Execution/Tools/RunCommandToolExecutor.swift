@@ -86,11 +86,11 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         dependencies.readCacheStore
     }
 
-    private var zeroSecretGateway: ZeroSecretGatewayService? {
+    var zeroSecretGateway: ZeroSecretGatewayService? {
         dependencies.zeroSecretGateway
     }
 
-    private var zeroSecretEnvironmentProvider: ZeroSecretEnvironmentProvider? {
+    var zeroSecretEnvironmentProvider: ZeroSecretEnvironmentProvider? {
         dependencies.zeroSecretEnvironmentProvider
     }
 
@@ -175,7 +175,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             localPermissionMode: context.localPermissionMode
         )
         let quota = await quotaProvider?() ?? .defaultValue
-        let zeroSecretEnv = await zeroSecretEnvironmentProvider?() ?? [:]
+        let zeroSecretContext = await resolveZeroSecretLaunchContext(sessionID: context.sessionID)
         let shellExecutablePath = selectedTier == .microVMContainer
             ? AgentToolTokens.microVMShellExecutablePath
             : AgentToolTokens.defaultShellExecutablePath
@@ -183,7 +183,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             executablePath: shellExecutablePath,
             arguments: [AgentToolTokens.shellCommandFlag, command],
             workingDirectoryURL: workingDirectoryURL,
-            additionalEnvironment: zeroSecretEnv,
+            additionalEnvironment: zeroSecretContext.environment,
             timeoutMilliseconds: clampedTimeout,
             tier: selectedTier
         )
@@ -197,7 +197,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 authority: context.workspaceAuthority,
                 proxyEndpoint: proxyEndpoint,
                 quota: quota,
-                zeroSecretEnv: zeroSecretEnv
+                zeroSecretContext: zeroSecretContext
             )
             return await buildFinalToolResult(
                 callID: callID,
@@ -347,7 +347,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         authority: WorkspaceAuthority,
         proxyEndpoint: SandboxEgressProxyEndpoint?,
         quota: SandboxResourceQuota = .defaultValue,
-        zeroSecretEnv: [String: String] = [:]
+        zeroSecretContext: ZeroSecretLaunchContext = ZeroSecretLaunchContext(environment: [:], gatewayPort: nil)
     ) async throws -> (SandboxExecutionResult, String?) {
         guard let shadowDryRunService else {
             let direct = try await executeDirectCommand(
@@ -355,7 +355,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 authority: authority,
                 proxyEndpoint: proxyEndpoint,
                 quota: quota,
-                zeroSecretEnv: zeroSecretEnv
+                zeroSecretContext: zeroSecretContext
             )
             return (direct, nil)
         }
@@ -378,7 +378,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 authority: authority,
                 proxyEndpoint: proxyEndpoint,
                 quota: quota,
-                zeroSecretEnv: zeroSecretEnv
+                zeroSecretContext: zeroSecretContext
             )
             return (direct, nil)
         }
@@ -390,7 +390,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                     authority: shadowAuthority,
                     proxyEndpoint: shadowProxy,
                     quota: quota,
-                    zeroSecretEnv: zeroSecretEnv
+                    zeroSecretContext: zeroSecretContext
                 )
             }
         let dryRun = try await shadowDryRunService.executeDryRun(
@@ -442,7 +442,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         authority: WorkspaceAuthority,
         proxyEndpoint: SandboxEgressProxyEndpoint?,
         quota: SandboxResourceQuota,
-        zeroSecretEnv: [String: String]
+        zeroSecretContext: ZeroSecretLaunchContext
     ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
         let runtime: any SandboxRuntimePort? = switch spec.tier {
         case .seatbeltProcess:
@@ -461,7 +461,8 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             workspaceAuthority: authority,
             resourceQuota: quota,
             egressProxyEndpoint: proxyEndpoint,
-            zeroSecretEnvironment: zeroSecretEnv
+            zeroSecretEnvironment: zeroSecretContext.environment,
+            zeroSecretGatewayPort: zeroSecretContext.gatewayPort
         )
         let handle = try await runtime.createSession(sessionRequest)
         do {

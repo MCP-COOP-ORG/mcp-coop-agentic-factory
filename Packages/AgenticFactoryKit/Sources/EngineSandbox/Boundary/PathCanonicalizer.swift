@@ -21,7 +21,7 @@ package struct PathCanonicalizer: WorkspaceBoundaryValidating, Sendable {
         try validateCapability(for: intent, authority: authority)
 
         let canonicalRoot = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
-        let resolvedCandidate = resolveCanonicalURL(candidateURL)
+        let resolvedCandidate = try resolveCanonicalURL(candidateURL)
 
         guard SandboxTokens.isSubpath(resolvedCandidate.path, withinRoot: canonicalRoot.path) else {
             if isLexicallyInsideRoot(candidateURL: candidateURL, canonicalRoot: canonicalRoot) {
@@ -89,10 +89,12 @@ package struct PathCanonicalizer: WorkspaceBoundaryValidating, Sendable {
     }
 
     /// Канонизирует существующий или создаваемый путь, разрешая симлинки всех существующих родительских директорий.
-    private func resolveCanonicalURL(_ candidateURL: URL) -> URL {
+    private func resolveCanonicalURL(_ candidateURL: URL) throws(SandboxExecutionError) -> URL {
         let fileManager = FileManager.default
         var currentURL = candidateURL.standardizedFileURL
         var trailingComponents: [String] = []
+        var visitedPaths: Set<String> = []
+        var symlinkHops = 0
 
         while !fileManager.fileExists(atPath: currentURL.path) {
             let lastComponent = currentURL.lastPathComponent
@@ -101,6 +103,14 @@ package struct PathCanonicalizer: WorkspaceBoundaryValidating, Sendable {
                 break
             }
             if let destination = try? fileManager.destinationOfSymbolicLink(atPath: currentURL.path) {
+                symlinkHops += 1
+                guard symlinkHops <= SandboxTokens.maxSymlinkHops,
+                      visitedPaths.insert(currentURL.path).inserted else {
+                    throw .symlinkEscapeDetected(
+                        symlinkPath: candidateURL.path,
+                        resolvedTarget: currentURL.path
+                    )
+                }
                 let resolvedParent = parentURL.resolvingSymlinksInPath().standardizedFileURL
                 currentURL = URL(fileURLWithPath: destination, relativeTo: resolvedParent).standardizedFileURL
                 continue

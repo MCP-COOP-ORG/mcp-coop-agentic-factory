@@ -11,6 +11,7 @@ import SwiftUI
 /// Компактный список проектов с вложенными разговорами и сохраняемыми архивами.
 struct ProjectsFolderTreeView: View {
     @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -51,10 +52,6 @@ struct ProjectsFolderTreeView: View {
     private func projectSection(_ project: ProjectResourceConfig) -> some View {
         let isExpanded = projectsStore.isProjectExpanded(project.id)
         let isActiveProject = projectsStore.activeProjectID == project.id
-        let activeSessions = projectsStore.activeSessions(forProjectID: project.id)
-        let archivedSessions = projectsStore.archivedSessions(forProjectID: project.id)
-        let showsArchivedGroup = !archivedSessions.isEmpty
-            && (projectsStore.showArchived || projectsStore.isSearchActive)
 
         return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             CompactProjectRowView(
@@ -64,23 +61,20 @@ struct ProjectsFolderTreeView: View {
             )
 
             if isExpanded {
-                expandedProjectContent(
-                    project: project,
-                    activeSessions: activeSessions,
-                    archivedSessions: archivedSessions,
-                    showsArchivedGroup: showsArchivedGroup
-                )
+                expandedProjectContent(for: project)
             }
         }
     }
 
-    private func expandedProjectContent(
-        project: ProjectResourceConfig,
-        activeSessions: [AgentSessionManifest],
-        archivedSessions: [AgentSessionManifest],
-        showsArchivedGroup: Bool
-    ) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+    private func expandedProjectContent(for project: ProjectResourceConfig) -> some View {
+        let activeSessions = projectsStore.activeSessions(forProjectID: project.id)
+        let archivedSessions = projectsStore.archivedSessions(forProjectID: project.id)
+        let showsArchivedGroup = !archivedSessions.isEmpty
+            && (projectsStore.showArchived || projectsStore.isSearchActive)
+        let selectedSessionID = workspaceContext?.selectedSessionID ?? projectsStore.selectedSessionID
+        let runningSessionIDs = workspaceContext?.runningSessionIDs ?? projectsStore.runningSessionIDs
+
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             if activeSessions.isEmpty, !showsArchivedGroup {
                 Text(AppStrings.Projects.emptyConversations(manager: languageManager))
                     .font(DSTypography.caption)
@@ -88,13 +82,16 @@ struct ProjectsFolderTreeView: View {
                     .padding(.leading, SidebarRowMetrics.emptyNestedIndent)
                     .padding(.vertical, DSSpacing.xxs)
             } else {
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
                     ForEach(activeSessions) { session in
                         SessionTreeRowView(
                             session: session,
                             projectName: project.name,
-                            leadingIndent: SidebarRowMetrics.nestedIndent
+                            leadingIndent: SidebarRowMetrics.nestedIndent,
+                            isSelected: selectedSessionID == session.sessionID,
+                            isRunning: runningSessionIDs.contains(session.sessionID)
                         )
+                        .equatable()
                     }
                 }
                 .animation(DSAnimation.listReorder, value: activeSessions.map(\.sessionID))

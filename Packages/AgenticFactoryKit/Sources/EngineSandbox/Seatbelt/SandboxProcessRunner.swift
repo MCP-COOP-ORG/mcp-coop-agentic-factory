@@ -36,6 +36,25 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         let environment: [String: String]
     }
 
+    package struct ExecutionOptions: Sendable {
+        package let resourceQuota: SandboxResourceQuota?
+        package let egressProxyEndpoint: SandboxEgressProxyEndpoint?
+        package let additionalEnvironment: [String: String]
+        package let zeroSecretGatewayPort: UInt16?
+
+        package init(
+            resourceQuota: SandboxResourceQuota? = nil,
+            egressProxyEndpoint: SandboxEgressProxyEndpoint? = nil,
+            additionalEnvironment: [String: String] = [:],
+            zeroSecretGatewayPort: UInt16? = nil
+        ) {
+            self.resourceQuota = resourceQuota
+            self.egressProxyEndpoint = egressProxyEndpoint
+            self.additionalEnvironment = additionalEnvironment
+            self.zeroSecretGatewayPort = zeroSecretGatewayPort
+        }
+    }
+
     struct ProcessBuildInput {
         let command: SandboxCommandSpec
         let authority: WorkspaceAuthority
@@ -43,6 +62,7 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         let sessionTempURL: URL
         let additionalEnvironment: [String: String]
         let proxyEndpoint: SandboxEgressProxyEndpoint?
+        let zeroSecretGatewayPort: UInt16?
     }
 
     struct ProcessLaunchContext: Sendable {
@@ -135,6 +155,23 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         egressProxyEndpoint overrideProxyEndpoint: SandboxEgressProxyEndpoint?,
         additionalEnvironment: [String: String] = [:]
     ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
+        try await execute(
+            command: command,
+            authority: authority,
+            options: ExecutionOptions(
+                resourceQuota: resourceQuota,
+                egressProxyEndpoint: overrideProxyEndpoint,
+                additionalEnvironment: additionalEnvironment
+            )
+        )
+    }
+
+    /// Выполняет команду с типизированным набором опций (`ExecutionOptions`) и необязательным портом Zero-Secret.
+    package func execute(
+        command: SandboxCommandSpec,
+        authority: WorkspaceAuthority,
+        options: ExecutionOptions
+    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
         if command.tier == .microVMContainer {
             throw .microVMRuntimeUnavailable(
                 reason: "Tier 2 command must be dispatched through AppleContainerSandboxRuntime."
@@ -150,10 +187,10 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             throw .pathOutsideBoundary(path: command.workingDirectoryPath, rootPath: canonicalRootPath)
         }
 
-        let effectiveQuota = resolveEffectiveQuota(overrideQuota: resourceQuota)
-        let effectiveProxyEndpoint = overrideProxyEndpoint ?? egressProxyEndpoint
+        let effectiveQuota = resolveEffectiveQuota(overrideQuota: options.resourceQuota)
+        let effectiveProxyEndpoint = options.egressProxyEndpoint ?? egressProxyEndpoint
         let sessionTempURL = try CleanEnvironmentBuilder.prepareSessionTempDirectory(for: authority)
-        let mergedEnv = command.additionalEnvironment.merging(additionalEnvironment) { _, new in new }
+        let mergedEnv = command.additionalEnvironment.merging(options.additionalEnvironment) { _, new in new }
 
         let spawnSpec = try buildSpawnSpecification(
             ProcessBuildInput(
@@ -162,7 +199,8 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
                 workingDirectoryURL: canonicalWorkDirURL,
                 sessionTempURL: sessionTempURL,
                 additionalEnvironment: mergedEnv,
-                proxyEndpoint: effectiveProxyEndpoint
+                proxyEndpoint: effectiveProxyEndpoint,
+                zeroSecretGatewayPort: options.zeroSecretGatewayPort
             )
         )
         return try await runSpawnedProcess(
@@ -186,9 +224,12 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
                 throw .executableNotFound(path: SandboxTokens.sandboxExecBinaryPath)
             }
             let profile = profileBuilder.buildProfile(
-                for: input.authority,
-                sessionTempDirectoryURL: input.sessionTempURL,
-                egressProxyEndpoint: input.proxyEndpoint
+                SeatbeltProfileBuilder.ProfileBuildInput(
+                    authority: input.authority,
+                    sessionTempDirectoryURL: input.sessionTempURL,
+                    egressProxyEndpoint: input.proxyEndpoint,
+                    zeroSecretGatewayPort: input.zeroSecretGatewayPort
+                )
             )
             executablePath = SandboxTokens.sandboxExecBinaryPath
             arguments = [

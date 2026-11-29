@@ -3,8 +3,10 @@
 // BOUNDARIES: Тестирует PresentationState (@MainActor) в изоляции от SwiftUI и Engine*.
 // CONTEXT: Верифицирует переключение группировки, выбор хода/модели, live rate-limits, applyTelemetry, Undo и сброс сессии.
 
+import CommonFoundation
 @testable import Domain
 import Foundation
+import Observation
 @testable import PresentationState
 import Testing
 
@@ -125,5 +127,21 @@ struct OrchestrationStoreTelemetryTests {
             let idxB = updatedKeys.firstIndex(of: unpinnedB) ?? 0
             #expect(idxB < idxA)
         }
+    }
+
+    @Test
+    func `memoizedObservatory preserves Observation invalidation across cache hits`() {
+        let store = OrchestrationStore.previewMock()
+        _ = store.telemetryObservatory
+
+        let didInvalidate = MutexBox(false)
+        withObservationTracking {
+            _ = store.telemetryObservatory
+        } onChange: {
+            didInvalidate.withLock { $0 = true }
+        }
+
+        store.setTelemetryGroupingMode(.byModel)
+        #expect(didInvalidate.read { $0 } == true)
     }
 }

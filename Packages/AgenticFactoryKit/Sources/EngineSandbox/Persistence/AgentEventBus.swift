@@ -7,12 +7,180 @@ package import Domain
 package import Foundation
 import CommonFoundation
 
-/// Потокобезопасная шина событий сессии агента поверх `CommonFoundation.MutexBox`.
+/// Потокобезопасная шина событий сессии агента поверх `CommonFoundation.MutexBox` с двухканальной доставкой
+/// (надёжный control-канал для событий сессии/аудита и ограниченный delta-канал для токенов стриминга).
 package final class AgentEventBus: Sendable {
+    private enum BufferCompactionTokens {
+        static let headThreshold: Int = 64
+    }
+
+    private struct SequencedDomainEvent: Sendable {
+        let sequence: UInt64
+        let event: RuntimeDomainEvent
+    }
+
+    private struct SubscriberQueueState: Sendable {
+        var controlEvents: [SequencedDomainEvent] = []
+        var deltaEvents: [SequencedDomainEvent] = []
+        var controlHead: Int = 0
+        var deltaHead: Int = 0
+        var waiter: CheckedContinuation<Void, Never>?
+        var isTerminated: Bool = false
+
+        var hasPendingEvents: Bool {
+            controlHead < controlEvents.count || deltaHead < deltaEvents.count
+        }
+
+        mutating func enqueue(
+            _ item: SequencedDomainEvent,
+            isChunkDelta: Bool,
+            deltaCapacity: Int
+        ) -> CheckedContinuation<Void, Never>? {
+            guard !isTerminated else { return nil }
+            if isChunkDelta {
+                let effectiveCapacity = max(1, deltaCapacity)
+                let pendingDeltas = deltaEvents.count - deltaHead
+                if pendingDeltas >= effectiveCapacity {
+                    deltaHead += (pendingDeltas - effectiveCapacity + 1)
+                    if deltaHead > BufferCompactionTokens.headThreshold, deltaHead * 2 >= deltaEvents.count {
+                        deltaEvents.removeFirst(deltaHead)
+                        deltaHead = 0
+                    }
+                }
+                deltaEvents.append(item)
+            } else {
+                controlEvents.append(item)
+            }
+            let pendingWaiter = waiter
+            waiter = nil
+            return pendingWaiter
+        }
+
+        mutating func popNextEvent() -> RuntimeDomainEvent? {
+            let hasControl = controlHead < controlEvents.count
+            let hasDelta = deltaHead < deltaEvents.count
+            switch (hasControl, hasDelta) {
+            case (false, false):
+                return nil
+            case (true, false):
+                return popControl()
+            case (false, true):
+                return popDelta()
+            case (true, true):
+                if controlEvents[controlHead].sequence <= deltaEvents[deltaHead].sequence {
+                    return popControl()
+                }
+                return popDelta()
+            }
+        }
+
+        mutating func terminate() -> CheckedContinuation<Void, Never>? {
+            isTerminated = true
+            let pendingWaiter = waiter
+            waiter = nil
+            return pendingWaiter
+        }
+
+        private mutating func popControl() -> RuntimeDomainEvent {
+            let event = controlEvents[controlHead].event
+            controlHead += 1
+            if controlHead == controlEvents.count {
+                controlEvents.removeAll(keepingCapacity: controlEvents.count <= BufferCompactionTokens.headThreshold)
+                controlHead = 0
+            } else if controlHead > BufferCompactionTokens.headThreshold, controlHead * 2 >= controlEvents.count {
+                controlEvents.removeFirst(controlHead)
+                controlHead = 0
+            }
+            return event
+        }
+
+        private mutating func popDelta() -> RuntimeDomainEvent {
+            let event = deltaEvents[deltaHead].event
+            deltaHead += 1
+            if deltaHead == deltaEvents.count {
+                deltaEvents.removeAll(keepingCapacity: deltaEvents.count <= BufferCompactionTokens.headThreshold)
+                deltaHead = 0
+            } else if deltaHead > BufferCompactionTokens.headThreshold, deltaHead * 2 >= deltaEvents.count {
+                deltaEvents.removeFirst(deltaHead)
+                deltaHead = 0
+            }
+            return event
+        }
+    }
+
+    private final class DualChannelDomainSubscriber: Sendable {
+        let deltaCapacity: Int
+        private let queue = MutexBox(SubscriberQueueState())
+
+        init(deltaCapacity: Int) {
+            self.deltaCapacity = deltaCapacity
+        }
+
+        func enqueue(_ item: SequencedDomainEvent, isChunkDelta: Bool) -> CheckedContinuation<Void, Never>? {
+            queue.withLock { $0.enqueue(item, isChunkDelta: isChunkDelta, deltaCapacity: deltaCapacity) }
+        }
+
+        func terminate() {
+            let waiter = queue.withLock { $0.terminate() }
+            waiter?.resume()
+        }
+
+        func nextEvent() async -> RuntimeDomainEvent? {
+            while true {
+                enum PollResult {
+                    case event(RuntimeDomainEvent)
+                    case terminated
+                    case empty
+                }
+                let polled = queue.withLock { state -> PollResult in
+                    if state.isTerminated {
+                        return .terminated
+                    }
+                    if let next = state.popNextEvent() {
+                        return .event(next)
+                    }
+                    return .empty
+                }
+                switch polled {
+                case let .event(event):
+                    return event
+                case .terminated:
+                    return nil
+                case .empty:
+                    if Task.isCancelled {
+                        terminate()
+                        return nil
+                    }
+                    await waitForSignal()
+                }
+            }
+        }
+
+        private func waitForSignal() async {
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    let shouldResumeNow = queue.withLock { state -> Bool in
+                        if state.isTerminated || Task.isCancelled || state.hasPendingEvents {
+                            return true
+                        }
+                        state.waiter = continuation
+                        return false
+                    }
+                    if shouldResumeNow {
+                        continuation.resume()
+                    }
+                }
+            } onCancel: {
+                terminate()
+            }
+        }
+    }
+
     private struct State: Sendable {
+        var nextSequence: UInt64 = 0
         var continuations: [UUID: AsyncStream<AgentSessionEvent>.Continuation] = [:]
         var rateLimitContinuations: [UUID: AsyncStream<LLMProviderRateLimitSnapshot>.Continuation] = [:]
-        var domainEventContinuations: [UUID: AsyncStream<RuntimeDomainEvent>.Continuation] = [:]
+        var domainSubscribers: [UUID: DualChannelDomainSubscriber] = [:]
         var knowledgeBaseSinks: [String: KnowledgeBaseIndexingSink] = [:]
     }
 
@@ -61,14 +229,18 @@ package final class AgentEventBus: Sendable {
     /// `KnowledgeBaseIndexingSink`.
     package func publish(_ event: AgentSessionEvent) async {
         let domainEvent = RuntimeDomainEvent.sessionEvent(event)
-        let sinksSnapshot = state.read { currentState -> [KnowledgeBaseIndexingSink] in
+        let (sinksSnapshot, waiters) = state.withLock { currentState -> (
+            [KnowledgeBaseIndexingSink],
+            [CheckedContinuation<Void, Never>]
+        ) in
             for continuation in currentState.continuations.values {
                 continuation.yield(event)
             }
-            for continuation in currentState.domainEventContinuations.values {
-                continuation.yield(domainEvent)
-            }
-            return Array(currentState.knowledgeBaseSinks.values)
+            let waiters = enqueueDomainEventLocked(domainEvent, into: &currentState)
+            return (Array(currentState.knowledgeBaseSinks.values), waiters)
+        }
+        for waiter in waiters {
+            waiter.resume()
         }
 
         for sink in sinksSnapshot {
@@ -78,12 +250,7 @@ package final class AgentEventBus: Sendable {
 
     /// Публикует эфемерный импульс обращения к узлу графа в единый поток доменных событий.
     package func publishContextQueryPulse(_ pulse: ContextGraphQueryPulseEvent) {
-        let domainEvent = RuntimeDomainEvent.contextQueryPulse(pulse)
-        state.read { currentState in
-            for continuation in currentState.domainEventContinuations.values {
-                continuation.yield(domainEvent)
-            }
-        }
+        publishDomainEvent(.contextQueryPulse(pulse))
     }
 
     /// Создаёт поток эфемерных снимков rate-limit квот моделей без записи в JSONL.
@@ -104,37 +271,46 @@ package final class AgentEventBus: Sendable {
     /// Публикует эфемерный снимок rate-limit квоты модели всем активным подписчикам UI.
     package func publishModelRateLimit(_ snapshot: LLMProviderRateLimitSnapshot) {
         let domainEvent = RuntimeDomainEvent.modelRateLimit(snapshot)
-        state.read { currentState in
+        let waiters = state.withLock { currentState -> [CheckedContinuation<Void, Never>] in
             for continuation in currentState.rateLimitContinuations.values {
                 continuation.yield(snapshot)
             }
-            for continuation in currentState.domainEventContinuations.values {
-                continuation.yield(domainEvent)
-            }
+            return enqueueDomainEventLocked(domainEvent, into: &currentState)
+        }
+        for waiter in waiters {
+            waiter.resume()
         }
     }
 
-    /// Создаёт единый поток доменных событий рантайма с кольцевым буфером `SandboxTokens.eventBusBufferCapacity`.
-    package func subscribeDomainEvents() -> AsyncStream<RuntimeDomainEvent> {
+    /// Создаёт двухканальный хронологически упорядоченный поток доменных событий:
+    /// критические события (`.sessionEvent`, `.securityAudit`, фазы, шаги) никогда не вытесняются потоком токенов
+    /// `.chunkEmitted`, чей буфер ограничен `deltaBufferCapacity`.
+    package func subscribeDomainEvents(
+        deltaBufferCapacity: Int = SandboxTokens.eventBusBufferCapacity
+    ) -> AsyncStream<RuntimeDomainEvent> {
         let subscriberID = UUID()
+        let subscriber = DualChannelDomainSubscriber(deltaCapacity: deltaBufferCapacity)
+        state.withLock { mutableState in
+            mutableState.domainSubscribers[subscriberID] = subscriber
+        }
         return AsyncStream(
-            bufferingPolicy: .bufferingNewest(SandboxTokens.eventBusBufferCapacity)
-        ) { continuation in
-            state.withLock { mutableState in
-                mutableState.domainEventContinuations[subscriberID] = continuation
-            }
-            continuation.onTermination = { [weak self] _ in
+            unfolding: {
+                await subscriber.nextEvent()
+            },
+            onCancel: { [weak self] in
+                subscriber.terminate()
                 self?.removeDomainEventSubscriber(id: subscriberID)
             }
-        }
+        )
     }
 
     /// Публикует унифицированное доменное событие рантайма всем активным подписчикам.
     package func publishDomainEvent(_ event: RuntimeDomainEvent) {
-        state.read { currentState in
-            for continuation in currentState.domainEventContinuations.values {
-                continuation.yield(event)
-            }
+        let waiters = state.withLock { currentState in
+            enqueueDomainEventLocked(event, into: &currentState)
+        }
+        for waiter in waiters {
+            waiter.resume()
         }
     }
 
@@ -146,6 +322,26 @@ package final class AgentEventBus: Sendable {
     /// Публикует событие аудита безопасности в единый поток доменных событий.
     package func publishSecurityAudit(_ event: SecurityAuditEvent) {
         publishDomainEvent(.securityAudit(event))
+    }
+
+    private func enqueueDomainEventLocked(
+        _ event: RuntimeDomainEvent,
+        into currentState: inout State
+    ) -> [CheckedContinuation<Void, Never>] {
+        currentState.nextSequence &+= 1
+        let sequenced = SequencedDomainEvent(sequence: currentState.nextSequence, event: event)
+        let isChunkDelta = if case .turnDelta(_, .chunkEmitted) = event {
+            true
+        } else {
+            false
+        }
+        var waiters: [CheckedContinuation<Void, Never>] = []
+        for subscriber in currentState.domainSubscribers.values {
+            if let waiter = subscriber.enqueue(sequenced, isChunkDelta: isChunkDelta) {
+                waiters.append(waiter)
+            }
+        }
+        return waiters
     }
 
     private func removeSubscriber(id: UUID) {
@@ -161,8 +357,9 @@ package final class AgentEventBus: Sendable {
     }
 
     private func removeDomainEventSubscriber(id: UUID) {
-        state.withLock { mutableState in
-            _ = mutableState.domainEventContinuations.removeValue(forKey: id)
+        let removed = state.withLock { mutableState in
+            mutableState.domainSubscribers.removeValue(forKey: id)
         }
+        removed?.terminate()
     }
 }

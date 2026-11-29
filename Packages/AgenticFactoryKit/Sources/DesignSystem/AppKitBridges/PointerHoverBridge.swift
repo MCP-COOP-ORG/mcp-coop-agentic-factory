@@ -12,22 +12,12 @@ package extension View {
     }
 
     /// Включает курсор руки при наведении, когда контрол интерактивен.
-    @ViewBuilder
     func pointingHandCursor(enabled: Bool) -> some View {
-        if enabled {
-            pointingHandCursor()
-        } else {
-            self
-        }
+        pointerStyle(enabled ? .link : .default)
     }
 
     /// Устанавливает курсор хвата (`openHand`) для области перетаскивания Drag & Drop.
-    @ViewBuilder
     func dragHandleCursor(enabled: Bool = true) -> some View {
-        if enabled {
-            pointerStyle(.grabIdle)
-        } else {
-            self
-        }
+        pointerStyle(enabled ? .grabIdle : .default)
     }
 }

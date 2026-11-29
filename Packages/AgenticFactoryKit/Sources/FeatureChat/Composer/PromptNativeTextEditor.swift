@@ -65,10 +65,12 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.setAccessibilityIdentifier(accessibilityID)
 
-        applyAppearance(to: textView)
+        applyAppearanceIfNeeded(to: textView, coordinator: context.coordinator)
         applyEnabledState(to: textView)
         textView.string = text
         let coordinator = context.coordinator
+        coordinator.lastSyncedText = text
+        coordinator.lastAccessibilityID = accessibilityID
         textView.onDropTargetedChange = { isTargeted in
             coordinator.parent.onDropTargetedChange(isTargeted)
         }
@@ -85,17 +87,23 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
 
-        applyAppearance(to: textView)
+        applyAppearanceIfNeeded(to: textView, coordinator: context.coordinator)
         applyEnabledState(to: textView)
-        textView.setAccessibilityIdentifier(accessibilityID)
+        if context.coordinator.lastAccessibilityID != accessibilityID {
+            context.coordinator.lastAccessibilityID = accessibilityID
+            textView.setAccessibilityIdentifier(accessibilityID)
+        }
 
         guard !textView.hasMarkedText() else { return }
 
         context.coordinator.isProgrammaticUpdate = true
         defer { context.coordinator.isProgrammaticUpdate = false }
 
-        if textView.string != text {
-            textView.string = text
+        if context.coordinator.lastSyncedText != text {
+            if textView.string != text {
+                textView.string = text
+            }
+            context.coordinator.lastSyncedText = text
         }
 
         if let targetOffset = cursorUTF16Offset {
@@ -107,7 +115,10 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         }
     }
 
-    private func applyAppearance(to textView: NSTextView) {
+    private func applyAppearanceIfNeeded(to textView: NSTextView, coordinator: Coordinator) {
+        guard coordinator.lastThemeID != theme.id else { return }
+        coordinator.lastThemeID = theme.id
+
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let primaryColor = NSColor(theme.textPrimary)
         let accentColor = NSColor(theme.accentPrimary)
@@ -145,6 +156,9 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         var parent: PromptNativeTextEditor
         fileprivate weak var textView: PromptComposerTextView?
         var isProgrammaticUpdate = false
+        var lastThemeID: String?
+        var lastSyncedText = ""
+        var lastAccessibilityID: String?
 
         init(parent: PromptNativeTextEditor) {
             self.parent = parent
@@ -152,8 +166,10 @@ struct PromptNativeTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard !isProgrammaticUpdate, let textView else { return }
+            let currentText = textView.string
+            lastSyncedText = currentText
             let caret = textView.selectedRange().location
-            parent.onTextAndCursorChange(textView.string, caret)
+            parent.onTextAndCursorChange(currentText, caret)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {

@@ -58,21 +58,8 @@ package nonisolated struct ChatAgentBubbleLayoutContext: Equatable, Sendable {
 
 /// Бабл ответа агента в стиле Telegram слева с круглым аватаром, адаптивной шириной и футером оценки.
 package struct ChatAgentTurnBubbleView: View, Equatable {
-    private nonisolated enum StreamingTokens {
-        static let tickMilliseconds: Int = 18
-        static let minStepChars: Int = 2
-        static let lagDivisor: Int = 5
-        static let maxStepChars: Int = 28
-    }
-
-    private nonisolated struct StreamingRevealKey: Equatable {
-        let isStreaming: Bool
-        let targetCount: Int
-    }
-
     @Environment(\.theme) private var theme
     @State private var isCompactSummaryExpanded = false
-    @State private var revealedCharCount: Int = 0
 
     package let message: ConversationMessage
     package let languageManager: LanguageManager
@@ -167,7 +154,10 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
             }
 
             if message.isStreaming {
-                streamingTextBody
+                StreamingBubbleTextView(
+                    text: message.text,
+                    isStreaming: message.isStreaming
+                )
             } else {
                 completedMarkdownBody
             }
@@ -187,29 +177,7 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
         }
         .padding(.horizontal, DSChatMetrics.bubblePaddingHorizontal)
         .padding(.vertical, DSChatMetrics.bubblePaddingVertical)
-        .background(bubbleShape.fill(theme.surfaceContent))
-        .dsChatBubbleElevation(in: bubbleShape)
-        .task(id: StreamingRevealKey(isStreaming: message.isStreaming, targetCount: message.text.count)) {
-            await driveStreamingRevealLoop()
-        }
-    }
-
-    private var streamingTextBody: some View {
-        let visibleCount = min(revealedCharCount, message.text.count)
-        let displayedText = String(message.text.prefix(visibleCount))
-        return HStack(alignment: .bottom, spacing: DSSpacing.xxs) {
-            Text(verbatim: displayedText)
-                .font(DSTypography.body)
-                .foregroundStyle(theme.textPrimary)
-                .lineSpacing(DSChatMetrics.bodyLineSpacing)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
-                .textSelection(.enabled)
-
-            RoundedRectangle(cornerRadius: DSChatMetrics.streamingCursorCornerRadius, style: .continuous)
-                .fill(theme.accentPrimary.opacity(DSChatMetrics.streamingCursorOpacity))
-                .frame(width: DSChatMetrics.streamingCursorWidth, height: DSChatMetrics.streamingCursorHeight)
-        }
+        .dsChatBubbleElevation(in: bubbleShape, fill: theme.surfaceContent)
     }
 
     private var completedMarkdownBody: some View {
@@ -221,33 +189,6 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
             ChatPasteboard.copy(code)
         }
         .equatable()
-    }
-
-    private func driveStreamingRevealLoop() async {
-        let targetCount = message.text.count
-        guard message.isStreaming else {
-            revealedCharCount = targetCount
-            return
-        }
-        if revealedCharCount > targetCount {
-            revealedCharCount = targetCount
-            return
-        }
-        while !Task.isCancelled, message.isStreaming, revealedCharCount < targetCount {
-            advanceRevealStep(targetCount: targetCount)
-            if revealedCharCount < targetCount {
-                try? await Task.sleep(for: .milliseconds(StreamingTokens.tickMilliseconds))
-            }
-        }
-    }
-
-    private func advanceRevealStep(targetCount: Int) {
-        let lag = targetCount - revealedCharCount
-        let step = min(
-            StreamingTokens.maxStepChars,
-            max(StreamingTokens.minStepChars, lag / StreamingTokens.lagDivisor)
-        )
-        revealedCharCount = min(targetCount, revealedCharCount + step)
     }
 
     @ViewBuilder
@@ -369,5 +310,150 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
                 onRateTurn(message.id, rating)
             }
         }
+    }
+}
+
+/// Изолированная вьюха потокового typewriter-текста с инкрементальным продвижением `String.Index` (18ms)
+/// и стабильным `.task(id: isStreaming)` без перезапуска на каждом SSE-чанке.
+private struct StreamingBubbleTextView: View {
+    @Environment(\.theme) private var theme
+    @State private var revealDriver = StreamingRevealDriver()
+
+    let text: String
+    let isStreaming: Bool
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: DSSpacing.xxs) {
+            Text(verbatim: revealDriver.displayedText)
+                .font(DSTypography.body)
+                .foregroundStyle(theme.textPrimary)
+                .lineSpacing(DSChatMetrics.bodyLineSpacing)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .textSelection(.enabled)
+
+            RoundedRectangle(cornerRadius: DSChatMetrics.streamingCursorCornerRadius, style: .continuous)
+                .fill(theme.accentPrimary.opacity(DSChatMetrics.streamingCursorOpacity))
+                .frame(width: DSChatMetrics.streamingCursorWidth, height: DSChatMetrics.streamingCursorHeight)
+        }
+        .onChange(of: text, initial: true) { _, newText in
+            revealDriver.syncTarget(newText, isStreaming: isStreaming)
+        }
+        .task(id: isStreaming) {
+            await revealDriver.runLoop(isStreaming: isStreaming)
+        }
+        .onDisappear {
+            revealDriver.cancelWaiter()
+        }
+    }
+}
+
+@MainActor
+@Observable
+private final class StreamingRevealDriver {
+    private enum Tokens {
+        static let tickMilliseconds: Int = 18
+        static let minStepChars: Int = 2
+        static let lagDivisor: Int = 5
+        static let maxStepChars: Int = 28
+    }
+
+    private(set) var displayedText: String = ""
+
+    @ObservationIgnored private var targetText: String = ""
+    @ObservationIgnored private var targetCount: Int = 0
+    @ObservationIgnored private var revealedCount: Int = 0
+    @ObservationIgnored private var cachedIndex: String.Index = "".startIndex
+    @ObservationIgnored private var pendingWaiter: CheckedContinuation<Void, Never>?
+
+    func syncTarget(_ newText: String, isStreaming: Bool) {
+        let newCount = newText.count
+        targetText = newText
+        targetCount = newCount
+
+        if !isStreaming {
+            revealedCount = newCount
+            cachedIndex = newText.endIndex
+            displayedText = newText
+            resumeWaiter()
+            return
+        }
+
+        if newCount < revealedCount {
+            revealedCount = newCount
+            cachedIndex = newText.endIndex
+            displayedText = newText
+        } else {
+            cachedIndex = newText.index(
+                newText.startIndex,
+                offsetBy: revealedCount,
+                limitedBy: newText.endIndex
+            ) ?? newText.endIndex
+        }
+        resumeWaiter()
+    }
+
+    func runLoop(isStreaming: Bool) async {
+        guard isStreaming else {
+            displayedText = targetText
+            return
+        }
+        while !Task.isCancelled {
+            if revealedCount < targetCount {
+                advanceIncrementalStep()
+                if revealedCount < targetCount {
+                    try? await Task.sleep(for: .milliseconds(Tokens.tickMilliseconds))
+                }
+            } else {
+                await waitForTargetUpdate()
+            }
+        }
+        cancelWaiter()
+    }
+
+    func cancelWaiter() {
+        resumeWaiter()
+    }
+
+    private func advanceIncrementalStep() {
+        let lag = targetCount - revealedCount
+        let step = min(
+            Tokens.maxStepChars,
+            max(Tokens.minStepChars, lag / Tokens.lagDivisor)
+        )
+        let nextIndex = targetText.index(
+            cachedIndex,
+            offsetBy: step,
+            limitedBy: targetText.endIndex
+        ) ?? targetText.endIndex
+        let actualStep = min(lag, step)
+        cachedIndex = nextIndex
+        revealedCount = min(targetCount, revealedCount + actualStep)
+        displayedText = String(targetText[..<cachedIndex])
+    }
+
+    private func waitForTargetUpdate() async {
+        if Task.isCancelled || revealedCount < targetCount {
+            return
+        }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                if Task.isCancelled || revealedCount < targetCount {
+                    continuation.resume()
+                    return
+                }
+                pendingWaiter = continuation
+            }
+        } onCancel: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.resumeWaiter()
+            }
+        }
+    }
+
+    private func resumeWaiter() {
+        let waiter = pendingWaiter
+        pendingWaiter = nil
+        waiter?.resume()
     }
 }

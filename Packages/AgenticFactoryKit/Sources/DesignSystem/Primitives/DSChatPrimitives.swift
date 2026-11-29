@@ -143,15 +143,20 @@ package extension View {
         modifier(DSElevatedInteractiveRowModifier())
     }
 
-    /// Применяет объёмную поверхность бабла чата: мягкую двухуровневую тень и верхний specular-блик.
-    func dsChatBubbleElevation(in shape: some InsettableShape) -> some View {
-        modifier(DSChatBubbleElevationModifier(shape: shape))
+    /// Применяет объёмную поверхность бабла чата: мягкую двухуровневую тень на непрозрачной подложке и верхний
+    /// specular-блик.
+    func dsChatBubbleElevation(
+        in shape: some InsettableShape,
+        fill: Color
+    ) -> some View {
+        modifier(DSChatBubbleElevationModifier(shape: shape, fill: fill))
     }
 }
 
 private struct DSChatBubbleElevationModifier<BubbleShape: InsettableShape>: ViewModifier {
     @Environment(\.theme) private var theme
     let shape: BubbleShape
+    let fill: Color
 
     func body(content: Content) -> some View {
         let bevelOpacity = theme.colorScheme == .dark
@@ -168,20 +173,24 @@ private struct DSChatBubbleElevationModifier<BubbleShape: InsettableShape>: View
         )
 
         content
+            .background {
+                shape
+                    .fill(fill)
+                    .shadow(
+                        color: theme.cardShadowColor.opacity(DSChatMetrics.bubbleContactShadowOpacity),
+                        radius: DSChatMetrics.bubbleContactShadowRadius,
+                        x: .zero,
+                        y: DSChatMetrics.bubbleContactShadowY
+                    )
+                    .shadow(
+                        color: theme.cardShadowColor.opacity(DSChatMetrics.bubbleAmbientShadowOpacity),
+                        radius: DSChatMetrics.bubbleAmbientShadowRadius,
+                        x: .zero,
+                        y: DSChatMetrics.bubbleAmbientShadowY
+                    )
+            }
             .overlay(
                 shape.strokeBorder(bevelGradient, lineWidth: DSStroke.subtle)
-            )
-            .shadow(
-                color: theme.cardShadowColor.opacity(DSChatMetrics.bubbleContactShadowOpacity),
-                radius: DSChatMetrics.bubbleContactShadowRadius,
-                x: .zero,
-                y: DSChatMetrics.bubbleContactShadowY
-            )
-            .shadow(
-                color: theme.cardShadowColor.opacity(DSChatMetrics.bubbleAmbientShadowOpacity),
-                radius: DSChatMetrics.bubbleAmbientShadowRadius,
-                x: .zero,
-                y: DSChatMetrics.bubbleAmbientShadowY
             )
     }
 }

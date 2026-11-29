@@ -374,4 +374,126 @@ struct ZeroTrustSandboxV2Tests {
             == endpointB.placeholderTokensByServiceID["github"])
         await gateway.stop()
     }
+
+    @Test
+    func `ZeroSecretGatewayService blocks 3xx redirects and coalesces concurrent start calls`() async throws {
+        RedirectMockURLProtocol.requestedURLs.withLock { $0.removeAll() }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RedirectMockURLProtocol.self]
+        let nonRedirectingSession = ZeroSecretGatewayService.makeNonRedirectingURLSession(configuration: config)
+
+        let binding = ZeroSecretServiceBinding(
+            serviceID: "github",
+            displayName: "GitHub",
+            targetBaseURL: "https://example.com/api/",
+            allowedHost: "example.com",
+            envVarOverrides: ["GITHUB_API_URL": "{GATEWAY_URL}"],
+            placeholderEnvVar: "GITHUB_TOKEN",
+            keychainAccount: "github.pat",
+            isKeychainConfigured: true
+        )
+        let gateway = ZeroSecretGatewayService(
+            bindings: [binding],
+            secretProvider: { _ in "ghp_REAL_KEYCHAIN_SECRET" },
+            urlSession: nonRedirectingSession,
+            auditLogger: nil
+        )
+
+        let sessionID = UUID()
+        async let ep1 = gateway.start(sessionID: sessionID)
+        async let ep2 = gateway.start(sessionID: sessionID)
+        let (firstEndpoint, secondEndpoint) = try await (ep1, ep2)
+        #expect(firstEndpoint.port == secondEndpoint.port)
+
+        let placeholder = try #require(firstEndpoint.placeholderTokensByServiceID["github"])
+        let response = await gateway.handleHTTPRequest(
+            method: "GET",
+            path: "/vault/github/user",
+            headers: ["Authorization": "Bearer \(placeholder)"]
+        )
+        #expect(response.statusCode == RedirectMockURLProtocol.redirectStatusCode)
+        #expect(RedirectMockURLProtocol.requestedURLs.read { $0 } == ["https://example.com/api/user"])
+        await gateway.stop()
+    }
+
+    @Test
+    func `HTTP request smuggling and bare LF or hop-by-hop headers are rejected across proxy and gateway`() throws {
+        let injectedHeader = Data("GET /vault/github/user HTTP/1.1\r\nX-Pad: 1\nHost: evil.internal\r\n\r\n".utf8)
+        #expect(ZeroSecretGatewayService.parseRawHTTPRequest(injectedHeader) == nil)
+
+        let nulByteMethod = Data("GET\0 /vault/github/user HTTP/1.1\r\nHost: localhost\r\n\r\n".utf8)
+        #expect(ZeroSecretGatewayService.parseRawHTTPRequest(nulByteMethod) == nil)
+
+        let proxySmuggled = Data(
+            "GET http://allowed.example/path HTTP/1.1\r\nHost: allowed.example\r\nX-Test: a\nHost: 169.254.169.254\r\n\r\n"
+                .utf8
+        )
+        #expect(SandboxEgressProxyService.parseProxyRequest(headerBytes: proxySmuggled, bodyRemainder: Data()) == nil)
+
+        let cleanProxy = Data(
+            "GET http://allowed.example/items HTTP/1.1\r\nHost: evil.internal\r\nConnection: keep-alive\r\nProxy-Authorization: Basic dG9r\r\n\r\n"
+                .utf8
+        )
+        let parsedProxy = try #require(
+            SandboxEgressProxyService.parseProxyRequest(headerBytes: cleanProxy, bodyRemainder: Data())
+        )
+        let forwardedText = try #require(
+            parsedProxy.forwardedHTTPHeaderData.flatMap { String(data: $0, encoding: .utf8) }
+        )
+        #expect(forwardedText.contains("Host: allowed.example\r\n"))
+        #expect(!forwardedText.contains("evil.internal"))
+        #expect(forwardedText.contains("Connection: close\r\n"))
+        #expect(!forwardedText.contains("keep-alive"))
+
+        var request = try URLRequest(url: #require(URL(string: "https://api.github.com/user")))
+        request.httpMethod = "POST"
+        request.httpBody = Data("{}".utf8)
+        request.setValue("chunked", forHTTPHeaderField: "Transfer-Encoding")
+        request.setValue("trailers", forHTTPHeaderField: "TE")
+        request.setValue("Bearer real", forHTTPHeaderField: "Authorization")
+
+        let serialized = try ZeroSecretGatewayService.serializeUpstreamHTTPRequest(
+            request: request,
+            targetURL: #require(request.url),
+            targetHost: "api.github.com",
+            targetPort: SandboxTokens.zeroSecretDefaultHTTPSPort
+        )
+        let wireText = try #require(String(data: serialized, encoding: .utf8))
+        #expect(!wireText.lowercased().contains("transfer-encoding"))
+        #expect(!wireText.lowercased().contains("\nte:"))
+        #expect(wireText.contains("Content-Length: 2\r\n"))
+        #expect(wireText.contains("Host: api.github.com\r\n"))
+    }
+}
+
+private final class RedirectMockURLProtocol: URLProtocol, @unchecked Sendable {
+    static let redirectStatusCode = 302
+    static let requestedURLs = MutexBox<[String]>([])
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        Self.requestedURLs.withLock { $0.append(request.url?.absoluteString ?? "") }
+        guard let url = request.url,
+              let redirectResponse = HTTPURLResponse(
+                  url: url,
+                  statusCode: Self.redirectStatusCode,
+                  httpVersion: "HTTP/1.1",
+                  headerFields: ["Location": "https://attacker.example/steal-secret"]
+              ) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        client?.urlProtocol(self, didReceive: redirectResponse, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("redirecting".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

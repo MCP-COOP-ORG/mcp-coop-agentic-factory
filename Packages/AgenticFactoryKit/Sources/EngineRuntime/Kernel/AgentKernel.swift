@@ -447,7 +447,8 @@ package actor AgentKernel {
             isCustomTitle: existingManifest?.isCustomTitle ?? false,
             workspaceSnapshot: existingManifest?.workspaceSnapshot,
             inspectorSnapshot: existingManifest?.inspectorSnapshot,
-            logsClearedAt: existingManifest?.logsClearedAt
+            logsClearedAt: existingManifest?.logsClearedAt,
+            securityAuditClearedAt: existingManifest?.securityAuditClearedAt
         )
     }
 }

@@ -93,6 +93,54 @@ package struct RunCommandToolDependencies: Sendable {
 }
 
 /// Адаптер прямого выполнения в целевом контуре (`Seatbelt`/`Micro-VM`) для передачи в `ShadowWorkspaceDryRunService`.
+extension RunCommandToolExecutor {
+    struct ZeroSecretLaunchContext: Sendable {
+        let environment: [String: String]
+        let gatewayPort: UInt16?
+    }
+
+    func resolveZeroSecretLaunchContext(sessionID: UUID) async -> ZeroSecretLaunchContext {
+        if let zeroSecretEnvironmentProvider {
+            let customEnv = await zeroSecretEnvironmentProvider()
+            let currentPort = await zeroSecretGateway?.currentEndpoint(for: sessionID)?.port
+            return ZeroSecretLaunchContext(
+                environment: customEnv,
+                gatewayPort: currentPort ?? Self.extractLoopbackGatewayPort(from: customEnv)
+            )
+        }
+        guard let zeroSecretGateway else {
+            return ZeroSecretLaunchContext(environment: [:], gatewayPort: nil)
+        }
+        let configuredBindings = await zeroSecretGateway.currentBindings().filter(\.isKeychainConfigured)
+        guard !configuredBindings.isEmpty else {
+            let existingPort = await zeroSecretGateway.currentEndpoint(for: sessionID)?.port
+            return ZeroSecretLaunchContext(environment: [:], gatewayPort: existingPort)
+        }
+        guard let endpoint = try? await zeroSecretGateway.start(sessionID: sessionID) else {
+            return ZeroSecretLaunchContext(environment: [:], gatewayPort: nil)
+        }
+        return ZeroSecretLaunchContext(
+            environment: endpoint.sandboxEnvironmentVariables(for: configuredBindings),
+            gatewayPort: endpoint.port
+        )
+    }
+
+    private static func extractLoopbackGatewayPort(from environment: [String: String]) -> UInt16? {
+        for value in environment.values {
+            guard let url = URL(string: value),
+                  url.host == SandboxTokens.zeroSecretGatewayHost,
+                  url.path.hasPrefix(SandboxTokens.zeroSecretGatewayVaultPrefix),
+                  let rawPort = url.port,
+                  let port = UInt16(exactly: rawPort) else {
+                continue
+            }
+            return port
+        }
+        return nil
+    }
+}
+
+/// Адаптер прямого выполнения в целевом контуре (`Seatbelt`/`Micro-VM`) для передачи в `ShadowWorkspaceDryRunService`.
 struct DirectTierSandboxAdapter: SandboxExecuting {
     let executeHandler: @Sendable (
         SandboxCommandSpec,

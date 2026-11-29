@@ -11,6 +11,7 @@ import SwiftUI
 /// Список автономных разговоров: `Pinned`, `Scratch` и сохраняемый блок `Archived`.
 struct ConversationsListView: View {
     @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -32,7 +33,7 @@ struct ConversationsListView: View {
             )
         } else {
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                LazyVStack(alignment: .leading, spacing: DSSpacing.sm) {
                     if !pinned.isEmpty {
                         conversationSection(
                             title: AppStrings.Projects.pinnedSectionTitle(manager: languageManager),
@@ -84,7 +85,10 @@ struct ConversationsListView: View {
         sessions: [AgentSessionManifest],
         accessibilityID: String
     ) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+        let selectedSessionID = workspaceContext?.selectedSessionID ?? projectsStore.selectedSessionID
+        let runningSessionIDs = workspaceContext?.runningSessionIDs ?? projectsStore.runningSessionIDs
+
+        return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             Text(title)
                 .font(DSTypography.microBadge)
                 .foregroundStyle(theme.textMuted)
@@ -96,8 +100,11 @@ struct ConversationsListView: View {
                     session: session,
                     projectName: nil,
                     leadingIndent: DSSpacing.xs,
-                    showsLeadingIcon: true
+                    showsLeadingIcon: true,
+                    isSelected: selectedSessionID == session.sessionID,
+                    isRunning: runningSessionIDs.contains(session.sessionID)
                 )
+                .equatable()
             }
         }
         .accessibilityElement(children: .contain)

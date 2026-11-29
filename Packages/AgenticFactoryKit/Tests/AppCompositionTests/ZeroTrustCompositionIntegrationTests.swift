@@ -114,4 +114,69 @@ struct ZeroTrustCompositionIntegrationTests {
         #expect(workbench.diagnostics.securityAuditEvents.contains { $0.kind == .dlpSecretRedacted })
         #expect(workbench.chatSession.blockedSecurityEventsCount >= 1)
     }
+
+    @Test
+    @MainActor
+    func `clearSecurityAuditEvents persists securityAuditClearedAt watermark without deleting append-only ledger`(
+    ) async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ac-audit-watermark-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let suiteName = "mcp.coop.audit.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let services = RuntimeServiceGraph(
+            profileRootURL: tempRoot,
+            userDefaults: defaults,
+            environmentOverride: [CompositionEnvironmentTokens.disableKeychain: "1"]
+        )
+        let diagnosticsPort = LiveOrchestrationAndInspectorPorts.makeDiagnosticsPort(
+            services: services,
+            coordinator: WorkbenchCoordinatorBox()
+        )
+        let sessionID = UUID()
+        let authority = WorkspaceAuthority(
+            sessionID: sessionID,
+            mode: .scratch(sessionID: sessionID),
+            rootDirectoryURL: tempRoot
+        )
+        try await services.sessionEventStore.saveManifest(AgentSessionManifest(
+            sessionID: sessionID,
+            title: "Audit",
+            authority: authority
+        ))
+
+        let olderEvent = SecurityAuditEvent(
+            timestamp: Date.distantPast,
+            sessionID: sessionID,
+            kind: .ssrfBlocked,
+            summary: "Old SSRF",
+            target: "169.254.169.254"
+        )
+        await services.auditLogger.record(olderEvent)
+        #expect(try await diagnosticsPort.loadSecurityAuditEvents(sessionID).contains { $0.id == olderEvent.id })
+
+        try await diagnosticsPort.clearSecurityAuditEvents(sessionID)
+
+        let newerEvent = SecurityAuditEvent(
+            timestamp: Date.distantFuture,
+            sessionID: sessionID,
+            kind: .egressDomainBlocked,
+            summary: "New Egress",
+            target: "evil.example"
+        )
+        await services.auditLogger.record(newerEvent)
+
+        let loadedEvents = try await diagnosticsPort.loadSecurityAuditEvents(sessionID)
+        let diagnosticsSnapshot = try await diagnosticsPort.loadDiagnostics(sessionID)
+        #expect(!loadedEvents.contains { $0.id == olderEvent.id })
+        #expect(loadedEvents.contains { $0.id == newerEvent.id })
+        #expect(!diagnosticsSnapshot.securityAuditEvents.contains { $0.id == olderEvent.id })
+        #expect(diagnosticsSnapshot.securityAuditEvents.contains { $0.id == newerEvent.id })
+        let persistedEvents = await services.auditLogger.loadRecentEvents()
+        #expect(persistedEvents.contains { $0.id == olderEvent.id })
+    }
 }

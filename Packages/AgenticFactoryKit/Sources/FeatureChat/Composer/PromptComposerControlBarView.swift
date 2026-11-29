@@ -20,7 +20,6 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
 
     @Environment(PromptComposerStore.self) private var composerStore
     @Environment(ChatSessionStore.self) private var chatSession
-    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(ModalRouter.self) private var modalRouter: ModalRouter?
     @Environment(LanguageManager.self) private var envLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -91,10 +90,10 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             HStack(spacing: DSSpacing.md) {
                 permissionModeButton
                 voiceButton
-                if chatSession.isTurnInFlight {
-                    stopTurnButton
-                }
-                submitActionButton
+                SubmitAndStopActionClusterView(
+                    languageManager: languageManager,
+                    onSubmit: onSubmit
+                )
             }
             .layoutPriority(1)
         }
@@ -237,6 +236,47 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.voiceButton)
     }
 
+    private func selectPermissionMode(_ mode: AgentLocalPermissionMode) {
+        showPermissionPopover = false
+        if mode == .turbo, !chatSession.isMicroVMImageReady {
+            modalRouter?.present(.settings(.general))
+            return
+        }
+        composerStore.syncLocalPermissionMode(mode)
+        onPermissionModeSelected?(mode)
+    }
+
+    private func permissionTone(_ mode: AgentLocalPermissionMode) -> DSTone {
+        switch mode {
+        case .requestReview:
+            .warning
+        case .defaultMode:
+            .neutral
+        case .turbo:
+            .danger
+        }
+    }
+}
+
+/// Изолированный кластер кнопок Stop и Send/Queue: перерисовывается только при смене `canSubmit` (`false <-> true`),
+/// `isTurnInFlight` или размера очереди, не реагируя на посимвольный ввод текста.
+private struct SubmitAndStopActionClusterView: View {
+    @Environment(PromptComposerStore.self) private var composerStore
+    @Environment(ChatSessionStore.self) private var chatSession
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
+
+    let languageManager: LanguageManager
+    let onSubmit: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: DSSpacing.md) {
+            if chatSession.isTurnInFlight {
+                stopTurnButton
+            }
+            submitActionButton
+        }
+    }
+
     private var stopTurnButton: some View {
         Button {
             Task {
@@ -256,8 +296,6 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
         .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.sendStopButton)
     }
 
-    /// Единая кнопка отправки/постановки в очередь через `DSButtonStyle.bare`: меняет контурную/залитую иконку,
-    /// подсказку и accessibilityID.
     private var submitActionButton: some View {
         let isQueueing = chatSession.isTurnInFlight
         let isReady = composerStore.canSubmit
@@ -296,27 +334,6 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             onSubmit()
         } else {
             dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
-        }
-    }
-
-    private func selectPermissionMode(_ mode: AgentLocalPermissionMode) {
-        showPermissionPopover = false
-        if mode == .turbo, !chatSession.isMicroVMImageReady {
-            modalRouter?.present(.settings(.general))
-            return
-        }
-        composerStore.syncLocalPermissionMode(mode)
-        onPermissionModeSelected?(mode)
-    }
-
-    private func permissionTone(_ mode: AgentLocalPermissionMode) -> DSTone {
-        switch mode {
-        case .requestReview:
-            .warning
-        case .defaultMode:
-            .neutral
-        case .turbo:
-            .danger
         }
     }
 }

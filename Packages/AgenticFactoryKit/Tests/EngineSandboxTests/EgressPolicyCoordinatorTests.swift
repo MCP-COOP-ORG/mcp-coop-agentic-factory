@@ -127,4 +127,46 @@ struct EgressPolicyCoordinatorTests {
         #expect(await !coordinator.authorizeEgressDomain("blocked.example.com", port: 443, sessionID: sessionID))
         #expect(escalationCalls.read { $0 } == 1)
     }
+
+    @Test
+    func `approveOnce permits one request without persisting into session proxy or rule cache`() async {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("EgressPolicyOnce-\(UUID().uuidString)", isDirectory: true)
+        let projectStore = ProjectConfigStore(projectsRootURL: tempDir)
+        let proxy = SandboxEgressProxyService()
+        let sessionID = UUID()
+        let cached = MutexBox<[String: AgentEscalationResolution]>([:])
+        let escalationCalls = MutexBox(0)
+
+        let coordinator = EgressPolicyCoordinator(
+            egressProxyService: proxy,
+            projectConfigStore: projectStore,
+            hooks: EgressPolicyHooks(
+                cachedDomainResolution: { domain, _, targetSessionID in
+                    cached.read { $0["\(targetSessionID?.uuidString ?? "global")::\(domain)"] }
+                },
+                recordDomainResolution: { resolution, domain, _, targetSessionID in
+                    cached.withLock {
+                        $0["\(targetSessionID?.uuidString ?? "global")::\(domain)"] = resolution
+                    }
+                },
+                resolveEscalation: { _ in
+                    escalationCalls.withLock { $0 += 1 }
+                    return .approveOnce
+                }
+            )
+        )
+
+        #expect(await coordinator.authorizeEgressDomain("once.example.com", port: 443, sessionID: sessionID))
+        #expect(await coordinator.allowedSessionDomainsCountForTest(proxy: proxy, sessionID: sessionID) == 0)
+        #expect(cached.read { $0.isEmpty })
+        #expect(await coordinator.authorizeEgressDomain("once.example.com", port: 443, sessionID: sessionID))
+        #expect(escalationCalls.read { $0 } == 2)
+    }
+}
+
+private extension EgressPolicyCoordinator {
+    func allowedSessionDomainsCountForTest(proxy: SandboxEgressProxyService, sessionID: UUID) async -> Int {
+        await proxy.allowedSessionDomains(for: sessionID).count
+    }
 }

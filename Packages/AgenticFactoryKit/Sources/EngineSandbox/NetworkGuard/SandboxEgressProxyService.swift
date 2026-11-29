@@ -37,7 +37,14 @@ package protocol SandboxEgressProxying: Sendable {
     func currentEndpoint(for sessionID: UUID?) async -> SandboxEgressProxyEndpoint?
     func allowDomainForSession(_ domain: String, sessionID: UUID?) async
     func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) async
+    func updateAllowedLoopbackPorts(_ ports: Set<UInt16>, sessionID: UUID?) async
     func authorizeDomain(_ domain: String, port: UInt16, sessionID: UUID?) async -> Bool
+}
+
+package extension SandboxEgressProxying {
+    func updateAllowedLoopbackPorts(_ ports: Set<UInt16>, sessionID _: UUID?) async {
+        await updateAllowedLoopbackPorts(ports)
+    }
 }
 
 /// Актор локального прокси на `127.0.0.1:<ephemeralPort>`, проверяющий `Proxy-Authorization`, политику доменов и
@@ -57,24 +64,30 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     private let networkQueue = DispatchQueue(label: Wire.queueLabel, qos: .userInitiated)
     private var listener: NWListener?
     private var endpoint: SandboxEgressProxyEndpoint?
+    private var inFlightStartTask: Task<SandboxEgressProxyEndpoint, any Error>?
+    private var startGeneration: UInt64 = 0
     private var sessionAllowedDomains: Set<String>
     private var sessionAllowedDomainsBySessionID: [UUID: Set<String>] = [:]
     private var authTokenBySessionID: [UUID: String] = [:]
     private var sessionIDByAuthToken: [String: UUID] = [:]
-    private var allowedLoopbackPorts: Set<UInt16>
+    private var globalAllowedLoopbackPorts: Set<UInt16>
+    private var allowedLoopbackPortsBySessionID: [UUID: Set<UInt16>] = [:]
     private var domainAuthorizationHandler: SandboxDomainAuthorizationHandler?
     private var sessionDomainAuthorizationHandler: SandboxSessionDomainAuthorizationHandler?
+    private let auditLogger: any SecurityAuditLogging?
     private var pendingDomainChecks: [String: Task<Bool, Never>] = [:]
     private var activeTasks: [UUID: Task<Void, Never>] = [:]
 
     package init(
         initialAllowedDomains: Set<String> = [],
         allowedLoopbackPorts: Set<UInt16> = [],
-        domainAuthorizationHandler: SandboxDomainAuthorizationHandler? = nil
+        domainAuthorizationHandler: SandboxDomainAuthorizationHandler? = nil,
+        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
     ) {
         self.sessionAllowedDomains = Set(initialAllowedDomains.map(Self.normalizeDomain).filter { !$0.isEmpty })
-        self.allowedLoopbackPorts = allowedLoopbackPorts
+        self.globalAllowedLoopbackPorts = allowedLoopbackPorts
         self.domainAuthorizationHandler = domainAuthorizationHandler
+        self.auditLogger = auditLogger
     }
 
     package func setSessionDomainAuthorizationHandler(_ handler: SandboxSessionDomainAuthorizationHandler?) {
@@ -95,6 +108,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     // swiftlint:disable:next async_without_await
     package func clearSessionAllowedDomains(for sessionID: UUID) async {
         sessionAllowedDomainsBySessionID.removeValue(forKey: sessionID)
+        allowedLoopbackPortsBySessionID.removeValue(forKey: sessionID)
         if let token = authTokenBySessionID.removeValue(forKey: sessionID) {
             sessionIDByAuthToken.removeValue(forKey: token)
         }
@@ -110,7 +124,19 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
     }
 
     package func updateAllowedLoopbackPorts(_ ports: Set<UInt16>) {
-        allowedLoopbackPorts = ports
+        globalAllowedLoopbackPorts = ports
+    }
+
+    package func updateAllowedLoopbackPorts(_ ports: Set<UInt16>, sessionID: UUID?) {
+        guard let sessionID else {
+            globalAllowedLoopbackPorts = ports
+            return
+        }
+        if ports.isEmpty {
+            allowedLoopbackPortsBySessionID.removeValue(forKey: sessionID)
+        } else {
+            allowedLoopbackPortsBySessionID[sessionID] = ports
+        }
     }
 
     package func authorizeDomain(_ domain: String, port: UInt16, sessionID: UUID? = nil) async -> Bool {
@@ -153,6 +179,12 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         if let existing = endpoint, listener != nil {
             return existing
         }
+        if let existingTask = inFlightStartTask {
+            return try await existingTask.value
+        }
+
+        startGeneration &+= 1
+        let capturedGeneration = startGeneration
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
             host: NWEndpoint.Host(SandboxEgressProxyEndpoint.defaultLoopbackHost),
@@ -174,14 +206,35 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
             Task { await self.acceptConnection(connection) }
         }
 
-        let boundPort = try await Self.waitUntilListenerReady(nwListener, on: networkQueue)
-        let resolved = SandboxEgressProxyEndpoint(port: boundPort, authToken: token)
-        self.listener = nwListener
-        self.endpoint = resolved
-        return resolved
+        let startTask = Task<SandboxEgressProxyEndpoint, any Error> { [networkQueue] in
+            let boundPort = try await Self.waitUntilListenerReady(nwListener, on: networkQueue)
+            return SandboxEgressProxyEndpoint(port: boundPort, authToken: token)
+        }
+        inFlightStartTask = startTask
+
+        do {
+            let resolved = try await startTask.value
+            guard startGeneration == capturedGeneration else {
+                nwListener.cancel()
+                throw CancellationError()
+            }
+            listener = nwListener
+            endpoint = resolved
+            inFlightStartTask = nil
+            return resolved
+        } catch {
+            nwListener.cancel()
+            if startGeneration == capturedGeneration {
+                inFlightStartTask = nil
+            }
+            throw error
+        }
     }
 
     package func stop() {
+        startGeneration &+= 1
+        inFlightStartTask?.cancel()
+        inFlightStartTask = nil
         listener?.newConnectionHandler = nil
         listener?.stateUpdateHandler = nil
         listener?.cancel()
@@ -189,6 +242,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         endpoint = nil
         authTokenBySessionID.removeAll()
         sessionIDByAuthToken.removeAll()
+        allowedLoopbackPortsBySessionID.removeAll()
         for (_, task) in pendingDomainChecks {
             task.cancel()
         }
@@ -252,13 +306,51 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         guard !normalizedDomain.isEmpty,
               port > 0,
               await evaluateDomainPolicy(normalizedDomain, port: port, sessionID: sessionID) else {
+            await recordEgressAudit(
+                sessionID: sessionID,
+                kind: .egressDomainBlocked,
+                summary: "Outbound egress to '\(normalizedDomain.isEmpty ? rawHost : normalizedDomain):\(port)' denied by policy.",
+                target: normalizedDomain.isEmpty ? rawHost : normalizedDomain
+            )
             return nil
         }
-        let loopbackPorts = allowedLoopbackPorts
-        return try? await Self.resolveHostConcurrently(
-            normalizedDomain,
-            port: port,
-            allowedLoopbackPorts: loopbackPorts
+        let loopbackPorts: Set<UInt16> = if let sessionID {
+            globalAllowedLoopbackPorts.union(allowedLoopbackPortsBySessionID[sessionID] ?? [])
+        } else {
+            globalAllowedLoopbackPorts
+        }
+        do {
+            return try await Self.resolveHostConcurrently(
+                normalizedDomain,
+                port: port,
+                allowedLoopbackPorts: loopbackPorts
+            )
+        } catch {
+            await recordEgressAudit(
+                sessionID: sessionID,
+                kind: .ssrfBlocked,
+                summary: "Egress proxy SSRF guard blocked '\(normalizedDomain):\(port)': \(error.localizedDescription)",
+                target: normalizedDomain
+            )
+            return nil
+        }
+    }
+
+    private func recordEgressAudit(
+        sessionID: UUID?,
+        kind: SecurityAuditEventKind,
+        summary: String,
+        target: String
+    ) async {
+        guard let auditLogger else { return }
+        await auditLogger.record(
+            SecurityAuditEvent(
+                sessionID: sessionID,
+                kind: kind,
+                summary: summary,
+                target: target,
+                tier: nil
+            )
         )
     }
 

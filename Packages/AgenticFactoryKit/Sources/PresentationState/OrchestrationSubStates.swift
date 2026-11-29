@@ -1,13 +1,15 @@
 // ABOUTME: PresentationState/OrchestrationSubStates.swift
-// ROLE: Изолированные value-type под-состояния Pipeline, Harness, Context Graph и телеметрии для OrchestrationStore.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и побочные эффекты; только чистые структуры состояния.
-// CONTEXT: Декомпозирует хранимое состояние OrchestrationStore на четыре когезивных домена представления.
+// ROLE: Гранулярные @Observable под-состояния Pipeline, Harness, Context Graph и телеметрии для OrchestrationStore.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и побочные эффекты; только реактивные агрегаты состояния.
+// CONTEXT: Декомпозирует хранимое состояние OrchestrationStore на четыре независимых узла AttributeGraph.
 
 package import Domain
 package import Foundation
+import Observation
 
 /// Под-состояние топологии агентов, когнитивных слотов и живой активности пайплайна.
-package struct OrchestrationPipelineState: Equatable {
+@Observable
+package final class OrchestrationPipelineState {
     package var selectedAgentTag: AgentActorTag
     package var activeAgentManifest: AgentManifestDescriptor?
     package var agentCatalog: AgentCatalogConfiguration
@@ -37,7 +39,7 @@ package struct OrchestrationPipelineState: Equatable {
         self.liveActivityBySessionID = liveActivityBySessionID
     }
 
-    mutating func apply(snapshot: OrchestrationSnapshot) {
+    func apply(snapshot: OrchestrationSnapshot) {
         agentCatalog = snapshot.agentCatalog
         activeAgentManifest = snapshot.activeAgentManifest
             ?? snapshot.agentCatalog.manifest(for: selectedAgentTag)
@@ -49,14 +51,14 @@ package struct OrchestrationPipelineState: Equatable {
         roleSpecsByTag = snapshot.roleSpecsByTag
     }
 
-    mutating func selectAgent(_ actorTag: AgentActorTag) {
+    func selectAgent(_ actorTag: AgentActorTag) {
         selectedAgentTag = actorTag
         if let manifest = agentCatalog.manifest(for: actorTag) {
             activeAgentManifest = manifest
         }
     }
 
-    mutating func appendModel(_ modelID: UUID, slot: AgentModelModuleKind, for actorTag: AgentActorTag) {
+    func appendModel(_ modelID: UUID, slot: AgentModelModuleKind, for actorTag: AgentActorTag) {
         var agentSlots = modelChainsByAgent[actorTag] ?? [:]
         var chain = agentSlots[slot] ?? []
         if !chain.contains(modelID) {
@@ -66,7 +68,7 @@ package struct OrchestrationPipelineState: Equatable {
         modelChainsByAgent[actorTag] = agentSlots
     }
 
-    mutating func removeModel(_ modelID: UUID, slot: AgentModelModuleKind, for actorTag: AgentActorTag) {
+    func removeModel(_ modelID: UUID, slot: AgentModelModuleKind, for actorTag: AgentActorTag) {
         guard var agentSlots = modelChainsByAgent[actorTag],
               var chain = agentSlots[slot] else {
             return
@@ -80,7 +82,7 @@ package struct OrchestrationPipelineState: Equatable {
         modelChainsByAgent[actorTag] = agentSlots
     }
 
-    mutating func synchronizeHarnessBindings(
+    func synchronizeHarnessBindings(
         from harnessCatalog: HarnessCatalogSnapshot?,
         disabledHarnessIDs: Set<String>
     ) {
@@ -104,7 +106,8 @@ package struct OrchestrationPipelineState: Equatable {
 }
 
 /// Под-состояние Harness-каталога, переключателей ролей и подключённых MCP-серверов.
-package struct OrchestrationHarnessDeckState: Equatable {
+@Observable
+package final class OrchestrationHarnessDeckState {
     package var harnessCatalog: HarnessCatalogSnapshot?
     package var disabledHarnessIDs: Set<String>
     package var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
@@ -139,7 +142,7 @@ package struct OrchestrationHarnessDeckState: Equatable {
         self.authenticatingMCPServerIDs = []
     }
 
-    mutating func apply(snapshot: OrchestrationSnapshot) {
+    func apply(snapshot: OrchestrationSnapshot) {
         let normalizedByAgent = Self.normalizedDisabledByAgent(from: snapshot)
         harnessCatalog = snapshot.harnessCatalog
         disabledHarnessIDsByAgent = normalizedByAgent
@@ -157,13 +160,13 @@ package struct OrchestrationHarnessDeckState: Equatable {
         configuredMCPSecretKeysByServerID = snapshot.configuredMCPSecretKeysByServerID
     }
 
-    mutating func resetTransientSelections() {
+    func resetTransientSelections() {
         selectedHarnessAgentTag = .mainAgent
         checkingHealthMCPServerIDs = []
         authenticatingMCPServerIDs = []
     }
 
-    mutating func removeDeletedMCPCatalogEntry(serverID: String) -> Bool {
+    func removeDeletedMCPCatalogEntry(serverID: String) -> Bool {
         mcpSnapshotsByServerID.removeValue(forKey: serverID)
         configuredMCPSecretKeysByServerID.removeValue(forKey: serverID)
         guard let existingCatalog = harnessCatalog else { return false }
@@ -174,7 +177,7 @@ package struct OrchestrationHarnessDeckState: Equatable {
         return true
     }
 
-    mutating func recordConfiguredSecret(serverID: String, envKey: String) {
+    func recordConfiguredSecret(serverID: String, envKey: String) {
         var keys = configuredMCPSecretKeysByServerID[serverID] ?? []
         keys.insert(envKey)
         configuredMCPSecretKeysByServerID[serverID] = keys
@@ -198,7 +201,8 @@ package struct OrchestrationHarnessDeckState: Equatable {
 }
 
 /// Под-состояние графа контекста, линз фильтрации, фокуса и проецируемой сцены.
-package struct OrchestrationContextGraphViewState: Equatable {
+@Observable
+package final class OrchestrationContextGraphViewState {
     package var contextGraph: ContextGraphSnapshot?
     package var contextGraphLens: ContextGraphLensMode
     package var contextGraphFilter: ContextGraphFilterCriteria
@@ -225,24 +229,62 @@ package struct OrchestrationContextGraphViewState: Equatable {
         self.contextGraphViewportResetToken = contextGraphViewportResetToken
     }
 
-    mutating func resetTransientFocus() {
+    func resetTransientFocus() {
         contextGraphLocalFocus = nil
         contextGraphLiveActivity = .idle
     }
 }
 
-/// Под-состояние обсерватории телеметрии, рейтингов провайдеров и счётчика откатов.
-package struct OrchestrationTelemetryViewState: Equatable {
-    package var sessionTelemetry: AgentSessionTelemetrySnapshot?
-    package var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
-    package var telemetryGroupingMode: TelemetryChartGroupingMode
-    package var selectedTelemetryTurnID: UUID?
+/// Под-состояние обсерватории телеметрии, рейтингов провайдеров и счётчика откатов с кэшем проекции.
+@Observable
+package final class OrchestrationTelemetryViewState {
+    struct ObservatoryCacheKey: Equatable {
+        let revision: Int
+        let mainAgentChains: [AgentModelModuleKind: [UUID]]
+        let models: [LLMModelDescriptor]
+        let cooldownBucketSecond: Int?
+    }
+
+    package var sessionTelemetry: AgentSessionTelemetrySnapshot? {
+        didSet { bumpRevision() }
+    }
+
+    package var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] {
+        didSet { bumpRevision() }
+    }
+
+    package var telemetryGroupingMode: TelemetryChartGroupingMode {
+        didSet { bumpRevision() }
+    }
+
+    package var selectedTelemetryTurnID: UUID? {
+        didSet { bumpRevision() }
+    }
+
     package var hoveredTelemetryTurnID: UUID?
-    package var selectedTelemetryModelKey: String?
-    package var modelRateLimitsByKey: [String: LLMProviderRateLimitSnapshot]
-    package var pinnedTelemetryModelKeys: [String]
-    package var orderedTelemetryModelKeys: [String]
-    package var sessionUndoRollbacksCount: Int
+    package var selectedTelemetryModelKey: String? {
+        didSet { bumpRevision() }
+    }
+
+    package var modelRateLimitsByKey: [String: LLMProviderRateLimitSnapshot] {
+        didSet { bumpRevision() }
+    }
+
+    package var pinnedTelemetryModelKeys: [String] {
+        didSet { bumpRevision() }
+    }
+
+    package var orderedTelemetryModelKeys: [String] {
+        didSet { bumpRevision() }
+    }
+
+    package var sessionUndoRollbacksCount: Int {
+        didSet { bumpRevision() }
+    }
+
+    private(set) var observatoryRevision: Int = 0
+    @ObservationIgnored private var cachedObservatoryKey: ObservatoryCacheKey?
+    @ObservationIgnored private var cachedObservatorySnapshot: TelemetryObservatorySnapshot?
 
     package init(
         snapshot: OrchestrationSnapshot = .empty,
@@ -260,7 +302,13 @@ package struct OrchestrationTelemetryViewState: Equatable {
         self.sessionUndoRollbacksCount = 0
     }
 
-    mutating func apply(snapshot: OrchestrationSnapshot, selectedAgentTag: AgentActorTag) {
+    private func bumpRevision() {
+        observatoryRevision &+= 1
+        cachedObservatorySnapshot = nil
+        cachedObservatoryKey = nil
+    }
+
+    func apply(snapshot: OrchestrationSnapshot, selectedAgentTag: AgentActorTag) {
         telemetryByAgent = snapshot.telemetryByAgent
         sessionTelemetry = snapshot.sessionTelemetry ?? snapshot.telemetryByAgent[selectedAgentTag]
         for (modelKey, incoming) in snapshot.rateLimitsByModelKey {
@@ -272,17 +320,63 @@ package struct OrchestrationTelemetryViewState: Equatable {
         }
     }
 
-    mutating func selectAgent(_ actorTag: AgentActorTag) {
+    func selectAgent(_ actorTag: AgentActorTag) {
         if let agentTelemetry = telemetryByAgent[actorTag] {
             sessionTelemetry = agentTelemetry
         }
     }
 
-    mutating func apply(_ snapshot: AgentSessionTelemetrySnapshot, selectedAgentTag: AgentActorTag) {
+    func apply(_ snapshot: AgentSessionTelemetrySnapshot, selectedAgentTag: AgentActorTag) {
         telemetryByAgent[snapshot.agentActor] = snapshot
         if snapshot.agentActor == selectedAgentTag || sessionTelemetry == nil {
             sessionTelemetry = snapshot
         }
+    }
+
+    func memoizedObservatory(
+        models: [LLMModelDescriptor],
+        mainAgentChains: [AgentModelModuleKind: [UUID]],
+        referenceDate: Date
+    ) -> TelemetryObservatorySnapshot {
+        let hasActiveCooldown = modelRateLimitsByKey.values.contains {
+            $0.cooldownRemainingSeconds(at: referenceDate) != nil
+        }
+        let cacheKey = ObservatoryCacheKey(
+            revision: observatoryRevision,
+            mainAgentChains: mainAgentChains,
+            models: models,
+            cooldownBucketSecond: hasActiveCooldown ? Int(referenceDate.timeIntervalSince1970) : nil
+        )
+        if cachedObservatoryKey == cacheKey, let cachedObservatorySnapshot {
+            return cachedObservatorySnapshot
+        }
+
+        let modelsByID = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
+        var boundModelsBySlot: [AgentModelModuleKind: LLMModelDescriptor] = [:]
+        for slot in AgentModelModuleKind.allCases {
+            if let primaryID = mainAgentChains[slot]?.first,
+               let descriptor = modelsByID[primaryID] {
+                boundModelsBySlot[slot] = descriptor
+            }
+        }
+        let projected = TelemetryObservatoryProjectionEngine.project(
+            .init(
+                telemetryByAgent: telemetryByAgent,
+                boundModelsBySlot: boundModelsBySlot,
+                allModels: models,
+                rateLimitsByModelKey: modelRateLimitsByKey,
+                groupingMode: telemetryGroupingMode,
+                selectedTurnID: selectedTelemetryTurnID,
+                selectedModelKey: selectedTelemetryModelKey,
+                pinnedModelKeys: pinnedTelemetryModelKeys,
+                orderedModelKeys: orderedTelemetryModelKeys,
+                undoRollbacksCount: sessionUndoRollbacksCount,
+                referenceDate: referenceDate
+            )
+        )
+        cachedObservatoryKey = cacheKey
+        cachedObservatorySnapshot = projected
+        return projected
     }
 
     var sortedTelemetryAgents: [AgentActorTag] {

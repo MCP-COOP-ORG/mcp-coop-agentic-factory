@@ -62,7 +62,7 @@ package extension ChatSessionStore {
     }
 
     private func canStartImmediateTurn(for sessionID: UUID) -> Bool {
-        let state = liveStateBySessionID[sessionID] ?? .idle
+        guard let state = liveStateBySessionID[sessionID] else { return true }
         let effectivelyPaused = state.isQueuePaused && !state.queuedPrompts.isEmpty
         return !state.isTurnInFlight && !effectivelyPaused
     }
@@ -77,8 +77,10 @@ package extension ChatSessionStore {
 
     /// После успешного завершения хода автоматически запускает следующий элемент FIFO-очереди, если она не на паузе.
     func drainQueueIfPossible(for sessionID: UUID) async {
-        let state = liveStateBySessionID[sessionID] ?? .idle
-        guard !state.isTurnInFlight, !state.isQueuePaused, !state.queuedPrompts.isEmpty else {
+        guard let state = liveStateBySessionID[sessionID],
+              !state.isTurnInFlight,
+              !state.isQueuePaused,
+              !state.queuedPrompts.isEmpty else {
             return
         }
         var nextItem: QueuedPromptItem?

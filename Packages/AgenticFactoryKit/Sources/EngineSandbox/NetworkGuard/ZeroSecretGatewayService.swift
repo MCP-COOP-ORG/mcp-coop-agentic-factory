@@ -89,10 +89,13 @@ package actor ZeroSecretGatewayService {
     private var bindingsByID: [String: ZeroSecretServiceBinding]
     private let secretProvider: ZeroSecretKeychainProvider
     let urlSession: URLSession
+    let usesCustomURLSession: Bool
     private let auditLogger: any SecurityAuditLogging?
 
     private var listener: NWListener?
     private var endpoint: ZeroSecretGatewayEndpoint?
+    private var inFlightStartTask: Task<ZeroSecretGatewayEndpoint, any Error>?
+    private var startGeneration: UInt64 = 0
     private var placeholdersBySessionID: [UUID: [String: String]] = [:]
     private var sessionIDByPlaceholderToken: [String: UUID] = [:]
     var activeTasks: [UUID: Task<Void, Never>] = [:]
@@ -100,13 +103,25 @@ package actor ZeroSecretGatewayService {
     package init(
         bindings: [ZeroSecretServiceBinding] = [],
         secretProvider: @escaping ZeroSecretKeychainProvider,
-        urlSession: URLSession = .shared,
+        urlSession: URLSession? = nil,
         auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
     ) {
         self.bindingsByID = Dictionary(uniqueKeysWithValues: bindings.map { ($0.serviceID, $0) })
         self.secretProvider = secretProvider
-        self.urlSession = urlSession
+        self.usesCustomURLSession = urlSession != nil
+        self.urlSession = urlSession ?? Self.makeNonRedirectingURLSession()
         self.auditLogger = auditLogger
+    }
+
+    package static func makeNonRedirectingURLSession(
+        configuration: URLSessionConfiguration = .ephemeral
+    ) -> URLSession {
+        configuration.waitsForConnectivity = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration, delegate: RedirectBlockingDelegate(), delegateQueue: nil)
     }
 
     package func updateBindings(_ bindings: [ZeroSecretServiceBinding]) {
@@ -145,7 +160,26 @@ package actor ZeroSecretGatewayService {
                 placeholderTokensByServiceID: sessionPlaceholders
             )
         }
+        if let existingTask = inFlightStartTask {
+            let baseEndpoint = try await existingTask.value
+            return ZeroSecretGatewayEndpoint(
+                host: baseEndpoint.host,
+                port: baseEndpoint.port,
+                placeholderTokensByServiceID: ensurePlaceholders(for: sessionID)
+            )
+        }
 
+        let baseEndpoint = try await startNewListenerSingleFlight()
+        return ZeroSecretGatewayEndpoint(
+            host: baseEndpoint.host,
+            port: baseEndpoint.port,
+            placeholderTokensByServiceID: ensurePlaceholders(for: sessionID)
+        )
+    }
+
+    private func startNewListenerSingleFlight() async throws -> ZeroSecretGatewayEndpoint {
+        startGeneration &+= 1
+        let capturedGeneration = startGeneration
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
             host: NWEndpoint.Host(SandboxTokens.zeroSecretGatewayHost),
@@ -160,21 +194,41 @@ package actor ZeroSecretGatewayService {
             Task { await self.acceptConnection(connection) }
         }
 
-        let assignedPort = try await awaitListenerReady(nwListener)
-        listener = nwListener
-        endpoint = ZeroSecretGatewayEndpoint(
-            host: SandboxTokens.zeroSecretGatewayHost,
-            port: assignedPort,
-            placeholderTokensByServiceID: [:]
-        )
-        return ZeroSecretGatewayEndpoint(
-            host: SandboxTokens.zeroSecretGatewayHost,
-            port: assignedPort,
-            placeholderTokensByServiceID: sessionPlaceholders
-        )
+        let startTask = Task<ZeroSecretGatewayEndpoint, any Error> {
+            let assignedPort = try await awaitListenerReady(nwListener)
+            return ZeroSecretGatewayEndpoint(
+                host: SandboxTokens.zeroSecretGatewayHost,
+                port: assignedPort,
+                placeholderTokensByServiceID: [:]
+            )
+        }
+        inFlightStartTask = startTask
+
+        do {
+            let baseEndpoint = try await startTask.value
+            guard startGeneration == capturedGeneration else {
+                nwListener.cancel()
+                throw CancellationError()
+            }
+            listener = nwListener
+            endpoint = baseEndpoint
+            inFlightStartTask = nil
+            return baseEndpoint
+        } catch {
+            nwListener.cancel()
+            if startGeneration == capturedGeneration {
+                inFlightStartTask = nil
+            }
+            throw error
+        }
     }
 
     package func stop() {
+        startGeneration &+= 1
+        inFlightStartTask?.cancel()
+        inFlightStartTask = nil
+        listener?.newConnectionHandler = nil
+        listener?.stateUpdateHandler = nil
         listener?.cancel()
         listener = nil
         endpoint = nil
@@ -295,8 +349,9 @@ package actor ZeroSecretGatewayService {
         }
 
         let targetPort = UInt16(baseURL.port ?? Int(SandboxTokens.zeroSecretDefaultHTTPSPort))
+        let resolvedIP: String
         do {
-            _ = try PrivateIPRangeGuard.resolveAndValidateHost(targetHost, port: targetPort)
+            resolvedIP = try await Self.resolveHostConcurrently(targetHost, port: targetPort)
         } catch {
             await recordAudit(
                 sessionID: sessionID,
@@ -321,6 +376,9 @@ package actor ZeroSecretGatewayService {
             method: method,
             baseURL: baseURL,
             subpath: subpath,
+            targetHost: targetHost,
+            targetPort: targetPort,
+            resolvedIP: resolvedIP,
             binding: binding,
             secret: secret,
             normalizedHeaders: normalizedHeaders,
@@ -328,6 +386,11 @@ package actor ZeroSecretGatewayService {
             sessionID: sessionID
         )
         return await performUpstreamRequest(input)
+    }
+
+    @concurrent
+    private nonisolated static func resolveHostConcurrently(_ host: String, port: UInt16) async throws -> String {
+        try PrivateIPRangeGuard.resolveAndValidateHost(host, port: port)
     }
 
     // MARK: - Вспомогательные парсеры и аудит

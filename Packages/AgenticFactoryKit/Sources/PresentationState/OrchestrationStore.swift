@@ -14,10 +14,10 @@ package final class OrchestrationStore: SessionScopedStore {
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
 
-    package internal(set) var pipelineState: OrchestrationPipelineState
-    package internal(set) var harnessState: OrchestrationHarnessDeckState
-    package internal(set) var contextGraphState: OrchestrationContextGraphViewState
-    package internal(set) var telemetryState: OrchestrationTelemetryViewState
+    package let pipelineState: OrchestrationPipelineState
+    package let harnessState: OrchestrationHarnessDeckState
+    package let contextGraphState: OrchestrationContextGraphViewState
+    package let telemetryState: OrchestrationTelemetryViewState
 
     @ObservationIgnored package let port: OrchestrationActionPort
     @ObservationIgnored package let formatError: PresentationErrorFormatter

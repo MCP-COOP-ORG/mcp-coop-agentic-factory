@@ -35,6 +35,8 @@ package struct DiagnosticsArtifactsWidget: View {
     }
 
     package var body: some View {
+        let categoryGroups = diagnosticsStore.artifactCategoryGroups
+
         DiagnosticsSidebarScaffold(
             rootAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsRoot,
             errorBannerTitle: AppStrings.Diagnostics.logsErrorTitle(manager: languageManager),
@@ -43,7 +45,7 @@ package struct DiagnosticsArtifactsWidget: View {
             onDismissError: {
                 diagnosticsStore.dismissError()
             },
-            isEmpty: diagnosticsStore.artifactCategoryGroups.isEmpty,
+            isEmpty: categoryGroups.isEmpty,
             emptySymbol: AppSymbols.artifactsEmpty,
             emptyTitle: AppStrings.Diagnostics.artifactsEmptyTitle(manager: languageManager),
             emptySubtitle: AppStrings.Diagnostics.artifactsEmptySubtitle(manager: languageManager),
@@ -51,7 +53,7 @@ package struct DiagnosticsArtifactsWidget: View {
                 filterHeaderRow
             },
             content: {
-                ForEach(diagnosticsStore.artifactCategoryGroups) { group in
+                ForEach(categoryGroups) { group in
                     artifactGroupSection(group)
                 }
             }
@@ -198,12 +200,22 @@ private struct ArtifactItemRowView: View {
 
     let item: AgentArtifactItem
     let languageManager: LanguageManager
+    let formattedSubtitle: String
     let onReveal: () -> Void
     let onDelete: () -> Void
 
-    private var subtitle: String {
+    init(
+        item: AgentArtifactItem,
+        languageManager: LanguageManager,
+        onReveal: @escaping () -> Void,
+        onDelete: @escaping () -> Void
+    ) {
+        self.item = item
+        self.languageManager = languageManager
         let sizeText = ByteCountFormatter.string(fromByteCount: Int64(item.byteCount), countStyle: .file)
-        return "\(AppStrings.actorBadge(item.actorTag)) · \(sizeText)"
+        self.formattedSubtitle = "\(AppStrings.actorBadge(item.actorTag)) · \(sizeText)"
+        self.onReveal = onReveal
+        self.onDelete = onDelete
     }
 
     var body: some View {
@@ -244,7 +256,7 @@ private struct ArtifactItemRowView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
 
-                    Text(subtitle)
+                    Text(formattedSubtitle)
                         .font(DSTypography.caption)
                         .foregroundStyle(theme.textMuted)
                         .lineLimit(1)

@@ -5,7 +5,7 @@
 
 import Domain
 import Foundation
-import PresentationState
+@testable import PresentationState
 import Testing
 
 @Suite("Multi-Session UI Live Buffers & Stale-Await Guards")
@@ -383,5 +383,67 @@ struct MultiSessionIsolationTests {
         continuationB?.resume(returning: DiagnosticsSnapshot(logs: [], artifacts: []))
         await loadTaskB.value
         #expect(store.isLoading == false)
+    }
+
+    @Test
+    func `SessionLiveStateModel isolates per-session streams, deduplicates events in Set and cancels stickyDismissTask on evict`(
+    ) async {
+        let sessionA = UUID()
+        let sessionB = UUID()
+        let manifestA = makeManifest(sessionID: sessionA, title: "Session A")
+        let manifestB = makeManifest(sessionID: sessionB, title: "Session B")
+        var stickyContinuation: CheckedContinuation<Void, Never>?
+
+        let port = ChatSessionActionPort(
+            loadTimeline: { requestedID, _ in
+                requestedID == sessionA
+                    ? ChatTimelineSnapshot(manifest: manifestA, messages: [])
+                    : ChatTimelineSnapshot(manifest: manifestB, messages: [])
+            },
+            dismissStickyMode: { _ in
+                await withCheckedContinuation { cont in
+                    stickyContinuation = cont
+                }
+            }
+        )
+        let store = ChatSessionStore(
+            initialSnapshot: ChatTimelineSnapshot(manifest: manifestA),
+            port: port
+        )
+
+        // 1. In-place live delta on sessionB must not mutate sessionA's activeLiveState
+        store.appendStreamingChunk("Background chunk", sessionID: sessionB)
+        #expect(store.activeLiveState.streamingResponses.isEmpty)
+        #expect(store.liveStateBySessionID[sessionB]?.streamingAssistantText == "Background chunk")
+
+        // 2. Active session delta appends in-place cleanly
+        store.appendStreamingChunk("Hello ", sessionID: sessionA)
+        store.appendStreamingChunk("world", sessionID: sessionA)
+        #expect(store.activeLiveState.streamingAssistantText == "Hello world")
+
+        // 3. O(1) Set<UUID> deduplication drops repeated event IDs
+        let event = AgentSessionEvent(
+            sessionID: sessionA,
+            actorTag: .mainAgent,
+            payload: .stickyModeChanged(mode: SessionStickySlashMode(commandKind: .plan))
+        )
+        #expect(store.acceptsIncomingEvent(event) == true)
+        store.applySessionEvent(event)
+        #expect(store.acceptsIncomingEvent(event) == false)
+
+        // 4. stickyDismissTaskBySessionID cancels cleanly on evictSession
+        await store.loadTimeline(sessionID: sessionB)
+        store.applySessionEvent(AgentSessionEvent(
+            sessionID: sessionB,
+            actorTag: .mainAgent,
+            payload: .stickyModeChanged(mode: SessionStickySlashMode(commandKind: .plan))
+        ))
+        store.dismissStickyMode()
+        #expect(store.stickyDismissTaskBySessionID[sessionB] != nil)
+        await store.loadTimeline(sessionID: sessionA)
+        store.evictSession(sessionB)
+        #expect(store.stickyDismissTaskBySessionID[sessionB] == nil)
+        #expect(store.liveStateBySessionID[sessionB] == nil)
+        stickyContinuation?.resume()
     }
 }

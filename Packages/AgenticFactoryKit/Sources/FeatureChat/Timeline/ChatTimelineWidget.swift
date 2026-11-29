@@ -1,5 +1,5 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineWidget.swift
-// ROLE: Корневой хост конвейерной ленты чата с Telegram-бабблами, ScrollSpy, умным автоскроллом и FIFO-очередью.
+// ROLE: Корневой хост конвейерной ленты чата с изолированными секциями истории, живого стрима и нижних оверлеев.
 // BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem; якорная полоса монтируется снаружи в leadingGutter.
 // CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
 
@@ -7,12 +7,6 @@ package import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
-
-/// Не-наблюдаемое хранилище геометрии видимых сообщений для ScrollSpy (без инвалидации SwiftUI `body` при скролле).
-@MainActor
-private final class ChatScrollSpyStorage {
-    var visibleMessageSpans: [UUID: ChatTimelineScrollSpy.VisibleSpan] = [:]
-}
 
 /// Корневой виджет конвейерной интерактивной ленты чата агентов.
 package struct ChatTimelineWidget: View {
@@ -27,14 +21,9 @@ package struct ChatTimelineWidget: View {
     @Environment(ChatSessionStore.self) var chatSession
     @Environment(LanguageManager.self) var injectedLanguageManager: LanguageManager?
 
-    @State var scrollViewportSize: CGSize = .zero
     @State private var scrollSpyStorage = ChatScrollSpyStorage()
-    @State var isPinnedToBottom = true
-    @State var userScrollPhase: ScrollPhase = .idle
-    @State var programmaticScrollTargetID: UUID?
-    @State private var lastStreamScrollAt: Date = .distantPast
+    @State private var isPinnedToBottom = true
     @State private var scrollToBottomNonce: Int = 0
-    @State private var scrollStabilizationTask: Task<Void, Never>?
 
     package init() {}
 
@@ -42,16 +31,42 @@ package struct ChatTimelineWidget: View {
         injectedLanguageManager ?? .shared
     }
 
-    private var streamingTotalCharCount: Int {
-        chatSession.streamingResponses.reduce(0) { $0 + $1.text.count }
-    }
+    package var body: some View {
+        ZStack(alignment: .bottom) {
+            ChatTimelineScrollHostView(
+                isPinnedToBottom: $isPinnedToBottom,
+                scrollToBottomNonce: $scrollToBottomNonce,
+                scrollSpyStorage: scrollSpyStorage,
+                languageManager: languageManager
+            )
 
-    private var bottomTimelinePadding: CGFloat {
-        let hasExpandedOverlay = chatSession.activeInteractiveOverlay != nil
-            && !chatSession.isInteractiveOverlayMinimized
-        return DSChatMetrics.timelineBottomPadding
-            + (hasExpandedOverlay ? DSChatMetrics.timelineBottomOverlayExtraPadding : 0)
+            ChatTimelineOverlayHostView(
+                isPinnedToBottom: isPinnedToBottom,
+                languageManager: languageManager
+            ) {
+                scrollToBottomNonce &+= 1
+            }
+        }
+        .onChange(of: chatSession.activeSessionID) { _, _ in
+            scrollSpyStorage.resetForSessionSwitch()
+            isPinnedToBottom = true
+        }
+        .onDisappear {
+            scrollSpyStorage.cancelAllTasks()
+        }
+        .accessibilityIdentifier(AppAccessibilityIDs.Chat.timeline)
     }
+}
+
+/// Хост прокручиваемой области ленты и пустого экрана приветствия.
+private struct ChatTimelineScrollHostView: View {
+    @Environment(ChatSessionStore.self) private var chatSession
+
+    @State private var scrollViewportSize: CGSize = .zero
+    @Binding var isPinnedToBottom: Bool
+    @Binding var scrollToBottomNonce: Int
+    let scrollSpyStorage: ChatScrollSpyStorage
+    let languageManager: LanguageManager
 
     private var isTimelineEmpty: Bool {
         chatSession.messages.isEmpty
@@ -59,60 +74,7 @@ package struct ChatTimelineWidget: View {
             && chatSession.queuedPrompts.isEmpty
     }
 
-    private var showsScrollToBottomButton: Bool {
-        !isPinnedToBottom && !isTimelineEmpty
-    }
-
-    package var body: some View {
-        ZStack(alignment: .bottom) {
-            timelineScrollHost
-
-            VStack(spacing: DSSpacing.sm) {
-                if showsScrollToBottomButton {
-                    Button {
-                        scrollToBottomNonce &+= 1
-                    } label: {
-                        DSButtonLabel(leadingSymbol: AppSymbols.downloadCircle)
-                    }
-                    .buttonStyle(.ds(.bare(
-                        tone: .neutral,
-                        size: .l,
-                        behavior: DSButtonBehavior(
-                            tooltip: AppStrings.Chat.scrollToBottomTooltip(manager: languageManager)
-                        )
-                    )))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Chat.scrollToBottomButton)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .padding(
-                        .bottom,
-                        chatSession.activeInteractiveOverlay == nil ? DSChatMetrics.scrollToBottomBottomPadding : 0
-                    )
-                }
-
-                if let overlayKind = chatSession.activeInteractiveOverlay {
-                    ChatInteractiveOverlayView(
-                        kind: overlayKind,
-                        languageManager: languageManager
-                    )
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .animation(DSAnimation.panelSpring, value: showsScrollToBottomButton)
-        }
-        .onChange(of: chatSession.activeSessionID) { _, _ in
-            cancelScrollStabilization()
-            scrollSpyStorage.visibleMessageSpans.removeAll()
-            programmaticScrollTargetID = nil
-            isPinnedToBottom = true
-        }
-        .onDisappear {
-            cancelScrollStabilization()
-        }
-        .accessibilityIdentifier(AppAccessibilityIDs.Chat.timeline)
-    }
-
-    @ViewBuilder
-    private var timelineScrollHost: some View {
+    var body: some View {
         if isTimelineEmpty {
             DSEmptyState(
                 assetImageName: AppBackgroundAssetTokens.chatWelcomeLogoName,
@@ -122,70 +84,56 @@ package struct ChatTimelineWidget: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { proxy in
-                attachScrollObservers(to: timelineScrollList, proxy: proxy)
+                attachSessionScrollObservers(to: timelineScrollList(proxy: proxy), proxy: proxy)
             }
         }
     }
 
-    private var timelineScrollList: some View {
-        let lastFileChangeIndex = chatSession.messages.lastIndex(where: \.hasFileChangesInTurn)
-        let lastSystemStatusIndex = chatSession.messages.lastIndex(where: { $0.role == .systemStatus })
-        return ScrollView(.vertical) {
+    private func timelineScrollList(proxy: ScrollViewProxy) -> some View {
+        ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: DSChatMetrics.turnBlockSpacing) {
-                ForEach(Array(chatSession.messages.enumerated()), id: \.element.id) { index, message in
-                    trackMessageVisibility(
-                        messageBlockView(
-                            message,
-                            at: index,
-                            lastFileChangeIndex: lastFileChangeIndex,
-                            lastSystemStatusIndex: lastSystemStatusIndex
-                        ),
-                        messageID: message.id
-                    )
-                    .id(message.id)
-                }
+                ChatHistoryMessagesSectionView(
+                    containerWidth: scrollViewportSize.width,
+                    viewportHeight: scrollViewportSize.height,
+                    languageManager: languageManager,
+                    scrollSpyStorage: scrollSpyStorage,
+                    onScheduleScrollSpy: scheduleScrollSpyRecompute
+                )
 
-                ForEach(chatSession.liveTimelineEntries) { entry in
-                    liveTimelineEntryView(entry)
-                        .id(entry.id)
-                }
-
-                if chatSession.isTurnInFlight {
-                    ChatLiveConveyorSectionView(
-                        languageManager: languageManager
-                    )
-                    .id(Tokens.streamingTurnID)
-                }
-
-                if !chatSession.queuedPrompts.isEmpty {
-                    ChatQueuedPromptsSectionView(
-                        containerWidth: scrollViewportSize.width,
-                        languageManager: languageManager
-                    )
-                }
+                ChatLiveStreamSectionView(
+                    containerWidth: scrollViewportSize.width,
+                    languageManager: languageManager
+                )
 
                 Color.clear
                     .frame(height: 1)
-                    .id(Tokens.bottomSentinelID)
+                    .id(ChatTimelineWidget.Tokens.bottomSentinelID)
             }
             .padding(.leading, DSSpacing.lg)
             .padding(.trailing, DSSpacing.lg + DSChatMetrics.macScrollbarTrailingClearance)
             .padding(.top, DSChatMetrics.timelineTopPadding)
-            .padding(.bottom, bottomTimelinePadding)
+            .modifier(ChatTimelineBottomPaddingModifier())
         }
-        .coordinateSpace(name: Tokens.scrollCoordinateSpace)
+        .background {
+            ChatLiveAutoScrollObserverView(
+                proxy: proxy,
+                isPinnedToBottom: isPinnedToBottom,
+                scrollSpyStorage: scrollSpyStorage
+            )
+        }
+        .coordinateSpace(name: ChatTimelineWidget.Tokens.scrollCoordinateSpace)
         .dsScrollEdgeFade()
         .onGeometryChange(for: CGSize.self) { geo in
             geo.size
         } action: { newSize in
             scrollViewportSize = newSize
-            recomputeScrollSpy()
+            scheduleScrollSpyRecompute()
         }
         .onScrollPhaseChange { _, newPhase in
-            userScrollPhase = newPhase
+            scrollSpyStorage.userScrollPhase = newPhase
             if newPhase == .interacting || newPhase == .decelerating {
-                cancelScrollStabilization()
-                programmaticScrollTargetID = nil
+                scrollSpyStorage.cancelStabilization()
+                scrollSpyStorage.programmaticScrollTargetID = nil
             }
         }
         .onScrollGeometryChange(for: Bool.self) { geo in
@@ -194,36 +142,11 @@ package struct ChatTimelineWidget: View {
         } action: { _, nearBottom in
             if nearBottom {
                 isPinnedToBottom = true
-            } else if userScrollPhase == .interacting || userScrollPhase == .decelerating {
+            } else if scrollSpyStorage.userScrollPhase == .interacting
+                || scrollSpyStorage.userScrollPhase == .decelerating {
                 isPinnedToBottom = false
             }
         }
-    }
-
-    private func trackMessageVisibility(_ content: some View, messageID: UUID) -> some View {
-        content.onGeometryChange(
-            for: ChatTimelineScrollSpy.VisibleSpan?.self
-        ) { [viewportHeight = scrollViewportSize.height] geo in
-            let frame = geo.frame(in: .named(Tokens.scrollCoordinateSpace))
-            guard frame.maxY > 0, frame.minY < max(1, viewportHeight) else {
-                return nil
-            }
-            return ChatTimelineScrollSpy.VisibleSpan(minY: frame.minY, maxY: frame.maxY)
-        } action: { span in
-            if let span {
-                scrollSpyStorage.visibleMessageSpans[messageID] = span
-            } else {
-                scrollSpyStorage.visibleMessageSpans.removeValue(forKey: messageID)
-            }
-            recomputeScrollSpy()
-        }
-    }
-
-    private func attachScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
-        attachLiveStreamScrollObservers(
-            to: attachSessionScrollObservers(to: content, proxy: proxy),
-            proxy: proxy
-        )
     }
 
     private func attachSessionScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
@@ -233,17 +156,17 @@ package struct ChatTimelineWidget: View {
                 scrollToLatest(proxy: proxy, animated: false)
             }
             .onChange(of: chatSession.activeManifest?.sessionID) { _, _ in
-                programmaticScrollTargetID = nil
+                scrollSpyStorage.programmaticScrollTargetID = nil
                 isPinnedToBottom = true
                 scrollToLatest(proxy: proxy, animated: false)
             }
             .onChange(of: chatSession.userSubmitScrollNonce) { _, _ in
-                programmaticScrollTargetID = nil
+                scrollSpyStorage.programmaticScrollTargetID = nil
                 isPinnedToBottom = true
                 scrollToLatest(proxy: proxy, animated: true)
             }
             .onChange(of: chatSession.messages.count) { _, _ in
-                recomputeScrollSpy()
+                scheduleScrollSpyRecompute()
                 if isPinnedToBottom {
                     scrollToLatest(proxy: proxy, animated: true)
                 }
@@ -252,72 +175,29 @@ package struct ChatTimelineWidget: View {
                 handleAnchorRailScrollRequest(proxy: proxy)
             }
             .onChange(of: scrollToBottomNonce) { _, _ in
-                cancelScrollStabilization()
-                programmaticScrollTargetID = nil
+                scrollSpyStorage.cancelStabilization()
+                scrollSpyStorage.programmaticScrollTargetID = nil
                 isPinnedToBottom = true
                 scrollToLatest(proxy: proxy, animated: true)
             }
     }
 
-    private func attachLiveStreamScrollObservers(to content: some View, proxy: ScrollViewProxy) -> some View {
-        content
-            .onChange(of: chatSession.isTurnInFlight) { _, _ in
-                if isPinnedToBottom {
-                    scrollToLatest(proxy: proxy, animated: false)
-                }
-            }
-            .onChange(of: chatSession.liveStreamingSteps.count) { _, _ in
-                if isPinnedToBottom {
-                    scrollToLatest(proxy: proxy, animated: false)
-                }
-            }
-            .onChange(of: chatSession.liveTimelineEntries.count) { _, _ in
-                if isPinnedToBottom {
-                    scrollToLatest(proxy: proxy, animated: false)
-                }
-            }
-            .onChange(of: chatSession.thinkingActors.count) { _, _ in
-                if isPinnedToBottom {
-                    scrollToLatest(proxy: proxy, animated: false)
-                }
-            }
-            .onChange(of: chatSession.queuedPrompts.count) { _, _ in
-                if isPinnedToBottom {
-                    scrollToLatest(proxy: proxy, animated: true)
-                }
-            }
-            .onChange(of: streamingTotalCharCount) { _, _ in
-                guard isPinnedToBottom else { return }
-                let now = Date()
-                guard now.timeIntervalSince(lastStreamScrollAt) >= Tokens.streamScrollThrottleSeconds else {
-                    return
-                }
-                lastStreamScrollAt = now
-                scrollToLatest(proxy: proxy, animated: false)
-            }
-    }
-
-    private func cancelScrollStabilization() {
-        scrollStabilizationTask?.cancel()
-        scrollStabilizationTask = nil
-    }
-
     private func handleAnchorRailScrollRequest(proxy: ScrollViewProxy) {
         guard let targetID = chatSession.scrollRequestTargetID else { return }
-        cancelScrollStabilization()
+        scrollSpyStorage.cancelStabilization()
 
         let lastUserPromptID = chatSession.messages.last(where: { $0.role == .user })?.id
         chatSession.updateActiveVisibleUserMessage(targetID)
 
         if targetID == lastUserPromptID {
-            programmaticScrollTargetID = nil
+            scrollSpyStorage.programmaticScrollTargetID = nil
             isPinnedToBottom = true
             scrollToLatest(proxy: proxy, animated: true)
             scheduleBottomStabilization(proxy: proxy)
             return
         }
 
-        programmaticScrollTargetID = targetID
+        scrollSpyStorage.programmaticScrollTargetID = targetID
         isPinnedToBottom = false
         withAnimation(DSAnimation.smoothScroll) {
             proxy.scrollTo(targetID, anchor: .top)
@@ -326,11 +206,11 @@ package struct ChatTimelineWidget: View {
     }
 
     private func scheduleTopStabilization(targetID: UUID, proxy: ScrollViewProxy) {
-        scrollStabilizationTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(Tokens.scrollStabilizeDelayMs))
+        scrollSpyStorage.scrollStabilizationTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(ChatTimelineWidget.Tokens.scrollStabilizeDelayMs))
             guard !Task.isCancelled,
-                  programmaticScrollTargetID == targetID,
-                  userScrollPhase != .interacting else {
+                  scrollSpyStorage.programmaticScrollTargetID == targetID,
+                  scrollSpyStorage.userScrollPhase != .interacting else {
                 return
             }
             withAnimation(DSAnimation.micro) {
@@ -340,23 +220,34 @@ package struct ChatTimelineWidget: View {
     }
 
     private func scheduleBottomStabilization(proxy: ScrollViewProxy) {
-        scrollStabilizationTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(Tokens.scrollStabilizeDelayMs))
-            guard !Task.isCancelled, isPinnedToBottom, userScrollPhase != .interacting else { return }
+        scrollSpyStorage.scrollStabilizationTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(ChatTimelineWidget.Tokens.scrollStabilizeDelayMs))
+            guard !Task.isCancelled, isPinnedToBottom, scrollSpyStorage.userScrollPhase != .interacting else {
+                return
+            }
             withAnimation(DSAnimation.micro) {
-                proxy.scrollTo(Tokens.bottomSentinelID, anchor: .bottom)
+                proxy.scrollTo(ChatTimelineWidget.Tokens.bottomSentinelID, anchor: .bottom)
             }
         }
     }
 
-    private func recomputeScrollSpy() {
-        if let targetID = programmaticScrollTargetID,
-           chatSession.messages.contains(where: { $0.id == targetID && $0.role == .user }) {
+    private func scheduleScrollSpyRecompute() {
+        scrollSpyStorage.scheduleThrottledRecompute {
+            recomputeScrollSpyNow()
+        }
+    }
+
+    private func recomputeScrollSpyNow() {
+        let messages = chatSession.messages
+        if let targetID = scrollSpyStorage.programmaticScrollTargetID,
+           messages.contains(where: { $0.id == targetID && $0.role == .user }) {
             chatSession.updateActiveVisibleUserMessage(targetID)
             return
         }
+        let ownerMap = scrollSpyStorage.ownerMap(for: messages)
         let resolved = ChatTimelineScrollSpy.activePromptID(
-            messages: chatSession.messages,
+            messages: messages,
+            ownerByMessage: ownerMap,
             visibleSpansByMessageID: scrollSpyStorage.visibleMessageSpans,
             viewportHeight: scrollViewportSize.height,
             isPinnedToBottom: isPinnedToBottom
@@ -368,29 +259,12 @@ package struct ChatTimelineWidget: View {
 
     private func scrollToLatest(proxy: ScrollViewProxy, animated: Bool) {
         let scrollAction = {
-            proxy.scrollTo(Tokens.bottomSentinelID, anchor: .bottom)
+            proxy.scrollTo(ChatTimelineWidget.Tokens.bottomSentinelID, anchor: .bottom)
         }
         if animated {
             withAnimation(DSAnimation.smoothScroll, scrollAction)
         } else {
             scrollAction()
-        }
-    }
-
-    @ViewBuilder
-    func messageBlockView(
-        _ message: ConversationMessage,
-        at index: Int,
-        lastFileChangeIndex: Int?,
-        lastSystemStatusIndex: Int?
-    ) -> some View {
-        switch message.role {
-        case .user:
-            userMessageBlock(message, at: index, lastFileChangeIndex: lastFileChangeIndex)
-        case .agent:
-            agentMessageBlock(message, at: index)
-        case .systemStatus:
-            systemStatusBlock(message, at: index, lastSystemStatusIndex: lastSystemStatusIndex)
         }
     }
 }

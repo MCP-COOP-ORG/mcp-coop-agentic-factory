@@ -191,6 +191,8 @@ struct CompactProjectRowView: View {
 
 /// Единая раскрывающаяся секция `Archived (N)` для дерева проектов и списка автономных разговоров.
 struct ArchivedSessionsDisclosureSection: View {
+    @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -238,14 +240,19 @@ struct ArchivedSessionsDisclosureSection: View {
             .optionalAccessibilityIdentifier(toggleAccessibilityID)
 
             if isExpanded {
-                VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                let selectedSessionID = workspaceContext?.selectedSessionID ?? projectsStore.selectedSessionID
+                let runningSessionIDs = workspaceContext?.runningSessionIDs ?? projectsStore.runningSessionIDs
+                LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
                     ForEach(sessions) { session in
                         SessionTreeRowView(
                             session: session,
                             projectName: projectName,
                             leadingIndent: rowLeadingIndent,
-                            showsLeadingIcon: showsLeadingIcon
+                            showsLeadingIcon: showsLeadingIcon,
+                            isSelected: selectedSessionID == session.sessionID,
+                            isRunning: runningSessionIDs.contains(session.sessionID)
                         )
+                        .equatable()
                     }
                 }
                 .animation(DSAnimation.listReorder, value: sessions.map(\.sessionID))
