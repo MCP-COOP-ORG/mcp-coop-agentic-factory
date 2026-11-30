@@ -2,6 +2,7 @@
 """Шаг 01 воркфлоу контекста: детерминированное сканирование таргетов, субмодулей, тестов и импортов репозитория."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -13,8 +14,9 @@ SUBMODULE_SPLIT_THRESHOLD = 64
 ALLOWED_LAYERS = {"Domain", "Infrastructure", "Presentation", "Features", "Composition", "CrossCutting"}
 
 SWIFT_DECL_RE = re.compile(
-    r"^\s*(?:@[A-Za-z0-9_()\s]+\s+)*(?:nonisolated\s+|public\s+|package\s+|internal\s+|final\s+|indirect\s+)*"
-    r"(?:struct|class|actor|enum|protocol|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)",
+    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?\s+)*"
+    r"(?:(?:nonisolated|public|open|package|internal|fileprivate|private|final|indirect|distributed|static)\s+)*"
+    r"(?:struct|class|actor|enum|protocol|typealias|macro)\s+([A-Za-z_][A-Za-z0-9_]*)\b",
     re.MULTILINE,
 )
 IMPORT_RE = re.compile(
@@ -23,9 +25,22 @@ IMPORT_RE = re.compile(
     re.MULTILINE,
 )
 PUBLIC_DECL_RE = re.compile(
-    r"^\s*(?:@[A-Za-z0-9_()\s]+\s+)*(?:nonisolated\s+)?(?:public|open)\s+"
-    r"(?:final\s+|indirect\s+)?(?:struct|class|actor|enum|protocol|func|var|let|typealias)\b",
+    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?\s+)*(?:nonisolated\s+)?(?:public|open)\s+"
+    r"(?:final\s+|indirect\s+)?(?:struct|class|actor|enum|protocol|func|var|let|typealias|macro)\b",
     re.MULTILINE,
+)
+API_DECL_LINE_RE = re.compile(
+    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?\s+)*"
+    r"(?:(?:nonisolated|mutating|nonmutating|override|final|indirect|distributed|static|class|convenience|required|lazy|weak|unowned)\s+)*"
+    r"(?:package|public|open)\s+(?!import\b)"
+)
+API_EXT_OPEN_RE = re.compile(
+    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?\s+)*(?:package|public)\s+extension\b"
+)
+API_EXT_MEMBER_RE = re.compile(
+    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_.]*(?:\([^)]*\))?\s+)*"
+    r"(?:(?:nonisolated|mutating|nonmutating|override|final|indirect|distributed|static|class|convenience|required)\s+)*"
+    r"(?!private\b|fileprivate\b|internal\b)(?:func|var|let|subscript|init|typealias|struct|class|actor|enum|protocol|macro)\b"
 )
 
 
@@ -196,13 +211,19 @@ def parse_swift_package(package_swift_path: str) -> Tuple[Dict[str, dict], Dict[
     return source_targets, test_targets
 
 
+def _strip_comments(text: str) -> str:
+    """Удаляет блочные и строчные комментарии Swift для безопасного regex-сканирования."""
+    no_block = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    return re.sub(r"//.*", "", no_block)
+
+
 def scan_files_ast_lite(repo_root: str, rel_paths: List[str]) -> Tuple[Set[str], Set[str], bool, bool]:
     """Возвращает объявленные типы, импорты, наличие public и наличие SwiftUI/@main."""
     declared, imports, has_public, has_swiftui = set(), set(), False, False
     for rel in rel_paths:
         try:
             with open(os.path.join(repo_root, rel), "r", encoding="utf-8") as handle:
-                clean = re.sub(r"//.*", "", handle.read())
+                clean = _strip_comments(handle.read())
         except OSError:
             continue
         declared.update(SWIFT_DECL_RE.findall(clean))
@@ -213,6 +234,60 @@ def scan_files_ast_lite(repo_root: str, rel_paths: List[str]) -> Tuple[Set[str],
         if "SwiftUI" in file_imps or "@main" in clean:
             has_swiftui = True
     return declared, imports, has_public, has_swiftui
+
+
+def compute_api_fingerprint(repo_root: str, rel_paths: List[str]) -> str:
+    """Вычисляет первые 12 hex-символов SHA-256 от отсортированных package/public объявлений модуля."""
+    api_lines: List[str] = []
+    for rel in rel_paths:
+        try:
+            with open(os.path.join(repo_root, rel), "r", encoding="utf-8") as handle:
+                clean = _strip_comments(handle.read())
+        except OSError:
+            continue
+        in_api_ext = False
+        ext_depth = 0
+        for raw_ln in clean.splitlines():
+            norm = " ".join(raw_ln.split())
+            if not norm:
+                continue
+            if not in_api_ext and API_EXT_OPEN_RE.match(raw_ln):
+                api_lines.append(norm)
+                ext_depth = raw_ln.count("{") - raw_ln.count("}")
+                if ext_depth > 0:
+                    in_api_ext = True
+                continue
+            if API_DECL_LINE_RE.match(raw_ln):
+                api_lines.append(norm)
+            elif in_api_ext and ext_depth == 1 and API_EXT_MEMBER_RE.match(raw_ln):
+                api_lines.append(norm)
+            if in_api_ext:
+                ext_depth += raw_ln.count("{") - raw_ln.count("}")
+                if ext_depth <= 0:
+                    in_api_ext = False
+    payload = "\n".join(sorted(api_lines)).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()[:12]
+
+
+def collect_workspace_symbols(repo_root: str, ws: dict) -> Tuple[List[str], List[str]]:
+    """Собирает все объявленные Swift-символы и имена файлов без расширения по workspace.source_roots."""
+    extensions = set(ws.get("code_extensions") or [".swift"])
+    ignored = set(ws.get("ignored_dirs") or [])
+    declared: Set[str] = set()
+    stems: Set[str] = set()
+    for src_root in ws.get("source_roots", []):
+        abs_root = os.path.join(repo_root, src_root)
+        for rel in list_code_files(abs_root, repo_root, extensions, ignored):
+            base, ext = os.path.splitext(os.path.basename(rel))
+            if ext == ".swift" and base:
+                stems.add(base)
+            try:
+                with open(os.path.join(repo_root, rel), "r", encoding="utf-8") as handle:
+                    clean = _strip_comments(handle.read())
+            except OSError:
+                continue
+            declared.update(SWIFT_DECL_RE.findall(clean))
+    return sorted(declared), sorted(stems)
 
 
 def classify_unit(unit_name: str, sys_hints: Dict[str, dict]) -> Tuple[str, str]:
@@ -333,6 +408,7 @@ def scan_repository(repo_root: str, context_dir: str) -> dict:
                 "allowed_deps": unit["allowed_deps"], "default_tags": [tag_seed],
                 "parent_stem": parent_stem, "source_files": all_f, "test_files": [],
                 "child_module_stems": [], "uses_module_stems": [],
+                "api_fingerprint": compute_api_fingerprint(repo_root, all_f),
             }
             unit_leaf_stems[unit["name"]].append(stem)
             leaf_symbols[stem], leaf_imports[stem] = syms, imps
@@ -347,6 +423,7 @@ def scan_repository(repo_root: str, context_dir: str) -> dict:
             "allowed_deps": unit["allowed_deps"], "default_tags": [f"{tag_seed}-hub"],
             "parent_stem": parent_stem, "source_files": [], "test_files": [],
             "child_module_stems": children, "uses_module_stems": [],
+            "api_fingerprint": compute_api_fingerprint(repo_root, []),
         }
         for sub_name, sub_rel in subdirs:
             sk = to_kebab(sub_name)
@@ -415,20 +492,39 @@ def scan_repository(repo_root: str, context_dir: str) -> dict:
                 if i != u["name"] and i in unit_top_stem and not (i in domain_units and u["layer"] != "Domain")
             )
 
-    snapshot = {
-        "workspace": ws,
-        "systems": {k: {"layer": v["layer"], "title": v["title"], "summary": v["summary"], "uses": system_uses.get(k, [])} for k, v in sorted(sys_hints.items())},
-        "modules": {k: modules[k] for k in sorted(modules)},
-    }
+    declared_symbols, file_stems = collect_workspace_symbols(repo_root, ws)
+
     obs_dir = os.path.join(context_dir, ".obsidian")
     os.makedirs(obs_dir, exist_ok=True)
     out_path = os.path.join(obs_dir, "scan-snapshot.json")
+    previous_api_fingerprints: Dict[str, str] = {}
+    if os.path.isfile(out_path):
+        try:
+            with open(out_path, "r", encoding="utf-8") as prev_handle:
+                prev_snap = json.load(prev_handle)
+            for m_stem, m_data in (prev_snap.get("modules") or {}).items():
+                if isinstance(m_data, dict) and isinstance(m_data.get("api_fingerprint"), str):
+                    previous_api_fingerprints[m_stem] = m_data["api_fingerprint"]
+        except (OSError, ValueError):
+            previous_api_fingerprints = {}
+
+    snapshot = {
+        "workspace": ws,
+        "declared_symbols": declared_symbols,
+        "file_stems": file_stems,
+        "previous_api_fingerprints": previous_api_fingerprints,
+        "systems": {k: {"layer": v["layer"], "title": v["title"], "summary": v["summary"], "uses": system_uses.get(k, [])} for k, v in sorted(sys_hints.items())},
+        "modules": {k: modules[k] for k in sorted(modules)},
+    }
     with open(out_path, "w", encoding="utf-8") as handle:
         json.dump(snapshot, handle, indent=2)
 
     total_src = sum(len(m["source_files"]) for m in modules.values())
     total_tst = sum(len(m["test_files"]) for m in modules.values())
-    print(f"[01-SCAN] OK -> {out_path} | units={len(units)}, systems={len(sys_hints)}, modules={len(modules)}, source_files={total_src}, test_files={total_tst}")
+    print(
+        f"[01-SCAN] OK -> {out_path} | units={len(units)}, systems={len(sys_hints)}, modules={len(modules)}, "
+        f"source_files={total_src}, test_files={total_tst}, symbols={len(declared_symbols)}, file_stems={len(file_stems)}"
+    )
     return snapshot
 
 

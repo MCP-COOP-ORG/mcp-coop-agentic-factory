@@ -83,6 +83,13 @@ ALLOWED_APP_APPLE_FRAMEWORKS = {
 CONTEXT_NOISE_RE = re.compile(
     r"spec/phase-|\b(?:Phase|Фаза|Slice|Слайс|Раздел)\b", re.IGNORECASE
 )
+HEADER_TEMPORAL_RE = re.compile(
+    r"\b(?:Phase\s*\d|Slice\s*\d|Фаза\s*\d|Слайс\s*\d)\b|spec/", re.IGNORECASE
+)
+BOILERPLATE_CONTEXT_RE = re.compile(
+    r"^Модуль [A-Za-z]+(\s*\([^)]+\))?\s+пакета AgenticFactoryKit\.?$"
+)
+CYRILLIC_RE = re.compile(r"[А-Яа-яЁё]")
 IMPORT_RE = re.compile(
     r"^\s*(?:(public|package|internal|private|fileprivate)\s+)?(?:(@preconcurrency)\s+)?import\s+([A-Za-z0-9_]+)"
 )
@@ -228,6 +235,60 @@ def _check_redundant_ext_access(rel, raw_lines, issues):
                 in_ext = None
 
 
+def _check_aboutme_header(fpath, rel, area, raw_lines, issues):
+    if area not in ("App", "Sources", "Tests"):
+        return
+    if len(raw_lines) < 4 or not (
+        raw_lines[0].startswith("// ABOUTME: ")
+        and raw_lines[1].startswith("// ROLE: ")
+        and raw_lines[2].startswith("// BOUNDARIES: ")
+        and raw_lines[3].startswith("// CONTEXT: ")
+    ):
+        _issue(issues, rel, 1, "MISSING_ABOUTME")
+        return
+
+    if area == "Tests":
+        if CONTEXT_NOISE_RE.search(raw_lines[3]):
+            _issue(issues, rel, 4, "PROCESS_NOISE_IN_CONTEXT", raw_lines[3].strip())
+        return
+
+    aboutme_val = raw_lines[0][len("// ABOUTME: ") :].strip()
+    role_val = raw_lines[1][len("// ROLE: ") :].strip()
+    boundaries_val = raw_lines[2][len("// BOUNDARIES: ") :].strip()
+    context_val = raw_lines[3][len("// CONTEXT: ") :].strip()
+
+    expected_path = (
+        rel.replace(os.sep, "/")
+        if area == "App"
+        else os.path.relpath(fpath, SOURCES_DIR).replace(os.sep, "/")
+    )
+    if aboutme_val != expected_path:
+        _issue(
+            issues,
+            rel,
+            1,
+            "WRONG_ABOUTME_PATH",
+            f"expected '{expected_path}', got '{aboutme_val}'",
+        )
+    if ".context/" in context_val:
+        _issue(issues, rel, 4, "RAW_CONTEXT_PATH_IN_HEADER", context_val)
+    for idx, hdr_ln in enumerate(raw_lines[:4], 1):
+        if HEADER_TEMPORAL_RE.search(hdr_ln):
+            _issue(issues, rel, idx, "TEMPORAL_LABEL_IN_HEADER", hdr_ln.strip())
+    if CONTEXT_NOISE_RE.search(raw_lines[3]) and not HEADER_TEMPORAL_RE.search(raw_lines[3]):
+        _issue(issues, rel, 4, "PROCESS_NOISE_IN_CONTEXT", raw_lines[3].strip())
+    if BOILERPLATE_CONTEXT_RE.match(context_val):
+        _issue(issues, rel, 4, "BOILERPLATE_CONTEXT_HEADER", context_val)
+    if not CYRILLIC_RE.search(f"{role_val} {boundaries_val} {context_val}"):
+        _issue(
+            issues,
+            rel,
+            2,
+            "ENGLISH_ONLY_ABOUTME_HEADER",
+            "ROLE/BOUNDARIES/CONTEXT must contain Cyrillic text",
+        )
+
+
 def _audit_swift_file(fpath, area, target, issues, near_ceiling):
     rel = os.path.relpath(fpath, ROOT)
     if os.path.basename(fpath).endswith("Module.swift"):
@@ -244,16 +305,7 @@ def _audit_swift_file(fpath, area, target, issues, near_ceiling):
     if rel == "App/Entry/AppRootView.swift" and n > 60:
         _issue(issues, rel, n, "APP_ROOT_VIEW_CEILING >60", f"{n} lines")
 
-    if area in ("Sources", "Tests"):
-        if len(raw_lines) < 4 or not (
-            raw_lines[0].startswith("// ABOUTME: ")
-            and raw_lines[1].startswith("// ROLE: ")
-            and raw_lines[2].startswith("// BOUNDARIES: ")
-            and raw_lines[3].startswith("// CONTEXT: ")
-        ):
-            _issue(issues, rel, 1, "MISSING_ABOUTME")
-        elif CONTEXT_NOISE_RE.search(raw_lines[3]):
-            _issue(issues, rel, 4, "PROCESS_NOISE_IN_CONTEXT", raw_lines[3].strip())
+    _check_aboutme_header(fpath, rel, area, raw_lines, issues)
 
     code_lines = [re.sub(r"//.*", "", ln) for ln in raw_lines]
     _check_imports(rel, area, target, code_lines, issues)

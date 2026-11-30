@@ -333,6 +333,31 @@ def _merge_relations(existing: List[RelationEdge], auto_contains: List[str], aut
     return merged
 
 
+def _is_file_list_only_change(doc: ContextNodeDocument, existing: ContextNodeDocument) -> bool:
+    """Проверяет, что изменились только механические списки source_files/test_files без прозы и структуры."""
+    return (
+        doc.node_id == existing.node_id
+        and doc.entity_type == existing.entity_type
+        and doc.title == existing.title
+        and doc.summary == existing.summary
+        and doc.layer == existing.layer
+        and doc.status == existing.status
+        and doc.superseded_by == existing.superseded_by
+        and doc.tags == existing.tags
+        and doc.workspace == existing.workspace
+        and doc.unit == existing.unit
+        and doc.execution == existing.execution
+        and doc.visibility == existing.visibility
+        and doc.constraints == existing.constraints
+        and doc.allowed_deps == existing.allowed_deps
+        and [(d.dec_id, d.status, d.superseded_by) for d in doc.decisions]
+        == [(d.dec_id, d.status, d.superseded_by) for d in existing.decisions]
+        and [(r.rel_type, r.target) for r in doc.relations]
+        == [(r.rel_type, r.target) for r in existing.relations]
+        and doc.markdown_body == existing.markdown_body
+    )
+
+
 def _write_if_changed(doc: ContextNodeDocument, existing: Optional[ContextNodeDocument], today: str) -> bool:
     os.makedirs(os.path.dirname(doc.file_path), exist_ok=True)
     if existing is not None and os.path.isfile(doc.file_path):
@@ -341,6 +366,10 @@ def _write_if_changed(doc: ContextNodeDocument, existing: Optional[ContextNodeDo
         with open(doc.file_path, "r", encoding="utf-8") as h:
             if cand == h.read():
                 return False
+        if _is_file_list_only_change(doc, existing):
+            with open(doc.file_path, "w", encoding="utf-8") as h:
+                h.write(cand)
+            return True
     doc.updated_at = today
     with open(doc.file_path, "w", encoding="utf-8") as h:
         h.write(serialize_node(doc))
@@ -350,7 +379,18 @@ def _write_if_changed(doc: ContextNodeDocument, existing: Optional[ContextNodeDo
 def sync_from_snapshot(repo_root: str, context_dir: str, prune: bool = False) -> int:
     snap_path = os.path.join(context_dir, ".obsidian", "scan-snapshot.json")
     step01 = _load_step_module("01-context-scan.py", "step01_scan")
-    snapshot = json.load(open(snap_path, "r", encoding="utf-8")) if os.path.isfile(snap_path) else step01.scan_repository(repo_root, context_dir)
+    if os.path.isfile(snap_path):
+        with open(snap_path, "r", encoding="utf-8") as snap_handle:
+            snapshot = json.load(snap_handle)
+    else:
+        snapshot = step01.scan_repository(repo_root, context_dir)
+
+    prev_fps = snapshot.get("previous_api_fingerprints") or {}
+    for m_stem, m_info in sorted((snapshot.get("modules") or {}).items()):
+        new_fp = m_info.get("api_fingerprint") if isinstance(m_info, dict) else None
+        old_fp = prev_fps.get(m_stem)
+        if old_fp is not None and new_fp is not None and old_fp != new_fp:
+            print(f"[02-SYNC] API_CHANGED: {m_stem}")
 
     today = datetime.date.today().isoformat()
     docs, errs = load_all_nodes(context_dir)
@@ -388,7 +428,7 @@ def sync_from_snapshot(repo_root: str, context_dir: str, prune: bool = False) ->
                 summary=f"Consolidated architectural decision log for {title.lower()}.",
                 layer="CrossCutting", status="active", updated_at=today, tags=["adr-log"],
                 decisions=[DecisionEntry(f"DEC-{today}-01", "active", None)], relations=[],
-                markdown_body=f"# {title}\n\n## `DEC-{today}-01`: Baseline Architecture Record\n- **Context:** <!-- Why established -->\n- **Decision:** <!-- Enforced invariant -->\n",
+                markdown_body=f"# {title}\n\n## `DEC-{today}-01`: Baseline Architecture Record\n- **Why:** <!-- Why established -->\n- **Decision:** <!-- Enforced invariant -->\n",
             )
             _write_if_changed(dec_doc, None, today)
             created += 1

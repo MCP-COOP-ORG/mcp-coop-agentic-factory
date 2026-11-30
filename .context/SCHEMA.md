@@ -233,6 +233,7 @@ Every node body MUST stay `<= 50` non-empty lines, contain `0` prose `[[wikilink
 - **`Contract` (`con-*.md`):** `## 1. Scope & Boundary` (producers/consumers) followed by `## 2. Contract Guarantees` using numbered semantic rules (`- **C1 (<Invariant Name>):** ...`) specifying concrete wire formats, XML envelopes, numeric thresholds/limits, and security boundaries.
 - **`Workflow` (`flow-*.md`):** `## 1. Execution Pipeline` (`- **Step 1..N (<Stage Name>):** ...` matching `ROUTES_TO` hops) followed by `## 2. Behavioral & Failure Guarantees` (`- **G1..Gn (<Guarantee Name>):** ...` covering rollback, cancellation, fallback, and isolation invariants).
 - **`DecisionLog` (`dec-*.md`):** `## DEC-YYYY-MM-DD-NN: <Decision Title>` entries with `- **Why:**` (problem/trade-off) and `- **Decision:**` (architectural rule).
+- **Backtick Symbol Rule:** Backticked `PascalCase` identifiers (length `>= 4`) outside fenced code blocks are reserved strictly for real declared code symbols, source files, build targets, or standard platform/SDK/ontology terms. Write abstract architectural concepts, UI labels, statuses, and prose terms in plain text or quotes (`"..."`) rather than backticks so automated ghost-symbol drift checks remain exact.
 
 ---
 
@@ -252,9 +253,9 @@ To minimize prompt token burn and prevent attention dilution, the runtime expose
 
 ---
 
-## 5. 7-Contour Deterministic Integrity Validation
+## 5. 12-Contour Deterministic Integrity Validation
 
-The context validator enforces zero drift across seven automated checks configured by `index.md -> workspace`:
+The context validator enforces zero drift across twelve automated checks configured by `index.md -> workspace`:
 
 1. **`missingFile` (`ERROR`):** Any path in `source_files` or `test_files` does not exist on disk.
 2. **`brokenRelation` (`ERROR`):** Any `relations[].target` fails to resolve to a valid node in the snapshot.
@@ -270,6 +271,11 @@ The context validator enforces zero drift across seven automated checks configur
    - `WARNING` if a leaf `Module` exceeds `64` `source_files`.
 6. **`untrackedProjectFile` (`WARNING` on `[INDEX]`):** Any file matching `workspace.code_extensions` inside `workspace.source_roots` or `workspace.test_roots` (excluding `workspace.ignored_dirs`) is absent from all `Module` `source_files` and `test_files`.
 7. **`obsidianConfigDrift` (`WARNING` on `[INDEX]`):** `.obsidian/graph.json` diverges from `showArrow: true`, `showTags: false`, `showOrphans: false`, or the 6 folder `colorGroups`.
+8. **`ghostSymbolDrift` (`WARNING`):** Backticked `PascalCase` identifiers (length `>= 4`, outside fenced code blocks) across context nodes and repository documentation MUST resolve to a declared code symbol, tracked file stem, build target, or standard platform/SDK/ontology allowlist term (checking the base type before `.` on compound dot-paths).
+9. **`canonicalBodyStructure` (`ERROR`):** Every node body MUST include the §3.6 canonical headings and entry markers for its `entityType` (`System`/`Module`: `## 1. Architectural Role`, `## 2. Hard Invariants`, `## 3. State & Data Rules`; `Contract`: `## 1. Scope`, `## 2. Contract Guarantees`, `**C1`; `Workflow`: `## 1. Execution Pipeline`, `**Step 1`, `## 2. Behavioral`, `**G1`; `DecisionLog`: 100% parity between YAML `decisions[].id` and Markdown `## DEC-YYYY-MM-DD-NN` headings with `- **Why:**` and `- **Decision:**`).
+10. **`semanticStaleness` (`INFO`, or `WARNING` with `--strict-staleness`):** Reports any `Module` whose `source_files` have `>= 5` version-control commits newer than the last commit touching its `.md` node, keeping default `--strict` validation deterministic while surfacing semantic drift on demand.
+11. **`crossDocLinkIntegrity` (`ERROR`):** Repository engineering playbooks and specification documents MUST NOT reference non-existent automation scripts, specification files, context files, or backticked context node stems (`sys-*`, `mod-*`, `con-*`, `flow-*`, `dec-*`), ignoring template placeholders (e.g., `con-<name>.md`, `mod-*.md`).
+12. **`orphanContractCoverage` (`WARNING`):** Every `Contract` node SHOULD have at least one incoming `USES` or `IMPLEMENTS` edge from a `Module` or `Workflow`.
 
 ---
 
