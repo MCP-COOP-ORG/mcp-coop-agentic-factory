@@ -25,9 +25,14 @@ public final class AppEnvironmentContainer {
     @ObservationIgnored package let eventBinder: RuntimeEventStreamBinder
 
     public convenience init(profileRootURL: URL? = nil) {
+        #if DEBUG
+        let resolvedUserDefaults = UIDemoSeedBootstrapper.resolveUserDefaults(fallback: .standard)
+        #else
+        let resolvedUserDefaults = UserDefaults.standard
+        #endif
         self.init(
             profileRootURL: profileRootURL,
-            userDefaults: .standard,
+            userDefaults: resolvedUserDefaults,
             llmKeychainStore: nil,
             mcpKeychainStore: nil,
             environmentOverride: nil
@@ -74,6 +79,9 @@ public final class AppEnvironmentContainer {
             homeDirectoryURL: services.homeDirectoryURL,
             shadowDryRunService: services.shadowDryRunService
         )
+        #if DEBUG
+        await UIDemoSeedBootstrapper.seedEnvironmentIfNeeded(services: services)
+        #endif
         eventBinder.start()
 
         async let settingsLoad: Void = workbench.settings.load()
@@ -87,7 +95,17 @@ public final class AppEnvironmentContainer {
 
         eventBinder.scheduleIdleCatalogHydration()
 
+        #if DEBUG
+        if UIDemoSeedBootstrapper.isDemoSeedEnabled {
+            workbench.projects.selectSession(UIDemoSeedTokens.sessionOneID)
+        }
+        #endif
+
         isBootstrapped = true
+
+        #if DEBUG
+        UIDemoSeedBootstrapper.triggerLaunchModalIfRequested(modalRouter: workbench.modalRouter)
+        #endif
 
         if awaitSessionHydration {
             await eventBinder.waitForPendingSessionReload()

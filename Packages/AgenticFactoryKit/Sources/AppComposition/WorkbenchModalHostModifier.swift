@@ -107,6 +107,7 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 escalationActions
             }
         }
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Modal.escalationContainer)
     }
 

@@ -60,6 +60,9 @@
          <TestableReference skipped = "NO" parallelizable = "YES">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "AppCompositionTests" BuildableName = "AppCompositionTests" BlueprintName = "AppCompositionTests" ReferencedContainer = "container:Packages/AgenticFactoryKit"/>
          </TestableReference>
+         <TestableReference skipped = "NO" parallelizable = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "AF0000000000000000000026" BuildableName = "UITests.xctest" BlueprintName = "UITests" ReferencedContainer = "container:agentic-factory.xcodeproj"/>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

@@ -84,6 +84,17 @@ extension LiveChatAndComposerPorts {
             )
         }
 
+        #if DEBUG
+        if let demoSnapshot = try await UIDemoSeedOfflineTurnMock.handleDemoTurnIfNeeded(
+            services: services,
+            coordinator: coordinator,
+            sessionID: sessionID,
+            submission: submission
+        ) {
+            return demoSnapshot
+        }
+        #endif
+
         let turnInput = try await buildTurnOrchestrationInput(
             services: services,
             context: TurnInputBuildContext(

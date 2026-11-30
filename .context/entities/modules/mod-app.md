@@ -16,7 +16,8 @@ source_files:
   - "App/Composition/AppBootstrapper.swift"
   - "App/Entry/AgenticFactoryApp.swift"
   - "App/Entry/AppRootView.swift"
-test_files: []
+test_files:
+  - "UITests/Support/UITestBase.swift"
 relations:
   - type: "USES"
     target: "[[mod-app-composition]]"

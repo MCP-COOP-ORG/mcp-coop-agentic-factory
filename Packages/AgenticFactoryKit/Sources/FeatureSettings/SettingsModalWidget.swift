@@ -47,6 +47,7 @@ package struct SettingsModalWidget: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.modal)
         .onChange(of: initialSection) { _, updatedSection in
             selectedSection = updatedSection

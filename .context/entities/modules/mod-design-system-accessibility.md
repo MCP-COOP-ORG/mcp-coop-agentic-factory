@@ -31,6 +31,8 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/StringCatalogParityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/FeatureLocalizationAndAccessibilityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/FeatureSourceControlAndTerminalBehaviorTests.swift"
+  - "UITests/Suites/SmokeLaunchUITest.swift"
+  - "UITests/Support/UITestAccessibilityIDs.swift"
 relations: []
 ---
 # DesignSystem — Accessibility

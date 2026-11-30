@@ -76,6 +76,7 @@ package struct MultiFileDiffViewerModalWidget: View {
                     .padding(.bottom, DSSpacing.xs)
             }
         }
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.SourceControl.diffViewerModal)
         .task(id: sessionID) {
             await loadInitialFileIfNeeded()

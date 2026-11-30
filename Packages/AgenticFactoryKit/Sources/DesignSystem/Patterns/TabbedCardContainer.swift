@@ -431,9 +431,11 @@ private struct FolderTabButton: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(accessibilityID)
         .focusEffectDisabled()
         .pointingHandCursor()
         .onHover { isHovered = $0 }
-        .accessibilityIdentifier(accessibilityID)
     }
 }

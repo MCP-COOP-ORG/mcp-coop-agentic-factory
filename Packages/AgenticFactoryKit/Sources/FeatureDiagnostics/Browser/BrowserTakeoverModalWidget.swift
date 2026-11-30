@@ -54,6 +54,7 @@ package struct BrowserTakeoverModalWidget<ViewportContent: View>: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Diagnostics.browserModal)
     }
 

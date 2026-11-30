@@ -15,6 +15,11 @@ tags: ["composition-root", "live-ports", "background-wiring"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/AppEnvironmentContainer.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/BrowserWebViewHostRepresentable.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/DemoSeed/UIDemoSeedBootstrapper.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/DemoSeed/UIDemoSeedOfflineTurnMock.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/DemoSeed/UIDemoSeedTokens.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/DemoSeed/UIDemoSeedWorkspaceIO.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/DemoSeed/UIDemoSeedZeroTrustHooks.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts+Execution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts+ExecutionHelpers.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts.swift"

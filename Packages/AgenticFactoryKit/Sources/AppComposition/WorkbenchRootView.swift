@@ -160,6 +160,7 @@ public struct WorkbenchRootView: View {
         .environment(workbench.browserSession)
         .environment(manager)
         .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Shell.workbenchRoot)
         .task {
             await workbench.settings.refreshOCIImageStatus()

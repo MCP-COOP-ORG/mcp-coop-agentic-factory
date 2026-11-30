@@ -44,6 +44,7 @@ package struct ShadowDryRunReviewModalWidget: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.SourceControl.shadowReviewModal)
     }
 
