@@ -6,125 +6,100 @@
 
 <p align="left">
   <img src="https://img.shields.io/badge/Platform-macOS_26.0%2B-111111?style=flat-square&logo=apple" alt="macOS 26.0+" />
-  <img src="https://img.shields.io/badge/Xcode-27%2B-147EFB?style=flat-square&logo=xcode&logoColor=white" alt="Xcode 27+" />
-  <img src="https://img.shields.io/badge/Swift-6.2_Strict_Concurrency-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2 Strict Concurrency" />
-  <img src="https://img.shields.io/badge/SPM-17_Modules_%2B_275_Tests-0A84FF?style=flat-square" alt="SPM Multi-Target (17 Modules, 275 Instant Unit Tests)" />
-  <img src="https://img.shields.io/badge/MCP-swift--sdk_0.12.1-00A67E?style=flat-square" alt="MCP Swift SDK" />
-  <img src="https://img.shields.io/badge/Sandbox-Seatbelt_%2B_Micro--VM-D97706?style=flat-square" alt="Zero-Trust Sandbox" />
+  <img src="https://img.shields.io/badge/Swift-6.4_Strict_Memory_Safety-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.4 Strict Memory Safety" />
+  <img src="https://img.shields.io/badge/Architecture-17_SPM_Modules_%2B_10_Test_Targets-0A84FF?style=flat-square" alt="17 SPM Modules + 10 Test Targets" />
+  <img src="https://img.shields.io/badge/MCP-OAuth_2.1_%2B_Sandboxed_Stdio-00A67E?style=flat-square" alt="MCP Ecosystem" />
+  <img src="https://img.shields.io/badge/Sandbox-Seatbelt_%2B_Linux_Micro--VM-D97706?style=flat-square" alt="Zero-Trust Sandbox" />
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/License-Source--Available_(Free_Use)-8B5CF6?style=flat-square" alt="Source-Available License" /></a>
 </p>
 
-> **Presentation Deck:** **Overview** · [1. Workspace & UI](docs/en/01-workspace-and-ui.md) · [2. AI Workflows & Squad](docs/en/02-ai-workflows-and-squad.md) · [3. Harness & MCP](docs/en/03-harness-and-mcp.md) · [4. Context & Caching](docs/en/04-context-caching-and-telemetry.md) · [5. Zero-Trust Security](docs/en/05-security-and-sandboxes.md) · [6. Architecture & Tests](docs/en/06-architecture-and-testing.md)
+> **Official Documentation:** **[Docs Home](docs/en/index.md)** · [01. Workspace](docs/en/01-workspace/workbench-and-themes.md) · [02. Agents & Orchestration](docs/en/02-agents-and-orchestration/cognitive-engine-loop-vs-graph.md) · [03. Harness & MCP](docs/en/03-harness-and-mcp/harness-control-deck.md) · [04. Context & Telemetry](docs/en/04-context-and-telemetry/context-graph-mission-map.md) · [05. Security & Sandboxes](docs/en/05-security-and-sandboxes/zero-trust-and-seatbelt.md) · [06. Settings & Reference](docs/en/06-settings-and-reference/unified-settings.md) · [07. Developers](docs/en/07-developers/architecture-and-building.md)
 
 ---
 
-**MCP COOP** (`MCP COOP.app`, built from `AgenticFactoryApp` + `AgenticFactoryKit`) is a native macOS 26+ agentic development environment and declarative harness orchestrator engineered as a **17-module Swift 6.2** architecture with strict actor isolation.
+**MCP COOP** is a native **macOS 26.0+** agentic development environment and declarative harness orchestrator engineered in **Swift 6.4** with `.strictMemorySafety()` (`SE-0458`). It brings multi-agent coding, live MCP connectors, architectural context graphs, and kernel-level sandboxing into one fast, native desktop workbench.
 
 > [!IMPORTANT]
-> **Why MCP COOP?** Traditional AI coding wrappers force every task through one monolithic chat loop, scatter rules across hidden files, burn tokens on repeated searches, and run shell commands with full host privileges. **MCP COOP** turns AI engineering into an observable, secure, and cache-optimal system — uniting a **4-slot modular `WorkbenchShell`**, **stateful cognitive workflows (`[THK] ⇄ [DEC] → [EXC]`)**, **live Harness & MCP orchestration**, a **self-validating `.context/` Graph-of-Thought**, and **two-tier Zero-Trust sandboxing**.
+> **Why MCP COOP?** Most AI coding wrappers squeeze every task into a single opaque chat box, scatter rules across hidden config files, waste tokens re-reading the same files, and execute shell commands with your full host privileges. **MCP COOP** turns AI engineering into an observable, secure, and cache-optimal workflow — uniting a **4-slot modular Workbench**, **dual cognitive modes (`Loop` & `Graph`) with a resident subagent squad**, a **5-ribbon Harness & MCP Control Deck**, a **12-contour self-validating Context Graph**, and **two-tier Zero-Trust sandboxing**.
 
 ---
 
-## 🧭 System Overview
+## 🧭 Platform Overview
 
 ```mermaid
 flowchart TB
-    subgraph UI["Modular 4-Slot WorkbenchShell + 7 Feature Widgets (@MainActor)"]
-        WS["WorkbenchShell — leadingSidebar · centerMain · centerBottom · trailingSidebar"]
-        FT["FeatureProjects · FeatureOrchestration · FeatureChat · FeatureTerminal · FeatureSourceControl · FeatureDiagnostics · FeatureSettings"]
-        DS["DesignSystem (23-Slot ThemePalette, AppSymbols, .plain Primitives) + PresentationState (8 @Observable Stores)"]
+    subgraph Workspace["Native macOS 26 Workbench (Liquid Glass & 24-Slot ThemePalette)"]
+        UI["4-Slot WorkbenchShell: Projects · Conveyor Chat & Orchestration Deck · Composer & Terminal · Source Control & Diagnostics"]
     end
 
-    subgraph Runtime["Headless Engine (nonisolated, 0% SwiftUI)"]
-        ER["EngineRuntime — AgentKernel, Loop vs Graph [THK] ⇄ [DEC] → [EXC], Decisions API, 5-Contour Cache & MCP SDK"]
-        EC["EngineContext — Sub-15ms Swift AST, 4-Contour .context/ Validator & Obsidian Bridge"]
-        SH["SystemHarness — Bundled Markdown/JSON Prompts & Resident Squad (Bundle.module)"]
+    subgraph Intelligence["Cognitive Orchestration & Context Intelligence"]
+        WF["Loop & Graph Workflows ([THK] ⇄ [DEC] → [EXC]) + Resident Squad ([SA-1..4])"]
+        HR["5-Ribbon Harness Control Deck (Rules, Skills, Hooks, MCP) + 5-Contour KV Cache"]
+        CG["Context Graph Mission Map (12-Contour Validator) + 3-Zone Telemetry Observatory"]
     end
 
     subgraph Security["Zero-Trust Execution & OS Boundary"]
-        SBX["EngineSandbox — Tier 1 Seatbelt SBPL, Tier 2 Linux Micro-VM, APFS clonefile, Anti-SSRF Proxy, Split-Horizon Browser & JSONL"]
-        PLT["PlatformServices — macOS Keychain, On-Device SpeechAnalyzer & IDE/Finder Bridges"]
+        SBX["Tier 1 Seatbelt SBPL · Tier 2 Linux Micro-VM · APFS Shadow Dry-Run · Anti-SSRF Proxy · Zero-Secret Gateway · Split-Horizon Browser"]
     end
 
-    UI --> Runtime
-    Runtime --> Security
+    Workspace --> Intelligence --> Security
 ```
 
 ---
 
-## 🗂️ Interactive Presentation Deck
+## 📚 Official Product Documentation
 
-Click through the chapters below as an interactive walkthrough of the platform:
+Start at the **[Documentation Home](docs/en/index.md)** or jump directly to any section:
 
-| # | Presentation Tab | Core Focus | Key Capabilities |
-| :-: | :--- | :--- | :--- |
-| **01** | **[Workspace & Native UI](docs/en/01-workspace-and-ui.md)** | 4-Slot `WorkbenchShell` & `DesignSystem` | `TabbedCardContainer` slots, 23-slot `ThemePalette` (`Light` & `WarmGraphite`), `7` isolated `Feature*` widgets, `PromptComposerStore` isolation, `SwiftTerm` PTY (`⌘J`), TextKit 2 `STTextView` Diff Viewer & `ModalRouter` |
-| **02** | **[AI Workflows & Squad](docs/en/02-ai-workflows-and-squad.md)** | Cognitive Orchestration | `Loop` vs `Graph` (`[THK] ⇄ [DEC] → [EXC]`) in `EngineRuntime`, System One `Decisions API` (`0` out tokens), `SystemHarness` 4-subagent squad, `/` workflows & 7-contour `@`-mentions bridged via `PresentationState` |
-| **03** | **[Harness Wizard & MCP](docs/en/03-harness-and-mcp.md)** | Declarative Agent Tooling | Live Global/Local discovery of `Rules`, AAIF `Skills`, `Hooks`, `SystemHarness` (`Bundle.module`), Zero-Trust `/learn`, `PlatformServices` Keychain & encapsulated `internal import MCP` (`OAuth 2.1 + PKCE`) |
-| **04** | **[Context, Caching & Telemetry](docs/en/04-context-caching-and-telemetry.md)** | Knowledge & Token Economics | Autonomous `EngineContext` (`< 15 ms` Swift AST, 4-contour `.context/` validator, Obsidian sync), `EngineRuntime/Caching` (5 contours), `EngineSandbox/Persistence` OTel `JSONL` ledger & `FeatureOrchestration` tabs |
-| **05** | **[Zero-Trust Security & Sandboxes](docs/en/05-security-and-sandboxes.md)** | `OWASP Agentic Top 10` Defense | `EngineSandbox` (`Boundary`, `Seatbelt`, `MicroVM`, `BrowserSandbox`, `NetworkGuard`, `ShellInspection`, `Persistence` `0o600`), `APFS clonefile` Shadow Dry-Run & FIFO escalation queue in `ModalRouter` |
-| **06** | **[Modular Architecture & Testing](docs/en/06-architecture-and-testing.md)** | Swift 6.2 `AgenticFactoryKit` | Thin `App/` + 17-module `Package.swift` (`package` visibility, `AppComposition` `public` boundary), `nonisolated` vs `@MainActor` split, `Struct Witnesses` (`*ActionPort`), **275 instant `Swift Testing` tests** & `make verify` |
+| Section | Focus | Guides Included |
+| :-: | :--- | :--- |
+| **01** | **[Workspace & Native UI](docs/en/01-workspace/workbench-and-themes.md)** | [Workbench & Themes](docs/en/01-workspace/workbench-and-themes.md) · [Conveyor Chat](docs/en/01-workspace/conveyor-chat.md) · [Slash Commands & `@`-Mentions](docs/en/01-workspace/slash-commands-and-mentions.md) · [Terminal, Diff & Diagnostics](docs/en/01-workspace/terminal-diff-and-diagnostics.md) |
+| **02** | **[Agents & Orchestration](docs/en/02-agents-and-orchestration/cognitive-engine-loop-vs-graph.md)** | [Cognitive Engine (`Loop` vs `Graph`)](docs/en/02-agents-and-orchestration/cognitive-engine-loop-vs-graph.md) · [Pipeline & Subagents](docs/en/02-agents-and-orchestration/pipeline-and-subagents.md) · [Hardened Live Browser](docs/en/02-agents-and-orchestration/live-browser.md) |
+| **03** | **[Harness & MCP Ecosystem](docs/en/03-harness-and-mcp/harness-control-deck.md)** | [5-Ribbon Harness Control Deck](docs/en/03-harness-and-mcp/harness-control-deck.md) · [MCP Connectors & OAuth 2.1](docs/en/03-harness-and-mcp/mcp-connectors.md) |
+| **04** | **[Context & Telemetry](docs/en/04-context-and-telemetry/context-graph-mission-map.md)** | [Context Graph Mission Map](docs/en/04-context-and-telemetry/context-graph-mission-map.md) · [Caching, Quotas & Telemetry](docs/en/04-context-and-telemetry/caching-quotas-and-telemetry.md) |
+| **05** | **[Security & Sandboxes](docs/en/05-security-and-sandboxes/zero-trust-and-seatbelt.md)** | [Zero-Trust & Seatbelt](docs/en/05-security-and-sandboxes/zero-trust-and-seatbelt.md) · [Linux Micro-VM & Shadow Dry-Run](docs/en/05-security-and-sandboxes/microvm-and-shadow-dry-run.md) · [Audit & Local Storage](docs/en/05-security-and-sandboxes/audit-and-storage.md) |
+| **06** | **[Settings & Reference](docs/en/06-settings-and-reference/unified-settings.md)** | [Unified Settings Reference](docs/en/06-settings-and-reference/unified-settings.md) · [Keyboard Shortcuts & FAQ](docs/en/06-settings-and-reference/keyboard-shortcuts-and-faq.md) |
+| **07** | **[Developers](docs/en/07-developers/architecture-and-building.md)** | [Architecture, Building & Verification](docs/en/07-developers/architecture-and-building.md) |
 
 ---
 
-## 📂 Repository Topology
+## 🏗️ High-Level Project Layout
+
+For deep architectural invariants, actor isolation rules, and module dependency graphs, see the authoritative engineering handbook in **[spec/ARCHITECTURE.md](spec/ARCHITECTURE.md)**.
 
 ```text
-├── App/                                 # Thin macOS entry target (AgenticFactoryApp -> MCP COOP.app, ~67 LOC)
-│   ├── Entry/                           # AgenticFactoryApp.swift, AppRootView.swift (<= 60 LOC)
-│   ├── Composition/                     # AppBootstrapper.swift
-│   └── Resources/                       # Assets.xcassets, Info.plist, agentic-factory.entitlements
-├── Packages/AgenticFactoryKit/          # Single multi-target Swift 6.2 SPM package (17 modules + 10 test targets)
-│   ├── Package.swift
-│   ├── Sources/
-│   │   ├── CommonFoundation/            # [1. Base] Mutex, SHA-256, formatters (nonisolated, pure Foundation)
-│   │   ├── Domain/                      # [1. Base] Entities, value objects, typed errors, *ActionPort contracts
-│   │   ├── SystemHarness/               # [2. Engine] Bundled Markdown/JSON prompt & squad dataset (Bundle.module)
-│   │   ├── PlatformServices/            # [2. Engine] macOS Keychain, SpeechAnalyzer, Finder/IDE bridges
-│   │   ├── EngineSandbox/               # [2. Engine] Boundary, Seatbelt, MicroVM, BrowserSandbox, NetworkGuard, ShellInspection, Persistence
-│   │   ├── EngineContext/               # [2. Engine] GraphScanner, SwiftAST, TechStack (Bundle.module), ObsidianBridge
-│   │   ├── EngineRuntime/               # [2. Engine] AgentKernel, Execution, LLM, Caching, MCP (internal import MCP), Harness
-│   │   ├── PresentationState/           # [3. State] 8 @Observable stores + ModalRouter + WorkbenchStateContainer
-│   │   ├── DesignSystem/                # [3. UI] 23-slot ThemePalette, AppSymbols, .plain Primitives, WorkbenchShell, L10n
-│   │   ├── FeatureProjects/             # [4. Feature] Projects tree, Scratch promotion & search
-│   │   ├── FeatureOrchestration/        # [4. Feature] Agents, Pipeline, Harness, Context & Telemetry deck
-│   │   ├── FeatureChat/                 # [4. Feature] Timeline, Undo checkpoints & isolated PromptComposerWidget
-│   │   ├── FeatureTerminal/             # [4. Feature] Pooled PTY terminal (SwiftTerm)
-│   │   ├── FeatureSourceControl/        # [4. Feature] Git changes, worktrees & STTextView Diff Viewer
-│   │   ├── FeatureDiagnostics/          # [4. Feature] Logs stream, quarantined artifacts & browser viewer
-│   │   ├── FeatureSettings/             # [4. Feature] Profile, model catalog & MCP connectors
-│   │   └── AppComposition/              # [5. Composition] DI graph, live ports, WorkbenchRootView & public boundary
-│   └── Tests/                           # 10 mirrored Swift Testing targets (275 instant tests, no TEST_HOST)
-├── scripts/                             # kit-dev-tools.py (prepare/audit/verify/gauge) & kit_audit_engine.py
-├── Makefile                             # install, run, install-new, run-new, prep, audit, verify
-├── docs/                                # Bilingual presentation slides (docs/en/* & docs/ru/*)
-├── .context/                            # Graph-of-Thought (GoT) knowledge graph
-├── .agents/                             # Workspace AAIF plugins, engineering rules, and skills
-└── agentic-factory.xcodeproj            # Xcode 27+ project (Buildable Folders)
+├── App/                        # Thin macOS 26 entry shell (MCP COOP.app)
+├── Packages/AgenticFactoryKit/ # Modular Swift 6.4 SPM package (17 source targets + 10 hostless test targets)
+├── UITests/                    # XCUITest suite targeting accessibility identifiers
+├── docs/                       # Bilingual hierarchical product documentation (docs/en/* & docs/ru/*)
+├── spec/ARCHITECTURE.md        # Authoritative engineering & architecture handbook
+├── .context/                   # 12-contour self-validating Knowledge Graph
+├── scripts/                    # Developer automation, static audit, and context sync tools
+└── Makefile                    # prep, format, audit, deadcode, verify, ship, ship-open
 ```
 
 ---
 
 ## 🚀 Quick Start
 
-1. **Prerequisites**: **macOS 26.0+**, **Xcode 27+**, and **Swift 6.2** *(Apple Silicon required for optional Tier-2 `Virtualization.framework` Linux Micro-VM execution)*.
-2. **Build & Run (`MCP COOP.app`)**:
-   - Open `agentic-factory.xcodeproj` in Xcode, select the **`AgenticFactoryApp`** scheme, and run (`⌘R`).
-   - Or build and launch the Release app from CLI: `make run-new` (installs to `/Applications/MCP COOP.app`).
-3. **Developer & CI Quality Gates**:
-   - `make prep MODULE=FeatureChat` — generate a compact task brief, TOC, and `package`/`public` API header.
-   - `make audit` — run static hygiene, `ABOUTME`, DAG boundary, `Localizable.xcstrings`, and `PMD CPD` checks across `App/` + 17 modules + 10 test targets.
-   - `swift test --package-path Packages/AgenticFactoryKit` — run all **275 instant `Swift Testing` unit tests** without launching a host `.app`.
-   - `make verify` — single final gate running `audit` + `swift test` + `xcodebuild` (`AgenticFactoryApp`).
-4. **Connect Models & Connectors**:
-   - Open `Settings → Models` to register providers (`OpenRouter`, `OpenAI`, `Anthropic`, `Google Gemini`, `DeepSeek`, or local endpoints) — API keys are stored exclusively in **macOS Keychain**.
-   - Open `Settings → Connectors` to enable preset or custom `Stdio` / `Streamable HTTP` MCP servers.
+1. **Prerequisites:** **macOS 26.0+** (Apple Silicon recommended for optional Tier-2 Linux Micro-VM execution) and **Xcode** with **Swift 6.4**.
+2. **Build & Run:**
+   - Open `agentic-factory.xcodeproj` in Xcode, select **`AgenticFactoryApp`**, and press `⌘R`.
+   - Or run the full 6-contour verification gate and install the Release app to `/Applications/MCP COOP.app`:
+     ```bash
+     make ship-open
+     ```
+3. **Configure Models & Connectors:**
+   - Press `⌘,` to open **Settings → Models** and connect `OpenRouter`, `OpenAI`, `Anthropic`, `Google Gemini`, `DeepSeek`, or local OpenAI-compatible endpoints — API keys stay exclusively in **macOS Keychain**.
+   - Open **Settings → Connectors** to enable curated presets (`GitHub`, `Linear`, `Slack`, `Postgres`, `Sentry`, `Google Drive`, `Filesystem`) or add custom `Stdio` / `Streamable HTTP` MCP servers.
+4. **Contributor Verification Gate:**
+   - Run `make verify` before opening a Pull Request to run all 6 quality contours (static audit, 12-contour context validation, `SwiftFormat --lint`, `SwiftLint --strict`, 10 `Swift Testing` targets, `xcodebuild` with zero warnings, and `Periphery --strict`).
 
 ---
 
 ## 🤝 Community & Contributing
 
-We warmly welcome engineers, AI researchers, and macOS enthusiasts who want to join the community and co-evolve **MCP COOP** together! Whether you want to refine cognitive state-graph workflows, author new `Harness` skills and MCP integrations, harden sandbox boundaries, or improve native UI ergonomics — open an Issue, join architectural discussions, or submit a Pull Request to the official repository.
+We welcome engineers, AI researchers, and macOS developers who want to co-evolve **MCP COOP** — whether refining cognitive workflows, authoring new Harness skills and MCP connectors, hardening sandbox policies, or improving native macOS ergonomics. Open an Issue, join discussions, or submit a Pull Request.
 
 - **Key Developer:** **[Vitali Shpakowski](https://shpakowski.github.io/)**
 
@@ -134,17 +109,14 @@ We warmly welcome engineers, AI researchers, and macOS enthusiasts who want to j
 
 **MCP COOP** is distributed under the **[MCP Coop Source-Available & Free Use License](LICENSE.md)**:
 
-- **Free to Use & 100% Open-Code:** Free to download, build locally, run, and audit every line of source code.
+- **Free to Use & Open Code:** Free to download, build locally, run, and audit every line of source code.
 - **Upstream Contributions Welcome:** Forking is permitted strictly for submitting Pull Requests back to this official repository.
-- **No Unauthorized Copying or Reuse:** Copying, modifying for external use, redistributing standalone forks, or reusing code/prompts in third-party projects is prohibited.
+- **No Unauthorized Reuse:** Copying, modifying for external use, redistributing standalone forks, or reusing code/prompts in third-party projects is prohibited.
 
 Copyright (c) 2026 **MCP Coop** · Key Developer: **[Vitali Shpakowski](https://shpakowski.github.io/)**
 
 ---
 
 <p align="right">
-  <strong>Start Presentation →</strong> <a href="docs/en/01-workspace-and-ui.md">01. Workspace & Native UI →</a>
+  <strong>Open Full Documentation →</strong> <a href="docs/en/index.md">MCP COOP Docs Home →</a>
 </p>
-
----
-*Built with precision for the Agentic Era.*
