@@ -5,7 +5,7 @@ title: "DesignSystem — Accessibility"
 summary: "Hierarchical AppAccessibilityIDs registry, centralized AppShortcuts keyboard bindings, and responder-chain FocusedValues contracts."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-30"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -30,6 +30,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/AppAccessibilityIDsIntegrityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/StringCatalogParityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/FeatureLocalizationAndAccessibilityTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/FeatureSourceControlAndTerminalBehaviorTests.swift"
 relations: []
 ---
 # DesignSystem — Accessibility

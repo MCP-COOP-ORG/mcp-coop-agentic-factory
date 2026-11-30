@@ -72,22 +72,6 @@ package struct MCPServerConfigurationDraft: Sendable, Equatable, Hashable {
     }
 }
 
-/// Протокол безопасного сохранения и удаления записей `mcpServers` в файлах конфигурации.
-package protocol MCPConnectorConfigWriting: Sendable {
-    func upsertServer(
-        _ draft: MCPServerConfigurationDraft,
-        workspaceRootURL: URL?,
-        homeDirectoryURL: URL
-    ) throws -> URL
-
-    func removeServer(
-        serverKey: String,
-        scope: HarnessScope,
-        workspaceRootURL: URL?,
-        homeDirectoryURL: URL
-    ) throws
-}
-
 // MARK: - Контракт пула живых клиентских сессий MCP
 
 /// Контракт управления живыми MCP-сессиями, вызовом инструментов и чтением ресурсов.
@@ -128,17 +112,4 @@ package protocol MCPSessionPooling: Sendable {
 
     /// Обновляет `MCP Roots` при смене папки проекта, Scratch или git worktree.
     func updateActiveRoots(_ roots: [URL]) async
-}
-
-// MARK: - Контракт прикрепления внешних ресурсов MCP в карантин сессии
-
-/// Протокол сервиса безопасного чтения ресурса MCP и сохранения в карантин сессии.
-package protocol MCPResourceAttaching: Sendable {
-    func attachResource(
-        serverID: String,
-        uri: String,
-        sessionID: UUID,
-        actorTag: AgentActorTag,
-        workspaceRootPath: String?
-    ) async throws -> AgentArtifactItem
 }

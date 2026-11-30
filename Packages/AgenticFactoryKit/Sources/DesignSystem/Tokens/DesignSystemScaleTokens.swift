@@ -75,6 +75,7 @@ package nonisolated enum DSControlMetrics {
     package static let pressedScale: CGFloat = 0.98
     package static let pinRotationDegrees: Double = 45
     package static let unitCenterFraction: CGFloat = 0.5
+    package static let millisecondsPerSecond: Double = 1000
 }
 
 /// Семантические стили типографики дизайн-системы.

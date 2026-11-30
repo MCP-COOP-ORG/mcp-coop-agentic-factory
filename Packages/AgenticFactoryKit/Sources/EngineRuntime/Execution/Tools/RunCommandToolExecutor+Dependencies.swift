@@ -35,7 +35,7 @@ package struct RunCommandToolDependencies: Sendable {
     package var sandboxExecutor: any SandboxExecuting
     package var seatbeltRuntime: any SandboxRuntimePort?
     package var microVMRuntime: any SandboxRuntimePort?
-    package var boundaryValidator: any WorkspaceBoundaryValidating
+    package var boundaryValidator: PathCanonicalizer
     package var permissionGate: any CommandPermissionGating?
     package var egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider?
     package var tierRouter: any SandboxTierRouting?
@@ -55,7 +55,7 @@ package struct RunCommandToolDependencies: Sendable {
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
         seatbeltRuntime: any SandboxRuntimePort? = nil,
         microVMRuntime: any SandboxRuntimePort? = nil,
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer(),
         permissionGate: any CommandPermissionGating? = nil,
         egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
         tierRouter: any SandboxTierRouting? = nil,

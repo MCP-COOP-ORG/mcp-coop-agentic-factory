@@ -25,12 +25,12 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
     }
 
     package let kind: AgentToolKind = .readFile
-    private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let boundaryValidator: PathCanonicalizer
     private let readCacheStore: ToolOutputReadCacheStore?
     private let dlpScrubber: any OutputDLPScrubbing?
 
     package init(
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer(),
         readCacheStore: ToolOutputReadCacheStore? = nil,
         dlpScrubber: any OutputDLPScrubbing? = OutputDLPScrubber()
     ) {

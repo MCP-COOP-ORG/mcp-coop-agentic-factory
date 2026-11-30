@@ -30,6 +30,7 @@ package struct ThemePalette: Sendable, Equatable {
     private enum DefaultTokens {
         static let shadowHex: UInt32 = 0x000000
         static let tabActiveIconHex: UInt32 = 0x0A84FF
+        static let subAgentToneCycleCount = 4
     }
 
     package let id: String
@@ -211,6 +212,31 @@ package extension ThemePalette {
     /// Возвращает цвет узла графа контекста в текущей палитре темы.
     func color(for kind: ContextEntityKind) -> Color {
         toneColor(for: tone(for: kind))
+    }
+
+    /// Семантический тон бейджа агента в групповой ленте чата и плитках оркестрации.
+    func tone(for actorTag: AgentActorTag) -> DSTone {
+        switch actorTag {
+        case .mainAgent:
+            .accent
+        case let .subAgent(index):
+            switch (index - 1) % DefaultTokens.subAgentToneCycleCount {
+            case 0: .violet
+            case 1: .teal
+            case 2: .info
+            default: .warning
+            }
+        }
+    }
+
+    /// Короткий код агента (`MA`, `SA1`…) для круглого аватара `DSAgentAvatar` и `DSTileTitleBadge`.
+    func actorAvatarLabel(for actorTag: AgentActorTag) -> String {
+        switch actorTag {
+        case .mainAgent:
+            AgentActorTag.mainAgentCode
+        case let .subAgent(index):
+            "\(AgentActorTag.subAgentCodePrefix)\(max(1, index))"
+        }
     }
 }
 

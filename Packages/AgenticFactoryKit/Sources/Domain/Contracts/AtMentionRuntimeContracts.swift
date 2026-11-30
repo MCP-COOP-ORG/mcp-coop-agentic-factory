@@ -276,10 +276,3 @@ package struct AtMentionResolutionRequest: Sendable {
         self.blocksMutatingToolsInTurn = blocksMutatingToolsInTurn
     }
 }
-
-// MARK: - Контракт резолвера контекста меншенов
-
-/// Абстракция резолвера контекста `@`-меншенов.
-package protocol AtMentionContextResolving: Sendable {
-    func resolve(_ request: AtMentionResolutionRequest) async -> AtMentionResolutionOutcome
-}

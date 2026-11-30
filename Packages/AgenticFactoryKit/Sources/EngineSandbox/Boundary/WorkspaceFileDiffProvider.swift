@@ -8,7 +8,7 @@ import Foundation
 
 /// Безопасный провайдер построения документов диффа (`AgentFileDiffDocument`) для изменённых файлов рабочей области.
 /// Поддерживает Git-репозитории и `git worktree`, изолированные APFS CoW-снапшоты и `Scratch`-песочницы.
-package struct WorkspaceFileDiffProvider: WorkspaceFileDiffProviding, Sendable {
+package struct WorkspaceFileDiffProvider: Sendable {
     private let gitRunner: SafeGitCommandRunner
     private let canonicalizer: PathCanonicalizer
 

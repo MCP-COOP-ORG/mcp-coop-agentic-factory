@@ -4,6 +4,7 @@
 // CONTEXT: Обеспечивает неблокирующую гидратацию и сохранение раскладки Pipeline, поагентного харнесса, пресетов и Keychain-ключей MCP.
 
 import Domain
+import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
@@ -42,7 +43,7 @@ extension LiveOrchestrationAndInspectorPorts {
         let modelCatalogStore: ModelCatalogStore
         let sessionEventStore: JSONLSessionEventStore
         let harnessScanner: WorkspaceHarnessScanner
-        let contextGraphScanner: any WorkspaceContextGraphScanning
+        let contextGraphScanner: WorkspaceContextGraphScanner
         let turnOrchestrator: RuntimeTurnOrchestrator
         let mcpSessionPool: MCPSessionPool
         let mcpKeychainStore: any MCPKeychainStoring
@@ -375,7 +376,7 @@ extension LiveOrchestrationAndInspectorPorts {
 
     @concurrent
     static func scanContextGraphOffMainActor(
-        scanner: any WorkspaceContextGraphScanning,
+        scanner: WorkspaceContextGraphScanner,
         authority: WorkspaceAuthority?
     ) async -> ContextGraphSnapshot {
         scanner.scanContextGraph(workspaceAuthority: authority)
@@ -383,7 +384,7 @@ extension LiveOrchestrationAndInspectorPorts {
 
     @concurrent
     static func scanWorkspaceChangesOffMainActor(
-        scanner: any WorkspaceChangesScanning,
+        scanner: WorkspaceChangesScanner,
         authority: WorkspaceAuthority
     ) async -> WorkspaceChangesScanResult {
         await scanner.scanChanges(for: authority)
@@ -391,7 +392,7 @@ extension LiveOrchestrationAndInspectorPorts {
 
     @concurrent
     static func buildDiffOffMainActor(
-        diffProvider: any WorkspaceFileDiffProviding,
+        diffProvider: WorkspaceFileDiffProvider,
         fileItem: AgentChangedFileItem,
         authority: WorkspaceAuthority
     ) async -> AgentFileDiffDocument {

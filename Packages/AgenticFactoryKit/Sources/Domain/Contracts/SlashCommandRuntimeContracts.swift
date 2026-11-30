@@ -1,11 +1,11 @@
 // ABOUTME: Domain/Contracts/SlashCommandRuntimeContracts.swift
-// ROLE: Чистые контракты каталога Slash-команд, записи результатов `/learn` и сжатия истории `/compact`.
+// ROLE: Модели результата `/learn` и контракт семантического сжатия истории `/compact`.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, прямое чтение с диска и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Контракты и DTO Slash-команд в слое Domain.
 
 package import Foundation
 
-// MARK: - Контракт безопасной хост-записи результата /learn
+// MARK: - Результат безопасной хост-записи /learn
 
 /// Результат атомарного сохранения подтверждённого пользователем навыка или правила.
 package struct HarnessLearnWriteResult: Sendable, Equatable {
@@ -25,16 +25,6 @@ package struct HarnessLearnWriteResult: Sendable, Equatable {
         self.kind = kind
         self.slug = slug
     }
-}
-
-/// Абстракция безопасной записи подтверждённого черновика `/learn` на стороне хост-приложения.
-package protocol HarnessLearningWriting: Sendable {
-    func persistProposal(
-        _ proposal: HarnessLearnProposal,
-        targetScope: HarnessScope,
-        workspaceAuthority: WorkspaceAuthority?,
-        homeDirectoryURL: URL
-    ) throws -> HarnessLearnWriteResult
 }
 
 // MARK: - Контракт семантического сжатия контекста сессии /compact

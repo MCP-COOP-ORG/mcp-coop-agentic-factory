@@ -1,10 +1,11 @@
 // ABOUTME: EngineRuntime/LLM/LLMRateLimitThrottleCoordinator+DailyQuota.swift
 // ROLE: Расширение координатора лимитов для суточного учёта RPD, ручного сброса и генерации снимков LLMProviderRateLimitSnapshot.
-// BOUNDARIES: Запрещены сетевые запросы и UI-зависимости; все операции выполняются синхронно поверх MutexBox и ModelDailyQuotaStoring.
+// BOUNDARIES: Запрещены сетевые запросы и UI-зависимости; все операции выполняются синхронно поверх MutexBox и ModelDailyQuotaStore.
 // CONTEXT: Расширение LLMRateLimitThrottleCoordinator для суточных лимитов RPD и публикации телеметрии в AgentEventBus.
 
 package import Domain
 package import Foundation
+import EngineSandbox
 
 package extension LLMRateLimitThrottleCoordinator {
     /// Истина, если у модели задан суточный предел `RPD` и он уже достигнут в текущие сутки UTC.

@@ -15,6 +15,7 @@ private struct HarnessAgentDeckItem: Identifiable {
 
 /// Горизонтальная лента агентов в верхней зоне пульта `Harness Control Deck`.
 struct HarnessAgentsRibbonView: View {
+    @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
@@ -138,7 +139,11 @@ struct HarnessAgentsRibbonView: View {
         }
 
         return DSTileModel(
-            titleBadge: .actor(actorTag, isActive: false),
+            titleBadge: .monogram(
+                text: theme.actorAvatarLabel(for: actorTag),
+                tone: theme.tone(for: actorTag),
+                isActive: false
+            ),
             title: displayName,
             subtitle: AppStrings.HarnessDeck.agentSummaryCounters(
                 rules: summary.enabledRulesCount,

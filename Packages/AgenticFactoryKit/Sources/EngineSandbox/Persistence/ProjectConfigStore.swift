@@ -7,7 +7,7 @@ package import Domain
 package import Foundation
 
 /// Персистентное файловое хранилище паспортов проектов в `~/.mcp-coop/config/projects/<id>.json`.
-package struct ProjectConfigStore: ProjectConfigStoring, Sendable {
+package struct ProjectConfigStore: Sendable {
     package let projectsRootURL: URL
 
     package init(projectsRootURL: URL? = nil) {

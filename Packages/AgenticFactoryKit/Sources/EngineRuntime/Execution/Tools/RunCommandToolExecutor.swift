@@ -50,7 +50,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         dependencies.microVMRuntime
     }
 
-    private var boundaryValidator: any WorkspaceBoundaryValidating {
+    private var boundaryValidator: PathCanonicalizer {
         dependencies.boundaryValidator
     }
 

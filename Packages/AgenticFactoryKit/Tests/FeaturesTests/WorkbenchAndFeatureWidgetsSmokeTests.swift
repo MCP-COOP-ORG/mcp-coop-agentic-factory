@@ -221,24 +221,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         state: WorkbenchStateContainer,
         palette: ThemePalette = .warmGraphite
     ) {
-        let hostedView = view
-            .environment(state.modalRouter)
-            .environment(state.context)
-            .environment(state.dispatcher)
-            .environment(state.settings)
-            .environment(state.projects)
-            .environment(state.chatSession)
-            .environment(state.promptComposer)
-            .environment(state.orchestration)
-            .environment(state.sourceControl)
-            .environment(state.diagnostics)
-            .environment(state.browserSession)
-            .environment(LanguageManager(defaultLanguage: .english))
-            .appAppearanceEnvironment(palette: palette, locale: Locale(identifier: "en"))
-
-        let hostingView = NSHostingView(rootView: hostedView)
-        hostingView.frame = NSRect(x: 0, y: 0, width: 1200, height: 760)
-        hostingView.layoutSubtreeIfNeeded()
+        renderFeatureViewInHost(view, state: state, palette: palette)
     }
 
     @Test
@@ -267,4 +250,35 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         pool.evictAll()
         #expect(pool.activeSessionIDs.isEmpty)
     }
+}
+
+private enum FeatureHostFrameTokens {
+    static let width: CGFloat = 1200
+    static let height: CGFloat = 760
+}
+
+@MainActor
+func renderFeatureViewInHost(
+    _ view: some View,
+    state: WorkbenchStateContainer,
+    palette: ThemePalette = .warmGraphite
+) {
+    let hostedView = view
+        .environment(state.modalRouter)
+        .environment(state.context)
+        .environment(state.dispatcher)
+        .environment(state.settings)
+        .environment(state.projects)
+        .environment(state.chatSession)
+        .environment(state.promptComposer)
+        .environment(state.orchestration)
+        .environment(state.sourceControl)
+        .environment(state.diagnostics)
+        .environment(state.browserSession)
+        .environment(LanguageManager(defaultLanguage: .english))
+        .appAppearanceEnvironment(palette: palette, locale: Locale(identifier: "en"))
+
+    let hostingView = NSHostingView(rootView: hostedView)
+    hostingView.frame = NSRect(x: 0, y: 0, width: FeatureHostFrameTokens.width, height: FeatureHostFrameTokens.height)
+    hostingView.layoutSubtreeIfNeeded()
 }

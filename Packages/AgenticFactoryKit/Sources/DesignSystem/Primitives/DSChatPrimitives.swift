@@ -3,7 +3,6 @@
 // BOUNDARIES: Запрещены бизнес-логика, импорты PresentationState/Engine* и хардкод цветов в обход ThemePalette.
 // CONTEXT: Модуль DesignSystem (Primitives) пакета AgenticFactoryKit.
 
-package import Domain
 package import SwiftUI
 
 /// Централизованные токены размеров и пропорций ленты чата (`Zero-Hardcode`).
@@ -77,29 +76,14 @@ package nonisolated enum DSChatMetrics {
     package static let streamingCursorHeight: CGFloat = 14
     package static let streamingCursorCornerRadius: CGFloat = 1
     package static let streamingCursorOpacity: Double = 0.75
-    package static let millisecondsPerSecond: Double = SharedUnitTokens.millisecondsPerSecond
+    package static let millisecondsPerSecond: Double = DSControlMetrics.millisecondsPerSecond
     package static let liveTimerTickSeconds: TimeInterval = 1
 }
 
-private enum DSAgentBadgeTokens {
-    static let subAgentToneCycleCount = 4
-}
-
-package extension ThemePalette {
-    /// Семантический тон бейджа агента в групповой ленте чата.
-    func tone(for actorTag: AgentActorTag) -> DSTone {
-        switch actorTag {
-        case .mainAgent:
-            .accent
-        case let .subAgent(index):
-            switch (index - 1) % DSAgentBadgeTokens.subAgentToneCycleCount {
-            case 0: .violet
-            case 1: .teal
-            case 2: .info
-            default: .warning
-            }
-        }
-    }
+/// Чистая визуальная оценка качества ответа в примитиве `DSAgentTaskRatingBar`.
+package nonisolated enum DSTaskRatingOption: Equatable, Sendable {
+    case positive
+    case negative
 }
 
 /// Модификатор мягкого градиентного затухания верхнего и нижнего краёв прокручиваемой области.
@@ -270,20 +254,20 @@ package struct DSCopyIconButton: View {
 
 /// Унифицированная пара кнопок оценки качества выполнения задачи агентом (👍 / 👎) в стиле сайдбаров.
 package struct DSAgentTaskRatingBar: View {
-    private let rating: AgentTurnTaskRating?
+    private let rating: DSTaskRatingOption?
     private let positiveTooltip: String
     private let negativeTooltip: String
     private let positiveAccessibilityID: String
     private let negativeAccessibilityID: String
-    private let onSelect: (AgentTurnTaskRating) -> Void
+    private let onSelect: (DSTaskRatingOption) -> Void
 
     package init(
-        rating: AgentTurnTaskRating?,
+        rating: DSTaskRatingOption?,
         positiveTooltip: String,
         negativeTooltip: String,
         positiveAccessibilityID: String,
         negativeAccessibilityID: String,
-        onSelect: @escaping (AgentTurnTaskRating) -> Void
+        onSelect: @escaping (DSTaskRatingOption) -> Void
     ) {
         self.rating = rating
         self.positiveTooltip = positiveTooltip

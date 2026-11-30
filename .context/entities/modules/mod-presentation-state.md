@@ -64,6 +64,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchEventDispatcher.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchStateContainer.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/FeatureProjectsAndDiagnosticsBehaviorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/HarnessControlDeckFeaturesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/PromptComposerDropAndStripTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/AppWorkspaceContextTests.swift"

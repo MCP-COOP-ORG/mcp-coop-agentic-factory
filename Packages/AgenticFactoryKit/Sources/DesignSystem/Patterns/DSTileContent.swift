@@ -1,9 +1,8 @@
 // ABOUTME: DesignSystem/Patterns/DSTileContent.swift
 // ROLE: Единая адаптивная Lego-начинка для DSTile с жёсткой 3-строчной сеткой, inline-аватарками и брейкпоинтами S/M/L/XL.
-// BOUNDARIES: Чистый SwiftUI-примитив DesignSystem без бизнес-логики; переиспользует DSAgentAvatar, DSBadge и DSConcentricRingsView.
+// BOUNDARIES: Чистый SwiftUI-примитив DesignSystem без бизнес-логики и импорта Domain; переиспользует DSAgentAvatar, DSBadge и DSConcentricRingsView.
 // CONTEXT: Рендерит все типы плиток приложения (Orchestrator, Subagents, Stage Models, Agents, Rules, Skills, Hooks, MCP, Telemetry) одной схемой.
 
-package import Domain
 package import SwiftUI
 
 /// Метрика 2 или 3 концентрических колец для левого полноразмерного слота `DSTileContent`.
@@ -46,7 +45,6 @@ package struct DSTileRingMetric: Equatable, Sendable {
 
 /// Единый inline-маркер в начале верхней строки (в одну линию с заголовком): круглый аватар или иконка.
 package enum DSTileTitleBadge: Equatable, Sendable {
-    case actor(AgentActorTag, isActive: Bool = false)
     case monogram(text: String, tone: DSTone, isActive: Bool = false)
     case icon(systemImage: String, tone: DSTone)
 }
@@ -294,8 +292,6 @@ package struct DSTileContent: View {
     @ViewBuilder
     private func titleBadgeView(for badge: DSTileTitleBadge) -> some View {
         switch badge {
-        case let .actor(actorTag, isActive):
-            DSAgentAvatar(actorTag: actorTag, size: avatarSize, isActive: isActive)
         case let .monogram(text, tone, isActive):
             DSAgentAvatar(label: text, tone: tone, size: avatarSize, isActive: isActive)
         case let .icon(systemImage, tone):

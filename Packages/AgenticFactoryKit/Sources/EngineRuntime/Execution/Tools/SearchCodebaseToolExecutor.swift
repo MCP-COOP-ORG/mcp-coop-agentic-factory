@@ -20,11 +20,11 @@ package struct SearchCodebaseToolExecutor: AgentToolExecuting, Sendable {
     }
 
     package let kind: AgentToolKind = .searchCodebase
-    private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let boundaryValidator: PathCanonicalizer
     private let dlpScrubber: any OutputDLPScrubbing?
 
     package init(
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer(),
         dlpScrubber: any OutputDLPScrubbing? = OutputDLPScrubber()
     ) {
         self.boundaryValidator = boundaryValidator

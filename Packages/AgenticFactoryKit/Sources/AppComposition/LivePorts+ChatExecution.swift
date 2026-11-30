@@ -4,6 +4,7 @@
 // CONTEXT: Выделенное расширение фонового исполнения для удержания размера файлов AppComposition в пределах лимита.
 
 import Domain
+import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
@@ -22,7 +23,7 @@ extension LiveChatAndComposerPorts {
         let sessionArtifacts: [AgentArtifactItem]
         let mcpResources: [MCPDiscoveredResourceDescriptor]
         let harnessScanner: WorkspaceHarnessScanner
-        let contextGraphScanner: any WorkspaceContextGraphScanning
+        let contextGraphScanner: WorkspaceContextGraphScanner
         let slashAndMentionService: RuntimeSlashAndMentionService
     }
 
@@ -133,7 +134,7 @@ extension LiveChatAndComposerPorts {
         let agentCatalogStore: AgentCatalogStore
         let modelCatalogStore: ModelCatalogStore
         let projectConfigStore: ProjectConfigStore
-        let contextGraphScanner: any WorkspaceContextGraphScanning
+        let contextGraphScanner: WorkspaceContextGraphScanner
         let artifactStore: any SessionArtifactStoring
     }
 

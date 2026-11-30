@@ -51,7 +51,7 @@ private actor GitWorktreeCoordinator {
 /// Сервис файловой изоляции сессий и параллельных субагентов (`[SA-1..3]`).
 /// Для Git-репозиториев создаёт легковесный `git worktree --detach` через `SafeGitCommandRunner`,
 /// а для обычных папок использует мгновенный APFS Copy-on-Write клон через системный вызов `Darwin.clonefile`.
-package struct WorkspaceSnapshotService: WorkspaceSnapshotting, Sendable {
+package struct WorkspaceSnapshotService: Sendable {
     /// Корневая директория для размещения изолированных рабочих копий (`~/.mcp-coop/sandbox/worktrees`).
     package let worktreesRootURL: URL
     package var configuredWorktreesRootURL: URL? {

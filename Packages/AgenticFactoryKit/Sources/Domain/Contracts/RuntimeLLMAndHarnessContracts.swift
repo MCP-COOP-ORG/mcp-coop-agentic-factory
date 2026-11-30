@@ -1,17 +1,9 @@
 // ABOUTME: Domain/Contracts/RuntimeLLMAndHarnessContracts.swift
-// ROLE: Контракты сканера харнесса, Keychain API-ключей, потоковых LLM-клиентов и System One Decisions API.
+// ROLE: Контракты Keychain API-ключей, потоковых LLM-клиентов и System One Decisions API.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, реализация процессов POSIX и обращение к AppStrings.
-// CONTEXT: Выделенная группа контрактов LLM и харнесса из RuntimeContracts (ISP).
+// CONTEXT: Контракты LLM и безопасного хранилища API-ключей в слое Domain.
 
 package import Foundation
-
-/// Контракт обнаружения и парсинга глобального и локального харнеса.
-package protocol WorkspaceHarnessScanning: Sendable {
-    func scanHarness(
-        workspaceAuthority: WorkspaceAuthority?,
-        homeDirectoryURL: URL
-    ) -> HarnessCatalogSnapshot
-}
 
 /// Контракт безопасного хранения API-ключей в Keychain.
 package protocol LLMKeychainStoring: Sendable {

@@ -5,11 +5,11 @@
 
 package import DesignSystem
 package import Domain
+package import EngineContext
 package import EngineRuntime
 package import EngineSandbox
 package import Foundation
-import EngineContext
-import PlatformServices
+package import PlatformServices
 
 /// Доменные ошибки связующего слоя боевых адаптеров `AppComposition`.
 enum LiveCompositionError: Error, LocalizedError, DomainErrorDescribable, Equatable {
@@ -109,8 +109,8 @@ package final class RuntimeServiceGraph {
     package let languageManager: LanguageManager
     package let llmKeychainStore: any LLMKeychainStoring
     package let mcpKeychainStore: any MCPKeychainStoring
-    package let speechService: any SpeechTranscribing
-    package let workspaceSystem: any WorkspaceSystemIntegrating
+    package let speechService: SpeechAnalyzerService
+    package let workspaceSystem: WorkspaceSystemService
     package let modelCatalogStore: ModelCatalogStore
     package let agentCatalogStore: AgentCatalogStore
     package let projectConfigStore: ProjectConfigStore
@@ -118,8 +118,8 @@ package final class RuntimeServiceGraph {
     package let dailyQuotaStore: ModelDailyQuotaStore
     package let sessionEventStore: JSONLSessionEventStore
     package let artifactStore: any SessionArtifactStoring
-    package let changesScanner: any WorkspaceChangesScanning
-    package let diffProvider: any WorkspaceFileDiffProviding
+    package let changesScanner: WorkspaceChangesScanner
+    package let diffProvider: WorkspaceFileDiffProvider
     package let shadowDryRunService: ShadowWorkspaceDryRunService
     package let sandboxRunner: SandboxProcessRunner
     package let ociImageManager: OCIImageManager
@@ -129,7 +129,7 @@ package final class RuntimeServiceGraph {
     package let egressProxyService: SandboxEgressProxyService
     let securityPolicyBox: RuntimeSecurityPolicyBox
     package let browserSessionRegistry: BrowserSessionRegistry
-    package let contextGraphScanner: any WorkspaceContextGraphScanning
+    package let contextGraphScanner: WorkspaceContextGraphScanner
     package let harnessScanner: WorkspaceHarnessScanner
     package let mcpSessionPool: MCPSessionPool
     package let catalogService: SessionCatalogService

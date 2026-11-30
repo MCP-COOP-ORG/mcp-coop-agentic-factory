@@ -9,7 +9,7 @@ package import Foundation
 /// Канонизатор путей и страж границ рабочей области (Zero-Trust Boundary).
 /// Предотвращает обход каталогов (`../../`), побеги через символические ссылки (`Symlink Escape`)
 /// и запись в защищённые пути (`.git/hooks`, `.git/config`, `.agents`, `.env*` — `CVE-2026-48124`).
-package struct PathCanonicalizer: WorkspaceBoundaryValidating, Sendable {
+package struct PathCanonicalizer: Sendable {
     package init() {}
 
     /// Разрешает символические ссылки, канонизирует путь и проверяет допустимость операции `intent` внутри `authority`.

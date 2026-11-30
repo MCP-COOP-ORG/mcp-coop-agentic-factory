@@ -38,18 +38,18 @@ package struct RuntimeMCPConfigMutationOutcome: Sendable, Equatable {
 /// Чистый `nonisolated` сервис управления конфигурацией, секретами, подключениями и ресурсами MCP-серверов.
 package struct RuntimeMCPManagementService: Sendable {
     package let sessionPool: any MCPSessionPooling
-    package let configWriter: any MCPConnectorConfigWriting
+    package let configWriter: HarnessMCPConfigWriter
     package let keychainStore: any MCPKeychainStoring
-    package let harnessScanner: any WorkspaceHarnessScanning
-    package let resourceAttacher: any MCPResourceAttaching
+    package let harnessScanner: WorkspaceHarnessScanner
+    package let resourceAttacher: MCPResourceAttachmentService
     package let homeDirectoryURL: URL
 
     package init(
         sessionPool: any MCPSessionPooling,
-        configWriter: any MCPConnectorConfigWriting = HarnessMCPConfigWriter(),
+        configWriter: HarnessMCPConfigWriter = HarnessMCPConfigWriter(),
         keychainStore: any MCPKeychainStoring,
-        harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
-        resourceAttacher: any MCPResourceAttaching,
+        harnessScanner: WorkspaceHarnessScanner = WorkspaceHarnessScanner(),
+        resourceAttacher: MCPResourceAttachmentService,
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) {
         self.sessionPool = sessionPool
@@ -186,7 +186,8 @@ package struct RuntimeMCPManagementService: Sendable {
         )
     }
 
-    /// Считывает ресурс `mcp://` через `MCPResourceAttaching`, помещает его в карантин сессии и фиксирует событие в
+    /// Считывает ресурс `mcp://` через `MCPResourceAttachmentService`, помещает его в карантин сессии и фиксирует
+    /// событие в
     /// `AgentKernel`.
     @concurrent
     package func attachResource(

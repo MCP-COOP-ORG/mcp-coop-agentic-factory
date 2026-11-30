@@ -24,9 +24,9 @@ package enum WorkspaceSystemTokens: Sendable {
     package static let defaultExternalIDEPanelPrompt = "Choose"
 }
 
-/// Боевая реализация `WorkspaceSystemIntegrating` для macOS с поддержкой изолированных тестовых переопределений.
+/// Боевая реализация `WorkspaceSystemService` для macOS с поддержкой изолированных тестовых переопределений.
 @MainActor
-package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
+package struct WorkspaceSystemService {
     private let environmentOverride: [String: String]?
     private let pasteboardName: String?
 

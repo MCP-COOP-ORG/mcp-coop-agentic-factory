@@ -27,7 +27,7 @@ package enum HarnessLearningWriteError: LocalizedError, Sendable, Equatable {
 
 /// Атомарный хост-писатель артефактов харнеса (`SKILL.md` и `rules/*.md`), реализующий Zero-Trust сохранение для
 /// `/learn`.
-package struct HarnessLearningWriter: HarnessLearningWriting, Sendable {
+package struct HarnessLearningWriter: Sendable {
     package init() {}
 
     /// Сохраняет подтверждённое пользователем предложение `/learn` в локальную (`.agents/`) или глобальную

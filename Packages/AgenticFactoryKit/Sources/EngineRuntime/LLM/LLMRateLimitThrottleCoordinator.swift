@@ -4,6 +4,7 @@
 // CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
 
 package import Domain
+package import EngineSandbox
 package import Foundation
 import CommonFoundation
 
@@ -61,7 +62,7 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
     package let maxTokensPerMinute: Int
     package let minimumPacingMilliseconds: Int
     package let cooldownScheduleSeconds: [Int]
-    let dailyQuotaStore: any ModelDailyQuotaStoring?
+    let dailyQuotaStore: ModelDailyQuotaStore?
     let wallClockProvider: @Sendable () -> Date
     let onQuotaSnapshotUpdated: (@Sendable (LLMProviderRateLimitSnapshot) -> Void)?
     private let nowProvider: @Sendable () -> ContinuousClock.Instant
@@ -73,7 +74,7 @@ package final class LLMRateLimitThrottleCoordinator: Sendable {
         minimumPacingMilliseconds: Int = LLMRateLimitTokens.minimumInterRequestPacingMilliseconds,
         cooldownScheduleSeconds: [Int] = LLMRateLimitTokens.retryCooldownScheduleSeconds,
         nowProvider: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
-        dailyQuotaStore: any ModelDailyQuotaStoring? = nil,
+        dailyQuotaStore: ModelDailyQuotaStore? = nil,
         wallClockProvider: @escaping @Sendable () -> Date = { Date() },
         onQuotaSnapshotUpdated: (@Sendable (LLMProviderRateLimitSnapshot) -> Void)? = nil
     ) {

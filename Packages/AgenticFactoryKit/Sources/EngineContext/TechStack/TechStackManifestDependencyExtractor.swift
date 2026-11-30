@@ -1,13 +1,15 @@
 // ABOUTME: EngineContext/TechStack/TechStackManifestDependencyExtractor.swift
 // ROLE: Извлечение прямых зависимостей и версий из манифестов Package.resolved и package.json.
 // BOUNDARIES: Запрещены обходы файловой системы, обращения к SandboxTokens и сетевые вызовы.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// CONTEXT: Экстрактор зависимостей манифестов Package.resolved (v1/v2/v3) и package.json в EngineContext.
 
 import Domain
 import Foundation
 
 private enum ManifestDependencyTokens {
     static let urlPathSeparator: Character = "/"
+    static let v1PackageKey = "package"
+    static let v1RepositoryURLKey = "repositoryURL"
 }
 
 /// Дескриптор пакета, извлечённого напрямую из lock/manifest файла (`Package.resolved`, `package.json`).
@@ -76,8 +78,12 @@ package enum TechStackManifestDependencyExtractor: Sendable {
         }
 
         return rawPins.compactMap { pin in
-            let identity = (pin[TechStackTokens.identityKey] as? String) ?? ""
-            let location = (pin[TechStackTokens.locationKey] as? String) ?? ""
+            let identity = (pin[TechStackTokens.identityKey] as? String)
+                ?? (pin[ManifestDependencyTokens.v1PackageKey] as? String)
+                ?? ""
+            let location = (pin[TechStackTokens.locationKey] as? String)
+                ?? (pin[ManifestDependencyTokens.v1RepositoryURLKey] as? String)
+                ?? ""
             let repoName = extractRepoDisplayName(from: location, fallbackIdentity: identity)
             guard !repoName.isEmpty else { return nil }
             let cleanID = (identity.isEmpty ? repoName : identity).lowercased()

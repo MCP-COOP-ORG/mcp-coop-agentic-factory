@@ -7,7 +7,7 @@ package import Domain
 package import Foundation
 
 /// Акторное персистентное хранилище событий сессии с индивидуальными журналами `events-<agentCode>.jsonl`.
-package actor JSONLSessionEventStore: SessionEventStoring {
+package actor JSONLSessionEventStore {
     package nonisolated let sessionsRootURL: URL
     package nonisolated let blobStore: SessionBlobStore
 

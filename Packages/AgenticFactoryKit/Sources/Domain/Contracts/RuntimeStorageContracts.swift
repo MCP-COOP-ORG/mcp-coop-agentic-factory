@@ -1,48 +1,9 @@
 // ABOUTME: Domain/Contracts/RuntimeStorageContracts.swift
-// ROLE: Контракты персистентного хранения конфигураций проектов, событий сессий, артефактов и индексации базы знаний.
+// ROLE: Контракт карантинного хранения артефактов сессии и точка расширения фоновой индексации базы знаний.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, реализация процессов POSIX и обращение к AppStrings.
-// CONTEXT: Выделенная группа контрактов хранилища из RuntimeContracts (ISP).
+// CONTEXT: Полиморфные контракты артефактов и индексации событий в слое Domain.
 
 package import Foundation
-
-/// Контракт персистентного хранения конфигураций проектов.
-package protocol ProjectConfigStoring: Sendable {
-    func saveProjectConfig(_ config: ProjectResourceConfig) throws
-    func loadProjectConfig(id: UUID) throws -> ProjectResourceConfig?
-    func loadAllProjectConfigs() throws -> [ProjectResourceConfig]
-    func deleteProjectConfig(id: UUID) throws
-    func findProjectConfig(matchingRootPath canonicalPath: String) throws -> ProjectResourceConfig?
-}
-
-/// Контракт персистентной записи и чтения журнала событий сессии.
-package protocol SessionEventStoring: Sendable {
-    func saveManifest(_ manifest: AgentSessionManifest) async throws
-
-    func loadManifest(sessionID: UUID) async throws -> AgentSessionManifest?
-
-    func loadAllManifests() async throws -> [AgentSessionManifest]
-
-    func deleteSession(sessionID: UUID) async throws
-
-    func appendEvent(_ event: AgentSessionEvent) async throws
-
-    func upsertEvent(_ event: AgentSessionEvent) async throws
-
-    func loadEvents(sessionID: UUID, actorTag: AgentActorTag) async throws -> [AgentSessionEvent]
-
-    func offloadBlobIfNeeded(text: String, sessionID: UUID) async throws -> SessionBlobReference?
-
-    func loadBlobText(reference: SessionBlobReference, sessionID: UUID) async throws -> String?
-
-    @discardableResult
-    func truncateEventsFrom(
-        eventID: UUID,
-        sessionID: UUID,
-        actorTag: AgentActorTag
-    ) async throws -> [AgentSessionEvent]
-
-    func sessionDirectoryURL(for sessionID: UUID) -> URL
-}
 
 /// Результат пакетного прикрепления или сканирования артефактов сессии.
 package struct SessionArtifactIngestResult: Sendable, Equatable {

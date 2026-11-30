@@ -9,7 +9,7 @@ import Foundation
 /// Безопасный сканер изменённых файлов и локальных коммитов рабочей области сессии.
 /// В Git-репозиториях опрашивает `SafeGitCommandRunner` и разбирает вывод через `GitStatusOutputParser`,
 /// а в `Scratch`-песочницах и APFS-снапшотах без Git выполняет ограниченное по памяти (`<= 1 MB`) сканирование дерева.
-package struct WorkspaceChangesScanner: WorkspaceChangesScanning, Sendable {
+package struct WorkspaceChangesScanner: Sendable {
     private let gitRunner: SafeGitCommandRunner
     let canonicalizer: PathCanonicalizer
 

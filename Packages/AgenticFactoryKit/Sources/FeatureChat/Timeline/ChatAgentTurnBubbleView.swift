@@ -120,7 +120,8 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
     private var avatarColumn: some View {
         if layout.groupPosition.showsAvatar {
             DSAgentAvatar(
-                actorTag: message.actorTag,
+                label: theme.actorAvatarLabel(for: message.actorTag),
+                tone: theme.tone(for: message.actorTag),
                 size: .regular,
                 isActive: layout.isActorActive
             )
@@ -301,13 +302,13 @@ package struct ChatAgentTurnBubbleView: View, Equatable {
             }
 
             DSAgentTaskRatingBar(
-                rating: message.taskRating,
+                rating: message.taskRating.map { $0 == .positive ? .positive : .negative },
                 positiveTooltip: AppStrings.Chat.rateTurnPositiveTooltip(manager: languageManager),
                 negativeTooltip: AppStrings.Chat.rateTurnNegativeTooltip(manager: languageManager),
                 positiveAccessibilityID: AppAccessibilityIDs.Chat.rateTurnPositiveButton(message.id),
                 negativeAccessibilityID: AppAccessibilityIDs.Chat.rateTurnNegativeButton(message.id)
             ) { rating in
-                onRateTurn(message.id, rating)
+                onRateTurn(message.id, rating == .positive ? .positive : .negative)
             }
         }
     }

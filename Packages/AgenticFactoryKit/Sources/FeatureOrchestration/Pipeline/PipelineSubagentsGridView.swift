@@ -27,6 +27,8 @@ private struct PipelineSubagentRibbonItem: Identifiable {
 
 /// Три фиксированные горизонтальные ленты департаментов субагентов карты Pipeline.
 struct PipelineSubagentsGridView: View {
+    @Environment(\.theme) private var theme
+
     private enum SubagentSlotIndex {
         static let explorer = 1
         static let implementer = 2
@@ -204,7 +206,11 @@ struct PipelineSubagentsGridView: View {
         ) {
             DSTileContent(
                 model: DSTileModel(
-                    titleBadge: .actor(item.actorTag, isActive: item.isWorking),
+                    titleBadge: .monogram(
+                        text: theme.actorAvatarLabel(for: item.actorTag),
+                        tone: theme.tone(for: item.actorTag),
+                        isActive: item.isWorking
+                    ),
                     title: item.displayName,
                     trailingTop: .status(text: item.statusText, tone: item.statusTone),
                     isDimmed: item.realEntry == nil

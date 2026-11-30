@@ -8,7 +8,7 @@ package import Foundation
 
 /// Сервис подготовки изолированных `Scratch`-директорий с POSIX-правами `0o700`
 /// внутри `~/.mcp-coop/sandbox/scratch` и миграции наработанных артефактов в постоянную папку проекта.
-package struct ScratchWorkspaceProvider: ScratchWorkspaceProviding, Sendable {
+package struct ScratchWorkspaceProvider: Sendable {
     /// Базовая директория хранения всех `Scratch`-сессий (`~/.mcp-coop/sandbox/scratch`).
     package let baseSupportDirectoryURL: URL
     private let shouldBootstrapDefaultProfileHierarchy: Bool

@@ -4,7 +4,7 @@
 // CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
 
 package import Domain
-import EngineSandbox
+package import EngineSandbox
 import Foundation
 import SystemHarness
 
@@ -21,11 +21,11 @@ package struct EditFileToolExecutor: AgentToolExecuting, Sendable {
     }
 
     package let kind: AgentToolKind = .editFile
-    private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let boundaryValidator: PathCanonicalizer
     private let readCacheStore: ToolOutputReadCacheStore?
 
     package init(
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer(),
         readCacheStore: ToolOutputReadCacheStore? = nil
     ) {
         self.boundaryValidator = boundaryValidator

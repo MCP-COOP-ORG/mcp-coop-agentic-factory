@@ -4,22 +4,22 @@
 // CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
 
 package import Domain
+package import EngineSandbox
 package import Foundation
-import EngineSandbox
 import SystemHarness
 
 /// Потокобезопасный сервис управления каталогом сессий и реконструкцией диалогов, логов, изменений и веток из `JSONL`.
 package struct SessionCatalogService: Sendable {
-    package let projectConfigStore: any ProjectConfigStoring
-    package let sessionStore: any SessionEventStoring
-    package let scratchProvider: any ScratchWorkspaceProviding
-    package let snapshotService: any WorkspaceSnapshotting
+    package let projectConfigStore: ProjectConfigStore
+    package let sessionStore: JSONLSessionEventStore
+    package let scratchProvider: ScratchWorkspaceProvider
+    package let snapshotService: WorkspaceSnapshotService
 
     package init(
-        projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
-        sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
-        scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider(),
-        snapshotService: any WorkspaceSnapshotting = WorkspaceSnapshotService()
+        projectConfigStore: ProjectConfigStore = ProjectConfigStore(),
+        sessionStore: JSONLSessionEventStore = JSONLSessionEventStore(),
+        scratchProvider: ScratchWorkspaceProvider = ScratchWorkspaceProvider(),
+        snapshotService: WorkspaceSnapshotService = WorkspaceSnapshotService()
     ) {
         self.projectConfigStore = projectConfigStore
         self.sessionStore = sessionStore

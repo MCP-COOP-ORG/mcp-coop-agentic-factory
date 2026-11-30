@@ -4,16 +4,16 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
+package import EngineSandbox
 import Foundation
 
 /// Встроенный системный хук старта сессии, выполняемый нативно в Swift без запуска внешнего процесса:
-/// проверяет канонический корень через `WorkspaceBoundaryValidating`, считывает превью `.context/index.md`
+/// проверяет канонический корень через `PathCanonicalizer`, считывает превью `.context/index.md`
 /// в проектных сессиях и выпускает детерминированную диагностическую запись через `RuntimeDiagnosticCode`.
 package struct BuiltInSessionStartHook: Sendable {
-    private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let boundaryValidator: PathCanonicalizer
 
-    package init(boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer()) {
+    package init(boundaryValidator: PathCanonicalizer = PathCanonicalizer()) {
         self.boundaryValidator = boundaryValidator
     }
 

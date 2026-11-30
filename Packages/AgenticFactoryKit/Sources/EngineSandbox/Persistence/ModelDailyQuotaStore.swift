@@ -1,14 +1,14 @@
 // ABOUTME: EngineSandbox/Persistence/ModelDailyQuotaStore.swift
 // ROLE: Потокобезопасное персистентное хранилище суточных счётчиков RPD моделей LLM в формате JSON со сбросом по UTC.
 // BOUNDARIES: Запрещены сетевые запросы, блокирующие операции на @MainActor и зависимости от UI-слоя.
-// CONTEXT: Реализация ModelDailyQuotaStoring в EngineSandbox поверх MutexBox и атомарного JSON-файла с правами 0o600.
+// CONTEXT: Персистентное хранилище суточных квот RPD в EngineSandbox поверх MutexBox и атомарного JSON-файла с правами 0o600.
 
-package import Domain
 package import Foundation
 import CommonFoundation
+import Domain
 
 /// Потокобезопасное хранилище суточных счётчиков запросов (RPD) по моделям с автосбросом в `00:00:00 UTC`.
-package final class ModelDailyQuotaStore: ModelDailyQuotaStoring {
+package final class ModelDailyQuotaStore: Sendable {
     private struct DailyQuotaLedgerSnapshot: Codable, Sendable, Equatable {
         var utcDateStamp: String
         var countsByModelKey: [String: Int]
@@ -40,7 +40,7 @@ package final class ModelDailyQuotaStore: ModelDailyQuotaStoring {
         )
     }
 
-    package func dailyUsedCount(for modelKey: String, at now: Date) -> Int {
+    package func dailyUsedCount(for modelKey: String, at now: Date = Date()) -> Int {
         let normalizedKey = LLMModelCapabilitiesTokens.normalizeModelKey(modelKey)
         guard !normalizedKey.isEmpty else { return 0 }
         let (count, rolloverLedger): (Int, DailyQuotaLedgerSnapshot?) = state.withLock { storeState in
@@ -55,7 +55,7 @@ package final class ModelDailyQuotaStore: ModelDailyQuotaStoring {
     }
 
     @discardableResult
-    package func incrementDailyUsage(for modelKey: String, at now: Date) -> Int {
+    package func incrementDailyUsage(for modelKey: String, at now: Date = Date()) -> Int {
         let normalizedKey = LLMModelCapabilitiesTokens.normalizeModelKey(modelKey)
         guard !normalizedKey.isEmpty else { return 0 }
         let (updatedCount, snapshotToPersist): (Int, DailyQuotaLedgerSnapshot) = state.withLock { storeState in

@@ -1,9 +1,9 @@
 // ABOUTME: Domain/Entities/ContextGraphDomainModels.swift
 // ROLE: Закрытая онтология графа контекста (.context/ SCHEMA.md v3.0), перечисления слоёв/связей, паспорта границ и модели валидации.
 // BOUNDARIES: Запрещены файловое сканирование WorkspaceContextGraphScanner, AST-парсеры и UI-модели.
-// CONTEXT: .context/entities/modules/mod-domain-entities.md
+// CONTEXT: Базовые модели и токены графа контекста (.context/ v3.0) в слое Domain.
 
-import Foundation
+package import Foundation
 
 /// Токены графа контекста (.context/ v3.0) и опциональной интеграции с Obsidian.
 package enum ContextGraphTokens: Sendable {
@@ -55,6 +55,15 @@ package enum ContextGraphTokens: Sendable {
     package static let maxLeafSourceFiles: Int = 64
     package static let maxBodyNonEmptyLines: Int = 50
     package static let maxTurnZeroTreeDepth: Int = 2
+
+    /// Формирует канонический Deep Link `obsidian://open?path=...` для абсолютного пути файла узла контекста.
+    package static func obsidianOpenURL(forCanonicalFilePath path: String) -> URL? {
+        guard !path.isEmpty,
+              let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        return URL(string: "\(obsidianOpenURLPrefix)\(encoded)")
+    }
 }
 
 /// Закрытая онтология типов узлов графа контекста по спецификации `SCHEMA.md v3.0`.

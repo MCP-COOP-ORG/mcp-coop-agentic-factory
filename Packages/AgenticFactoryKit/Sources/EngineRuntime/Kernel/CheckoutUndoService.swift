@@ -31,7 +31,7 @@ struct CheckoutUndoService: Sendable {
         to mode: WorkspaceIsolationMode,
         currentAuthority: WorkspaceAuthority,
         hasActiveSnapshot: Bool,
-        snapshotService: any WorkspaceSnapshotting
+        snapshotService: WorkspaceSnapshotService
     ) async throws -> IsolationModeTransitionOutcome {
         let projectRootURL = currentAuthority.projectRootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
         let metadata = snapshotService.detectCheckoutMetadata(for: projectRootURL)

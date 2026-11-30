@@ -9,7 +9,7 @@ import EngineSandbox
 
 /// Сканер глобального и локального харнеса рабочей области с соблюдением приоритета `Local -> Global` и изоляции
 /// недоверенных репозиториев.
-package struct WorkspaceHarnessScanner: WorkspaceHarnessScanning, Sendable {
+package struct WorkspaceHarnessScanner: Sendable {
     package init() {}
 
     /// Сканирует локальную папку доверенного проекта (если сессия привязана к `.projectFolder`) и глобальный профиль

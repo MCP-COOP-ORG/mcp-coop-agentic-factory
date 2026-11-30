@@ -1,11 +1,11 @@
 // ABOUTME: EngineRuntime/Execution/Tools/AgentToolArgumentDecoder.swift
 // ROLE: Единый декодер JSON-аргументов инструментов (с поддержкой алиасов) и резолвер канонических путей в границах WorkspaceAuthority.
-// BOUNDARIES: Запрещены дублирование AgentToolValidationError из Domain, обход WorkspaceBoundaryValidating и магические строки.
+// BOUNDARIES: Запрещены дублирование AgentToolValidationError из Domain, обход PathCanonicalizer и магические строки.
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
+package import EngineSandbox
 package import Foundation
-import EngineSandbox
 
 private enum ToolArgumentDecoderTokens {
     static let emptyString = ""
@@ -154,7 +154,7 @@ package enum AgentToolArgumentDecoder: Sendable {
         in args: [String: Any],
         intent: WorkspaceAccessIntent,
         context: AgentToolExecutionContext,
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer()
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer()
     ) throws(AgentToolValidationError) -> (rawPath: String, canonicalURL: URL, relativeWorkspacePath: String?) {
         let rawPath = try requireString(AgentToolTokens.pathParam, in: args)
         let resolved = try resolveValidatedURL(
@@ -166,13 +166,13 @@ package enum AgentToolArgumentDecoder: Sendable {
         return (rawPath, resolved.canonicalURL, resolved.relativeWorkspacePath)
     }
 
-    /// Разрешает относительный или абсолютный путь внутри `WorkspaceAuthority` через `WorkspaceBoundaryValidating`.
+    /// Разрешает относительный или абсолютный путь внутри `WorkspaceAuthority` через `PathCanonicalizer`.
     /// Для `intent == .read` также разрешает чтение файлов внутри `context.allowedReadOnlySkillDirectoryPaths`.
     package static func resolveValidatedURL(
         rawPath: String,
         intent: WorkspaceAccessIntent,
         context: AgentToolExecutionContext,
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer()
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer()
     ) throws(AgentToolValidationError) -> (canonicalURL: URL, relativeWorkspacePath: String?) {
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -346,7 +346,7 @@ package enum AgentToolArgumentDecoder: Sendable {
         intent: WorkspaceAccessIntent,
         rootURL: URL,
         authority: WorkspaceAuthority,
-        boundaryValidator: any WorkspaceBoundaryValidating
+        boundaryValidator: PathCanonicalizer
     ) -> URL? {
         var matchedURLs: [URL] = []
         for dirURL in visibleTopLevelDirectoryURLs(in: rootURL) {
@@ -370,7 +370,7 @@ package enum AgentToolArgumentDecoder: Sendable {
         relativeSubpath: String,
         rootURL: URL,
         authority: WorkspaceAuthority,
-        boundaryValidator: any WorkspaceBoundaryValidating
+        boundaryValidator: PathCanonicalizer
     ) -> URL? {
         let nsSubpath = relativeSubpath as NSString
         let parentSubpath = nsSubpath.deletingLastPathComponent

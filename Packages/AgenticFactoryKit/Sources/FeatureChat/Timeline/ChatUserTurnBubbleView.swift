@@ -81,7 +81,7 @@ package struct ChatUserTurnBubbleView: View, Equatable {
                     .foregroundStyle(theme.textMuted)
 
                 DSMessageStatusGlyph(
-                    status: effectiveDeliveryStatus,
+                    status: deliveryGlyphState(for: effectiveDeliveryStatus),
                     accessibilityID: AppAccessibilityIDs.Chat.messageStatusGlyph(message.id)
                 )
             }
@@ -223,6 +223,16 @@ package struct ChatUserTurnBubbleView: View, Equatable {
             artifactFilePath
         default:
             nil
+        }
+    }
+
+    private func deliveryGlyphState(for status: PromptTurnDeliveryStatus) -> DSDeliveryGlyphState {
+        switch status {
+        case .queued: .queued
+        case .inProgress: .inProgress
+        case .completed: .completed
+        case .failed: .failed
+        case .cancelled: .cancelled
         }
     }
 }

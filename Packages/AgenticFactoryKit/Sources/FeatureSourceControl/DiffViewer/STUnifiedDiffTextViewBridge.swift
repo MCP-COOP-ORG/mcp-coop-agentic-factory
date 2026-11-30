@@ -28,7 +28,7 @@ private enum DiffMetrics {
 }
 
 @MainActor
-private final class DiffHunkWidthCache {
+final class DiffHunkWidthCache {
     private struct CacheKey: Hashable {
         let hunkID: UUID
         let lineCount: Int
@@ -236,7 +236,7 @@ private final class DiffSTTextView: STTextView {
     }
 }
 
-private enum DiffTextThemeAdapter {
+enum DiffTextThemeAdapter {
     static func makeLineStrings(for lines: [AgentDiffLine], in theme: ThemePalette) -> [NSAttributedString] {
         let font = NSFont.monospacedSystemFont(ofSize: DiffMetrics.codeFontSize, weight: .regular)
         let gutterColor = resolvedSRGBColor(theme.textMuted)
@@ -300,7 +300,7 @@ private enum DiffTextThemeAdapter {
         return topEntries.map(\.index)
     }
 
-    private static func weightedLength(of text: String) -> Int {
+    static func weightedLength(of text: String) -> Int {
         var weight = 0
         for scalar in text.unicodeScalars {
             if scalar == "\t" {

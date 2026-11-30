@@ -4,8 +4,8 @@
 // CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
 
 package import Domain
+package import EngineSandbox
 import CommonFoundation
-import EngineSandbox
 import Foundation
 
 /// Константы XML-атрибутов и диагностических причин отказа резолвера `@`-меншенов.
@@ -22,18 +22,18 @@ enum AtMentionResolverTokens: Sendable {
 }
 
 /// Асинхронный резолвер полезной нагрузки `@`-меншенов для когнитивного пайплайна с Zero-Trust валидацией границ.
-package struct AtMentionContextResolver: AtMentionContextResolving, Sendable {
+package struct AtMentionContextResolver: Sendable {
     package typealias MCPResourceReader = @Sendable (
         _ serverID: String,
         _ uri: String,
         _ workspaceAuthority: WorkspaceAuthority?
     ) async throws -> String
 
-    private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let boundaryValidator: PathCanonicalizer
     private let mcpResourceReader: MCPResourceReader?
 
     package init(
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer(),
         mcpResourceReader: MCPResourceReader? = nil
     ) {
         self.boundaryValidator = boundaryValidator

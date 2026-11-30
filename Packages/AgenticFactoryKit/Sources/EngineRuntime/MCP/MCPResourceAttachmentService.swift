@@ -7,7 +7,7 @@ package import Domain
 package import Foundation
 
 /// Сервис импорта внешних MCP-ресурсов в карантин сессионных артефактов `SessionArtifactStoring`.
-package struct MCPResourceAttachmentService: MCPResourceAttaching, Sendable {
+package struct MCPResourceAttachmentService: Sendable {
     private enum Tokens {
         static let fallbackFileName = "resource.bin"
         static let imageMimeTypePrefix = "image/"

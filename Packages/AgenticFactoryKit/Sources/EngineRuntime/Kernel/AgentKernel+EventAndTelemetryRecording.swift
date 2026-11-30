@@ -5,6 +5,7 @@
 
 package import Domain
 package import Foundation
+import EngineSandbox
 
 package extension AgentKernel {
     /// Инкрементально или финально сохраняет сгенерированный ответ модели в `events-<agentCode>.jsonl` и транслирует
@@ -192,7 +193,7 @@ package extension AgentKernel {
         try await emitRuntimeLog(record, sessionID: sessionID)
     }
 
-    /// Персистентно сохраняет запись шага телеметрии в `SessionTelemetryStoring`.
+    /// Персистентно сохраняет запись шага телеметрии в `JSONLTelemetryStore`.
     func recordTelemetryStep(_ record: AgentTelemetryStepRecord) async throws {
         try await telemetryStore.appendStepRecord(record)
     }

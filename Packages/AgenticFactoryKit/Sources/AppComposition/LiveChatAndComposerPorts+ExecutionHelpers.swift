@@ -6,6 +6,7 @@
 import DesignSystem
 import Domain
 import EngineRuntime
+import EngineSandbox
 import Foundation
 import PresentationState
 
@@ -71,7 +72,7 @@ extension LiveChatAndComposerPorts {
 
     @concurrent
     static func persistTurnFailureOffMainActor(
-        sessionEventStore: any SessionEventStoring,
+        sessionEventStore: JSONLSessionEventStore,
         sessionID: UUID,
         userEventID: UUID?,
         error: ConversationTurnErrorInfo

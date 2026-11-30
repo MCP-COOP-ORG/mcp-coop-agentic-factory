@@ -5,7 +5,7 @@ title: "EngineRuntime — LLM"
 summary: "URLSession SSE streaming clients, non-generative System One Decisions API client, OpenAI/Anthropic wire codecs, and per-model RPM/TPM/RPD failover coordinator."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-27"
+updated_at: "2026-11-30"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -35,6 +35,8 @@ relations:
   - type: "CONTAINS"
     target: "[[con-llm-streaming-and-decisions-wire]]"
   - type: "USES"
+    target: "[[mod-engine-sandbox]]"
+  - type: "USES"
     target: "[[con-five-contour-kv-caching-and-telemetry]]"
 ---
 # EngineRuntime — LLM
@@ -50,4 +52,4 @@ URLSession SSE streaming clients, non-generative System One Decisions API client
 - Local preflight and network failures (missing API key, invalid endpoint, unconfigured model, offline network errors) never consume daily RPD quota; runs 100% off the main thread with zero UI or localization dependencies.
 
 ## 3. State & Data Rules
-- Tracks rolling-minute RPM/TPM windows and cooldowns inside MutexBox-backed LLMRateLimitThrottleCoordinator, delegates persistent UTC RPD accounting to ModelDailyQuotaStoring, and publishes local quota snapshots without overriding higher-priority HTTP provider headers.
+- Tracks rolling-minute RPM/TPM windows and cooldowns inside MutexBox-backed LLMRateLimitThrottleCoordinator, delegates persistent UTC RPD accounting to ModelDailyQuotaStore, and publishes local quota snapshots without overriding higher-priority HTTP provider headers.

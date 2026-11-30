@@ -4,23 +4,23 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
+package import EngineSandbox
 package import Foundation
 import CommonFoundation
-import EngineSandbox
 
 /// Исполнитель внешних пользовательских и проектных скриптов хуков:
-/// 1. Канонизирует путь скрипта через `WorkspaceBoundaryValidating` (`intent: .execute`).
+/// 1. Канонизирует путь скрипта через `PathCanonicalizer` (`intent: .execute`).
 /// 2. Вычисляет `SHA-256` через `SHA256Digest` и сверяет его с доверенным реестром `AppProfileStore` и
 /// `expectedSHA256`.
 /// 3. Запускает скрипт внутри изолированной песочницы со входом `AgentHookPayload` в `stdin`.
 package struct ExternalScriptHookRunner: Sendable {
     private let sandboxExecutor: any SandboxExecuting
-    private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let boundaryValidator: PathCanonicalizer
     private let trustedDigestsProvider: @Sendable () async -> Set<String>
 
     package init(
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer(),
         trustedDigestsProvider: @escaping @Sendable () async -> Set<String> = {
             AppProfileStore.shared.trustedHookDigests
         }
@@ -34,7 +34,7 @@ package struct ExternalScriptHookRunner: Sendable {
     /// тестирования.
     package init(
         sandboxExecutor: any SandboxExecuting = SandboxProcessRunner(),
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer(),
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer(),
         trustedDigests: Set<String>
     ) {
         let normalized = Set(trustedDigests.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })

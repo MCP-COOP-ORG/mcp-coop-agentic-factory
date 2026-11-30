@@ -1,9 +1,8 @@
 // ABOUTME: DesignSystem/Primitives/DSChatConveyorPrimitives.swift
 // ROLE: Переиспользуемые примитивы конвейерного мессенджера чата (DSAgentAvatar, DSMessageStatusGlyph, DSCenteredStatusPill).
-// BOUNDARIES: Запрещены бизнес-логика, импорты PresentationState/Engine* и хардкод цветов в обход ThemePalette.
+// BOUNDARIES: Запрещены бизнес-логика, импорты Domain/PresentationState/Engine* и хардкод цветов в обход ThemePalette.
 // CONTEXT: Модуль DesignSystem (Primitives) пакета AgenticFactoryKit.
 
-package import Domain
 package import SwiftUI
 
 /// Размерный вариант круглого аватара агента в конвейерном чате и плитках `DSTile`.
@@ -40,23 +39,10 @@ package struct DSAgentAvatar: View, Equatable {
 
     @Environment(\.theme) private var theme
 
-    private let actorTag: AgentActorTag?
-    private let customLabel: String?
-    private let customTone: DSTone?
+    private let label: String
+    private let tone: DSTone
     private let size: DSAgentAvatarSize
     private let isActive: Bool
-
-    package init(
-        actorTag: AgentActorTag,
-        size: DSAgentAvatarSize = .regular,
-        isActive: Bool = false
-    ) {
-        self.actorTag = actorTag
-        self.customLabel = nil
-        self.customTone = nil
-        self.size = size
-        self.isActive = isActive
-    }
 
     package init(
         label: String,
@@ -64,32 +50,17 @@ package struct DSAgentAvatar: View, Equatable {
         size: DSAgentAvatarSize = .compact,
         isActive: Bool = false
     ) {
-        self.actorTag = nil
-        self.customLabel = label
-        self.customTone = tone
+        self.label = label
+        self.tone = tone
         self.size = size
         self.isActive = isActive
     }
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.actorTag == rhs.actorTag &&
-            lhs.customLabel == rhs.customLabel &&
-            lhs.customTone == rhs.customTone &&
+        lhs.label == rhs.label &&
+            lhs.tone == rhs.tone &&
             lhs.size == rhs.size &&
             lhs.isActive == rhs.isActive
-    }
-
-    private var shortLabel: String {
-        if let customLabel {
-            return customLabel
-        }
-        guard let actorTag else { return "" }
-        switch actorTag {
-        case .mainAgent:
-            return AgentActorTag.mainAgentCode
-        case let .subAgent(index):
-            return "\(AgentActorTag.subAgentCodePrefix)\(max(1, index))"
-        }
     }
 
     private var fontRatio: CGFloat {
@@ -101,7 +72,6 @@ package struct DSAgentAvatar: View, Equatable {
     }
 
     package var body: some View {
-        let tone = customTone ?? actorTag.map { theme.tone(for: $0) } ?? .neutral
         let foreground = theme.toneColor(for: tone)
         let diameter = size.diameter
 
@@ -112,7 +82,7 @@ package struct DSAgentAvatar: View, Equatable {
                     .strokeBorder(theme.subtleBorderColor(for: tone), lineWidth: DSStroke.subtle)
             )
             .overlay(
-                Text(verbatim: shortLabel)
+                Text(verbatim: label)
                     .font(.system(size: diameter * fontRatio, weight: .bold, design: .rounded))
                     .foregroundStyle(foreground)
                     .minimumScaleFactor(Tokens.minLabelScaleFactor)
@@ -139,6 +109,15 @@ package struct DSAgentAvatar: View, Equatable {
     }
 }
 
+/// Визуальное состояние индикатора доставки пользовательского промпта в `DSMessageStatusGlyph`.
+package nonisolated enum DSDeliveryGlyphState: Equatable, Sendable {
+    case queued
+    case inProgress
+    case completed
+    case failed
+    case cancelled
+}
+
 /// Компактный индикатор жизненного статуса пользовательского промпта в правом нижнем углу баббла.
 package struct DSMessageStatusGlyph: View, Equatable {
     private enum Tokens {
@@ -149,10 +128,10 @@ package struct DSMessageStatusGlyph: View, Equatable {
 
     @Environment(\.theme) private var theme
 
-    private let status: PromptTurnDeliveryStatus
+    private let status: DSDeliveryGlyphState
     private let accessibilityID: String?
 
-    package init(status: PromptTurnDeliveryStatus, accessibilityID: String? = nil) {
+    package init(status: DSDeliveryGlyphState, accessibilityID: String? = nil) {
         self.status = status
         self.accessibilityID = accessibilityID
     }

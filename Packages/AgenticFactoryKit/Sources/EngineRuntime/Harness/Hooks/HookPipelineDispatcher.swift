@@ -4,7 +4,7 @@
 // CONTEXT: .context/entities/modules/mod-core-runtime.md
 
 package import Domain
-import EngineSandbox
+package import EngineSandbox
 
 /// Координатор выполнения цепочки активных хуков жизненного цикла агента:
 /// сначала исполняет встроенный Swift-контур (`SessionStart` / `UserPromptSubmit`), затем последовательно запускает
@@ -13,12 +13,12 @@ import EngineSandbox
 package struct HookPipelineDispatcher: AgentHookDispatching, Sendable {
     private let builtInSessionStartHook: BuiltInSessionStartHook
     private let externalScriptRunner: ExternalScriptHookRunner
-    private let boundaryValidator: any WorkspaceBoundaryValidating
+    private let boundaryValidator: PathCanonicalizer
 
     package init(
         builtInSessionStartHook: BuiltInSessionStartHook = BuiltInSessionStartHook(),
         externalScriptRunner: ExternalScriptHookRunner = ExternalScriptHookRunner(),
-        boundaryValidator: any WorkspaceBoundaryValidating = PathCanonicalizer()
+        boundaryValidator: PathCanonicalizer = PathCanonicalizer()
     ) {
         self.builtInSessionStartHook = builtInSessionStartHook
         self.externalScriptRunner = externalScriptRunner

@@ -73,14 +73,14 @@ package actor AgentKernel {
         }
     }
 
-    let scratchProvider: any ScratchWorkspaceProviding
-    let snapshotService: any WorkspaceSnapshotting
+    let scratchProvider: ScratchWorkspaceProvider
+    let snapshotService: WorkspaceSnapshotService
     let hookDispatcher: any AgentHookDispatching
-    let sessionStore: any SessionEventStoring
+    let sessionStore: JSONLSessionEventStore
     let systemHarnessProvider: any SystemHarnessProviding
 
     package nonisolated let artifactStore: any SessionArtifactStoring
-    package nonisolated let telemetryStore: any SessionTelemetryStoring
+    package nonisolated let telemetryStore: JSONLTelemetryStore
     package nonisolated let promptCacheCoordinator: BranchPromptCacheCoordinator
     package nonisolated let readCacheStore: ToolOutputReadCacheStore
     package nonisolated let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
@@ -99,13 +99,13 @@ package actor AgentKernel {
     var isTerminated: Bool = false
 
     package init(
-        scratchProvider: any ScratchWorkspaceProviding = ScratchWorkspaceProvider(),
-        snapshotService: any WorkspaceSnapshotting = WorkspaceSnapshotService(),
+        scratchProvider: ScratchWorkspaceProvider = ScratchWorkspaceProvider(),
+        snapshotService: WorkspaceSnapshotService = WorkspaceSnapshotService(),
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
-        sessionStore: any SessionEventStoring = JSONLSessionEventStore(),
-        projectConfigStore: any ProjectConfigStoring = ProjectConfigStore(),
+        sessionStore: JSONLSessionEventStore = JSONLSessionEventStore(),
+        projectConfigStore: ProjectConfigStore = ProjectConfigStore(),
         artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
-        telemetryStore: any SessionTelemetryStoring = JSONLTelemetryStore(),
+        telemetryStore: JSONLTelemetryStore = JSONLTelemetryStore(),
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
         rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),

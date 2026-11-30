@@ -1,9 +1,8 @@
 // ABOUTME: DesignSystem/Primitives/DSMarkdownBlocksView.swift
 // ROLE: Единый переиспользуемый рендер Markdown-блоков (заголовки, абзацы, списки, цитаты, разделители и код) с кэшем.
-// BOUNDARIES: Чистый презентационный примитив DesignSystem поверх Domain без зависимостей от AppKit, PresentationState и Feature*.
+// BOUNDARIES: Чистый презентационный примитив DesignSystem без зависимостей от Domain, AppKit, PresentationState и Feature*.
 // CONTEXT: Модуль DesignSystem (Primitives) пакета AgenticFactoryKit для унифицированной редакционной типографики во всех фичах.
 
-package import Domain
 package import SwiftUI
 
 /// Унифицированный рендер структурированных блоков Markdown с редакционным межстрочным интервалом и ритмом.
@@ -51,7 +50,7 @@ package struct DSMarkdownBlocksView: View, Equatable {
     }
 
     @ViewBuilder
-    private func blockView(_ block: ConversationMarkdownBlock, isFirst: Bool) -> some View {
+    private func blockView(_ block: DSMarkdownBlock, isFirst: Bool) -> some View {
         switch block {
         case let .heading(_, level, text):
             headingView(level: level, text: text, isFirst: isFirst)
@@ -280,7 +279,7 @@ package final class DSMarkdownBlockCache {
 
     package static let shared = DSMarkdownBlockCache()
 
-    private let blocksCache: LRUStore<[ConversationMarkdownBlock]>
+    private let blocksCache: LRUStore<[DSMarkdownBlock]>
     private let attributedCache: LRUStore<AttributedString>
     private let highlightedPromptCache: LRUStore<AttributedString>
 
@@ -294,11 +293,11 @@ package final class DSMarkdownBlockCache {
         blocksCache.contains(text)
     }
 
-    package func blocks(for text: String) -> [ConversationMarkdownBlock] {
+    package func blocks(for text: String) -> [DSMarkdownBlock] {
         if let cached = blocksCache.get(text) {
             return cached
         }
-        let parsed = ConversationContentParser.parseMarkdownBlocks(from: text)
+        let parsed = DSMarkdownBlockParser.parseMarkdownBlocks(from: text)
         blocksCache.set(parsed, for: text)
         return parsed
     }

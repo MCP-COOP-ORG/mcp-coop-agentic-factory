@@ -194,7 +194,8 @@ package struct ChatOperationsStripView: View, Equatable {
     ) -> some View {
         HStack(spacing: DSSpacing.xs) {
             DSAgentAvatar(
-                actorTag: step.actorTag,
+                label: theme.actorAvatarLabel(for: step.actorTag),
+                tone: theme.tone(for: step.actorTag),
                 size: .micro,
                 isActive: step.status == .running
             )

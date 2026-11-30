@@ -6,8 +6,8 @@
 package import Domain
 package import Foundation
 
-/// Главный сканер графа контекста рабочей области в оперативную память (`WorkspaceContextGraphScanning`).
-package struct WorkspaceContextGraphScanner: WorkspaceContextGraphScanning, Sendable {
+/// Главный сканер графа контекста рабочей области в оперативную память (`WorkspaceContextGraphScanner`).
+package struct WorkspaceContextGraphScanner: Sendable {
     private let nodeParser: ContextGraphNodeParser
     private let astScanner: SwiftASTSymbolScanner
     private let techStackScanner: WorkspaceTechStackScanner

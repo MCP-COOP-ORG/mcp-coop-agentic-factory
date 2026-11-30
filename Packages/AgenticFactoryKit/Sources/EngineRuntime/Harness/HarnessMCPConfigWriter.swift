@@ -23,7 +23,7 @@ package enum HarnessMCPConfigWriterError: LocalizedError, Sendable, Equatable {
 }
 
 /// Атомарный писатель конфигурационных файлов `mcp_config.json` и `.mcp.json` без сохранения открытых секретов.
-package struct HarnessMCPConfigWriter: MCPConnectorConfigWriting, Sendable {
+package struct HarnessMCPConfigWriter: Sendable {
     package init() {}
 
     /// Добавляет или обновляет конфигурацию сервера в `mcp_config.json` или `.mcp.json`, записывая плейсхолдеры

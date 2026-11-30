@@ -63,10 +63,10 @@ package struct RuntimeSlashAndMentionService: Sendable {
     package let slashCatalogService: SlashCommandCatalogService
     package let slashInputParser: SlashCommandInputParser
     package let compactionService: any SessionContextCompacting
-    package let learningWriter: any HarnessLearningWriting
+    package let learningWriter: HarnessLearningWriter
     package let atMentionCatalogService: AtMentionCatalogService
-    package let atMentionResolver: any AtMentionContextResolving
-    package let harnessScanner: any WorkspaceHarnessScanning
+    package let atMentionResolver: AtMentionContextResolver
+    package let harnessScanner: WorkspaceHarnessScanner
     package let systemHarnessProvider: any SystemHarnessProviding
     package let homeDirectoryURL: URL
 
@@ -74,10 +74,10 @@ package struct RuntimeSlashAndMentionService: Sendable {
         slashCatalogService: SlashCommandCatalogService = SlashCommandCatalogService(),
         slashInputParser: SlashCommandInputParser = SlashCommandInputParser(),
         compactionService: any SessionContextCompacting,
-        learningWriter: any HarnessLearningWriting = HarnessLearningWriter(),
+        learningWriter: HarnessLearningWriter = HarnessLearningWriter(),
         atMentionCatalogService: AtMentionCatalogService = AtMentionCatalogService(),
-        atMentionResolver: any AtMentionContextResolving = AtMentionContextResolver(),
-        harnessScanner: any WorkspaceHarnessScanning = WorkspaceHarnessScanner(),
+        atMentionResolver: AtMentionContextResolver = AtMentionContextResolver(),
+        harnessScanner: WorkspaceHarnessScanner = WorkspaceHarnessScanner(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser
     ) {
@@ -312,7 +312,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         }
     }
 
-    /// Сохраняет утверждённое пользователем предложение `/learn` на диске через `HarnessLearningWriting` и
+    /// Сохраняет утверждённое пользователем предложение `/learn` на диске через `HarnessLearningWriter` и
     /// пересканирует каталог.
     @concurrent
     package func persistLearnProposal(

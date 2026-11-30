@@ -8,7 +8,7 @@ package import Foundation
 
 /// Акторное персистентное хранилище телеметрии токенов с двойной записью (per-session и глобальный
 /// `token-ledger.jsonl`).
-package actor JSONLTelemetryStore: SessionTelemetryStoring {
+package actor JSONLTelemetryStore {
     private enum LedgerTokens {
         static let archiveFileName = "token-ledger.prev.jsonl"
     }

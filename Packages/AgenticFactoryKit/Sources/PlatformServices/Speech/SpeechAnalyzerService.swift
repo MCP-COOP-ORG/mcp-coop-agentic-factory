@@ -83,10 +83,10 @@ private actor CaptureSessionWorker {
     }
 }
 
-/// Инфраструктурная реализация `SpeechTranscribing` с каскадным выбором до двух системных локалей и билингвальным
+/// Инфраструктурная реализация `SpeechAnalyzerService` с каскадным выбором до двух системных локалей и билингвальным
 /// слиянием.
 @MainActor
-package final class SpeechAnalyzerService: SpeechTranscribing {
+package final class SpeechAnalyzerService {
     private var activeSessionTask: Task<Void, Never>?
     private var activeSecondaryTask: Task<Void, Never>?
     private var activeAnalyzer: SpeechAnalyzer?

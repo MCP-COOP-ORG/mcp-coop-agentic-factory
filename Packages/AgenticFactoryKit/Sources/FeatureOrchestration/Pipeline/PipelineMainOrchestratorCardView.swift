@@ -92,7 +92,11 @@ struct PipelineMainOrchestratorCardView: View {
         }
 
         return DSTileModel(
-            titleBadge: .actor(.mainAgent, isActive: orchestrationStore.isPipelineActive),
+            titleBadge: .monogram(
+                text: theme.actorAvatarLabel(for: .mainAgent),
+                tone: theme.tone(for: .mainAgent),
+                isActive: orchestrationStore.isPipelineActive
+            ),
             title: AgentActorTag.defaultMainAgentRoleTitle,
             trailingTop: trailing,
             tags: tags

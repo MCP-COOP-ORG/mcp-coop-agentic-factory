@@ -42,7 +42,12 @@ struct ChatThinkingCenterPillView: View, Equatable {
             } label: {
                 HStack(spacing: DSSpacing.xs) {
                     DSActivityRing(isActive: true, tone: pillTone, size: DSActivityRing.SizeTokens.compact)
-                    DSAgentAvatar(actorTag: thinking.actorTag, size: .micro, isActive: false)
+                    DSAgentAvatar(
+                        label: theme.actorAvatarLabel(for: thinking.actorTag),
+                        tone: actorTone,
+                        size: .micro,
+                        isActive: false
+                    )
                     Text(verbatim: statusLabel)
                         .font(DSTypography.captionMedium)
                         .foregroundStyle(thinking.isWarning ? theme.statusWarning : theme.textPrimary)
@@ -136,7 +141,12 @@ struct ChatErrorCenterCardView: View, Equatable {
                 Image(systemName: errorInfo.isCancellation ? AppSymbols.statusWarning : AppSymbols.statusError)
                     .font(.system(size: DSChatMetrics.microIconSize, weight: .semibold))
                     .foregroundStyle(theme.toneColor(for: tone))
-                DSAgentAvatar(actorTag: errorInfo.actorTag, size: .micro, isActive: false)
+                DSAgentAvatar(
+                    label: theme.actorAvatarLabel(for: errorInfo.actorTag),
+                    tone: theme.tone(for: errorInfo.actorTag),
+                    size: .micro,
+                    isActive: false
+                )
                 Text(verbatim: title)
                     .font(DSTypography.captionMedium)
                     .foregroundStyle(theme.textPrimary)
@@ -327,7 +337,12 @@ struct ChatLiveConveyorSectionView: View {
         return DSCenteredStatusPill(tone: tone) {
             HStack(spacing: DSSpacing.xs) {
                 DSActivityRing(isActive: true, tone: tone, size: DSActivityRing.SizeTokens.compact)
-                DSAgentAvatar(actorTag: actorTag, size: .micro, isActive: false)
+                DSAgentAvatar(
+                    label: theme.actorAvatarLabel(for: actorTag),
+                    tone: theme.tone(for: actorTag),
+                    size: .micro,
+                    isActive: false
+                )
                 Text(verbatim: activity.statusText)
                     .font(DSTypography.caption)
                     .foregroundStyle(activity.isWarning ? theme.statusWarning : theme.textSecondary)
@@ -342,7 +357,12 @@ struct ChatLiveConveyorSectionView: View {
         DSCenteredStatusPill(tone: .accent) {
             HStack(spacing: DSSpacing.xs) {
                 DSActivityRing(isActive: true, tone: .accent, size: DSActivityRing.SizeTokens.compact)
-                DSAgentAvatar(actorTag: chatSession.selectedActorTag, size: .micro, isActive: false)
+                DSAgentAvatar(
+                    label: theme.actorAvatarLabel(for: chatSession.selectedActorTag),
+                    tone: theme.tone(for: chatSession.selectedActorTag),
+                    size: .micro,
+                    isActive: false
+                )
                 Text(chatSession.activeLiveStepTitle ?? AppStrings.Chat.workingStatus(manager: languageManager))
                     .font(DSTypography.captionMedium)
                     .foregroundStyle(theme.textSecondary)
