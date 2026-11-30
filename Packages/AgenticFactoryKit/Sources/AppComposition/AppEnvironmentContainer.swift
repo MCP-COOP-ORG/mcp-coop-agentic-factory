@@ -70,6 +70,10 @@ public final class AppEnvironmentContainer {
     public func bootstrap(awaitSessionHydration: Bool = true) async {
         guard !isBootstrapped else { return }
 
+        await RuntimeServiceGraph.bootstrapUserEnvironmentOffMainActor(
+            homeDirectoryURL: services.homeDirectoryURL,
+            shadowDryRunService: services.shadowDryRunService
+        )
         eventBinder.start()
 
         async let settingsLoad: Void = workbench.settings.load()

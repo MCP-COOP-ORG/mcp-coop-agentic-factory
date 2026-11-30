@@ -187,41 +187,158 @@ package struct DSMarkdownBlocksView: View, Equatable {
     }
 }
 
-/// Ограниченный по объёму `@MainActor`-кэш разобранных Markdown-блоков и `AttributedString`.
+/// Ограниченный по объёму `@MainActor` LRU-кэш разобранных Markdown-блоков и `AttributedString`.
 package final class DSMarkdownBlockCache {
     private nonisolated enum Limits {
-        static let maxEntries = 256
+        static let maxEntries = 1024
+        static let keySeparator = "|"
+    }
+
+    private final class LRUNode<Value> {
+        let key: String
+        var value: Value
+        weak var prev: LRUNode<Value>?
+        var next: LRUNode<Value>?
+
+        init(key: String, value: Value) {
+            self.key = key
+            self.value = value
+        }
+    }
+
+    private final class LRUStore<Value> {
+        private let maxEntries: Int
+        private var nodesByKey: [String: LRUNode<Value>] = [:]
+        private var head: LRUNode<Value>?
+        private var tail: LRUNode<Value>?
+
+        init(maxEntries: Int) {
+            self.maxEntries = max(1, maxEntries)
+        }
+
+        func contains(_ key: String) -> Bool {
+            nodesByKey[key] != nil
+        }
+
+        func get(_ key: String) -> Value? {
+            guard let node = nodesByKey[key] else { return nil }
+            moveToHead(node)
+            return node.value
+        }
+
+        func set(_ value: Value, for key: String) {
+            if let existing = nodesByKey[key] {
+                existing.value = value
+                moveToHead(existing)
+                return
+            }
+            let node = LRUNode(key: key, value: value)
+            nodesByKey[key] = node
+            insertAtHead(node)
+            if nodesByKey.count > maxEntries {
+                evictTail()
+            }
+        }
+
+        private func moveToHead(_ node: LRUNode<Value>) {
+            guard node !== head else { return }
+            detach(node)
+            insertAtHead(node)
+        }
+
+        private func insertAtHead(_ node: LRUNode<Value>) {
+            node.prev = nil
+            node.next = head
+            head?.prev = node
+            head = node
+            if tail == nil {
+                tail = node
+            }
+        }
+
+        private func detach(_ node: LRUNode<Value>) {
+            let prev = node.prev
+            let next = node.next
+            prev?.next = next
+            next?.prev = prev
+            if node === head {
+                head = next
+            }
+            if node === tail {
+                tail = prev
+            }
+            node.prev = nil
+            node.next = nil
+        }
+
+        private func evictTail() {
+            guard let victim = tail else { return }
+            detach(victim)
+            nodesByKey.removeValue(forKey: victim.key)
+        }
     }
 
     package static let shared = DSMarkdownBlockCache()
 
-    private var blocksByText: [String: [ConversationMarkdownBlock]] = [:]
-    private var attributedByText: [String: AttributedString] = [:]
+    private let blocksCache: LRUStore<[ConversationMarkdownBlock]>
+    private let attributedCache: LRUStore<AttributedString>
+    private let highlightedPromptCache: LRUStore<AttributedString>
+
+    package init(maxEntries: Int = Limits.maxEntries) {
+        self.blocksCache = LRUStore(maxEntries: maxEntries)
+        self.attributedCache = LRUStore(maxEntries: maxEntries)
+        self.highlightedPromptCache = LRUStore(maxEntries: maxEntries)
+    }
+
+    package func hasCachedBlocks(for text: String) -> Bool {
+        blocksCache.contains(text)
+    }
 
     package func blocks(for text: String) -> [ConversationMarkdownBlock] {
-        if let cached = blocksByText[text] {
+        if let cached = blocksCache.get(text) {
             return cached
         }
-        if blocksByText.count >= Limits.maxEntries {
-            blocksByText.removeAll(keepingCapacity: true)
-        }
         let parsed = ConversationContentParser.parseMarkdownBlocks(from: text)
-        blocksByText[text] = parsed
+        blocksCache.set(parsed, for: text)
         return parsed
     }
 
     package func attributed(for rawText: String) -> AttributedString {
-        if let cached = attributedByText[rawText] {
+        if let cached = attributedCache.get(rawText) {
             return cached
-        }
-        if attributedByText.count >= Limits.maxEntries {
-            attributedByText.removeAll(keepingCapacity: true)
         }
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace
         )
         let parsed = (try? AttributedString(markdown: rawText, options: options)) ?? AttributedString(rawText)
-        attributedByText[rawText] = parsed
+        attributedCache.set(parsed, for: rawText)
         return parsed
+    }
+
+    package func highlightedPrompt(
+        messageID: UUID,
+        text: String,
+        mentionTokens: [String],
+        theme: ThemePalette
+    ) -> AttributedString {
+        let cacheKey = "\(messageID.uuidString)\(Limits.keySeparator)\(theme.id)"
+            + "\(Limits.keySeparator)\(text.count)\(Limits.keySeparator)\(text.hashValue)"
+            + "\(Limits.keySeparator)\(mentionTokens.joined(separator: Limits.keySeparator))"
+        if let cached = highlightedPromptCache.get(cacheKey) {
+            return cached
+        }
+        var attributed = AttributedString(text)
+        attributed.foregroundColor = theme.textPrimary
+        for token in mentionTokens {
+            var searchStart = attributed.startIndex
+            while searchStart < attributed.endIndex,
+                  let range = attributed[searchStart...].range(of: token) {
+                attributed[range].foregroundColor = theme.accentPrimary
+                attributed[range].font = DSTypography.bodyMedium
+                searchStart = range.upperBound
+            }
+        }
+        highlightedPromptCache.set(attributed, for: cacheKey)
+        return attributed
     }
 }

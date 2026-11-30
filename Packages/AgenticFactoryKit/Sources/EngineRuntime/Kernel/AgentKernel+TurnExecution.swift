@@ -35,6 +35,7 @@ package extension AgentKernel {
         )
         sessions[sessionID]?.activeExecutingAgents.insert(actorTag)
         sessions[sessionID]?.state = .executingTurn(authority)
+        touchSessionAccess(sessionID)
         defer {
             _ = sessions[sessionID]?.activeExecutingAgents.remove(actorTag)
             if sessions[sessionID]?.activeExecutingAgents.isEmpty == true,

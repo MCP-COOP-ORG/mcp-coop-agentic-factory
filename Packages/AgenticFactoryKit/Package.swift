@@ -28,22 +28,6 @@ let package = Package(
         .library(
             name: "AgenticFactoryKit",
             targets: [
-                "CommonFoundation",
-                "Domain",
-                "SystemHarness",
-                "PlatformServices",
-                "EngineSandbox",
-                "EngineContext",
-                "EngineRuntime",
-                "PresentationState",
-                "DesignSystem",
-                "FeatureProjects",
-                "FeatureOrchestration",
-                "FeatureChat",
-                "FeatureTerminal",
-                "FeatureSourceControl",
-                "FeatureDiagnostics",
-                "FeatureSettings",
                 "AppComposition"
             ]
         )

@@ -121,6 +121,16 @@ package struct WorkspaceSystemService: WorkspaceSystemIntegrating {
     }
 
     package func detectInstalledIDEs() -> [ExternalIDESelection] {
+        Self.scanInstalledIDEs()
+    }
+
+    /// Фоново сканирует установленные IDE в пуле `@concurrent`, не блокируя `@MainActor`.
+    @concurrent
+    package nonisolated static func detectInstalledIDEsOffMainActor() async -> [ExternalIDESelection] {
+        scanInstalledIDEs()
+    }
+
+    private nonisolated static func scanInstalledIDEs() -> [ExternalIDESelection] {
         var detected: [ExternalIDESelection] = []
         for known in KnownExternalIDE.allCases {
             var resolvedPath: String?

@@ -12,11 +12,16 @@ readonly PROJECT_ROOT="${SCRIPT_DIR:h}"
 readonly PROJECT_PATH="${PROJECT_ROOT}/agentic-factory.xcodeproj"
 readonly SCHEME_NAME="AgenticFactoryApp-Release"
 readonly BUILD_CONFIGURATION="Release"
-readonly DERIVED_DATA_PATH="/tmp/mcp-coop-release"
+readonly DERIVED_DATA_PATH="$(mktemp -d "${TMPDIR:-/tmp}/mcp-coop-release.XXXXXX")"
 readonly APP_BUNDLE_NAME="MCP COOP.app"
 readonly APP_PROCESS_NAME="MCP COOP"
 readonly BUILT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/${BUILD_CONFIGURATION}/${APP_BUNDLE_NAME}"
 readonly TARGET_APP_PATH="/Applications/${APP_BUNDLE_NAME}"
+
+cleanup_derived_data() {
+  rm -rf "${DERIVED_DATA_PATH}"
+}
+trap cleanup_derived_data EXIT INT TERM
 
 OPEN_AFTER_INSTALL=false
 

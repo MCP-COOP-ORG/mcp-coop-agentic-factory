@@ -25,6 +25,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/SandboxPathTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ScratchWorkspaceProvider.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/SeatbeltProfileTokens.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ShadowWorkspaceDryRunService+GC.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ShadowWorkspaceDryRunService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceChangesRevertService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceChangesScanner+Enumeration.swift"
@@ -34,6 +35,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceSnapshotService.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/BoundaryAndCanonicalizerTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/DLPScrubberExtendedRulesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitBranchListAndCheckoutTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitChangesDiffAndShadowTests+ShadowDryRun.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/GitChangesDiffAndShadowTests.swift"

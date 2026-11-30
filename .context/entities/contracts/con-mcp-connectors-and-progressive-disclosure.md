@@ -5,7 +5,7 @@ title: "MCP Connectors, Streaming Seatbelt Stdio & Progressive Disclosure Contra
 summary: "Encapsulated MCP 0.12.1 session pooling, Seatbelt stdio pipes, Keychain OAuth 2.1 + PKCE, ToolAnnotations routing, and Eager <=20 / Lazy disclosure."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-30"
 tags: ["mcp-connectors", "oauth-pkce", "progressive-disclosure", "mcp-roots"]
 relations: []
 ---
@@ -24,3 +24,4 @@ Encapsulated MCP 0.12.1 session pooling, Seatbelt stdio pipes, Keychain OAuth 2.
 - **C4 (Cognitive `ToolAnnotations` Gate):** In `Graph` mode with active `[EXC]`, `[THK]` accesses only `readOnlyHint == true` MCP tools/resources while mutating/destructive tools require `delegate_execution` to `[EXC]`; `[DEC]` always receives `tools = []`.
 - **C5 (Progressive Disclosure `Eager <= 20` vs `Lazy` Bridge):** When active MCP tools total `<= 20`, full schemas register eagerly; above `20`, a compact `<available_mcp_tools>` XML summary is compiled and calls route through the single `call_mcp_tool(server_id, tool_name, arguments_json)` bridge.
 - **C6 (Live `MCP Roots`, Quarantined `mcp://` & User Escalation):** Workspace/worktree switches emit `notifications/roots/list_changed`, `resources/read` payloads ingest into `0o600` `SessionArtifactStore`, and `401/403`, URL elicitation, or `destructiveHint` calls trigger `ModalRouter` user escalation.
+- **C7 (Tool Poisoning & Rug-Pull Protection):** Tool and parameter descriptions strip control characters and prompt-injection tags with strict length caps (`512` / `256` chars), while `MCPSessionPool` SHA-256 hash-pins discovered tool schemas per `(workspaceRootPath, serverID)` to block unexpected schema mutations and emit security audit events.

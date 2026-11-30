@@ -337,4 +337,40 @@ struct AgentKernelMultiSessionIsolationTests {
         await env.kernel.cancelActiveTurnExecutions(sessionID: manifestA.sessionID)
         try await env.kernel.deleteSession(sessionID: manifestB.sessionID)
     }
+
+    @Test
+    func `AgentKernel выгружает лишние idle-сессии по LRU, сохраняя активные ходы и метаданные чекпоинтов на диске`(
+    ) async throws {
+        let env = try SubagentTestEnvironment.make(maxIdleLoadedSessions: 1)
+        defer { env.cleanup() }
+
+        let s1 = try await env.kernel.bootstrapSession(title: "Active")
+        let trackedURL = s1.rootDirectoryURL.appendingPathComponent("Notes.txt")
+        try Data("original-content".utf8).write(to: trackedURL)
+        let prompt = try await env.kernel.submitUserPrompt("Save checkpoint", sessionID: s1.sessionID)
+        let turnID = try #require(prompt.eventID)
+        try await env.kernel.captureFileCheckpointIfNeeded(
+            sessionID: s1.sessionID,
+            forTurnUserEventID: turnID,
+            relativePath: "Notes.txt"
+        )
+        let checkpointMeta = await env.kernel.sessions[s1.sessionID]?.turnFileCheckpoints[turnID]?["Notes.txt"]
+        #expect(checkpointMeta?.byteCount == Data("original-content".utf8).count)
+        #expect(checkpointMeta?.originalSHA256Hex != nil)
+
+        _ = try await env.kernel.beginAgentTurnExecution(sessionID: s1.sessionID, actorTag: .mainAgent)
+        let s2 = try await env.kernel.bootstrapSession(title: "Idle-Old")
+        try await env.kernel.recordAgentResponse("Keep s2 non-empty", sessionID: s2.sessionID)
+        let s3 = try await env.kernel.bootstrapSession(title: "Idle-New")
+
+        let loadedIDs = await Set(env.kernel.sessions.keys)
+        #expect(loadedIDs.contains(s1.sessionID))
+        #expect(!loadedIDs.contains(s2.sessionID))
+        #expect(loadedIDs.contains(s3.sessionID))
+
+        try Data("mutated-content".utf8).write(to: trackedURL)
+        await env.kernel.endAgentTurnExecution(sessionID: s1.sessionID, actorTag: .mainAgent)
+        try await env.kernel.rollbackToUserPrompt(sessionID: s1.sessionID, eventID: turnID, revertFileChanges: true)
+        #expect(try String(contentsOf: trackedURL, encoding: .utf8) == "original-content")
+    }
 }

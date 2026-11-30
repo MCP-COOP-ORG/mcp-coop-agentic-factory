@@ -67,7 +67,18 @@ ENGINE_LAYERS = {
     "EngineRuntime",
 }
 
-ENCAPSULATED_SDKS = {"MCP", "SwiftTerm", "STTextView", "Charts"}
+ENCAPSULATED_SDKS = {"MCP", "Containerization", "SwiftTerm", "STTextView", "Charts"}
+
+ALLOWED_APP_APPLE_FRAMEWORKS = {
+    "SwiftUI",
+    "AppKit",
+    "Foundation",
+    "Observation",
+    "OSLog",
+    "Darwin",
+    "UniformTypeIdentifiers",
+    "Swift",
+}
 
 CONTEXT_NOISE_RE = re.compile(
     r"spec/phase-|\b(?:Phase|Фаза|Slice|Слайс|Раздел)\b", re.IGNORECASE
@@ -129,11 +140,16 @@ def _check_imports(rel, area, target, code_lines, issues):
         if mod == "Combine":
             _issue(issues, rel, idx, "FORBIDDEN_COMBINE_IMPORT")
 
+        if area == "App" and mod != "AppComposition" and mod not in ALLOWED_APP_APPLE_FRAMEWORKS:
+            _issue(issues, rel, idx, "FORBIDDEN_IMPORT_IN_APP", mod)
+
         if area == "Sources":
             if mod in ENCAPSULATED_SDKS and access != "internal":
                 _issue(issues, rel, idx, "MISSING_INTERNAL_IMPORT", f"use 'internal import {mod}'")
             if mod == "MCP" and target != "EngineRuntime":
                 _issue(issues, rel, idx, "MCP_OUTSIDE_ENGINE_RUNTIME")
+            if mod == "Containerization" and target != "EngineSandbox":
+                _issue(issues, rel, idx, "CONTAINERIZATION_OUTSIDE_ENGINE_SANDBOX")
             if mod == "SwiftTerm" and target != "FeatureTerminal":
                 _issue(issues, rel, idx, "SWIFTTERM_OUTSIDE_TERMINAL")
             if mod == "STTextView" and target != "FeatureSourceControl":
@@ -264,6 +280,10 @@ def _audit_swift_file(fpath, area, target, issues, near_ceiling):
                 _issue(issues, rel, idx, "LEGACY_SWIFTUI_MODIFIER")
             if LEGACY_CONCURRENCY_RE.search(ln):
                 _issue(issues, rel, idx, "LEGACY_CONCURRENCY_PRIMITIVE")
+            if area == "Sources" and re.search(r"\bDispatchSemaphore\b", ln):
+                _issue(issues, rel, idx, "FORBIDDEN_DISPATCH_SEMAPHORE")
+            if area == "Sources" and target in ENGINE_LAYERS and re.search(r"\bMainActor\.run\b", ln):
+                _issue(issues, rel, idx, "FORBIDDEN_MAINACTOR_RUN_IN_ENGINE")
             if not is_symbol_catalog:
                 if re.search(r"\benum\s+Symbols\b", ln):
                     _issue(issues, rel, idx, "LOCAL_ENUM_SYMBOLS")
@@ -287,7 +307,8 @@ def _audit_swift_file(fpath, area, target, issues, near_ceiling):
                 r"swiftlint:disable[^\n]*\b("
                 r"function_parameter_count|cyclomatic_complexity|function_body_length|"
                 r"closure_body_length|force_unwrapping|force_try|force_cast|"
-                r"no_magic_numbers|empty_count"
+                r"no_magic_numbers|empty_count|implicitly_unwrapped_optional|"
+                r"nesting|large_tuple|fatal_error_message"
                 r")\b",
                 ln,
             ):

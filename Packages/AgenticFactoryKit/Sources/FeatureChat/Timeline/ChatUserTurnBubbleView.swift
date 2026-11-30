@@ -205,19 +205,12 @@ package struct ChatUserTurnBubbleView: View, Equatable {
     }
 
     private var highlightedPromptText: AttributedString {
-        var attributed = AttributedString(message.text)
-        attributed.foregroundColor = theme.textPrimary
-        for mention in message.mentions {
-            let token = mention.displayTokenWithAt
-            var searchStart = attributed.startIndex
-            while searchStart < attributed.endIndex,
-                  let range = attributed[searchStart...].range(of: token) {
-                attributed[range].foregroundColor = theme.accentPrimary
-                attributed[range].font = DSTypography.bodyMedium
-                searchStart = range.upperBound
-            }
-        }
-        return attributed
+        DSMarkdownBlockCache.shared.highlightedPrompt(
+            messageID: message.id,
+            text: message.text,
+            mentionTokens: message.mentions.map(\.displayTokenWithAt),
+            theme: theme
+        )
     }
 
     private func mentionFilePath(_ target: AtMentionTarget) -> String? {

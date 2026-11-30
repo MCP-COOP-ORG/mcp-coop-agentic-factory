@@ -9,6 +9,7 @@ import DesignSystem
 import Domain
 import EngineRuntime
 import EngineSandbox
+import PlatformServices
 
 /// Слабая ссылка на `WorkbenchStateContainer`, устраняющая циклическую зависимость при сборке портов.
 package final class WorkbenchCoordinatorBox {
@@ -129,12 +130,15 @@ package enum LiveProjectsAndSettingsPorts {
         let profile = services.profileStore
         services.languageManager.currentLanguage = profile.languageCode
 
-        let installedIDEs = services.workspaceSystem.detectInstalledIDEs()
-        let payload = await loadSettingsPayloadOffMainActor(
+        async let installedIDEsTask = WorkspaceSystemService.detectInstalledIDEsOffMainActor()
+        async let payloadTask = loadSettingsPayloadOffMainActor(
             modelCatalogStore: services.modelCatalogStore,
             llmKeychainStore: services.llmKeychainStore
         )
-        let ociStatus = await loadOCIImageStatusConcurrently(manager: services.ociImageManager)
+        async let ociStatusTask = loadOCIImageStatusConcurrently(manager: services.ociImageManager)
+        let installedIDEs = await installedIDEsTask
+        let payload = await payloadTask
+        let ociStatus = await ociStatusTask
         let activeProjectPolicy = coordinator.workbench?.projects.selectedSession
             .flatMap { coordinator.workbench?.projects.matchingProject(for: $0)?.projectSecurityPolicy }
             ?? profile.projectSecurityPolicy
@@ -296,31 +300,43 @@ package enum LiveProjectsAndSettingsPorts {
                 await services.mcpSessionPool.disconnectWorkspace(rootPath: rootPath)
             }
         )
+        let cancelEscalationsOnMain: @MainActor @Sendable (UUID) -> Void = { sessionID in
+            coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
+        }
+        let clearStagedDeltasOnMain: @MainActor @Sendable (UUID) -> Void = { sessionID in
+            let staleDeltaIDs = services.stagedShadowDeltasByID
+                .filter { $0.value.sessionID == sessionID }
+                .map(\.key)
+            for deltaID in staleDeltaIDs {
+                services.stagedShadowDeltasByID.removeValue(forKey: deltaID)
+            }
+        }
+        let evictUIOnMain: @MainActor @Sendable (UUID) -> Void = { sessionID in
+            coordinator.onEvictTerminalSession?(sessionID)
+            coordinator.workbench?.chatSession.evictSession(sessionID)
+            coordinator.workbench?.promptComposer.evictSession(sessionID)
+            coordinator.workbench?.orchestration.evictSession(sessionID)
+        }
+        let clearLastActiveOnMain: @MainActor @Sendable (UUID) -> Void = { sessionID in
+            if services.profileStore.lastActiveSessionID == sessionID {
+                services.profileStore.lastActiveSessionID = nil
+            }
+        }
         let hooks = SessionLifecycleHooks(
             resolveManifest: { sessionID in
                 await coordinator.resolveManifest(using: services, sessionID: sessionID)
             },
             cancelEscalations: { sessionID in
-                coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
+                await cancelEscalationsOnMain(sessionID)
             },
             clearStagedShadowDeltas: { sessionID in
-                let staleDeltaIDs = services.stagedShadowDeltasByID
-                    .filter { $0.value.sessionID == sessionID }
-                    .map(\.key)
-                for deltaID in staleDeltaIDs {
-                    services.stagedShadowDeltasByID.removeValue(forKey: deltaID)
-                }
+                await clearStagedDeltasOnMain(sessionID)
             },
             evictUIAndTerminalSession: { sessionID in
-                coordinator.onEvictTerminalSession?(sessionID)
-                coordinator.workbench?.chatSession.evictSession(sessionID)
-                coordinator.workbench?.promptComposer.evictSession(sessionID)
-                coordinator.workbench?.orchestration.evictSession(sessionID)
+                await evictUIOnMain(sessionID)
             },
             clearLastActiveSessionIfMatching: { sessionID in
-                if services.profileStore.lastActiveSessionID == sessionID {
-                    services.profileStore.lastActiveSessionID = nil
-                }
+                await clearLastActiveOnMain(sessionID)
             }
         )
         return SessionLifecycleCoordinator(dependencies: dependencies, hooks: hooks)

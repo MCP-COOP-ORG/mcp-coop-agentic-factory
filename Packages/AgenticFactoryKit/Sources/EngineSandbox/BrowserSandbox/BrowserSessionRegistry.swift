@@ -20,6 +20,11 @@ package final class BrowserSessionRegistry {
     ) -> any HardenedWebViewSessionControlling
 
     private var sessionsByID: [UUID: any HardenedWebViewSessionControlling] = [:]
+    private var accessSequenceBySessionID: [UUID: UInt64] = [:]
+    private var nextAccessSequence: UInt64 = 0
+    private var inFlightPrepareSessionIDs: Set<UUID> = []
+    private let maxLiveSessions: Int
+    private let activeTurnChecker: (@MainActor (UUID) -> Bool)?
     private let egressProxyService: any SandboxEgressProxying?
     private let egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
     private let artifactStore: any SessionArtifactStoring
@@ -38,11 +43,15 @@ package final class BrowserSessionRegistry {
         auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
         securityPolicyProvider: (@MainActor () -> ProjectSecurityPolicy)? = nil,
         downloadApprovalHandler: QuarantinedWebDownloadHandler.DownloadApprovalHandler? = nil,
+        maxLiveSessions: Int = SandboxTokens.maxLiveBrowserSessions,
+        activeTurnChecker: (@MainActor (UUID) -> Bool)? = nil,
         sessionFactory: SessionFactory? = nil
     ) {
         self.egressProxyService = egressProxyService
         self.egressProxyEndpointProvider = egressProxyEndpointProvider
         self.artifactStore = artifactStore
+        self.maxLiveSessions = max(1, maxLiveSessions)
+        self.activeTurnChecker = activeTurnChecker
         self.sessionFactory = sessionFactory ?? { [egressProxyService] sessionID, actorTag, mode, endpoint, store in
             let authorizer: SandboxDomainAuthorizationHandler? = egressProxyService.map { proxy in
                 { @Sendable domain, port in
@@ -84,19 +93,25 @@ package final class BrowserSessionRegistry {
         actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),
         requestedHorizonMode: BrowserNetworkHorizonMode? = nil
     ) async throws -> any HardenedWebViewSessionControlling {
+        touchSessionAccess(sessionID)
+        inFlightPrepareSessionIDs.insert(sessionID)
+        defer { inFlightPrepareSessionIDs.remove(sessionID) }
+
         let existing = sessionsByID[sessionID]
         let targetMode = requestedHorizonMode ?? existing?.hostFacts.horizonMode ?? .externalWeb
         let endpoint = await synchronizeEgressProxy(for: targetMode, updatingSessionID: sessionID)
 
-        if let existing {
-            if let concrete = existing as? HardenedWebViewSessionController {
+        if let recheckedExisting = sessionsByID[sessionID] {
+            if let concrete = recheckedExisting as? HardenedWebViewSessionController {
                 concrete.updateProxyEndpoint(endpoint)
             }
-            if existing.hostFacts.horizonMode != targetMode {
-                try await existing.setHorizonMode(targetMode)
+            if recheckedExisting.hostFacts.horizonMode != targetMode {
+                try await recheckedExisting.setHorizonMode(targetMode)
             }
-            return existing
+            return recheckedExisting
         }
+
+        await evictIdleLRUSessionsIfNeeded(preserving: sessionID)
 
         let created = sessionFactory(sessionID, actorTag, targetMode, endpoint, artifactStore)
         if let concrete = created as? HardenedWebViewSessionController {
@@ -111,17 +126,40 @@ package final class BrowserSessionRegistry {
             }
         }
         sessionsByID[sessionID] = created
+        touchSessionAccess(sessionID)
         onHostFactsUpdated?(sessionID, created.hostFacts)
         return created
     }
 
     /// Уничтожает эфемерную сессию браузера, очищая временные staging-папки и синхронизируя разрешённые порты прокси.
     package func invalidateSession(_ sessionID: UUID) async {
+        accessSequenceBySessionID.removeValue(forKey: sessionID)
         guard let removed = sessionsByID.removeValue(forKey: sessionID) else { return }
         removed.invalidate()
         try? FileManager.default.removeItem(at: SandboxTokens.browserUploadStagingDirectoryURL(sessionID: sessionID))
         try? FileManager.default.removeItem(at: SandboxTokens.browserDownloadStagingDirectoryURL(sessionID: sessionID))
         await egressProxyService?.updateAllowedLoopbackPorts([], sessionID: sessionID)
+    }
+
+    private func touchSessionAccess(_ sessionID: UUID) {
+        nextAccessSequence &+= 1
+        accessSequenceBySessionID[sessionID] = nextAccessSequence
+    }
+
+    private func evictIdleLRUSessionsIfNeeded(preserving pinnedSessionID: UUID) async {
+        while sessionsByID.count >= maxLiveSessions {
+            let idleCandidates = sessionsByID.keys.filter { id in
+                id != pinnedSessionID
+                    && !inFlightPrepareSessionIDs.contains(id)
+                    && !(activeTurnChecker?(id) ?? false)
+            }
+            guard let victimID = idleCandidates.min(by: {
+                (accessSequenceBySessionID[$0] ?? 0) < (accessSequenceBySessionID[$1] ?? 0)
+            }) else {
+                break
+            }
+            await invalidateSession(victimID)
+        }
     }
 
     /// Уничтожает все активные эфемерные сессии браузера, освобождая `WKWebView` и staging-папки.

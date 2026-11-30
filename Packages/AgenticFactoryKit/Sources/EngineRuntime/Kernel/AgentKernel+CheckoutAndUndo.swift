@@ -196,15 +196,14 @@ package extension AgentKernel {
         guard !normalizedPath.isEmpty,
               sessions[sessionID]?.turnFileCheckpoints[userEventID]?[normalizedPath] == nil else { return }
 
-        let existing = sessions[sessionID]?.turnFileCheckpoints[userEventID] ?? [:]
-        let entry = CheckoutUndoService().captureFileCheckpoint(
+        touchSessionAccess(sessionID)
+        let metadata = CheckoutUndoService().captureFileCheckpoint(
             authority: authority,
             userEventID: userEventID,
             normalizedPath: normalizedPath,
-            existingTurnEntries: existing,
             sessionDirectoryURL: sessionStore.sessionDirectoryURL(for: authority.sessionID)
         )
-        sessions[sessionID]?.turnFileCheckpoints[userEventID, default: [:]][normalizedPath] = entry
+        sessions[sessionID]?.turnFileCheckpoints[userEventID, default: [:]][normalizedPath] = metadata
     }
 
     /// Нормализует относительный путь файла относительно корня воркспейса без ведущих `./` и `/`.
@@ -251,11 +250,9 @@ package extension AgentKernel {
         readCacheStore.invalidateSession(authority.sessionID)
 
         if revertFileChanges {
-            let inMemory = sessions[sessionID]?.turnFileCheckpoints ?? [:]
             CheckoutUndoService().restoreFileCheckpoints(
                 forTurnIDs: rolledBackTurnIDs,
                 authority: authority,
-                inMemoryByTurnID: inMemory,
                 sessionDirectoryURL: sessionStore.sessionDirectoryURL(for: authority.sessionID)
             )
             for turnID in rolledBackTurnIDs {

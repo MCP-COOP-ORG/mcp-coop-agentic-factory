@@ -162,6 +162,11 @@ package extension SandboxTokens {
     static let browserDownloadFallbackFileName = "download.bin"
     static let browserPasswordMaskedPreview = "••••"
     static let browserDefaultSubagentIndex: Int = 4
+    static let maxLiveBrowserSessions: Int = 4
+    static let maxBrowserTelemetryEntries: Int = 100
+    static let securityAuditMaxRotatedArchives: Int = 5
+    static let globalTelemetryLedgerMaxBytes: Int = 10_485_760
+    static let proxyConnectionIdleTimeoutSeconds: Int = 60
 
     static let browserAntiBotHostAndPathSignals: [String] = [
         "challenges.cloudflare.com",

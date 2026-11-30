@@ -330,3 +330,42 @@ private struct CompactionNoOpStreamingClient: LLMStreamingClientProtocol {
         AsyncThrowingStream { $0.finish() }
     }
 }
+
+@Suite("ToolOutputReadCacheStore LRU & Byte Quota")
+struct ToolOutputReadCacheStoreQuotaTests {
+    @Test
+    func `ToolOutputReadCacheStore evicts oldest entries when byte budget or branch cap is exceeded`() {
+        let store = ToolOutputReadCacheStore(maxBranches: 2, maxEntriesPerBranch: 2, maxTotalBytes: 120)
+        let sessionID = UUID()
+        let branchA = AgentBranchCacheKey(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution)
+        let branchB = AgentBranchCacheKey(sessionID: sessionID, actorTag: .subAgent(index: 1), moduleKind: .thinking)
+        let branchC = AgentBranchCacheKey(sessionID: sessionID, actorTag: .subAgent(index: 2), moduleKind: .thinking)
+        let longBodyA = String(repeating: "alpha\n", count: 80)
+        let longBodyB = String(repeating: "bravo\n", count: 80)
+
+        let first = store.deduplicateIfUnchanged(
+            branch: branchA, stepIndex: 1, toolName: "read_file", targetKey: "FileA.swift", freshOutput: longBodyA
+        )
+        #expect(!first.wasCacheHit)
+        let firstRepeat = store.deduplicateIfUnchanged(
+            branch: branchA, stepIndex: 2, toolName: "read_file", targetKey: "FileA.swift", freshOutput: longBodyA
+        )
+        #expect(firstRepeat.wasCacheHit)
+
+        _ = store.deduplicateIfUnchanged(
+            branch: branchB, stepIndex: 1, toolName: "read_file", targetKey: "FileB.swift", freshOutput: longBodyB
+        )
+        let evictedByBytes = store.deduplicateIfUnchanged(
+            branch: branchA, stepIndex: 3, toolName: "read_file", targetKey: "FileA.swift", freshOutput: longBodyA
+        )
+        #expect(!evictedByBytes.wasCacheHit)
+
+        _ = store.deduplicateIfUnchanged(
+            branch: branchC, stepIndex: 1, toolName: "read_file", targetKey: "FileC.swift", freshOutput: longBodyB
+        )
+        let evictedByBranch = store.deduplicateIfUnchanged(
+            branch: branchB, stepIndex: 2, toolName: "read_file", targetKey: "FileB.swift", freshOutput: longBodyB
+        )
+        #expect(!evictedByBranch.wasCacheHit)
+    }
+}

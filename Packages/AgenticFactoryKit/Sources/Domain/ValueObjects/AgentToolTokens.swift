@@ -169,6 +169,10 @@ package enum AgentToolTokens: Sendable {
     package static let subagentFootprintNoneValue = "none"
     package static let subagentFootprintReadSuffix = " (read)"
     package static let subagentFootprintModifiedSuffix = " (modified)"
+
+    // Лимиты длины описаний MCP-инструментов и параметров (защита от tool poisoning)
+    package static let mcpMaxToolDescriptionCharacters: Int = 512
+    package static let mcpMaxParameterDescriptionCharacters: Int = 256
 }
 
 /// Канонический тип встроенного кодинг-инструмента агента.

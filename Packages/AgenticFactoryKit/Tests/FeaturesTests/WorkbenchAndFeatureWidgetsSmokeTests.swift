@@ -13,7 +13,7 @@ import FeatureOrchestration
 import FeatureProjects
 import FeatureSettings
 import FeatureSourceControl
-import FeatureTerminal
+@testable import FeatureTerminal
 import Foundation
 import PresentationState
 import SwiftUI
@@ -239,5 +239,32 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         let hostingView = NSHostingView(rootView: hostedView)
         hostingView.frame = NSRect(x: 0, y: 0, width: 1200, height: 760)
         hostingView.layoutSubtreeIfNeeded()
+    }
+
+    @Test
+    func `TerminalSessionPool evicts LRU idle sessions and backs off rapid shell exits`() {
+        let pool = TerminalSessionPool(autoStartProcesses: false, maxLiveSessions: 2)
+        let sessionA = UUID()
+        let sessionB = UUID()
+        let sessionC = UUID()
+
+        let ctrlA = pool.controller(for: sessionA, workingDirectoryPath: "/tmp")
+        _ = pool.controller(for: sessionB, workingDirectoryPath: "/tmp")
+        _ = pool.controller(for: sessionA, workingDirectoryPath: "/tmp")
+        _ = pool.controller(for: sessionC, workingDirectoryPath: "/tmp")
+
+        #expect(pool.existingController(for: sessionA) != nil)
+        #expect(pool.existingController(for: sessionB) == nil)
+        #expect(pool.existingController(for: sessionC) != nil)
+
+        var delays: [Int?] = []
+        for _ in 0 ..< 6 {
+            delays.append(ctrlA.recordExitAndComputeBackoffDelayMilliseconds(elapsedSeconds: 1))
+        }
+        #expect(delays == [200, 400, 800, 1600, 3200, nil])
+        #expect(ctrlA.isRestartSuppressed)
+
+        pool.evictAll()
+        #expect(pool.activeSessionIDs.isEmpty)
     }
 }

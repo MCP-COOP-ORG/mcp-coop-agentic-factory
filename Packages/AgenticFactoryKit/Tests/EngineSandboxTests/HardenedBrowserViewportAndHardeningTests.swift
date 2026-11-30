@@ -126,4 +126,26 @@ struct HardenedBrowserViewportAndHardeningTests {
         #expect(controller.hostFacts.horizonMode == .localDevPreview(port: 3000))
         #expect(controller.hostFacts.visitedOrigins == originsBefore)
     }
+
+    @Test
+    func `BrowserSessionRegistry evicts LRU idle sessions and preserves active-turn sessions`() async throws {
+        let activeSessionID = UUID()
+        let idleOldID = UUID()
+        let idleNewID = UUID()
+        let registry = BrowserSessionRegistry(
+            maxLiveSessions: 1,
+            activeTurnChecker: { $0 == activeSessionID }
+        )
+
+        _ = try await registry.ensureSessionForUser(sessionID: activeSessionID)
+        let oldController = try await registry.ensureSessionForUser(sessionID: idleOldID)
+        _ = try await registry.ensureSessionForUser(sessionID: idleNewID)
+
+        #expect(registry.session(for: activeSessionID) != nil)
+        #expect(registry.session(for: idleOldID) == nil)
+        #expect(registry.session(for: idleNewID) != nil)
+        let concreteOld = try #require(oldController as? HardenedWebViewSessionController)
+        #expect(concreteOld.webView.navigationDelegate == nil)
+        await registry.invalidateAll()
+    }
 }

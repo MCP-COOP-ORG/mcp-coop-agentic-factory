@@ -44,18 +44,33 @@ private enum DLPScannerTokens {
 
     static let pemBeginPrefix = "-----BEGIN "
     static let pemPrivateKeyMarker = "PRIVATE KEY-----"
+    static let pemPGPPrivateKeyMarker = "PGP PRIVATE KEY BLOCK-----"
     static let pemEndPrefix = "-----END "
     static let jwtPrefix = "eyJ"
+    static let urlSchemeSeparator = "://"
+    static let urlCredentialsKind = "url-credentials"
     static let dotCharacter: Character = "."
+    static let atCharacter: Character = "@"
+    static let colonCharacter: Character = ":"
 
     static let prefixRules: [PrefixRule] = [
         PrefixRule(prefix: "github_pat_", kind: "github-pat", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
         PrefixRule(prefix: "ghp_", kind: "github-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
         PrefixRule(prefix: "gho_", kind: "github-oauth", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "ghu_", kind: "github-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "ghs_", kind: "github-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "ghr_", kind: "github-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "glpat-", kind: "gitlab-pat", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "npm_", kind: "npm-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "pypi-", kind: "pypi-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
         PrefixRule(prefix: "sk-ant-", kind: "anthropic-key", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
         PrefixRule(prefix: "sk-", kind: "openai-key", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
         PrefixRule(prefix: "AKIA", kind: "aws-access-key", minimumBodyLength: SandboxTokens.dlpMinimumAWSBodyLength),
-        PrefixRule(prefix: "xoxb-", kind: "slack-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength)
+        PrefixRule(prefix: "ASIA", kind: "aws-sts-key", minimumBodyLength: SandboxTokens.dlpMinimumAWSBodyLength),
+        PrefixRule(prefix: "AIza", kind: "google-api-key", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "xoxb-", kind: "slack-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "xoxp-", kind: "slack-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength),
+        PrefixRule(prefix: "xoxa-", kind: "slack-token", minimumBodyLength: SandboxTokens.dlpMinimumTokenLength)
     ]
 
     static func marker(for kind: String) -> String {
@@ -92,6 +107,13 @@ package struct OutputDLPScrubber: OutputDLPScrubbing, Sendable {
             working = afterPEM
             totalRedactions += pemCount
             detectedKinds.append(SandboxTokens.dlpPEMPrivateKeyKind)
+        }
+
+        let (afterURLCreds, urlCredCount) = redactURLCredentials(in: working)
+        if urlCredCount > 0 {
+            working = afterURLCreds
+            totalRedactions += urlCredCount
+            detectedKinds.append(DLPScannerTokens.urlCredentialsKind)
         }
 
         let tokenPass = redactPrefixAndJWTTokens(in: working)
@@ -170,16 +192,16 @@ package struct OutputDLPScrubber: OutputDLPScrubbing, Sendable {
         let marker = DLPScannerTokens.marker(for: SandboxTokens.dlpPEMPrivateKeyKind)
 
         while let beginRange = text.range(of: DLPScannerTokens.pemBeginPrefix, range: cursor ..< text.endIndex) {
-            guard let headerEnd = text[beginRange.upperBound...].firstIndex(of: "\n") else {
-                break
-            }
+            let headerEnd = text[beginRange.upperBound...].firstIndex(of: "\n") ?? text.endIndex
             let headerLine = text[beginRange.lowerBound ..< headerEnd]
-            guard headerLine.contains(DLPScannerTokens.pemPrivateKeyMarker),
-                  let endRange = text.range(of: DLPScannerTokens.pemEndPrefix, range: headerEnd ..< text.endIndex),
-                  let markerLineEnd = text.range(
-                      of: DLPScannerTokens.pemPrivateKeyMarker,
-                      range: endRange.upperBound ..< text.endIndex
-                  ) else {
+            let matchedMarker: String? = if headerLine.contains(DLPScannerTokens.pemPGPPrivateKeyMarker) {
+                DLPScannerTokens.pemPGPPrivateKeyMarker
+            } else if headerLine.contains(DLPScannerTokens.pemPrivateKeyMarker) {
+                DLPScannerTokens.pemPrivateKeyMarker
+            } else {
+                nil
+            }
+            guard let pemMarker = matchedMarker else {
                 output.append(contentsOf: text[cursor ..< beginRange.upperBound])
                 cursor = beginRange.upperBound
                 continue
@@ -188,11 +210,67 @@ package struct OutputDLPScrubber: OutputDLPScrubbing, Sendable {
             output.append(contentsOf: text[cursor ..< beginRange.lowerBound])
             output.append(marker)
             count += 1
-            cursor = markerLineEnd.upperBound
+
+            if headerEnd < text.endIndex,
+               let endRange = text.range(of: DLPScannerTokens.pemEndPrefix, range: headerEnd ..< text.endIndex),
+               let markerLineEnd = text.range(of: pemMarker, range: endRange.upperBound ..< text.endIndex) {
+                cursor = markerLineEnd.upperBound
+            } else {
+                cursor = text.endIndex
+                break
+            }
         }
 
         output.append(contentsOf: text[cursor ..< text.endIndex])
         return (output, count)
+    }
+
+    private func redactURLCredentials(in text: String) -> (String, Int) {
+        var output = ""
+        output.reserveCapacity(text.count)
+        var cursor = text.startIndex
+        var count = 0
+        let marker = DLPScannerTokens.marker(for: DLPScannerTokens.urlCredentialsKind)
+
+        while let schemeRange = text.range(of: DLPScannerTokens.urlSchemeSeparator, range: cursor ..< text.endIndex) {
+            let authorityStart = schemeRange.upperBound
+            guard let atIndex = findAuthorityCredentialsEnd(from: authorityStart, in: text) else {
+                output.append(contentsOf: text[cursor ..< authorityStart])
+                cursor = authorityStart
+                continue
+            }
+            output.append(contentsOf: text[cursor ..< authorityStart])
+            output.append(marker)
+            count += 1
+            cursor = atIndex
+        }
+
+        output.append(contentsOf: text[cursor ..< text.endIndex])
+        return (output, count)
+    }
+
+    private func findAuthorityCredentialsEnd(from start: String.Index, in text: String) -> String.Index? {
+        var idx = start
+        var colonIndex: String.Index?
+        while idx < text.endIndex {
+            let ch = text[idx]
+            if ch == DLPScannerTokens.atCharacter {
+                guard let colon = colonIndex,
+                      colon > start,
+                      text.index(after: colon) < idx else {
+                    return nil
+                }
+                return idx
+            }
+            if ch == DLPScannerTokens.colonCharacter, colonIndex == nil {
+                colonIndex = idx
+            }
+            if ch.isWhitespace || ch == "/" || ch == "?" || ch == "#" || ch == "\"" || ch == "'" || ch == ">" {
+                return nil
+            }
+            idx = text.index(after: idx)
+        }
+        return nil
     }
 
     private func redactPrefixAndJWTTokens(in text: String) -> OutputDLPScrubResult {
@@ -221,7 +299,7 @@ package struct OutputDLPScrubber: OutputDLPScrubbing, Sendable {
         in text: String
     ) -> (kind: String, endIndex: String.Index)? {
         switch text[index] {
-        case "g", "s", "A", "x", "e":
+        case "g", "n", "p", "s", "A", "x", "e":
             break
         default:
             return nil

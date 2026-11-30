@@ -48,17 +48,17 @@ package struct SessionLifecycleDependencies: Sendable {
 /// Опциональные хуки уровня приложения/UI, вызываемые при каскадном удалении сессии.
 package struct SessionLifecycleHooks: Sendable {
     package let resolveManifest: (@Sendable (UUID) async -> AgentSessionManifest?)?
-    package let cancelEscalations: @MainActor @Sendable (UUID) -> Void
-    package let clearStagedShadowDeltas: @MainActor @Sendable (UUID) -> Void
-    package let evictUIAndTerminalSession: @MainActor @Sendable (UUID) -> Void
-    package let clearLastActiveSessionIfMatching: @MainActor @Sendable (UUID) -> Void
+    package let cancelEscalations: @Sendable (UUID) async -> Void
+    package let clearStagedShadowDeltas: @Sendable (UUID) async -> Void
+    package let evictUIAndTerminalSession: @Sendable (UUID) async -> Void
+    package let clearLastActiveSessionIfMatching: @Sendable (UUID) async -> Void
 
     package init(
         resolveManifest: (@Sendable (UUID) async -> AgentSessionManifest?)? = nil,
-        cancelEscalations: @escaping @MainActor @Sendable (UUID) -> Void = { _ in },
-        clearStagedShadowDeltas: @escaping @MainActor @Sendable (UUID) -> Void = { _ in },
-        evictUIAndTerminalSession: @escaping @MainActor @Sendable (UUID) -> Void = { _ in },
-        clearLastActiveSessionIfMatching: @escaping @MainActor @Sendable (UUID) -> Void = { _ in }
+        cancelEscalations: @escaping @Sendable (UUID) async -> Void = { _ in },
+        clearStagedShadowDeltas: @escaping @Sendable (UUID) async -> Void = { _ in },
+        evictUIAndTerminalSession: @escaping @Sendable (UUID) async -> Void = { _ in },
+        clearLastActiveSessionIfMatching: @escaping @Sendable (UUID) async -> Void = { _ in }
     ) {
         self.resolveManifest = resolveManifest
         self.cancelEscalations = cancelEscalations
@@ -91,26 +91,21 @@ package final class SessionLifecycleCoordinator: Sendable {
 
         dependencies.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
         await dependencies.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
-        await MainActor.run {
-            hooks.cancelEscalations(sessionID)
-        }
+        await hooks.cancelEscalations(sessionID)
 
         dependencies.sandboxPolicyService.clearSessionPermissionRules(for: sessionID)
+        dependencies.turnOrchestrator.subagentContextTracker.evictSession(sessionID)
         await dependencies.egressProxyService.clearSessionAllowedDomains(for: sessionID)
         await dependencies.zeroSecretGateway.evictSession(sessionID)
         await dependencies.appleContainerRuntime.evictSession(chatSessionID: sessionID)
         await dependencies.sandboxPolicyService.cleanupBrowserSession(sessionID)
         await disconnectSessionMCPWorkspaces(manifest: manifest)
 
-        await MainActor.run {
-            hooks.clearStagedShadowDeltas(sessionID)
-            hooks.evictUIAndTerminalSession(sessionID)
-        }
+        await hooks.clearStagedShadowDeltas(sessionID)
+        await hooks.evictUIAndTerminalSession(sessionID)
 
         try await dependencies.kernel.deleteSession(sessionID: sessionID)
-        await MainActor.run {
-            hooks.clearLastActiveSessionIfMatching(sessionID)
-        }
+        await hooks.clearLastActiveSessionIfMatching(sessionID)
     }
 
     /// Удаляет все сессии, принадлежащие проекту, и затем удаляет конфигурацию самого проекта.

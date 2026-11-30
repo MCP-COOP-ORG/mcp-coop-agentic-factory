@@ -102,10 +102,10 @@ package struct PromptComposerActionPort {
 /// таймлайна.
 @Observable
 package final class PromptComposerStore: SessionScopedStore {
-    package private(set) var activeSessionID: UUID?
-    package private(set) var draftsBySessionID: [UUID: ComposerSessionDraft] = [:]
-    package private(set) var newChatDraft = ComposerSessionDraft()
-    package private(set) var draftText: String {
+    package internal(set) var activeSessionID: UUID?
+    package internal(set) var draftsBySessionID: [UUID: ComposerSessionDraft] = [:]
+    package internal(set) var newChatDraft = ComposerSessionDraft()
+    package internal(set) var draftText: String {
         didSet { updateSubmissionState() }
     }
 
@@ -120,23 +120,24 @@ package final class PromptComposerStore: SessionScopedStore {
     package internal(set) var openSubmenuCategory: AtMentionCategoryKind?
     package internal(set) var highlightedSubmenuIndex: Int = 0
     package internal(set) var keyboardScrollNonce: Int = 0
-    package private(set) var selectedMentions: [AtMentionAttachment]
+    package internal(set) var selectedMentions: [AtMentionAttachment]
     package internal(set) var attachments: [ComposerAttachmentDraft] {
         didSet { updateSubmissionState() }
     }
 
     package internal(set) var attachmentLimitExceededCount: Int?
-    package private(set) var voiceState: VoiceRecordingState = .idle
+    package internal(set) var voiceState: VoiceRecordingState = .idle
     package var bottomInputMode: WorkspaceBottomInputMode = .prompt
-    package private(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
-    package private(set) var lastErrorMessage: String?
+    package internal(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
+    package internal(set) var lastErrorMessage: String?
     package private(set) var canSubmit: Bool
     package private(set) var isDraftEmpty: Bool
 
     @ObservationIgnored let port: PromptComposerActionPort
-    @ObservationIgnored private var speechAccumulator = PromptSpeechTranscriptAccumulator()
-    @ObservationIgnored private var inlineInsertedMentionIDs: Set<String> = []
+    @ObservationIgnored var speechAccumulator = PromptSpeechTranscriptAccumulator()
+    @ObservationIgnored var inlineInsertedMentionIDs: Set<String> = []
     @ObservationIgnored var dismissedTriggerSignature: String?
+    @ObservationIgnored var draftAccessOrder: [UUID] = []
 
     private func updateSubmissionState() {
         let nextCanSubmit = draftText.trimmedNonEmpty != nil || !attachments.isEmpty
@@ -180,66 +181,7 @@ package final class PromptComposerStore: SessionScopedStore {
         recomputeAutocompleteMatches()
     }
 
-    // MARK: - Переключение сессии и загрузка каталогов `/` и `@`
-
-    /// Сохраняет черновик уходящей сессии (или драфта нового чата), останавливает диктовку и загружает новый черновик.
-    package func switchSession(
-        from previousSessionID: UUID?,
-        to nextSessionID: UUID?,
-        defaultPermissionMode: AgentLocalPermissionMode = .defaultValue
-    ) {
-        let outgoing = currentDraftSnapshot()
-        if let previousSessionID {
-            draftsBySessionID[previousSessionID] = outgoing
-        } else {
-            newChatDraft = outgoing
-        }
-        if voiceState.isActive {
-            voiceState = .idle
-            Task { [port] in
-                await port.stopVoiceRecording()
-            }
-        }
-        activeSessionID = nextSessionID
-        let restored: ComposerSessionDraft = if let nextSessionID {
-            draftsBySessionID[nextSessionID] ?? ComposerSessionDraft(localPermissionMode: defaultPermissionMode)
-        } else {
-            newChatDraft
-        }
-        draftText = restored.draftText
-        cursorUTF16Offset = restored.cursorUTF16Offset
-        selectedMentions = restored.selectedMentions
-        inlineInsertedMentionIDs = restored.inlineInsertedMentionIDs
-        attachments = restored.attachments
-        attachmentLimitExceededCount = nil
-        localPermissionMode = restored.localPermissionMode
-        dismissedTriggerSignature = nil
-        speechAccumulator = PromptSpeechTranscriptAccumulator()
-        lastErrorMessage = nil
-        clearAutocompleteState()
-        recomputeAutocompleteMatches()
-    }
-
-    private func currentDraftSnapshot() -> ComposerSessionDraft {
-        ComposerSessionDraft(
-            draftText: draftText,
-            cursorUTF16Offset: cursorUTF16Offset,
-            selectedMentions: selectedMentions,
-            inlineInsertedMentionIDs: inlineInsertedMentionIDs,
-            attachments: attachments,
-            localPermissionMode: localPermissionMode
-        )
-    }
-
-    /// Удаляет сохранённый черновик удалённой сессии (и сбрасывает `activeSessionID`, если она была активна).
-    package func evictSession(_ sessionID: UUID) {
-        if let evicted = draftsBySessionID.removeValue(forKey: sessionID) {
-            cleanupTemporaryAttachments(evicted.attachments)
-        }
-        if activeSessionID == sessionID {
-            activeSessionID = nil
-        }
-    }
+    // MARK: - Переключение сессии и управление LRU-черновиками вынесены в PromptComposerStore+Drafts.swift
 
     package func loadAutocompleteCatalogs(for sessionID: UUID? = nil) async {
         activeSessionID = sessionID

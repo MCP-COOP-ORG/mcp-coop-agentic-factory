@@ -163,9 +163,11 @@ package struct MCPProgressiveDisclosureCompiler: Sendable {
                 : SandboxTokens.booleanFalseLiteral
             let escapedServerID = HarnessTokens.escapeXML(tool.serverID)
             let escapedToolName = HarnessTokens.escapeXML(tool.toolName)
-            let escapedDesc = HarnessTokens.escapeXML(
-                tool.description.trimmingCharacters(in: .whitespacesAndNewlines)
+            let sanitizedDescription = MCPToolSchemaAdapter.sanitizeDescription(
+                tool.description,
+                maxLength: AgentToolTokens.mcpMaxToolDescriptionCharacters
             )
+            let escapedDesc = HarnessTokens.escapeXML(sanitizedDescription)
 
             let toolLine = "\(Tokens.indent)\(Tokens.toolTagOpen) "
                 + "\(Tokens.serverIDAttr)\(Tokens.attrEqualsQuote)\(escapedServerID)\(Tokens.attrClosingQuote) "

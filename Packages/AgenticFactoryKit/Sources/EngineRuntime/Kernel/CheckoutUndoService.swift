@@ -3,6 +3,7 @@
 // BOUNDARIES: Запрещены @MainActor, SwiftUI, AppKit и AppStrings; работает только с Domain и EngineSandbox.
 // CONTEXT: Выделен из AgentKernel+CheckoutAndUndo для соблюдения SRP и уменьшения размера расширения ядра.
 
+import CommonFoundation
 import Domain
 import EngineSandbox
 import Foundation
@@ -17,7 +18,11 @@ struct IsolationModeTransitionOutcome: Sendable {
 
 /// Чистый неизолированный сервис чекпоинтов файлов, отката изменений и переключения режимов изоляции.
 struct CheckoutUndoService: Sendable {
-    typealias TurnFileBackupEntry = AgentKernel.TurnFileBackupEntry
+    struct TurnFileBackupEntry: Sendable, Codable {
+        let relativePath: String
+        let existedBeforeTurn: Bool
+        let originalData: Data?
+    }
 
     init() {}
 
@@ -84,25 +89,23 @@ struct CheckoutUndoService: Sendable {
         }
     }
 
-    /// Фиксирует исходное состояние файла в память и на диск до его первой модификации в ходе.
+    /// Фиксирует исходное состояние файла на диск до его первой модификации в ходе, возвращая в память только
+    /// метаданные/дайджест без удержания `originalData` в RAM.
     func captureFileCheckpoint(
         authority: WorkspaceAuthority,
         userEventID: UUID,
         normalizedPath: String,
-        existingTurnEntries: [String: TurnFileBackupEntry],
         sessionDirectoryURL: URL
-    ) -> TurnFileBackupEntry {
+    ) -> TurnFileCheckpointMetadata {
         let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
         let fileURL = rootURL.appendingPathComponent(normalizedPath).standardizedFileURL
         let exists = FileManager.default.fileExists(atPath: fileURL.path)
+        let originalData = exists ? (try? Data(contentsOf: fileURL)) : nil
         let entry = TurnFileBackupEntry(
             relativePath: normalizedPath,
             existedBeforeTurn: exists,
-            originalData: exists ? (try? Data(contentsOf: fileURL)) : nil
+            originalData: originalData
         )
-
-        var updatedEntries = existingTurnEntries
-        updatedEntries[normalizedPath] = entry
 
         let turnCheckpointsDir = sessionDirectoryURL
             .appendingPathComponent(SandboxTokens.checkpointsFolderName, isDirectory: true)
@@ -112,16 +115,27 @@ struct CheckoutUndoService: Sendable {
             SandboxTokens.checkpointsManifestFileName,
             isDirectory: false
         )
-        let data = try? JSONEncoder().encode(Array(updatedEntries.values))
-        try? data?.write(to: manifestURL, options: .atomic)
-        return entry
+        var diskEntries = loadDiskEntries(at: manifestURL)
+        if diskEntries[normalizedPath] == nil {
+            diskEntries[normalizedPath] = entry
+        }
+        if let data = try? JSONEncoder().encode(Array(diskEntries.values)) {
+            try? data.write(to: manifestURL, options: .atomic)
+            try? SandboxTokens.ensureOwnerOnlyFilePermissions(at: manifestURL)
+        }
+        return TurnFileCheckpointMetadata(
+            relativePath: normalizedPath,
+            existedBeforeTurn: exists,
+            originalSHA256Hex: originalData.map { SHA256Digest.hex(for: $0) },
+            byteCount: originalData?.count ?? 0
+        )
     }
 
-    /// Восстанавливает файлы из самых ранних чекпоинтов откатываемых ходов и очищает каталоги бэкапов.
+    /// Восстанавливает файлы из самых ранних чекпоинтов откатываемых ходов, лениво читая байты с диска, и очищает
+    /// каталоги бэкапов.
     func restoreFileCheckpoints(
         forTurnIDs turnIDs: [UUID],
         authority: WorkspaceAuthority,
-        inMemoryByTurnID: [UUID: [String: TurnFileBackupEntry]],
         sessionDirectoryURL: URL
     ) {
         let rootURL = authority.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
@@ -130,7 +144,6 @@ struct CheckoutUndoService: Sendable {
 
         let earliestByPath = collectEarliestCheckpoints(
             forTurnIDs: turnIDs,
-            inMemoryByTurnID: inMemoryByTurnID,
             checkpointsBaseDir: checkpointsBaseDir
         )
         for (path, entry) in earliestByPath {
@@ -178,16 +191,14 @@ struct CheckoutUndoService: Sendable {
 
     private func collectEarliestCheckpoints(
         forTurnIDs turnIDs: [UUID],
-        inMemoryByTurnID: [UUID: [String: TurnFileBackupEntry]],
         checkpointsBaseDir: URL
     ) -> [String: TurnFileBackupEntry] {
         var earliestByPath: [String: TurnFileBackupEntry] = [:]
         for turnID in turnIDs {
-            let entries = loadCheckpointEntries(
-                forTurnID: turnID,
-                inMemoryByTurnID: inMemoryByTurnID,
-                checkpointsBaseDir: checkpointsBaseDir
-            )
+            let manifestURL = checkpointsBaseDir
+                .appendingPathComponent(turnID.uuidString, isDirectory: true)
+                .appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
+            let entries = loadDiskEntries(at: manifestURL)
             for (path, entry) in entries where earliestByPath[path] == nil {
                 earliestByPath[path] = entry
             }
@@ -195,17 +206,7 @@ struct CheckoutUndoService: Sendable {
         return earliestByPath
     }
 
-    private func loadCheckpointEntries(
-        forTurnID turnID: UUID,
-        inMemoryByTurnID: [UUID: [String: TurnFileBackupEntry]],
-        checkpointsBaseDir: URL
-    ) -> [String: TurnFileBackupEntry] {
-        if let inMemory = inMemoryByTurnID[turnID] {
-            return inMemory
-        }
-        let manifestURL = checkpointsBaseDir
-            .appendingPathComponent(turnID.uuidString, isDirectory: true)
-            .appendingPathComponent(SandboxTokens.checkpointsManifestFileName, isDirectory: false)
+    private func loadDiskEntries(at manifestURL: URL) -> [String: TurnFileBackupEntry] {
         guard let data = try? Data(contentsOf: manifestURL),
               let diskEntries = try? JSONDecoder().decode([TurnFileBackupEntry].self, from: data) else {
             return [:]

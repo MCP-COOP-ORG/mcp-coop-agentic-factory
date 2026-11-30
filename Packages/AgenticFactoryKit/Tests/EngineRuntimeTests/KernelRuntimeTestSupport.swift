@@ -17,7 +17,9 @@ struct SubagentTestEnvironment {
     let cancellationRegistry: AgentTurnCancellationRegistry
     let tracker: SubagentWorkingContextTracker
 
-    static func make() throws -> Self {
+    static func make(
+        maxIdleLoadedSessions: Int = AgentCacheTokens.maxIdleLoadedKernelSessions
+    ) throws -> Self {
         let rootURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             UUID().uuidString,
             isDirectory: true
@@ -46,7 +48,8 @@ struct SubagentTestEnvironment {
             artifactStore: SessionArtifactStore(sessionsRootURL: sessionsDir),
             telemetryStore: telemetryStore,
             promptCacheCoordinator: promptCache,
-            readCacheStore: readCache
+            readCacheStore: readCache,
+            maxIdleLoadedSessions: maxIdleLoadedSessions
         )
         return Self(
             rootURL: rootURL,

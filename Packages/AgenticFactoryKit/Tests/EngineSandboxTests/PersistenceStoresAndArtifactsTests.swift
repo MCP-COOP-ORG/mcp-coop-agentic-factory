@@ -189,7 +189,7 @@ struct PersistenceStoresAndArtifactsTests {
 
         // Проверка детекции подмены .blob файла
         let sessionDir = store.sessionDirectoryURL(for: sessionID)
-        let blobFileURL = store.blobStore.blobFileURL(for: blobRef.sha256Hex, sessionDirectoryURL: sessionDir)
+        let blobFileURL = try store.blobStore.blobFileURL(for: blobRef.sha256Hex, sessionDirectoryURL: sessionDir)
         try Data("TAMPERED_BLOB".utf8).write(to: blobFileURL, options: .atomic)
         await #expect(throws: SessionBlobStoreError.self) {
             _ = try await store.loadBlobText(reference: blobRef, sessionID: sessionID)
@@ -417,5 +417,42 @@ struct PersistenceStoresAndArtifactsTests {
         )
         #expect(blockedResult.acceptedArtifacts.isEmpty)
         #expect(blockedResult.securityWarnings.count == 4)
+    }
+
+    @Test
+    func `SessionBlobStore rejects invalid sha256Hex digests and enforces 0o600 after atomic writes`() throws {
+        let rootURL = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let blobStore = SessionBlobStore(thresholdBytes: 4)
+        #expect(throws: SessionBlobStoreError.invalidDigestFormat(sha256Hex: "../escape")) {
+            _ = try blobStore.blobFileURL(for: "../escape", sessionDirectoryURL: rootURL)
+        }
+        let nonHex = String(repeating: "g", count: 64)
+        #expect(throws: SessionBlobStoreError.invalidDigestFormat(sha256Hex: nonHex)) {
+            _ = try blobStore.blobFileURL(for: nonHex, sessionDirectoryURL: rootURL)
+        }
+
+        let offloaded = try #require(try blobStore.offloadIfNeeded(
+            text: "payload-exceeding-threshold",
+            sessionDirectoryURL: rootURL
+        ))
+        let blobURL = try blobStore.blobFileURL(for: offloaded.sha256Hex, sessionDirectoryURL: rootURL)
+        var blobStat = Darwin.stat()
+        #expect(unsafe Darwin.lstat(blobURL.path, &blobStat) == 0)
+        #expect((blobStat.st_mode & Fixtures.permissionMask) == mode_t(SandboxTokens.ownerOnlyFilePermissions))
+
+        let projectStore = ProjectConfigStore(projectsRootURL: rootURL.appendingPathComponent(
+            "projects",
+            isDirectory: true
+        ))
+        let project = ProjectResourceConfig(name: "PermCheck", rootDirectoryURL: rootURL)
+        try projectStore.saveProjectConfig(project)
+        let projectFile = rootURL
+            .appendingPathComponent("projects", isDirectory: true)
+            .appendingPathComponent("\(project.id.uuidString).json")
+        var projectStat = Darwin.stat()
+        #expect(unsafe Darwin.lstat(projectFile.path, &projectStat) == 0)
+        #expect((projectStat.st_mode & Fixtures.permissionMask) == mode_t(SandboxTokens.ownerOnlyFilePermissions))
     }
 }

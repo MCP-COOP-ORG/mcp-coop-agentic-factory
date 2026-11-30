@@ -53,4 +53,32 @@ struct ChatDesignPrimitivesTests {
         #expect(!AppStrings.Chat.outcomePlanConfirmed(manager: enManager).isEmpty)
         #expect(!AppStrings.Chat.outcomePlanConfirmed(manager: ruManager).isEmpty)
     }
+
+    @Test
+    func `DSMarkdownBlockCache evicts least-recently-used entries beyond cap and caches highlighted prompts`() {
+        let cache = DSMarkdownBlockCache(maxEntries: 2)
+        _ = cache.blocks(for: "# Alpha")
+        _ = cache.blocks(for: "# Beta")
+        _ = cache.blocks(for: "# Alpha")
+        _ = cache.blocks(for: "# Gamma")
+
+        #expect(cache.hasCachedBlocks(for: "# Alpha"))
+        #expect(!cache.hasCachedBlocks(for: "# Beta"))
+        #expect(cache.hasCachedBlocks(for: "# Gamma"))
+
+        let messageID = UUID()
+        let firstHighlight = cache.highlightedPrompt(
+            messageID: messageID,
+            text: "Inspect @src/App.swift",
+            mentionTokens: ["@src/App.swift"],
+            theme: .light
+        )
+        let secondHighlight = cache.highlightedPrompt(
+            messageID: messageID,
+            text: "Inspect @src/App.swift",
+            mentionTokens: ["@src/App.swift"],
+            theme: .light
+        )
+        #expect(firstHighlight == secondHighlight)
+    }
 }

@@ -215,6 +215,8 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         do {
             let resolved = try await startTask.value
             guard startGeneration == capturedGeneration else {
+                nwListener.newConnectionHandler = nil
+                nwListener.stateUpdateHandler = nil
                 nwListener.cancel()
                 throw CancellationError()
             }
@@ -223,6 +225,8 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
             inFlightStartTask = nil
             return resolved
         } catch {
+            nwListener.newConnectionHandler = nil
+            nwListener.stateUpdateHandler = nil
             nwListener.cancel()
             if startGeneration == capturedGeneration {
                 inFlightStartTask = nil

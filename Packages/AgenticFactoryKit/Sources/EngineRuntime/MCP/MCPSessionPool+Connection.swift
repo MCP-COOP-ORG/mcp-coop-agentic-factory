@@ -72,7 +72,8 @@ extension MCPSessionPool {
                 client: client,
                 transport: transport,
                 poolKey: poolKey,
-                expectedEpoch: expectedEpoch
+                expectedEpoch: expectedEpoch,
+                sessionID: workspaceAuthority?.sessionID
             )
         )
     }
@@ -192,6 +193,7 @@ extension MCPSessionPool {
         let transport: any Transport
         let poolKey: MCPSessionPoolKey
         let expectedEpoch: UInt64
+        let sessionID: UUID?
     }
 
     func performHandshakeAndRecordSnapshot(_ request: HandshakeRequest) async -> MCPServerSessionSnapshot {
@@ -239,9 +241,29 @@ extension MCPSessionPool {
             await request.transport.disconnect()
             return disconnectedFallbackSnapshot(for: request)
         }
+        if case let .failure(rugPullError) = await verifyAndPinDiscoveredToolsSchema(
+            for: request.poolKey,
+            sessionID: request.sessionID,
+            descriptors: snapshot.discoveredTools
+        ) {
+            await request.client.disconnect()
+            await request.transport.disconnect()
+            let blockedSnapshot = MCPServerSessionSnapshot(
+                serverID: request.server.id,
+                serverTitle: request.server.title,
+                scope: request.server.scope,
+                transport: request.transportKind,
+                requiredEnvKeys: request.envKeys,
+                status: .error(message: rugPullError.message),
+                recentStderrLines: snapshot.recentStderrLines
+            )
+            snapshotsByKey[request.poolKey] = blockedSnapshot
+            return blockedSnapshot
+        }
         sessions[request.poolKey] = (request.client, request.transport)
         snapshotsByKey[request.poolKey] = snapshot
         connectedDescriptorsByKey[request.poolKey] = request.server
+        touchSessionAccess(request.poolKey)
         return snapshot
     }
 

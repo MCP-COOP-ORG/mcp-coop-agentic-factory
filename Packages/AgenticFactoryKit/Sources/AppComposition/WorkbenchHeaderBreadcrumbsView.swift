@@ -23,6 +23,7 @@ private enum HeaderBreadcrumbTokens {
 struct WorkbenchHeaderBreadcrumbsView: View {
     @Environment(SourceControlStore.self) private var sourceControlStore
     @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(ChatSessionStore.self) private var chatSessionStore: ChatSessionStore?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -314,7 +315,7 @@ struct WorkbenchHeaderBreadcrumbsView: View {
                             useSystemMenuHighlight: true
                         ) {
                             isChatPopoverPresented = false
-                            projectsStore.selectSession(session.id)
+                            selectSessionThroughDispatcher(session.id)
                         }
                     }
                 }
@@ -333,13 +334,21 @@ struct WorkbenchHeaderBreadcrumbsView: View {
                 matching: HeaderBreadcrumbTokens.emptySearchQuery
             )
             .first {
-            projectsStore.selectSession(latestSession.id)
+            selectSessionThroughDispatcher(latestSession.id)
             return
         }
         Task {
             if let created = await projectsStore.createProjectSession(projectID: project.id) {
-                projectsStore.selectSession(created.id)
+                selectSessionThroughDispatcher(created.id)
             }
+        }
+    }
+
+    private func selectSessionThroughDispatcher(_ sessionID: UUID) {
+        if let dispatcher {
+            dispatcher.dispatch(.selectSession(sessionID))
+        } else {
+            projectsStore.selectSession(sessionID)
         }
     }
 }

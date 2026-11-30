@@ -18,6 +18,8 @@ package final class ToolOutputReadCacheStore: Sendable {
     private struct CacheEntryValue: Sendable {
         let stepIndex: Int
         let contentSHA256: String
+        var accessSequence: UInt64
+        let estimatedBytes: Int
     }
 
     private struct BranchReadCacheState: Sendable {
@@ -25,12 +27,86 @@ package final class ToolOutputReadCacheStore: Sendable {
         var currentStepIndex: Int = 0
         var pendingHitsCount: Int = 0
         var pendingSavedTokens: Int = 0
+        var lastAccessSequence: UInt64 = 0
     }
 
-    private let state: MutexBox<[AgentBranchCacheKey: BranchReadCacheState]>
+    private struct CacheRegistry: Sendable {
+        var branches: [AgentBranchCacheKey: BranchReadCacheState] = [:]
+        var nextAccessSequence: UInt64 = 0
+        var totalEstimatedBytes: Int = 0
+        let maxBranches: Int
+        let maxEntriesPerBranch: Int
+        let maxTotalBytes: Int
 
-    package init() {
-        self.state = MutexBox([:])
+        mutating func nextSequence() -> UInt64 {
+            nextAccessSequence &+= 1
+            return nextAccessSequence
+        }
+
+        mutating func removeEntry(_ entryKey: CacheEntryKey, from branchKey: AgentBranchCacheKey) {
+            guard var branch = branches[branchKey],
+                  let removed = branch.entries.removeValue(forKey: entryKey) else { return }
+            totalEstimatedBytes = max(0, totalEstimatedBytes - removed.estimatedBytes)
+            branches[branchKey] = branch
+        }
+
+        mutating func removeBranch(_ branchKey: AgentBranchCacheKey) {
+            guard let removed = branches.removeValue(forKey: branchKey) else { return }
+            let branchBytes = removed.entries.values.reduce(0) { $0 + $1.estimatedBytes }
+            totalEstimatedBytes = max(0, totalEstimatedBytes - branchBytes)
+        }
+
+        mutating func enforceQuotas(preserving pinnedBranchKey: AgentBranchCacheKey?) {
+            if let pinnedBranchKey, var branch = branches[pinnedBranchKey] {
+                while branch.entries.count > maxEntriesPerBranch {
+                    guard let victim = branch.entries.min(by: {
+                        $0.value.accessSequence < $1.value.accessSequence
+                    }) else { break }
+                    branch.entries.removeValue(forKey: victim.key)
+                    totalEstimatedBytes = max(0, totalEstimatedBytes - victim.value.estimatedBytes)
+                }
+                branches[pinnedBranchKey] = branch
+            }
+
+            while branches.count > maxBranches {
+                let candidateKeys = branches.keys.filter { $0 != pinnedBranchKey }
+                guard let victimBranch = candidateKeys.min(by: {
+                    (branches[$0]?.lastAccessSequence ?? 0) < (branches[$1]?.lastAccessSequence ?? 0)
+                }) else { break }
+                removeBranch(victimBranch)
+            }
+
+            while totalEstimatedBytes > maxTotalBytes {
+                guard let victim = findOldestEntryAcrossBranches() else { break }
+                removeEntry(victim.entryKey, from: victim.branchKey)
+            }
+        }
+
+        private func findOldestEntryAcrossBranches() -> (branchKey: AgentBranchCacheKey, entryKey: CacheEntryKey)? {
+            var best: (branchKey: AgentBranchCacheKey, entryKey: CacheEntryKey, seq: UInt64)?
+            for (branchKey, branch) in branches {
+                for (entryKey, value) in branch.entries {
+                    if best == nil || value.accessSequence < (best?.seq ?? UInt64.max) {
+                        best = (branchKey, entryKey, value.accessSequence)
+                    }
+                }
+            }
+            return best.map { ($0.branchKey, $0.entryKey) }
+        }
+    }
+
+    private let state: MutexBox<CacheRegistry>
+
+    package init(
+        maxBranches: Int = AgentCacheTokens.toolReadCacheMaxBranches,
+        maxEntriesPerBranch: Int = AgentCacheTokens.toolReadCacheMaxEntriesPerBranch,
+        maxTotalBytes: Int = AgentCacheTokens.toolReadCacheMaxTotalBytes
+    ) {
+        self.state = MutexBox(CacheRegistry(
+            maxBranches: max(1, maxBranches),
+            maxEntriesPerBranch: max(1, maxEntriesPerBranch),
+            maxTotalBytes: max(1, maxTotalBytes)
+        ))
     }
 
     /// Проверяет возможность замены вывода неизменного инструмента чтения на компактную заглушку Контура #4.
@@ -47,32 +123,42 @@ package final class ToolOutputReadCacheStore: Sendable {
             guardSHA256: fileModificationGuardSHA256
         )
         let shortHash = String(contentSHA256.prefix(AgentCacheTokens.shortHashPrefixLength))
-
         let branchKey = branch
         let entryKey = CacheEntryKey(toolName: toolName, targetKey: targetKey)
 
-        return state.withLock { branches in
-            var branch = branches[branchKey] ?? BranchReadCacheState()
+        return state.withLock { registry in
+            let seq = registry.nextSequence()
+            var branch = registry.branches[branchKey] ?? BranchReadCacheState()
+            branch.lastAccessSequence = seq
 
-            if let cached = branch.entries[entryKey],
+            if var cached = branch.entries[entryKey],
                cached.contentSHA256 == contentSHA256,
                cached.stepIndex <= stepIndex {
+                cached.accessSequence = seq
+                branch.entries[entryKey] = cached
+                registry.branches[branchKey] = branch
                 let stub = AgentCacheTokens.makeReadCacheStub(shortHash: shortHash, stepIndex: cached.stepIndex)
                 let originalTokens = HarnessTokens.estimateTokens(for: freshOutput)
                 let stubTokens = HarnessTokens.estimateTokens(for: stub)
-                if originalTokens > stubTokens {
-                    let saved = originalTokens - stubTokens
-                    return (output: stub, wasCacheHit: true, savedTokens: saved)
-                } else {
+                guard originalTokens > stubTokens else {
                     return (output: freshOutput, wasCacheHit: false, savedTokens: 0)
                 }
+                return (output: stub, wasCacheHit: true, savedTokens: originalTokens - stubTokens)
             }
 
+            let estimatedBytes = entryKey.toolName.utf8.count + entryKey.targetKey.utf8.count + contentSHA256.utf8.count
+            if let old = branch.entries[entryKey] {
+                registry.totalEstimatedBytes = max(0, registry.totalEstimatedBytes - old.estimatedBytes)
+            }
             branch.entries[entryKey] = CacheEntryValue(
                 stepIndex: stepIndex,
-                contentSHA256: contentSHA256
+                contentSHA256: contentSHA256,
+                accessSequence: seq,
+                estimatedBytes: estimatedBytes
             )
-            branches[branchKey] = branch
+            registry.totalEstimatedBytes += estimatedBytes
+            registry.branches[branchKey] = branch
+            registry.enforceQuotas(preserving: branchKey)
             return (output: freshOutput, wasCacheHit: false, savedTokens: 0)
         }
     }
@@ -92,17 +178,27 @@ package final class ToolOutputReadCacheStore: Sendable {
             guardSHA256: fileModificationGuardSHA256
         )
         let entryKey = CacheEntryKey(toolName: toolName, targetKey: targetKey)
+        let estimatedBytes = entryKey.toolName.utf8.count + entryKey.targetKey.utf8.count + contentSHA256.utf8.count
 
-        state.withLock { branches in
+        state.withLock { registry in
             for moduleKind in moduleKinds {
+                let seq = registry.nextSequence()
                 let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
-                var branch = branches[branchKey] ?? BranchReadCacheState()
+                var branch = registry.branches[branchKey] ?? BranchReadCacheState()
+                branch.lastAccessSequence = seq
                 let stepIndex = max(1, branch.currentStepIndex)
+                if let old = branch.entries[entryKey] {
+                    registry.totalEstimatedBytes = max(0, registry.totalEstimatedBytes - old.estimatedBytes)
+                }
                 branch.entries[entryKey] = CacheEntryValue(
                     stepIndex: stepIndex,
-                    contentSHA256: contentSHA256
+                    contentSHA256: contentSHA256,
+                    accessSequence: seq,
+                    estimatedBytes: estimatedBytes
                 )
-                branches[branchKey] = branch
+                registry.totalEstimatedBytes += estimatedBytes
+                registry.branches[branchKey] = branch
+                registry.enforceQuotas(preserving: branchKey)
             }
         }
     }
@@ -110,21 +206,20 @@ package final class ToolOutputReadCacheStore: Sendable {
     /// Инвалидирует записи `read_file` для затронутого пути и все записи `query_context` в сессии.
     package func invalidateFile(sessionID: UUID, relativePath: String) {
         let normalized = Self.normalizeRelativePath(relativePath)
-        state.withLock { branches in
-            for (branchKey, var branch) in branches where branchKey.sessionID == sessionID {
-                for (entryKey, _) in branch.entries {
+        state.withLock { registry in
+            for (branchKey, branch) in registry.branches where branchKey.sessionID == sessionID {
+                for entryKey in branch.entries.keys {
                     if entryKey.toolName == AgentToolTokens.readFileToolName {
                         let entryPath = entryKey.targetKey
                             .components(separatedBy: AgentCacheTokens.hashFragmentSeparator)
                             .first ?? entryKey.targetKey
                         if Self.normalizeRelativePath(entryPath) == normalized {
-                            _ = branch.entries.removeValue(forKey: entryKey)
+                            registry.removeEntry(entryKey, from: branchKey)
                         }
                     } else if entryKey.toolName == AgentToolTokens.queryContextToolName {
-                        _ = branch.entries.removeValue(forKey: entryKey)
+                        registry.removeEntry(entryKey, from: branchKey)
                     }
                 }
-                branches[branchKey] = branch
             }
         }
     }
@@ -136,30 +231,37 @@ package final class ToolOutputReadCacheStore: Sendable {
         moduleKind: AgentModelModuleKind
     ) {
         let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
-        state.withLock { branches in
-            guard var branch = branches[branchKey] else { return }
+        state.withLock { registry in
+            guard var branch = registry.branches[branchKey] else { return }
+            let branchBytes = branch.entries.values.reduce(0) { $0 + $1.estimatedBytes }
+            registry.totalEstimatedBytes = max(0, registry.totalEstimatedBytes - branchBytes)
             branch.entries.removeAll()
-            branches[branchKey] = branch
+            registry.branches[branchKey] = branch
         }
     }
 
     package func invalidateSession(_ sessionID: UUID) {
-        state.withLock { branches in
-            branches = branches.filter { $0.key.sessionID != sessionID }
+        state.withLock { registry in
+            let keys = registry.branches.keys.filter { $0.sessionID == sessionID }
+            for key in keys {
+                registry.removeBranch(key)
+            }
         }
     }
 
     package func invalidateAgent(sessionID: UUID, actorTag: AgentActorTag) {
-        state.withLock { branches in
-            branches = branches.filter { key, _ in
-                !(key.sessionID == sessionID && key.actorTag == actorTag)
+        state.withLock { registry in
+            let keys = registry.branches.keys.filter { $0.sessionID == sessionID && $0.actorTag == actorTag }
+            for key in keys {
+                registry.removeBranch(key)
             }
         }
     }
 
     package func invalidateAll() {
-        state.withLock { branches in
-            branches.removeAll()
+        state.withLock { registry in
+            registry.branches.removeAll()
+            registry.totalEstimatedBytes = 0
         }
     }
 
@@ -167,30 +269,30 @@ package final class ToolOutputReadCacheStore: Sendable {
     package func consumePendingReadMetricsAndAdvanceStep(
         branchKey: AgentBranchCacheKey
     ) -> (hitsCount: Int, savedTokens: Int) {
-        state.withLock { branches in
-            var branch = branches[branchKey] ?? BranchReadCacheState()
+        state.withLock { registry in
+            var branch = registry.branches[branchKey] ?? BranchReadCacheState()
             branch.currentStepIndex += 1
             let hits = branch.pendingHitsCount
             let saved = branch.pendingSavedTokens
             branch.pendingHitsCount = 0
             branch.pendingSavedTokens = 0
-            branches[branchKey] = branch
+            registry.branches[branchKey] = branch
             return (hits, saved)
         }
     }
 
     package func currentStepIndex(for branchKey: AgentBranchCacheKey) -> Int {
-        state.withLock { branches in
-            max(1, branches[branchKey]?.currentStepIndex ?? 1)
+        state.withLock { registry in
+            max(1, registry.branches[branchKey]?.currentStepIndex ?? 1)
         }
     }
 
     package func recordReadCacheHit(branchKey: AgentBranchCacheKey, savedTokens: Int) {
-        state.withLock { branches in
-            var branch = branches[branchKey] ?? BranchReadCacheState()
+        state.withLock { registry in
+            var branch = registry.branches[branchKey] ?? BranchReadCacheState()
             branch.pendingHitsCount += 1
             branch.pendingSavedTokens += max(0, savedTokens)
-            branches[branchKey] = branch
+            registry.branches[branchKey] = branch
         }
     }
 

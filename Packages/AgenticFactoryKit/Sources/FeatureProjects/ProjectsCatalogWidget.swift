@@ -11,6 +11,7 @@ import PresentationState
 /// Корневой виджет каталога проектов и разговоров для левой боковой панели `WorkbenchShell`.
 package struct ProjectsCatalogWidget: View {
     @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
     private let activeTab: WorkbenchLeadingSidebarTab
@@ -90,7 +91,11 @@ package struct ProjectsCatalogWidget: View {
                 tooltip: AppStrings.Projects.newConversationTooltip(manager: languageManager),
                 accessibilityID: AppAccessibilityIDs.Projects.newConversationButton
             ) {
-                projectsStore.beginNewChatDraft(projectID: nil)
+                if let dispatcher {
+                    dispatcher.dispatch(.beginNewChatDraft(projectID: nil))
+                } else {
+                    projectsStore.beginNewChatDraft(projectID: nil)
+                }
             }
         } else {
             headerActionButton(

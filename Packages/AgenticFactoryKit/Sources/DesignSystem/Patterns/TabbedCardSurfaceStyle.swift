@@ -118,5 +118,6 @@ struct TabbedCardInnerSurface: View {
                 shape
             }
         }
+        .drawingGroup(opaque: false)
     }
 }

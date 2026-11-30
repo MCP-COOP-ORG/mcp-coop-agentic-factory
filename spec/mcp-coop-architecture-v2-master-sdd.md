@@ -4,8 +4,8 @@
 > **Продукт:** **`MCP COOP`** (`MCP COOP.app`, `org.mcp-coop-1.mcp-coop`)
 > **Пакет и сборочное ядро:** `AgenticFactoryKit` (`App` + `17` модульных таргетов `Sources/` + `10` изолированных таргетов `Tests/`)
 > **Технологический стек:** macOS 26.0+, Swift 6.4 (`SwiftLanguageMode.v6`), `.strictMemorySafety()` (`SE-0458`), `NonisolatedNonsendingByDefault` (`SE-0461`), `InternalImportsByDefault` (`SE-0409`), `ExistentialAny`, SwiftUI + `@Observable` + точечные AppKit/WebKit капсулы, `Swift Testing`
-> **Актуальный статус верификации (`make verify`):** `6 / 6 PASS` (`615` Swift-файлов `<= 500L`, `511` тестов в `129` сьютах, `0` предупреждений компилятора, `0` находок `Periphery --strict`, `84` узла графа `.context/` с `errors=0 | warnings=0`)
-> **Дата актуализации:** `2026-11-25`
+> **Актуальный статус верификации (`make verify`):** `6 / 6 PASS` (`673` Swift-файлов `<= 500L`, `612` тестов в `145` сьютах, `0` предупреждений компилятора, `0` находок `Periphery --strict`, `86` узла графа `.context/` с `errors=0 | warnings=0`)
+> **Дата актуализации:** `2026-11-30`
 
 ---
 
@@ -15,11 +15,11 @@
 
 В отличие от монолитных Electron-оболочек или классических шаблонов Xcode, где бизнес-логика и UI смешиваются на главном потоке, архитектура `MCP COOP` опирается на **пять жёстких инженерных аксиом**, проверяемых компилятором Swift 6.4 и автоматическим 6-контурным гейтом:
 
-1. **Гибрид «Ультра-тонкий `App` + Единый Multi-Target SPM-пакет (`package` access)»:** исполняемый таргет `App/` (~75 строк суммарно на 3 файла) отвечает только за точку входа `@main`, габариты окна и хук завершения `NSApplication.willTerminateNotification`. Вся доменная модель, фоновый рантайм, песочница, дизайн-система и экранные фичи изолированы в `17` таргетах локального пакета `Packages/AgenticFactoryKit` и общаются через модификатор видимости `package` (`0` `public`-объявлений за пределами узкого фасада `AppComposition`).
+1. **Гибрид «Ультра-тонкий `App` + Единый Multi-Target SPM-пакет (`package` access)»:** исполняемый таргет `App/` (~75 строк суммарно на 3 файла) отвечает только за точку входа `@main`, габариты окна и хук корректного завершения `NSApplicationDelegate.applicationShouldTerminate -> .terminateLater` с асинхронным `AppEnvironmentContainer.shutdown()`. Вся доменная модель, фоновый рантайм, песочница, дизайн-система и экранные фичи изолированы в `17` таргетах локального пакета `Packages/AgenticFactoryKit` и общаются через модификатор видимости `package` (`0` `public`-объявлений за пределами узкого фасада `AppComposition`).
 2. **Асимметричная акторная изоляция без «MainActor Creep» (`SE-0461`):** фундамент и весь агентный бэкенд (`CommonFoundation`, `Domain`, `SystemHarness`, `PlatformServices`, `EngineSandbox`, `EngineContext`, `EngineRuntime`) компилируются в режиме `nonisolated` по умолчанию, тогда как реактивные сторы, дизайн-система и виджеты (`PresentationState`, `DesignSystem`, `Feature*`, `AppComposition`) имеют `.defaultIsolation(MainActor.self)`. Любой дисковый, Git, Keychain или AST-вызов из `AppComposition` обязан прыгать с `@MainActor` в фоновый пул через явные `@concurrent` функции.
 3. **Абсолютная развязка `UI <-> Engine` через реактивный мост `PresentationState`:** ни один экранный виджет `Feature*` не импортирует `Engine*` или `PlatformServices`, а также не импортирует соседние `Feature*` по горизонтали. Взаимодействие слоёв идёт строго через чистые структуры `Domain`, типизированные структуры-свидетели `*ActionPort` (`Struct Witnesses`), единый диспетчер намерений `WorkbenchEventDispatcher` и неизолированную шину доменных событий `AgentEventBus`.
 4. **Строгая капсуляция сторонних SDK (`SE-0409 InternalImportsByDefault`):** внешние зависимости никогда не протекают в межмодульные сигнатуры — `MCP` (`swift-sdk`) заперт внутри `EngineRuntime`, `Containerization` — внутри `EngineSandbox`, `SwiftTerm` — внутри `FeatureTerminal`, `STTextView` — внутри `FeatureSourceControl`.
-5. **Слотовый UI-конструктор (`WorkbenchShell`) и Zero-Hardcode дисциплина:** `100%` палитр (`ThemePalette`, `24` семантических слота), метрик (`DSSpacing`, `DSRadius`, `DSTypography`), иконок (`AppSymbols`) и двуязычных строк EN/RU (`Localizable.xcstrings`, `1013` ключей через `Bundle.module`) централизованы в `DesignSystem`. Каждый `.swift`-файл удерживается в потолке `<= 500` строк (`function_body_length <= 55`, `0` `// periphery:ignore`).
+5. **Слотовый UI-конструктор (`WorkbenchShell`) и Zero-Hardcode дисциплина:** `100%` палитр (`ThemePalette`, `24` семантических слота), метрик (`DSSpacing`, `DSRadius`, `DSTypography`), иконок (`AppSymbols`) и двуязычных строк EN/RU (`Localizable.xcstrings`, `1069` ключей через `Bundle.module`) централизованы в `DesignSystem`. Каждый `.swift`-файл удерживается в потолке `<= 500` строк (`function_body_length <= 55`, `0` `// periphery:ignore`).
 
 ---
 
@@ -115,7 +115,7 @@ flowchart TD
 
 | Слой | Модуль | Изоляция | Зависимости (`Package.swift`) | Архитектурная роль и жёсткие границы |
 | :--- | :--- | :---: | :--- | :--- |
-| **Entry** | `App` (`MCP COOP`) | `@MainActor` | `AgenticFactoryKit` (`AppComposition`) | Точка входа `@main`, окно `1200×760`, меню `WorkbenchSidebarCommands` и хук `willTerminateNotification -> environment.shutdown()`. |
+| **Entry** | `App` (`MCP COOP`) | `@MainActor` | `AgenticFactoryKit` (`AppComposition`) | Точка входа `@main`, окно `1200×760`, меню `WorkbenchSidebarCommands` и хук `NSApplicationDelegate.applicationShouldTerminate -> .terminateLater -> environment.shutdown()`. |
 | **L1** | `CommonFoundation` | `nonisolated` | `Foundation`, `Synchronization`, `CryptoKit` | Базовые примитивы без бизнес-специфики: `MutexBox`, `AtomicCounter`, `CoalescingGate`, `SHA256Digest`, `MetricFormatters`. |
 | **L1** | `Domain` | `nonisolated` | `CommonFoundation` | Чистые `Sendable`-сущности, Value Objects, доменные ошибки (`DomainErrorDescribable`) и протоколы внешних адаптеров (`0%` UI/I/O). |
 | **L2** | `SystemHarness` | `nonisolated` | `Domain` (+ `Resources/Dataset`) | Загрузчик и компилятор встроенных системных инструкций, когнитивных маршрутов и паспортов отряда `[MA]` / `[SA-1..N]` через `Bundle.module`. |
@@ -134,7 +134,7 @@ flowchart TD
 | **L4** | `FeatureSettings` | `@MainActor` | `Domain`, `PresentationState`, `DesignSystem` | Единое модальное окно настроек: профиль, тема/язык, каталог LLM-моделей и API-ключей, MCP-коннекторы, квоты `Micro-VM`, `Zero-Secret` и политики проекта. |
 | **L5** | `AppComposition` | `@MainActor` + `@concurrent` | Все `16` внутренних модулей пакета | Единственный `public`-фасад для `App/`: сборка `RuntimeServiceGraph`, боевые адаптеры `Live*Ports` с выносом I/O в `@concurrent`, `RuntimeEventStreamBinder`, `WorkbenchRootView` и `WorkbenchModalHostModifier`. |
 
-Параллельно с `17` продуктовыми таргетами пакет включает **`10` автономных тест-таргетов `Swift Testing`** (`CommonFoundationTests`, `DomainTests`, `PlatformServicesTests`, `EngineSandboxTests`, `EngineContextTests`, `EngineRuntimeTests`, `PresentationStateTests`, `DesignSystemTests`, `AppCompositionTests`, `FeaturesTests`), выполняющих **`511` тестов без запуска `.app` (`0 TEST_HOST`)**.
+Параллельно с `17` продуктовыми таргетами пакет включает **`10` автономных тест-таргетов `Swift Testing`** (`CommonFoundationTests`, `DomainTests`, `PlatformServicesTests`, `EngineSandboxTests`, `EngineContextTests`, `EngineRuntimeTests`, `PresentationStateTests`, `DesignSystemTests`, `AppCompositionTests`, `FeaturesTests`), выполняющих **`612` тестов без запуска `.app` (`0 TEST_HOST`)**.
 
 ---
 
@@ -437,7 +437,7 @@ sequenceDiagram
    - Закрывает висящие модальные эскалации сессии (`ModalRouter.cancelEscalations`);
    - Очищает сессионные правила разрешений, токены `SandboxEgressProxyService`, плейсхолдеры `ZeroSecretGatewayService`, тёплые Linux-контейнеры `AppleContainerSandboxRuntime`, `WKWebView` и staging-каталоги `BrowserSessionRegistry` (`cleanupBrowserSession`), а также отключает проектные `MCP`-серверы;
    - Выгружает PTY-процесс из `TerminalSessionPool`, очищает буферы `ChatSessionStore` / `PromptComposerStore` / `OrchestrationStore` и удаляет директорию сессии и временные `Worktree`/снапшоты с диска.
-2. **Завершение приложения (`AgenticFactoryApp -> NSApplication.willTerminateNotification -> AppEnvironmentContainer.shutdown()`):**
+2. **Завершение приложения (`AgenticFactoryApp -> NSApplicationDelegate.applicationShouldTerminate (.terminateLater) -> AppEnvironmentContainer.shutdown()`):**
    - Останавливает `RuntimeEventStreamBinder` и отменяет все эскалации `ModalRouter`;
    - Завершает микрофонную сессию `SpeechAnalyzerService`, все PTY-процессы `TerminalSessionPool.shared.evictAll()` и все `WKWebView` в `BrowserSessionRegistry.invalidateAll()`;
    - Штатно гасит `MCPSessionPool.disconnectAll()`, `SandboxEgressProxyService.stop()`, пул виртуальных машин `AppleContainerSandboxRuntime.shutdownAll()` и `AgentKernel.shutdown()` (с автоочисткой пустых `Scratch`-папок).
@@ -454,7 +454,7 @@ sequenceDiagram
 | 2 | **P0** | Гонки / UDF | При клике `S1 -> S2` композер переключался сразу, а `ChatSessionStore` держал `S1` до чтения диска; нажатие `Enter` отправляло текст `S2` в `S1`, а живые события `S2` терялись. | Добавлен `prepareForSessionSwitch`, буфер `pendingHydrationEvents` с идемпотентным реплеем после `loadTimeline` и явный проброс `sessionID` из `.submitCurrentPrompt(sessionID:)`. | `MultiSessionIsolationTests` |
 | 3 | **P0** | Память / Concurrency | Ожидание эскалации шло без `withTaskCancellationHandler`, `cancelTurn` не снимал модалку, а дубликат `request.id` в `ModalRouter` терял `CheckedContinuation`. | Добавлены `withTaskCancellationHandler`, `ModalRouter.cancelEscalation(id:)`, коалесценция массива `handlers[]` на дубликатах `id` и сброс эскалаций в `cancelTurn` / `stopMainAgentCascade`. | `EgressDomainAuthorizationTests`, `ModalAndSettingsStoresTests` |
 | 4 | **P0** | Чистота UI / Локализация | Кнопка поиска в шапке боевого окна открывала dev-стенд `.experimentalModalV2` с хардкодом строк и инъекцией фейковой эскалации. | Кейс `.experimentalModalV2` удалён из `ModalRouter` и `WorkbenchModalHostModifier`; кнопка поиска в `WorkbenchRootView` открывает сайдбар и фокусирует поле поиска (`navigationSearchHandler`). | `make audit`, `Periphery --strict` |
-| 5 | **P1** | Память / Ресурсы | Удаление сессии не вызывало `cleanupBrowserSession` (утечка `WKWebView`), а при `⌘Q` не вызывался `AppEnvironmentContainer.shutdown()`. | `cleanupBrowserSession` встроен в `SessionLifecycleCoordinator.deleteSessionCompletely`; добавлены `BrowserSessionRegistry.invalidateAll()` и `TerminalSessionPool.evictAll()`, подключён `willTerminateNotification`. | `EgressDomainAuthorizationTests` |
+| 5 | **P1** | Память / Ресурсы | Удаление сессии не вызывало `cleanupBrowserSession` (утечка `WKWebView`), а при `⌘Q` не вызывался `AppEnvironmentContainer.shutdown()`. | `cleanupBrowserSession` встроен в `SessionLifecycleCoordinator.deleteSessionCompletely`; добавлены `BrowserSessionRegistry.invalidateAll()` и `TerminalSessionPool.evictAll()`, подключён `NSApplicationDelegate.applicationShouldTerminate` (`.terminateLater` + graceful `shutdown()`). | `EgressDomainAuthorizationTests` |
 | 6 | **P1** | Runtime / Speech | Ошибки потока `SpeechAnalyzerService` глотались в пустом `catch {}` (вечный статус `.recording`), а `onTermination` старой сессии останавливал новую запись. | Добавлен токен `activeRecordingToken` для защиты `onTermination` и метод `PromptComposerStore.applyVoiceFailure(_:)`, переводящий стор в `.failed(...)`. | `PlatformServicesTests`, `PresentationStateTests` |
 | 7 | **P1** | Главный поток (`SE-0461`) | В `AppComposition` на `@MainActor` синхронно читался Keychain в `init()` (`ZeroSecretGateway`) и вызывались дисковые сторы и сканеры харнесса/графа. | Прогрев `ZeroSecretGatewayService` вынесен из `init()` в фоновый шаг `bootstrap()`; все обращения к `modelCatalogStore`, `projectConfigStore`, `catalogService`, `harnessScanner`, `contextGraphScanner` переведены в `@concurrent`. | `AppCompositionTests` |
 | 8 | **P1** | UDF / SSOT | `AppWorkspaceContext` не читался во View (`0` вхождений), а выбор и удаление сессий в `FeatureProjects` шли в обход `WorkbenchEventDispatcher`. | `SessionTreeRowView` переведён на чтение `AppWorkspaceContext` и маршрутизацию `.selectSession` / `.deleteSession` через `WorkbenchEventDispatcher`; `.selectActor` синхронизирует все сторы. | `PresentationStateTests`, `FeaturesTests` |
@@ -474,10 +474,10 @@ sequenceDiagram
 
 | Контур | Инструмент | Проверяемые инварианты | Фактический результат |
 | :---: | :--- | :--- | :---: |
-| **1** | `kit_audit_engine.py` + `PMD CPD` + `03-context-check.py --strict` | Потолок `<= 500` строк на файл, канонические 4-строчные шапки `ABOUTME`, запрет `public` вне `AppComposition`, запрет `// periphery:ignore` и обходов `swiftlint:disable`, `100%` EN/RU паритет `1013` ключей `Localizable.xcstrings`, отсутствие дублей кода (`>= 100` токенов) и `7` контуров целостности графа `.context/` (`84` узла, `504` исходных и `111` тестовых файлов). | **PASS (`0` issues, `0` warnings)** |
-| **2** | `SwiftFormat --lint` | Единообразное форматирование Swift 6.4 по всем `615` файлам `App`, `Sources` и `Tests`. | **PASS (`0` violations)** |
+| **1** | `kit_audit_engine.py` + `PMD CPD` + `03-context-check.py --strict` | Потолок `<= 500` строк на файл, канонические 4-строчные шапки `ABOUTME`, запрет `public` вне `AppComposition`, запрет `// periphery:ignore` и обходов `swiftlint:disable`, `100%` EN/RU паритет `1069` ключей `Localizable.xcstrings`, отсутствие дублей кода (`>= 100` токенов) и `7` контуров целостности графа `.context/` (`86` узлов, `547` исходных и `126` тестовых файлов). | **PASS (`0` issues, `0` warnings)** |
+| **2** | `SwiftFormat --lint` | Единообразное форматирование Swift 6.4 по всем `673` файлам `App`, `Sources` и `Tests`. | **PASS (`0` violations)** |
 | **3** | `SwiftLint --strict` | Цикломатическая сложность `<= 10`, длина функций `<= 55`, замыканий `<= 45`, число параметров `<= 5`, `0` force-unwrap/try/cast и отсутствие магических констант вне `*Tokens`. | **PASS (`0` violations)** |
-| **4** | `swift test` (`Swift Testing`) | Параллельный прогон всех `10` изолированных модульных тест-таргетов без запуска `.app`. | **PASS (`511` tests / `129` suites)** |
+| **4** | `swift test` (`Swift Testing`) | Параллельный прогон всех `10` изолированных модульных тест-таргетов без запуска `.app`. | **PASS (`612` tests / `145` suites)** |
 | **5** | `xcodebuild` (`AgenticFactoryApp`) | Полная сборка нативного бандла `MCP COOP.app` со строгой проверкой памяти `.strictMemorySafety()` (`SE-0458`) и конкурентности (`SE-0461`). | **PASS (`0` warnings)** |
 | **6** | `Periphery --strict` + `SwiftLint Analyze` | Полнографовый поиск неиспользуемых типов, методов, свойств и лишних `import` по индексу компилятора. | **PASS (`0` findings)** |
 

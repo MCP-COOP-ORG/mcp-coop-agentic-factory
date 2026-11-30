@@ -196,7 +196,7 @@ extension LiveProjectsAndSettingsPorts {
 
         var configuredIDs: Set<UUID> = []
         for model in modelCatalog.models {
-            if let key = try? llmKeychainStore.loadAPIKey(forModelID: model.id),
+            if let key = try? await llmKeychainStore.loadAPIKeyNonBlocking(forModelID: model.id),
                !key.isEmpty {
                 configuredIDs.insert(model.id)
             }
@@ -210,7 +210,7 @@ extension LiveProjectsAndSettingsPorts {
         modelID: UUID,
         apiKey: String
     ) async throws {
-        try store.saveAPIKey(apiKey, forModelID: modelID)
+        try await store.saveAPIKeyNonBlocking(apiKey, forModelID: modelID)
     }
 
     @concurrent
@@ -218,7 +218,7 @@ extension LiveProjectsAndSettingsPorts {
         store: any LLMKeychainStoring,
         modelID: UUID
     ) async throws {
-        try store.deleteAPIKey(forModelID: modelID)
+        try await store.deleteAPIKeyNonBlocking(forModelID: modelID)
     }
 
     @concurrent
@@ -226,7 +226,7 @@ extension LiveProjectsAndSettingsPorts {
         store: any LLMKeychainStoring,
         modelID: UUID
     ) async -> Bool {
-        guard let stored = try? store.loadAPIKey(forModelID: modelID) else {
+        guard let stored = try? await store.loadAPIKeyNonBlocking(forModelID: modelID) else {
             return false
         }
         return !stored.isEmpty

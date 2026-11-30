@@ -55,14 +55,45 @@ package final class BranchPromptCacheCoordinator: Sendable {
         var pinnedUntrackedPaths: Set<String>
         var lastStepCompletedAt: Date?
         var compactedPassportsByToolCallID: [String: String] = [:]
+        var compactedOrder: [String] = []
+        var lastAccessSequence: UInt64 = 0
+    }
+
+    private struct CoordinatorState: Sendable {
+        var branches: [AgentBranchCacheKey: BranchState] = [:]
+        var nextAccessSequence: UInt64 = 0
+        let maxBranches: Int
+        let maxCompactedPassportsPerBranch: Int
+
+        mutating func nextSequence() -> UInt64 {
+            nextAccessSequence &+= 1
+            return nextAccessSequence
+        }
+
+        mutating func evictExcessBranches(preserving pinnedKey: AgentBranchCacheKey) {
+            while branches.count > maxBranches {
+                let candidates = branches.keys.filter { $0 != pinnedKey }
+                guard let victim = candidates.min(by: {
+                    (branches[$0]?.lastAccessSequence ?? 0) < (branches[$1]?.lastAccessSequence ?? 0)
+                }) else { break }
+                branches.removeValue(forKey: victim)
+            }
+        }
     }
 
     private let nowProvider: @Sendable () -> Date
-    private let state: MutexBox<[AgentBranchCacheKey: BranchState]>
+    private let state: MutexBox<CoordinatorState>
 
-    package init(nowProvider: @escaping @Sendable () -> Date = { Date() }) {
+    package init(
+        nowProvider: @escaping @Sendable () -> Date = { Date() },
+        maxBranches: Int = AgentCacheTokens.promptCacheMaxBranches,
+        maxCompactedPassportsPerBranch: Int = AgentCacheTokens.promptCacheMaxCompactedPassportsPerBranch
+    ) {
         self.nowProvider = nowProvider
-        self.state = MutexBox([:])
+        self.state = MutexBox(CoordinatorState(
+            maxBranches: max(1, maxBranches),
+            maxCompactedPassportsPerBranch: max(1, maxCompactedPassportsPerBranch)
+        ))
     }
 
     /// Подготавливает эффективный префикс шага и определяет температурное состояние серверного KV-кеша.
@@ -85,10 +116,15 @@ package final class BranchPromptCacheCoordinator: Sendable {
             untracked: currentUntracked
         )
 
-        return state.withLock { branches in
-            guard let branch = branches[key], let lastCompleted = branch.lastStepCompletedAt else {
+        return state.withLock { coordinator in
+            let seq = coordinator.nextSequence()
+            defer {
+                coordinator.branches[key]?.lastAccessSequence = seq
+                coordinator.evictExcessBranches(preserving: key)
+            }
+            guard let branch = coordinator.branches[key], let lastCompleted = branch.lastStepCompletedAt else {
                 return Self.prepareColdStart(
-                    branches: &branches,
+                    branches: &coordinator.branches,
                     key: key,
                     now: now,
                     candidateSystemPrompt: candidateSystemPrompt,
@@ -98,7 +134,7 @@ package final class BranchPromptCacheCoordinator: Sendable {
 
             if now.timeIntervalSince(lastCompleted) < AgentCacheTokens.hotCacheTTLSeconds {
                 return Self.prepareHotStep(
-                    branches: &branches,
+                    branches: &coordinator.branches,
                     key: key,
                     branch: branch,
                     now: now,
@@ -107,7 +143,7 @@ package final class BranchPromptCacheCoordinator: Sendable {
             }
 
             return Self.prepareExpiredStep(
-                branches: &branches,
+                branches: &coordinator.branches,
                 key: key,
                 branch: branch,
                 now: now,
@@ -142,7 +178,8 @@ package final class BranchPromptCacheCoordinator: Sendable {
             pinnedNodeInfo: signature.nodeInfo,
             pinnedUntrackedPaths: signature.untracked,
             lastStepCompletedAt: now,
-            compactedPassportsByToolCallID: branches[key]?.compactedPassportsByToolCallID ?? [:]
+            compactedPassportsByToolCallID: branches[key]?.compactedPassportsByToolCallID ?? [:],
+            compactedOrder: branches[key]?.compactedOrder ?? []
         )
         return BranchPrefixPreparationResult(
             effectiveSystemPrompt: candidateSystemPrompt,
@@ -238,8 +275,8 @@ package final class BranchPromptCacheCoordinator: Sendable {
         to messages: [LLMChatMessage],
         branchKey: AgentBranchCacheKey
     ) -> [LLMChatMessage] {
-        let passports = state.withLock { branches in
-            branches[branchKey]?.compactedPassportsByToolCallID ?? [:]
+        let passports = state.withLock { coordinator in
+            coordinator.branches[branchKey]?.compactedPassportsByToolCallID ?? [:]
         }
         guard !passports.isEmpty else { return messages }
         return messages.map { msg in
@@ -255,8 +292,9 @@ package final class BranchPromptCacheCoordinator: Sendable {
         from compactedMessages: [LLMChatMessage],
         branchKey: AgentBranchCacheKey
     ) {
-        state.withLock { branches in
-            var branch = branches[branchKey] ?? BranchState(
+        state.withLock { coordinator in
+            let seq = coordinator.nextSequence()
+            var branch = coordinator.branches[branchKey] ?? BranchState(
                 pinnedSystemPrompt: nil,
                 pinnedToolsSignature: "",
                 pinnedContextGraphDigest: "",
@@ -264,24 +302,33 @@ package final class BranchPromptCacheCoordinator: Sendable {
                 pinnedUntrackedPaths: [],
                 lastStepCompletedAt: nil
             )
+            branch.lastAccessSequence = seq
             for msg in compactedMessages {
                 if let callID = msg.toolCallID, msg.content.hasPrefix(AgentCacheTokens.compactedPrefix) {
+                    if branch.compactedPassportsByToolCallID[callID] == nil {
+                        branch.compactedOrder.append(callID)
+                    }
                     branch.compactedPassportsByToolCallID[callID] = msg.content
                 }
             }
-            branches[branchKey] = branch
+            while branch.compactedOrder.count > coordinator.maxCompactedPassportsPerBranch {
+                let evictedCallID = branch.compactedOrder.removeFirst()
+                branch.compactedPassportsByToolCallID.removeValue(forKey: evictedCallID)
+            }
+            coordinator.branches[branchKey] = branch
+            coordinator.evictExcessBranches(preserving: branchKey)
         }
     }
 
     package func invalidateSession(_ sessionID: UUID) {
-        state.withLock { branches in
-            branches = branches.filter { $0.key.sessionID != sessionID }
+        state.withLock { coordinator in
+            coordinator.branches = coordinator.branches.filter { $0.key.sessionID != sessionID }
         }
     }
 
     package func invalidateAgent(sessionID: UUID, actorTag: AgentActorTag) {
-        state.withLock { branches in
-            branches = branches.filter { key, _ in
+        state.withLock { coordinator in
+            coordinator.branches = coordinator.branches.filter { key, _ in
                 !(key.sessionID == sessionID && key.actorTag == actorTag)
             }
         }
@@ -294,8 +341,8 @@ package final class BranchPromptCacheCoordinator: Sendable {
     ) -> Bool {
         let now = nowProvider()
         let key = AgentBranchCacheKey(sessionID: sessionID, actorTag: actorTag, moduleKind: moduleKind)
-        return state.withLock { branches in
-            guard let lastCompleted = branches[key]?.lastStepCompletedAt else {
+        return state.withLock { coordinator in
+            guard let lastCompleted = coordinator.branches[key]?.lastStepCompletedAt else {
                 return false
             }
             return now.timeIntervalSince(lastCompleted) < AgentCacheTokens.hotCacheTTLSeconds
@@ -303,8 +350,8 @@ package final class BranchPromptCacheCoordinator: Sendable {
     }
 
     package func invalidateAll() {
-        state.withLock { branches in
-            branches.removeAll()
+        state.withLock { coordinator in
+            coordinator.branches.removeAll()
         }
     }
 

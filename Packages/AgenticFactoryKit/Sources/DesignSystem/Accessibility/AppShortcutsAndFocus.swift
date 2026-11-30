@@ -78,6 +78,10 @@ package extension View {
                 window.makeFirstResponder(self)
             }
         }
+
+        isolated deinit {
+            NotificationCenter.default.removeObserver(self)
+        }
     }
 #endif
 

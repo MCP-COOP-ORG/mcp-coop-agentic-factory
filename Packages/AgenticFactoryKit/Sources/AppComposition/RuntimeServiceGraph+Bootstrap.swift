@@ -32,7 +32,6 @@ extension RuntimeServiceGraph {
             explicitProfileRootURL: profileRootURL,
             environmentOverride: environmentOverride
         )
-        try? SandboxTokens.bootstrapUserProfileHierarchy(homeDirectoryURL: resolvedPaths.homeDirectoryURL)
         let profileStore = AppProfileStore(userDefaults: userDefaults)
         let languageManager = LanguageManager(profileStore: profileStore, defaultLanguage: profileStore.languageCode)
         let keychains = resolveKeychains(
@@ -214,6 +213,9 @@ extension RuntimeServiceGraph {
                 )
                 let resolution = await bridge.resolveCommandEscalation(request)
                 return resolution.isApproved
+            },
+            activeTurnChecker: { [weak securityPolicyBox] sessionID in
+                securityPolicyBox?.coordinator?.workbench?.projects.runningSessionIDs.contains(sessionID) ?? false
             }
         )
     }
@@ -267,9 +269,15 @@ extension RuntimeServiceGraph {
         gateway: ZeroSecretGatewayService,
         mcpKeychain: any MCPKeychainStoring
     ) async {
-        let resolvedBindings = ZeroSecretGatewayService.defaultServiceBindings { account in
-            (try? mcpKeychain.loadServerSecret(serverID: account, keyName: account))?.isEmpty == false
+        let baseBindings = ZeroSecretGatewayService.defaultServiceBindings { _ in false }
+        var configuredAccounts: Set<String> = []
+        for account in baseBindings.map(\.keychainAccount) {
+            if let secret = try? await mcpKeychain.loadServerSecretNonBlocking(serverID: account, keyName: account),
+               !secret.isEmpty {
+                configuredAccounts.insert(account)
+            }
         }
+        let resolvedBindings = ZeroSecretGatewayService.defaultServiceBindings { configuredAccounts.contains($0) }
         await gateway.updateBindings(resolvedBindings)
     }
 
@@ -281,7 +289,8 @@ extension RuntimeServiceGraph {
         let mcpSessionPool = makeMCPSessionPool(
             keychain: core.mcpKeychain,
             bridge: bridge,
-            egressProxyService: ws.egressProxyService
+            egressProxyService: ws.egressProxyService,
+            auditLogger: ws.auditLogger
         )
         let mcpResourceAttacher = MCPResourceAttachmentService(
             sessionPool: mcpSessionPool,
@@ -397,7 +406,8 @@ extension RuntimeServiceGraph {
     private static func makeMCPSessionPool(
         keychain: any MCPKeychainStoring,
         bridge: RuntimeEscalationBridge,
-        egressProxyService: SandboxEgressProxyService
+        egressProxyService: SandboxEgressProxyService,
+        auditLogger: any SecurityAuditLogging
     ) -> MCPSessionPool {
         MCPSessionPool(
             keychain: keychain,
@@ -412,7 +422,8 @@ extension RuntimeServiceGraph {
             },
             domainAuthorizer: { @Sendable [egressProxyService] domain, port, sessionID in
                 await egressProxyService.authorizeDomain(domain, port: port, sessionID: sessionID)
-            }
+            },
+            auditLogger: auditLogger
         )
     }
 

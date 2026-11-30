@@ -4,9 +4,9 @@
 // CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
 
 package import Domain
+package import EngineSandbox
 package import Foundation
 internal import MCP
-import EngineSandbox
 import Synchronization
 
 /// Доменные ошибки выполнения операций пула MCP-сессий без утечки типов SDK `MCP`.
@@ -57,6 +57,12 @@ enum MCPSessionPoolTokens: Sendable {
     static let toolCallTimeoutErrorPrefix = "MCP operation timed out after "
     static let millisecondsSuffix = " ms"
     static let zeroPromptsCount = 0
+    static let maxCachedRoots = 16
+    static let maxCachedOtherWorkspaces = 2
+    static let rugPullDetectedPrefix = "MCP tool schema changed unexpectedly (possible rug-pull): "
+    static let rugPullAuditSummary = "MCP tool schema mutation blocked"
+    static let expectedHashMetadataKey = "expected_hash"
+    static let observedHashMetadataKey = "observed_hash"
 }
 
 /// Ключ изоляции MCP-сессии по корню рабочей области и идентификатору сервера.
@@ -72,13 +78,17 @@ package actor MCPSessionPool: MCPSessionPooling {
     let handshakeTimeoutMilliseconds: Int
     private let toolCallTimeoutMilliseconds: Int
     var activeRootsByPath: [String: URL] = [:]
+    var activeRootAccessOrder: [String] = []
     var activeRoots: [URL] {
         activeRootsByPath.keys.sorted().compactMap { activeRootsByPath[$0] }
     }
 
     var sessions: [MCPSessionPoolKey: (client: Client, transport: any Transport)] = [:]
+    var sessionAccessSequenceByKey: [MCPSessionPoolKey: UInt64] = [:]
+    var nextSessionAccessSequence: UInt64 = 0
     var snapshotsByKey: [MCPSessionPoolKey: MCPServerSessionSnapshot] = [:]
     var connectedDescriptorsByKey: [MCPSessionPoolKey: HarnessEntityDescriptor] = [:]
+    var pinnedToolSchemaHashesByKey: [MCPSessionPoolKey: String] = [:]
     var inFlightConnections: [MCPSessionPoolKey: Task<MCPServerSessionSnapshot, Never>] = [:]
     var connectionEpochsByKey: [MCPSessionPoolKey: UInt64] = [:]
     var latestWorkspaceRootPath: String = ""
@@ -86,6 +96,7 @@ package actor MCPSessionPool: MCPSessionPooling {
     var egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)?
     var sessionScopedProxyEndpointProvider: (@Sendable (UUID?) async -> SandboxEgressProxyEndpoint?)?
     var domainAuthorizer: (@Sendable (_ domain: String, _ port: UInt16, _ sessionID: UUID?) async -> Bool)?
+    let auditLogger: any SecurityAuditLogging?
 
     package init(
         keychain: any MCPKeychainStoring,
@@ -94,7 +105,8 @@ package actor MCPSessionPool: MCPSessionPooling {
         escalationHandler: (@Sendable (MCPUserEscalationRequest) async -> Bool)? = nil,
         egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
         sessionScopedProxyEndpointProvider: (@Sendable (UUID?) async -> SandboxEgressProxyEndpoint?)? = nil,
-        domainAuthorizer: (@Sendable (_ domain: String, _ port: UInt16, _ sessionID: UUID?) async -> Bool)? = nil
+        domainAuthorizer: (@Sendable (_ domain: String, _ port: UInt16, _ sessionID: UUID?) async -> Bool)? = nil,
+        auditLogger: any SecurityAuditLogging? = nil
     ) {
         self.keychain = keychain
         self.handshakeTimeoutMilliseconds = handshakeTimeoutMilliseconds
@@ -103,6 +115,7 @@ package actor MCPSessionPool: MCPSessionPooling {
         self.egressProxyEndpointProvider = egressProxyEndpointProvider
         self.sessionScopedProxyEndpointProvider = sessionScopedProxyEndpointProvider
         self.domainAuthorizer = domainAuthorizer
+        self.auditLogger = auditLogger
     }
 
     // swiftlint:disable:next async_without_await
@@ -124,10 +137,12 @@ package actor MCPSessionPool: MCPSessionPooling {
         let staleKeys = sessions.keys.filter { $0.workspaceRootPath == rootPath && !activeIDs.contains($0.serverID) }
         for key in staleKeys {
             await disconnectSession(for: key)
+            pinnedToolSchemaHashesByKey.removeValue(forKey: key)
         }
         for server in servers {
             _ = await connectOrCheckServer(server: server, workspaceAuthority: workspaceAuthority)
         }
+        await pruneStaleRootsAndIdleProjectSessions(keepingRootPath: rootPath)
         return snapshots(forWorkspaceRootPath: rootPath, includeOtherWorkspacesFallback: false)
     }
 
@@ -193,6 +208,7 @@ package actor MCPSessionPool: MCPSessionPooling {
         for key in matchingKeys {
             await disconnectSession(for: key)
             snapshotsByKey.removeValue(forKey: key)
+            pinnedToolSchemaHashesByKey.removeValue(forKey: key)
         }
         if latestWorkspaceRootPath == canonical {
             latestWorkspaceRootPath = ""
@@ -209,6 +225,8 @@ package actor MCPSessionPool: MCPSessionPooling {
         }
         snapshotsByKey.removeAll()
         connectedDescriptorsByKey.removeAll()
+        pinnedToolSchemaHashesByKey.removeAll()
+        sessionAccessSequenceByKey.removeAll()
     }
 
     package func callTool(
@@ -339,11 +357,14 @@ package actor MCPSessionPool: MCPSessionPooling {
         var didAddNewRoot = false
         for root in roots {
             let canonical = root.resolvingSymlinksInPath().standardizedFileURL
+            activeRootAccessOrder.removeAll { $0 == canonical.path }
+            activeRootAccessOrder.append(canonical.path)
             if activeRootsByPath[canonical.path] == nil {
                 activeRootsByPath[canonical.path] = canonical
                 didAddNewRoot = true
             }
         }
+        pruneStaleRoots(keepingRootPath: latestWorkspaceRootPath)
         guard didAddNewRoot else { return }
         for (_, entry) in sessions {
             try? await entry.client.notifyRootsChanged()
@@ -401,11 +422,13 @@ package actor MCPSessionPool: MCPSessionPooling {
                 .path
             let exactKey = MCPSessionPoolKey(workspaceRootPath: canonical, serverID: serverID)
             if let exact = sessions[exactKey] {
+                touchSessionAccess(exactKey)
                 return (exactKey, exact.client, exact.transport)
             }
         }
         let globalKey = MCPSessionPoolKey(workspaceRootPath: "", serverID: serverID)
         guard let global = sessions[globalKey] else { return nil }
+        touchSessionAccess(globalKey)
         return (globalKey, global.client, global.transport)
     }
 
@@ -425,7 +448,7 @@ package actor MCPSessionPool: MCPSessionPooling {
         return result
     }
 
-    private static func normalizedRootPath(for workspaceAuthority: WorkspaceAuthority?) -> String {
+    static func normalizedRootPath(for workspaceAuthority: WorkspaceAuthority?) -> String {
         workspaceAuthority?.rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL.path ?? ""
     }
 
@@ -454,29 +477,7 @@ package actor MCPSessionPool: MCPSessionPooling {
               case .connected = existingSnapshot.status else {
             return nil
         }
+        touchSessionAccess(key)
         return existingSnapshot
-    }
-
-    func checkMissingSecretsSnapshot(
-        server: HarnessEntityDescriptor,
-        transportKind: HarnessMCPTransportKind,
-        envKeys: [String],
-        poolKey: MCPSessionPoolKey
-    ) -> MCPServerSessionSnapshot? {
-        let missingKeys = envKeys.filter {
-            (try? keychain.loadServerSecret(serverID: server.id, keyName: $0))?.isEmpty ?? true
-        }
-        guard !missingKeys.isEmpty else { return nil }
-        let reason = "\(MCPSessionPoolTokens.missingSecretsPrefix)\(missingKeys.joined(separator: HarnessTokens.commaSeparator))"
-        let snap = MCPServerSessionSnapshot(
-            serverID: server.id,
-            serverTitle: server.title,
-            scope: server.scope,
-            transport: transportKind,
-            requiredEnvKeys: envKeys,
-            status: .authRequired(reason: reason)
-        )
-        snapshotsByKey[poolKey] = snap
-        return snap
     }
 }

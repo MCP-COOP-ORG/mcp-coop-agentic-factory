@@ -356,6 +356,9 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
 
     func appendUnique(_ value: String, to array: inout [String]) {
         guard !value.isEmpty, !array.contains(value) else { return }
+        if array.count >= SandboxTokens.maxBrowserTelemetryEntries {
+            array.removeFirst(array.count - SandboxTokens.maxBrowserTelemetryEntries + 1)
+        }
         array.append(value)
     }
 

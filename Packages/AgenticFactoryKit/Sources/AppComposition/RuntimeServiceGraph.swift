@@ -233,17 +233,25 @@ package final class RuntimeServiceGraph {
         autoCleanPreviousEmptyScratch: Bool? = nil
     ) async -> UUID? {
         if await kernel.sessions[manifest.sessionID] != nil {
+            await kernel.touchSessionAccess(manifest.sessionID)
             return nil
         }
-        let previousSessionIDs = await Set(kernel.sessions.keys)
         let shouldClean = autoCleanPreviousEmptyScratch ?? profileStore.autoCleanEmptyScratchSessions
         guard await (try? kernel.restoreOrBootstrapSession(
             preferredSessionID: manifest.sessionID,
             title: manifest.title,
             autoCleanPreviousEmptyScratch: shouldClean
         )) != nil, shouldClean else { return nil }
-        let remainingSessionIDs = await Set(kernel.sessions.keys)
-        return previousSessionIDs.subtracting(remainingSessionIDs).first
+        return await kernel.consumeLastCleanedEmptyScratchSessionID()
+    }
+
+    @concurrent
+    static func bootstrapUserEnvironmentOffMainActor(
+        homeDirectoryURL: URL,
+        shadowDryRunService: ShadowWorkspaceDryRunService
+    ) async {
+        try? SandboxTokens.bootstrapUserProfileHierarchy(homeDirectoryURL: homeDirectoryURL)
+        await shadowDryRunService.cleanupOrphanedShadowWorkspaces()
     }
 
     static func isKeychainDisabled(environmentOverride: [String: String]?) -> Bool {

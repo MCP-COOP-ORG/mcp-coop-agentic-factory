@@ -19,6 +19,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPResourceAttachmentService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSandboxStdioTransport.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSessionPool+Connection.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSessionPool+Hardening.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSessionPool+StreamableHTTP.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPSessionPool.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/MCP/MCPToolSchemaAdapter.swift"
@@ -44,4 +45,4 @@ Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP tr
 - Fails closed on missing URL elicitation handlers, requires HTTPS with post-DNS `PrivateIPRangeGuard` + domain policy checks for Streamable HTTP, and launches Stdio children solely through Seatbelt channels with clean environments.
 
 ## 3. State & Data Rules
-- Maintains actor-isolated single-flight MCP session handles keyed by `(workspaceRootPath, serverID)` in `MCPSessionPool` with timeout session eviction so switching active chat tabs preserves live project servers, and persists OAuth credentials solely via `MCPKeychainStoring`.
+- Maintains actor-isolated single-flight MCP session handles keyed by `(workspaceRootPath, serverID)` in `MCPSessionPool` with timeout session eviction, stale root/workspace LRU pruning, SHA-256 tool schema pinning against mid-session rug-pull mutations, and sanitized/bounded tool descriptions. Persists OAuth credentials solely via `MCPKeychainStoring`.

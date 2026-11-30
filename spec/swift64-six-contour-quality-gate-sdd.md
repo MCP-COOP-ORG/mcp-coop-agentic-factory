@@ -2,7 +2,7 @@
 
 > **Статус документа:** Действующий эталон качества и инженерных стандартов репозитория (`Authoritative Quality & Refactoring SDD`)
 > **Область действия:** `App/` (`AgenticFactoryApp`), `Packages/AgenticFactoryKit/Sources/` (`17` модульных таргетов), `Packages/AgenticFactoryKit/Tests/` (`10` таргетов `Swift Testing`), `scripts/`, `.xcodeproj`, `.context/`
-> **Целевая платформа и тулчейн:** `Swift 6.4+` (`swift-tools-version: 6.4`), `macOS 27.0+` (`arm64`), `.strictMemorySafety()` (`SE-0458`), `SWIFT_TREAT_WARNINGS_AS_ERRORS = YES`
+> **Целевая платформа и тулчейн:** `Swift 6.4+` (`swift-tools-version: 6.4`), `macOS 26.0+` (`arm64`), `.strictMemorySafety()` (`SE-0458`), `SWIFT_TREAT_WARNINGS_AS_ERRORS = YES`
 > **Связанные документы:**
 > - Главная модульная спецификация: [mcp-coop-architecture-v2-master-sdd.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/spec/mcp-coop-architecture-v2-master-sdd.md)
 > - Операционные правила агентов: [AGENTS.md](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/AGENTS.md)
@@ -27,25 +27,22 @@
    разные агенты оформляли отступы, перенос длинных сигнатур, группировку импортов и модификаторы расширений по-разному, порождая лишний шум в Git-диффах.
 
 ### Целевое состояние (`10 / 10 Quality Baseline`)
-Поднять базовый стандарт репозитория до **Swift 6.4 + macOS 27.0 + `.strictMemorySafety()`**, отцепить легаси-монолит от активных сборочных контуров (сохранив папки на диске как неприкосновенный `read-only` архив до финального `Cutover`), внедрить **6-контурный автоматический гейт верификации (`make verify`)** с нулевой терпимостью (`--strict`, `0` ошибок, `0` предупреждений) и привести все `530` Swift-файлов к 100% соответствию этим правилам.
+Поднять базовый стандарт репозитория до **Swift 6.4 + macOS 26.0 + `.strictMemorySafety()`**, вынести легаси-монолит за пределы активного репозитория (`../agentic-factory-archive/`), внедрить **6-контурный автоматический гейт верификации (`make verify`)** с нулевой терпимостью (`--strict`, `0` ошибок, `0` предупреждений, `0` обходов линтеров) и привести все `673` Swift-файла к 100% соответствию этим правилам.
 
 ---
 
 ## 2. Неприкосновенные границы репозитория (`Frozen Archive Boundaries`)
 
-Вплоть до отдельного коммита финальной Фазы 5 (`Cutover`) в репозитории действует абсолютный запрет на любые изменения, форматирование, линтинг, импорт или удаление файлов в архивных директориях:
+Легаси-монолит перенесён во внешний строго read-only архив `../agentic-factory-archive/`, а внутри активного репозитория действуют следующие границы:
 
 | Директория | Статус | Правило для ИИ-агентов и инструментов |
 | :--- | :---: | :--- |
-| `App/` | **Активный прод** | Тонкая оболочка входа `@main` (`MCP COOP.app`, `AppRootView <= 60` строк) |
-| `Packages/AgenticFactoryKit/Sources/` | **Активный прод** | `17` модульных таргетов Swift 6.4 (`439` исходных `.swift` файлов) |
-| `Packages/AgenticFactoryKit/Tests/` | **Активные тесты** | `10` таргетов `Swift Testing` (`91` тестовый `.swift` файл, `0%` `XCTest`) |
+| `App/` | **Активный прод** | Тонкая оболочка входа `@main` (`MCP COOP.app`, `AppRootView <= 60` строк, импорты строго `AppComposition` + Apple-фреймворки) |
+| `Packages/AgenticFactoryKit/Sources/` | **Активный прод** | `17` модульных таргетов Swift 6.4 (`544` исходных `.swift` файла, `0` `// periphery:ignore`) |
+| `Packages/AgenticFactoryKit/Tests/` | **Активные тесты** | `10` таргетов `Swift Testing` (`126` тестовых `.swift` файлов, `0%` `XCTest`) |
 | `UITests/` | **Фундамент E2E** | Точка расширения под будущие живые `XCUITest` поверх `AppAccessibilityIDs` |
-| `.context/` | **Живой граф `v3.0`** | `83` узла архитектурных знаний (`03-context-check.py --strict`: `errors=0 \| warnings=0`) |
-| `agentic-factory/` | **Read-Only Архив** | **СТРОГО ЗАПРЕЩЕНО** редактировать, форматировать, импортировать или удалять |
-| `agentic-factoryTests/` | **Read-Only Архив** | **СТРОГО ЗАПРЕЩЕНО** редактировать, форматировать, импортировать или удалять |
-| `agentic-factoryUITests/` | **Read-Only Архив** | **СТРОГО ЗАПРЕЩЕНО** редактировать, форматировать, импортировать или удалять |
-| `con-old/` | **Read-Only Архив** | **СТРОГО ЗАПРЕЩЕНО** редактировать или удалять |
+| `.context/` | **Живой граф `v3.0`** | `86` узлов архитектурных знаний (`03-context-check.py --strict`: `errors=0 \| warnings=0`) |
+| `../agentic-factory-archive/` | **Read-Only Архив** | Внешний архив (`agentic-factory/`, `agentic-factoryTests/`, `agentic-factoryUITests/`, `con-old/`) — **СТРОГО ЗАПРЕЩЕНО** редактировать или импортировать |
 
 Защита архивных директорий обеспечивается автоматически на пяти уровнях:
 1. В [kit_audit_engine.py](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/scripts/kit_audit_engine.py) через `PROTECTED_PREFIXES` — любое изменение в `git status` внутри архивных папок немедленно валит Контур 1 с ошибкой `PROTECTED_LEGACY_MODIFIED`.
@@ -109,7 +106,7 @@ let baseSwiftSettings: [SwiftSetting] = [
 
 | Флаг / Настройка | Стандарт Swift | Что гарантирует на уровне компилятора |
 | :--- | :---: | :--- |
-| `.macOS(.v27)` | Платформа | Доступ к нативным API macOS 27 (`Virtualization`, `Synchronization`, `SwiftUI` Liquid Glass) без `#available`-заглушек |
+| `.macOS(.v26)` | Платформа | Доступ к нативным API macOS 26 (`Virtualization`, `Synchronization`, `SwiftUI` Liquid Glass) без `#available`-заглушек |
 | `ExistentialAny` | `SE-0335` | Любой протокол в роли типа обязан писаться как `any Protocol` (заметно отличая динамическую диспетчеризацию от `some Protocol`) |
 | `InternalImportsByDefault` | `SE-0409` | Обычный `import Module` не протекает наружу; `package import` разрешён строго там, где тип экспортируется в `package`-сигнатуре |
 | `NonisolatedNonsendingByDefault` | `SE-0461` | `nonisolated async` функции наследуют актор вызывающего кода предсказуемо, а выгрузка с `@MainActor` делается явно через `@concurrent` |
@@ -118,7 +115,7 @@ let baseSwiftSettings: [SwiftSetting] = [
 
 ### 3.2. Конфигурация [project.pbxproj](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/agentic-factory.xcodeproj/project.pbxproj) и 3 общие схемы Xcode
 Проектный файл очищен до единственного нативного таргета `AgenticFactoryApp`:
-- `MACOSX_DEPLOYMENT_TARGET = 27.0`, архитектура `arm64`.
+- `MACOSX_DEPLOYMENT_TARGET = 26.0`, архитектура `arm64`.
 - `OTHER_SWIFT_FLAGS` включает `-strict-memory-safety`.
 - `SWIFT_TREAT_WARNINGS_AS_ERRORS = YES` активирован в конфигурациях `Verify` и `Release`.
 - **`ENABLE_USER_SCRIPT_SANDBOXING = NO`** на таргете `AgenticFactoryApp` — критическая настройка, позволяющая фазе сборки [xcode-quality-gate.sh](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/scripts/xcode-quality-gate.sh) сканировать исходники `Packages/AgenticFactoryKit/Sources` и запускать `SwiftFormat` / `SwiftLint` в режимах `Verify` и `Release`. В режиме `Debug` (или при запуске из `make verify` с `MCP_COOP_SKIP_XCODE_SCRIPT=1`) скрипт завершается на первой строке за `0 мс`.
@@ -145,20 +142,20 @@ let baseSwiftSettings: [SwiftSetting] = [
 
 ### 4.1. Контур 1 — Архитектурный аудит (`kit_audit_engine.py`), `PMD CPD` и граф `.context/`
 
-Анализатор [kit_audit_engine.py](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/scripts/kit_audit_engine.py) за `~1.5–2 сек` проверяет все `530` `.swift` файлов (`App` + `17` `Sources` + `10` `Tests`), каталог локализации и клоны кода, после чего `kit-dev-tools.py` запускает `scripts/03-context-check.py --strict`:
+Анализатор [kit_audit_engine.py](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/scripts/kit_audit_engine.py) за `~1.5–2 сек` проверяет все `673` `.swift` файлов (`App` + `17` `Sources` + `10` `Tests`), каталог локализации и клоны кода, после чего `kit-dev-tools.py` запускает `scripts/03-context-check.py --strict`:
 
 | Категория инварианта | Коды диагностик `kit_audit_engine.py` | Точное правило |
 | :--- | :--- | :--- |
 | **Потолок размера файлов** | `LINE_CEILING >500`, `APP_ROOT_VIEW_CEILING >60` | Каждый `.swift` файл строго `<= 500` физических строк (`AppRootView.swift` строго `<= 60` строк); файлы `450..500` строк выводятся в отчёт `Near-ceiling` для раннего контроля |
 | **Семантические шапки** | `MISSING_ABOUTME`, `PROCESS_NOISE_IN_CONTEXT` | Первые 4 строки каждого файла в `Sources/` и `Tests/` обязаны иметь формат `// ABOUTME:`, `// ROLE:`, `// BOUNDARIES:`, `// CONTEXT:` на русском языке без временного мусора (`Phase`, `Фаза`, `Slice`, `spec/phase-*`) |
-| **Ацикличность и слои DAG** | `FORBIDDEN_IMPORT_IN_FOUNDATION`, `..._DOMAIN`, `..._ENGINE`, `..._RUNTIME`, `..._STATE`, `..._DS`, `..._FEATURE`, `HORIZONTAL_FEATURE_IMPORT` | Железная гексагональная граница: `CommonFoundation` -> `Domain` -> `Engine*`; параллельно `PresentationState` и `DesignSystem` -> `7` изолированных `Feature*` -> склейка только в `AppComposition` |
-| **Инкапсуляция внешних SDK** | `MISSING_INTERNAL_IMPORT`, `MCP_OUTSIDE_ENGINE_RUNTIME`, `SWIFTTERM_OUTSIDE_TERMINAL`, `STTEXTVIEW_OUTSIDE_SOURCE_CONTROL`, `CHARTS_OUTSIDE_TELEMETRY`, `WEBKIT_OUTSIDE_BROWSER_SANDBOX`, `APPKIT_IN_FORBIDDEN_SUBMODULE` | Сторонние пакеты импортируются только через `internal import` строго в своём модуле (`MCP` в `EngineRuntime`, `SwiftTerm` в `FeatureTerminal`, `STTextView` в `FeatureSourceControl`, `Charts` в `FeatureOrchestration/Telemetry`, `WebKit` в `EngineSandbox/BrowserSandbox`) |
+| **Ацикличность и слои DAG** | `FORBIDDEN_IMPORT_IN_APP`, `FORBIDDEN_IMPORT_IN_FOUNDATION`, `..._DOMAIN`, `..._ENGINE`, `..._RUNTIME`, `..._STATE`, `..._DS`, `..._FEATURE`, `HORIZONTAL_FEATURE_IMPORT`, `FORBIDDEN_MAINACTOR_RUN_IN_ENGINE` | Железная гексагональная граница: `CommonFoundation` -> `Domain` -> `Engine*` (`0` вызовов `MainActor.run` в `Engine*`); параллельно `PresentationState` и `DesignSystem` -> `7` изолированных `Feature*` -> склейка в `AppComposition`; `App/` импортирует только `AppComposition` + Apple-фреймворки |
+| **Инкапсуляция внешних SDK** | `MISSING_INTERNAL_IMPORT`, `MCP_OUTSIDE_ENGINE_RUNTIME`, `CONTAINERIZATION_OUTSIDE_ENGINE_SANDBOX`, `SWIFTTERM_OUTSIDE_TERMINAL`, `STTEXTVIEW_OUTSIDE_SOURCE_CONTROL`, `CHARTS_OUTSIDE_TELEMETRY`, `WEBKIT_OUTSIDE_BROWSER_SANDBOX`, `APPKIT_IN_FORBIDDEN_SUBMODULE` | Сторонние пакеты импортируются только через `internal import` строго в своём модуле (`MCP` в `EngineRuntime`, `Containerization` в `EngineSandbox`, `SwiftTerm` в `FeatureTerminal`, `STTextView` в `FeatureSourceControl`, `Charts` в `FeatureOrchestration/Telemetry`, `WebKit` в `EngineSandbox/BrowserSandbox`) |
 | **Контроль видимости `package`** | `FORBIDDEN_PUBLIC_OUTSIDE_COMPOSITION`, `REDUNDANT_PACKAGE_IN_EXT`, `EXCESSIVE_PACKAGE_TYPE` | `0` `public`-символов вне `AppComposition`; запрет повтора `package` у методов внутри `package extension`; запрет `package`-типов, не используемых ни в одном другом таргете (учитываются сигнатуры `package`-членов и dot-shorthand кейсы `package enum`) |
-| **Современный стек Swift 6.4** | `LEGACY_SWIFTUI_API`, `LEGACY_SWIFTUI_MODIFIER`, `LEGACY_CONCURRENCY_PRIMITIVE`, `FORBIDDEN_COMBINE_IMPORT`, `FORBIDDEN_PRECONCURRENCY_IMPORT`, `FORBIDDEN_XCTEST_IN_UNIT_TESTS` | Запрещены `ObservableObject`, `@Published`, `@StateObject`, `@ObservedObject`, `@EnvironmentObject`, `AnyView`, `.foregroundColor(`, `.cornerRadius(`, `.id(UUID())`, `DispatchQueue`, `NSLock`, `os_unfair_lock`, `Task.sleep(nanoseconds:)`, `Combine`, `@preconcurrency import` и `XCTest` |
+| **Современный стек Swift 6.4 & Zero-Bypass** | `LEGACY_SWIFTUI_API`, `LEGACY_SWIFTUI_MODIFIER`, `LEGACY_CONCURRENCY_PRIMITIVE`, `FORBIDDEN_DISPATCH_SEMAPHORE`, `FORBIDDEN_COMBINE_IMPORT`, `FORBIDDEN_PRECONCURRENCY_IMPORT`, `FORBIDDEN_XCTEST_IN_UNIT_TESTS`, `FORBIDDEN_PERIPHERY_IGNORE`, `FORBIDDEN_SWIFTLINT_DISABLE` | Запрещены `ObservableObject`, `@Published`, `@StateObject`, `@ObservedObject`, `@EnvironmentObject`, `AnyView`, `.foregroundColor(`, `.cornerRadius(`, `.id(UUID())`, `DispatchQueue.main/global`, `DispatchSemaphore`, `NSLock`, `os_unfair_lock`, `Task.sleep(nanoseconds:)`, `Combine`, `@preconcurrency import`, `XCTest`, а также любые `// periphery:ignore` и обходы `swiftlint:disable` для правил качества |
 | **Дисциплина `DesignSystem`** | `RAW_COLOR_OUTSIDE_DS`, `RAW_COLOR_BW_IN_UI`, `LOCAL_ENUM_SYMBOLS`, `RAW_SF_SYMBOL_LITERAL`, `FORBIDDEN_BORDERED_BUTTON_STYLE` | Запрещены сырые RGB/HSL цвета (`Color(red:...)`, `NSColor(red:/calibratedRed:/srgbRed:/white:...)`, `#colorLiteral`), `Color.black`/`Color.white` в UI, локальные `enum Symbols`, строковые `Image(systemName:)` и системные стили кнопок `.bordered` / `.borderedProminent`. Мост `NSColor(theme.*)` из токена `ThemePalette` в AppKit разрешён |
-| **Локализация `EN / RU`** | `MISSING_XCSTRINGS`, `XCSTRINGS_EMPTY_KEY`, `XCSTRINGS_TEMP_KEY`, `XCSTRINGS_MISSING_EN`, `XCSTRINGS_MISSING_RU` | Все `920` ключей в `DesignSystem/Localization/Resources/Localizable.xcstrings` обязаны иметь непустой перевод и на английский (`en`), и на русский (`ru`), без временных ключей `smoke.*` / `placeholder.*` |
+| **Локализация `EN / RU`** | `MISSING_XCSTRINGS`, `XCSTRINGS_EMPTY_KEY`, `XCSTRINGS_TEMP_KEY`, `XCSTRINGS_MISSING_EN`, `XCSTRINGS_MISSING_RU` | Все `1069` ключей в `DesignSystem/Localization/Resources/Localizable.xcstrings` обязаны иметь непустой перевод и на английский (`en`), и на русский (`ru`), без временных ключей `smoke.*` / `placeholder.*` |
 | **Чистота рантайма и `DRY`** | `FORBIDDEN_BUNDLE_MAIN`, `FORBIDDEN_DEBUG_CALL`, `COMMENT_MARKER`, `CPD_CLONE_SOURCES`, `CPD_CLONE_TESTS` | Запрещены `Bundle.main` в пакете (использовать `Bundle.module`), `print` / `NSLog` / `fatalError`, комментарии `TODO` / `FIXME` / `HACK` / `XXX` и любые дубликаты кода `PMD CPD >= 100` токенов (кроме единственной задокументированной пары стриминговых раннеров `ReAct` / `CognitiveGraph`) |
-| **Граф знаний `.context/`** | `03-context-check.py --strict` | Проверяет все `7` контуров `SCHEMA.md v3.0`: валидность YAML-шапок, `100%` трекинг `439/439` исходных и `91/91` тестовых файлов, отсутствие битых или текстовых `[[wikilinks]]`, лимит `<= 50` непустых строк в `mod-*.md`, `errors=0 \| warnings=0` |
+| **Граф знаний `.context/`** | `03-context-check.py --strict` | Проверяет все `7` контуров `SCHEMA.md v3.0`: валидность YAML-шапок, `100%` трекинг `547/547` исходных и `126/126` тестовых файлов, отсутствие битых или текстовых `[[wikilinks]]`, лимит `<= 50` непустых строк в `mod-*.md`, `errors=0 \| warnings=0` |
 
 > **Критическое правило Hub-модулей для `.context/`:** сканер [01-context-scan.py](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/scripts/01-context-scan.py) считает любой SPM-таргет с `> 15` файлами и `>= 2` подпапками **узлом-хабом (`Hub`)**, у которого поле `source_files` обязано быть пустым (`[]`), а все файлы распределены по дочерним подпапкам-модулям (`mod-<target>-<submod>.md`). Класть `.swift`-файл прямо в корень такого таргета запрещено — `03-context-check.py --strict` сразу выдаст ошибку несоответствия покрытия (именно поэтому `OrchestrationDeckWidget.swift` перенесён в `Sources/FeatureOrchestration/Pipeline/OrchestrationDeckWidget.swift`).
 
@@ -170,7 +167,7 @@ let baseSwiftSettings: [SwiftSetting] = [
 - `--some-any true`, `--strip-unused-args closure-only`, `--type-body-marks preserve`, `--header ignore`.
 
 ### 4.3. Контур 3 — Строгий AST-линтер (`SwiftLint --strict`)
-Проверяет синтаксическое дерево всех `530` файлов по [.swiftlint.yml](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.swiftlint.yml) за `~0.2–0.3 сек` в режиме `strict: true`:
+Проверяет синтаксическое дерево всех `673` файлов по [.swiftlint.yml](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.swiftlint.yml) за `~0.2–0.3 сек` в режиме `strict: true`:
 1. **Запрет аварийных операторов (`Zero Crash`):** `force_unwrapping`, `force_try`, `force_cast`, `implicitly_unwrapped_optional`, `fatal_error_message`, `non_optional_string_data_conversion`.
 2. **Жёсткие метрики компактности и сложности (`SRP`):**
    - `function_body_length`: предупреждение (блокирующее в `--strict`) от **`55` строк**, ошибка от `75`;
@@ -195,11 +192,11 @@ let baseSwiftSettings: [SwiftSetting] = [
 Запускает `periphery scan --strict --index-store-path /tmp/mcp-coop-verify/Index.noindex/DataStore --skip-build` по правилам [.periphery.yml](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.periphery.yml):
 - Гарантирует отсутствие мёртвых классов/структур/методов/свойств, `assign-only` полей и неиспользуемых параметров протоколов в боевом графе `MCP COOP.app`.
 - Сохраняет справочные каталоги дизайн-системы (`Localization/**`, `Accessibility/**`, `Tokens/**`) через `retain_files`.
-- Контролирует актуальность точечных аннотаций `// periphery:ignore` (выставленных на методах синхронизации для тестов или зарезервированном движке `MicroVM`): если символ начинает вызываться из приложения, `Periphery --strict` требует убрать ставший лишним комментарий (`Superfluous ignore comment`).
+- Придерживается **Zero-Bypass Policy**: `0` `// periphery:ignore` в `App/` и `Sources/` (устаревший или мёртвый код удаляется, а не глушится).
 
 ---
 
-## 5. Карта выполненного рефакторинга по слоям (`502` → `530` файлов)
+## 5. Карта выполненного рефакторинга по слоям (`502` → `673` файлов)
 
 В рамках приведения репозитория к стандарту `10 / 10` были переработаны более `350` существующих файлов и выделены **`29` новых когезивных файлов** (`+Feature.swift` расширений и модульных тестов) без потери единой пользовательской функции:
 
@@ -303,7 +300,7 @@ func verifyItems(state: MutexBox<[Item]>) async throws { ... }
 | Артефакт / Скрипт | Роль в системе качества `MCP COOP` |
 | :--- | :--- |
 | [Makefile](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Makefile) | Единый интерфейс команд: `make prep`, `make format`, `make audit`, `make deadcode`, `make verify`, `make install`, `make run`, `make ship`, `make ship-open` |
-| [Package.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Package.swift) | Манифест `Swift 6.4` / `.macOS(.v27)` со строгими настройками безопасности памяти (`SE-0458`), экзистенциалов (`SE-0335`), импортов (`SE-0409`) и изоляции (`SE-0461`) |
+| [Package.swift](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/Packages/AgenticFactoryKit/Package.swift) | Манифест `Swift 6.4` / `.macOS(.v26)` со строгими настройками безопасности памяти (`SE-0458`), экзистенциалов (`SE-0335`), импортов (`SE-0409`) и изоляции (`SE-0461`) |
 | [.swiftformat](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.swiftformat) | Конфигурация автоформатирования кода под Swift 6.4 (`120` символов, сортировка импортов, защита шапок и архива) |
 | [.swiftlint.yml](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.swiftlint.yml) | Строгие AST-правила отказа от `!`/`try!`/`as!`, ограничения длины функций (`<= 55`), сложности (`<= 10`) и запрета магических чисел |
 | [.periphery.yml](file:///Users/vitali_shpakowski/MCP-COOP-DAO/agentic-factory/.periphery.yml) | Конфигурация графового анализатора мёртвого кода `Periphery --strict` с удержанием канонических каталогов `DesignSystem` |

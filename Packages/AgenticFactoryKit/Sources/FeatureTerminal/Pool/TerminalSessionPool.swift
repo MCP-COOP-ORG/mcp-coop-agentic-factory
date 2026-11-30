@@ -30,6 +30,12 @@ private enum TerminalRuntimeTokens {
     static let colorChannelScale: CGFloat = 65535.0
     static let minChannel: CGFloat = 0.0
     static let maxChannel: CGFloat = 1.0
+    static let defaultMaxLiveSessions = 8
+    static let maxConsecutiveQuickRestarts = 5
+    static let quickExitThresholdSeconds: Int64 = 5
+    static let restartBackoffBaseMilliseconds = 200
+    static let restartBackoffMaxMilliseconds = 3200
+    static let restartBackoffMaxShift = 4
 
     static var isNonInteractiveHostProcess: Bool {
         let env = ProcessInfo.processInfo.environment
@@ -54,16 +60,23 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
     }
 
     private let autoStartProcess: Bool
+    private let restartBackoffBaseMilliseconds: Int
+    private var lastStartInstant: ContinuousClock.Instant?
+    private(set) var consecutiveQuickExitCount: Int = 0
+    private(set) var isRestartSuppressed: Bool = false
+    private var restartTask: Task<Void, Never>?
 
     init(
         sessionID: UUID,
         workingDirectoryPath: String,
         autoStartProcess: Bool,
+        restartBackoffBaseMilliseconds: Int = TerminalRuntimeTokens.restartBackoffBaseMilliseconds,
         onCommandSubmitted: (() -> Void)? = nil
     ) {
         self.sessionID = sessionID
         self.workingDirectoryPath = Self.normalizedPath(workingDirectoryPath)
         self.autoStartProcess = autoStartProcess
+        self.restartBackoffBaseMilliseconds = max(0, restartBackoffBaseMilliseconds)
         self.onCommandSubmitted = onCommandSubmitted
         self.terminalView = LocalProcessTerminalView(frame: .zero)
         super.init()
@@ -75,6 +88,10 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 
     func startShellIfNeeded() {
         guard autoStartProcess, !isTerminatedIntentionally, !isShellRunning else { return }
+        restartTask?.cancel()
+        restartTask = nil
+        isRestartSuppressed = false
+        lastStartInstant = ContinuousClock.now
         isShellRunning = true
         terminalView.startProcess(
             executable: Self.resolvedShellPath(),
@@ -109,6 +126,10 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 
     func restartShell() {
         isTerminatedIntentionally = false
+        consecutiveQuickExitCount = 0
+        isRestartSuppressed = false
+        restartTask?.cancel()
+        restartTask = nil
         if isShellRunning {
             terminalView.process?.terminate()
             isShellRunning = false
@@ -118,6 +139,8 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
 
     func terminateProcess() {
         isTerminatedIntentionally = true
+        restartTask?.cancel()
+        restartTask = nil
         if isShellRunning {
             terminalView.process?.terminate()
             isShellRunning = false
@@ -137,9 +160,49 @@ final class TerminalSessionController: NSObject, Identifiable, LocalProcessTermi
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {
+        let elapsedSeconds = lastStartInstant.map { (ContinuousClock.now - $0).components.seconds } ?? 0
+        handleProcessExit(elapsedSeconds: elapsedSeconds)
+    }
+
+    func handleProcessExit(elapsedSeconds: Int64) {
         isShellRunning = false
-        guard !isTerminatedIntentionally, autoStartProcess else { return }
-        startShellIfNeeded()
+        guard !isTerminatedIntentionally, autoStartProcess,
+              let delayMs = recordExitAndComputeBackoffDelayMilliseconds(elapsedSeconds: elapsedSeconds) else {
+            return
+        }
+        restartTask?.cancel()
+        restartTask = Task { @MainActor [weak self] in
+            if delayMs > 0 {
+                try? await Task.sleep(for: .milliseconds(delayMs))
+            }
+            guard !Task.isCancelled, let self, !self.isTerminatedIntentionally else { return }
+            self.startShellIfNeeded()
+        }
+    }
+
+    func recordExitAndComputeBackoffDelayMilliseconds(elapsedSeconds: Int64) -> Int? {
+        if elapsedSeconds >= TerminalRuntimeTokens.quickExitThresholdSeconds {
+            consecutiveQuickExitCount = 0
+        } else {
+            consecutiveQuickExitCount += 1
+        }
+        guard consecutiveQuickExitCount <= TerminalRuntimeTokens.maxConsecutiveQuickRestarts else {
+            isRestartSuppressed = true
+            return nil
+        }
+        return Self.restartBackoffMilliseconds(
+            forAttempt: consecutiveQuickExitCount,
+            baseMilliseconds: restartBackoffBaseMilliseconds
+        )
+    }
+
+    static func restartBackoffMilliseconds(
+        forAttempt attempt: Int,
+        baseMilliseconds: Int = TerminalRuntimeTokens.restartBackoffBaseMilliseconds
+    ) -> Int {
+        guard attempt > 0, baseMilliseconds > 0 else { return 0 }
+        let shift = min(attempt - 1, TerminalRuntimeTokens.restartBackoffMaxShift)
+        return min(TerminalRuntimeTokens.restartBackoffMaxMilliseconds, baseMilliseconds * (1 << shift))
     }
 
     private static func normalizedPath(_ rawPath: String) -> String {
@@ -196,15 +259,23 @@ package final class TerminalSessionPool {
 
     private(set) var activeSessionIDs: Set<UUID> = []
     private let autoStartProcesses: Bool
+    private let maxLiveSessions: Int
     @ObservationIgnored private var controllersBySessionID: [UUID: TerminalSessionController] = [:]
+    @ObservationIgnored private var accessSequenceBySessionID: [UUID: UInt64] = [:]
+    @ObservationIgnored private var nextAccessSequence: UInt64 = 0
 
-    init(autoStartProcesses: Bool = !TerminalRuntimeTokens.isNonInteractiveHostProcess) {
+    init(
+        autoStartProcesses: Bool = !TerminalRuntimeTokens.isNonInteractiveHostProcess,
+        maxLiveSessions: Int = TerminalRuntimeTokens.defaultMaxLiveSessions
+    ) {
         self.autoStartProcesses = autoStartProcesses
+        self.maxLiveSessions = max(1, maxLiveSessions)
     }
 
     /// Закрывает PTY-процесс и удаляет контроллер терминала для удалённой или закрытой сессии.
     package func evictSession(_ sessionID: UUID) {
         activeSessionIDs.remove(sessionID)
+        accessSequenceBySessionID.removeValue(forKey: sessionID)
         if let controller = controllersBySessionID.removeValue(forKey: sessionID) {
             controller.terminateProcess()
         }
@@ -216,6 +287,7 @@ package final class TerminalSessionPool {
             controller.terminateProcess()
         }
         controllersBySessionID.removeAll()
+        accessSequenceBySessionID.removeAll()
         activeSessionIDs.removeAll()
     }
 
@@ -224,6 +296,8 @@ package final class TerminalSessionPool {
     }
 
     func controller(for sessionID: UUID, workingDirectoryPath: String) -> TerminalSessionController {
+        nextAccessSequence &+= 1
+        accessSequenceBySessionID[sessionID] = nextAccessSequence
         if let existing = controllersBySessionID[sessionID] {
             existing.synchronizeWorkingDirectory(workingDirectoryPath)
             return existing
@@ -235,7 +309,25 @@ package final class TerminalSessionPool {
         )
         controllersBySessionID[sessionID] = created
         activeSessionIDs.insert(sessionID)
+        evictLRUIfNeeded(preserving: sessionID)
         return created
+    }
+
+    private func evictLRUIfNeeded(preserving pinnedSessionID: UUID) {
+        while controllersBySessionID.count > maxLiveSessions {
+            let candidates = controllersBySessionID.keys.filter { $0 != pinnedSessionID }
+            guard let victimID = candidates.min(by: { lhs, rhs in
+                let lhsFocused = controllersBySessionID[lhs]?.isFocused ?? false
+                let rhsFocused = controllersBySessionID[rhs]?.isFocused ?? false
+                if lhsFocused != rhsFocused {
+                    return !lhsFocused
+                }
+                return (accessSequenceBySessionID[lhs] ?? 0) < (accessSequenceBySessionID[rhs] ?? 0)
+            }) else {
+                break
+            }
+            evictSession(victimID)
+        }
     }
 }
 

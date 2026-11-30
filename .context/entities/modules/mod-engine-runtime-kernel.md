@@ -76,8 +76,9 @@ Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecy
 - Orchestrates resident subagent squads (Explorer, Implementer, Reviewer, Browser), session-scoped turn cancellation (`cancelActiveTurnExecutions(sessionID:)`), per-session `LocalPermissionRule` scoping, and deterministic `<subagent_memory_footprint>` synthesis.
 
 ## 2. Hard Invariants & Boundaries
-- Strictly nonisolated actor and facade boundary; forbids main-actor isolation, UI frameworks, localized AppStrings (emits RuntimeDiagnosticCode only), and implicit global active-session reads during persistence or hook recording.
+- Strictly nonisolated actor and facade boundary; forbids main-actor isolation, `MainActor.run`, UI frameworks, localized AppStrings (emits RuntimeDiagnosticCode only), and implicit global active-session reads during persistence or hook recording.
 - Every recording, hook, checkpoint, and cancellation call requires an explicit `sessionID` (and explicit `turnID`); `endAgentTurnExecution` runs only after turn finalization.
+- Bounds idle loaded kernel sessions via LRU eviction (`maxIdleLoadedSessions`), stores only checkpoint digests/byteCounts in RAM with disk-backed Undo restoration, and bounds `ToolOutputReadCacheStore`/`BranchPromptCacheCoordinator` via LRU and byte quotas.
 
 ## 3. State & Data Rules
 - Shares a single injected `SessionCatalogService` for deterministic JSONL replay, isolates per-session manifests/snapshots/checkpoints in `AgentKernel.sessions`, and executes cascade teardown (`SessionLifecycleCoordinator.deleteSessionCompletely`) including `cleanupBrowserSession`, Micro-VM/egress/Zero-Secret eviction, and `.isolatedSnapshot` worktree removal.

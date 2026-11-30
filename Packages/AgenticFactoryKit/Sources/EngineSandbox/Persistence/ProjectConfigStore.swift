@@ -27,6 +27,7 @@ package struct ProjectConfigStore: ProjectConfigStoring, Sendable {
         let data = try encoder.encode(config)
         let fileURL = configFileURL(for: config.id)
         try data.write(to: fileURL, options: .atomic)
+        try SandboxTokens.ensureOwnerOnlyFilePermissions(at: fileURL)
     }
 
     package func loadProjectConfig(id: UUID) throws -> ProjectResourceConfig? {

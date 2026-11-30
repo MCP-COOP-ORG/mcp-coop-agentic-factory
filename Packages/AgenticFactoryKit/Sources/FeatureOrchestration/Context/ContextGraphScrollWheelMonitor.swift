@@ -69,5 +69,9 @@ struct ContextGraphScrollWheelMonitor: NSViewRepresentable {
             }
             hostView = nil
         }
+
+        isolated deinit {
+            invalidate()
+        }
     }
 }

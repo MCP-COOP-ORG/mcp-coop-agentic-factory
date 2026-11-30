@@ -68,14 +68,18 @@ package struct OrchestrationDeckWidget: View {
     let modalRouter = ModalRouter.previewMock()
 
     TabView {
-        OrchestrationDeckWidget(activeTab: .pipeline)
-            .tabItem { Text("Pipeline") }
-        OrchestrationDeckWidget(activeTab: .harness)
-            .tabItem { Text("Harness") }
-        OrchestrationDeckWidget(activeTab: .context)
-            .tabItem { Text("Context") }
-        OrchestrationDeckWidget(activeTab: .telemetry)
-            .tabItem { Text("Telemetry") }
+        Tab("Pipeline", systemImage: WorkbenchCenterMainTab.pipeline.systemImage) {
+            OrchestrationDeckWidget(activeTab: .pipeline)
+        }
+        Tab("Harness", systemImage: WorkbenchCenterMainTab.harness.systemImage) {
+            OrchestrationDeckWidget(activeTab: .harness)
+        }
+        Tab("Context", systemImage: WorkbenchCenterMainTab.context.systemImage) {
+            OrchestrationDeckWidget(activeTab: .context)
+        }
+        Tab("Telemetry", systemImage: WorkbenchCenterMainTab.telemetry.systemImage) {
+            OrchestrationDeckWidget(activeTab: .telemetry)
+        }
     }
     .frame(width: 780, height: 560)
     .environment(orchestrationStore)

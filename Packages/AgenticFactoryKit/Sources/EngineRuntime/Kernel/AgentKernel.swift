@@ -55,6 +55,13 @@ package actor AgentKernel {
             }
         }
 
+        package var isExecutingTurn: Bool {
+            if case .executingTurn = self {
+                return true
+            }
+            return false
+        }
+
         package var label: String {
             switch self {
             case .uninitialized: Self.uninitializedLabel
@@ -64,12 +71,6 @@ package actor AgentKernel {
             case .terminated: Self.terminatedLabel
             }
         }
-    }
-
-    struct TurnFileBackupEntry: Sendable, Codable {
-        let relativePath: String
-        let existedBeforeTurn: Bool
-        let originalData: Data?
     }
 
     let scratchProvider: any ScratchWorkspaceProviding
@@ -86,8 +87,12 @@ package actor AgentKernel {
     package nonisolated let catalogService: SessionCatalogService
     package nonisolated let eventBus: AgentEventBus
 
+    let maxIdleLoadedSessions: Int
     package internal(set) var sessions: [UUID: SessionRuntimeState] = [:]
-    private var lastBootstrappedSessionID: UUID?
+    var lastBootstrappedSessionID: UUID?
+    var sessionAccessSequenceByID: [UUID: UInt64] = [:]
+    var nextSessionAccessSequence: UInt64 = 0
+    var lastCleanedEmptyScratchSessionID: UUID?
     var bootstrappingSessionIDs: Set<UUID> = []
     var bootstrappingTasks: [UUID: Task<WorkspaceAuthority, any Error>] = [:]
     var reservedDirectCheckoutSessionsByRootPath: [String: UUID] = [:]
@@ -106,7 +111,8 @@ package actor AgentKernel {
         rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         eventBus: AgentEventBus = AgentEventBus(),
-        catalogService: SessionCatalogService? = nil
+        catalogService: SessionCatalogService? = nil,
+        maxIdleLoadedSessions: Int = AgentCacheTokens.maxIdleLoadedKernelSessions
     ) {
         self.scratchProvider = scratchProvider
         self.snapshotService = snapshotService
@@ -125,6 +131,7 @@ package actor AgentKernel {
             snapshotService: snapshotService
         )
         self.eventBus = eventBus
+        self.maxIdleLoadedSessions = max(0, maxIdleLoadedSessions)
     }
 
     /// Восстанавливает последнюю активную сессию по `preferredSessionID` из `manifest.json`, либо создаёт новую
@@ -231,6 +238,7 @@ package actor AgentKernel {
     }
 
     private func performSessionBootstrap(_ request: SessionBootstrapRequest) async throws -> WorkspaceAuthority {
+        lastCleanedEmptyScratchSessionID = nil
         if request.autoCleanPreviousEmptyScratch {
             await cleanupPreviousEmptyScratchIfNeeded(excluding: request.targetSessionID)
         }
@@ -267,6 +275,8 @@ package actor AgentKernel {
         await cleanupEmptySessionIfUnused(authority: previousAuthority)
         if await (try? sessionStore.loadManifest(sessionID: previousSessionID)) == nil {
             sessions.removeValue(forKey: previousSessionID)
+            sessionAccessSequenceByID.removeValue(forKey: previousSessionID)
+            lastCleanedEmptyScratchSessionID = previousSessionID
         }
     }
 
@@ -288,6 +298,8 @@ package actor AgentKernel {
         )
         nextSession.turnFileCheckpoints = existingSession?.turnFileCheckpoints ?? [:]
         sessions[targetSessionID] = nextSession
+        touchSessionAccess(targetSessionID)
+        evictIdleSessionsIfNeeded(preserving: targetSessionID)
         lastBootstrappedSessionID = targetSessionID
 
         try await recordAndPublish(
@@ -327,6 +339,8 @@ package actor AgentKernel {
     package func shutdown(autoCleanEmptyScratch: Bool = true) async {
         let allSessions = Array(sessions.values)
         sessions.removeAll()
+        sessionAccessSequenceByID.removeAll()
+        lastCleanedEmptyScratchSessionID = nil
         lastBootstrappedSessionID = nil
         bootstrappingSessionIDs.removeAll()
         for task in bootstrappingTasks.values {
@@ -371,6 +385,7 @@ package actor AgentKernel {
         }
         try await catalogService.deleteSessionFromDisk(sessionID: sessionID)
         sessions.removeValue(forKey: sessionID)
+        sessionAccessSequenceByID.removeValue(forKey: sessionID)
         releaseDirectCheckoutReservation(for: sessionID)
         if lastBootstrappedSessionID == sessionID {
             lastBootstrappedSessionID = nil

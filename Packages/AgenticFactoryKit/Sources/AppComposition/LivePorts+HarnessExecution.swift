@@ -6,6 +6,7 @@
 import Domain
 import EngineRuntime
 import Foundation
+import PlatformServices
 
 extension LiveOrchestrationAndInspectorPorts {
     @concurrent
@@ -15,7 +16,7 @@ extension LiveOrchestrationAndInspectorPorts {
         secretValue: String,
         keychainStore: any MCPKeychainStoring
     ) async throws {
-        try keychainStore.saveServerSecret(secretValue, serverID: serverID, keyName: envKey)
+        try await keychainStore.saveServerSecretNonBlocking(secretValue, serverID: serverID, keyName: envKey)
     }
 
     @concurrent
@@ -24,7 +25,7 @@ extension LiveOrchestrationAndInspectorPorts {
         envKey: String,
         keychainStore: any MCPKeychainStoring
     ) async throws {
-        try keychainStore.deleteServerSecret(serverID: serverID, keyName: envKey)
+        try await keychainStore.deleteServerSecretNonBlocking(serverID: serverID, keyName: envKey)
     }
 
     @concurrent

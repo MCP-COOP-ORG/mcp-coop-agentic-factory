@@ -207,6 +207,8 @@ package actor ZeroSecretGatewayService {
         do {
             let baseEndpoint = try await startTask.value
             guard startGeneration == capturedGeneration else {
+                nwListener.newConnectionHandler = nil
+                nwListener.stateUpdateHandler = nil
                 nwListener.cancel()
                 throw CancellationError()
             }
@@ -215,6 +217,8 @@ package actor ZeroSecretGatewayService {
             inFlightStartTask = nil
             return baseEndpoint
         } catch {
+            nwListener.newConnectionHandler = nil
+            nwListener.stateUpdateHandler = nil
             nwListener.cancel()
             if startGeneration == capturedGeneration {
                 inFlightStartTask = nil

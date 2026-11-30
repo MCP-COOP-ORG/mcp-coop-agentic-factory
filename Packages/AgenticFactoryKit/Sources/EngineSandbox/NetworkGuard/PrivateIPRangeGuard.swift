@@ -34,11 +34,13 @@ package enum PrivateIPRangeGuardError: Error, LocalizedError, Sendable, Equatabl
 /// Системный фильтр приватных, локальных и служебных IP-диапазонов.
 /// Резолвит хостнеймы на стороне хоста и проверяет все записи `A`/`AAAA` для защиты от DNS Rebinding.
 package enum PrivateIPRangeGuard: Sendable {
-    private enum Masks {
+    enum Masks {
         static let slash8Mask: UInt32 = 0xFF00_0000
         static let slash10Mask: UInt32 = 0xFFC0_0000
         static let slash12Mask: UInt32 = 0xFFF0_0000
+        static let slash15Mask: UInt32 = 0xFFFE_0000
         static let slash16Mask: UInt32 = 0xFFFF_0000
+        static let slash24Mask: UInt32 = 0xFFFF_FF00
         static let slash4Mask: UInt32 = 0xF000_0000
 
         static let unspecifiedZeroNet: UInt32 = 0x0000_0000
@@ -46,10 +48,13 @@ package enum PrivateIPRangeGuard: Sendable {
         static let exactLoopbackHost: UInt32 = 0x7F00_0001
         static let rfc1918ClassANet: UInt32 = 0x0A00_0000
         static let rfc1918ClassBNet: UInt32 = 0xAC10_0000
+        static let ietfProtocolNet: UInt32 = 0xC000_0000
         static let rfc1918ClassCNet: UInt32 = 0xC0A8_0000
+        static let benchmarkNet: UInt32 = 0xC612_0000
         static let cgnatNet: UInt32 = 0x6440_0000
         static let linkLocalMetadataNet: UInt32 = 0xA9FE_0000
         static let multicastNet: UInt32 = 0xE000_0000
+        static let futureReservedNet: UInt32 = 0xF000_0000
         static let broadcastAddress: UInt32 = 0xFFFF_FFFF
 
         static let ipv6ByteCount = 16
@@ -80,6 +85,9 @@ package enum PrivateIPRangeGuard: Sendable {
         static let reasonCGNAT = "Carrier-grade NAT RFC6598 network 100.64.0.0/10"
         static let reasonLinkLocalMetadata = "Link-local / cloud metadata network 169.254.0.0/16"
         static let reasonMulticastIPv4 = "Multicast network 224.0.0.0/4"
+        static let reasonIETFProtocolIPv4 = "IETF protocol assignments 192.0.0.0/24"
+        static let reasonBenchmarkIPv4 = "Benchmarking network 198.18.0.0/15"
+        static let reasonReservedFutureIPv4 = "Reserved future-use network 240.0.0.0/4"
         static let reasonBroadcast = "Limited broadcast address 255.255.255.255"
         static let reasonMalformedIPv6 = "Malformed IPv6 byte length"
         static let reasonIPv6Loopback = "IPv6 loopback ::1"
@@ -365,7 +373,30 @@ package enum PrivateIPRangeGuard: Sendable {
 
     // MARK: - Внутренние классификаторы диапазонов IPv4 и IPv6
 
-    private static func blockReasonForIPv4(
+    private struct IPv4SubnetRule: Sendable {
+        let mask: UInt32
+        let network: UInt32
+        let reason: String
+    }
+
+    private static let ipv4SubnetRules: [IPv4SubnetRule] = [
+        IPv4SubnetRule(mask: Masks.slash8Mask, network: Masks.unspecifiedZeroNet, reason: Masks.reasonUnspecifiedIPv4),
+        IPv4SubnetRule(mask: Masks.slash8Mask, network: Masks.rfc1918ClassANet, reason: Masks.reasonRFC1918ClassA),
+        IPv4SubnetRule(mask: Masks.slash12Mask, network: Masks.rfc1918ClassBNet, reason: Masks.reasonRFC1918ClassB),
+        IPv4SubnetRule(mask: Masks.slash24Mask, network: Masks.ietfProtocolNet, reason: Masks.reasonIETFProtocolIPv4),
+        IPv4SubnetRule(mask: Masks.slash16Mask, network: Masks.rfc1918ClassCNet, reason: Masks.reasonRFC1918ClassC),
+        IPv4SubnetRule(mask: Masks.slash15Mask, network: Masks.benchmarkNet, reason: Masks.reasonBenchmarkIPv4),
+        IPv4SubnetRule(mask: Masks.slash10Mask, network: Masks.cgnatNet, reason: Masks.reasonCGNAT),
+        IPv4SubnetRule(
+            mask: Masks.slash16Mask,
+            network: Masks.linkLocalMetadataNet,
+            reason: Masks.reasonLinkLocalMetadata
+        ),
+        IPv4SubnetRule(mask: Masks.slash4Mask, network: Masks.multicastNet, reason: Masks.reasonMulticastIPv4),
+        IPv4SubnetRule(mask: Masks.slash4Mask, network: Masks.futureReservedNet, reason: Masks.reasonReservedFutureIPv4)
+    ]
+
+    static func blockReasonForIPv4(
         _ ipv4: UInt32,
         port: UInt16,
         allowedLoopbackPorts: Set<UInt16>
@@ -376,31 +407,10 @@ package enum PrivateIPRangeGuard: Sendable {
             }
             return Masks.reasonLoopbackRange
         }
-        if (ipv4 & Masks.slash8Mask) == Masks.unspecifiedZeroNet {
-            return Masks.reasonUnspecifiedIPv4
-        }
-        if (ipv4 & Masks.slash8Mask) == Masks.rfc1918ClassANet {
-            return Masks.reasonRFC1918ClassA
-        }
-        if (ipv4 & Masks.slash12Mask) == Masks.rfc1918ClassBNet {
-            return Masks.reasonRFC1918ClassB
-        }
-        if (ipv4 & Masks.slash16Mask) == Masks.rfc1918ClassCNet {
-            return Masks.reasonRFC1918ClassC
-        }
-        if (ipv4 & Masks.slash10Mask) == Masks.cgnatNet {
-            return Masks.reasonCGNAT
-        }
-        if (ipv4 & Masks.slash16Mask) == Masks.linkLocalMetadataNet {
-            return Masks.reasonLinkLocalMetadata
-        }
-        if (ipv4 & Masks.slash4Mask) == Masks.multicastNet {
-            return Masks.reasonMulticastIPv4
-        }
         if ipv4 == Masks.broadcastAddress {
             return Masks.reasonBroadcast
         }
-        return nil
+        return ipv4SubnetRules.first { (ipv4 & $0.mask) == $0.network }?.reason
     }
 
     private static func blockReasonForIPv6(
@@ -440,6 +450,14 @@ package enum PrivateIPRangeGuard: Sendable {
 
         if bytes.allSatisfy({ $0 == 0 }) {
             return Masks.reasonIPv6Unspecified
+        }
+
+        if let transitionReason = blockReasonForIPv6TransitionCIDR(
+            bytes,
+            port: port,
+            allowedLoopbackPorts: allowedLoopbackPorts
+        ) {
+            return transitionReason
         }
 
         if (bytes[0] & Masks.ipv6ULAFirstByteMask) == Masks.ipv6ULAFirstBytePrefix {

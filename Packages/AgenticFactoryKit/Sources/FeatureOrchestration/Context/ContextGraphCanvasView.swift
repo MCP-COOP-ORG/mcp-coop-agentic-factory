@@ -35,6 +35,15 @@ struct ContextGraphHoverTarget: Equatable {
     let nodeRadius: CGFloat
 }
 
+/// Изолированный наблюдаемый контейнер высокочастотных координат hover/popover для исключения ререндера оверлеев.
+@MainActor
+@Observable
+final class ContextGraphInteractionOverlayState {
+    var hoveredTarget: ContextGraphHoverTarget?
+    var selectedNodeScreenPoint: CGPoint?
+    var viewportSize: CGSize = .zero
+}
+
 // MARK: - SwiftUI Канвас карты контекста
 
 struct ContextGraphCanvasView: View {
@@ -58,11 +67,9 @@ struct ContextGraphCanvasView: View {
     let scene: ContextGraphProjectedScene
     let lens: ContextGraphLensMode
     @Binding var selectedNodeID: String?
-    @Binding var hoveredTarget: ContextGraphHoverTarget?
-    @Binding var selectedNodeScreenPoint: CGPoint?
+    let overlayState: ContextGraphInteractionOverlayState
     @Binding var pinnedNodeIDs: Set<String>
     let cameraCommand: ContextGraphCameraCommand?
-    let onViewportSizeChange: (CGSize) -> Void
 
     @State private var layout = ContextGraphLayoutEngine()
     @State private var zoom: CGFloat = 1.0
@@ -76,7 +83,7 @@ struct ContextGraphCanvasView: View {
     @State private var isShowingPointerCursor = false
 
     var body: some View {
-        let activeFocusID = selectedNodeID ?? hoveredTarget?.nodeID
+        let activeFocusID = selectedNodeID ?? overlayState.hoveredTarget?.nodeID
         let activeNeighbors = activeFocusID.map { scene.highlightedNeighborIDs(for: $0) } ?? []
 
         AnimatedContextGraphCanvas(
@@ -101,7 +108,7 @@ struct ContextGraphCanvasView: View {
             proxy.size
         } action: { newSize in
             viewportSize = newSize
-            onViewportSizeChange(newSize)
+            overlayState.viewportSize = newSize
             updateSelectedScreenPoint()
         }
         .onAppear {
@@ -123,7 +130,7 @@ struct ContextGraphCanvasView: View {
             if selectedNodeID != nil {
                 hoverDebounceTask?.cancel()
                 pendingHoverNodeID = nil
-                hoveredTarget = nil
+                overlayState.hoveredTarget = nil
             }
             updateSelectedScreenPoint()
         }
@@ -141,11 +148,11 @@ struct ContextGraphCanvasView: View {
             updatePointerCursor(isHoveringNode: false)
             if let hit = hitTestNode(at: location) {
                 selectedNodeID = hit.node.id
-                hoveredTarget = nil
+                overlayState.hoveredTarget = nil
                 updateSelectedScreenPoint()
             } else {
                 selectedNodeID = nil
-                selectedNodeScreenPoint = nil
+                overlayState.selectedNodeScreenPoint = nil
             }
         }
     }
@@ -169,7 +176,7 @@ struct ContextGraphCanvasView: View {
                     draggedNodeID = hit.node.id
                     hoverDebounceTask?.cancel()
                     pendingHoverNodeID = nil
-                    hoveredTarget = nil
+                    overlayState.hoveredTarget = nil
                     updatePointerCursor(isHoveringNode: false)
                     layout.beginDrag(nodeID: hit.node.id, to: screenToWorld(value.location, in: viewportSize))
                     return
@@ -196,7 +203,7 @@ struct ContextGraphCanvasView: View {
         case .ended:
             hoverDebounceTask?.cancel()
             pendingHoverNodeID = nil
-            hoveredTarget = nil
+            overlayState.hoveredTarget = nil
             updatePointerCursor(isHoveringNode: false)
         case let .active(location):
             let hit = hitTestNode(at: location)
@@ -208,11 +215,11 @@ struct ContextGraphCanvasView: View {
                   let worldPos = layout.positions[hit.node.id] else {
                 hoverDebounceTask?.cancel()
                 pendingHoverNodeID = nil
-                hoveredTarget = nil
+                overlayState.hoveredTarget = nil
                 return
             }
 
-            if hoveredTarget?.nodeID == hit.node.id || pendingHoverNodeID == hit.node.id {
+            if overlayState.hoveredTarget?.nodeID == hit.node.id || pendingHoverNodeID == hit.node.id {
                 return
             }
 
@@ -223,7 +230,7 @@ struct ContextGraphCanvasView: View {
             hoverDebounceTask = Task {
                 try? await Task.sleep(for: Tokens.hoverDebounceDuration)
                 guard !Task.isCancelled else { return }
-                hoveredTarget = ContextGraphHoverTarget(
+                overlayState.hoveredTarget = ContextGraphHoverTarget(
                     nodeID: hit.node.id,
                     screenPoint: screenPos,
                     nodeRadius: radius
@@ -364,10 +371,10 @@ struct ContextGraphCanvasView: View {
 
     private func updateSelectedScreenPoint() {
         guard let selectedNodeID, let worldPos = layout.positions[selectedNodeID] else {
-            selectedNodeScreenPoint = nil
+            overlayState.selectedNodeScreenPoint = nil
             return
         }
-        selectedNodeScreenPoint = worldToScreen(worldPos, in: viewportSize)
+        overlayState.selectedNodeScreenPoint = worldToScreen(worldPos, in: viewportSize)
     }
 
     private func clampedZoom(_ value: CGFloat) -> CGFloat {

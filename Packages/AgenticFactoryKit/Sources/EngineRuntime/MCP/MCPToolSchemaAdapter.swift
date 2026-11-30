@@ -5,6 +5,7 @@
 
 package import Domain
 internal import MCP
+import CommonFoundation
 import Foundation
 
 /// Профиль безопасности и мутаций MCP-инструмента по стандарту AAIF `ToolAnnotations`.
@@ -25,6 +26,18 @@ package struct MCPToolSchemaAdapter: Sendable {
         static let paramToolNameDesc = "Name of the target tool to execute on the MCP server."
         static let paramArgumentsJSONDesc = "JSON object string containing key-value arguments for the tool."
         static let paramQueryDesc = "Keyword query to filter available MCP tools."
+        static let injectionTagTokens: [String] = [
+            "<system>", "</system>",
+            "<instructions>", "</instructions>",
+            "<developer>", "</developer>",
+            "<assistant>", "</assistant>",
+            "<tool_override>", "</tool_override>",
+            "<prompt>", "</prompt>",
+            "[system]", "[/system]",
+            "[inst]", "[/inst]"
+        ]
+        static let canonicalFieldSeparator = "\u{0}"
+        static let allowedControlWhitespaces = CharacterSet(charactersIn: "\n\t")
     }
 
     package init() {}
@@ -91,13 +104,66 @@ package struct MCPToolSchemaAdapter: Sendable {
         )
     }
 
+    /// Санитизирует описание MCP-инструмента или параметра от управляющих символов и prompt-injection тегов.
+    package static func sanitizeDescription(_ rawDescription: String, maxLength: Int) -> String {
+        let forbiddenControls = CharacterSet.controlCharacters.subtracting(Tokens.allowedControlWhitespaces)
+        let withoutControls = String(
+            rawDescription.unicodeScalars.filter { !forbiddenControls.contains($0) }
+        )
+        var sanitized = withoutControls
+        var previous: String
+        repeat {
+            previous = sanitized
+            for tag in Tokens.injectionTagTokens {
+                sanitized = sanitized.replacingOccurrences(of: tag, with: "", options: .caseInsensitive)
+            }
+        } while sanitized != previous
+        let trimmed = sanitized.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > maxLength else {
+            return trimmed
+        }
+        return String(trimmed.prefix(maxLength))
+    }
+
+    /// Вычисляет канонический SHA-256 отпечаток каталога схем MCP-инструментов для защиты от rug-pull атак.
+    package static func computeToolsSchemaHash(for descriptors: [MCPDiscoveredToolDescriptor]) -> String {
+        let sorted = descriptors.sorted { lhs, rhs in
+            if lhs.toolName != rhs.toolName {
+                return lhs.toolName < rhs.toolName
+            }
+            return lhs.namespacedToolName < rhs.namespacedToolName
+        }
+        let payload = sorted.map { tool in
+            [
+                tool.toolName,
+                tool.description,
+                canonicalizedSchemaJSON(tool.inputSchemaJSON),
+                "\(tool.annotations.readOnlyHint):\(tool.annotations.destructiveHint):\(tool.annotations.idempotentHint):\(tool.annotations.openWorldHint)"
+            ].joined(separator: Tokens.canonicalFieldSeparator)
+        }.joined(separator: AgentToolTokens.newlineString)
+        return SHA256Digest.hex(for: payload)
+    }
+
+    private static func canonicalizedSchemaJSON(_ rawJSON: String) -> String {
+        guard let data = rawJSON.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data),
+              JSONSerialization.isValidJSONObject(object),
+              let sortedData = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
+              let canonical = String(data: sortedData, encoding: .utf8) else {
+            return rawJSON
+        }
+        return canonical
+    }
+
     /// Внутренняя адаптация структуры `MCP.Tool` в доменный `MCPDiscoveredToolDescriptor` (без утечки SDK наружу).
     func makeDiscoveredDescriptor(
         from tool: MCP.Tool,
         serverID: String,
         serverTitle: String
     ) -> MCPDiscoveredToolDescriptor {
-        let schemaJSON = (try? JSONEncoder().encode(tool.inputSchema))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let schemaJSON = (try? encoder.encode(tool.inputSchema))
             .flatMap { String(data: $0, encoding: .utf8) } ?? AgentToolTokens.emptyJSONObject
         let hints = MCPToolAnnotationHints(
             readOnlyHint: tool.annotations.readOnlyHint ?? false,
@@ -105,11 +171,15 @@ package struct MCPToolSchemaAdapter: Sendable {
             idempotentHint: tool.annotations.idempotentHint ?? false,
             openWorldHint: tool.annotations.openWorldHint ?? true
         )
+        let sanitizedDescription = Self.sanitizeDescription(
+            tool.description ?? tool.name,
+            maxLength: AgentToolTokens.mcpMaxToolDescriptionCharacters
+        )
         return MCPDiscoveredToolDescriptor(
             serverID: serverID,
             serverTitle: serverTitle,
             toolName: tool.name,
-            description: tool.description ?? tool.name,
+            description: sanitizedDescription.isEmpty ? tool.name : sanitizedDescription,
             inputSchemaJSON: schemaJSON,
             annotations: hints
         )
@@ -171,8 +241,11 @@ package struct MCPToolSchemaAdapter: Sendable {
         fallbackName: String,
         annotations: MCPToolAnnotationHints
     ) -> String {
-        let trimmed = baseDescription.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolved = trimmed.isEmpty ? fallbackName : trimmed
+        let sanitized = Self.sanitizeDescription(
+            baseDescription,
+            maxLength: AgentToolTokens.mcpMaxToolDescriptionCharacters
+        )
+        let resolved = sanitized.isEmpty ? fallbackName : sanitized
         if annotations.destructiveHint {
             return "\(Tokens.destructiveBadgePrefix)\(resolved)"
         }
@@ -196,7 +269,11 @@ package struct MCPToolSchemaAdapter: Sendable {
         for propName in rawProperties.keys.sorted() {
             guard let propDict = rawProperties[propName] as? [String: Any] else { continue }
             let type = (propDict[AgentToolTokens.schemaTypeKey] as? String) ?? AgentToolTokens.stringSchemaType
-            let description = (propDict[AgentToolTokens.schemaDescriptionKey] as? String) ?? ""
+            let rawDescription = (propDict[AgentToolTokens.schemaDescriptionKey] as? String) ?? ""
+            let description = Self.sanitizeDescription(
+                rawDescription,
+                maxLength: AgentToolTokens.mcpMaxParameterDescriptionCharacters
+            )
             let enumValues = propDict[AgentToolTokens.schemaEnumKey] as? [String]
             properties.append(
                 AgentToolParameterProperty(

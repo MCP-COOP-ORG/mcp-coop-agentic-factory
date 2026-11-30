@@ -117,5 +117,35 @@ package actor SecurityAuditLedgerStore: SecurityAuditLogging {
             contents: nil,
             attributes: [.posixPermissions: SandboxTokens.ownerOnlyFilePermissions]
         )
+        pruneOldRotatedArchives(in: fileURL.deletingLastPathComponent(), using: fileManager)
+    }
+
+    private func pruneOldRotatedArchives(in directoryURL: URL, using fileManager: FileManager) {
+        guard let entries = try? fileManager.contentsOfDirectory(
+            at: directoryURL,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return
+        }
+        let rotatedFiles = entries.filter { url in
+            let name = url.lastPathComponent
+            return name.hasPrefix(SandboxTokens.securityAuditRotatedFilePrefix)
+                && name.hasSuffix(".\(SandboxTokens.jsonlFileExtension)")
+        }
+        guard rotatedFiles.count > SandboxTokens.securityAuditMaxRotatedArchives else { return }
+        let sortedNewestFirst = rotatedFiles.sorted { lhs, rhs in
+            let lhsDate = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                ?? .distantPast
+            let rhsDate = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                ?? .distantPast
+            if lhsDate != rhsDate {
+                return lhsDate > rhsDate
+            }
+            return lhs.lastPathComponent > rhs.lastPathComponent
+        }
+        for obsoleteURL in sortedNewestFirst.dropFirst(SandboxTokens.securityAuditMaxRotatedArchives) {
+            try? fileManager.removeItem(at: obsoleteURL)
+        }
     }
 }

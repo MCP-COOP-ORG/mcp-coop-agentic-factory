@@ -9,18 +9,25 @@ package import Foundation
 /// Акторное персистентное хранилище телеметрии токенов с двойной записью (per-session и глобальный
 /// `token-ledger.jsonl`).
 package actor JSONLTelemetryStore: SessionTelemetryStoring {
+    private enum LedgerTokens {
+        static let archiveFileName = "token-ledger.prev.jsonl"
+    }
+
     package nonisolated let sessionsRootURL: URL
     package nonisolated let telemetryRootURL: URL
+    package nonisolated let maxGlobalLedgerBytes: Int
 
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
     package init(
         sessionsRootURL: URL? = nil,
-        telemetryRootURL: URL? = nil
+        telemetryRootURL: URL? = nil,
+        maxGlobalLedgerBytes: Int = SandboxTokens.globalTelemetryLedgerMaxBytes
     ) {
         self.sessionsRootURL = sessionsRootURL ?? SandboxTokens.sessionsRootURL()
         self.telemetryRootURL = telemetryRootURL ?? SandboxTokens.telemetryRootURL()
+        self.maxGlobalLedgerBytes = max(1, maxGlobalLedgerBytes)
 
         let configuredEncoder = JSONEncoder()
         configuredEncoder.outputFormatting = [.sortedKeys]
@@ -56,6 +63,7 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
         try appendLine(encodedLine, to: sessionFileURL, inDirectory: sessionDirURL)
 
         let ledgerFileURL = globalTelemetryLedgerFileURL()
+        try rotateGlobalLedgerIfNeeded(at: ledgerFileURL)
         try appendLine(encodedLine, to: ledgerFileURL, inDirectory: telemetryRootURL)
     }
 
@@ -157,5 +165,24 @@ package actor JSONLTelemetryStore: SessionTelemetryStoring {
 
         try retainedData.write(to: ledgerFileURL, options: .atomic)
         try SandboxTokens.ensureOwnerOnlyFilePermissions(at: ledgerFileURL)
+    }
+
+    private func rotateGlobalLedgerIfNeeded(at ledgerFileURL: URL) throws {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: ledgerFileURL.path) else { return }
+        let attributes = try fileManager.attributesOfItem(atPath: ledgerFileURL.path)
+        let currentSize = (attributes[.size] as? NSNumber)?.intValue ?? 0
+        guard currentSize >= maxGlobalLedgerBytes else { return }
+
+        let archiveURL = telemetryRootURL.appendingPathComponent(LedgerTokens.archiveFileName, isDirectory: false)
+        if fileManager.fileExists(atPath: archiveURL.path) {
+            try? fileManager.removeItem(at: archiveURL)
+        }
+        try fileManager.moveItem(at: ledgerFileURL, to: archiveURL)
+        _ = fileManager.createFile(
+            atPath: ledgerFileURL.path,
+            contents: nil,
+            attributes: [.posixPermissions: SandboxTokens.ownerOnlyFilePermissions]
+        )
     }
 }

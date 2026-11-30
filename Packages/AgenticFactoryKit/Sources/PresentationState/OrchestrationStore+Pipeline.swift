@@ -6,6 +6,10 @@
 package import Domain
 package import Foundation
 
+private enum PipelineLiveActivityTokens {
+    static let maxCachedSessions = 24
+}
+
 /// Элемент 3-колоночной сетки субагентов на пульте Pipeline.
 package struct PipelineSubagentGridEntry: Identifiable, Sendable, Equatable {
     package let actorTag: AgentActorTag
@@ -294,12 +298,33 @@ package extension OrchestrationStore {
     func applyLiveActivity(_ state: PipelineLiveActivityState, for sessionID: UUID? = nil) {
         guard let targetSessionID = sessionID ?? activeSessionID else { return }
         liveActivityBySessionID[targetSessionID] = state
+        trimExcessLiveActivityIfNeeded(preserving: targetSessionID)
     }
 
     /// Гарантированно сбрасывает живые индикаторы активности пульта в `.idle` для указанной (или активной) сессии.
     func resetLiveActivity(for sessionID: UUID? = nil) {
         guard let targetSessionID = sessionID ?? activeSessionID else { return }
         liveActivityBySessionID[targetSessionID] = .idle
+        trimExcessLiveActivityIfNeeded(preserving: targetSessionID)
+    }
+
+    private func trimExcessLiveActivityIfNeeded(preserving pinnedSessionID: UUID) {
+        let maxCachedLiveActivitySessions = PipelineLiveActivityTokens.maxCachedSessions
+        guard liveActivityBySessionID.count > maxCachedLiveActivitySessions else { return }
+        let idleCandidates = liveActivityBySessionID.compactMap { id, state -> UUID? in
+            guard id != pinnedSessionID,
+                  id != activeSessionID,
+                  !state.isMainAgentWorking,
+                  state.activeModuleByActor.isEmpty else {
+                return nil
+            }
+            return id
+        }
+        var remainingToRemove = liveActivityBySessionID.count - maxCachedLiveActivitySessions
+        for candidateID in idleCandidates where remainingToRemove > 0 {
+            liveActivityBySessionID.removeValue(forKey: candidateID)
+            remainingToRemove -= 1
+        }
     }
 
     // MARK: - Приватные хелперы

@@ -6,6 +6,7 @@
 package import Foundation
 import CommonFoundation
 import Darwin
+import Synchronization
 
 /// Типизированные константы кодов завершения и таймаутов стерильного раннера `/usr/bin/git`.
 package enum SafeGitCommandTokens: Sendable {
@@ -361,15 +362,22 @@ package struct SafeGitCommandRunner: Sendable {
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
 
-        let terminationSemaphore = DispatchSemaphore(value: 0)
+        let terminationGroup = DispatchGroup()
+        terminationGroup.enter()
+        let exitedOnce = Mutex(false)
         process.terminationHandler = { _ in
-            terminationSemaphore.signal()
+            if exitedOnce.withLock({ let was = $0; $0 = true; return !was }) {
+                terminationGroup.leave()
+            }
         }
 
         do {
             try process.run()
         } catch {
             process.terminationHandler = nil
+            if exitedOnce.withLock({ let was = $0; $0 = true; return !was }) {
+                terminationGroup.leave()
+            }
             return CommandOutput(exitCode: SafeGitCommandTokens.failedLaunchExitCode)
         }
 
@@ -377,7 +385,7 @@ package struct SafeGitCommandRunner: Sendable {
             process: process,
             stdoutPipe: stdoutPipe,
             stderrPipe: stderrPipe,
-            terminationSemaphore: terminationSemaphore,
+            terminationGroup: terminationGroup,
             timeoutMilliseconds: timeoutMilliseconds
         )
     }
@@ -386,7 +394,7 @@ package struct SafeGitCommandRunner: Sendable {
         process: Process,
         stdoutPipe: Pipe,
         stderrPipe: Pipe,
-        terminationSemaphore: DispatchSemaphore,
+        terminationGroup: DispatchGroup,
         timeoutMilliseconds: Int
     ) -> CommandOutput {
         let stdoutBox = MutexBox(Data())
@@ -410,7 +418,7 @@ package struct SafeGitCommandRunner: Sendable {
             readGroup.leave()
         }
 
-        let waitResult = terminationSemaphore.wait(
+        let waitResult = terminationGroup.wait(
             timeout: .now() + .milliseconds(timeoutMilliseconds)
         )
         let didTimeOut = (waitResult == .timedOut)
@@ -420,12 +428,12 @@ package struct SafeGitCommandRunner: Sendable {
             if process.isRunning {
                 process.terminate()
             }
-            let graceWait = terminationSemaphore.wait(
+            let graceWait = terminationGroup.wait(
                 timeout: .now() + .milliseconds(SafeGitCommandTokens.terminationGraceMilliseconds)
             )
             if graceWait == .timedOut, pid > 0 {
                 _ = Darwin.kill(pid, SIGKILL)
-                _ = terminationSemaphore.wait(
+                _ = terminationGroup.wait(
                     timeout: .now() + .milliseconds(SafeGitCommandTokens.terminationGraceMilliseconds)
                 )
             }

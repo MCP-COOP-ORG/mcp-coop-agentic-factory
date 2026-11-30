@@ -37,7 +37,7 @@ package struct SeatbeltProfileBuilder: Sendable {
         static let allowNetworkInboundLocal = "(allow network-inbound (local ip \"localhost:*\"))"
         static let allowProcessExec = "(allow process-exec*)"
         static let allowProcessFork = "(allow process-fork)"
-        static let allowProcessInfo = "(allow process-info*)"
+        static let allowProcessInfo = "(allow process-info* (target same-sandbox))"
         static let allowFileReadMetadata = "(allow file-read-metadata)"
         static let allowFileMapExecutable = "(allow file-map-executable)"
         static let allowSysctlRead = "(allow sysctl-read)"
@@ -46,6 +46,7 @@ package struct SeatbeltProfileBuilder: Sendable {
         static let globalNamePrefix = "(global-name \""
         static let globalNameSuffix = "\")"
         static let allowFileReadPrefix = "(allow file-read*"
+        static let denyFileReadPrefix = "(deny file-read*"
         static let allowFileWritePrefix = "(allow file-write*"
         static let denyFileWritePrefix = "(deny file-write*"
         static let denyFileReadWritePrefix = "(deny file-read* file-write*"
@@ -54,13 +55,19 @@ package struct SeatbeltProfileBuilder: Sendable {
         static let regexPrefix = "(regex #\""
         static let regexSuffix = "\")"
         static let regexAnchorStart = "^"
+        static let regexEnd = "$"
         static let regexOptionalSubdirPrefix = "/(.*/)?"
         static let regexSegmentBoundary = "(/|$)"
         static let regexAnyNonSlashStar = "[^/]*"
+        static let regexAnyNonSlashPlus = "[^/]+"
         static let regexAnyNonSlashChar = "[^/]"
+        static let regexEscapedDot = "\\."
         static let regexAlternation = "|"
         static let regexOpenGroup = "("
         static let regexCloseGroup = ")"
+        static let keyFileExtension = "key"
+        static let pemFileExtension = "pem"
+        static let sshKeyFileNames = ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"]
         static let regexMetacharacters: Set<Character> = [
             "\\", "^", "$", ".", "|", "?", "*", "+", "(", ")", "[", "]", "{", "}"
         ]
@@ -231,6 +238,7 @@ package struct SeatbeltProfileBuilder: Sendable {
                 prefix: Directives.allowFileReadPrefix,
                 escapedPath: escapedRootPath
             ))
+            appendWorkspaceSecretReadDenials(to: &lines, rootPath: canonicalRootPath)
             if authority.capabilities.contains(.writeWorkspace) {
                 let rootClause = "\(Directives.subpathPrefix)\(escapedRootPath)\(Directives.subpathSuffix)"
                 lines.append(
@@ -256,6 +264,7 @@ package struct SeatbeltProfileBuilder: Sendable {
             for root in allRoots {
                 let escaped = Self.escapePath(root)
                 lines.append(Self.makeSingleSubpathRule(prefix: Directives.allowFileReadPrefix, escapedPath: escaped))
+                appendWorkspaceSecretReadDenials(to: &lines, rootPath: root)
                 if !workspaceReadOnly {
                     lines.append(Self.makeSingleSubpathRule(
                         prefix: Directives.allowFileWritePrefix,
@@ -357,6 +366,30 @@ package struct SeatbeltProfileBuilder: Sendable {
             .append(
                 "\(Directives.denyFileWritePrefix) \(Directives.regexPrefix)\(dotenvPattern)\(Directives.regexSuffix)\(Directives.closingParenthesis)"
             )
+    }
+
+    private func appendWorkspaceSecretReadDenials(to lines: inout [String], rootPath: String) {
+        let regexRootPrefix = "\(Directives.regexAnchorStart)\(Self.escapeRegexLiteral(rootPath))\(Directives.regexOptionalSubdirPrefix)"
+        let dotenvPattern = "\(regexRootPrefix)\(Self.caseInsensitiveRegexLiteral(ProtectedPathPolicy.dotenvFilePrefix))\(Directives.regexAnyNonSlashStar)\(Directives.regexSegmentBoundary)"
+        lines.append(
+            "\(Directives.denyFileReadPrefix) \(Directives.regexPrefix)\(dotenvPattern)\(Directives.regexSuffix)\(Directives.closingParenthesis)"
+        )
+
+        let extAlternation = [Directives.keyFileExtension, Directives.pemFileExtension]
+            .map { Self.caseInsensitiveRegexLiteral($0) }
+            .joined(separator: Directives.regexAlternation)
+        let keyPemPattern = "\(regexRootPrefix)\(Directives.regexAnyNonSlashPlus)\(Directives.regexEscapedDot)\(Directives.regexOpenGroup)\(extAlternation)\(Directives.regexCloseGroup)\(Directives.regexEnd)"
+        lines.append(
+            "\(Directives.denyFileReadPrefix) \(Directives.regexPrefix)\(keyPemPattern)\(Directives.regexSuffix)\(Directives.closingParenthesis)"
+        )
+
+        let sshNamesAlternation = Directives.sshKeyFileNames
+            .map { Self.caseInsensitiveRegexLiteral($0) }
+            .joined(separator: Directives.regexAlternation)
+        let sshKeyPattern = "\(regexRootPrefix)\(Directives.regexOpenGroup)\(sshNamesAlternation)\(Directives.regexCloseGroup)\(Directives.regexAnyNonSlashStar)\(Directives.regexEnd)"
+        lines.append(
+            "\(Directives.denyFileReadPrefix) \(Directives.regexPrefix)\(sshKeyPattern)\(Directives.regexSuffix)\(Directives.closingParenthesis)"
+        )
     }
 
     private func appendHostCredentialsDenials(to lines: inout [String], homeDirectoryURL: URL) {

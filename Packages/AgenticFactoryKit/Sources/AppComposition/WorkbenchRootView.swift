@@ -181,27 +181,28 @@ public struct WorkbenchSidebarCommands: Commands {
     }
 
     public var body: some Commands {
+        let manager = container.languageManager
         CommandGroup(after: .newItem) {
-            Button(AppStrings.Projects.newConversationTitle()) {
+            Button(AppStrings.Projects.newConversationTitle(manager: manager)) {
                 container.workbench.dispatcher.dispatch(.beginNewChatDraft(projectID: nil))
             }
             .keyboardShortcut(AppShortcuts.newSessionKey, modifiers: .command)
 
-            Button(AppStrings.Projects.newProjectAction()) {
+            Button(AppStrings.Projects.newProjectAction(manager: manager)) {
                 Task { await container.workbench.projects.pickAndAddProject() }
             }
             .keyboardShortcut(AppShortcuts.newSessionKey, modifiers: [.command, .shift])
         }
 
         CommandGroup(after: .textEditing) {
-            Button(AppStrings.Projects.searchPlaceholder()) {
+            Button(AppStrings.Projects.searchPlaceholder(manager: manager)) {
                 searchHandler?.focusSearch()
             }
             .keyboardShortcut(AppShortcuts.searchKey, modifiers: .command)
 
             Divider()
 
-            Button(AppStrings.Projects.conversationPin()) {
+            Button(AppStrings.Projects.conversationPin(manager: manager)) {
                 guard let session = container.workbench.projects.selectedSession else { return }
                 Task {
                     await container.workbench.projects.setSessionPinned(
@@ -213,7 +214,7 @@ public struct WorkbenchSidebarCommands: Commands {
             .keyboardShortcut(AppShortcuts.pinSessionKey, modifiers: [.command, .option])
             .disabled(container.workbench.projects.selectedSession == nil)
 
-            Button(AppStrings.Projects.conversationArchive()) {
+            Button(AppStrings.Projects.conversationArchive(manager: manager)) {
                 guard let session = container.workbench.projects.selectedSession else { return }
                 Task {
                     await container.workbench.projects.setSessionArchived(

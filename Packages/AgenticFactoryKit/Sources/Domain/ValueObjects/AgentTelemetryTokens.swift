@@ -51,6 +51,12 @@ package enum AgentCacheTokens: Sendable {
     package static let previewTailLinesCount = 5
     package static let defaultQueryDepth = 1
     package static let defaultIncludeAST = true
+    package static let maxIdleLoadedKernelSessions = 4
+    package static let toolReadCacheMaxBranches = 32
+    package static let toolReadCacheMaxEntriesPerBranch = 128
+    package static let toolReadCacheMaxTotalBytes = 4_194_304
+    package static let promptCacheMaxBranches = 32
+    package static let promptCacheMaxCompactedPassportsPerBranch = 256
 
     package static let cacheControlKey = "cache_control"
     package static let cacheControlTypeKey = "type"

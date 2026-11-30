@@ -200,4 +200,42 @@ struct CoalescingGateTests {
         #expect(fallbackResult == "recovered")
         #expect(tries.value == 2)
     }
+
+    @Test
+    func `Отмена одного ожидающего в CoalescingGate не отменяет операцию для остальных, а отмена всех очищает слот`(
+    ) async throws {
+        let gate = CoalescingGate<String, String>()
+        let leaderTask = Task {
+            try await gate.execute(key: "shared_key") {
+                try await Task.sleep(for: .milliseconds(80))
+                return "shared_done"
+            }
+        }
+        await Task.yield()
+
+        let cancelledWaiter = Task {
+            try await gate.execute(key: "shared_key") { "unused" }
+        }
+        await Task.yield()
+        cancelledWaiter.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await cancelledWaiter.value
+        }
+        #expect(try await leaderTask.value == "shared_done")
+        #expect(gate.inFlightCount == 0)
+
+        let soleTask = Task {
+            try await gate.execute(key: "cancel_all_key") {
+                try await Task.sleep(for: .seconds(5))
+                return "unreachable"
+            }
+        }
+        await Task.yield()
+        soleTask.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await soleTask.value
+        }
+        #expect(gate.inFlightCount == 0)
+    }
 }

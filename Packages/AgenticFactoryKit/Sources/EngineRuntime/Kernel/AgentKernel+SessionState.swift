@@ -7,6 +7,14 @@ package import Domain
 package import Foundation
 import EngineSandbox
 
+/// Метаданные файлового чекпоинта в оперативной памяти (сырые байты хранятся только на диске).
+package struct TurnFileCheckpointMetadata: Sendable, Codable, Equatable {
+    package let relativePath: String
+    package let existedBeforeTurn: Bool
+    package let originalSHA256Hex: String?
+    package let byteCount: Int
+}
+
 /// Изолированный срез рантайм-состояния одной чат-сессии внутри `AgentKernel`.
 package struct SessionRuntimeState: Sendable {
     package var state: AgentKernel.State
@@ -14,7 +22,7 @@ package struct SessionRuntimeState: Sendable {
     package var activeExecutingAgents: Set<AgentActorTag>
     package var activeSnapshotsByAgent: [AgentActorTag: IsolatedWorkspaceSnapshot]
     package var lastSubmittedUserPromptEventID: UUID?
-    var turnFileCheckpoints: [UUID: [String: AgentKernel.TurnFileBackupEntry]]
+    package var turnFileCheckpoints: [UUID: [String: TurnFileCheckpointMetadata]]
 
     package init(
         state: AgentKernel.State,
@@ -71,10 +79,48 @@ package extension AgentKernel {
     func lastSubmittedUserPromptEventID(for sessionID: UUID) -> UUID? {
         sessions[sessionID]?.lastSubmittedUserPromptEventID
     }
+
+    /// Возвращает идентификатор последней автоматически удалённой пустой `Scratch`-сессии и сбрасывает маркер.
+    func consumeLastCleanedEmptyScratchSessionID() -> UUID? {
+        defer { lastCleanedEmptyScratchSessionID = nil }
+        return lastCleanedEmptyScratchSessionID
+    }
+
+    func touchSessionAccess(_ sessionID: UUID) {
+        guard sessions[sessionID] != nil else { return }
+        nextSessionAccessSequence &+= 1
+        sessionAccessSequenceByID[sessionID] = nextSessionAccessSequence
+    }
 }
 
 extension AgentKernel {
+    func evictIdleSessionsIfNeeded(preserving pinnedSessionID: UUID? = nil) {
+        let idleIDs = sessions.compactMap { sessionID, runtimeState -> UUID? in
+            guard sessionID != pinnedSessionID,
+                  !bootstrappingSessionIDs.contains(sessionID),
+                  runtimeState.activeExecutingAgents.isEmpty,
+                  !runtimeState.state.isExecutingTurn else {
+                return nil
+            }
+            return sessionID
+        }
+        guard idleIDs.count > maxIdleLoadedSessions else { return }
+        let sortedOldestFirst = idleIDs.sorted {
+            (sessionAccessSequenceByID[$0] ?? 0) < (sessionAccessSequenceByID[$1] ?? 0)
+        }
+        let excessCount = idleIDs.count - maxIdleLoadedSessions
+        for evictedID in sortedOldestFirst.prefix(excessCount) {
+            sessions.removeValue(forKey: evictedID)
+            sessionAccessSequenceByID.removeValue(forKey: evictedID)
+            releaseDirectCheckoutReservation(for: evictedID)
+            if lastBootstrappedSessionID == evictedID {
+                lastBootstrappedSessionID = nil
+            }
+        }
+    }
+
     func touchSessionManifestTimestamp(sessionID: UUID, autoTitleFromPrompt prompt: String? = nil) async throws {
+        touchSessionAccess(sessionID)
         let cachedManifest = sessions[sessionID]?.manifest
         let fallbackManifest: AgentSessionManifest? = if cachedManifest == nil {
             try? await sessionStore.loadManifest(sessionID: sessionID)

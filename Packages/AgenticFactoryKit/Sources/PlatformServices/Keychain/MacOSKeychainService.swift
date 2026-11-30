@@ -225,13 +225,17 @@ package final class InMemoryKeychainStore: LLMKeychainStoring, MCPKeychainStorin
 /// Хранилище всех API-ключей моделей и секретов MCP-серверов в единой JSON-записи связки ключей macOS с локальным
 /// read-through кэшем.
 package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sendable {
-    private static let coordinatorLock = Mutex<Void>(())
+    private static let ipcQueue = DispatchQueue(label: "com.mcp-coop.keychain.ipc", qos: .userInitiated)
     private static let unlockedVaultCache = Mutex<[String: KeychainSecretsVaultPayload]>([:])
 
     package let serviceName: String
     package let accountName: String
     private let fallbackInMemoryStore: InMemoryKeychainStore?
     private let backend: KeychainSecItemBackend
+
+    var inMemoryFallback: InMemoryKeychainStore? {
+        fallbackInMemoryStore
+    }
 
     package init(
         serviceName: String = KeychainServiceTokens.vaultServiceName,
@@ -311,28 +315,62 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
     }
 
     package static func clearRuntimeCache() {
-        coordinatorLock.withLock { _ in
+        ipcQueue.sync {
             unlockedVaultCache.withLock { $0.removeAll() }
         }
     }
 
     // MARK: Внутренние синхронизированные операции над JSON-сейфом
 
+    func runOnIPCQueue<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            Self.ipcQueue.async {
+                do {
+                    try continuation.resume(returning: operation())
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     private func readVault() throws -> KeychainSecretsVaultPayload {
-        try Self.coordinatorLock.withLock { _ in
-            try loadVaultLocked()
+        if let cached = Self.unlockedVaultCache.withLock({ $0[vaultCacheKey] }) {
+            return cached
+        }
+        return try Self.ipcQueue.sync {
+            try loadVaultOnIPCQueue()
+        }
+    }
+
+    func readVaultAsync() async throws -> KeychainSecretsVaultPayload {
+        if let cached = Self.unlockedVaultCache.withLock({ $0[vaultCacheKey] }) {
+            return cached
+        }
+        return try await runOnIPCQueue {
+            try loadVaultOnIPCQueue()
         }
     }
 
     private func mutateVault(_ transform: (inout KeychainSecretsVaultPayload) -> Void) throws {
-        try Self.coordinatorLock.withLock { _ in
-            var vault = try loadVaultLocked()
+        try Self.ipcQueue.sync {
+            var vault = try loadVaultOnIPCQueue()
             transform(&vault)
-            try persistVaultLocked(vault)
+            try persistVaultOnIPCQueue(vault)
         }
     }
 
-    private func loadVaultLocked() throws -> KeychainSecretsVaultPayload {
+    func mutateVaultAsync(
+        _ transform: @escaping @Sendable (inout KeychainSecretsVaultPayload) -> Void
+    ) async throws {
+        try await runOnIPCQueue {
+            var vault = try loadVaultOnIPCQueue()
+            transform(&vault)
+            try persistVaultOnIPCQueue(vault)
+        }
+    }
+
+    private func loadVaultOnIPCQueue() throws -> KeychainSecretsVaultPayload {
         let key = vaultCacheKey
         if let cached = Self.unlockedVaultCache.withLock({ $0[key] }) {
             return cached
@@ -367,7 +405,7 @@ package struct MacOSKeychainService: LLMKeychainStoring, MCPKeychainStoring, Sen
         return decoded
     }
 
-    private func persistVaultLocked(_ vault: KeychainSecretsVaultPayload) throws {
+    private func persistVaultOnIPCQueue(_ vault: KeychainSecretsVaultPayload) throws {
         let key = vaultCacheKey
         let query = vaultQuery
 

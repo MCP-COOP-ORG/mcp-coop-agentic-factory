@@ -50,6 +50,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
         let targetURL = directoryURL.appendingPathComponent(SandboxTokens.sessionManifestFileName, isDirectory: false)
         let encodedData = try encoder.encode(manifest)
         try encodedData.write(to: targetURL, options: .atomic)
+        try SandboxTokens.ensureOwnerOnlyFilePermissions(at: targetURL)
     }
 
     // swiftlint:disable:next async_without_await
@@ -191,7 +192,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
     // swiftlint:disable:next async_without_await
     package func loadBlobText(reference: SessionBlobReference, sessionID: UUID) async throws -> String? {
         let directoryURL = sessionsRootURL.appendingPathComponent(sessionID.uuidString, isDirectory: true)
-        let blobURL = blobStore.blobFileURL(for: reference.sha256Hex, sessionDirectoryURL: directoryURL)
+        let blobURL = try blobStore.blobFileURL(for: reference.sha256Hex, sessionDirectoryURL: directoryURL)
         guard FileManager.default.fileExists(atPath: blobURL.path) else {
             return nil
         }
@@ -211,6 +212,7 @@ package actor JSONLSessionEventStore: SessionEventStoring {
             buffer.append(line)
         }
         try buffer.write(to: fileURL, options: .atomic)
+        try SandboxTokens.ensureOwnerOnlyFilePermissions(at: fileURL)
     }
 
     private func ensureSessionDirectory(for sessionID: UUID) throws -> URL {

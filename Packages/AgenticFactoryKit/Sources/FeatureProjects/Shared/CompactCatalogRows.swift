@@ -25,6 +25,7 @@ nonisolated enum SidebarRowMetrics {
 /// Компактная строка проекта: шеврон, синяя папка у активного проекта, название и соседние кнопки действий.
 struct CompactProjectRowView: View {
     @Environment(ProjectsStore.self) private var projectsStore
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -105,7 +106,11 @@ struct CompactProjectRowView: View {
     private var projectHoverActions: some View {
         HStack(spacing: DSSpacing.md) {
             Button {
-                projectsStore.beginNewChatDraft(projectID: project.id)
+                if let dispatcher {
+                    dispatcher.dispatch(.beginNewChatDraft(projectID: project.id))
+                } else {
+                    projectsStore.beginNewChatDraft(projectID: project.id)
+                }
             } label: {
                 DSButtonLabel(leadingSymbol: AppSymbols.plus)
             }

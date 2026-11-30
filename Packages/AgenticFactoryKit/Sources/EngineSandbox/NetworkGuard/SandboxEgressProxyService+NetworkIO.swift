@@ -17,6 +17,7 @@ extension SandboxEgressProxyService {
         static let connectionHeaderLower = "connection"
         static let connectionCloseHeader = "Connection: close"
         static let hostHeaderPrefix = "Host: "
+        static let connectTimeoutSeconds = 15
     }
 
     private struct ParsedHeaders {
@@ -263,22 +264,55 @@ extension SandboxEgressProxyService {
         _ connection: NWConnection,
         on queue: DispatchQueue
     ) async throws {
-        try await withTaskCancellationHandler {
+        try await withConnectionTimeout(seconds: RequestParseTokens.connectTimeoutSeconds, connection: connection) {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
                 let box = MutexBox<CheckedContinuation<Void, any Error>?>(continuation)
                 connection.stateUpdateHandler = { state in
                     switch state {
                     case .ready:
+                        connection.stateUpdateHandler = nil
                         box.swap(nil)?.resume()
                     case let .failed(err):
+                        connection.stateUpdateHandler = nil
                         box.swap(nil)?.resume(throwing: err)
                     case .cancelled:
+                        connection.stateUpdateHandler = nil
                         box.swap(nil)?.resume(throwing: CancellationError())
                     default:
                         break
                     }
                 }
+                if Task.isCancelled {
+                    connection.stateUpdateHandler = nil
+                    connection.cancel()
+                    box.swap(nil)?.resume(throwing: CancellationError())
+                    return
+                }
                 connection.start(queue: queue)
+            }
+        }
+    }
+
+    private nonisolated static func withConnectionTimeout<T: Sendable>(
+        seconds: Int,
+        connection: NWConnection,
+        operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        try await withTaskCancellationHandler {
+            try await withThrowingTaskGroup(of: T.self) { group in
+                group.addTask {
+                    try await operation()
+                }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(seconds))
+                    connection.cancel()
+                    throw CancellationError()
+                }
+                guard let result = try await group.next() else {
+                    throw CancellationError()
+                }
+                group.cancelAll()
+                return result
             }
         } onCancel: {
             connection.cancel()
@@ -320,7 +354,10 @@ extension SandboxEgressProxyService {
     }
 
     private nonisolated static func receiveOnce(from connection: NWConnection) async throws -> (Data?, Bool) {
-        try await withTaskCancellationHandler {
+        try await withConnectionTimeout(
+            seconds: SandboxTokens.proxyConnectionIdleTimeoutSeconds,
+            connection: connection
+        ) {
             try await withCheckedThrowingContinuation { cont in
                 connection
                     .receive(minimumIncompleteLength: 1, maximumLength: Wire.relayChunkBytes) { data, _, done, err in
@@ -331,13 +368,14 @@ extension SandboxEgressProxyService {
                         }
                     }
             }
-        } onCancel: {
-            connection.cancel()
         }
     }
 
     nonisolated static func sendAll(_ data: Data, on connection: NWConnection) async throws {
-        try await withTaskCancellationHandler {
+        try await withConnectionTimeout(
+            seconds: SandboxTokens.proxyConnectionIdleTimeoutSeconds,
+            connection: connection
+        ) {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
                 connection.send(content: data, completion: .contentProcessed { err in
                     if let err {
@@ -347,8 +385,6 @@ extension SandboxEgressProxyService {
                     }
                 })
             }
-        } onCancel: {
-            connection.cancel()
         }
     }
 

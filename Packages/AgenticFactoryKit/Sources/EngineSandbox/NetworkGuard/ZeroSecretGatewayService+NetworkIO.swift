@@ -127,7 +127,10 @@ extension ZeroSecretGatewayService {
 
     func serveConnection(_ connection: NWConnection) async {
         connection.start(queue: networkQueue)
-        defer { connection.cancel() }
+        defer {
+            connection.stateUpdateHandler = nil
+            connection.cancel()
+        }
 
         guard let rawData = await receiveHTTPRequestData(on: connection),
               let parsed = Self.parseRawHTTPRequest(rawData) else {
@@ -149,13 +152,33 @@ extension ZeroSecretGatewayService {
     }
 
     private func receiveHTTPRequestData(on connection: NWConnection) async -> Data? {
-        await withCheckedContinuation { continuation in
-            connection.receive(
-                minimumIncompleteLength: 1,
-                maximumLength: SandboxTokens.zeroSecretMaxHeaderBytes
-            ) { data, _, _, _ in
-                continuation.resume(returning: data)
+        await withTaskCancellationHandler {
+            await withThrowingTaskGroup(of: Data?.self) { group in
+                group.addTask {
+                    await withCheckedContinuation { continuation in
+                        connection.receive(
+                            minimumIncompleteLength: 1,
+                            maximumLength: SandboxTokens.zeroSecretMaxHeaderBytes
+                        ) { data, _, _, _ in
+                            continuation.resume(returning: data)
+                        }
+                    }
+                }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(SandboxTokens.zeroSecretRequestTimeoutSeconds))
+                    connection.cancel()
+                    return nil
+                }
+                let result: Data? = if let first = try? await group.next() {
+                    first
+                } else {
+                    nil
+                }
+                group.cancelAll()
+                return result
             }
+        } onCancel: {
+            connection.cancel()
         }
     }
 
@@ -169,10 +192,14 @@ extension ZeroSecretGatewayService {
         var payload = Data("\(headerLines.joined(separator: Wire.lineSeparator))\(Wire.headerBodySeparator)".utf8)
         payload.append(response.body)
 
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            connection.send(content: payload, completion: .contentProcessed { _ in
-                continuation.resume()
-            })
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                connection.send(content: payload, completion: .contentProcessed { _ in
+                    continuation.resume()
+                })
+            }
+        } onCancel: {
+            connection.cancel()
         }
     }
 
