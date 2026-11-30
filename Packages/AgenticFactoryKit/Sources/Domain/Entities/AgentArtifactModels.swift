@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentArtifactModels.swift
 // ROLE: Доменные сущности артефактов агента (AgentArtifactItem, AgentArtifactKind, AgentArtifactCategoryGroup).
 // BOUNDARIES: Запрещены ошибки безопасности карантина (вынесены в Domain/Errors) и UI-компоненты.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Моделирует элементы артефактов сессии и категории файлов для инспектора и передачи в контекст промпта.
 
 package import Foundation
 

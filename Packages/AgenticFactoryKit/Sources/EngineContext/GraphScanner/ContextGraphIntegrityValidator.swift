@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/GraphScanner/ContextGraphIntegrityValidator.swift
-// ROLE: Семиконтурный валидатор целостности графа контекста строго по SCHEMA.md v3.0 и расчёт глубины дерева CONTAINS.
-// BOUNDARIES: Запрещены хардкод проектных путей, зависимости от EngineSandbox/EngineRuntime и UI-слоя.
-// CONTEXT: .context/entities/modules/mod-engine-context.md
+// ROLE: Семиконтурный валидатор целостности графа контекста по SCHEMA.md v3.0 и расчёт глубины дерева CONTAINS.
+// BOUNDARIES: nonisolated; запрещены хардкод проектных путей, зависимости от EngineSandbox/EngineRuntime и UI-слоя.
+// CONTEXT: Проверяет распарсенные узлы и индексирует владение файлами для WorkspaceContextGraphScanner и диагностических слоёв.
 
 package import Domain
 package import Foundation

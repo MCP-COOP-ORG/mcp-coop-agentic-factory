@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/ProjectResourceConfig.swift
 // ROLE: Персистентная модель подключённого проекта (projects/<id>.json) со списком доверия и прав.
 // BOUNDARIES: Запрещены прямой файловый ввод-вывод на диск и UI-состояния контроллеров.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Персистентная конфигурация проекта с правилами доверия, белыми списками путей и ограничениями.
 
 package import Foundation
 

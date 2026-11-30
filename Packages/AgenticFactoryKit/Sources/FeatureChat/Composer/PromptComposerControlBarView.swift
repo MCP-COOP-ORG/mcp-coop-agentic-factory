@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerControlBarView.swift
 // ROLE: Нижняя панель управления композера промпта (вложения, чип Read-Only, права, диктовка и Send/Stop через DSButtonStyle).
 // BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem без локальных цветов и теней; не импортирует FeatureSourceControl.
-// CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
+// CONTEXT: Встраивается в PromptComposerWidget, объединяя контролы черновика, переключатели режимов и инжектируемый LeadingControlAccessory.
 
 package import Domain
 package import SwiftUI

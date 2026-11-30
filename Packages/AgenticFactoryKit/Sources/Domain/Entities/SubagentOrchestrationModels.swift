@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/SubagentOrchestrationModels.swift
 // ROLE: Декларативные спецификации ролей саб-агентов, запросы делегирования и слепки рабочего контекста.
 // BOUNDARIES: Запрещены циклы исполнения саб-агентов (ReAct-луп) и создание процессов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Спецификации ролей агентов, запросы порождения исполнителей и фиксация изменённых ими файлов.
 
 import Foundation
 

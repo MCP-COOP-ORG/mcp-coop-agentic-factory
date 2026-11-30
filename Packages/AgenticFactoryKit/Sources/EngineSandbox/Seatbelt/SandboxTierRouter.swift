@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Seatbelt/SandboxTierRouter.swift
 // ROLE: Гибридный маршрутизатор команд между контурами Seatbelt (Tier 1) и Micro-VM (Tier 2) с оценкой плана Shadow CoW.
-// BOUNDARIES: Запрещены запуск процессов, сетевые запросы и обращение к Virtualization.framework.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены запуск процессов, сетевые запросы и обращение к Virtualization.framework.
+// CONTEXT: Реализует SandboxTierRouting поверх ShellCommandRiskAnalyzer, выбирая контур исполнения для EngineRuntime и ShadowWorkspaceDryRunService.
 
 package import Domain
 package import Foundation

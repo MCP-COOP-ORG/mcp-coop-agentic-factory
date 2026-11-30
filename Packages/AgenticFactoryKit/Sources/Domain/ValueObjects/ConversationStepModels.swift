@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/ConversationStepModels.swift
-// ROLE: Модели шагов выполнения операций агента (телеметрия, тайминги, дифф) и блоков Markdown.
-// BOUNDARIES: Запрещены агрегаты полного сообщения (ConversationMessage) и стейт диалога.
-// CONTEXT: Value-объекты шагов и разметки ленты чата в модуле Domain пакета AgenticFactoryKit.
+// ROLE: Доменные модели шагов хода (ConversationStepItem, ConversationStepKind, ConversationStepStatus).
+// BOUNDARIES: Запрещены зависимости от SwiftUI, ThemePalette и сторов PresentationState.
+// CONTEXT: Моделирует атомарные шаги выполнения инструментов, размышлений и статусы ходов диалога.
 
 package import Foundation
 

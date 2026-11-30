@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ChatSessionStore.swift
 // ROLE: Реактивный стор активного таймлайна диалога, потоковой генерации, отката чекпоинтов и карточек /grill-me.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и хранение посимвольного черновика инпута (PromptComposerStore).
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; взаимодействие с рантаймом строго через ChatSessionActionPort.
+// CONTEXT: Главный стор диалога, координирующий таймлайн сообщений, стриминг ответов и пользовательские действия FeatureChat.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/MicroVM/WarmMicroVMContainerPool.swift
 // ROLE: Пул тёплых OCI Micro-VM контейнеров с exec-исполнением, idle TTL, LRU-вытеснением и очисткой осиротевших директорий.
-// BOUNDARIES: Без импортов UI/AppKit; Containerization изолирован через internal import; все ресурсы освобождаются при простое и остановке.
-// CONTEXT: Модуль EngineSandbox (MicroVM) пакета AgenticFactoryKit — обеспечивает быстрый повторный запуск команд без пересборки rootfs.
+// BOUNDARIES: nonisolated; запрещены импорты UI/AppKit; Containerization изолирован через internal import; все ресурсы освобождаются при простое и остановке.
+// CONTEXT: Обеспечивает быстрый повторный запуск команд в AppleContainerSandboxRuntime без пересборки rootfs.
 
 package import Domain
 package import Foundation

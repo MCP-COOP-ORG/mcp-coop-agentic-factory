@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/InfoTileEntities.swift
-// ROLE: Универсальные сущности информационных плиток (InfoTileEntity, InfoTilePresentable, InfoTileListState).
-// BOUNDARIES: Запрещены рендеринг SwiftUI-вьюшек и токены дизайна оформления карточек.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Доменные сущности информационных плашек верхнего бара (InfoTileItem, InfoTileKind, InfoTileTone).
+// BOUNDARIES: Запрещены зависимости от DesignSystem/ThemePalette и вёрстка SwiftUI.
+// CONTEXT: Модели информационных плиток верхнего бара (состояние песочницы, расход токенов, Git-статус).
 
 import Foundation
 

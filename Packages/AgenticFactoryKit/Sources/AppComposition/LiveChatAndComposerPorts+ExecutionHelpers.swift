@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveChatAndComposerPorts+ExecutionHelpers.swift
 // ROLE: Вспомогательные функции синхронизации активности харнесса, slash-команд и потоковых шагов чата.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые мутации состояния вне @MainActor.
-// CONTEXT: Выделяет вспомогательные методы обработки событий шагов и slash-инвокаций из LiveChatAndComposerPorts+Execution.
+// CONTEXT: Синхронизирует потоковые шаги выполнения, результаты слэш-команд и активность харнеса с UI-сторами.
 
 import DesignSystem
 import Domain

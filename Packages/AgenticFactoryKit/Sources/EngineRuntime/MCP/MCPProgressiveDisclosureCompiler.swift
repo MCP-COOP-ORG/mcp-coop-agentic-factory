@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/MCP/MCPProgressiveDisclosureCompiler.swift
-// ROLE: Компилятор прогрессивного раскрытия MCP-инструментов (Eager vs Lazy) и когнитивной изоляции узлов [THK]/[DEC].
-// BOUNDARIES: Работает исключительно с доменными моделями без импорта SDK MCP и без прямого I/O.
-// CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
+// ROLE: Компилятор прогрессивного раскрытия MCP-инструментов (Eager vs Lazy) с когнитивной изоляцией узлов [THK] и [DEC].
+// BOUNDARIES: Чистая nonisolated-структура на доменных моделях без импорта SDK MCP, сетевого/файлового I/O и SwiftUI.
+// CONTEXT: Взаимодействует с MCPToolSchemaAdapter и раннерами выполнения для сборки активных деклараций и поиска через search_mcp_tools.
 
 package import Domain
 import EngineSandbox

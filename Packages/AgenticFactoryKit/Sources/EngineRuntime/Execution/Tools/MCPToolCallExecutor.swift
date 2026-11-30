@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/MCPToolCallExecutor.swift
-// ROLE: Исполнитель прямых, ленивых и поисковых MCP-инструментов через MCPSessionPooling с гейтом [THK] -> [EXC].
-// BOUNDARIES: Работает через протокол MCPSessionPooling без импорта SDK MCP и без зависимостей от UI.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// ROLE: Исполнитель прямых, ленивых и поисковых MCP-инструментов через MCPSessionPooling с когнитивным гейтом [THK] -> [EXC].
+// BOUNDARIES: Nonisolated-структура; работает строго через протокол MCPSessionPooling без импорта SDK MCP и без зависимостей от SwiftUI.
+// CONTEXT: Вызывается AgentToolDispatcher для маршрутизации mcp__*, call_mcp_tool и search_mcp_tools с проверкой прав и прогрессивного раскрытия.
 
 package import Domain
 package import EngineSandbox

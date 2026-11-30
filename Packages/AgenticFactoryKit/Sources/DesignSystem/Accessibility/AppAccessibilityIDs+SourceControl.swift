@@ -1,7 +1,7 @@
-// ABOUTME: Accessibility identifiers for source control changes, checkout selector, diff viewer, and shadow dry-run modals.
-// ROLE: Centralizes UI test selectors for FeatureSourceControl inside DesignSystem.
-// BOUNDARIES: Pure static string constants and factory helpers via AppAccessibilityIDs.scopedID.
-// CONTEXT: Attached to SourceControlChangesWidget, WorkspaceCheckoutSelectorWidget, and diff modals.
+// ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+SourceControl.swift
+// ROLE: Канонические accessibility-идентификаторы для списка изменений Git, селектора веток, диффов и модалок dry-run.
+// BOUNDARIES: Чистые статические строковые константы и фабричные хелперы строго через AppAccessibilityIDs.scopedID.
+// CONTEXT: Предоставляет стабильные UI-селекторы для виджетов и инспекторов контроля версий FeatureSourceControl.
 
 package extension AppAccessibilityIDs {
     enum SourceControl {

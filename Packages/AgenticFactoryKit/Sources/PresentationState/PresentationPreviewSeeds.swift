@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/PresentationPreviewSeeds.swift
-// ROLE: Детерминированные демонстрационные данные для фабрик .previewMock реактивных сторов.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*, файловый ввод-вывод и случайные UUID в константах.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Демонстрационные статические данные и фабрики для превью SwiftUI и Smoke-тестов сторов PresentationState.
+// BOUNDARIES: Запрещены зависимости от Engine* и боевых сетевых соединений; содержит только чистые in-memory DTO.
+// CONTEXT: Обеспечивает готовые образцы состояния для изолированных SwiftUI #Preview и модульных тестов без бэкенда.
 
 package import Domain
 package import Foundation

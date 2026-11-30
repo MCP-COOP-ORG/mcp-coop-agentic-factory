@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Browser/BrowserTakeoverModalWidget.swift
 // ROLE: XL-модальное окно живого браузера [SA-4] с адаптивным холстом вьюпорта, баннером Human Handoff, Read-Only щитом и слотом для WebView-хоста.
 // BOUNDARIES: Чистый SwiftUI-виджет; не импортирует WebKit, AppKit или EngineSandbox.
-// CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
+// CONTEXT: Презентуется через ModalRouter для инспекции и интерактивного перехвата сессий браузера субагентов.
 
 package import Foundation
 package import SwiftUI

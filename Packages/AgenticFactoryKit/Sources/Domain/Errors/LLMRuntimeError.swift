@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/LLMRuntimeError.swift
 // ROLE: Исчерпывающий каталог ошибок взаимодействия с LLM-провайдерами с признаком необходимости переключения фолбэка.
 // BOUNDARIES: Запрещено использовать UI-локализацию AppStrings и сырые строковые ключи ошибок без типизации.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Ошибки сетевого взаимодействия и квот LLM-провайдеров для логики повторов и деградации модели.
 
 package import Foundation
 

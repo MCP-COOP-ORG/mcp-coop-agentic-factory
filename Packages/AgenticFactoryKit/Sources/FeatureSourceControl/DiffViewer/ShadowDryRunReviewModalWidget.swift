@@ -1,7 +1,7 @@
-// ABOUTME: Modal review widget for speculative APFS Copy-on-Write shadow dry-run outcomes.
-// ROLE: Presents command execution output, file delta summary, optional diff preview, and Apply/Discard actions.
-// BOUNDARIES: Pure SwiftUI view reading SourceControlStore and ModalRouter from @Environment.
-// CONTEXT: Presented by ModalRouter for .shadowDryRunReview(sessionID:) destination.
+// ABOUTME: FeatureSourceControl/DiffViewer/ShadowDryRunReviewModalWidget.swift
+// ROLE: Модальный виджет ревью результатов спекулятивного APFS CoW теневого прогона команд (Shadow Dry-Run).
+// BOUNDARIES: Чистый SwiftUI-виджет поверх SourceControlStore и ModalRouter; без прямых файловых или консольных операций.
+// CONTEXT: Презентуется через ModalRouter для инспекции вывода команд, сводки дельты файлов и применения или отката изменений.
 
 package import SwiftUI
 import DesignSystem

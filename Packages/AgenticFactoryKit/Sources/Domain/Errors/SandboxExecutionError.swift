@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/SandboxExecutionError.swift
 // ROLE: Типизированный закрытый перечень ошибок файловой границы, песочницы Seatbelt и Micro-VM.
 // BOUNDARIES: Запрещено использовать неструктурированный boxing в any Error и UI-строки AppStrings.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Ошибки нарушения контуров безопасности песочницы и сбоев изоляции исполняемых команд.
 
 package import Foundation
 

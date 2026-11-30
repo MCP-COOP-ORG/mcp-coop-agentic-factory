@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/WorkspaceSnapshotService.swift
 // ROLE: Создание и удаление изолированных снапшотов рабочих областей через detached git worktree или APFS Copy-on-Write (Darwin.clonefile).
-// BOUNDARIES: Запрещены модификация исходных файлов проекта, сетевые вызовы и платформенные UI-фреймворки.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated, SE-0458; запрещены модификация исходных файлов проекта, сетевые вызовы и платформенные UI-фреймворки.
+// CONTEXT: Изолирует рабочие копии агентов поверх SafeGitCommandRunner и Darwin.clonefile для параллельного исполнения в EngineRuntime.
 
 package import Domain
 package import Foundation

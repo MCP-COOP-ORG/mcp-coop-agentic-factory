@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Browser/BrowserFooterBarView.swift
 // ROLE: Нижняя панель управления XL-окна браузера: переключатель Observe/Takeover, пресеты Desktop/Tablet/Mobile, скриншот, открытие во внешнем браузере, Resume Agent и закрытие сессии.
 // BOUNDARIES: Чистый SwiftUI-компонент; делегирует действия в DiagnosticsStore и ModalRouter без WebKit/AppKit.
-// CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
+// CONTEXT: Служит нижней панелью управления BrowserTakeoverModalWidget для ручного вмешательства и смены режимов просмотра.
 
 package import SwiftUI
 import DesignSystem

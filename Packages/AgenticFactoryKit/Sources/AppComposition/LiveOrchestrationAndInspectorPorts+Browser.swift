@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveOrchestrationAndInspectorPorts+Browser.swift
 // ROLE: Сборка браузерных замыканий BrowserSessionActionPort (takeover, закрытие, навигация, история, viewport, скриншоты, внешний браузер, сброс и resume handoff).
 // BOUNDARIES: Единственное место, связывающее BrowserSessionActionPort с BrowserSessionRegistry и NSWorkspace.shared.open; без утечки AppKit в PresentationState.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Связывает действия пользовательского интерфейса браузера с BrowserSessionRegistry и EngineRuntime.
 
 internal import AppKit
 import Domain

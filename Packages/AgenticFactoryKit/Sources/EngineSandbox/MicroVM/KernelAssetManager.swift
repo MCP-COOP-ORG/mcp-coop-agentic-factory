@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/MicroVM/KernelAssetManager.swift
 // ROLE: Менеджер проверки аппаратной виртуализации, загрузки и SHA-256 верификации Linux-ядра Kata Containers для Micro-VM.
-// BOUNDARIES: Запрещены импорты UI, прямой запуск гостевых команд и обход проверки контрольных сумм SHA-256.
-// CONTEXT: Модуль EngineSandbox (MicroVM) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены импорты UI/AppKit, прямой запуск гостевых команд и обход проверки контрольных сумм SHA-256.
+// CONTEXT: Изолирует Virtualization.framework и поставляет верифицированный бинарник ядра для OCIImageManager и WarmMicroVMContainerPool.
 
 package import Foundation
 internal import Virtualization

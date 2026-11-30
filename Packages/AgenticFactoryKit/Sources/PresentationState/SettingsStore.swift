@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/SettingsStore.swift
 // ROLE: Реактивный стор пользовательских настроек профиля, каталога LLM-моделей, IDE и статусов API-ключей.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*, прямой доступ к UserDefaults или Keychain.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Главный стор настроек верстака, связывающий параметры моделей, ключи и тему оформления с FeatureSettings.
 
 package import Domain
 package import Foundation

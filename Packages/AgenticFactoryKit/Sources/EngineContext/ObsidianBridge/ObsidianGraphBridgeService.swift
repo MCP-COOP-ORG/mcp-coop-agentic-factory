@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/ObsidianBridge/ObsidianGraphBridgeService.swift
 // ROLE: Опциональная синхронизация конфигурации визуализатора Obsidian (.obsidian/graph.json) по SCHEMA.md v3.0 и Deep Links.
-// BOUNDARIES: Запрещены импорты AppKit/NSWorkspace, создание папки .obsidian с нуля и обращения к UI-слою.
-// CONTEXT: .context/entities/modules/mod-engine-context.md
+// BOUNDARIES: nonisolated; запрещены импорты AppKit/NSWorkspace, создание папки .obsidian с нуля и зависимости от UI-слоя.
+// CONTEXT: Обновляет палитру и фильтры Obsidian-графа поверх существующего хранилища по запросу координатора графа контекста.
 
 package import Foundation
 import Domain

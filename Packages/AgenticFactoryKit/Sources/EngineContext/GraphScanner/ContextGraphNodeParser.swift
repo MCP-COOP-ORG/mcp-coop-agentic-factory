@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/GraphScanner/ContextGraphNodeParser.swift
 // ROLE: Компактный парсер YAML frontmatter v3.0 узлов графа контекста (.context/) без чтения prose-ссылок.
-// BOUNDARIES: Запрещены обходы директорий проекта, валидация целостности, извлечение body-wikilinks и обращения к UI-слою.
-// CONTEXT: .context/entities/modules/mod-engine-context.md
+// BOUNDARIES: nonisolated; запрещены обходы директорий проекта, валидация целостности, извлечение body-wikilinks и UI-слой.
+// CONTEXT: Преобразует Markdown-узлы в ParsedRawContextNode для WorkspaceContextGraphScanner и ContextGraphIntegrityValidator.
 
 package import Domain
 package import Foundation

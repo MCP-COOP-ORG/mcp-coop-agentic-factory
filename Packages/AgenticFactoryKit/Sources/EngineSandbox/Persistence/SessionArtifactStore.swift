@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/SessionArtifactStore.swift
 // ROLE: Zero-Trust карантинное хранилище артефактов сессии с правами 0o700/0o600, lstat-защитой от симлинков, фильтром секретов и лимитом 10 МБ.
-// BOUNDARIES: Запрещены парсинг ответов LLM и сборка промпт-вложений (вынесены в SessionArtifactStore+PromptAttachments.swift).
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated, SE-0458; запрещены парсинг ответов LLM и сборка промпт-вложений (вынесены в +PromptAttachments) и UI-зависимости.
+// CONTEXT: Реализует SessionArtifactStoring для вложений пользователя, QuarantinedWebDownloadHandler и сгенерированных отчётов EngineRuntime.
 
 package import Domain
 package import Foundation

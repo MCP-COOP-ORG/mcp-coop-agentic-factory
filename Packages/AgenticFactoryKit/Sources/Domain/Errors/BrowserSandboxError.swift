@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/BrowserSandboxError.swift
 // ROLE: Типизированные ошибки безопасности, политик Split-Horizon, квот загрузок и handoff браузерной песочницы.
 // BOUNDARIES: Запрещены импорты WebKit и AppStrings (чистый Foundation-совместимый контракт).
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Ошибки политик безопасности браузерной песочницы для трансляции в события диагностики.
 
 package import Foundation
 

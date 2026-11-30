@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveOrchestrationAndInspectorPorts+Inspector.swift
 // ROLE: Боевые адаптеры SourceControlActionPort и DiagnosticsActionPort для Git-контроля версий, dry-run дельт и диагностического инспектора.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые вызовы UI вне реактивных сторов.
-// CONTEXT: Выделенное расширение LiveOrchestrationAndInspectorPorts для удержания размера файлов и функций в пределах лимита.
+// CONTEXT: Связывает операции инспектора изменений и диагностики с сервисами контроля версий и безопасности.
 
 import Domain
 import EngineRuntime

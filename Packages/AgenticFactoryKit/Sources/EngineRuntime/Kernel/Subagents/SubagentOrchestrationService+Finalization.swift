@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentOrchestrationService+Finalization.swift
-// ROLE: Финализация хода резидентного саб-агента, фиксация диффов/артефактов и присоединение <subagent_memory_footprint>.
-// BOUNDARIES: Запрещены зависимости от @MainActor, SwiftUI и AppStrings.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// ROLE: Форматирование входного брифа, финализация хода резидентного субагента, фиксация диффов/артефактов и присоединение <subagent_memory_footprint>.
+// BOUNDARIES: Nonisolated-расширение SubagentOrchestrationService; запрещены зависимости от @MainActor, SwiftUI и AppStrings.
+// CONTEXT: Завершает делегированный цикл в SubagentOrchestrationService, обновляя SubagentWorkingContextTracker и возвращая результат в [MA].
 
 package import Domain
 import Foundation

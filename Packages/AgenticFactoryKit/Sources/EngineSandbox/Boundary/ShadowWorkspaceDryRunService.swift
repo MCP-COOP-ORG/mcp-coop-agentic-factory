@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/ShadowWorkspaceDryRunService.swift
-// ROLE: Актор спекулятивного теневого прогона команд в APFS Copy-on-Write клоне, сверки SHA-256 дельты, предпросмотра диффа и атомарного промоушена/отката.
-// BOUNDARIES: Запрещены прямая модификация живого воркспейса во время dry-run, дублирование SHA-256 и платформенные UI-фреймворки.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// ROLE: Актор спекулятивного теневого прогона команд в APFS CoW-клоне, сверки SHA-256 дельты, предпросмотра диффа и атомарного промоушена/отката.
+// BOUNDARIES: nonisolated, SE-0458; запрещены мутация живого воркспейса во время dry-run, дублирование SHA-256 и платформенные UI-фреймворки.
+// CONTEXT: Реализует ShadowWorkspaceDryRunning поверх Darwin.clonefile и SandboxExecuting для безопасного предпросмотра рискованных команд в EngineRuntime.
 
 package import Domain
 package import Foundation

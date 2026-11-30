@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/AgentCognitiveGraphRunner+ToolExecution.swift
 // ROLE: Обработка вызовов инструментов, делегирования [EXC] и консультаций [DEC] внутри когнитивного графа.
-// BOUNDARIES: Изолирован внутри EngineRuntime; не содержит UI-зависимостей и не нарушает границы модулей.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-расширение AgentCognitiveGraphRunner; запрещены UI-зависимости, @MainActor и смешивание веток памяти.
+// CONTEXT: Связывает главный цикл AgentCognitiveGraphRunner с CognitiveExecutionNodeRunner, DecisionConsultationCoordinator и CognitiveNodeChainExecutor.
 
 import Domain
 import EngineContext

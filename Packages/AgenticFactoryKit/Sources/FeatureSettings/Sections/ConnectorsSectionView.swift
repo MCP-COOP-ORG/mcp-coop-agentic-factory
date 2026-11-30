@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Sections/ConnectorsSectionView.swift
 // ROLE: Раздел Connectors единого окна настроек: настроенные MCP-серверы, горизонтальный каталог пресетов и инлайн-форма.
 // BOUNDARIES: Pure SwiftUI поверх OrchestrationStore и DesignSystem; 0 секретов в JSON, без импортов Engine* или AppKit.
-// CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
+// CONTEXT: Размещается во вкладке Connectors виджета SettingsModalWidget для настройки внешних интеграций и MCP-инструментов.
 
 import DesignSystem
 import Domain

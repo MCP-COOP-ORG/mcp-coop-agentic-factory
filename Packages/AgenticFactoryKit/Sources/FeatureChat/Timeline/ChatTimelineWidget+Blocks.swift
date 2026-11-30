@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineWidget+Blocks.swift
 // ROLE: Изолированная секция истории сообщений ленты чата и рендеринг бабблов пользователя, агента и карточек ошибок.
 // BOUNDARIES: Читает только историю сообщений и флаги сворачивания в ChatSessionStore без подписки на живой стрим.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Декомпозирует структуру ChatTimelineWidget по принципу SRP, изолируя стабильные сообщения от частых обновлений стрима.
 
 import DesignSystem
 import Domain

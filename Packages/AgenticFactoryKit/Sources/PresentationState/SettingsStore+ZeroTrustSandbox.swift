@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/SettingsStore+ZeroTrustSandbox.swift
 // ROLE: Расширение SettingsStore для управления OCI Micro-VM, квотами ресурсов, Zero-Secret и политикой браузера/Egress.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*; все операции ввода-вывода делегируются через SettingsActionPort.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Расширяет SettingsStore реактивным состоянием конфигурации виртуализации, квот и аудита Zero-Trust.
 
 package import Domain
 import Foundation

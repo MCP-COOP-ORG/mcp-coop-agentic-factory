@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/HardenedWebViewSessionController+Delegates.swift
 // ROLE: Реализация WKNavigationDelegate и WKUIDelegate для HardenedWebViewSessionController с фильтрацией Split-Horizon и перехватом скачиваний.
-// BOUNDARIES: Запрещены импорты AppKit/SwiftUI и обход политики валидации URL.
-// CONTEXT: Модуль EngineSandbox (BrowserSandbox) пакета AgenticFactoryKit.
+// BOUNDARIES: Запрещены импорты AppKit/SwiftUI и обход политики валидации URL BrowserSplitHorizonPolicy.
+// CONTEXT: Обрабатывает навигационные решения, загрузку файлов в QuarantinedWebDownloadHandler и диалоги открытия файлов для контроллера WebView.
 
 package import Foundation
 package import WebKit

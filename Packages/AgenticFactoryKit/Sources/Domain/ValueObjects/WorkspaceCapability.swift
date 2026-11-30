@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/WorkspaceCapability.swift
 // ROLE: Битовая маска прав сессии агента (Zero-Trust Authority) над файловой системой и процессами.
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI и логика валидации путей.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Битовая маска прав доступа агента к операциям с файлами, сетевым сокетам и порождению процессов.
 
 import Foundation
 

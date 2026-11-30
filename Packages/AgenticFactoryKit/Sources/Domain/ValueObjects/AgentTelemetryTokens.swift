@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentTelemetryTokens.swift
 // ROLE: Синтаксические токены, детерминированные шаблоны дельт и форматирование телеметрии токенов.
 // BOUNDARIES: Запрещены сервисные накопители телеметрии и зависимости от UI.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Константы форматирования и канонические строковые идентификаторы метрик телеметрии токенов.
 
 package import Foundation
 import CommonFoundation

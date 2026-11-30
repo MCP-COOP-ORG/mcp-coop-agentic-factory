@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/BrowserSessionRegistry.swift
 // ROLE: Реестр эфемерных сессий браузера по sessionID с синхронизацией Split-Horizon политики и SandboxEgressProxying.
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI и прямая зависимость от исполнителей инструментов EngineRuntime.
-// CONTEXT: Модуль EngineSandbox (BrowserSandbox) пакета AgenticFactoryKit; управляет жизненным циклом эфемерных WKWebView-сессий.
+// CONTEXT: Управляет жизненным циклом HardenedWebViewSessionController и транслирует события handoff/телеметрии в AppComposition и EngineRuntime.
 
 package import Domain
 package import Foundation

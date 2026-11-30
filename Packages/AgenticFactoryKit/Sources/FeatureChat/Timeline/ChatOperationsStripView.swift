@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatOperationsStripView.swift
 // ROLE: Отдельная лента операций/команд над ответом агента с живыми плашками, автосворачиванием и раскрытием деталей.
 // BOUNDARIES: Читает переданные шаги и колбэки без прямых обращений к AppKit, Engine* или PlatformServices.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Встраивается в карточку хода агента в ChatTimelineWidget, отображая запущенные инструменты и детали шагов выполнения.
 
 package import DesignSystem
 package import Domain

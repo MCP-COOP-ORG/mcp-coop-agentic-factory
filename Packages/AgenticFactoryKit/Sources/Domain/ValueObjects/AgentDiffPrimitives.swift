@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentDiffPrimitives.swift
 // ROLE: Примитивы строк диффа, свёрнутых диапазонов и сегментов ханка (Unified Diff).
 // BOUNDARIES: Запрещены зависимости от STTextView/TextKit и агрегата AgentFileDiffDocument.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Базовые строительные блоки унифицированного построчного диффа для визуализации изменений кода.
 
 package import Foundation
 

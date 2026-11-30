@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/WorkbenchHeaderBreadcrumbsView.swift
 // ROLE: Интерактивная навигация хлебных крошек в центре верхней панели (Git-ветка, Проект / Чат) с нативными Liquid Glass поповерами.
 // BOUNDARIES: Единственная точка композиции SourceControlStore и ProjectsStore для шапки без горизонтальных импортов Feature*.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Компонует элементы навигационной цепочки и индикаторы контуров песочницы в верхней панели WorkbenchShell.
 
 import DesignSystem
 import Domain

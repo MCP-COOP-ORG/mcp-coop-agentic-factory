@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/AgentArtifactSecurityWarning.swift
 // ROLE: Предупреждения безопасности и отказ в прикреплении недоверенных артефактов в карантинное хранилище.
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI и текстовые строки AppStrings.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Типизированные предупреждения безопасности артефактов для валидации файлов перед сохранением в сессии.
 
 package import Foundation
 

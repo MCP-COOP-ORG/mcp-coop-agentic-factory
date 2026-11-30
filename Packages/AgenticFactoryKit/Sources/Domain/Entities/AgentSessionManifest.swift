@@ -1,6 +1,6 @@
 // ABOUTME: Domain/Entities/AgentSessionManifest.swift
-// ROLE: Манифест сессии разговора (manifest.json) и слепки состояния панелей Workspace и Inspector.
-// BOUNDARIES: Запрещены прямой файловый ввод-вывод на диск и UI-состояния контроллеров.
+// ROLE: Манифест сессии разговора (manifest.json): слоты моделей, поагентный харнес и привязка MCP-серверов.
+// BOUNDARIES: Запрещены чтение/запись на диск и зависимости от PresentationState/UI.
 // CONTEXT: Персистентная модель состояния сессии, слотов моделей, поагентного харнесса и ленты MCP.
 
 package import Foundation

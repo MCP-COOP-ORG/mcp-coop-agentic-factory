@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/RuntimeServiceGraph.swift
-// ROLE: Боевой граф сервисов Фаз 1–2 с изолированными путями профиля, Keychain и координацией активной сессии ядра.
+// ROLE: Боевой граф сервисов с изолированными путями профиля, Keychain и координацией активной сессии ядра.
 // BOUNDARIES: Запрещены публичные объявления (public), UI-вёрстка SwiftUI и прямые обращения к ~/.mcp-coop в тестах.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Инициализирует и удерживает все долгоживущие сервисы движка, хранилища сессий и адаптеры портов.
 
 package import DesignSystem
 package import Domain

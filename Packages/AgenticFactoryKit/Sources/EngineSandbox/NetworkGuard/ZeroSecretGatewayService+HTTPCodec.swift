@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/NetworkGuard/ZeroSecretGatewayService+HTTPCodec.swift
-// ROLE: Строгий HTTP/1.1-кодек и санитайзер заголовков для защиты ZeroSecretGatewayService и SandboxEgressProxyService от Request Smuggling.
-// BOUNDARIES: Без хранения состояния актора и сетевых сокетов; отклоняет bare CR/LF/NUL и hop-by-hop заголовки.
-// CONTEXT: Модуль EngineSandbox (NetworkGuard) пакета AgenticFactoryKit.
+// ROLE: Строгий HTTP/1.1-кодек, RedirectBlockingDelegate и санитайзер заголовков для защиты от HTTP Request Smuggling.
+// BOUNDARIES: nonisolated; без хранения состояния актора и сетевых сокетов; отклоняет bare CR/LF/NUL и hop-by-hop заголовки.
+// CONTEXT: Предоставляет SandboxHTTPWireSanitizer и валидацию HTTP-заголовков для ZeroSecretGatewayService и SandboxEgressProxyService.
 
 import Domain
 import Foundation

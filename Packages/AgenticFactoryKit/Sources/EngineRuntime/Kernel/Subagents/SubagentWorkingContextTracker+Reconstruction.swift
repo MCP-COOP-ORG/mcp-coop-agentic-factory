@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentWorkingContextTracker+Reconstruction.swift
-// ROLE: Детерминированная реконструкция жизненного цикла и контекста резидентных саб-агентов из JSONL-журналов сессии.
-// BOUNDARIES: Запрещены зависимости от UI, @MainActor, мутации диска и сетевых вызовов.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// ROLE: Детерминированная реконструкция жизненного цикла и контекста резидентных субагентов из JSONL-журналов сессии.
+// BOUNDARIES: Nonisolated-расширение; запрещены зависимости от SwiftUI, @MainActor, мутации диска и сетевые вызовы.
+// CONTEXT: Восстанавливает состояние отряда субагентов в SubagentWorkingContextTracker при переключении или Replay сессии через RuntimeTurnOrchestrator.
 
 package import Domain
 package import Foundation

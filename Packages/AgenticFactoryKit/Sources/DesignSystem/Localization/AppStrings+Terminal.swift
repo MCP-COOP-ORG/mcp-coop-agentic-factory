@@ -1,7 +1,7 @@
-// ABOUTME: Localized string accessors for the integrated PTY terminal widget and input mode controls.
-// ROLE: Isolates terminal localization keys inside DesignSystem without coupling to FeatureTerminal.
-// BOUNDARIES: Uses AppStrings.tr and LanguageManager only; never imports SwiftTerm or PresentationState.
-// CONTEXT: Consumed by FeatureTerminal views and accessibility labels.
+// ABOUTME: DesignSystem/Localization/AppStrings+Terminal.swift
+// ROLE: Типизированные строки локализации для встроенного PTY-терминала и контролов режима ввода.
+// BOUNDARIES: Чистый слой локализации через AppStrings.tr и LanguageManager; запрещены импорты SwiftTerm и PresentationState.
+// CONTEXT: Обеспечивает локализованные метки и подсказки для терминальных представлений FeatureTerminal.
 
 package extension AppStrings {
     enum Terminal {

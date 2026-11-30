@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/ExternalIDEModels.swift
-// ROLE: Доменные модели конфигурации внешних сред разработки (Xcode, Cursor, VS Code, Windsurf, Zed, Antigravity).
-// BOUNDARIES: Запрещены вызовы NSWorkspace, запуск внешних процессов и зависимости от AppKit.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Доменные сущности обнаружения установленных внешних IDE и генерации URL-схем открытия файлов.
+// BOUNDARIES: Запрещены системные вызовы NSWorkspace, чтение файловой системы и UI-компоненты.
+// CONTEXT: Моделирует поддерживаемые внешние среды разработки (VS Code, Cursor, Xcode) и статус их обнаружения.
 
 package import Foundation
 

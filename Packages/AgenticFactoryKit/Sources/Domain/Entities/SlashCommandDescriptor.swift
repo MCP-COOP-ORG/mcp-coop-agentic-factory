@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/SlashCommandDescriptor.swift
 // ROLE: Дескрипторы палитры слэш-команд, синтаксические токены и политика вызова AAIF agentskills.io.
 // BOUNDARIES: Запрещены интерактивные UI-виджеты и сетевой парсинг промптов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Реестр команд палитры ввода с метаданными вызова, подсказками параметров и политиками прав.
 
 import Foundation
 

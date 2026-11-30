@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/DomainErrorDescribable.swift
 // ROLE: Доменный контракт классификации пользовательских ошибок без привязки к UI-локализации.
 // BOUNDARIES: Запрещены импорты DesignSystem, AppKit, SwiftUI и платформенных сервисов.
-// CONTEXT: Модуль Domain (Errors) пакета AgenticFactoryKit для унификации маппинга ошибок из инфраструктурных слоёв.
+// CONTEXT: Унифицирует категоризацию доменных ошибок для отображения пользователю через слои представления.
 
 /// Типизированная категория пользовательской ошибки для локализованного отображения в DesignSystem.
 package enum UserFacingErrorCategory: Sendable, Equatable, Hashable {

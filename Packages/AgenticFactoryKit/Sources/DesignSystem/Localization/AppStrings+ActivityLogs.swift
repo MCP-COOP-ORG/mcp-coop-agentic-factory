@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+ActivityLogs.swift
 // ROLE: Двуязычная EN/RU локализация структурированных записей Activity Flow и контролов Progressive Disclosure в логах.
 // BOUNDARIES: Запрещены импорты Engine*/AppKit и сырые строковые литералы вне токенов локализации.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit для живого рендера DiagnosticsLogsWidget.
+// CONTEXT: Обеспечивает типизированные строки для отображения журнала операций и фильтров в DiagnosticsLogsWidget.
 
 package import Domain
 import Foundation

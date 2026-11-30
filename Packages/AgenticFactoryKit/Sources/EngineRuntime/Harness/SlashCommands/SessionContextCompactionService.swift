@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SessionContextCompactionService.swift
-// ROLE: Семантическое сжатие истории диалога `/compact` через цепочку моделей `[THK]` с фолбэком и защитой квот.
-// BOUNDARIES: Без UI/AppStrings и без прямой мутации файлов сессии (возвращает чистую сводку `ContextCompactionSummaryMetadata`).
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// ROLE: Семантическое сжатие истории диалога /compact через цепочку моделей [THK] с фолбэком и защитой квот.
+// BOUNDARIES: Nonisolated-класс; запрещены UI/AppStrings и прямая мутация файлов сессии (возвращает чистую сводку ContextCompactionSummaryMetadata).
+// CONTEXT: Реализует SessionContextCompacting поверх LLMModelFailoverChainRunner для RuntimeSlashAndMentionService и оркестратора сессий.
 
 package import Domain
 import Foundation

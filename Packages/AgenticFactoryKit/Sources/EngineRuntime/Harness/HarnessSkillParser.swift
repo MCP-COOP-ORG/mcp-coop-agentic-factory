@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessSkillParser.swift
 // ROLE: Парсер пакетов навыков SKILL.md по спецификации AAIF agentskills.io (YAML frontmatter, политика вызова, scripts/ и references/).
-// BOUNDARIES: Запрещены исполнение скриптов навыка, сетевые запросы и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Чистый nonisolated-парсер; запрещены исполнение скриптов навыка, сетевые запросы и UI-зависимости.
+// CONTEXT: Используется WorkspaceHarnessScanner для индексации локальных и глобальных навыков, питая SlashCommandCatalogService и компилятор промпта.
 
 package import Domain
 package import Foundation

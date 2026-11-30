@@ -1,7 +1,7 @@
 // ABOUTME: CommonFoundation/Concurrency/MutexBox.swift
 // ROLE: Универсальный потокобезопасный контейнер поверх Synchronization.Mutex для синхронного доступа к изменяемому состоянию.
 // BOUNDARIES: Запрещено использовать устаревший NSLock, семафоры и @unchecked Sendable обходные пути.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Базовый строительный блок потокобезопасного доступа к изменяемым структурам для всех слоёв пакета.
 
 import Synchronization
 

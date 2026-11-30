@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Sections/RuntimeSandboxSectionView.swift
 // ROLE: Раздел General единого окна настроек: режим инженерии, Context Graph, лимиты API и политика песочницы.
 // BOUNDARIES: Pure SwiftUI поверх SettingsStore и DesignSystem; без блока Micro-VM Guest Image и без AppKit.
-// CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
+// CONTEXT: Интегрируется в SettingsModalWidget, управляя глобальными лимитами и параметрами среды исполнения агентов.
 
 import DesignSystem
 import Domain

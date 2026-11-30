@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Diagnostics.swift
-// ROLE: Typed localization strings for FeatureDiagnostics widgets (Logs, Artifacts, Browser Takeover Modal).
-// BOUNDARIES: Pure DesignSystem localization layer using AppStrings.tr/trFormat; no Domain business logic or WebKit imports.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Типизированные строки локализации для виджетов логов, артефактов и модальных окон FeatureDiagnostics.
+// BOUNDARIES: Чистый слой локализации через AppStrings.tr/trFormat; без доменной логики и импортов WebKit.
+// CONTEXT: Обеспечивает локализованные заголовки, фильтры и сообщения для диагностического инспектора и аудита.
 
 import Foundation
 

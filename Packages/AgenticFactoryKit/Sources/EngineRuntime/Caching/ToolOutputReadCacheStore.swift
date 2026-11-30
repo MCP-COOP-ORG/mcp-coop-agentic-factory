@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Caching/ToolOutputReadCacheStore.swift
-// ROLE: Хранилище детерминированного SHA-256 кеша операций чтения Контура #4 и мгновенной инвалидации при мутациях.
-// BOUNDARIES: Запрещены файловый I/O, сетевые вызовы и зависимость от UI/AppStrings.
-// CONTEXT: Модуль EngineRuntime (Caching) пакета AgenticFactoryKit.
+// ROLE: Потокобезопасное SHA-256 хранилище дедупликации повторных чтений Контура #4 с LRU-квотами и мгновенной инвалидацией при мутациях.
+// BOUNDARIES: Nonisolated-класс на базе MutexBox; запрещены файловый или сетевой I/O и зависимость от SwiftUI.
+// CONTEXT: Обслуживает AgentToolDispatcher и исполнители инструментов чтения (read_file, query_context), заменяя неизменные выводы компактными заглушками в пределах квот веток и байтов.
 
 package import Domain
 package import Foundation

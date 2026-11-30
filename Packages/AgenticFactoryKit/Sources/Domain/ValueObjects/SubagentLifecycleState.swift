@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/SubagentLifecycleState.swift
 // ROLE: Состояние жизненного цикла резидентного саб-агента (sleeping, working, standby, stopped).
 // BOUNDARIES: Запрещены сервисные координаторы рантайма и изменяемые состояния.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Статусы жизненного цикла изолированного саб-агента в пуле исполнения фоновых задач.
 
 import Foundation
 

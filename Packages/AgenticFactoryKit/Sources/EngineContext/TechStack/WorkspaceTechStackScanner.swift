@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/TechStack/WorkspaceTechStackScanner.swift
 // ROLE: Высокосигнальный детектор технологического стека рабочей области по каталогу сигнатур с фильтрацией шума.
-// BOUNDARIES: Запрещены обращения к Bundle.main, SandboxTokens, UI-фреймворкам и AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: nonisolated; запрещены обращения к Bundle.main, EngineSandbox, UI-фреймворкам и AppStrings.
+// CONTEXT: Сопоставляет файлы проекта и манифесты из TechStackManifestDependencyExtractor с правилами BundledTechStackCatalogLoader.
 
 package import Domain
 package import Foundation

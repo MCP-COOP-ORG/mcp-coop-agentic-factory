@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/Shared/SessionTreeRowView.swift
 // ROLE: Компактная однострочная строка разговора без leading-иконки, с белым активным выделением и контекстным меню.
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без импортов AppKit, Engine* или DSTreeRow.
-// CONTEXT: Модуль FeatureProjects (Shared) пакета AgenticFactoryKit.
+// CONTEXT: Рендерит кликабельные строки диалогов внутри ProjectsFolderTreeView и ConversationsListView.
 
 package import PresentationState
 import DesignSystem

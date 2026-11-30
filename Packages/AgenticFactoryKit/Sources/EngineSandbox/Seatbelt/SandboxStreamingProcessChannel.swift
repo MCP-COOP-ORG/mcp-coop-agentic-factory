@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Seatbelt/SandboxStreamingProcessChannel.swift
 // ROLE: Потокобезопасный канал двунаправленного потокового ввода-вывода под macOS Seatbelt для долгоживущих Stdio MCP-серверов.
-// BOUNDARIES: Запрещены парсинг JSON-RPC протокола MCP, UI-зависимости и блокирующее ожидание чтения stderr.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated, SE-0458; запрещены парсинг JSON-RPC протокола MCP, UI-зависимости и блокирующее ожидание чтения stderr.
+// CONTEXT: Запускает изолированные Stdio MCP-процессы через SeatbeltProfileBuilder и CleanEnvironmentBuilder для транспортного слоя EngineRuntime.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentWorkingContextTracker.swift
-// ROLE: Потокобезопасный трекер жизненного цикла (Sleep/Working/Standby/Stopped) и рабочего окна памяти резидентных саб-агентов.
-// BOUNDARIES: Запрещены зависимости от UI, @MainActor, @Observable и сетевых клиентов LLM.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// ROLE: Потокобезопасный трекер жизненного цикла (Sleep/Working/Standby/Stopped) и рабочего окна памяти резидентных субагентов.
+// BOUNDARIES: Nonisolated-класс на базе MutexBox; запрещены зависимости от SwiftUI, @MainActor, @Observable и сетевых клиентов LLM.
+// CONTEXT: Отслеживает состояние и накопленный контекст субагентов для SubagentOrchestrationService, AgentKernel и RuntimeTurnOrchestrator.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/SandboxSecurityPolicies.swift
 // ROLE: Доменные политики Zero-Trust Sandbox v2: квоты ресурсов, Zero-Secret биндинги, политики браузера, аудит и живой бейдж.
 // BOUNDARIES: Запрещены системные вызовы Keychain/POSIX, UI-фреймворки и зависимости от EngineSandbox.
-// CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
+// CONTEXT: Политики ограничения системных ресурсов (память, CPU, сеть) и изоляции переменных окружения.
 
 package import Foundation
 

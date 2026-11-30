@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/WriteFileToolExecutor.swift
 // ROLE: Исполнитель инструмента write_file с атомарной записью, защитой канонических путей и инвалидацией Read-Cache.
-// BOUNDARIES: Запрещена мутация защищённых подпутей (.git/hooks, .env, .agents) и выход за пределы WorkspaceAuthority.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; запрещена мутация защищённых подпутей (.git/hooks, .env, .agents), выход за WorkspaceAuthority и UI.
+// CONTEXT: Регистрируется в AgentToolDispatcher, проверяя пути через AgentToolArgumentDecoder и сбрасывая устаревший кеш в ToolOutputReadCacheStore.
 
 package import Domain
 package import EngineSandbox

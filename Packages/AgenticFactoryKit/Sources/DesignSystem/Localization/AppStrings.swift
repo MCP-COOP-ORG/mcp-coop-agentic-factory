@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings.swift
 // ROLE: Тонкая точка входа каталога локализации с базовыми резолверами, названиями языков и строками Smoke-стенда.
-// BOUNDARIES: Запрещено сваливать сюда доменные переводы — они выносятся в тематические расширения AppStrings+<Contour>.swift.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// BOUNDARIES: Запрещено сваливать сюда доменные переводы — они выносятся в тематические расширения AppStrings+*.
+// CONTEXT: Центральный реестр локализации DesignSystem, делегирующий доступ к Localizable.xcstrings через LanguageManager.
 
 package import Domain
 import Foundation

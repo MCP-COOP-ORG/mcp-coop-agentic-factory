@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/Hooks/HookPipelineDispatcher.swift
 // ROLE: Диспетчер двойного контура хуков жизненного цикла агента с детерминированным порядком и политикой fail-closed.
-// BOUNDARIES: Запрещены прямые POSIX-вызовы процессов вне раннеров, обращения к AppStrings и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Nonisolated Sendable-диспетчер; запрещены прямые POSIX-вызовы процессов вне раннеров, AppStrings и UI-зависимости.
+// CONTEXT: Реализует AgentHookDispatching, объединяя BuiltInSessionStartHook и ExternalScriptHookRunner для раннеров и оркестратора.
 
 package import Domain
 package import EngineSandbox

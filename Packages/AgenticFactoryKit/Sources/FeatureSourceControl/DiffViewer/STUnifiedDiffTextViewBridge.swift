@@ -1,7 +1,7 @@
-// ABOUTME: Read-only STTextView (TextKit 2) bridge for rendering unified multi-hunk file diffs.
-// ROLE: Isolates STTextView and AppKit behind an idempotent NSViewRepresentable inside FeatureSourceControl.
-// BOUNDARIES: Uses internal import STTextView and AppKit; never exposes STTextView or NSView types outside.
-// CONTEXT: Shared by MultiFileDiffViewerModalWidget and ShadowDryRunReviewModalWidget.
+// ABOUTME: FeatureSourceControl/DiffViewer/STUnifiedDiffTextViewBridge.swift
+// ROLE: Мост только для чтения к STTextView (TextKit 2) для быстрого рендеринга объединённых многосекционных диффов.
+// BOUNDARIES: Инкапсулирует internal import STTextView и AppKit; не экспортирует типы SDK или NSView наружу модуля.
+// CONTEXT: Используется в MultiFileDiffViewerModalWidget и ShadowDryRunReviewModalWidget для подсветки синтаксиса и диффов.
 
 internal import AppKit
 internal import STTextView

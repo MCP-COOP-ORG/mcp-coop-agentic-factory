@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/RuntimeDiagnosticCode.swift
-// ROLE: Типизированные коды диагностических событий headless-ядра с детерминированным каноническим английским текстом.
-// BOUNDARIES: Запрещены обращения к AppStrings, LanguageManager, @MainActor и платформенным UI-фреймворкам.
-// CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
+// ROLE: Типизированные коды диагностических событий, ошибок песочницы и предупреждений безопасности рантайма.
+// BOUNDARIES: Запрещены зависимости от UI, AppStrings и строковые сообщения вместо кодов.
+// CONTEXT: Стандартизированные коды диагностических событий и предупреждений безопасности ядра рантайма.
 
 private enum RuntimeDiagnosticTokens {
     static let llmNoModelConfigured =

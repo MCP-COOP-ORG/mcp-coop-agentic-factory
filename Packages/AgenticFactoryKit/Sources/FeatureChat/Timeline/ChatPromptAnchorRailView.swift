@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatPromptAnchorRailView.swift
 // ROLE: Левая компактная навигационная полоса на бордере карточки чата с точками, капсулами по 16 и бесхвостовым боковым превью.
 // BOUNDARIES: Монтируется в leadingGutter TabbedCardContainer; использует DSPopoverContainer(surface: .floatingGlass()) без NSPopover.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Взаимодействует со скроллом ChatTimelineWidget, обеспечивая быстрое позиционирование и превью промптов в ленте.
 
 package import SwiftUI
 import DesignSystem

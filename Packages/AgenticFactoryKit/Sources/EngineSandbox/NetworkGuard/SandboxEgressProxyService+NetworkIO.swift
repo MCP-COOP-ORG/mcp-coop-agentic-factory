@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/NetworkGuard/SandboxEgressProxyService+NetworkIO.swift
 // ROLE: Парсинг HTTP/CONNECT заголовков, проверка Proxy-Authorization, генерация токена и примитивы Network.framework для SandboxEgressProxyService.
-// BOUNDARIES: Запрещены хранение состояния актора, импорт CryptoKit и прыжки на @MainActor.
-// CONTEXT: Модуль EngineSandbox (NetworkGuard) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated, SE-0458; запрещены хранение состояния актора, импорт CryptoKit и прыжки на @MainActor.
+// CONTEXT: Обеспечивает низкоуровневый разбор прокси-запросов и TCP-туннелирование поверх NWConnection для SandboxEgressProxyService.
 
 import CommonFoundation
 import Darwin

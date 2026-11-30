@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/DiagnosticsStore+SecurityAudit.swift
-// ROLE: Расширение DiagnosticsStore для буферизации, фильтрации и загрузки событий SecurityAuditEvent.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямые операции с файловой системой.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Расширение DiagnosticsStore для управления аудитом безопасности: журнал нарушений Zero-Trust, инспекция Egress и вердикты.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*; все данные аудита поступают через DiagnosticsActionPort.
+// CONTEXT: Расширяет DiagnosticsStore реактивным состоянием для экрана аудита безопасности песочницы в FeatureDiagnostics.
 
 package import Domain
 import Foundation

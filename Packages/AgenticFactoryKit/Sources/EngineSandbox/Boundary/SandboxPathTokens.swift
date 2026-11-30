@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/SandboxPathTokens.swift
 // ROLE: Корневое пространство имён SandboxTokens с канонической иерархией путей ~/.mcp-coop/, POSIX-правами 0o700/0o600 и JSON-хелперами.
-// BOUNDARIES: Запрещены дублирование SHA-256 (используется CommonFoundation.SHA256Digest), UI-зависимости и магические константы.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены дублирование SHA-256 (используется CommonFoundation.SHA256Digest), UI-зависимости и магические константы.
+// CONTEXT: Центральный реестр файловых путей и прав доступа песочницы для всех хранилищ Persistence, Boundary, MicroVM и Seatbelt.
 
 package import Domain
 package import Foundation

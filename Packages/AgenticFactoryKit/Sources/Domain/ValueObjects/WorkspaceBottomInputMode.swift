@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/WorkspaceBottomInputMode.swift
 // ROLE: Доменный режим отображения нижнего слота рабочей области: ввод промпта или терминал.
 // BOUNDARIES: Запрещены зависимости от SwiftUI и представлений нижнего бара.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Режимы переключения нижней панели рабочего пространства между полем ввода чата и терминалом.
 
 import Foundation
 

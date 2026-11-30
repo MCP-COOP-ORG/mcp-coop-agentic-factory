@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/SecurityAuditLedgerStore.swift
 // ROLE: Append-only JSONL-хранилище аудита безопасности с правами 0o600, ротацией <= 10 МБ и AsyncStream-подпиской.
-// BOUNDARIES: Запрещены хранение открытых секретов в событиях, UI-зависимости и блокировки на @MainActor.
-// CONTEXT: Модуль EngineSandbox (Persistence) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены хранение открытых секретов в событиях, UI-зависимости и блокировки на @MainActor.
+// CONTEXT: Реализует SecurityAuditLogging для OutputDLPScrubber, ZeroSecretGatewayService, BrowserSandbox и диагностики безопасности.
 
 package import Domain
 package import Foundation

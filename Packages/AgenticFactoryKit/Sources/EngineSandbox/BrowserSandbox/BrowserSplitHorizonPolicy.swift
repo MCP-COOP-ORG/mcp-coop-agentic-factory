@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/BrowserSplitHorizonPolicy.swift
 // ROLE: Политика сетевой изоляции Split-Horizon (External Web vs Local Dev Preview), генератор WKContentRuleList, SSRF-фильтр и детектор Handoff.
-// BOUNDARIES: Запрещены импорты AppKit/SwiftUI, хранение состояния сессий и выполнение JavaScript.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены импорты AppKit/SwiftUI, хранение состояния сессий и выполнение JavaScript.
+// CONTEXT: Предоставляет правила фильтрации URL и контента для HardenedWebViewSessionController, Delegates и BrowserSessionRegistry.
 
 package import Domain
 package import Foundation

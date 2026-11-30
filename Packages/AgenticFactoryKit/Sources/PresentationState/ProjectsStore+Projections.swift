@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ProjectsStore+Projections.swift
-// ROLE: Детерминированные проекции каталога, фильтрация от 3 символов, аккордеон и fallback-матчинг проектов.
-// BOUNDARIES: Чистые вычисления поверх состояния ProjectsStore без побочных эффектов и платформенных импортов.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Чистые функции фильтрации, сортировки и поиска проектов и диалогов для реактивного отображения.
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; чистые nonisolated вычисления над снимком каталога.
+// CONTEXT: Расширяет ProjectsStore алгоритмами построения проекций каталога для навигационной боковой панели.
 
 package import Domain
 package import Foundation

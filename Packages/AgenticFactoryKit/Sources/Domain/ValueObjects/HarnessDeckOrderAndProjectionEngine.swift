@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/HarnessDeckOrderAndProjectionEngine.swift
-// ROLE: Чистые детерминированные движки наследования поагентного харнесса и 3-группового порядка лент (Rules/Skills/Hooks/MCP).
-// BOUNDARIES: Pure Foundation без SwiftUI, состояния UI и дискового ввода-вывода.
-// CONTEXT: Единый источник правды для Domain, EngineRuntime и PresentationState по фильтрации и сортировке харнесса.
+// ROLE: Чистый движок упорядочивания, фильтрации и проекции элементов пульта управления харнесом.
+// BOUNDARIES: Запрещены побочные эффекты, мутации хранилищ и платформенные UI-зависимости.
+// CONTEXT: Единый алгоритм фильтрации и сортировки элементов харнеса для рантайма и слоёв представления.
 
 import Foundation
 

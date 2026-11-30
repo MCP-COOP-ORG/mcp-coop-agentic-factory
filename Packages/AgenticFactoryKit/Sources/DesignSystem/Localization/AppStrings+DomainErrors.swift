@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+DomainErrors.swift
 // ROLE: Человекочитаемая двуязычная локализация всех доменных ошибок и предупреждений безопасности из Domain/Errors.
 // BOUNDARIES: Запрещены зависимости от Engine/PlatformServices и нелокализованные технические дампы ошибок.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// CONTEXT: Предоставляет дружественные пользователю описания и рекомендации для сбоев рантайма и песочницы.
 
 package import Domain
 import Foundation

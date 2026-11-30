@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Browser/BrowserSecurityAuditPopover.swift
 // ROLE: Поповер host-verified аудита безопасности браузера (посещённые/заблокированные домены, карантин, инъекции) и сброса эфемерной сессии.
 // BOUNDARIES: Чистый SwiftUI-компонент; читает DiagnosticsStore и не импортирует WebKit или EngineSandbox.
-// CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
+// CONTEXT: Открывается из BrowserHeaderBarView, предоставляя детальный журнал доменов и инъекций браузерного окружения.
 
 package import SwiftUI
 import DesignSystem

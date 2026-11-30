@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/LLMChatEntities.swift
 // ROLE: Доменные сущности сообщений (LLMChatMessage), изображений и параметров запроса к LLM.
 // BOUNDARIES: Запрещены сетевой транспорт URLSession, разбор SSE и UI-компоненты.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Канонические структуры сообщений чата, ролей диалога и параметров генерации для запросов к LLM.
 
 import Foundation
 

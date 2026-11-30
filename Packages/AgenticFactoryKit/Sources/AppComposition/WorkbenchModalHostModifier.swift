@@ -1,6 +1,6 @@
 // ABOUTME: AppComposition/WorkbenchModalHostModifier.swift
 // ROLE: Единый реактивный хост модальных окон, FIFO-эскалаций безопасности и верхних баннеров поверх ModalRouter.
-// BOUNDARIES: Связывает PresentationState.ModalRouter с паттернами DesignSystem (DSBanner, DSModalFrame, DSButton).
+// BOUNDARIES: Связывает PresentationState.ModalRouter с паттернами DesignSystem (DSBanner, DSModalFrame, DSButtonLabel).
 // CONTEXT: Подключается к корневому WorkbenchShell в AppComposition без прокидывания замыканий по дереву.
 
 package import DesignSystem

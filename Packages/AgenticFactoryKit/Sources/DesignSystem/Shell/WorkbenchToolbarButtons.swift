@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Shell/WorkbenchToolbarButtons.swift
-// ROLE: Верхняя шапка окна (WorkbenchHeaderBar) и кнопки управления сайдбарами, поиском и настройками на базе ThemePalette.
-// BOUNDARIES: Запрещены кастомные фоны кнопок при наведении, системный NSToolbarItem и пустые захардкоженные действия.
-// CONTEXT: Модуль DesignSystem (Shell) пакета AgenticFactoryKit.
+// ROLE: Переиспользуемые кнопки верхней панели инструментов верстака: переключатели сайдбаров, темы, настроек и статуса.
+// BOUNDARIES: Кнопки тулбара поверх DSButtonStyle; побочные эффекты передаются через замыкания без прямых мутаций сторов.
+// CONTEXT: Формирует верхний тулбар WorkbenchShell с кнопками скрытия панелей, выбора профиля и системных триггеров.
 
 package import SwiftUI
 internal import AppKit

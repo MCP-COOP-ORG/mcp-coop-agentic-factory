@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/BrowserSandboxEntities.swift
-// ROLE: Доменные сущности браузерной песочницы: сетевые горизонты, действия [ref=N], слепки DOM и факты хоста.
-// BOUNDARIES: Запрещены import WebKit, NSView/WKWebView и сетевые сокеты прокси.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Сущности изолированной браузерной сессии, дескрипторы скачанных файлов и конфигурация Split-Horizon.
+// BOUNDARIES: Запрещены импорты WebKit, UI-представления и зависимость от AppStrings.
+// CONTEXT: Описывает конфигурацию изолированной веб-сессии, уровни безопасности и состояние загрузок браузера.
 
 import Foundation
 

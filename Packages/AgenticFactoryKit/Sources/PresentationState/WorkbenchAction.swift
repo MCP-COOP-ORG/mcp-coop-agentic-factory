@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/WorkbenchAction.swift
 // ROLE: Типизированные высокоуровневые пользовательские намерения (intents) для кросс-сторовых действий рабочего пространства.
 // BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; не содержит обработчиков или побочных эффектов.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Определяет единый реестр UDF-намерений, диспетчеризуемых через WorkbenchEventDispatcher между сторами.
 
 package import Domain
 package import Foundation

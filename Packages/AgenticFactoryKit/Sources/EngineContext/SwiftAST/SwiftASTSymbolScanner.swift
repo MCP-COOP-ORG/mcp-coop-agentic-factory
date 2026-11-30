@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/SwiftAST/SwiftASTSymbolScanner.swift
 // ROLE: Однопроходный лексический сканер Swift AST для извлечения символов, конформансов и import-зависимостей.
-// BOUNDARIES: Запрещены тяжеловесные зависимости SwiftSyntax, обращения к UI-фреймворкам и AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: nonisolated; запрещены тяжеловесные зависимости SwiftSyntax, обращения к UI-фреймворкам и AppStrings.
+// CONTEXT: Поставляет структурные символы и импорты для WorkspaceContextGraphScanner и обогащения XML-срезов контекста.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/URLSessionLLMDecisionsClient.swift
 // ROLE: Сетевой клиент негенеративного System One Decisions API для диалектов Google Gemini и OpenRouter.
-// BOUNDARIES: Запрещены потоковый SSE, логика ретраев/ротации моделей и зависимость от UI/AppStrings.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated Sendable-клиент; запрещены потоковый SSE, логика ретраев/ротации моделей и зависимость от UI/AppStrings.
+// CONTEXT: Реализует LLMDecisionsClientProtocol поверх URLSession, опираясь на DecisionsWireCodec и LLMHTTPErrorMapper для DecisionsChainExecutor.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/GitAndShellTokens.swift
 // ROLE: Аргументы стерильного /usr/bin/git, парсер unified diff, правила лексера/рисков shell и wire-константы loopback-прокси.
-// BOUNDARIES: Запрещены запуск процессов git/shell, сетевые сокеты и дублирование модификатора package внутри расширения.
-// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены запуск процессов git/shell, сетевые сокеты и дублирование модификатора package внутри расширения.
+// CONTEXT: Расширяет SandboxTokens единым каталогом констант для SafeGitCommandRunner, ShellCommandRiskAnalyzer и SandboxEgressProxyService.
 
 package import Foundation
 

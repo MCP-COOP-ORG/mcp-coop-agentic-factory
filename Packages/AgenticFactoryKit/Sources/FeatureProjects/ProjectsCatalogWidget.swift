@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/ProjectsCatalogWidget.swift
 // ROLE: Корневой виджет левого сайдбара с единой компактной шапкой поиска/действий и переключением вкладок.
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без боковых отступов и импортов Engine*.
-// CONTEXT: Модуль FeatureProjects пакета AgenticFactoryKit.
+// CONTEXT: Главная точка входа FeatureProjects; монтируется в левый сайдбар WorkbenchShell для навигации по проектам и сессиям.
 
 package import DesignSystem
 package import SwiftUI

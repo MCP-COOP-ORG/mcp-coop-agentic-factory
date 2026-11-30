@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+PromptComposer.swift
 // ROLE: Канонические accessibility-идентификаторы композера промпта, чипов вложений, палитр автодополнения и нижней панели.
 // BOUNDARIES: Запрещены ручные строковые конкатенации в обход AppAccessibilityIDs.scopedID.
-// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
+// CONTEXT: Связывает контролы ввода промпта, меню слэш-команд и модальные чипы с тестовыми селекторами UI.
 
 package import Foundation
 

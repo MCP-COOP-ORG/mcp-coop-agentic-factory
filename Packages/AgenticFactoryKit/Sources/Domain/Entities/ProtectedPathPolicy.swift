@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/ProtectedPathPolicy.swift
 // ROLE: Политика защиты чувствительных путей и секретов хоста от записи и вредоносных вложений (CVE-2026-48124).
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI и логика монтирования файловых систем.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Политики защиты чувствительных путей хостовой системы (.ssh, .aws, системные файлы) от доступа агента.
 
 package import Foundation
 

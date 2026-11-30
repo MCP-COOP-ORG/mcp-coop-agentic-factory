@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessSystemPromptBuilder.swift
 // ROLE: Чистый фасад формирования системного промпта агента поверх SystemHarnessPromptCompiler и SystemHarnessProviding.
-// BOUNDARIES: Запрещены дублирование логики компилятора SystemHarness, прямые обращения к файловой системе и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Nonisolated-структура; запрещены дублирование логики компилятора SystemHarness, прямой файловый I/O и UI-зависимости.
+// CONTEXT: Связывает раннеры выполнения и RuntimeTurnOrchestrator с конвейером сборки системного промпта из активного каталога харнеса.
 
 package import Domain
 package import SystemHarness

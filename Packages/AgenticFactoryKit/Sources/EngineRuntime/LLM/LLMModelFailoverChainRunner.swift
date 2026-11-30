@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/LLMModelFailoverChainRunner.swift
 // ROLE: Единый DRY-движок ротации цепочки моделей, пейсинга, 429-кулдауна, фолбэка и отчётов CognitiveStepTelemetryReport.
-// BOUNDARIES: Запрещены MainActor, AppStrings, прямые вызовы провайдеров и привязка к конкретному протоколу SSE/Decisions.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated Sendable-движок; запрещены MainActor, AppStrings, прямые сетевые вызовы и привязка к протоколу SSE/Decisions.
+// CONTEXT: Объединяет логику отказоустойчивости для CognitiveNodeChainExecutor и DecisionsChainExecutor поверх LLMRateLimitThrottleCoordinator.
 
 package import Domain
 import Foundation

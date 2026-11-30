@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Loader/SystemHarnessTemplateRenderer.swift
-// ROLE: Сервис рендеринга плейсхолдеров шаблонов и схем инструментов системного харнеса.
-// BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// ROLE: Сервис подстановки плейсхолдеров шаблонов и рендеринга схем инструментов системного харнеса.
+// BOUNDARIES: nonisolated; запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
+// CONTEXT: Форматирует промпты и описания инструментов по токенам SystemHarnessTokens для SystemHarnessPromptCompiler.
 
 package import Domain
 import Foundation

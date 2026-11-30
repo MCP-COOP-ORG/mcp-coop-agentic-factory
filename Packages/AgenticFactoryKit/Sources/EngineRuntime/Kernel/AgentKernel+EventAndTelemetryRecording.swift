@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/AgentKernel+EventAndTelemetryRecording.swift
 // ROLE: Персистентная запись ответов агентов, когнитивных веток, сжатия контекста, логов и шагов телеметрии в JSONL-журналы сессии.
-// BOUNDARIES: Запрещены @MainActor, SwiftUI, @Observable, AppStrings и сетевые вызовы LLM/инструментов.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// BOUNDARIES: Расширение актора AgentKernel; запрещены @MainActor, SwiftUI, @Observable, AppStrings и сетевые вызовы LLM/инструментов.
+// CONTEXT: Фиксирует события в JSONLSessionEventStore и публикует обновления в AgentEventBus для последующего event-sourced воспроизведения.
 
 package import Domain
 package import Foundation

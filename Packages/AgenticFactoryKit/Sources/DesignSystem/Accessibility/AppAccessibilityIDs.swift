@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs.swift
 // ROLE: Корневое пространство имён стабильных accessibility-идентификаторов, нормализатор слагов и ID Smoke-стенда.
-// BOUNDARIES: Запрещены идентификаторы старого трёхоконного монолита до утверждения экранов редизайна Фазы 3B/4B.
-// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
+// BOUNDARIES: Запрещены нетипизированные строковые литералы в UI-компонентах в обход scopedID; pure nonisolated enum.
+// CONTEXT: Единый корень иерархии доступности DesignSystem, используемый во всех функциональных фичах и UI-тестах.
 
 import Foundation
 

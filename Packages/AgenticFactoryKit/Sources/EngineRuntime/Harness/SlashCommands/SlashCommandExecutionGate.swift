@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SlashCommandExecutionGate.swift
-// ROLE: Рантайм-перехватчик мутирующих инструментов в режиме `Sticky Read-Only` и масштабирование бюджета итераций `/goal`.
-// BOUNDARIES: Без мутации списка `tools` в запросе к LLM (сохранение серверного префиксного KV-кэша) и без UI.
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// ROLE: Рантайм-перехватчик мутирующих инструментов в режиме Sticky Read-Only и масштабирование бюджета итераций /goal.
+// BOUNDARIES: Чистый nonisolated-перечислитель; запрещены мутация списка tools в запросе к LLM (сохранение префиксного KV-кеша) и UI.
+// CONTEXT: Применяется AgentToolDispatcher и раннерами выполнения на основании режима, вычисленного в SlashCommandInputParser.
 
 package import Domain
 import SystemHarness

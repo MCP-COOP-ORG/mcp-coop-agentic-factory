@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/SessionBlobReference.swift
 // ROLE: Легковесная ссылка на вынесенный контент-адресуемый блоб крупного текста или данных.
 // BOUNDARIES: Запрещены файловые I/O операции и зависимости от хранилища диска.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Контент-адресуемая ссылка на крупногабаритные бинарные или текстовые данные, вынесенные из памяти сессии.
 
 import Foundation
 

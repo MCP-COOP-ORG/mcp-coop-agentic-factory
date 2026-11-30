@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Catalog/SessionCatalogService+Promotion.swift
-// ROLE: Управление паспортами проектов, создание `Scratch`/проектных сессий и промоушен `Scratch -> Project`.
-// BOUNDARIES: Без UI/AppStrings (дефолтный заголовок сессии берётся строго из `RuntimeDiagnosticCode`).
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// ROLE: Управление паспортами проектов, создание Scratch и проектных сессий и промоушен Scratch -> Project.
+// BOUNDARIES: Nonisolated-расширение SessionCatalogService; запрещены SwiftUI/AppStrings (дефолтный заголовок берётся через RuntimeDiagnosticCode).
+// CONTEXT: Взаимодействует с ProjectConfigStore, JSONLSessionEventStore и AgentKernel при создании и переводе сессий в проекты.
 
 package import Domain
 package import Foundation

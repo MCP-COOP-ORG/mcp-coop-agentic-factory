@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/AnthropicToolWireCodec.swift
 // ROLE: Сериализация запросов с tools/tool_use/tool_result и парсинг SSE input_json_delta для протокола Anthropic Messages.
-// BOUNDARIES: Запрещены сетевой I/O, обращение к URLSession, UI-слой и неканоническая сериализация словарей.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Чистый nonisolated-кодек; запрещены сетевой I/O, обращение к URLSession, SwiftUI и неканоническая сериализация словарей.
+// CONTEXT: Используется URLSessionLLMStreamingClient и LLMPromptCacheWirePolicy для детерминированного обмена с Anthropic API и инъекции cache_control.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+ModelsAndMCP.swift
-// ROLE: Локализация когнитивных слотов [THK]/[DEC]/[EXC], режимов инженерии, лимитов API, статусов и транспортов MCP.
-// BOUNDARIES: Запрещены зависимости от клиентов LLM/MCP и экранной вёрстки форм настроек.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Локализация каталога моделей, ролей когнитивного конвейера, пресетов харнесса, протокола MCP и параметров песочниц.
+// BOUNDARIES: Запрещены сырые строковые литералы в UI и зависимости от рантайма; только обёртки над AppStrings.tr.
+// CONTEXT: Централизует локализацию статусов подключения MCP, типов транспортов и когнитивных ролей для всех UI-экранов.
 
 package import Domain
 import Foundation

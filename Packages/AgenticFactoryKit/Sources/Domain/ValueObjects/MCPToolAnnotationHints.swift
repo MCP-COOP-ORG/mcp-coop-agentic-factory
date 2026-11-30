@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/MCPToolAnnotationHints.swift
-// ROLE: Подсказки аннотаций безопасности MCP-инструментов по спецификации ToolAnnotations.
-// BOUNDARIES: Запрещены зависимости от MCP SDK и сетевых клиентов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Значимые модели аннотаций деструктивности (read-only, mutating, dangerous) MCP-инструментов.
+// BOUNDARIES: Запрещены зависимости от JSON-RPC и исполнение команд.
+// CONTEXT: Аннотации и подсказки безопасного вызова MCP-инструментов с классификацией деструктивности.
 
 import Foundation
 

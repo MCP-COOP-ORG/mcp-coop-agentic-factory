@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/BrowserSessionStore.swift
 // ROLE: Реактивный @Observable стор живого браузера песочницы: навигация, история, viewport-пресеты, скриншоты, внешний браузер и handoff.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit/WebKit/Engine*; все эффекты проходят строго через BrowserSessionActionPort.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Предоставляет реактивное состояние для FeatureDiagnostics/Browser, координируя интерактивное управление браузером агента.
 
 package import Domain
 package import Foundation

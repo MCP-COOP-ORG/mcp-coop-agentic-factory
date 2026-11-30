@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/NetworkGuard/ZeroSecretGatewayService+NetworkIO.swift
-// ROLE: Сетевой ввод-вывод NWListener/NWConnection и HTTP/1.1-кодек для ZeroSecretGatewayService.
-// BOUNDARIES: Запрещена бизнес-логика валидации Keychain/SSRF (находится в ZeroSecretGatewayService).
-// CONTEXT: Модуль EngineSandbox (NetworkGuard) пакета AgenticFactoryKit.
+// ROLE: Сетевой ввод-вывод NWListener/NWConnection и транспортная обработка HTTP/1.1-запросов для ZeroSecretGatewayService.
+// BOUNDARIES: nonisolated; запрещена бизнес-логика валидации Keychain/SSRF (изолирована в ZeroSecretGatewayService) и UI-зависимости.
+// CONTEXT: Принимает локальные loopback-соединения и проксирует HTTP-запросы с подставленными заголовками для ZeroSecretGatewayService.
 
 package import Domain
 import Dispatch

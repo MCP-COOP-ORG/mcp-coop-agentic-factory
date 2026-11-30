@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/SlashCommandRuntimeContracts.swift
-// ROLE: Модели результата `/learn` и контракт семантического сжатия истории `/compact`.
+// ROLE: Модели результата /learn и контракт семантического сжатия истории /compact.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, прямое чтение с диска и обращение к AppStrings.
-// CONTEXT: Контракты и DTO Slash-команд в слое Domain.
+// CONTEXT: Абстракции для выполнения специализированных команд компактности истории и сохранения опыта.
 
 package import Foundation
 

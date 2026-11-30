@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/ContextGraphDomainModels.swift
-// ROLE: Закрытая онтология графа контекста (.context/ SCHEMA.md v3.0), перечисления слоёв/связей, паспорта границ и модели валидации.
-// BOUNDARIES: Запрещены файловое сканирование WorkspaceContextGraphScanner, AST-парсеры и UI-модели.
-// CONTEXT: Базовые модели и токены графа контекста (.context/ v3.0) в слое Domain.
+// ROLE: Доменные сущности узлов и рёбер графа контекста (ContextNodeSummary, ContextEdgeKind, ContextNodeType).
+// BOUNDARIES: Запрещены сканеры синтаксиса SwiftAST, файловые I/O операции и зависимости от UI.
+// CONTEXT: Базовые дескрипторы узлов, типов связей и токенов графа контекстной архитектурной схемы.
 
 package import Foundation
 

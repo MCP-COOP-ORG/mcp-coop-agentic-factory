@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveDecisionNodeRunner.swift
 // ROLE: Безконтекстный исполнитель узла решений [DEC] поверх Decisions API с авто-инъекцией can_resolve_without_user и калиброванным вердиктом.
-// BOUNDARIES: Запрещено накапливать диалоговую историю чата, вызывать генеративные стриминговые модели или добавлять UI-зависимости (@MainActor, AppStrings).
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; запрещено накапливать историю чата, вызывать генеративные стриминговые модели и добавлять UI-зависимости (@MainActor, AppStrings).
+// CONTEXT: Вызывается DecisionConsultationCoordinator поверх DecisionsChainExecutor для детерминированной оценки неоднозначностей.
 
 package import Domain
 import Foundation

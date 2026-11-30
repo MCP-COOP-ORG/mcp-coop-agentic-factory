@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/DecisionsChainExecutor.swift
-// ROLE: Исполнитель негенеративных запросов Decisions API с делегированием ротации/квот/фолбэка в LLMModelFailoverChainRunner.
-// BOUNDARIES: Запрещены дублирование стейт-машины ретраев, MainActor, AppStrings и ненулевые выходные токены.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// ROLE: Исполнитель негенеративных запросов Decisions API с делегированием ротации, квот и фолбэка в LLMModelFailoverChainRunner.
+// BOUNDARIES: Nonisolated-структура; запрещены дублирование стейт-машины ретраев, MainActor, SwiftUI и ненулевые выходные токены.
+// CONTEXT: Связывает CognitiveDecisionNodeRunner и DecisionConsultationCoordinator с URLSessionLLMDecisionsClient и публикацией CognitiveStepTelemetryReport.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Permissions/CommandPermissionExecutionGate.swift
 // ROLE: Единый локальный гейт разрешений shell-команд (Sticky Read-Only, AST-анализ, 3 режима разрешений, [DEC] и эскалация).
-// BOUNDARIES: Запрещены мутации определений инструментов (100% инвариантность серверного KV-кеша), исполнение процессов и UI.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; запрещены мутации определений инструментов (инвариантность серверного KV-кеша), исполнение процессов и SwiftUI.
+// CONTEXT: Вызывается RunCommandToolExecutor перед запуском команд, объединяя классификатор StatelessCommandSafetyClassifier и пользовательскую эскалацию.
 
 package import Domain
 package import EngineSandbox

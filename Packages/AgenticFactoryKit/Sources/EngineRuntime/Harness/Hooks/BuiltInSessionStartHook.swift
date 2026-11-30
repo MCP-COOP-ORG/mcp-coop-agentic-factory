@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/Hooks/BuiltInSessionStartHook.swift
-// ROLE: Встроенный системный Swift-хук SessionStart для верификации границ рабочей области и чтения превью .context/index.md.
-// BOUNDARIES: Запрещены обращения к AppStrings, @MainActor, порождение внешних процессов и UI-фреймворки.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// ROLE: Встроенный системный Swift-хук SessionStart для верификации границ рабочей области и чтения превью корневого индекса контекста.
+// BOUNDARIES: Nonisolated-структура; запрещены обращения к AppStrings, @MainActor, порождение внешних процессов и UI-фреймворки.
+// CONTEXT: Выполняется первым в HookPipelineDispatcher при запуске сессии, обеспечивая быструю валидацию workspace до внешних скриптов.
 
 package import Domain
 package import EngineSandbox

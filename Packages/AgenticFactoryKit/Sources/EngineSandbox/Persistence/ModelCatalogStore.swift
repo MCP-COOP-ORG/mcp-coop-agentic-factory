@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/ModelCatalogStore.swift
 // ROLE: Файловое хранилище конфигурации моделей LLM и цепочек фолбэка в ~/.mcp-coop/config/models.json с правами 0o700.
-// BOUNDARIES: Запрещены сетевые запросы к провайдерам, обращение к Keychain и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены сетевые запросы к провайдерам, обращение к Keychain и UI-зависимости.
+// CONTEXT: Загружает и сохраняет LLMModelCatalogConfiguration по путям SandboxTokens для EngineRuntime и настроек моделей.
 
 package import Domain
 package import Foundation

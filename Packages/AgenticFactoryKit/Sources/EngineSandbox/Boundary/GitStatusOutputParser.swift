@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/GitStatusOutputParser.swift
 // ROLE: Чистый детерминированный парсер вывода git status --porcelain=v1 -z, git diff --numstat -z и лога незапушенных коммитов.
-// BOUNDARIES: Запрещены файловый I/O, запуск подпроцессов /usr/bin/git и зависимости от UI-фреймворков.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены файловый I/O, запуск подпроцессов /usr/bin/git и зависимости от UI-фреймворков.
+// CONTEXT: Преобразует бинарный вывод SafeGitCommandRunner в доменные записи изменений для WorkspaceChangesScanner.
 
 package import Domain
 package import Foundation

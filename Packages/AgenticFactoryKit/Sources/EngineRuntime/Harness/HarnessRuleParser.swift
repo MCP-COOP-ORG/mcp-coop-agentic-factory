@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessRuleParser.swift
 // ROLE: Парсер Markdown-файлов правил (AGENTS.md, CLAUDE.md, GEMINI.md, rules/*.md) с извлечением заголовков H1/H2 и оценкой токенов.
-// BOUNDARIES: Запрещены обход корневых папок проекта, запуск процессов и магические константы.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Чистый nonisolated-парсер; запрещены обход корневых папок проекта, запуск процессов, UI-зависимости и магические константы.
+// CONTEXT: Поставляет структурированные дескрипторы правил в WorkspaceHarnessScanner и WorkspaceHarnessCatalogAssembler для сборки системного промпта.
 
 package import Domain
 package import Foundation

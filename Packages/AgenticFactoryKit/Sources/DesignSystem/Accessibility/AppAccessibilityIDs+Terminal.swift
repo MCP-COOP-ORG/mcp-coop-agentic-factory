@@ -1,7 +1,7 @@
-// ABOUTME: Accessibility identifiers for the integrated PTY terminal container and status controls.
-// ROLE: Centralizes UI test selectors for FeatureTerminal inside DesignSystem.
-// BOUNDARIES: Pure static string constants via AppAccessibilityIDs.scopedID; no SwiftTerm or AppKit imports.
-// CONTEXT: Attached to WorkspaceTerminalWidget and its embedded terminal surface.
+// ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Terminal.swift
+// ROLE: Канонические accessibility-идентификаторы контейнера встроенного PTY-терминала и элементов строки статуса.
+// BOUNDARIES: Чистые статические строковые константы через AppAccessibilityIDs.scopedID; без импортов SwiftTerm и AppKit.
+// CONTEXT: Обеспечивает стабильные UI-селекторы для контейнера WorkspaceTerminalWidget и контролов управления сессией.
 
 package extension AppAccessibilityIDs {
     enum Terminal {

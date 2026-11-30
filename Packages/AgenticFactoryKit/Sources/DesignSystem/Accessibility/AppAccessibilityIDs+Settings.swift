@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Settings.swift
-// ROLE: Deterministic accessibility identifiers for settings, model editor, and MCP connector modals.
-// BOUNDARIES: Pure identifier constants and helpers scoped under AppAccessibilityIDs.Settings.
-// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
+// ROLE: Детерминированные accessibility-идентификаторы для разделов настроек, редактора моделей и модальных окон MCP.
+// BOUNDARIES: Чистые строковые константы, формируемые строго через AppAccessibilityIDs.Settings.scopedID.
+// CONTEXT: Предоставляет стабильные UI-селекторы для форм настроек профиля, провайдеров и параметров песочницы FeatureSettings.
 
 package import Foundation
 

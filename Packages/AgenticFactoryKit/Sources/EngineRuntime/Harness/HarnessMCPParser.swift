@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessMCPParser.swift
 // ROLE: Парсер конфигураций MCP-серверов (mcp_config.json, .mcp.json) с определением транспорта Stdio/Streamable HTTP и ключей окружения.
-// BOUNDARIES: Запрещены запуск процессов MCP, сетевые рукопожатия и чтение секретов из Keychain.
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// BOUNDARIES: Внутренний nonisolated-парсер; запрещены запуск процессов MCP, сетевые рукопожатия и чтение секретов из Keychain.
+// CONTEXT: Используется WorkspaceHarnessScanner и HarnessMCPConfigParser для формирования дескрипторов серверов перед синхронизацией с MCPSessionPool.
 
 import Domain
 import Foundation

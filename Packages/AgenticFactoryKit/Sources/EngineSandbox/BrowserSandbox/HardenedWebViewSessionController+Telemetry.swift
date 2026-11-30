@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/HardenedWebViewSessionController+Telemetry.swift
 // ROLE: KVO-наблюдение за нативной телеметрией WKWebView (прогресс, TLS, навигация) и замер времени загрузки страниц.
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI и прямая модификация сетевых политик Split-Horizon.
-// CONTEXT: Модуль EngineSandbox (BrowserSandbox) пакета AgenticFactoryKit.
+// CONTEXT: Обновляет BrowserPageTelemetrySnapshot для HardenedWebViewSessionController и подписчиков BrowserSessionRegistry.
 
 import Domain
 import Foundation

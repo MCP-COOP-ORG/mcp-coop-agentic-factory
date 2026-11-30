@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LivePorts+ChatExecution.swift
 // ROLE: Фоновые @concurrent загрузчики таймлайна, автодополнения и оценок ходов для LiveChatAndComposerPorts.
 // BOUNDARIES: Запрещены публичные объявления (public), обращения к @MainActor сторам и вёрстка SwiftUI.
-// CONTEXT: Выделенное расширение фонового исполнения для удержания размера файлов AppComposition в пределах лимита.
+// CONTEXT: Выполняет фоновую подготовку истории чата и автодополнения без задержек основного потока UI.
 
 import Domain
 import EngineContext

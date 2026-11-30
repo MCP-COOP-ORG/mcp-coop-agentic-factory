@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/QuarantinedWebDownloadHandler.swift
 // ROLE: Карантинный обработчик веб-загрузок WKDownloadDelegate с трёхуровневым лимитом 10 МБ и сохранением в SessionArtifactStore (0o600).
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI и запись скачанных файлов в пользовательский каталог ~/Downloads.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// CONTEXT: Принимает перехваченные WKDownload от HardenedWebViewSessionController+Delegates и изолирует файлы в хранилище артефактов сессии.
 
 package import Domain
 package import Foundation

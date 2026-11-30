@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/AgentKernel+CheckoutAndUndo.swift
-// ROLE: Изоляция git worktree / APFS CoW, промоушен Scratch -> Project, файловые чекпоинты, откат Undo и сканирование изменений/артефактов.
-// BOUNDARIES: Запрещены @MainActor, SwiftUI, AppKit и AppStrings; системные сообщения формируются через RuntimeDiagnosticCode.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// ROLE: Изоляция git worktree / APFS CoW, промоушен Scratch -> Project, файловые чекпоинты, откат Undo и сканирование изменений и артефактов.
+// BOUNDARIES: Расширение актора AgentKernel; запрещены @MainActor, SwiftUI, AppKit и AppStrings; сообщения формируются через RuntimeDiagnosticCode.
+// CONTEXT: Делегирует низкоуровневое резервное копирование и откат в CheckoutUndoService, синхронизируя состояние рабочей области и песочницы.
 
 package import Domain
 package import Foundation

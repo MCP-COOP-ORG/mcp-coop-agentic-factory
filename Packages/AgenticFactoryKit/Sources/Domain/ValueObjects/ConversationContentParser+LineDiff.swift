@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/ConversationContentParser+LineDiff.swift
-// ROLE: Детерминированный подсчёт добавленных и удалённых строк (LCS с защитой от переполнения матрицы).
-// BOUNDARIES: Расширение ConversationContentParser в Domain без зависимостей от UI, I/O и сторонних SDK.
-// CONTEXT: Выделено из ConversationContentParser для соблюдения SRP и запаса по потолку размера файлов.
+// ROLE: Чистый подсчёт изменённых строк diff в контенте ответа LLM без создания тяжелых документов.
+// BOUNDARIES: Чистая доменная функция; запрещены UI-зависимости, внешние пакеты и аллокации промежуточных массивов.
+// CONTEXT: Вспомогательный алгоритм быстрого подсчёта дельт строк для компактного отображения в чате.
 
 import Foundation
 

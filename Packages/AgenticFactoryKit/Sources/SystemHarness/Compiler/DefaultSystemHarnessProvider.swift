@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Compiler/DefaultSystemHarnessProvider.swift
-// ROLE: Дефолтный провайдер системного харнеса, связывающий датасет с графами топологии.
-// BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// ROLE: Дефолтный провайдер системного харнеса, связывающий загруженный датасет с графами топологии ролей.
+// BOUNDARIES: nonisolated; запрещены платформенные UI-фреймворки, прямой сетевой I/O и обращение к AppStrings.
+// CONTEXT: Реализует SystemHarnessProviding поверх SystemHarnessDatasetSnapshot для EngineRuntime и AppComposition.
 
 package import Domain
 import Foundation

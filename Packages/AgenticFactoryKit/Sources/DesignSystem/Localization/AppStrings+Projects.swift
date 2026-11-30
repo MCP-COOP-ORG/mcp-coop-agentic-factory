@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Projects.swift
-// ROLE: Typed localization wrappers for project catalog and conversation list UI strings.
-// BOUNDARIES: Wraps catalog keys via AppStrings.tr without business logic or layout assumptions.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Типизированные аксессоры локализации каталога проектов, сессий диалогов и контекстного меню рабочего пространства.
+// BOUNDARIES: Чистый слой локализации над Localizable.xcstrings через AppStrings.tr / trFormat без доменных моделей.
+// CONTEXT: Предоставляет локализованные строки для навигационного дерева проектов и управления сессиями FeatureProjects.
 
 package extension AppStrings {
     enum Projects {

@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/LanguageManager.swift
-// ROLE: Реактивный @Observable менеджер локализации на базе Bundle.module и AppProfileStoring.
+// ROLE: Реактивный @Observable менеджер локализации на базе Bundle.module и профиля приложения.
 // BOUNDARIES: Запрещены обращения к Bundle.main, визуальным компонентам и слоям Engine/PresentationState.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// CONTEXT: Обеспечивает переключение системного языка интерфейса (EN/RU) в реальном времени во всех UI-слоях.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveChatAndComposerPorts+Execution.swift
 // ROLE: Хелперы выполнения живого хода, компактизации, отката и загрузки автодополнения чата.
 // BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые мутации состояния вне @MainActor.
-// CONTEXT: Выделенное расширение LiveChatAndComposerPorts для удержания размера файлов в пределах лимита.
+// CONTEXT: Оркестрирует выполнение ходов диалога, сжатие контекста и вызов инструментов через AgentKernel.
 
 import DesignSystem
 import Domain

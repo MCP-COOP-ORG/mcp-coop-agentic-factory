@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SlashCommandInputParser.swift
-// ROLE: KV-кэш-безопасный парсер `/`-команд, шаблонизатор `$ARGUMENTS` и вычислитель переходов `Sticky Read-Only`.
-// BOUNDARIES: Без UI-состояния и без мутации системного промпта или wire-схем инструментов.
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// ROLE: KV-кеш-безопасный парсер /-команд, шаблонизатор $ARGUMENTS и вычислитель переходов режима Sticky Read-Only.
+// BOUNDARIES: Чистая nonisolated-структура; запрещены UI-состояние, мутация системного промпта и изменение wire-схем инструментов.
+// CONTEXT: Разбирает пользовательский ввод в RuntimeSlashAndMentionService и RuntimeTurnOrchestrator перед запуском агентного хода.
 
 package import Domain
 package import Foundation

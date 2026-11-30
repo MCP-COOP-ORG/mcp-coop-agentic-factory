@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentChangeItem.swift
 // ROLE: Доменные модели изменений файлов (AgentChangedFileItem, AgentChangeKind) и локальных коммитов (AgentUnpushedCommitItem).
 // BOUNDARIES: Запрещены построение иерархии дерева папок и UI-компоненты.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Представляет атомарные изменения файлов и неотправленные коммиты рабочей области для панели Source Control.
 
 package import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatAgentTurnBubbleView.swift
 // ROLE: Telegram-бабл ответа агента слева с круглым аватаром, группировкой, адаптивной шириной, Markdown и оценкой.
 // BOUNDARIES: Equatable-вьюха без бизнес-логики и прямых зависимостей от AppKit/Engine*.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Рендерится внутри ChatTimelineWidget и ChatHistoryMessagesSectionView для отображения и взаимодействия с ходом ответа агента.
 
 package import DesignSystem
 package import Domain

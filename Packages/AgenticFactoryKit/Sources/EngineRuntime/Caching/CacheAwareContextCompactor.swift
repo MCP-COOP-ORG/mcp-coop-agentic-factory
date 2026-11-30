@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Caching/CacheAwareContextCompactor.swift
-// ROLE: Детерминированное маскирование старых наблюдений tool_result (Контур #5) при остывшем кеше или превышении лимита токенов.
-// BOUNDARIES: Запрещены мутации системного промпта/недавней рабочей памяти, сетевой I/O и зависимость от UI.
-// CONTEXT: Модуль EngineRuntime (Caching) пакета AgenticFactoryKit.
+// ROLE: Детерминированный компактор старых tool_result Контура #5 при остывшем кеше, переполнении окна модели или в Rate-Limit Mode.
+// BOUNDARIES: Чистая nonisolated-структура без состояния и I/O; запрещены мутации системного промпта, недавней рабочей памяти и зависимость от SwiftUI.
+// CONTEXT: Вызывается из AgentReActLoopRunner и CognitiveNodeChainExecutor на основе сигналов BranchPromptCacheCoordinator и порогов LLMRateLimitTokens и AgentCacheTokens.
 
 package import Domain
 import CommonFoundation

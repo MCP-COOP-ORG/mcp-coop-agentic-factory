@@ -1,6 +1,6 @@
 // ABOUTME: Domain/ValueObjects/LLMDecisionModels.swift
-// ROLE: Примитивы вопросов и ответов (noul, choice, score) и токены негенеративного Decisions API.
-// BOUNDARIES: Запрещены сетевые клиенты и генерация сырых промптов (System One 0-token engine).
+// ROLE: Доменные модели контура быстрых решений (System One Decisions API): вердикты, кандидаты и контекст вызова.
+// BOUNDARIES: Запрещены сетевые клиенты URLSession, генерация промптов и UI-компоненты.
 // CONTEXT: Доменные контракты и токены негенеративного контура принятия решений Decisions API.
 
 import CommonFoundation

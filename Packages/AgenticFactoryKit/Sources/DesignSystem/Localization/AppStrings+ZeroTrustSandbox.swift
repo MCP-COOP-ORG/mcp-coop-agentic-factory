@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+ZeroTrustSandbox.swift
 // ROLE: Типизированная локализация OCI Micro-VM, квот ресурсов, Zero-Secret, политик браузера, аудита и бейджа контура.
 // BOUNDARIES: Чистые обёртки над AppStrings.tr/trFormat без логики рантайма и без UI-компонентов.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// CONTEXT: Обеспечивает локализованные описания режимов безопасности Zero-Trust и настроек виртуализации.
 
 package import Domain
 import Foundation

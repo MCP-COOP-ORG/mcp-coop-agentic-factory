@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveOrchestrationAndInspectorPorts.swift
-// ROLE: Боевые адаптеры OrchestrationActionPort, SourceControlActionPort и DiagnosticsActionPort поверх сервисов рантайма и песочницы.
-// BOUNDARIES: Запрещены публичные объявления (public), вёрстка SwiftUI и прямые вызовы UI вне реактивных сторов.
-// CONTEXT: Связывает операции пультов Pipeline и Harness Control Deck (поагентный харнесс, Role Defaults, MCP-порты, каскадный Stop) с @concurrent исполнением.
+// ROLE: Композиционная фабрика боевых портов OrchestrationActionPort, SourceControlActionPort, DiagnosticsActionPort и BrowserSessionActionPort.
+// BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и прямые обращения к дисковым файлам на @MainActor.
+// CONTEXT: Собирает единые мосты взаимодействия PresentationState с исполняющими подсистемами ядра.
 
 import Domain
 import EngineRuntime

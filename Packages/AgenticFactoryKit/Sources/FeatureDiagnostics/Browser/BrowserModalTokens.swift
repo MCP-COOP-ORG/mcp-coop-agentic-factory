@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Browser/BrowserModalTokens.swift
 // ROLE: Локальные визуальные константы компоновки XL-окна браузера и поповера аудита безопасности.
 // BOUNDARIES: Запрещены бизнес-логика и импорты WebKit/AppKit/EngineSandbox.
-// CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
+// CONTEXT: Определяет константы геометрии и отступов для согласованной компоновки BrowserTakeoverModalWidget.
 
 import SwiftUI
 

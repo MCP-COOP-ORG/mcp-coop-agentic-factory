@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Artifacts/DiagnosticsArtifactsWidget.swift
 // ROLE: Виджет карантинных артефактов с иконочным фильтром категорий, меню сортировки/акторов, подсветкой расширений и подтверждением удаления.
 // BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; без прямых вызовов FileManager, AppKit или NSWorkspace.
-// CONTEXT: Модуль FeatureDiagnostics (Artifacts) пакета AgenticFactoryKit.
+// CONTEXT: Встраивается во вкладку артефактов диагностической панели рабочей области для безопасного управления результатами работы агентов.
 
 package import SwiftUI
 import DesignSystem

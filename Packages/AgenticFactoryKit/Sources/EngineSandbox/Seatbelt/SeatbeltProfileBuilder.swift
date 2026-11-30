@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Seatbelt/SeatbeltProfileBuilder.swift
 // ROLE: Генератор профилей macOS Seatbelt (SBPL v1) по принципу Deny-Default с ролевыми правами RW/RO и защитой секретов хоста.
-// BOUNDARIES: Запрещены запуск sandbox-exec, мутации файловой системы и сетевые вызовы.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены запуск sandbox-exec, мутации файловой системы и сетевые вызовы.
+// CONTEXT: Собирает SBPL-профили по токенам SeatbeltProfileTokens для SandboxProcessRunner и SandboxStreamingProcessChannel.
 
 package import Domain
 package import Foundation

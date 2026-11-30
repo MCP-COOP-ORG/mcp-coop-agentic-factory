@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/AgentReActLoopRunner.swift
 // ROLE: Изолированный раннер многошагового цикла ReAct (Loop Engineering) с маршрутизацией [THK] -> [EXC], consult_decision и гейтом Foreman.
-// BOUNDARIES: Запрещено дублировать failover цепочки моделей, логику Read-Only гейта и привязывать колбэки к @MainActor или AppStrings.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; запрещено дублировать failover цепочки моделей, логику Read-Only гейта и привязывать колбэки к @MainActor или AppStrings.
+// CONTEXT: Запускается из TurnRunnerBridgeService для линейного режима хода и субагентов, опираясь на CognitiveNodeChainExecutor и расширения +StepExecution/+ToolExecution.
 
 package import Domain
 import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Compiler/DeclarativeAgentHarnessGraph.swift
 // ROLE: Универсальный декларативный граф топологии системного харнеса для роли агента.
-// BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// BOUNDARIES: nonisolated; запрещены платформенные UI-фреймворки, файловый I/O и обращение к AppStrings.
+// CONTEXT: Реализует доменный протокол SystemHarnessBlueprintProtocol, связывая узлы промпта для SystemHarnessPromptCompiler.
 
 package import Domain
 import Foundation

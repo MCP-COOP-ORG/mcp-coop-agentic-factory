@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/LLMHTTPErrorMapper.swift
-// ROLE: Единый маппер HTTP-статусов, заголовков Retry-After и JSON-ошибок провайдеров LLM для SSE и Decisions API.
-// BOUNDARIES: Запрещены запуск сетевых запросов, хранение состояния и зависимость от UI/AppStrings.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// ROLE: Единый маппер HTTP-статусов, заголовков Retry-After/RateLimit и JSON-ошибок провайдеров LLM для SSE и Decisions API.
+// BOUNDARIES: Чистый nonisolated-перечислитель без состояния; запрещены запуск сетевых запросов и зависимость от SwiftUI/AppStrings.
+// CONTEXT: Вызывается URLSessionLLMStreamingClient и URLSessionLLMDecisionsClient для классификации 429/5xx ошибок и извлечения снимков лимитов.
 
 package import Domain
 package import Foundation

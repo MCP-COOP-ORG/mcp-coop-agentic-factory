@@ -1,7 +1,7 @@
 // ABOUTME: CommonFoundation/Concurrency/CoalescingGate.swift
 // ROLE: Координатор дедупликации параллельных асинхронных операций (Single-Flight) с кооперативной отменой ожидающих.
 // BOUNDARIES: Запрещены неструктурированные detached tasks без привязки к вызывающему скоупу и утечки подписчиков.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Базовый примитив конкурентности на базе Synchronization.Mutex для дедупликации параллельных запросов.
 
 import Foundation
 import Synchronization

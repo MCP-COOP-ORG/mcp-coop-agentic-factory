@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/IsolatedDOMSnapshotBridge.swift
 // ROLE: Изолированный JS-мост в выделенном WKContentWorld для санитизации DOM от скрытых Prompt Injection и действий по [ref=N].
-// BOUNDARIES: Запрещены импорты AppKit/SwiftUI, мутация атрибутов DOM страницы и доступ из WKContentWorld.page.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: Запрещены импорты AppKit/SwiftUI, мутация атрибутов DOM страницы и доступ скриптов из WKContentWorld.page.
+// CONTEXT: Обеспечивает безопасное извлечение интерактивных элементов и выполнение кликов/ввода для HardenedWebViewSessionController.
 
 internal import WebKit
 import Domain

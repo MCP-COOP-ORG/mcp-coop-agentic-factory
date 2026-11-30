@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/NetworkGuard/PrivateIPRangeGuard.swift
 // ROLE: Пост-DNS защита от SSRF и DNS Rebinding с проверкой IPv4/IPv6 CIDR-диапазонов (loopback, RFC1918, CGNAT, link-local, metadata).
-// BOUNDARIES: Запрещены установление TCP-соединений, зависимости от UI/AppStrings и нетипизированные ошибки.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated, SE-0458; запрещены установление TCP-соединений, зависимости от UI/AppStrings и нетипизированные ошибки.
+// CONTEXT: Проверяет разрешённые IP-адреса и sockaddr для SandboxEgressProxyService, ZeroSecretGatewayService и BrowserSplitHorizonPolicy.
 
 package import Darwin
 package import Foundation

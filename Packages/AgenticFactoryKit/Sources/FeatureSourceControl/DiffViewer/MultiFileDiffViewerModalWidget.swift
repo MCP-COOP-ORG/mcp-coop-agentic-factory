@@ -1,7 +1,7 @@
-// ABOUTME: Modal diff viewer widget showing changed files sidebar and unified STTextView diff pane.
-// ROLE: Orchestrates file selection, diff loading, collapsed range expansion, revert actions, and external IDE launch.
-// BOUNDARIES: Pure SwiftUI entry point; delegates TextKit 2 rendering to STUnifiedDiffTextViewBridge.
-// CONTEXT: Presented by ModalRouter for .diffViewer(sessionID:initialFilePath:) destination.
+// ABOUTME: FeatureSourceControl/DiffViewer/MultiFileDiffViewerModalWidget.swift
+// ROLE: Модальный виджет диффов с сайдбаром изменённых файлов и панелью объединённого диффа на базе STTextView.
+// BOUNDARIES: Чистый SwiftUI-виджет; изолирует рендеринг TextKit 2 через мост STUnifiedDiffTextViewBridge.
+// CONTEXT: Презентуется через ModalRouter для детального просмотра диффов сессии и вызова отката изменений или внешнего IDE.
 
 package import SwiftUI
 import DesignSystem

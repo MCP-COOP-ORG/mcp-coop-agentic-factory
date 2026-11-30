@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentHookModels.swift
 // ROLE: Доменные модели двойного контура хуков (Built-in Native Swift + Verified External Script).
 // BOUNDARIES: Запрещены запуск процессов (Process), чтение диска и песочницы Seatbelt.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Декларативные модели конфигурации и результатов выполнения встроенных и внешних хуков жизненного цикла.
 
 package import Foundation
 

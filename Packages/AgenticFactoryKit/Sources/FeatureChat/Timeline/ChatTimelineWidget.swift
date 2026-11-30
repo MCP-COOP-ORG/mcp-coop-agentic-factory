@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatTimelineWidget.swift
 // ROLE: Корневой хост конвейерной ленты чата с изолированными секциями истории, живого стрима и нижних оверлеев.
 // BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem; якорная полоса монтируется снаружи в leadingGutter.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Главный контейнер конвейера сообщений чата, координирующий историю, стриминг ответов агента и интерактивные оверлеи.
 
 package import SwiftUI
 import DesignSystem

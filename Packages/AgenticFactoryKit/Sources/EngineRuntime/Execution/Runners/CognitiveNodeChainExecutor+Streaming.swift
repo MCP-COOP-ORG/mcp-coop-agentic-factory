@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor+Streaming.swift
 // ROLE: Подготовка KV-кеша шага (Контуры #1–#5) и потоковое исполнение LLM-попытки в CognitiveNodeChainExecutor.
-// BOUNDARIES: Изолирован внутри EngineRuntime; не дублирует failover-логику LLMModelFailoverChainRunner и не зависит от UI.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-расширение; запрещено дублировать failover-логику LLMModelFailoverChainRunner и зависеть от SwiftUI.
+// CONTEXT: Объединяет BranchPromptCacheCoordinator, CacheAwareContextCompactor и URLSessionLLMStreamingClient внутри единого потокового шага.
 
 import Domain
 import EngineSandbox

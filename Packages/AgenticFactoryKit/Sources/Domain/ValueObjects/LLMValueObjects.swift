@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/LLMValueObjects.swift
-// ROLE: Базовые значимые типы LLM-пайплайна: режимы инженерии, когнитивные модули и статистика токенов.
-// BOUNDARIES: Запрещены сетевые клиенты, зависимости от провайдеров API и UI-компонентов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Вспомогательные значимые типы конфигурации LLM-запроса (LLMTemperature, LLMTopP, LLMStopReason).
+// BOUNDARIES: Запрещены сетевой стек и UI-представления ползунков настроек.
+// CONTEXT: Вспомогательные значимые типы конфигурации генерации, температурных параметров и причин завершения ответа.
 
 import Foundation
 

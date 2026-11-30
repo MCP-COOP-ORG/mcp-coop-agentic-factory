@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/BrowserHandoffModels.swift
-// ROLE: Значимые типы состояния и причин передачи управления браузером человеку (Human Handoff).
-// BOUNDARIES: Запрещены импорты WebKit и AppStrings (чистый Foundation-совместимый контракт).
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Значимые модели эскалации handoff браузера, режимы takeover и полезная нагрузка передачи сессии.
+// BOUNDARIES: Запрещены импорты WebKit, AppKit и системные вызовы открытия внешних приложений.
+// CONTEXT: Модели передачи управления веб-сессией между автоматическим агентом и ручным режимом пользователя.
 
 package import Foundation
 

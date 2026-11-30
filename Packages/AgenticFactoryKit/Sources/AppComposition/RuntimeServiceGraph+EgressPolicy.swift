@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/RuntimeServiceGraph+EgressPolicy.swift
 // ROLE: Тонкий адаптер авторизации исходящих сетевых доменов поверх EngineSandbox.EgressPolicyCoordinator.
 // BOUNDARIES: Запрещены публичные объявления (public), UI-вёрстка SwiftUI и блокирующий дисковый I/O на @MainActor.
-// CONTEXT: Расширение RuntimeServiceGraph в модуле AppComposition, связывающее EgressPolicyCoordinator с RuntimeEscalationBridge и RuntimeSandboxPolicyService.
+// CONTEXT: Связывает координатор сетевых политик EgressPolicyCoordinator с мостом эскалаций RuntimeEscalationBridge.
 
 package import Foundation
 import Domain

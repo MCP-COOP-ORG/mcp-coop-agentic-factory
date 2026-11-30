@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessLearningWriter.swift
 // ROLE: Безопасный атомарный хост-писатель артефактов /learn (SKILL.md и rules/*.md) в локальный (.agents/) или глобальный (~/.mcp-coop/config/) контур.
-// BOUNDARIES: Запрещены обход санитизации slug, запись локальных артефактов в Scratch-сессиях и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Nonisolated-структура; запрещены обход санитизации slug, запись локальных артефактов в Scratch-сессиях и UI-зависимости.
+// CONTEXT: Сохраняет извлечённые через SlashCommandOutputExtractor навыки и правила по подтверждению пользователя, обновляя каталог WorkspaceHarnessScanner.
 
 package import Domain
 package import Foundation

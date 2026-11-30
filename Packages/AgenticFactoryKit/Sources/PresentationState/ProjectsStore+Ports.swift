@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ProjectsStore+Ports.swift
-// ROLE: Снимок каталога ProjectsCatalogSnapshot и порт действий ProjectsActionPort для ProjectsStore.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и мутабельное реактивное состояние @Observable.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Снимок каталога проектов ProjectsCatalogSnapshot и Struct Witness порт действий ProjectsActionPort.
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; содержит только Sendable DTO и функциональные замыкания.
+// CONTEXT: Изолирует ProjectsStore от файловой системы и персистентного хранения через структурированный порт действий.
 
 package import Domain
 package import Foundation

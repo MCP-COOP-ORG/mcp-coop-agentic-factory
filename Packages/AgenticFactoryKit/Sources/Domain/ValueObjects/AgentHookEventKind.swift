@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentHookEventKind.swift
 // ROLE: Типизированные события жизненного цикла агента для подписки хуков (SessionStart, Stop, etc.).
 // BOUNDARIES: Запрещены сервисные раннеры хуков и системные вызовы процессов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Перечисление точек перехвата жизненного цикла агента для срабатывания автоматических хуков.
 
 import Foundation
 

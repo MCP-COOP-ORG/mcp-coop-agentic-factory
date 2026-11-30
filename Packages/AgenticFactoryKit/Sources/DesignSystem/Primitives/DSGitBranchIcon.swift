@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Primitives/DSGitBranchIcon.swift
-// ROLE: Векторная иконка git-ветки (ствол с тремя полыми узлами и ответвлением) и универсальный источник иконок DSIconSource.
-// BOUNDARIES: Чистая SwiftUI-графика DesignSystem без бизнес-логики и импортов Feature*.
-// CONTEXT: Модуль DesignSystem (Primitives) пакета AgenticFactoryKit.
+// ROLE: Векторная иконка ветки Git (DSIconSource, DSGitBranchIcon) с точной отрисовкой узлов и коммита.
+// BOUNDARIES: Чистый SwiftUI Shape/Path примитив без зависимостей от libgit2 или FeatureSourceControl.
+// CONTEXT: Обеспечивает каноническую иконку ветки для селектора чекаута, тулбара и статусной строки Git.
 
 package import SwiftUI
 

@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/SessionArtifactStore+PromptAttachments.swift
 // ROLE: Извлечение артефактов планов/отчётов из ответов LLM и безопасная сборка текстовых и мультимодальных промпт-вложений.
-// BOUNDARIES: Запрещены обход проверок симлинков/секретов и дублирование модификатора package внутри расширения.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены обход проверок симлинков/секретов и дублирование модификатора package внутри расширения.
+// CONTEXT: Расширяет SessionArtifactStore форматированием вложений и парсингом артефактов для контекста запросов EngineRuntime.
 
 package import Domain
 package import Foundation

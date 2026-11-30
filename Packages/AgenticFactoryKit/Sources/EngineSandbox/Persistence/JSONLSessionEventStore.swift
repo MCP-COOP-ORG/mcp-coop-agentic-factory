@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/JSONLSessionEventStore.swift
 // ROLE: Акторное append-only хранилище истории сессий в формате JSONL с разделением по ролям агентов и выносом блобов > 64 KB.
-// BOUNDARIES: Запрещены зависимость от UI-слоя, глобальное разделяемое состояние и блокировки на @MainActor.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены зависимость от UI-слоя, глобальное разделяемое состояние и блокировки на @MainActor.
+// CONTEXT: Сохраняет и восстанавливает манифесты и события сессий поверх SessionBlobStore для EngineRuntime и AppComposition.
 
 package import Domain
 package import Foundation

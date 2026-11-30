@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Caching/BranchPromptCacheCoordinator.swift
-// ROLE: Координатор серверного префиксного KV-кеша Контура #1 (5-минутное окно, заморозка префикса и расчёт <context_graph_delta>).
-// BOUNDARIES: Запрещены сетевой I/O, обращение к Kernel/Graph и зависимость от UI/AppStrings.
-// CONTEXT: Модуль EngineRuntime (Caching) пакета AgenticFactoryKit.
+// ROLE: Координатор серверного префиксного KV-кеша Контура #1 с заморозкой префикса, LRU-квотами веток и расчётом <context_graph_delta>.
+// BOUNDARIES: Потокобезопасный nonisolated-класс на базе MutexBox; запрещены сетевой I/O, обращение к Kernel/Graph и зависимость от SwiftUI.
+// CONTEXT: Используется раннерами ReAct и CognitiveGraph для поддержания 5-минутного окна серверного KV-кеша, вытеснения старых веток по квотам и сигнализации холодного сжатия.
 
 package import Domain
 package import Foundation

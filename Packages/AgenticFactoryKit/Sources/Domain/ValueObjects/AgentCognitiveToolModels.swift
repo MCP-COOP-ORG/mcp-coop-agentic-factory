@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentCognitiveToolModels.swift
 // ROLE: Типизированные аргументы и отчёты когнитивных переходов графа ([THK] ⇄ [DEC] → [EXC]).
 // BOUNDARIES: Запрещены сервисные раннеры субграфа и исполнители Decisions API.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Модели когнитивных переходов графа рассуждений агента между размышлением, решением и исполнением.
 
 import Foundation
 

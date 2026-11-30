@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/UITestSlashMockRuntimeSupport.swift
-// ROLE: Детерминированный офлайн DI-шов поддержки UI-тестов для режимов `/grill-me` и `Sticky Read-Only` без сети и Keychain.
-// BOUNDARIES: Без обращений к системному Keychain macOS, без живых сетевых сокетов и без зависимостей от UI.
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// ROLE: Детерминированный офлайн DI-шов поддержки UI-тестов для режимов /grill-me и Sticky Read-Only без сети и Keychain.
+// BOUNDARIES: Nonisolated-утилита; запрещены обращения к системному Keychain macOS, живые сетевые сокеты и зависимости от SwiftUI.
+// CONTEXT: Подключается в AppComposition при запуске под UI-тестами для воспроизводимой проверки сценариев slash-команд.
 
 package import Domain
 package import Foundation

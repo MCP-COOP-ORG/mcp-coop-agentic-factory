@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/AtMentionRuntimeContracts.swift
-// ROLE: Чистые контракты снимка каталога `@`-меншенов, ранжированного поиска и резолвинга контекста.
+// ROLE: Чистые контракты снимка каталога @-меншенов, ранжированного поиска и резолвинга контекста.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, прямое чтение с диска и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Абстрагирует каталог и резолвер контекстных упоминаний (@-mentions) между движком и UI-композером.
 
 package import Foundation
 

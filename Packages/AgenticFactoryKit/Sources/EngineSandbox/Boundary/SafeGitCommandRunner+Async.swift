@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/SafeGitCommandRunner+Async.swift
 // ROLE: Неблокирующие async-методы стерильного раннера /usr/bin/git (без DispatchSemaphore) и нейтрализация filter.* в .git/config.
-// BOUNDARIES: Запрещены shell-интерполяция, DispatchSemaphore.wait и UI-зависимости.
-// CONTEXT: Расширение SafeGitCommandRunner в модуле EngineSandbox (Boundary) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated, SE-0458; запрещены shell-интерполяция, DispatchSemaphore.wait и UI-зависимости.
+// CONTEXT: Предоставляет асинхронный запуск git-команд и защиту от опасных git-фильтров для WorkspaceChangesScanner и WorkspaceSnapshotService.
 
 package import Foundation
 import CommonFoundation

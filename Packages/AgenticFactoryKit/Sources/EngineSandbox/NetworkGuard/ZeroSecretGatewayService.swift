@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/NetworkGuard/ZeroSecretGatewayService.swift
 // ROLE: Акторный локальный HTTP reverse-proxy на 127.0.0.1:<port> с подстановкой Keychain-секретов, post-DNS анти-SSRF и аудитом эксфильтрации.
-// BOUNDARIES: Запрещена генерация MITM Root CA, передача реальных секретов в ENV песочницы и прыжки на @MainActor.
-// CONTEXT: Модуль EngineSandbox (NetworkGuard) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены генерация MITM Root CA, передача реальных секретов в ENV песочницы и прыжки на @MainActor.
+// CONTEXT: Инжектирует секреты в исходящие запросы на границе хоста через PrivateIPRangeGuard и фиксирует попытки утечки в SecurityAuditLedgerStore.
 
 package import Domain
 package import Foundation

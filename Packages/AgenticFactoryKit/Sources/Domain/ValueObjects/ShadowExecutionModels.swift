@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/ShadowExecutionModels.swift
 // ROLE: Модели маршрутизации песочницы (SandboxRoutingPolicy) и теневого прогона CoW (ShadowExecutionDelta).
 // BOUNDARIES: Запрещены файловые I/O вызовы APFS clonefile и git worktree.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Модели теневого пробного выполнения файловых операций поверх CoW-клонов перед фиксацией изменений.
 
 package import Foundation
 

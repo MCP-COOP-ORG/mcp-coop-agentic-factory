@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Diagnostics.swift
-// ROLE: Canonical accessibility identifiers for FeatureDiagnostics widgets.
-// BOUNDARIES: Uses AppAccessibilityIDs.scopedID exclusively; no manual string concatenation outside scopedID.
-// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
+// ROLE: Канонические accessibility-идентификаторы для виджетов логов, артефактов и песочницы FeatureDiagnostics.
+// BOUNDARIES: Запрещены ручные строковые конкатенации в обход AppAccessibilityIDs.scopedID; pure string константы.
+// CONTEXT: Обеспечивает стабильные UI-селекторы для инспектора диагностики, модальных окон и аудита безопасности.
 
 import Foundation
 

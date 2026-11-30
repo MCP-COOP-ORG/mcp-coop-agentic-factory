@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Projects.swift
-// ROLE: Deterministic accessibility identifiers for project tree and conversation list UI.
-// BOUNDARIES: Pure identifier constants and helpers scoped under AppAccessibilityIDs.Projects.
-// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
+// ROLE: Детерминированные accessibility-идентификаторы дерева проектов, сессий диалогов и карточек рабочего пространства.
+// BOUNDARIES: Чистые строковые константы и хелперы, формируемые строго через AppAccessibilityIDs.Projects.scopedID.
+// CONTEXT: Предоставляет стабильные UI-селекторы для навигационной боковой панели FeatureProjects и переключателя сессий.
 
 package import Foundation
 

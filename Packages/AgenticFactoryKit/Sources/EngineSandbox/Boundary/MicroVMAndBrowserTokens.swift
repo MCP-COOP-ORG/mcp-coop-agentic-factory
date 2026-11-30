@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/MicroVMAndBrowserTokens.swift
 // ROLE: SSOT-токены OCI Micro-VM (apple/container), аудита безопасности, Output DLP и политики Split-Horizon браузера.
-// BOUNDARIES: Запрещены импорты WebKit/AppKit/Virtualization и дублирование модификатора package внутри расширения.
-// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены импорты WebKit/AppKit/Virtualization и дублирование модификатора package внутри расширения.
+// CONTEXT: Расширяет SandboxTokens константами для AppleContainerSandboxRuntime, OutputDLPScrubber, SecurityAuditLedgerStore и BrowserSandbox.
 
 package import Foundation
 import Domain

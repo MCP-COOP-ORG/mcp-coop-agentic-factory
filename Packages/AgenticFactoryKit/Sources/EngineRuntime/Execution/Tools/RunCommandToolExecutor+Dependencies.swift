@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/RunCommandToolExecutor+Dependencies.swift
 // ROLE: Конфигурация зависимостей и политик безопасности RunCommandToolDependencies для RunCommandToolExecutor.
-// BOUNDARIES: Без логики исполнения команд; только типизированный контейнер Sendable-портов.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-контейнер Sendable-портов; запрещены прямая логика исполнения команд, файловый I/O и зависимости от SwiftUI.
+// CONTEXT: Собирает порты песочницы, Zero-Trust эгресса, гейта разрешений и провайдеров политик для RunCommandToolExecutor.
 
 package import Domain
 package import EngineSandbox

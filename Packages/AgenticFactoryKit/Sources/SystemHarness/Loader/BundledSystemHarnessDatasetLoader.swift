@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Loader/BundledSystemHarnessDatasetLoader.swift
-// ROLE: Загрузчик встроенного датасета системного харнеса из Bundle.module или файловой системы.
-// BOUNDARIES: Запрещены платформенные UI-фреймворки, обращения к Bundle.main и AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// ROLE: Загрузчик встроенного датасета системного харнеса из Bundle.module или каталога файловой системы.
+// BOUNDARIES: nonisolated; запрещены платформенные UI-фреймворки, обращения к Bundle.main и AppStrings.
+// CONTEXT: Декодирует JSON-каталог и Markdown-шаблоны в SystemHarnessDatasetSnapshot для DefaultSystemHarnessProvider.
 
 package import Domain
 package import Foundation

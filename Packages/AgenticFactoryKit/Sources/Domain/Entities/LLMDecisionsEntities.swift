@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/LLMDecisionsEntities.swift
 // ROLE: Доменные сущности запроса и ответа негенеративного Decisions API (LLMDecisionsRequest, LLMDecisionsResponse).
 // BOUNDARIES: Запрещены сетевой транспорт, парсинг JSON wire-форматов и UI-компоненты.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Модели прямого обращения к System One Decisions API для быстрого выбора инструментов без рассуждений.
 
 import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/WorkspaceHarnessCatalogAssembler.swift
 // ROLE: Сборка, каноническая дедупликация, резолвинг манифестов плагинов и детерминированная сортировка каталога харнеса.
-// BOUNDARIES: Запрещены обход иерархии папок проекта, запуск процессов, UI-зависимости и магические константы.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Чистый nonisolated-сборщик; запрещены обход иерархии папок проекта, запуск процессов, UI-зависимости и магические константы.
+// CONTEXT: Преобразует сырые находки WorkspaceHarnessScanner в стабильный WorkspaceHarnessCatalog, сохраняющий детерминизм префикса KV-кеша.
 
 package import Domain
 package import Foundation

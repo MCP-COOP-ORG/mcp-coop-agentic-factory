@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/ComposerTriggerScanner.swift
-// ROLE: Чистый сканер триггеров композера (/ для Slash-команд и @ для At-Mentions) с учётом границ слов и кода.
-// BOUNDARIES: Запрещены зависимости от AppKit/NSTextView и мутабельного стейта палитры.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Детектор триггеров автодополнения промпта (@ и /) с диапазонами замены и префиксами.
+// BOUNDARIES: Запрещены UI-компоненты NSTextView, AppKit и привязка к конкретному текстовому редактору.
+// CONTEXT: Лексический анализатор текста ввода для обнаружения триггеров вызова слэш-команд и упоминаний.
 
 import Foundation
 

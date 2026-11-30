@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+PromptComposer.swift
-// ROLE: Типизированная локализация композера промпта, вложений, диктовки, палитр автодополнения / и @ и пикера прав.
-// BOUNDARIES: Содержит только ключи и форматтеры локализации композера без дублирования доменных расширений AppStrings.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Локализация поля ввода промпта, палитр автодополнения (/, @, #), вложений, переключателей режимов и токенов.
+// BOUNDARIES: Чистые вызовы AppStrings.tr / trFormat; запрещены зависимости от PresentationState или AppKit.
+// CONTEXT: Обеспечивает локализованные плейсхолдеры, подсказки автодополнения и плашки режимов ввода для PromptComposer.
 
 import Foundation
 

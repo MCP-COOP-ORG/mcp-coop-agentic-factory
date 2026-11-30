@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/BrowserToolExecutors.swift
-// ROLE: Общие хелперы форматирования <browser_host_facts> и исполнители browser_navigate / browser_snapshot.
-// BOUNDARIES: Без прямого импорта WebKit/AppKit; работает через BrowserSessionRegistry и HardenedWebViewSessionControlling.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// ROLE: Общие хелперы форматирования <browser_host_facts> и исполнители browser_navigate и browser_snapshot.
+// BOUNDARIES: Nonisolated-структуры; запрещён прямой импорт WebKit/AppKit и SwiftUI; работа идёт через BrowserSessionRegistry и HardenedWebViewSessionControlling.
+// CONTEXT: Регистрируются в AgentToolDispatcher для безопасной навигации и чтения снимков DOM во встроенной браузерной сессии.
 
 package import Domain
 package import EngineSandbox

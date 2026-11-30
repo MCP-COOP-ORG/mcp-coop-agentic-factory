@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/NetworkGuard/SandboxEgressProxyService.swift
 // ROLE: Сессионный loopback HTTP/CONNECT прокси на Network.framework с Proxy-Authorization, белым списком доменов и анти-SSRF защитой.
-// BOUNDARIES: Запрещены дублирование SandboxEgressProxyEndpoint из Domain, импорт CryptoKit и прыжки на @MainActor.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены дублирование SandboxEgressProxyEndpoint из Domain, импорт CryptoKit и прыжки на @MainActor.
+// CONTEXT: Реализует SandboxEgressProxying, координируя фильтрацию исходящего трафика песочницы через EgressPolicyCoordinator и PrivateIPRangeGuard.
 
 package import Domain
 package import Foundation

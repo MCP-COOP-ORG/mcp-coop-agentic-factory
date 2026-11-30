@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentToolSchemaModels.swift
 // ROLE: Рекурсивные дескрипторы JSON Schema параметров инструментов, декларации и вызовы (AgentToolDefinition, AgentToolCall).
 // BOUNDARIES: Запрещены сетевые клиенты и кодеки SSE-стримов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Описание схем параметров инструментов в формате JSON Schema и структуры входящих вызовов тулов.
 
 import Foundation
 

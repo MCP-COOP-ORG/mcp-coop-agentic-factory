@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/AgentToolArgumentDecoder.swift
 // ROLE: Единый декодер JSON-аргументов инструментов (с поддержкой алиасов) и резолвер канонических путей в границах WorkspaceAuthority.
-// BOUNDARIES: Запрещены дублирование AgentToolValidationError из Domain, обход PathCanonicalizer и магические строки.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Чистый nonisolated-декодер; запрещены дублирование AgentToolValidationError из Domain, обход PathCanonicalizer и магические строки.
+// CONTEXT: Используется всеми исполнителями инструментов в Execution/Tools для валидации входных параметров и защиты от выхода за границы песочницы.
 
 package import Domain
 package import EngineSandbox

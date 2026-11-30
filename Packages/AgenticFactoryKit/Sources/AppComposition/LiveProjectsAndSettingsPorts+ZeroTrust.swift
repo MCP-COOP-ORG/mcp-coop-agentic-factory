@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveProjectsAndSettingsPorts+ZeroTrust.swift
 // ROLE: Фоновые @concurrent-адаптеры SettingsActionPort для OCI Micro-VM, квот ресурсов, Zero-Secret и политик браузера.
 // BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и блокирующий I/O на @MainActor.
-// CONTEXT: Выделенное расширение LiveProjectsAndSettingsPorts в модуле AppComposition.
+// CONTEXT: Адаптирует политики Zero-Trust и конфигурацию изолированных микро-ВМ к действиям настроек.
 
 import Domain
 import EngineRuntime

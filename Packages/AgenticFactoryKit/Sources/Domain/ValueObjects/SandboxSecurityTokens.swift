@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/SandboxSecurityTokens.swift
 // ROLE: Единый каталог констант квот ресурсов песочницы, диапазонов валидации и Zero-Secret шлюза.
 // BOUNDARIES: Запрещены I/O операции, сетевые вызовы и зависимости от UI/DesignSystem.
-// CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
+// CONTEXT: Каталог констант лимитов памяти, таймаутов процессов и безопасных дефолтных значений песочницы.
 
 import Foundation
 

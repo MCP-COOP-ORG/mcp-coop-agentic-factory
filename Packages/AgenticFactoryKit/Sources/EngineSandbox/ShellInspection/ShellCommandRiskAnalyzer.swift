@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer.swift
 // ROLE: Ядро оркестрации статического анализатора риска shell-команд (сегментация конвейеров, подоболочек и агрегация вердиктов).
-// BOUNDARIES: Запрещены запуск внешних процессов, обращение к LLM-классификатору [DEC] и предметные правила конкретных утилит (вынесены в +Rules).
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены запуск внешних процессов, обращение к LLM-классификатору и дублирование правил конкретных утилит.
+// CONTEXT: Реализует ShellCommandRiskAnalyzing поверх ShellCommandLexer для маршрутизации и HITL-эскалации в SandboxTierRouter и EngineRuntime.
 
 package import Foundation
 

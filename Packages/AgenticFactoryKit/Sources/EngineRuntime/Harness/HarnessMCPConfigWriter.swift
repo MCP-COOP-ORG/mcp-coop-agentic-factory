@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessMCPConfigWriter.swift
 // ROLE: Безопасная атомарная запись и удаление серверов в mcp_config.json / .mcp.json с экранированием секретов через плейсхолдеры.
-// BOUNDARIES: Запрещено сохранять открытые значения секретов на диск; секреты хранятся только в системном Keychain.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Nonisolated-структура; запрещено сохранять открытые значения секретов на диск (секреты хранятся только в системном Keychain) и импортировать SwiftUI.
+// CONTEXT: Вызывается RuntimeMCPManagementService при добавлении/удалении MCP-коннекторов, гарантируя канонический JSON для WorkspaceHarnessScanner.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ProjectsStore.swift
-// ROLE: Реактивный каталог зарегистрированных проектов и сессий агента с однопроектным аккордеоном и фильтрами.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*, геометрические состояния сплита и файловый I/O.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Реактивный стор каталога проектов, сессий диалогов, фильтрации по тегам и переключения активного проекта.
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; операции ввода-вывода строго через ProjectsActionPort.
+// CONTEXT: Координирует каталог проектов и список диалогов FeatureProjects, обновляя выбор в AppWorkspaceContext.
 
 package import Domain
 package import Foundation

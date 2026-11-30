@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/RunCommandToolExecutor.swift
 // ROLE: Исполнитель инструмента run_command в гибридной песочнице Seatbelt/Micro-VM с теневым прогоном APFS CoW.
-// BOUNDARIES: Без UI-диалогов; проверка прав делегируется в CommandPermissionGating, запуск — в SandboxExecuting.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; запрещены UI-диалоги; проверка прав делегируется в CommandPermissionGating, запуск — в SandboxExecuting.
+// CONTEXT: Регистрируется в AgentToolDispatcher, используя RunCommandToolDependencies и Zero-Secret контекст запуска EngineSandbox.
 
 package import Domain
 package import Foundation

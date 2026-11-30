@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Primitives/DSChatConveyorPrimitives.swift
-// ROLE: Переиспользуемые примитивы конвейерного мессенджера чата (DSAgentAvatar, DSMessageStatusGlyph, DSCenteredStatusPill).
-// BOUNDARIES: Запрещены бизнес-логика, импорты Domain/PresentationState/Engine* и хардкод цветов в обход ThemePalette.
-// CONTEXT: Модуль DesignSystem (Primitives) пакета AgenticFactoryKit.
+// ROLE: Примитивы конвейера сообщений чата: DSAgentAvatar, DSMessageStatusGlyph, DSCenteredStatusPill.
+// BOUNDARIES: Чистые SwiftUI View-компоненты поверх ThemePalette без доменной логики и сторов.
+// CONTEXT: Обеспечивает аватары акторов, глифы статуса доставки и центрированные пилюли состояний для FeatureChat.
 
 package import SwiftUI
 

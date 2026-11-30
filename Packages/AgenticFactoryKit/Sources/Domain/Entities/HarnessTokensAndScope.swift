@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/HarnessTokensAndScope.swift
-// ROLE: Токены, области видимости (Scope), типы сущностей, события хуков и транспорты MCP харнеса.
-// BOUNDARIES: Запрещены парсинг Markdown, сетевые сокеты и файловые сканеры.
-// CONTEXT: Общие доменные токены, реэкспорт SharedUnitTokens и модели областей видимости харнеса.
+// ROLE: Общие доменные токены, реэкспорт SharedUnitTokens и модели областей видимости харнеса.
+// BOUNDARIES: Запрещены платформенные зависимости UI/AppKit, импорты Engine-слоёв и AppStrings.
+// CONTEXT: Токены единиц измерения и области видимости элементов харнеса для фильтрации в рабочей области.
 
 package import CommonFoundation
 import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/AgentToolValidationError.swift
 // ROLE: Ошибка декодирования и валидации аргументов вызова кодинг-инструментов в ReAct-цикле.
 // BOUNDARIES: Запрещены неструктурированные строковые ошибки без сохранения сообщения валидатора.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Доменная ошибка валидации схемы и аргументов вызова инструментов агента в когнитивном цикле.
 
 package import Foundation
 

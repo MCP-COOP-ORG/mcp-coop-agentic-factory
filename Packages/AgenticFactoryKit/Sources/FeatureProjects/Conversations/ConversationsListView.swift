@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/Conversations/ConversationsListView.swift
 // ROLE: Компактный список автономных (Scratch) разговоров с группами Pinned, Scratch и Archived.
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без дублирования проектных чатов и боковых отступов.
-// CONTEXT: Модуль FeatureProjects (Conversations) пакета AgenticFactoryKit.
+// CONTEXT: Отображается во вкладке разговоров ProjectsCatalogWidget, управляя быстрым переключением и группировкой сессий.
 
 package import PresentationState
 import DesignSystem

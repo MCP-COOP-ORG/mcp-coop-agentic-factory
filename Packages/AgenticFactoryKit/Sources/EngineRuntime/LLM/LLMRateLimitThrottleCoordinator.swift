@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/LLMRateLimitThrottleCoordinator.swift
 // ROLE: Потокобезопасный координатор минутного окна RPM/TPM, суточного RPD, межзапросного пейсинга, ротации моделей и кулдауна при 429.
-// BOUNDARIES: Запрещены реальный sleep внутри координатора, сетевые вызовы и зависимость от UI/MainActor.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-класс на базе MutexBox; запрещены реальный sleep внутри координатора, сетевые вызовы и зависимость от UI/MainActor.
+// CONTEXT: Управляет квотами и приоритизацией цепочки моделей для LLMModelFailoverChainRunner совместно с расширением +DailyQuota и ModelDailyQuotaStore.
 
 package import Domain
 package import EngineSandbox

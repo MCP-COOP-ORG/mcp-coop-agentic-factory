@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/WorkbenchRootView.swift
 // ROLE: Корневое представление рабочего пространства MCP COOP, собирающее все 7 функциональных виджетов внутри WorkbenchShell.
 // BOUNDARIES: Узкая public-граница без утечки package-типов; все сторы и локаль инжектируются через @Environment после хоста модалок.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Корневой экран верхнего уровня, внедряющий зависимости и объединяющий 7 фиче-слайсов рабочего пространства.
 
 public import SwiftUI
 import DesignSystem

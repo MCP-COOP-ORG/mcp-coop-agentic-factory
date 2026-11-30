@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/VoiceInputFailureReason.swift
 // ROLE: Типизированные причины сбоя голосового ввода и локального распознавания речи macOS.
 // BOUNDARIES: Запрещены зависимости от AVFoundation, Speech и UI-бандла AppStrings.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Причины сбоев аудио-захвата и транскрипции для передачи в состояние композера сообщений.
 
 package import Foundation
 

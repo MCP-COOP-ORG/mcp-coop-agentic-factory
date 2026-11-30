@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/WorkspaceAuthority.swift
 // ROLE: Паспорт границ сессии агента (WorkspaceAuthority), режимы изоляции чекаута и рабочей области.
 // BOUNDARIES: Запрещены профили Seatbelt, системные вызовы bpf и платформенные зависимости AppKit.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Паспорт полномочий сессии, определяющий доступный режим изоляции рабочего пространства и права.
 
 package import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Composer/PromptComposerWidget.swift
 // ROLE: Виджет области ввода промпта с чипами, нативным NSTextView и неактивируемым NSPanel-меню автодополнения.
 // BOUNDARIES: Потребляет PromptComposerStore и ChatSessionStore; инжектирует LeadingControlAccessory без связи с FeatureSourceControl.
-// CONTEXT: Модуль FeatureChat (Composer) пакета AgenticFactoryKit.
+// CONTEXT: Центральный композер промпта рабочей области, связывающий ввод текста, автодополнение команд и вложения файлов.
 
 package import Domain
 package import SwiftUI

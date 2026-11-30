@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/MCPConnectorDomainModels.swift
 // ROLE: Доменные сущности MCP-коннекторов, инструментов, ресурсов, OAuth и слепков сессии.
 // BOUNDARIES: Запрещены сетевой стек JSON-RPC, процессы stdio и работа с Keychain.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Сущности внешних MCP-серверов, предоставляемых ими инструментов, ресурсов и параметров авторизации.
 
 package import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/QueryContextToolExecutor.swift
-// ROLE: Исполнитель нативного инструмента query_context (3-ступенчатый прогрессивный зум SCHEMA.md v3.0 и изоляция субагентов).
-// BOUNDARIES: Работает исключительно по in-memory снимку ContextGraphSnapshot без дискового I/O.
-// CONTEXT: Нативный инструмент прогрессивного чтения графа контекста .context/ в EngineRuntime.
+// ROLE: Исполнитель нативного инструмента query_context (3-ступенчатый прогрессивный зум графа знаний и изоляция субагентов).
+// BOUNDARIES: Nonisolated-структура; работает исключительно по in-memory снимку ContextGraphSnapshot без дискового I/O и SwiftUI.
+// CONTEXT: Регистрируется в AgentToolDispatcher для быстрого прогрессивного чтения архитектурного графа с дедупликацией в ToolOutputReadCacheStore.
 
 package import Domain
 import EngineContext

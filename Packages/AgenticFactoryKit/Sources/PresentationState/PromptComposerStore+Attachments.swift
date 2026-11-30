@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/PromptComposerStore+Attachments.swift
-// ROLE: Единый конвейер добавления, дедупликации, лимитирования изображений и делегирования очистки временных вложений.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямой дисковый I/O; удаление временных файлов идёт через порт.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Управление коллекцией прикреплённых файлов, изображений из буфера обмена и валидация размера вложений.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine*; оперирует DTO вложений без прямого чтения диска.
+// CONTEXT: Расширяет PromptComposerStore поддержкой Drag & Drop файлов, вставки изображений и управления чипами вложений.
 
 package import Domain
 package import Foundation

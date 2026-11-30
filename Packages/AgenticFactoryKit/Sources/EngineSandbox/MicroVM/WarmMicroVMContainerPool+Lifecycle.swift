@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/MicroVM/WarmMicroVMContainerPool+Lifecycle.swift
 // ROLE: Вытеснение по LRU, ожидание свободных слотов пула, одиночный запуск спаунера и обёртка LinuxContainer.
-// BOUNDARIES: Без импортов UI/AppKit; Containerization изолирован через internal import; очищает контейнеры при ошибке старта и простое.
-// CONTEXT: Модуль EngineSandbox (MicroVM) пакета AgenticFactoryKit — жизненный цикл и очистка ресурсов WarmMicroVMContainerPool.
+// BOUNDARIES: nonisolated; запрещены импорты UI/AppKit; Containerization изолирован через internal import; очищает контейнеры при ошибке старта и простое.
+// CONTEXT: Инкапсулирует NativeWarmMicroVMContainerSpawner, BoundedMicroVMWriter и политику вытеснения для WarmMicroVMContainerPool.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/ChatConveyorModels.swift
-// ROLE: Доменные модели конвейерной ленты чата: статусы доставки промптов, ошибки хода, элементы очереди и фаза Thinking.
-// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и логика UI-рендеринга; все типы строго Sendable и Equatable.
-// CONTEXT: Модуль Domain пакета AgenticFactoryKit для конвейерного мессенджера и FIFO-очереди промптов.
+// ROLE: Доменные сущности конвейера чата (ChatConveyorItem, ChatConveyorQueueSnapshot, ChatConveyorPhase).
+// BOUNDARIES: Запрещены привязка к @MainActor сторам, UI-компоненты и платформенные таймеры.
+// CONTEXT: Моделирует элементы конвейерной очереди промптов и фазы обработки ходов в диалоге.
 
 package import Foundation
 

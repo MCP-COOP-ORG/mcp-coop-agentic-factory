@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/EditFileToolExecutor.swift
 // ROLE: Исполнитель инструмента edit_file для точечной атомарной замены фрагментов кода и инвалидации Read-Cache.
-// BOUNDARIES: Разрешено редактирование только канонически проверенных путей внутри WorkspaceAuthority.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; разрешено редактирование только канонически проверенных путей внутри WorkspaceAuthority без зависимостей от UI.
+// CONTEXT: Регистрируется в AgentToolDispatcher, используя AgentToolArgumentDecoder и инвалидируя записи ToolOutputReadCacheStore при мутации.
 
 package import Domain
 package import EngineSandbox

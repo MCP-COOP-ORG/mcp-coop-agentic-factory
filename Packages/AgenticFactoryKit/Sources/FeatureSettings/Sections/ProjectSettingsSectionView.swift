@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Sections/ProjectSettingsSectionView.swift
 // ROLE: Раздел настроек конкретного проекта (Trusted Repository и белый список доменов сети) в едином окне настроек.
 // BOUNDARIES: Pure SwiftUI поверх ProjectsStore и DesignSystem; без импортов Engine* или AppKit.
-// CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
+// CONTEXT: Встраивается в SettingsModalWidget для управления правами доступа и сетевым белым списком активного проекта.
 
 import DesignSystem
 import Domain

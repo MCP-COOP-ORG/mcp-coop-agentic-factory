@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/LiveProjectsAndSettingsPorts.swift
-// ROLE: Боевые адаптеры SettingsActionPort и ProjectsActionPort поверх AppProfileStore, Keychain и SessionCatalogService.
-// BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и прямое хранение состояния вне сервисов.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// ROLE: Боевые адаптеры ProjectsActionPort и SettingsActionPort для переключения проектов, профилей и конфигурации рантайма.
+// BOUNDARIES: Запрещены публичные объявления (public), UI-компоненты SwiftUI и синхронный дисковый I/O на @MainActor.
+// CONTEXT: Реализует экшн-порты проектов, профилей и настроек для связывания UI со службами хранилища и среды.
 
 package import Foundation
 package import PresentationState

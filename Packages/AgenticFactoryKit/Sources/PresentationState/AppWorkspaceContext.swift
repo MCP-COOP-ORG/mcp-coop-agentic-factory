@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/AppWorkspaceContext.swift
 // ROLE: Единый источник истины (SSOT) для контекста активного рабочего пространства: проекта, сессии, актора и образа MicroVM.
 // BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; содержит только реактивное состояние выбора без бизнес-логики.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Служит корневым контекстом верстака, связывая активные идентификаторы и передавая события через WorkbenchEventDispatcher.
 
 package import Domain
 package import Foundation

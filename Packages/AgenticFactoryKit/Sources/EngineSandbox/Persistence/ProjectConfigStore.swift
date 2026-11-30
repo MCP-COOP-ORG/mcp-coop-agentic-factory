@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/ProjectConfigStore.swift
 // ROLE: Файловое хранилище паспортов подключённых проектов в ~/.mcp-coop/config/projects/<id>.json с правами 0o700.
-// BOUNDARIES: Запрещены мутации рабочих директорий пользователя на диске и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены мутации рабочих директорий пользователя на диске и UI-зависимости.
+// CONTEXT: Персистит ProjectResourceConfig (включая allowlist доменов и политики) для EgressPolicyCoordinator и AppComposition.
 
 package import Domain
 package import Foundation

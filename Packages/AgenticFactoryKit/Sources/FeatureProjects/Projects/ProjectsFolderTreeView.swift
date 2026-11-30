@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/Projects/ProjectsFolderTreeView.swift
 // ROLE: Компактное дерево проектов с однопроектным аккордеоном и авто-раскрытием при поиске.
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без боковых отступов и импортов Engine*.
-// CONTEXT: Модуль FeatureProjects (Projects) пакета AgenticFactoryKit.
+// CONTEXT: Формирует рабочее дерево проектов в ProjectsCatalogWidget, отображая папки проектов и связанные диалоги.
 
 package import PresentationState
 import DesignSystem

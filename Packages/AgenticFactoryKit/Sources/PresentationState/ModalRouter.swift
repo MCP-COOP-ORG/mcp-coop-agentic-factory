@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/ModalRouter.swift
-// ROLE: Маршрутизатор модальных окон, FIFO-очереди эскалаций безопасности и неблокирующих баннеров.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/Engine* и прямое выполнение платформенных операций.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Диспетчер активных модальных окон (ModalRouter), эскалаций человека (WorkbenchEscalation) и всплывающих баннеров (WorkbenchAlertBanner).
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; содержит только реактивное состояние очередей без представления.
+// CONTEXT: Центральный координатор модальных окон верстака, обрабатывающий запросы эскалаций, системные алерты и листы настроек.
 
 package import Domain
 package import Foundation

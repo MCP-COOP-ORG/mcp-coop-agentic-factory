@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+RuntimeDiagnostics.swift
-// ROLE: Исчерпывающая локализация всех диагностических кодов RuntimeDiagnosticCode на английский и русский языки.
-// BOUNDARIES: Запрещено добавлять визуальную вёрстку логов или зависимости от EngineRuntime.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Локализация телеметрии, трассировки шагов, статусов воркеров и диагностических состояний EngineRuntime.
+// BOUNDARIES: Запрещены импорты Engine*/PlatformServices и форматирование без учёта активной локали.
+// CONTEXT: Предоставляет форматированные описания этапов пайплайна, статусов воркеров и метрик выполнения для UI.
 
 package import Domain
 import Foundation

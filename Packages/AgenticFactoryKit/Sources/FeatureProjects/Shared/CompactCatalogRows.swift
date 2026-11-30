@@ -1,7 +1,7 @@
 // ABOUTME: FeatureProjects/Shared/CompactCatalogRows.swift
 // ROLE: Компактная однострочная строка проекта и общие хелперы действий без конфликта кликов и меню.
 // BOUNDARIES: Pure SwiftUI поверх PresentationState и DesignSystem; без импортов AppKit, Engine* или DSTreeRow.
-// CONTEXT: Модуль FeatureProjects (Shared) пакета AgenticFactoryKit.
+// CONTEXT: Предоставляет общие строки проектов и секции архива для ProjectsFolderTreeView и каталога проектов.
 
 package import PresentationState
 import DesignSystem

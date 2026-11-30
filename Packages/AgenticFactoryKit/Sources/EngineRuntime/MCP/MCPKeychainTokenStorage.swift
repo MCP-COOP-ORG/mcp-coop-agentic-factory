@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/MCP/MCPKeychainTokenStorage.swift
-// ROLE: Хранилище сессионных токенов OAuth 2.1 в MCPKeychainStoring и внутренняя фабрика HTTPClientTransport.
-// BOUNDARIES: Строгий internal import MCP; ни один тип SDK MCP не должен утекать в package-сигнатуры.
-// CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
+// ROLE: Хранилище OAuth 2.1 токенов поверх MCPKeychainStoring, LoopbackOnlyGuardURLProtocol и фабрика HTTPClientTransport.
+// BOUNDARIES: Строгий internal import MCP; запрещены утечка типов SDK MCP в package-сигнатуры и прямая зависимость от SwiftUI.
+// CONTEXT: Обеспечивает хранение токенов и безопасный loopback/egress-маршрутизируемый Streamable HTTP транспорт для MCPSessionPool.
 
 package import Domain
 internal import MCP

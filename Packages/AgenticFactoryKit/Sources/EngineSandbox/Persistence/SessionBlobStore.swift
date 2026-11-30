@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/SessionBlobStore.swift
 // ROLE: Контентно-адресуемое хранилище крупных текстовых блобов (> 64 KB) с проверкой целостности SHA256Digest.
-// BOUNDARIES: Запрещены дублирование алгоритмов хеширования CryptoKit и хранение сырых событий JSONL.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены дублирование алгоритмов хеширования CryptoKit и хранение сырых событий JSONL.
+// CONTEXT: Выгружает и валидирует крупные полезные нагрузки по SHA-256 для JSONLSessionEventStore в каталоге сессии.
 
 package import Domain
 package import Foundation

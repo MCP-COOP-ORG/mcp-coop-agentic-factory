@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/GraphScanner/WorkspaceContextGraphScanner.swift
-// ROLE: Главный координатор сборки слепка графа контекста (.context/ v3.0), обхода DFS по CONTAINS, AST-анализа и 7-контурной валидации.
-// BOUNDARIES: Запрещены nonisolated(unsafe) свойства, обращения к EngineRuntime/SandboxTokens и UI-фреймворкам.
-// CONTEXT: .context/entities/modules/mod-engine-context.md
+// ROLE: Главный координатор сборки слепка графа контекста (.context/ v3.0), DFS-обхода CONTAINS, AST-анализа и 7-контурной валидации.
+// BOUNDARIES: nonisolated; запрещены nonisolated(unsafe) свойства, зависимости от EngineRuntime/EngineSandbox и UI-фреймворков.
+// CONTEXT: Объединяет ContextGraphNodeParser, SwiftASTSymbolScanner, ContextGraphIntegrityValidator и ContextGraphTokenEstimator в единый ContextGraphSnapshot.
 
 package import Domain
 package import Foundation

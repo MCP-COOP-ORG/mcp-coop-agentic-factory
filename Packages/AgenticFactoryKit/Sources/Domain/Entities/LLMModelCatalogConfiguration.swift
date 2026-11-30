@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/LLMModelCatalogConfiguration.swift
 // ROLE: Конфигурация каталога моделей LLM, цепочки фолбэка по агентам и привязка по тегам [THK, DEC, EXC].
 // BOUNDARIES: Запрещены хранение API-ключей в Keychain, сетевые вызовы и привязка к UI-вьюхам.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Конфигурация доступных моделей провайдеров и стратегий деградации при сбоях или исчерпании квот.
 
 package import Foundation
 

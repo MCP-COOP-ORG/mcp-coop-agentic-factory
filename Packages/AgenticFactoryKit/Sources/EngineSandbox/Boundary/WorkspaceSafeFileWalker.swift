@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/WorkspaceSafeFileWalker.swift
 // ROLE: Безопасный рекурсивный обходчик файлов и каталогов рабочей области с фильтрацией симлинков, секретов ProtectedPathPolicy и .gitignore.
-// BOUNDARIES: Запрещены чтение содержимого целевых файлов в память, запуск процессов и импорты UI-фреймворков.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены чтение содержимого целевых файлов в память, запуск процессов и импорты UI-фреймворков.
+// CONTEXT: Индексирует безопасный список файлов проекта для инструментов EngineRuntime, сканера стека и теневых прогонов.
 
 package import Domain
 package import Foundation

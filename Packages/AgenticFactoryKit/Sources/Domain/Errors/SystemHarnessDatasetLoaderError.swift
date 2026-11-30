@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Errors/SystemHarnessDatasetLoaderError.swift
 // ROLE: Ошибки обнаружения, чтения и парсинга встроенного датасета системного харнеса.
 // BOUNDARIES: Запрещены обращения к Bundle.main и строковым ресурсам AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// CONTEXT: Сигнализирует о сбоях загрузки манифестов и встроенных инструкций системного харнеса.
 
 package import Foundation
 

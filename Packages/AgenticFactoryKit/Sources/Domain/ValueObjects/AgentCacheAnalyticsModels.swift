@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentCacheAnalyticsModels.swift
 // ROLE: Модели 5-контурной аналитики кэширования одного шага LLM (AgentStepCacheAnalytics) и ключи ветки.
 // BOUNDARIES: Запрещены координаторы кэша рантайма и мутабельные хранилища сессий.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Метрики эффективности кэширования промпта и причины сброса контекстного кэша на шаге рассуждения.
 
 package import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/SeatbeltProfileTokens.swift
 // ROLE: Директивы профиля macOS Seatbelt (SBPL), ключи стерильного окружения Clean ENV и лимиты таймаутов подпроцессов.
-// BOUNDARIES: Запрещены генерация динамических SBPL-строк, запуск процессов и дублирование модификатора package внутри расширения.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены генерация динамических SBPL-строк, запуск процессов и дублирование модификатора package внутри расширения.
+// CONTEXT: Расширяет SandboxTokens константами для SeatbeltProfileBuilder, CleanEnvironmentBuilder и SandboxProcessRunner.
 
 package import Foundation
 import Domain

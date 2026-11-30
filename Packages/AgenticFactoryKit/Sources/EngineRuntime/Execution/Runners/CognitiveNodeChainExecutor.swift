@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor.swift
-// ROLE: Единый исполнитель потокового шага LLM (поверх LLMModelFailoverChainRunner) и атомарного шага инструмента рабочей области с кэшированием Контуров #1–#5.
-// BOUNDARIES: Запрещено дублировать стейт-машину ротации/429-кулдауна LLMModelFailoverChainRunner и добавлять UI-зависимости (@MainActor, AppStrings).
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// ROLE: Единый исполнитель потокового шага LLM (поверх LLMModelFailoverChainRunner) и атомарного шага инструмента рабочей области с кешированием Контуров #1–#5.
+// BOUNDARIES: Nonisolated-структура; запрещено дублировать стейт-машину ротации/429-кулдауна LLMModelFailoverChainRunner и добавлять UI-зависимости (@MainActor, AppStrings).
+// CONTEXT: Общий фундамент исполнения шагов для AgentReActLoopRunner, AgentCognitiveGraphRunner и CognitiveExecutionNodeRunner.
 
 package import Domain
 package import Foundation

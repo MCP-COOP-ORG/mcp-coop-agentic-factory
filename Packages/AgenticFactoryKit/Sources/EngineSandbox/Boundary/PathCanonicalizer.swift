@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/PathCanonicalizer.swift
 // ROLE: Канонизация файловых путей, блокировка симлинк-побегов и защита критических путей ProtectedPathPolicy от модификации.
-// BOUNDARIES: Запрещены запуск подпроцессов, чтение/запись содержимого файлов и платформенные UI-фреймворки.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены запуск подпроцессов, чтение/запись содержимого файлов и платформенные UI-фреймворки.
+// CONTEXT: Базовый барьер файловой безопасности для WorkspaceSafeFileWalker, WorkspaceChangesScanner, WorkspaceChangesRevertService и инструментов EngineRuntime.
 
 package import Domain
 package import Foundation

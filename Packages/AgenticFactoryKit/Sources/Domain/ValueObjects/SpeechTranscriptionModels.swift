@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/SpeechTranscriptionModels.swift
 // ROLE: Модели сегментов речи, аккумулятор склейки промпта и алгоритм билингвального слияния транскриптов.
 // BOUNDARIES: Запрещены импорты Speech, AVFoundation и мутабельные сервисы захвата аудио.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Значимые структуры накопления распознанных аудио-сегментов и объединения русско-английской речи.
 
 import Foundation
 

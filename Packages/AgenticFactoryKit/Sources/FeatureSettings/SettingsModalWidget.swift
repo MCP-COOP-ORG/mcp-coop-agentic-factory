@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/SettingsModalWidget.swift
 // ROLE: Корневой двухколоночный виджет единого окна настроек (сайдбар + правая панель с 6 разделами).
 // BOUNDARIES: Pure SwiftUI поверх DesignSystem и @Observable сторов PresentationState; без AppKit и Engine*.
-// CONTEXT: Модуль FeatureSettings пакета AgenticFactoryKit.
+// CONTEXT: Корневой виджет настроек, презентуемый через ModalRouter для глобальной конфигурации всех подсистем приложения.
 
 package import PresentationState
 package import SwiftUI

@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+Settings.swift
-// ROLE: Typed localization wrappers for settings modal, model editor, and MCP connector editor.
-// BOUNDARIES: Wraps catalog keys via AppStrings.tr without business logic or store dependencies.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Типизированные аксессоры локализации разделов настроек, аккаунтов провайдеров и параметров песочницы.
+// BOUNDARIES: Чистый слой локализации над Localizable.xcstrings через AppStrings.tr / trFormat; без бизнес-логики.
+// CONTEXT: Обеспечивает двуязычные строки для форм конфигурации LLM-провайдеров, тем и политик песочниц в FeatureSettings.
 
 package extension AppStrings {
     enum Settings {

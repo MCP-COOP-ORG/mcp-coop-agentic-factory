@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessHooksParser.swift
 // ROLE: Мультиформатный парсер конфигураций hooks.json с фильтрацией отключённых групп и эмиссией только активных событий с командами.
-// BOUNDARIES: Запрещены запуск внешних скриптов, проверка SHA-256 и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Чистый nonisolated-парсер; запрещены запуск внешних скриптов, проверка SHA-256 и UI-зависимости.
+// CONTEXT: Используется WorkspaceHarnessScanner при сборке каталога харнеса для последующей маршрутизации хуков через HookPipelineDispatcher.
 
 package import Domain
 package import Foundation

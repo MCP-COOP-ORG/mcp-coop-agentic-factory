@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatConveyorCenterPillView.swift
 // ROLE: Центрированные пилюли конвейерной ленты: Thinking с рассуждениями, карточки ошибок/остановки и управление паузой очереди.
 // BOUNDARIES: Equatable-вьюхи поверх DesignSystem и Domain; не импортируют Engine* и PlatformServices.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Размещаются по центру ленты ChatTimelineWidget для визуализации статуса рассуждений, пауз конвейера и фатальных сбоев.
 
 package import DesignSystem
 package import Domain

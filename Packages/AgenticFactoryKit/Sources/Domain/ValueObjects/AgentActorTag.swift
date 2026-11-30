@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentActorTag.swift
 // ROLE: Единая доменная модель роли и идентификатора агента (MA, SA-1..N) с парсингом и бейджами.
 // BOUNDARIES: Запрещены сервисные реестры рантайма и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Типизированный идентификатор роли агента (главный агент или саб-агент) для маршрутизации событий.
 
 import Foundation
 

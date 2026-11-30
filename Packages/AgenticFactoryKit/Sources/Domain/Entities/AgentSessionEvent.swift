@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentSessionEvent.swift
 // ROLE: Атомарные события журнала сессии агента (AgentSessionEvent), полезная нагрузка и запись лога рантайма.
 // BOUNDARIES: Запрещены файловый ввод-вывод JSONLSessionEventStore и UI-модели инспектора.
-// CONTEXT: Каноническая схема событий сессионного журнала в модуле Domain пакета AgenticFactoryKit.
+// CONTEXT: Каноническая схема событий сессионного журнала для персистентности и шины событий.
 
 package import Foundation
 

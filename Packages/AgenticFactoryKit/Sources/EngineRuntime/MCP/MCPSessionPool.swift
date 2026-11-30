@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/MCP/MCPSessionPool.swift
-// ROLE: Активный пул клиентских сессий MCP (Stdio под Seatbelt и Streamable HTTP с OAuth 2.1).
-// BOUNDARIES: Инкапсулирует MCP.Client через internal import MCP, предоставляя наружу только MCPSessionPooling.
-// CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
+// ROLE: Актор пула клиентских сессий MCP с изоляцией по корню рабочей области, таймаутами рукопожатия и вызовов инструментов.
+// BOUNDARIES: Строгий internal import MCP; наружу экспонируется только доменный контракт MCPSessionPooling без зависимостей от SwiftUI.
+// CONTEXT: Координирует подключения Stdio/Streamable HTTP, защиту от rug-pull и LRU-прунинг совместно с расширениями MCPSessionPool+* и RuntimeMCPManagementService.
 
 package import Domain
 package import EngineSandbox

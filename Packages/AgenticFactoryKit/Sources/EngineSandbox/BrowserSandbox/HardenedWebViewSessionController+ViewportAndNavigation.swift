@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/BrowserSandbox/HardenedWebViewSessionController+ViewportAndNavigation.swift
 // ROLE: Ручная навигация пользователя с авто-определением и очисткой Split-Horizon, управление историей, viewport-пресетами и сбросом эфемерных данных.
 // BOUNDARIES: Запрещён обход BrowserSplitHorizonPolicy и domainAuthorizer; обязателен сброс WKWebsiteDataStore при смене горизонта.
-// CONTEXT: Модуль EngineSandbox (BrowserSandbox) пакета AgenticFactoryKit.
+// CONTEXT: Предоставляет команды навигации и переключения viewport для HardenedWebViewSessionController и панели встроенного браузера.
 
 package import Domain
 package import Foundation

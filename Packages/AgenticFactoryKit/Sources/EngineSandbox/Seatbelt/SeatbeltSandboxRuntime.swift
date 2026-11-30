@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Seatbelt/SeatbeltSandboxRuntime.swift
 // ROLE: Реализация OpenSandbox-совместимого порта SandboxRuntimePort для Tier 1 (macOS Seatbelt) поверх SandboxProcessRunner.
-// BOUNDARIES: Запрещены импорты UI/Virtualization и дублирование логики запуска процессов из SandboxProcessRunner.
-// CONTEXT: Модуль EngineSandbox (Seatbelt) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены импорты UI/Virtualization и дублирование логики запуска процессов из SandboxProcessRunner.
+// CONTEXT: Управляет жизненным циклом Seatbelt-сессий по доменному контракту SandboxRuntimePort наряду с AppleContainerSandboxRuntime.
 
 package import Domain
 import Foundation

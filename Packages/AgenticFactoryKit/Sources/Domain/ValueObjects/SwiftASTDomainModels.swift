@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/SwiftASTDomainModels.swift
 // ROLE: Доменные модели синтаксического AST-слепка Swift-файлов для графа контекста.
 // BOUNDARIES: Запрещены лексические сканеры (SwiftASTSymbolScanner) и файловые I/O операции.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Доменные структуры синтаксических узлов и деклараций Swift-файлов для построения индекса проекта.
 
 import Foundation
 

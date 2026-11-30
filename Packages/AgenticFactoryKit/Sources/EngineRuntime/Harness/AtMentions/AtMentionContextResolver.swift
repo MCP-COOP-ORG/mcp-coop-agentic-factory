@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/AtMentions/AtMentionContextResolver.swift
-// ROLE: Zero-Trust резолвер `@`-меншенов с прогрессивным раскрытием контекста и прогревом `SHA-256` Read-Cache.
-// BOUNDARIES: Без UI-диалогов и без мутации файловой системы рабочей области.
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// ROLE: Zero-Trust резолвер @-меншенов с прогрессивным раскрытием контекста и прогревом SHA-256 Read-Cache.
+// BOUNDARIES: Nonisolated-структура; запрещены UI-диалоги и мутация файловой системы рабочей области.
+// CONTEXT: Вызывается RuntimeSlashAndMentionService и RuntimeTurnOrchestrator перед стартом хода, делегируя сборку паспортов AtMentionPassportBuilders и MCPResourceAttachmentService.
 
 package import Domain
 package import EngineSandbox

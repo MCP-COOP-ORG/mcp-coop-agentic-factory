@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Shell/WorkbenchBreadcrumbButton.swift
-// ROLE: Интерактивная кнопка хлебных крошек для верхней панели окна с усечением по символам, иконкой и hover-подсветкой.
-// BOUNDARIES: Чистый презентационный компонент DesignSystem без зависимостей от PresentationState и Feature-модулей.
-// CONTEXT: Модуль DesignSystem (Shell) пакета AgenticFactoryKit.
+// ROLE: Хлебные крошки и селекторы контекста в шапке верстака с поддержкой меню выбора проекта и сессии.
+// BOUNDARIES: Презентационная кнопка поверх DSButtonStyle без прямого доступа к AppWorkspaceContext.
+// CONTEXT: Отображает путь активного проекта и сессии в тулбаре верстака с вызовом меню переключения контекста.
 
 package import SwiftUI
 

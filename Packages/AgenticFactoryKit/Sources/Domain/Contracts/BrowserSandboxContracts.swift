@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/BrowserSandboxContracts.swift
 // ROLE: Чистый контракт управления изолированной сессией веб-браузера без WebKit.
 // BOUNDARIES: Запрещены import WebKit, прямые вызовы JavaScript и зависимость от AppStrings.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Протокольный контракт безопасного управления изолированным браузером без зависимости от WebKit.
 
 package import Foundation
 

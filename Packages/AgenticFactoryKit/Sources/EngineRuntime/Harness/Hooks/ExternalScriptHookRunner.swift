@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/Hooks/ExternalScriptHookRunner.swift
 // ROLE: Исполнитель внешних скриптов хуков с криптографической проверкой SHA-256 и запуском внутри Seatbelt-песочницы.
-// BOUNDARIES: Запрещены обращения к AppStrings, @MainActor, прямой импорт CryptoKit (используется SHA256Digest) и обход песочницы.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Nonisolated-структура; запрещены обращения к AppStrings, @MainActor, прямой импорт CryptoKit (используется SHA256Digest) и обход песочницы.
+// CONTEXT: Вызывается HookPipelineDispatcher для изолированного запуска пользовательских хуков с таймаутами и политикой fail-closed.
 
 package import Domain
 package import EngineSandbox

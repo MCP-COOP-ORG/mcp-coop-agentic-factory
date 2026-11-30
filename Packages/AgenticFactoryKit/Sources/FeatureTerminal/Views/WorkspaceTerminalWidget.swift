@@ -1,7 +1,7 @@
 // ABOUTME: FeatureTerminal/Views/WorkspaceTerminalWidget.swift
-// ROLE: Slot-ready SwiftUI widget hosting the interactive PTY terminal for the active session.
-// BOUNDARIES: Pure SwiftUI entry point; zero SwiftTerm or AppKit types exposed in package signatures.
-// CONTEXT: Mounted in WorkbenchShell's bottom .terminal tab via AppComposition.
+// ROLE: Готовый к встраиванию SwiftUI-виджет терминала PTY с панелью управления для активной сессии.
+// BOUNDARIES: Чистый SwiftUI-виджет; не экспортирует типы SwiftTerm или AppKit наружу модуля FeatureTerminal.
+// CONTEXT: Монтируется во вкладку .terminal нижней панели WorkbenchShell через AppComposition, связываясь с TerminalSessionPool.
 
 package import SwiftUI
 import DesignSystem

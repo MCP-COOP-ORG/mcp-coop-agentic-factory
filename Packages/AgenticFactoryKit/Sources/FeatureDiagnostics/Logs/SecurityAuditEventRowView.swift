@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Logs/SecurityAuditEventRowView.swift
 // ROLE: Карточка события аудита безопасности (SecurityAuditEvent) в единой ленте диагностических логов.
 // BOUNDARIES: Чистый SwiftUI поверх DesignSystem и Domain; без прямого доступа к файлу security-audit.jsonl.
-// CONTEXT: Модуль FeatureDiagnostics (Logs) пакета AgenticFactoryKit.
+// CONTEXT: Рендерится внутри DiagnosticsLogsWidget для визуального выделения событий безопасности и контроля изоляции.
 
 import DesignSystem
 import Domain

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/WorkspaceHarnessScanner.swift
 // ROLE: Детерминированный обход глобального (~/.mcp-coop/) и локального контуров харнеса с проверкой Workspace Trust Gate.
-// BOUNDARIES: Запрещены низкоуровневый парсинг форматов файлов, запуск процессов и UI-зависимости.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Nonisolated-сканер; запрещены низкоуровневый парсинг форматов файлов, запуск процессов и UI-зависимости.
+// CONTEXT: Делегирует разбор профильным парсерам (Rule/Skill/Hooks/MCP) и передаёт результаты в WorkspaceHarnessCatalogAssembler.
 
 package import Domain
 package import Foundation

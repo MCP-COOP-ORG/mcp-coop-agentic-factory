@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/ConversationMessage.swift
-// ROLE: Доменная сущность сообщения группового диалога, итогов интерактивов и состояния подтверждения отката.
-// BOUNDARIES: Запрещены парсинг разметки Markdown (вынесен в ValueObjects) и UI-компоненты пузырей сообщений.
-// CONTEXT: Базовая модель сообщений таймлайна чата в модуле Domain пакета AgenticFactoryKit.
+// ROLE: Доменные сущности сообщений чата (ConversationMessage, ConversationMessageKind, ConversationRole).
+// BOUNDARIES: Запрещены UI-разметка SwiftUI, парсинг Markdown и сетевые вызовы URLSession.
+// CONTEXT: Базовая модель сообщений ленты чата, ролей участников диалога и метаданных генерации.
 
 package import Foundation
 

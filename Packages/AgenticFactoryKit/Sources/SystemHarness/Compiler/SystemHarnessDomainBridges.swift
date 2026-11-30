@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Compiler/SystemHarnessDomainBridges.swift
-// ROLE: Мосты обратной совместимости между доменными сущностями и дефолтным провайдером системного харнеса.
-// BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// ROLE: Расширения-мосты между доменными моделями инструментов/ролей и DefaultSystemHarnessProvider.
+// BOUNDARIES: nonisolated; запрещены платформенные UI-фреймворки, файловый I/O и обращение к AppStrings.
+// CONTEXT: Обеспечивает доменным типам AgentToolKind, AgentManifestDescriptor и AgentCatalogConfiguration доступ к дефолтному датасету SystemHarness.
 
 package import Domain
 package import Foundation

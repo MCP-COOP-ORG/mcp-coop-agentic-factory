@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/DecisionsWireRequestCodec.swift
 // ROLE: Валидация ключей вопросов и каноническое кодирование запросов негенеративного System One Decisions API.
-// BOUNDARIES: Запрещены декодирование ответов, сетевой I/O, UI-зависимости и несортированная JSON-сериализация.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Чистый nonisolated-кодек; запрещены декодирование ответов, сетевой I/O, UI-зависимости и несортированная JSON-сериализация.
+// CONTEXT: Используется URLSessionLLMDecisionsClient для формирования детерминированного JSON-тела запросов Google Gemini и OpenRouter Decisions API.
 
 package import Domain
 package import Foundation

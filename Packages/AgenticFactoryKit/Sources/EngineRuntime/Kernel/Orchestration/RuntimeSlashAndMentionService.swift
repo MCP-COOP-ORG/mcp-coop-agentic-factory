@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Orchestration/RuntimeSlashAndMentionService.swift
 // ROLE: Чистый nonisolated фасад парсинга Slash-команд, исполнения /compact и /learn, резолвинга @-меншенов и прогрева Read-Cache.
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI и AppStrings; возвращает строго типизированные Sendable-результаты.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// CONTEXT: Объединяет SlashCommandInputParser, SessionContextCompactionService, HarnessLearningWriter и AtMentionContextResolver для AppComposition.
 
 package import Domain
 package import Foundation

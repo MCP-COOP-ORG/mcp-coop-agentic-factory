@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/LocalPermissionDomainModels.swift
-// ROLE: Модели 3 режимов локальных разрешений, вердиктов классификатора [DEC] и резолюций эскалации.
-// BOUNDARIES: Запрещены сервисные гейты исполнения команд и эмиттеры UI-баннеров.
-// CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
+// ROLE: Доменные модели локальных разрешений macOS (микрофон, файловая система, доступность, нотификации).
+// BOUNDARIES: Запрещены прямые вызовы системных API (AVCaptureDevice, TCC) и привязка к UI.
+// CONTEXT: Доменные модели локальных разрешений доступа к системным ресурсам macOS и файловой системе.
 
 import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Localization/AppStrings+SlashAndAtMentions.swift
-// ROLE: Локализация категорий, режимов исполнения и бейджей слэш-команд `/` и 7 контуров `@`-меншенов.
-// BOUNDARIES: Запрещены парсеры автодополнения и UI-компоненты палитры ввода.
-// CONTEXT: Модуль DesignSystem (Localization) пакета AgenticFactoryKit.
+// ROLE: Локализованные описания слэш-команд (/compact, /plan, /grill-me, /learn) и категорий @-упоминаний.
+// BOUNDARIES: Запрещены зависимости от PlatformServices или Engine*; чистые аксессоры AppStrings.tr.
+// CONTEXT: Предоставляет описания и подсказки палитры автодополнения для слэш-команд и контекстных меншенов.
 
 package import Domain
 import Foundation

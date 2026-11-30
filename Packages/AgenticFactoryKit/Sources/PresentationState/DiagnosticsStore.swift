@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/DiagnosticsStore.swift
-// ROLE: Реактивный @Observable стор логов времени выполнения, карантинных артефактов и журнала аудита безопасности.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit/WebKit/Engine* и прямые операции Finder или WKWebView.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// ROLE: Реактивный стор журнала выполнения операций, дерева артефактов и инспектора безопасности песочницы.
+// BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; загрузка логов и артефактов строго через DiagnosticsActionPort.
+// CONTEXT: Управляет диагностическим состоянием верстака, питая журнал событий, инспектор артефактов и сессии браузера.
 
 package import Domain
 package import Foundation

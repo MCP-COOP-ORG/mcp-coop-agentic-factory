@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/AppProfileStore.swift
 // ROLE: Потокобезопасное Sendable-хранилище пользовательского профиля поверх UserDefaults и MutexBox без привязки к @MainActor.
-// BOUNDARIES: Запрещены импорты SwiftUI/AppKit, обращение к AppStrings и изоляция @MainActor.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены импорты SwiftUI/AppKit, обращение к AppStrings и изоляция @MainActor.
+// CONTEXT: Реализует доменный контракт AppProfileStoring для настроек темы, языка и режимов агентов в AppComposition и EngineRuntime.
 
 package import Domain
 package import Foundation

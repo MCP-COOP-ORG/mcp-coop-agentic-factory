@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/BrowserWebViewHostRepresentable.swift
 // ROLE: Тонкий @MainActor NSViewRepresentable для монтирования живого WKWebView из BrowserSessionRegistry в XL-модалку с AppKit-блокировкой ввода в режиме Observe.
 // BOUNDARIES: Единственная точка в AppComposition, связывающая AppKit-хост с FeatureDiagnostics через слот viewportContent; без import WebKit.
-// CONTEXT: Модуль AppComposition пакета AgenticFactoryKit.
+// CONTEXT: Встраивает живой веб-интерфейс в модальные окна инспектора диагностики и сессий браузера.
 
 internal import AppKit
 import Domain

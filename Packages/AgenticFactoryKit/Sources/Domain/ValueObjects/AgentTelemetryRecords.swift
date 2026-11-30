@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentTelemetryRecords.swift
 // ROLE: Атомарная запись вызова LLM (AgentTelemetryStepRecord), сводка хода и снимок телеметрии сессии.
 // BOUNDARIES: Запрещены файловые I/O операции записи JSONL и сетевые OTel-транспорты.
-// CONTEXT: Канонические записи шагов, ходов и сессионной телеметрии в доменном слое.
+// CONTEXT: Канонические записи шагов, ходов и сессионной телеметрии для мониторинга затрат токенов.
 
 package import Foundation
 

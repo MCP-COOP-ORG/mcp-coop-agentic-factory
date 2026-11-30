@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/Projections/TelemetryObservatoryProjectionEngine+Analytics.swift
 // ROLE: Расширение проектора телеметрии: агрегация токенов/харнесса, 5 контуров кэша, надёжности и трассировки шагов.
 // BOUNDARIES: Чистые nonisolated-функции без состояния, SwiftUI, Swift Charts, сетевых вызовов, хардкода тарифов и I/O.
-// CONTEXT: Вынесено из TelemetryObservatoryProjectionEngine.swift для соблюдения потолка размера файлов в Domain.
+// CONTEXT: Выделяет вычисления аналитики токенов, кэша и надежности из TelemetryObservatoryProjectionEngine.
 
 import Domain
 import Foundation

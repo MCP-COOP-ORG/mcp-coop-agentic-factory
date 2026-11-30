@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SlashCommandCatalogService.swift
-// ROLE: Сборка детерминированного каталога `/`-команд из встроенных `[SYS]` команд и активных навыков `SKILL.md`.
-// BOUNDARIES: Без зависимостей от UI/AppSymbols/AppStrings и без файлового I/O.
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// ROLE: Сборка детерминированного каталога /-команд из встроенных [SYS] команд и активных навыков SKILL.md.
+// BOUNDARIES: Чистая nonisolated-структура; запрещены зависимости от SwiftUI/AppSymbols/AppStrings и файловый I/O.
+// CONTEXT: Используется RuntimeSlashAndMentionService и SlashCommandInputParser для автодополнения и валидации slash-команд.
 
 package import Domain
 import Foundation

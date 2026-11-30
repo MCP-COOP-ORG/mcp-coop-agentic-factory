@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Models/ModelsCatalogSectionView.swift
 // ROLE: Одиночный аккордеон каталога моделей в настройках: кнопка добавления сверху и инлайн-раскрытие ModelEditorFormView.
 // BOUNDARIES: Pure SwiftUI поверх SettingsStore, ModelAccordionState и DesignSystem; без прямого Keychain или EngineRuntime.
-// CONTEXT: Модуль FeatureSettings (Models) пакета AgenticFactoryKit.
+// CONTEXT: Встраивается в SettingsModalWidget для отображения каталога LLM-провайдеров и управления их параметрами.
 
 import DesignSystem
 import Domain

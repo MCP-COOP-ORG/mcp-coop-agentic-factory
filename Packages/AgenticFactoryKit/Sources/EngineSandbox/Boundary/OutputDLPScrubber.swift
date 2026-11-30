@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/OutputDLPScrubber.swift
 // ROLE: Линейный regex-free скраббер секретов (Output DLP) для stdout/stderr, MCP-ответов и DOM-снимков с записью в аудит.
-// BOUNDARIES: Запрещены регулярные выражения, хранение перехваченных секретов в аудите и зависимости от UI.
-// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены регулярные выражения, сохранение перехваченных секретов в аудите и зависимости от UI.
+// CONTEXT: Реализует OutputDLPScrubbing для фильтрации исходящих данных перед возвратом в EngineRuntime и логирует инциденты в SecurityAuditLedgerStore.
 
 package import Domain
 package import Foundation

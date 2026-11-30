@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Compiler/SystemHarnessPromptCompiler.swift
-// ROLE: Декларативный компилятор системного промпта агента по узлам графа топологии.
-// BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// ROLE: Декларативный компилятор системного промпта агента по узлам графа топологии и разрешённым директориям навыков.
+// BOUNDARIES: nonisolated; запрещены платформенные UI-фреймворки, файловый I/O и обращение к AppStrings.
+// CONTEXT: Собирает финальный HarnessSystemPromptOutput из DeclarativeAgentHarnessGraph и SystemHarnessTemplateRenderer для EngineRuntime.
 
 package import Domain
 import Foundation

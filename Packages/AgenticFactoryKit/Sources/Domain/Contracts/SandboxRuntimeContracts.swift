@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/SandboxRuntimeContracts.swift
 // ROLE: Унифицированный AAIF OpenSandbox-совместимый контракт песочницы, снимки здоровья и статусы OCI-образа.
 // BOUNDARIES: Запрещены импорты Virtualization, Containerization, POSIX и UI-фреймворков.
-// CONTEXT: Модуль Domain (Contracts) пакета AgenticFactoryKit.
+// CONTEXT: Стандартизированный порт песочницы OpenSandbox для запуска изолированных процессов и микро-ВМ.
 
 package import Foundation
 

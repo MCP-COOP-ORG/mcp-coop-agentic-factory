@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatUserTurnBubbleView.swift
 // ROLE: Адаптивный бабл пользовательского промпта (50%<->80%, затухание 4 строк, @-подсветка, чипы, zero-jump ховер и поповер отката).
 // BOUNDARIES: Equatable-вьюха без бизнес-логики и прямых зависимостей от AppKit/Engine*.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Рендерится внутри ChatTimelineWidget и ChatHistoryMessagesSectionView для показа пользовательских запросов и меню отката.
 
 package import DesignSystem
 package import Domain

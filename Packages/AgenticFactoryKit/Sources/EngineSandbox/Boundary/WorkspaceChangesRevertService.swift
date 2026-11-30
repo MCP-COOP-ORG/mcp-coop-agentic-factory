@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/WorkspaceChangesRevertService.swift
-// ROLE: Безопасный точечный и пакетный откат незакоммиченных изменений в Git, APFS CoW снапшотах и Scratch-директориях.
-// BOUNDARIES: Запрещены мутации путей ProtectedPathPolicy, запуск произвольного shell и импорты UI-фреймворков.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// ROLE: Безопасный точечный и пакетный откат незакоммиченных изменений в Git, APFS CoW-снапшотах и Scratch-директориях.
+// BOUNDARIES: nonisolated; запрещены мутации путей ProtectedPathPolicy, запуск произвольного shell и импорты UI-фреймворков.
+// CONTEXT: Реализует доменный протокол WorkspaceChangesReverting через PathCanonicalizer и SafeGitCommandRunner для UI-портов AppComposition.
 
 package import Domain
 import Foundation

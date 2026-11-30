@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentSessionEvent+Coding.swift
 // ROLE: Кастомная сериализация и десериализация JSONL-схемы AgentSessionEventPayload с обратной совместимостью.
 // BOUNDARIES: Запрещены файловый ввод-вывод и UI-зависимости; только Codable-кодек доменного перечисления.
-// CONTEXT: Вынесено из AgentSessionEvent.swift для соблюдения лимита размера файлов в модуле Domain.
+// CONTEXT: Обеспечивает бинарную и текстовую сериализацию событий журнала сессии для JSONL-хранилища.
 
 import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: App/Composition/AppBootstrapper.swift
 // ROLE: Тонкий держатель корневого контейнера AppEnvironmentContainer для таргета AgenticFactoryApp.
 // BOUNDARIES: Запрещены прямые импорты внутренних модулей пакета (Engine*, PresentationState, DesignSystem).
-// CONTEXT: Слой входа приложения macOS (App).
+// CONTEXT: Управляет жизненным циклом AppEnvironmentContainer и изолированными переменными тестового окружения.
 
 internal import AppComposition
 internal import Observation

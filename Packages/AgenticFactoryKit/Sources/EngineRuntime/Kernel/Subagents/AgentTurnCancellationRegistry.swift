@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/AgentTurnCancellationRegistry.swift
 // ROLE: Потокобезопасный реестр гранулярной и каскадной отмены активных ходов [MA] и [SA-1..N] на базе MutexBox и AtomicCounter.
-// BOUNDARIES: Запрещены зависимости от UI, @MainActor, AppStrings и неблокируемых NSLock/@unchecked Sendable.
-// CONTEXT: Модуль EngineRuntime (Kernel) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-классы; запрещены зависимости от SwiftUI, @MainActor, AppStrings и небезопасные NSLock/@unchecked Sendable.
+// CONTEXT: Используется RuntimeTurnOrchestrator, AgentKernel и SubagentOrchestrationService для мгновенного прерывания родительских и дочерних ходов.
 
 package import Domain
 package import Foundation

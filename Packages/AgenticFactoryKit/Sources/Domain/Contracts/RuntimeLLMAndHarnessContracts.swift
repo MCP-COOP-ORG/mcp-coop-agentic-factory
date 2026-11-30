@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/RuntimeLLMAndHarnessContracts.swift
 // ROLE: Контракты Keychain API-ключей, потоковых LLM-клиентов и System One Decisions API.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, реализация процессов POSIX и обращение к AppStrings.
-// CONTEXT: Контракты LLM и безопасного хранилища API-ключей в слое Domain.
+// CONTEXT: Контракты потоковой генерации токенов LLM, быстрых эвристических решений и безопасного доступа к ключам.
 
 package import Foundation
 

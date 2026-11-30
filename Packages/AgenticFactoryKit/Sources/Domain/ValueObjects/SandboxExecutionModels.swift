@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/SandboxExecutionModels.swift
 // ROLE: Значимые модели спецификации команды и результата выполнения в песочнице (Seatbelt + Micro-VM).
 // BOUNDARIES: Запрещены сервисные раннеры процессов и вызовы системных POSIX API.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Спецификация изолированной команды и структуры возвращаемого вывода для драйверов песочниц.
 
 package import Foundation
 

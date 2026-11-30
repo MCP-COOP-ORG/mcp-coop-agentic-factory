@@ -1,7 +1,7 @@
-// ABOUTME: Localized string accessors for source control changes, checkout selector, diff viewer, and shadow dry-run modals.
-// ROLE: Isolates source control and diff localization keys inside DesignSystem.
-// BOUNDARIES: Uses AppStrings.tr / trFormat and Domain value types only; never imports STTextView or PresentationState.
-// CONTEXT: Consumed by FeatureSourceControl widgets and modals.
+// ABOUTME: DesignSystem/Localization/AppStrings+SourceControl.swift
+// ROLE: Типизированные строки локализации для списка изменений Git, селектора веток, диффов и dry-run модалок.
+// BOUNDARIES: Чистый слой поверх AppStrings.tr / trFormat; запрещены импорты STTextView и PresentationState.
+// CONTEXT: Обеспечивает локализованные строки для виджетов, модальных окон и селекторов веток FeatureSourceControl.
 
 package import Domain
 

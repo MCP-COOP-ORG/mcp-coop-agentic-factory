@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/AgentToolContracts.swift
 // ROLE: Чистые контракты контекста исполнения, атомарного инструмента и диспетчера вызовов инструментов.
 // BOUNDARIES: Запрещены платформенные UI-фреймворки, реализация конкретных тулов и парсинг терминала.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Определяет протоколы выполнения и диспетчеризации инструментов агента для связывания ядра рантайма с тулами.
 
 package import Foundation
 

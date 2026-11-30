@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Persistence/JSONLTelemetryStore.swift
 // ROLE: Акторное хранилище телеметрии расхода токенов с двойной записью в сессионный JSONL и глобальный token-ledger.jsonl.
-// BOUNDARIES: Запрещены вычисления агрегатов для UI-витрины и зависимости от @MainActor/AppStrings.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены вычисления агрегатов для UI-витрины и зависимости от @MainActor/AppStrings.
+// CONTEXT: Персистит шаговые записи AgentTelemetryStepRecord для аналитики расходов и дашборда телеметрии через порты AppComposition.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentFileDiffDocument.swift
 // ROLE: Доменный документ диффа файла рабочей области с сегментами ханков и свёрнутых диапазонов.
 // BOUNDARIES: Запрещены вычисление diff-алгоритма Майерса (делегируется в AnchoredMyersDiff) и UI-рендеры.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Структура данных диффа файла с сегментами строк и интерактивным раскрытием свёрнутых блоков.
 
 package import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/WorkspaceChangesScanner.swift
 // ROLE: Безопасное сканирование изменений рабочей области (Git status/numstat/unpushed commits и APFS/Scratch фоллбэк) с защитой границ.
-// BOUNDARIES: Запрещены низкоуровневый парсинг строк porcelain/log (делегируется в GitStatusOutputParser) и UI-зависимости.
-// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; запрещены низкоуровневый парсинг строк porcelain/log (делегируется в GitStatusOutputParser) и UI-зависимости.
+// CONTEXT: Собирает WorkspaceChangesScanResult поверх SafeGitCommandRunner и PathCanonicalizer для FeatureSourceControl через порты AppComposition.
 
 package import Domain
 import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/LLMPromptCacheWirePolicy.swift
 // ROLE: Каноническая сериализация префикса промптов, SHA-256 ключи и инъекция точек останова серверного KV-кеша Контура #1.
-// BOUNDARIES: Запрещены сетевой I/O, UI-зависимости, AppStrings и дублирование криптографии поверх CommonFoundation.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Чистый nonisolated-слой политик; запрещены сетевой I/O, SwiftUI, AppStrings и дублирование криптографии поверх CommonFoundation.
+// CONTEXT: Используется AnthropicToolWireCodec, OpenAIToolWireCodec и BranchPromptCacheCoordinator для детерминированного кеширования префиксов у провайдеров LLM.
 
 package import Domain
 package import Foundation

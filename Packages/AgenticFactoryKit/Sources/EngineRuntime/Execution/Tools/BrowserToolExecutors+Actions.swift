@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/BrowserToolExecutors+Actions.swift
 // ROLE: Исполнители интерактивных действий и карантинных скриншотов браузера (browser_act, browser_screenshot).
-// BOUNDARIES: Без прямого импорта WebKit/AppKit; мутации DOM и сохранение PNG делегируются контроллеру сессии.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структуры; запрещён прямой импорт WebKit/AppKit и SwiftUI; мутации DOM и сохранение PNG делегируются контроллеру сессии.
+// CONTEXT: Регистрируются в AgentToolDispatcher совместно с BrowserToolExecutors для безопасного управления изолированным браузером агента.
 
 package import Domain
 package import EngineSandbox

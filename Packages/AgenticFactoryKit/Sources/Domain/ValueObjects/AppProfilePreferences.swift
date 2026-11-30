@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AppProfilePreferences.swift
 // ROLE: Доменные перечисления визуальной темы (AppThemeMode) и языка интерфейса (AppLanguageCode) профиля пользователя.
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit, локализованные заголовки AppStrings и обращения к UserDefaults.
-// CONTEXT: Модуль Domain (ValueObjects) пакета AgenticFactoryKit.
+// CONTEXT: Пользовательские настройки темы оформления и языка интерфейса без зависимостей от платформенных фреймворков.
 
 private enum AppProfilePreferenceTokens {
     static let canonicalDarkAlias = "dark"

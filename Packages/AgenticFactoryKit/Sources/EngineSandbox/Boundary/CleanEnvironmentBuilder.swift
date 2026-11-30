@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/CleanEnvironmentBuilder.swift
 // ROLE: Построитель стерильного окружения дочерних процессов (Clean ENV) с безопасной инжекцией секретов MCP и реквизитов прокси.
-// BOUNDARIES: Запрещены запуск подпроцессов, чтение Keychain напрямую и проброс родительского ProcessInfo.environment.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены запуск подпроцессов, чтение Keychain напрямую и проброс родительского ProcessInfo.environment.
+// CONTEXT: Формирует безопасный словарь окружения и временную директорию сессии для SeatbeltSandboxRuntime, SafeGitCommandRunner и MicroVM.
 
 package import Domain
 package import Foundation

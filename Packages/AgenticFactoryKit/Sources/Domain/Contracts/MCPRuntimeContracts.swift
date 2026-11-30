@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/MCPRuntimeContracts.swift
 // ROLE: Чистые контракты пула MCP-сессий, хранилища секретов Keychain, записи конфигов и чтения ресурсов.
 // BOUNDARIES: Запрещены сетевой стек JSON-RPC, процессы stdio, прямое обращение к Security.framework.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Базовые протоколы и структуры данных для управления пулом сессий MCP-серверов и хранением ключей.
 
 package import Foundation
 

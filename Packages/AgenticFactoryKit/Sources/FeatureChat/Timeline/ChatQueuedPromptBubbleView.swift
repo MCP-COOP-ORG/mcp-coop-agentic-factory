@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatQueuedPromptBubbleView.swift
 // ROLE: Приглушённый правый Telegram-бабл промпта в FIFO-очереди со статусом ожидания и действиями управления.
 // BOUNDARIES: Equatable-вьюха без бизнес-логики и прямых зависимостей от AppKit/Engine*.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Рендерится в нижней части ChatTimelineWidget для визуализации промптов, ожидающих выполнения в конвейере сессии.
 
 package import DesignSystem
 package import Domain

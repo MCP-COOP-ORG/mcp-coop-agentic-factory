@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Logs/DiagnosticsLogsWidget.swift
 // ROLE: Виджет логов рантайма с иконочным фильтром уровней, меню акторов и Progressive Disclosure строками Activity Flow.
 // BOUNDARIES: Чистый SwiftUI-виджет поверх DiagnosticsStore и DesignSystem; точечный internal import AppKit только для NSPasteboard.
-// CONTEXT: Модуль FeatureDiagnostics (Logs) пакета AgenticFactoryKit.
+// CONTEXT: Служит основным экраном системных и аудиторских логов во вкладке диагностики рабочей области.
 
 package import SwiftUI
 internal import AppKit

@@ -1,7 +1,7 @@
 // ABOUTME: EngineContext/TechStack/BundledTechStackCatalogLoader.swift
 // ROLE: Загрузчик бандлированного JSON-каталога сигнатур технологического стека строго из Bundle.module.
-// BOUNDARIES: Запрещены обращения к Bundle.main, хаки с #filePath и зависимости от UI-фреймворков.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: nonisolated; запрещены обращения к Bundle.main, хаки с #filePath и зависимости от UI-фреймворков.
+// CONTEXT: Предоставляет правила TechStackSignatureRule для WorkspaceTechStackScanner при инвентаризации стека рабочей области.
 
 package import Domain
 package import Foundation

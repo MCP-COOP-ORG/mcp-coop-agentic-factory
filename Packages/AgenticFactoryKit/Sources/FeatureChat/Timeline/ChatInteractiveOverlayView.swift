@@ -1,7 +1,7 @@
 // ABOUTME: FeatureChat/Timeline/ChatInteractiveOverlayView.swift
 // ROLE: Нижнее плавающее окно интерактивов (/grill-me, /learn, /plan) без затемнения фона с возможностью сворачивания.
 // BOUNDARIES: Читает только @Environment(ChatSessionStore.self) и DesignSystem; не блокирует скролл ленты выше.
-// CONTEXT: Модуль FeatureChat (Timeline) пакета AgenticFactoryKit.
+// CONTEXT: Отображается поверх конвейерной ленты в ChatTimelineWidget, обеспечивая интерактивные опросники и формы согласования.
 
 import DesignSystem
 import Domain

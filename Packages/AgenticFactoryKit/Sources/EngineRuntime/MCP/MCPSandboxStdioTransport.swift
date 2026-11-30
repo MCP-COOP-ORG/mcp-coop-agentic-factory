@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/MCP/MCPSandboxStdioTransport.swift
 // ROLE: Изолированный Stdio-транспорт MCP поверх дочернего процесса под macOS Seatbelt sandbox-exec.
-// BOUNDARIES: Внутренний адаптер транспорта SDK MCP; запрещено экспортировать типы MCP наружу модуля.
-// CONTEXT: Модуль EngineRuntime (MCP) пакета AgenticFactoryKit.
+// BOUNDARIES: Внутренний actor-адаптер транспорта SDK MCP (internal import MCP); запрещено экспортировать типы MCP наружу модуля.
+// CONTEXT: Создаётся в MCPSessionPool+Connection для безопасного запуска локальных Stdio MCP-серверов с профилем песочницы EngineSandbox.
 
 internal import Logging
 internal import MCP

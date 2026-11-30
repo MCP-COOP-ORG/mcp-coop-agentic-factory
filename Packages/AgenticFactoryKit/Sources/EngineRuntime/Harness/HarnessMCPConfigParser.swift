@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/HarnessMCPConfigParser.swift
 // ROLE: Точечный фасад чтения и валидации отдельного конфигурационного файла .mcp.json или mcp_config.json.
-// BOUNDARIES: Запрещены обход директорий проекта, мутация файлов и сетевые обращения.
-// CONTEXT: .context/entities/modules/mod-core-runtime.md
+// BOUNDARIES: Чистый nonisolated-фасад; запрещены обход директорий проекта, мутация файлов и сетевые обращения.
+// CONTEXT: Делегирует разбор JSON в HarnessMCPParser для точечной проверки и загрузки конфигов в RuntimeMCPManagementService и тестах.
 
 package import Domain
 package import Foundation

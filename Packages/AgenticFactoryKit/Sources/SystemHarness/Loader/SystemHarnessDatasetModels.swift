@@ -1,7 +1,7 @@
 // ABOUTME: SystemHarness/Loader/SystemHarnessDatasetModels.swift
-// ROLE: DTO-модели парсинга каталога системного харнеса и иммутабельный снимок загруженного датасета.
-// BOUNDARIES: Запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// ROLE: DTO-модели парсинга каталога системного харнеса и иммутабельный снимок SystemHarnessDatasetSnapshot.
+// BOUNDARIES: nonisolated; запрещены платформенные UI-фреймворки, вызовы I/O и обращение к AppStrings.
+// CONTEXT: Определяет транспортные структуры декодирования для BundledSystemHarnessDatasetLoader и DefaultSystemHarnessProvider.
 
 package import Domain
 import Foundation

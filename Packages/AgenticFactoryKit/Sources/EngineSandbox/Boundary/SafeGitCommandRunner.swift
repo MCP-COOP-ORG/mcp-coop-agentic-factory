@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/SafeGitCommandRunner.swift
-// ROLE: Стерильный исполнитель подпроцессов /usr/bin/git без shell-интерполяции с чистым окружением, защитными флагами и контролем таймаута.
-// BOUNDARIES: Запрещены shell-интерполяция команд, чтение пользовательских git-конфигов хоста при сканировании и UI-зависимости.
-// CONTEXT: Модуль EngineSandbox (Boundary) пакета AgenticFactoryKit.
+// ROLE: Стерильный исполнитель подпроцессов /usr/bin/git без shell-интерполяции с Clean ENV, защитными флагами и контролем таймаута.
+// BOUNDARIES: nonisolated, SE-0458; запрещены shell-интерполяция, чтение пользовательских git-конфигов хоста при сканировании и UI-зависимости.
+// CONTEXT: Изолирует вызовы /usr/bin/git для WorkspaceChangesScanner, WorkspaceFileDiffProvider, WorkspaceChangesRevertService и WorkspaceSnapshotService.
 
 package import Foundation
 import CommonFoundation

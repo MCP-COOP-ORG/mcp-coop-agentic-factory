@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentLogModels.swift
 // ROLE: Доменные модели структурированного потока логов работы ИИ-агента (AgentLogLevel, AgentLogCategory, AgentLogEntry).
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI и форматирование дат для UI.
-// CONTEXT: Модуль Domain (Entities) пакета AgenticFactoryKit для диагностики активности агентов сессии.
+// CONTEXT: Структурированные записи системных логов агента и категорий активности для панели диагностики.
 
 package import Foundation
 

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AnchoredMyersDiff.swift
 // ROLE: Чистый алгоритм диффа Майерса с якорным разбиением (Patience Anchoring) для больших файлов.
 // BOUNDARIES: Запрещены файловые I/O операции и зависимости от UI/STTextView.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Высокопроизводительный алгоритм вычисления минимального диффа с якорным разделением на блоки.
 
 import Foundation
 

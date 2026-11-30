@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/SlashCommandPayloads.swift
 // ROLE: Структурированные конверты и полезная нагрузка интерактивных команд (/grill-me, /learn, /compact).
 // BOUNDARIES: Запрещены сервисные раннеры исполнения команд и мутации дисковых файлов.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Типизированные полезные нагрузки интерактивных слэш-команд (/grill-me, /learn, /compact) в диалоге.
 
 package import Foundation
 

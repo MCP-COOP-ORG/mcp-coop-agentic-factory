@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Primitives/DSChatPrimitives.swift
-// ROLE: Универсальные UI-примитивы и токены метрик для групповой ленты чата (DSScrollEdgeFadeModifier, DSChatMetrics, DSCopyIconButton).
-// BOUNDARIES: Запрещены бизнес-логика, импорты PresentationState/Engine* и хардкод цветов в обход ThemePalette.
-// CONTEXT: Модуль DesignSystem (Primitives) пакета AgenticFactoryKit.
+// ROLE: Специализированные примитивы чата: DSCopyIconButton, DSAgentTaskRatingBar, DSCodeScrollSurface.
+// BOUNDARIES: Чистые презентационные компоненты без прямых сетевых вызовов и зависимостей от PresentationState.
+// CONTEXT: Предоставляет кнопку копирования, полосу рейтинга ответов агента и поверхность прокрутки кода для FeatureChat.
 
 package import SwiftUI
 

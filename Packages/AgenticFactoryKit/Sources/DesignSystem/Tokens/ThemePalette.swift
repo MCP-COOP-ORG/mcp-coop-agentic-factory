@@ -1,5 +1,5 @@
 // ABOUTME: DesignSystem/Tokens/ThemePalette.swift
-// ROLE: Семантическая палитра темы (22 слота), система тонов DSTone, мапперы Domain и ключи Environment.
+// ROLE: Семантическая палитра темы (24 цветовых слота), система тонов DSTone, мапперы Domain и ключи Environment.
 // BOUNDARIES: Запрещены экзистенциалы any ThemePalette и хардкод цветов во View; зависит только от Domain и SwiftUI.
 // CONTEXT: Базовая модель темы в DesignSystem, передаваемая через EnvironmentValues.theme во все экраны и компоненты.
 

@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/HarnessControlDeckModels.swift
-// ROLE: Чистые доменные модели и константы для 5-зонного пульта конфигурации агента (Harness Control Deck).
-// BOUNDARIES: Pure Foundation без SwiftUI, состояния UI и дискового ввода-вывода.
-// CONTEXT: Модели сводки бюджета контекста агента и 3-группового упорядочивания MCP-серверов.
+// ROLE: Модели сводки бюджета контекста агента и 3-группового упорядочивания MCP-серверов.
+// BOUNDARIES: Запрещены импорты SwiftUI/AppKit, сторов PresentationState и файловый ввод-вывод.
+// CONTEXT: Модели сводки бюджета контекста агента и упорядочивания MCP-серверов для пульта управления.
 
 import Foundation
 

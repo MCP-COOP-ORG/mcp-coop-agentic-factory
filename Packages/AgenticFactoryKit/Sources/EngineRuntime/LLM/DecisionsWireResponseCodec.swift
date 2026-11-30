@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/DecisionsWireResponseCodec.swift
 // ROLE: Детерминированное декодирование калиброванных ответов noul/choice/score и метрик Decisions API (outputTokens == 0).
-// BOUNDARIES: Запрещены формирование запросов, сетевой I/O и UI-зависимости.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Чистое nonisolated-расширение DecisionsWireCodec; запрещены формирование запросов, сетевой I/O и зависимости от SwiftUI.
+// CONTEXT: Парсит ответы URLSessionLLMDecisionsClient в доменные модели LLMDecisionsResponse для DecisionsChainExecutor и узлов принятия решений.
 
 package import Domain
 package import Foundation

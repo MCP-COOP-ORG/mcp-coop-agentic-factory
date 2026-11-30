@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/BrowserViewportAndTelemetryModels.swift
-// ROLE: Чистые значимые типы режимов взаимодействия, адаптивных вьюпортов, телеметрии страницы и токенов URL-политики браузера.
-// BOUNDARIES: Запрещены import WebKit, SwiftUI и AppKit; только Foundation-совместимые Sendable-модели.
-// CONTEXT: Доменная модель живого окна браузера для слоёв EngineSandbox, PresentationState и FeatureDiagnostics.
+// ROLE: Доменная модель живого окна браузера для слоёв EngineSandbox, PresentationState и FeatureDiagnostics.
+// BOUNDARIES: Запрещены зависимости от WebKit, NSView/NSImage и AppKit-типов.
+// CONTEXT: Состояние видового экрана браузера, масштабирование и телеметрия навигации веб-сессии.
 
 import Foundation
 

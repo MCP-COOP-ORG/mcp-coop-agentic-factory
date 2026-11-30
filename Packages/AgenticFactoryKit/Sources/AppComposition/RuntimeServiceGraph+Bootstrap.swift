@@ -1,7 +1,7 @@
 // ABOUTME: AppComposition/RuntimeServiceGraph+Bootstrap.swift
 // ROLE: Вспомогательные фабрики инициализации хранилищ рабочего пространства и исполняющих оркестраторов.
 // BOUNDARIES: Запрещены публичные объявления (public), UI-вёрстка SwiftUI и блокирующий дисковый I/O вне разрешённых сервисов.
-// CONTEXT: Выделенный сборочный хелпер для RuntimeServiceGraph в модуле AppComposition.
+// CONTEXT: Инициализирует и настраивает компоненты среды исполнения и оркестраторы задач для RuntimeServiceGraph.
 
 import DesignSystem
 import Domain

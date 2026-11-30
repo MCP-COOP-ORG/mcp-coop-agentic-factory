@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Harness/AtMentions/AtMentionPassportBuilders.swift
-// ROLE: Генераторы прогрессивных XML-паспортов контекста `@`-меншенов (файлы, AST-срезы, папки, `.context/`, Git, артефакты и сабагенты).
-// BOUNDARIES: Без UI-компонентов и без прямой сетевой активности (только локальное чтение и `SafeGitCommandRunner`).
-// CONTEXT: Модуль EngineRuntime (Harness) пакета AgenticFactoryKit.
+// ROLE: Генераторы прогрессивных XML-паспортов контекста @-меншенов (файлы, AST-срезы, папки, граф контекста, Git, артефакты и сабагенты).
+// BOUNDARIES: Чистый nonisolated-построитель; запрещены SwiftUI и прямая сетевая активность (только локальное чтение и SafeGitCommandRunner).
+// CONTEXT: Обслуживает AtMentionContextResolver для компактного и канонического форматирования прикреплённого контекста в промпт хода.
 
 package import Domain
 package import Foundation

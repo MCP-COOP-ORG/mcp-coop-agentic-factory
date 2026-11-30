@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/MicroVM/OCIImageManager.swift
 // ROLE: Встроенный менеджер жизненного цикла ядра Kata, vminit и OCI-образа через Containerization.ImageStore.
-// BOUNDARIES: Запрещены импорты UI, внешние CLI-процессы container и прямой запуск гостевых команд.
-// CONTEXT: Модуль EngineSandbox (MicroVM) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; Containerization изолирован через internal import; запрещены импорты UI/AppKit и внешние CLI-процессы container.
+// CONTEXT: Управляет загрузкой, проверкой и прогрессом OCI-образов для AppleContainerSandboxRuntime и WarmMicroVMContainerPool.
 
 package import Domain
 package import Foundation

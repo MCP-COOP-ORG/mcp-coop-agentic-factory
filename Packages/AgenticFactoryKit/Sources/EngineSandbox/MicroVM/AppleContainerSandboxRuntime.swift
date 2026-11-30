@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/MicroVM/AppleContainerSandboxRuntime.swift
 // ROLE: Реализация Tier 2 (OCI Micro-VM) порта SandboxRuntimePort поверх встроенного Apple Containerization (ContainerManager + LinuxContainer).
-// BOUNDARIES: Строгий fail-closed при неготовности образа или гипервизора; запрещён тихий откат в Seatbelt и использование внешнего CLI.
-// CONTEXT: Модуль EngineSandbox (MicroVM) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated; строгий fail-closed при неготовности образа или гипервизора; запрещён тихий откат в Seatbelt и внешний CLI.
+// CONTEXT: Исполняет команды в аппаратно изолированной Linux Micro-VM через WarmMicroVMContainerPool и OCIImageManager по маршруту SandboxTierRouter.
 
 package import Domain
 package import Foundation

@@ -1,7 +1,7 @@
 // ABOUTME: FeatureDiagnostics/Browser/BrowserHeaderBarView.swift
 // ROLE: Верхняя панель XL-окна браузера: навигация Back/Forward/Reload, адресная строка с TLS-индикатором, прогресс, бейдж горизонта, HTTP-статус и щит аудита.
 // BOUNDARIES: Чистый SwiftUI-компонент; не импортирует WebKit/AppKit/EngineSandbox.
-// CONTEXT: Модуль FeatureDiagnostics (Browser) пакета AgenticFactoryKit.
+// CONTEXT: Формирует командную шапку BrowserTakeoverModalWidget с адресной строкой, статусом безопасности и вызовом аудита.
 
 package import SwiftUI
 import DesignSystem

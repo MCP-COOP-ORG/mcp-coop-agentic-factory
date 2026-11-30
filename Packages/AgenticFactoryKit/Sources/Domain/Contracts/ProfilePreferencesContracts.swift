@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/ProfilePreferencesContracts.swift
 // ROLE: Протокольный контракт потокобезопасного хранилища пользовательского профиля и настроек приложения.
 // BOUNDARIES: Запрещены импорты AppKit/SwiftUI, обращения к AppStrings и привязка AppProfileStoring к @MainActor.
-// CONTEXT: Выделенная группа контрактов профиля настроек из PlatformAndProfileContracts (ISP).
+// CONTEXT: Определяет контракт персистентности профиля пользователя, тем оформления и системных настроек.
 
 package import Foundation
 

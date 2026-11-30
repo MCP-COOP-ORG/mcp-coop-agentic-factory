@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/ScratchWorkspaceProvider.swift
 // ROLE: Подготовка изолированных эфемерных Scratch-директорий (0o700), промоушен в папку проекта и уборка пустых сессий.
-// BOUNDARIES: Запрещены сетевые операции, запуск процессов и импорты UI-фреймворков.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены сетевые операции, запуск процессов и импорты UI-фреймворков.
+// CONTEXT: Управляет жизненным циклом временных рабочих областей для AppComposition и EngineRuntime при работе без открытого проекта.
 
 package import Domain
 package import Foundation

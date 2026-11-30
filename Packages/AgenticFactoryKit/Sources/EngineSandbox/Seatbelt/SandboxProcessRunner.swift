@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Seatbelt/SandboxProcessRunner.swift
 // ROLE: Исполнитель изолированных процессов под macOS Seatbelt со стерильным Clean ENV, квотами ресурсов и teardown процесс-группы.
-// BOUNDARIES: Запрещены UI-зависимости, прямые сетевые подключения и исполнение вне корня WorkspaceAuthority.
-// CONTEXT: Модуль EngineSandbox (Seatbelt) пакета AgenticFactoryKit.
+// BOUNDARIES: nonisolated, SE-0458; запрещены UI-зависимости, прямые сетевые подключения и исполнение вне корня WorkspaceAuthority.
+// CONTEXT: Реализует SandboxExecuting поверх SeatbeltProfileBuilder, CleanEnvironmentBuilder и posix_spawn для SeatbeltSandboxRuntime и EngineRuntime.
 
 package import Domain
 import Darwin

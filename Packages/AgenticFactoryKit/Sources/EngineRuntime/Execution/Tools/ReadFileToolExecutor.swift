@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Tools/ReadFileToolExecutor.swift
 // ROLE: Исполнитель инструмента read_file с пагинацией строк, защитой границ и ETag-дедупликацией чтения.
-// BOUNDARIES: Без UI/SwiftUI и запуска процессов; чтение ограничено разрешёнными путями WorkspaceAuthority и SKILL.md.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; запрещены UI/SwiftUI и запуск процессов; чтение ограничено разрешёнными путями WorkspaceAuthority и SKILL.md.
+// CONTEXT: Регистрируется в AgentToolDispatcher и интегрируется с ToolOutputReadCacheStore (Контур #4) для экономии входных токенов.
 
 package import Domain
 package import EngineSandbox

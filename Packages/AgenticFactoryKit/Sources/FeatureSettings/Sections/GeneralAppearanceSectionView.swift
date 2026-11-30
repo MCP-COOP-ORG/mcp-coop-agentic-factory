@@ -1,7 +1,7 @@
 // ABOUTME: FeatureSettings/Sections/GeneralAppearanceSectionView.swift
 // ROLE: Разделы Appearance (компактная тема, язык, поповер External IDE) и Conversations (очистка scratch-сессий).
 // BOUNDARIES: Pure SwiftUI поверх SettingsStore и DesignSystem; без прямого доступа к AppKit или UserDefaults.
-// CONTEXT: Модуль FeatureSettings (Sections) пакета AgenticFactoryKit.
+// CONTEXT: Предоставляет секции конфигурации темы, локализации и диалогов для правой панели SettingsModalWidget.
 
 import DesignSystem
 import Domain

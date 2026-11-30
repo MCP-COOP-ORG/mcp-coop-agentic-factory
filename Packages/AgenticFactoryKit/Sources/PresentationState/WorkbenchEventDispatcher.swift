@@ -1,7 +1,7 @@
 // ABOUTME: PresentationState/WorkbenchEventDispatcher.swift
 // ROLE: Единый @Observable/@MainActor диспетчер доменных событий рантайма и кросс-сторовых пользовательских действий.
 // BOUNDARIES: Запрещены импорты SwiftUI, AppKit и Engine*; хранит слабые ссылки на сторы и мутирует состояние через SSOT.
-// CONTEXT: Модуль PresentationState пакета AgenticFactoryKit.
+// CONTEXT: Главный диспетчер событий UDF-архитектуры, маршрутизирующий намерения пользователя и события рантайма в сторы.
 
 package import Domain
 package import Foundation

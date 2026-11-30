@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/AgentDiffLineStat.swift
 // ROLE: Метрики строк диффа (добавленные/удалённые) и контракт AgentDiffLineMetricsItem.
 // BOUNDARIES: Запрещены зависимости от UI, SwiftUI-вьюх и сущностей изменённых файлов (AgentChangedFileItem).
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Счётчики добавленных и удалённых строк диффа для компактного отображения статистики изменений.
 
 import Foundation
 

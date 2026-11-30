@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/Boundary/WorkspaceFileDiffProvider.swift
 // ROLE: Построение документов диффа (AgentFileDiffDocument) на основе git diff --unified=0 для Git и Anchored Myers для APFS/Scratch.
-// BOUNDARIES: Запрещены модификация файлов рабочей области, сетевые вызовы и платформенные UI-фреймворки.
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены модификация файлов рабочей области, сетевые вызовы и платформенные UI-фреймворки.
+// CONTEXT: Преобразует дельты файлов в структурированные диффы поверх SafeGitCommandRunner и PathCanonicalizer для ревью изменений.
 
 package import Domain
 import Foundation

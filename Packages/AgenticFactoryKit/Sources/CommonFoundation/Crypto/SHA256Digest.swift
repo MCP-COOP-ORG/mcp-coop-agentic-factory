@@ -1,7 +1,7 @@
 // ABOUTME: CommonFoundation/Crypto/SHA256Digest.swift
 // ROLE: Единый канонический вычислитель SHA-256 хешей для строк, бинарных данных и локальных файлов.
 // BOUNDARIES: Запрещено дублировать алгоритмы хеширования и использовать нетипизированные магические числа длины дайджеста.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Криптографическая утилита на базе CryptoKit для верификации целостности файлов, артефактов и снимков.
 
 package import Foundation
 import CryptoKit

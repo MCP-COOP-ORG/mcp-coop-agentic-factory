@@ -1,7 +1,7 @@
 // ABOUTME: EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer+Rules.swift
 // ROLE: Предметные правила инспекции утилит (env/xargs/zsh/rm/chmod/git/find) и лексический контроль границ путей и секретов хоста.
-// BOUNDARIES: Запрещены запуск внешних процессов, файловые I/O мутации и обращение к LLM-классификатору [DEC].
-// CONTEXT: .context/entities/modules/mod-core-sandbox.md
+// BOUNDARIES: nonisolated; запрещены запуск внешних процессов, файловые I/O мутации и обращение к LLM-классификатору.
+// CONTEXT: Расширяет ShellCommandRiskAnalyzer предметной матрицей рисков для классификации команд в SandboxTierRouter и EngineRuntime.
 
 import Domain
 import Foundation

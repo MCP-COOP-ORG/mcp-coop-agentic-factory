@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/LLMProviderRateLimitSnapshot.swift
-// ROLE: Иммутабельный снимок live-лимитов провайдера LLM, состояния кулдауна 429 и источника измерения квоты.
-// BOUNDARIES: Чистая доменная модель без HTTP-клиентов, парсинга заголовков и файловой персистенции.
-// CONTEXT: Передаётся из EngineRuntime через эфемерный канал AgentEventBus в PresentationState для колец моделей.
+// ROLE: Слепок лимитов провайдера LLM (TPM, RPM, RPD) и оставшейся квоты с отметкой времени обновления.
+// BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI и сетевые клиенты.
+// CONTEXT: Передает снимки оставшихся квот скорости провайдера LLM через шину событий в статусную панель.
 
 package import Foundation
 

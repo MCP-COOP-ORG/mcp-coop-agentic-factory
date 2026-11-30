@@ -1,7 +1,7 @@
-// ABOUTME: Compact branch and workspace isolation mode selector widget for source control and prompt composer.
-// ROLE: Displays current Git branch or scratch mode and opens a popover to switch WorkspaceIsolationMode.
-// BOUNDARIES: Pure SwiftUI view reading SourceControlStore and ProjectsStore from @Environment.
-// CONTEXT: Embedded in SourceControlChangesWidget header and bottom prompt bar via AppComposition.
+// ABOUTME: FeatureSourceControl/Changes/WorkspaceCheckoutSelectorWidget.swift
+// ROLE: Компактный селектор ветки Git и режима изоляции рабочей области (WorkspaceIsolationMode) с поповером переключения.
+// BOUNDARIES: Чистый SwiftUI-виджет поверх SourceControlStore и ProjectsStore; без импортов Engine* и PlatformServices.
+// CONTEXT: Встраивается в заголовок SourceControlChangesWidget и нижнюю панель композера промпта через AppComposition.
 
 package import SwiftUI
 import DesignSystem

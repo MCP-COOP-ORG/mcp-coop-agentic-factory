@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/LLM/OpenAIToolWireCodec.swift
 // ROLE: Сериализация запросов с tools/tool_calls и потоковый аккумулятор SSE delta.tool_calls для протокола OpenAI-compatible.
-// BOUNDARIES: Запрещены сетевой I/O, обращение к URLSession, UI-слой и неканоническая сериализация словарей.
-// CONTEXT: Модуль EngineRuntime (LLM) пакета AgenticFactoryKit.
+// BOUNDARIES: Чистый nonisolated-кодек; запрещены сетевой I/O, обращение к URLSession, SwiftUI и неканоническая сериализация словарей.
+// CONTEXT: Используется URLSessionLLMStreamingClient для обмена с OpenAI, OpenRouter, DeepSeek и Gemini-совместимыми эндпоинтами.
 
 package import Domain
 package import Foundation

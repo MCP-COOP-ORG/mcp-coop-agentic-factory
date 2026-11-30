@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/SubagentContextSlice.swift
 // ROLE: Пакет инкапсулированного контекста задачи для изолированного запуска саб-агента.
 // BOUNDARIES: Запрещены сервисы рантайма и шина событий JSONL.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Изолированный срез контекста родительской сессии, передаваемый саб-агенту при делегировании задачи.
 
 package import Foundation
 

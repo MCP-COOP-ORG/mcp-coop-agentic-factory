@@ -1,7 +1,7 @@
 // ABOUTME: Domain/ValueObjects/InfoTileAccessories.swift
-// ROLE: Конфигурация правых слотов (Top/Bottom Accessory) и чипов-тегов второй строки плитки.
-// BOUNDARIES: Запрещены вьюхи SwiftUI и зависимости от UI-стилей.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// ROLE: Значимые типы индикаторов и бейджей для инфо-плашек (InfoTileAccessory, InfoTileBadgeStyle).
+// BOUNDARIES: Запрещены импорты DesignSystem, Color, Font и платформенных UI-фреймворков.
+// CONTEXT: Декоративные элементы и иконки информационных плашек статусной панели рабочего пространства.
 
 import Foundation
 

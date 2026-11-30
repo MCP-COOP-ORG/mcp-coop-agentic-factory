@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/DecisionConsultationCoordinator.swift
 // ROLE: Единый Sendable-координатор consult_decision для Loop и Graph с переключением активного модуля [DEC] и Short-Circuit эскалацией пользователю.
-// BOUNDARIES: Запрещено дублировать логику калибровки вероятностей [DEC] или привязывать колбэки к @MainActor и AppStrings.
-// CONTEXT: Модуль EngineRuntime (Execution) пакета AgenticFactoryKit.
+// BOUNDARIES: Nonisolated-структура; запрещено дублировать логику калибровки вероятностей [DEC] и привязывать колбэки к @MainActor и AppStrings.
+// CONTEXT: Обслуживает AgentReActLoopRunner и AgentCognitiveGraphRunner, делегируя оценку в CognitiveDecisionNodeRunner.
 
 package import Domain
 import Foundation

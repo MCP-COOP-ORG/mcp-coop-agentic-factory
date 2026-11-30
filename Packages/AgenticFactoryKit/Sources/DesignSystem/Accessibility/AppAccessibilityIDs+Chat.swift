@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Accessibility/AppAccessibilityIDs+Chat.swift
 // ROLE: Канонические accessibility-идентификаторы таймлайна чата, карточек ходов, Undo и интерактивных слэш-карточек.
 // BOUNDARIES: Запрещены ручные строковые конкатенации в обход AppAccessibilityIDs.scopedID.
-// CONTEXT: Модуль DesignSystem (Accessibility) пакета AgenticFactoryKit.
+// CONTEXT: Обеспечивает детерминированные UI-селекторы для ленты чата, карточек ходов и интерактивных оверлеев FeatureChat.
 
 package import Foundation
 

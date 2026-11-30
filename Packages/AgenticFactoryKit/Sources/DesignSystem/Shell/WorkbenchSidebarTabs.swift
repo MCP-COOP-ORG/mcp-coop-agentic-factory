@@ -1,7 +1,7 @@
 // ABOUTME: DesignSystem/Shell/WorkbenchSidebarTabs.swift
-// ROLE: Типизированные перечисления вкладок всех четырёх слотов верстака с SF Symbols и каноническими accessibility ID.
-// BOUNDARIES: Запрещены ручные строковые ID вне AppAccessibilityIDs.Shell и привязка к состоянию WorkbenchLayoutState.
-// CONTEXT: Модуль DesignSystem (Shell) пакета AgenticFactoryKit.
+// ROLE: Типизированные перечисления вкладок левого сайдбара, центральной зоны, нижнего дока и правого инспектора.
+// BOUNDARIES: Чистые enum-константы с привязкой к AppSymbols и строкам локализации без логики представления.
+// CONTEXT: Определяет доступные вкладки рабочих областей верстака (проекты, чат, оркестрация, терминал, диагностика).
 
 import Foundation
 
