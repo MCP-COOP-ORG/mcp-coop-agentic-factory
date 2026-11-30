@@ -103,6 +103,8 @@ struct ContextGraphCanvasView: View {
                 handleTrackpadEvent(event)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphCanvas)
         .onGeometryChange(for: CGSize.self) { proxy in
             proxy.size

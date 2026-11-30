@@ -134,6 +134,7 @@ package struct WorkspaceTerminalControlBarView: View {
                     workingDirectoryPath: syncKey.workingDirectoryPath
                 )
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AppAccessibilityIDs.Terminal.statusBar)
         }
     }

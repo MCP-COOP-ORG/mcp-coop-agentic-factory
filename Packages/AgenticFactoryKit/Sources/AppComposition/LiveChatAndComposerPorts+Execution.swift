@@ -58,20 +58,11 @@ extension LiveChatAndComposerPorts {
             baseManifest: manifest
         )
 
-        let harnessCatalog = if let cached = uiSnapshot.harnessCatalog {
-            cached
-        } else {
-            await scanHarnessOffMainActor(
-                harnessScanner: services.harnessScanner,
-                workspaceAuthority: effectiveManifest.authority,
-                homeDirectoryURL: services.homeDirectoryURL
-            )
-        }
+        let harnessCatalog = await resolveHarnessCatalog(
+            cached: uiSnapshot.harnessCatalog, services: services, authority: effectiveManifest.authority
+        )
         let parsedSlash = resolveSlashInvocation(
-            services: services,
-            submission: submission,
-            harnessCatalog: harnessCatalog,
-            uiSnapshot: uiSnapshot
+            services: services, submission: submission, harnessCatalog: harnessCatalog, uiSnapshot: uiSnapshot
         )
 
         if parsedSlash.explicitDescriptor?.source == .systemHarness(.compact) {
@@ -85,14 +76,11 @@ extension LiveChatAndComposerPorts {
         }
 
         #if DEBUG
-        if let demoSnapshot = try await UIDemoSeedOfflineTurnMock.handleDemoTurnIfNeeded(
-            services: services,
-            coordinator: coordinator,
-            sessionID: sessionID,
-            submission: submission
-        ) {
-            return demoSnapshot
-        }
+            if let demoSnapshot = try await UIDemoSeedOfflineTurnMock.handleDemoTurnIfNeeded(
+                services: services, coordinator: coordinator, sessionID: sessionID, submission: submission
+            ) {
+                return demoSnapshot
+            }
         #endif
 
         let turnInput = try await buildTurnOrchestrationInput(
@@ -106,11 +94,23 @@ extension LiveChatAndComposerPorts {
             )
         )
         return try await runOrchestratedTurn(
-            turnInput: turnInput,
-            services: services,
-            coordinator: coordinator,
-            sessionID: sessionID,
-            actorTag: submission.actorTag
+            turnInput: turnInput, services: services, coordinator: coordinator,
+            sessionID: sessionID, actorTag: submission.actorTag
+        )
+    }
+
+    private static func resolveHarnessCatalog(
+        cached: HarnessCatalogSnapshot?,
+        services: RuntimeServiceGraph,
+        authority: WorkspaceAuthority
+    ) async -> HarnessCatalogSnapshot {
+        if let cached {
+            return cached
+        }
+        return await scanHarnessOffMainActor(
+            harnessScanner: services.harnessScanner,
+            workspaceAuthority: authority,
+            homeDirectoryURL: services.homeDirectoryURL
         )
     }
 

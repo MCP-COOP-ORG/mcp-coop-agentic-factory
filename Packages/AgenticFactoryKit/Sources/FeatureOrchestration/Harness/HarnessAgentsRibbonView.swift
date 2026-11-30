@@ -64,6 +64,7 @@ struct HarnessAgentsRibbonView: View {
         ) { item in
             agentTile(for: item.actorTag)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.agentsZone)
     }
 

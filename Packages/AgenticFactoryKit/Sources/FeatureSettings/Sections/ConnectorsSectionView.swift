@@ -203,6 +203,7 @@ struct ConnectorsSectionView: View {
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.sm)
         .settingsSelectableCard(isSelected: isEditing)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Settings.connectorRow(snapshot.serverID))
     }
 

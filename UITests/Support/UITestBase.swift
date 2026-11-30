@@ -3,6 +3,7 @@
 // BOUNDARIES: Запрещены синхронные Thread.sleep вне параметров демо-пейсинга; управление жизненным циклом XCUIApplication.
 // CONTEXT: Фундамент тестового раннера macOS, гарантирующий изоляцию Keychain, временный профиль и строгие проверки селекторов.
 
+import AppKit
 import Foundation
 import XCTest
 
@@ -68,6 +69,32 @@ class UITestBase: XCTestCase {
         env["MCP_COOP_UI_LOCALE"] = locale
         env["MCP_COOP_DEMO_PACING"] = String(pacing)
         application.launchEnvironment = env
+        application.launchArguments += [
+            "-ApplePersistenceIgnoreState", "YES",
+            "-NSQuitAlwaysKeepsWindows", "NO"
+        ]
+    }
+
+    /// Запускает приложение, активирует главное окно и разворачивает его при недостаточной ширине.
+    @MainActor
+    func launchAndPrepareWindow(
+        timeout: TimeInterval = 10.0,
+        minWidth: CGFloat = 1380,
+        file: StaticString = #file,
+        line: UInt = #line
+    ) {
+        app.launch()
+        app.activate()
+
+        let mainWindow = app.windows.firstMatch
+        let windowReady = mainWindow.waitForExistence(timeout: timeout)
+        XCTAssertTrue(
+            windowReady,
+            "Главное окно приложения должно появиться после запуска",
+            file: file,
+            line: line
+        )
+        app.expandMainWindowIfNeeded(minWidth: minWidth)
     }
 }
 
@@ -80,7 +107,11 @@ extension XCUIElement {
     func waitAndTap(timeout: TimeInterval = 5.0, file: StaticString = #file, line: UInt = #line) -> XCUIElement {
         let exists = waitForExistence(timeout: timeout)
         XCTAssertTrue(exists, "Элемент не появился за отведенное время: \(description)", file: file, line: line)
-        click()
+        if isHittable {
+            click()
+        } else {
+            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        }
         return self
     }
 
@@ -112,11 +143,53 @@ extension XCUIApplication {
         descendants(matching: .any)[id].firstMatch
     }
 
+    /// Разворачивает главное окно на рабочий стол, если его ширина меньше `minWidth`.
+    @MainActor
+    func expandMainWindowIfNeeded(minWidth: CGFloat = 1380) {
+        let mainWindow = windows.firstMatch
+        guard mainWindow.exists, mainWindow.frame.width < minWidth else { return }
+        let zoomButton = mainWindow.buttons[XCUIIdentifierZoomWindow]
+        if zoomButton.exists, zoomButton.isHittable {
+            zoomButton.click()
+            return
+        }
+        let fullScreenButton = mainWindow.buttons[XCUIIdentifierFullScreenWindow]
+        if fullScreenButton.exists, fullScreenButton.isHittable {
+            XCUIElement.perform(withKeyModifiers: .option) {
+                fullScreenButton.click()
+            }
+        }
+    }
+
     /// Управляемая демо-пауза исключительно для видеозаписи или визуальной демонстрации.
     @MainActor
     func demoPause(_ duration: TimeInterval) {
         guard duration > 0 else { return }
         let expectation = XCTestExpectation(description: "Demo pacing pause")
         _ = XCTWaiter().wait(for: [expectation], timeout: duration)
+    }
+
+    /// Вставляет произвольный текст через буфер обмена и системное меню `paste:`, независимо от раскладки клавиатуры.
+    @MainActor
+    func pasteText(
+        _ text: String,
+        into element: XCUIElement,
+        timeout: TimeInterval = 5.0,
+        file: StaticString = #file,
+        line: UInt = #line
+    ) {
+        activate()
+        let exists = element.waitForExistence(timeout: timeout)
+        XCTAssertTrue(exists, "Элемент ввода не появился: \(element.description)", file: file, line: line)
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).click()
+
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+
+        let editMenuBarItem = menuBars.firstMatch.menuBarItems.element(boundBy: 3)
+        editMenuBarItem.click()
+        let pasteItem = editMenuBarItem.menuItems["paste:"].firstMatch
+        pasteItem.waitAndTap(timeout: timeout, file: file, line: line)
     }
 }

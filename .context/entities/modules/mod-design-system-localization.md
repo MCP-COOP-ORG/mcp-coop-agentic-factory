@@ -48,6 +48,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/TelemetryDesignSystemTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ThemeAndWorkbenchLayoutTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/TelemetryChartThemeMapperTests.swift"
+  - "UITests/Suites/OrchestrationDeckUITests.swift"
 relations: []
 ---
 # DesignSystem — Localization

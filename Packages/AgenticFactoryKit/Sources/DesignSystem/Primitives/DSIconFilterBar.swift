@@ -105,6 +105,8 @@ package struct DSIconFilterBar<ID: Hashable & Sendable>: View {
             size: .m,
             behavior: DSButtonBehavior(isActive: config.isSelected, tooltip: config.tooltip)
         )))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .optionalAccessibilityIdentifier(config.accessibilityID)
     }
 }

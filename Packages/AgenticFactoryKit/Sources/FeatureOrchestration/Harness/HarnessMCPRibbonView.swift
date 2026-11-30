@@ -70,6 +70,7 @@ struct HarnessMCPRibbonView: View {
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
             popoverServerID = nil
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.mcpZone)
     }
 

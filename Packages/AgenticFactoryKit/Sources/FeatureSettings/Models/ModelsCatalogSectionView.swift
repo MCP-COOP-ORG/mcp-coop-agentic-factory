@@ -125,6 +125,7 @@ struct ModelsCatalogSectionView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Settings.addModelInlineCard)
     }
 
@@ -154,6 +155,7 @@ struct ModelsCatalogSectionView: View {
             }
         }
         .settingsSelectableCard(isSelected: isEditing)
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Settings.modelRow(model.id))
         .id(model.id.uuidString)
     }

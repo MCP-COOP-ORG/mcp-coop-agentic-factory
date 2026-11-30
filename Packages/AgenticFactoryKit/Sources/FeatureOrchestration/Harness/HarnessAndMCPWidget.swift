@@ -76,6 +76,7 @@ package struct HarnessAndMCPWidget: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.deckRoot)
     }
 }

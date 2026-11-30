@@ -19,7 +19,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerDropHelper.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptComposerWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Composer/PromptNativeTextEditor.swift"
-test_files: []
+test_files:
+  - "UITests/Suites/ChatAndComposerUITests.swift"
 relations:
   - type: "USES"
     target: "[[mod-design-system]]"

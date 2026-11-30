@@ -75,6 +75,7 @@ package struct SourceControlChangesWidget: View {
         .onChange(of: projectsStore.selectedSessionID) { _, _ in
             isCommitPopoverPresented = false
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.changesRoot)
     }
 

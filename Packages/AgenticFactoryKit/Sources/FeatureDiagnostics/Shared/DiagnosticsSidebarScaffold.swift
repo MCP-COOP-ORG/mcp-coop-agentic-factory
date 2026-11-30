@@ -85,6 +85,7 @@ struct DiagnosticsSidebarScaffold<Header: View, Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(rootAccessibilityID)
     }
 }

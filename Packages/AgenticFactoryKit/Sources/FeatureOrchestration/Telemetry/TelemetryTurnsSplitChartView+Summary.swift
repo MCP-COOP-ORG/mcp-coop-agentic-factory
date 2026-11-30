@@ -38,6 +38,7 @@ struct TelemetryPinnedSummaryChartView: View, Equatable {
             .chartOverlay { proxy in
                 summaryChartOverlay(proxy: proxy)
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetrySummaryBar)
     }
 

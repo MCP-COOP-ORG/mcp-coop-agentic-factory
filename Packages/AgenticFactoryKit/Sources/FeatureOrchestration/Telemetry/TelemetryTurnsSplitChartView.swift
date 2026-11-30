@@ -109,6 +109,7 @@ struct TelemetryTurnsSplitChartView: View {
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
             hoverState.clear()
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryChartZone)
     }
 

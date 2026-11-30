@@ -118,11 +118,13 @@ struct WorkbenchHeaderBreadcrumbsView: View {
             DSBadge(
                 text: "\(title)\(threatsSuffix)",
                 systemImage: AppSymbols.shieldCheck,
-                tone: tone,
-                accessibilityID: AppAccessibilityIDs.Shell.headerSandboxContourBadge
+                tone: tone
             )
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(AppAccessibilityIDs.Shell.headerSandboxContourBadge)
     }
 
     // MARK: - Git-селектор (ветки + Worktree)

@@ -113,6 +113,7 @@ struct SettingsSidebarView: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: LayoutTokens.sidebarWidth)
         .frame(maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Settings.sidebar)
     }
 

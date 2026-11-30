@@ -35,9 +35,11 @@ struct PromptPrimaryAutocompleteMenuView: View {
         VStack(alignment: .leading, spacing: DSSpacing.xs) {
             if composerStore.activeSlashMatch != nil {
                 slashMenuContent
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.slashPalette)
             } else if composerStore.activeAtMentionMatch != nil {
                 atMentionPrimaryContent
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.atMentionPalette)
             }
         }

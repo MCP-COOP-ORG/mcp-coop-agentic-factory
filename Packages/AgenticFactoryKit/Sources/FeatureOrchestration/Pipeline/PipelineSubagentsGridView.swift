@@ -144,6 +144,7 @@ struct PipelineSubagentsGridView: View {
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
             inspectedActorCode = nil
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineSubagentGrid)
     }
 

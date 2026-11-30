@@ -42,6 +42,7 @@ package struct OrchestrationDeckWidget: View {
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.deckRoot)
     }
 

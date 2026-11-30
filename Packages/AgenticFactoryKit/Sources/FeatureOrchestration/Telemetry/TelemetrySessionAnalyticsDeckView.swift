@@ -42,6 +42,7 @@ struct TelemetrySessionAnalyticsDeckView: View {
                 executionAndReliabilityCard
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryAnalyticsDeck)
     }
 

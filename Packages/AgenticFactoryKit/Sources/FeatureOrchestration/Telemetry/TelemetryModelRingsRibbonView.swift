@@ -81,6 +81,7 @@ struct TelemetryModelRingsRibbonView: View {
         ) { item in
             modelRingTile(item.card, palette: palette)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.telemetryModelRingsRibbon)
     }
 

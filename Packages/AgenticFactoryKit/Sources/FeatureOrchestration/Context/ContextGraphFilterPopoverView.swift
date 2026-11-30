@@ -74,6 +74,7 @@ struct ContextGraphFilterPopoverView: View {
 
             actorScopeSection
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphFilterPopover)
     }
 

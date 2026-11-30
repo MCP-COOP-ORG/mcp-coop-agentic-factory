@@ -68,6 +68,7 @@ struct PipelineMainOrchestratorCardView: View {
         .onChange(of: orchestrationStore.activeSessionID) { _, _ in
             activeHarnessPopover = nil
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineMainCard)
     }
 

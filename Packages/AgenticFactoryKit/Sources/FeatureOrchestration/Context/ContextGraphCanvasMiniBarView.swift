@@ -57,6 +57,7 @@ struct ContextGraphCanvasMiniBarView: View {
             radius: DSRadius.md,
             y: DSSpacing.xxs
         )
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphBottomBar)
     }
 

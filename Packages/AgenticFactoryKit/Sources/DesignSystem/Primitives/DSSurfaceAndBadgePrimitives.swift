@@ -175,6 +175,7 @@ package struct DSChip: View {
                 isHovered = hovering
             }
         }
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(accessibilityID)
     }
 
@@ -304,6 +305,7 @@ package struct DSEmptyState: View {
         }
         .padding(DSSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(accessibilityID)
     }
 

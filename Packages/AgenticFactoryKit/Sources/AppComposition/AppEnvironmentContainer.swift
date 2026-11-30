@@ -26,9 +26,9 @@ public final class AppEnvironmentContainer {
 
     public convenience init(profileRootURL: URL? = nil) {
         #if DEBUG
-        let resolvedUserDefaults = UIDemoSeedBootstrapper.resolveUserDefaults(fallback: .standard)
+            let resolvedUserDefaults = UIDemoSeedBootstrapper.resolveUserDefaults(fallback: .standard)
         #else
-        let resolvedUserDefaults = UserDefaults.standard
+            let resolvedUserDefaults = UserDefaults.standard
         #endif
         self.init(
             profileRootURL: profileRootURL,
@@ -80,7 +80,7 @@ public final class AppEnvironmentContainer {
             shadowDryRunService: services.shadowDryRunService
         )
         #if DEBUG
-        await UIDemoSeedBootstrapper.seedEnvironmentIfNeeded(services: services)
+            await UIDemoSeedBootstrapper.seedEnvironmentIfNeeded(services: services)
         #endif
         eventBinder.start()
 
@@ -96,15 +96,15 @@ public final class AppEnvironmentContainer {
         eventBinder.scheduleIdleCatalogHydration()
 
         #if DEBUG
-        if UIDemoSeedBootstrapper.isDemoSeedEnabled {
-            workbench.projects.selectSession(UIDemoSeedTokens.sessionOneID)
-        }
+            if UIDemoSeedBootstrapper.isDemoSeedEnabled {
+                workbench.projects.selectSession(UIDemoSeedTokens.sessionOneID)
+            }
         #endif
 
         isBootstrapped = true
 
         #if DEBUG
-        UIDemoSeedBootstrapper.triggerLaunchModalIfRequested(modalRouter: workbench.modalRouter)
+            UIDemoSeedBootstrapper.triggerLaunchModalIfRequested(modalRouter: workbench.modalRouter)
         #endif
 
         if awaitSessionHydration {

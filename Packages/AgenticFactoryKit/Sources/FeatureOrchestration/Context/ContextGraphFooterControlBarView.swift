@@ -52,6 +52,7 @@ package struct ContextGraphFooterControlBarView: View {
             verticalDivider
             resetAndRefreshButton
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.contextGraphFooterBar)
     }
 

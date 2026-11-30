@@ -74,6 +74,7 @@ struct HarnessEntitiesRibbonSectionView: View {
                 isEnabled: orchestrationStore.isHarnessEntityEnabled(item.id, for: selectedAgentTag)
             )
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(zoneAccessibilityID)
     }
 }
