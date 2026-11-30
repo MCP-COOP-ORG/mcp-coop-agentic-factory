@@ -5,7 +5,7 @@ title: "Trailing Sidebar Activity Logs, Changes & Artifacts Workflow"
 summary: "End-to-end flow for the right sidebar tabs (Logs, Changes, Artifacts): 4-level structured Activity Flow, persistent logsClearedAt, Git/APFS diff & Commit/Push, quarantine actions, and centralized error normalization."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-19"
+updated_at: "2026-11-30"
 tags: ["trailing-sidebar", "activity-logs", "changes-commit-push", "error-normalization"]
 relations:
   - type: "ROUTES_TO"

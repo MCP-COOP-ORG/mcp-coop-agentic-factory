@@ -5,7 +5,7 @@ title: "Group Chat Timeline, Operations Telemetry, Floating Overlay & Undo Workf
 summary: "End-to-end flow for the central group chat feed: multi-agent event projection, live operations telemetry, floating /grill-me /learn /plan overlay, safe-default undo with composer draft restore, and leading-gutter anchor rail navigation."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 tags: ["group-chat-timeline", "operations-telemetry", "checkpoint-undo", "anchor-rail"]
 relations:
   - type: "ROUTES_TO"

@@ -5,7 +5,7 @@ title: "LLM SSE Streaming, Decisions API & Quota Failover Contract"
 summary: "Dual-dialect SSE and stateless Decisions API wire protocols, OTel token normalization, [DEC] slot isolation, and 3-contour rate-limit failover."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-20"
+updated_at: "2026-11-30"
 tags: ["sse-streaming", "decisions-api", "rate-limit-failover", "otel-usage"]
 relations: []
 ---
@@ -25,4 +25,4 @@ Dual-dialect SSE and stateless Decisions API wire protocols, OTel token normaliz
 - **C4 (Strict `[DEC]` Slot Isolation):** `[THK]` and `[EXC]` may fall back to the global `Default` model when untagged, whereas `[DEC]` activates strictly `.decision`-tagged models (`Models (0)` when none exist) and stores zero multi-turn chat history.
 - **C5 (Calibrated `[DEC]` Gate Thresholds):** Auto-injects `can_resolve_without_user` (`noul`): triggers `Short-Circuit` user escalation when `can_resolve < 0.50` or `choiceConfidence < 0.65` (with non-empty `escalation_question`); command safety blocks at `hazard >= 0.50` and auto-allows only at `confidence >= 0.85`; `Foreman` aborts after `>= 2` consecutive errors when `progress < 0.30` or `abort >= 0.60`.
 - **C6 (Honest Empty Chain Override):** An unset module override (`nil`) resolves profile/default chains, whereas toggling all models off (`[]`) persists an explicit `Not Connected` (`Models (0)`) state without hidden fallback.
-- **C7 (Three-Contour Rate-Limit Mode):** When `Rate-Limited` mode is active, compaction lowers its trigger to `8,000` tokens (protecting the last `2` messages), 60-second sliding `RPM`/`TPM` windows pace requests per model, and `429` responses rotate ready fallback models or wait out `Retry-After` cooldowns.
+- **C7 (Three-Contour Rate-Limit Mode & UTC Daily RPD):** When `Rate-Limited` mode is active, compaction lowers its trigger to `8,000` tokens (protecting the last `2` messages); `LLMRateLimitThrottleCoordinator` computes rolling 60-second `RPM`/`TPM` waits synchronously under `MutexBox` (zero sleep inside lock) while `ModelDailyQuotaStore` enforces persistent UTC daily `RPD` caps (never debiting local preflight/network errors), rotating ready fallback models or waiting out `Retry-After` cooldowns on `429`.

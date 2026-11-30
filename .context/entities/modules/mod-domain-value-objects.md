@@ -5,7 +5,7 @@ title: "Domain — Value Objects"
 summary: "Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry."
 layer: "Domain"
 status: "active"
-updated_at: "2026-11-28"
+updated_at: "2026-11-30"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -68,7 +68,7 @@ relations:
 Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry.
 
 ## 1. Architectural Role
-- Defines structural types for [THK]/[DEC]/[EXC] routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diff computation, and user profile preferences.
+- Defines structural types for `[THK]`/`[DEC]`/`[EXC]` routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diffing, Zero-Trust sandbox policies/quotas (`SandboxResourceQuota`, `WorkspaceCapability`, `SessionBlobReference`), browser viewport/telemetry (`BrowserViewportPreset`, `BrowserPageTelemetrySnapshot`), and user profile preferences.
 - Supplies deterministic formatting tokens, structured Markdown block parsing (`ConversationContentParser`: headings, paragraphs, lists, blockquotes, thematic breaks, code fences), LCS line-diff statistics (`ConversationContentParser+LineDiff`), and structural comparison primitives shared across runtime and inspector stores.
 
 ## 2. Hard Invariants & Boundaries

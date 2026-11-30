@@ -5,7 +5,7 @@ title: "Features System"
 summary: "Seven isolated main-actor feature widget modules rendering projects, orchestration, chat, terminal, source control, diagnostics, and settings."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-30"
 tags: ["feature-widgets", "modular-ui", "vertical-slices"]
 relations:
   - type: "CONTAINS"

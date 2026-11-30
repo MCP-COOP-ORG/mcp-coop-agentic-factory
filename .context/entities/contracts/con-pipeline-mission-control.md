@@ -5,7 +5,7 @@ title: "Pipeline Mission Control Dashboard Contract"
 summary: "Defines the fixed 3-tier Pipeline Mission Control view ([MA] orchestrator card, scrollable 4-column subagent grid with Pin and Drag-and-Drop, and 3 cognitive model slots) with live activity telemetry and session-scoped persistence."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-27"
+updated_at: "2026-11-30"
 tags: ["pipeline-mission-control", "subagent-grid", "cognitive-slots", "live-activity"]
 relations: []
 ---

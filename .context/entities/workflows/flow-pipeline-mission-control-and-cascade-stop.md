@@ -5,7 +5,7 @@ title: "Pipeline Mission Control Live Activity, Grid Persistence & Cascade Stop 
 summary: "End-to-end flow for the 3-tier Pipeline Mission Control console: live [MA]/subagent/cognitive/harness telemetry streaming, session-scoped Pin/Drag-and-Drop and fallback chain persistence, and targeted vs cascading Stop/Sleep execution."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-30"
 tags: ["pipeline-mission-control", "live-activity", "cascade-stop", "grid-persistence"]
 relations:
   - type: "ROUTES_TO"

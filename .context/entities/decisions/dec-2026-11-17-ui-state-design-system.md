@@ -6,7 +6,7 @@ summary: "Presentation and feature decisions governing zero-magic tokens, .plain
 layer: "Presentation"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-29"
+updated_at: "2026-11-30"
 tags: ["design-tokens", "plain-controls", "observable-stores", "workbench-shell"]
 decisions:
   - id: "DEC-2026-11-17-13"
@@ -43,7 +43,7 @@ Active presentation, state-management, and widget composition decisions owned by
 
 ## `DEC-2026-11-17-14`: Borderless `.plain` Primitives & `90%` Declarative UI / `10%` Isolated SDK Bridges
 - **Why:** Default bordered Aqua controls break custom IDE chrome, while exposing `SwiftTerm` or `STTextView` globally slows incremental UI builds.
-- **Decision:** Build all interactive atoms (`DSButton`, `DSTextField`, `DSTreeRow`, `TabbedCardContainer`) over `.buttonStyle(.plain)` + `.pointingHandCursor()`, and confine AppKit/SDK bridges strictly to leaf modules (`SwiftTerm` in `mod-feature-terminal`, `STTextView` in `mod-feature-source-control`).
+- **Decision:** Build all interactive atoms (`DSButtonStyle`, `DSTextField`, `DSTreeRow`, `TabbedCardContainer`) over `.buttonStyle(.plain)` + `.pointingHandCursor()`, and confine AppKit/SDK bridges strictly to leaf modules (`SwiftTerm` in `mod-feature-terminal`, `STTextView` in `mod-feature-source-control`).
 
 ## `DEC-2026-11-17-15`: Four-Slot `WorkbenchShell` & `@ViewBuilder` Cross-Feature Slot Inversion
 - **Why:** Naming features after screen positions (`Sidebar`, `Inspector`) or importing sibling features horizontally (`FeatureChat -> FeatureSourceControl`) prevents layout redesigns.
@@ -63,4 +63,4 @@ Active presentation, state-management, and widget composition decisions owned by
 
 ## `DEC-2026-11-29-19`: Two-Entity Popover Taxonomy, Material SSOT & Four-Template Anatomy
 - **Why:** Separate `.glassEffect` recipes (`DSFloatingMenuBubbleSurface` hardcoded opacities, custom `TelemetryTurnHoverTooltipView` capsule), an uncontained `BrowserSecurityAuditPopover`, missing `accessibilityReduceTransparency` fallback, and divergent inspector headers created visual inconsistency across 26 transient overlays and risked `glass-on-glass` GPU overdraw on macOS 26 Tahoe.
-- **Decision:** Standardize all transient popovers and floating overlays onto two entities—`DSPopover` (native `.popover` + `DSPopoverContainer(surface: .nativeGlass)`) and `DSFloatingSurface` (`DSPopoverContainer(surface: .floatingGlass | .floatingCapsule)` + `NonActivatingMenuPanel`)—backed by `.dsLiquidGlassSurface` as the single Material SSOT (with `accessibilityReduceTransparency` opaque `surfaceElevated` fallback and optional `hasMatteBacking`/`showsRimStroke`), forbid direct `.glassEffect` calls in `Feature*`, and unify internal anatomy around four templates (`Selector`, `Inspector/Passport` with `DSPopoverHeader`, `Confirm` via `DSDestructiveConfirmIconButton`, and `Hover/Preview`).
+- **Decision:** Standardize all transient popovers and floating overlays onto two entities—popovers (native `.popover` + `DSPopoverContainer(surface: .nativeGlass)`) and floating surfaces (`DSPopoverContainer(surface: .floatingGlass | .floatingCapsule)` + `NonActivatingMenuPanel`)—backed by `.dsLiquidGlassSurface` as the single Material SSOT (with `accessibilityReduceTransparency` opaque `surfaceElevated` fallback and optional `hasMatteBacking`/`showsRimStroke`), forbid direct `.glassEffect` calls in `Feature*`, and unify internal anatomy around four templates (`Selector`, `Inspector/Passport` with `DSPopoverHeader`, `Confirm` via `DSDestructiveConfirmIconButton`, and `Hover/Preview`).

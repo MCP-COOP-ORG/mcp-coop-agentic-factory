@@ -2,11 +2,11 @@
 id: "dec:2026-11-17.modular-kit-architecture"
 entityType: "DecisionLog"
 title: "Modular Kit, Compiler & Bootstrap Decisions"
-summary: "Cross-cutting architectural decisions governing the 17-target hexagonal package, strict compiler isolation, Context Graph v3.0, two-phase bootstrap, and dev/test ergonomics."
+summary: "Cross-cutting architectural decisions governing the 17-target hexagonal package, strict compiler isolation, Context Graph v3.0, two-phase bootstrap, and Wave 1–3 hardening."
 layer: "CrossCutting"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 tags: ["hexagonal-ports", "compiler-isolation", "cold-bootstrap", "context-graph-v3"]
 decisions:
   - id: "DEC-2026-11-17-01"
@@ -31,6 +31,9 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-25-08"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-30-09"
     status: "active"
     superseded_by: null
 relations: []
@@ -65,9 +68,13 @@ Cross-cutting foundation decisions across `MCP COOP` (`AgenticFactoryKit`).
 - **Decision:** Upgrade all 17 source + 10 test targets to Swift 6.4 (`macOS 26.0+`) with `.strictMemorySafety()` (`SE-0458`) and `0` warnings; move legacy directories out of the repo to `../agentic-factory-archive/`; index all 10 SPM test targets in Periphery; and hard-block `periphery:ignore` and quality-rule `swiftlint:disable` in `scripts/kit_audit_engine.py` (`make verify` = 6 contours, `0` issues).
 
 ## `DEC-2026-11-25-07`: Unified `RuntimeDomainEvent` Stream, UDF `WorkbenchEventDispatcher` & SOLID Boundary Cleanup
-- **Why:** Fragmented engine event channels (3 `AgentEventBus` streams, separate `SecurityAuditLedgerStore` stream, and callback-drilling `AgentKernelTurnCallbacks`), scattered cross-store mutations in `AppComposition`/Views, bloated `*ActionPort`/`RuntimeContracts`, and UI-only projection engines in `Domain` eroded UDF traceability and widened incremental rebuild blast radius.
-- **Decision:** Unify all engine signals into `RuntimeDomainEvent` on `AgentEventBus`, route them through a single `@MainActor` `WorkbenchEventDispatcher` backed by `AppWorkspaceContext` SSOT, extract `EgressPolicyCoordinator`/`SessionLifecycleCoordinator`/`HarnessPersistenceCoordinator`/`CheckoutUndoService`/`TurnRunnerBridgeService` out of `AppComposition`/`AgentKernel`, segregate `BrowserSessionStore` + 4 `OrchestrationActionPort` ISP sub-ports + `Runtime*Contracts`, break `EngineSandbox` `MicroVM <-> Seatbelt` coupling via `Boundary/`, and move 9 pure UI-only projection files out of `Domain` into `PresentationState/Projections/`.
+- **Why:** Fragmented engine event channels, scattered cross-store mutations in `AppComposition`/Views, bloated `*ActionPort` and domain contract protocols, and UI-only projection engines in `Domain` eroded UDF traceability and widened incremental rebuild blast radius.
+- **Decision:** Unify all engine signals into `RuntimeDomainEvent` on `AgentEventBus`, route them through a single `@MainActor` `WorkbenchEventDispatcher` backed by `AppWorkspaceContext` SSOT, extract `EgressPolicyCoordinator`/`SessionLifecycleCoordinator`/`HarnessPersistenceCoordinator`/`CheckoutUndoService`/`TurnRunnerBridgeService` out of `AppComposition`/`AgentKernel`, segregate `BrowserSessionStore` + 4 `OrchestrationStore` ISP sub-ports + focused `Domain/Contracts/` files, break `EngineSandbox` `MicroVM <-> Seatbelt` coupling via `Boundary/`, and move UI-only projection engines out of `Domain` into `PresentationState/Projections/`.
 
 ## `DEC-2026-11-25-08`: Post-Audit Concurrency, Cascade Teardown & Explicit DAG Hardening
-- **Why:** Residual synchronous Keychain/disk calls in `AppComposition` (`Frame 0` `ZeroSecretGatewayService` init and `Live*Ports` helpers), unlinked `willTerminate` shutdown, leaked `WKWebView` sessions on chat deletion, and implicit/unused `Package.swift` target edges risked UI stalls and orphaned child processes.
-- **Decision:** Defer `ZeroSecretGatewayService` Keychain inspection to `@concurrent` `bootstrap()`, offload all `Live*Ports` catalog/scanner I/O to `@concurrent` helpers, wire `NSApplication.willTerminateNotification -> AppEnvironmentContainer.shutdown()` (evicting `BrowserSessionRegistry`, `TerminalSessionPool`, `MCPSessionPool`, `SandboxEgressProxyService`, and `AppleContainerSandboxRuntime`), inject a single shared `SessionCatalogService` into `AgentKernel`, and prune unused `PlatformServices` / single-conformer YAGNI protocols while declaring explicit `CommonFoundation` dependencies.
+- **Why:** Residual synchronous Keychain/disk calls in `AppComposition` (`Frame 0` `ZeroSecretGatewayService` init and `Live*Ports` helpers), unlinked quit teardown, leaked `WKWebView` sessions on chat deletion, and implicit/unused `Package.swift` target edges risked UI stalls and orphaned child processes.
+- **Decision:** Defer `ZeroSecretGatewayService` Keychain inspection to `@concurrent` `bootstrap()`, offload all `Live*Ports` catalog/scanner I/O to `@concurrent` helpers, wire `AppLifecycleDelegate` (`NSApplicationDelegate` + `TerminationReplyGate`) to `AppEnvironmentContainer.shutdown()`, inject a single shared `SessionCatalogService` into `AgentKernel`, and prune unused `PlatformServices` edges while declaring explicit `CommonFoundation` dependencies.
+
+## `DEC-2026-11-30-09`: YAGNI Contract Pruning, Wave 1–3 Hardening & 12-Contour Semantic Context Gate
+- **Why:** Single-conformer domain protocols added indirection without DI value, unbounded caches/pools risked RAM growth, holding `Mutex` across I/O or IPC stalled cooperative threads, and fragmented specs drifted from live code symbols.
+- **Decision:** Prune 17 YAGNI single-conformer protocols from `Domain/Contracts/` (retaining 12 real I/O & polymorphic contract files); enforce RAM/LRU quotas in `BranchPromptCacheCoordinator`, `ToolOutputReadCacheStore`, `MCPSessionPool`, and `WarmMicroVMContainerPool`; move `MacOSKeychainService` IPC and `SandboxProcessRunner` pipe draining outside `Mutex` while introducing single-flight `CoalescingGate` and `RuntimeDeltaBatcher`; consolidate documentation into `spec/ARCHITECTURE.md` guarded by 12-contour `03-context-check.py --strict` (ghost symbols, canonical sections, cross-doc links, and contract coverage).

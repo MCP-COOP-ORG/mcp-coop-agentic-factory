@@ -5,7 +5,7 @@ title: "Hardened Live Browser Viewport, Telemetry & Human Handoff Workflow"
 summary: "End-to-end flow for the XL hardened live browser modal: AppKit-shielded Observe/Takeover viewport, live WebKit telemetry, Split-Horizon manual navigation, security audit reset, and handoff resume."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-24"
+updated_at: "2026-11-30"
 tags: ["live-browser", "human-handoff", "split-horizon", "webkit-telemetry"]
 relations:
   - type: "ROUTES_TO"
@@ -36,4 +36,4 @@ End-to-end flow for the XL hardened live browser modal: AppKit-shielded Observe/
 
 ## 2. Behavioral & Failure Guarantees
 - **G1 (Zero Cross-Layer WebKit Leakage):** `WebKit` remains encapsulated inside `EngineSandbox`, AppKit hosting stays inside `AppComposition`, and all UI/state communication traverses `Domain` value objects and `DiagnosticsActionPort`.
-- **G2 (Non-Destructive Policy Rejection & Non-Bypassable Isolation):** Blocked URL schemes reject before wiping active `localhost` sessions; camera/microphone capture and element fullscreen are unconditionally denied.
+- **G2 (Non-Destructive Policy Rejection & Non-Bypassable Isolation):** Blocked URL schemes and per-project `blockedDomains`/`allowedDomains` rules reject before wiping active `localhost` sessions; `BrowserDownloadPolicy` gates downloads (`<= 10 MB`, `0o600` quarantine or `.denyAll`), and camera/microphone capture plus element fullscreen are unconditionally denied.

@@ -5,7 +5,7 @@ title: "Telemetry Observatory 3-Zone Visualization, Honest Model Metadata & Quot
 summary: "Governs the 3-zone Swift Charts Telemetry Observatory: flush-left 14pt overlapping N+1 turns with independent Summary, per-layer hover pill, click-to-filter turns, Apple Health model rings with Pin/Drag-and-Drop, honest em-dash metadata bridge, and Harness metrics."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-28"
+updated_at: "2026-11-30"
 tags: ["telemetry-observatory", "swift-charts", "quota-rings", "harness-metrics"]
 relations: []
 ---

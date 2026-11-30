@@ -5,7 +5,7 @@ title: "Feature Chat"
 summary: "Conveyor messenger chat timeline (8 SRP views with Telegram-style bubbles, circular agent avatars, centered Thinking/operations conveyor, FIFO prompt queue, floating overlay, anchor rail) and always-active prompt composer."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-28"
+updated_at: "2026-11-30"
 unit: "FeatureChat"
 execution: "main-actor"
 visibility: "package"
@@ -32,7 +32,7 @@ Conveyor messenger chat timeline (8 SRP views with Telegram-style bubbles, circu
 
 ## 1. Architectural Role
 - Renders the multi-agent chronological conveyor chat feed (`ChatTimelineWidget`, `ChatTimelineWidget+Blocks`, `ChatUserTurnBubbleView`, `ChatAgentTurnBubbleView`, `ChatOperationsStripView`, `ChatConveyorCenterPillView`, `ChatQueuedPromptBubbleView`, `ChatInteractiveOverlayView`, `ChatPromptAnchorRailView`) with append-only `text -> steps -> text` segments, tail-pinned `Thinking`, grouped adaptive bubbles (72% user / 86% agent), circular pulsing `DSAgentAvatar` badges, FIFO prompt queue cards, safe-default undo popovers, bottom floating interactive cards, and a leading-gutter anchor rail.
-- Provides the always-active `PromptComposerWidget` backed by `PromptNativeTextEditor` (scrollable `NSTextView` with real UTF-16 caret, keyboard interception, `Cmd+V` image/file paste vs plain-text path paste, and AppKit drop routing), non-activating `NSPanel` `/` and `@` cascading menus, `PromptComposerAttachmentStripView` (scrollable inline thumbnails, document icons, hover path tooltips, hover `×` remove, and `@`-mentions right of the paperclip), `DSButtonStyle.bare` trailing controls, separate Stop and Queue controls during active turns, dismissible Read-Only chip, voice auto-stop, and injected `LeadingControlAccessory`.
+- Provides the always-active `PromptComposerWidget` backed by `PromptNativeTextEditor` (scrollable `NSTextView` with real UTF-16 caret, keyboard interception, `Cmd+V` image/file paste vs plain-text path paste, and AppKit drop routing), non-activating `NSPanel` `/` and `@` cascading menus, `PromptComposerAttachmentStripView` (scrollable inline thumbnails, document icons, hover path tooltips, hover `×` remove, and `@`-mentions right of the paperclip), `DSButtonStyle` bare trailing controls, separate Stop and Queue controls during active turns, dismissible Read-Only chip, voice auto-stop, and an injected leading control accessory (such as workspace branch selector).
 
 ## 2. Hard Invariants & Boundaries
 - Consumes ChatSessionStore and PromptComposerStore over DesignSystem; encapsulates `internal import AppKit` strictly in `PromptNativeTextEditor`, `PromptComposerDropHelper`, and clipboard helpers, never importing Engine*, SourceControlStore, or FeatureSourceControl.

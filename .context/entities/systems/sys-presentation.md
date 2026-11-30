@@ -5,7 +5,7 @@ title: "Presentation System"
 summary: "Main-actor reactive presentation state stores and token-driven DesignSystem primitives, molecular patterns, bilingual localization, and WorkbenchShell."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 tags: ["reactive-stores", "udf-ssot", "design-tokens", "workbench-shell"]
 relations:
   - type: "CONTAINS"

@@ -5,7 +5,7 @@ title: "Sidebar Catalog Navigation, Session Lifecycle & Project Settings Workflo
 summary: "End-to-end flow from App menu commands and FeatureProjects/FeatureSettings UI through ProjectsStore/ProjectsActionPort to @concurrent EngineRuntime and PlatformServices."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-23"
+updated_at: "2026-11-30"
 tags: ["sidebar-navigation", "session-lifecycle", "project-settings", "concurrent-ports"]
 relations:
   - type: "ROUTES_TO"

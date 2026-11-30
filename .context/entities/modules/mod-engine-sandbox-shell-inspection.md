@@ -18,8 +18,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer+PathAndWrappers.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer+Rules.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer.swift"
-test_files:
-  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/NetworkAndShellInspectionTests.swift"
+test_files: []
 relations: []
 ---
 # EngineSandbox — Shell Inspection

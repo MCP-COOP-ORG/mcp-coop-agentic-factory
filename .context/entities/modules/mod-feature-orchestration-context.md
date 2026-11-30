@@ -43,7 +43,7 @@ Interactive `@MainActor` visualization of the `.context/` v3.0 knowledge graph b
 
 ## 1. Architectural Role
 - Renders the interactive graph canvas (`ContextGraphCanvasRenderer` + `ContextGraphCanvasRenderer+Nodes`) with matte ambient-shadow nodes, directed arrowheads, 3 lenses (`Architecture`, `Tokens`, `Health & Live`), LOD label fading (`24`-char truncation), persistent pinning, `Animatable` camera transitions (`AnimatedContextGraphCanvas`), and a bounded `NSViewRepresentable` scroll-wheel monitor (`ContextGraphScrollWheelMonitor`).
-- Implements progressive disclosure via a debounced `DSBubbleTooltipSurface` hover tooltip, a native `.popover` Node Passport (`Open in Obsidian`, `Local Focus`, `@Mention`), a floating camera mini-bar (`ContextGraphCanvasMiniBarView`: `Zoom Out`, `Fit`, `Zoom In`), and a trailing card-footer bar (`ContextGraphFooterControlBarView`: Lens, Filter, Issues, Depth `1..4`/`All`, `Reset & Refresh`).
+- Implements progressive disclosure via a debounced liquid glass `DSPopoverContainer` hover tooltip, a native `.popover` Node Passport (`Open in Obsidian`, `Local Focus`, `@Mention`), a floating camera mini-bar (`ContextGraphCanvasMiniBarView`: `Zoom Out`, `Fit`, `Zoom In`), and a trailing card-footer bar (`ContextGraphFooterControlBarView`: Lens, Filter, Issues, Depth `1..4`/`All`, `Reset & Refresh`).
 
 ## 2. Hard Invariants & Boundaries
 - Zero `Engine*`, `PlatformServices`, or `SettingsStore` imports; delegates Obsidian opening and graph refresh/reset to `OrchestrationStore` and `@Mention` insertion to `PromptComposerStore`.

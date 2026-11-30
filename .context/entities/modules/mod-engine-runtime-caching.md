@@ -5,7 +5,7 @@ title: "EngineRuntime — Caching"
 summary: "Five-contour prompt and tool caching subsystem managing 5m server KV-prefix pinning, SHA-256 read deduplication, and observation masking compaction."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-21"
+updated_at: "2026-11-30"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -31,11 +31,11 @@ relations:
 Five-contour prompt and tool caching subsystem managing 5m server KV-prefix pinning, SHA-256 read deduplication, and observation masking compaction.
 
 ## 1. Architectural Role
-- Maintains frozen system/tool prompt prefixes within 5-minute TTL windows while injecting dynamic <context_graph_delta> blocks.
-- Deduplicates repeated file reads via SHA-256 content hashes (ToolOutputReadCacheStore) and masks stale tool observations during /compact.
+- Maintains frozen system/tool prompt prefixes within 5-minute TTL windows in `BranchPromptCacheCoordinator` while injecting `<context_graph_delta>` tails instead of mutating pinned prefixes.
+- Deduplicates unchanged `read_file` and `query_context` outputs by SHA-256 (`ToolOutputReadCacheStore`) and deterministically masks stale tool observations in `CacheAwareContextCompactor` during cold-cache, proactive context-window, or rate-limited compaction.
 
 ## 2. Hard Invariants & Boundaries
-- Never mutates historical prefix turns while a branch KV window is warm; forbids direct disk I/O, network requests, or UI dependencies.
+- Never mutates historical prefix turns while a branch KV window is warm or alters the system prompt / protected tail window; forbids direct disk I/O, network requests, or UI dependencies.
 
 ## 3. State & Data Rules
-- Tracks per-branch prefix hashes, warm/cold TTL timestamps, and invalidated file path digests in thread-safe memory.
+- Guards per-branch prefix hashes, warm/cold TTL timestamps, and invalidated path digests via `MutexBox` under strict LRU quotas (`maxBranches`, `maxCompactedPassportsPerBranch` in `BranchPromptCacheCoordinator`; `maxBranches`, `maxEntriesPerBranch`, `maxTotalBytes` in `ToolOutputReadCacheStore`).

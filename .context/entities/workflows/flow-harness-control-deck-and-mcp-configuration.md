@@ -5,7 +5,7 @@ title: "Harness Control Deck Per-Agent Configuration, Role Defaults & MCP Lifecy
 summary: "End-to-end flow from workspace/global harness discovery and MCP session pooling through per-agent Role Defaults and Session Overrides into the 5-ribbon Harness Control Deck."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-23"
+updated_at: "2026-11-30"
 tags: ["harness-control-deck", "role-defaults", "mcp-connectors", "agent-configuration"]
 relations:
   - type: "ROUTES_TO"

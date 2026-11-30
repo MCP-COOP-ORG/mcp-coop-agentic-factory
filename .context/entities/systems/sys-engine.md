@@ -5,7 +5,7 @@ title: "Engine System"
 summary: "Headless nonisolated backend layer executing AgentKernel turns, cognitive state graphs, MCP sessions, AST/context indexing, and multi-tier sandboxes."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-30"
 tags: ["headless-engine", "agent-runtime", "zero-trust-sandbox"]
 relations:
   - type: "CONTAINS"
@@ -32,12 +32,12 @@ relations:
 Headless nonisolated backend layer executing AgentKernel turns, cognitive state graphs, MCP sessions, AST/context indexing, and multi-tier sandboxes.
 
 ## 1. Architectural Role
-- Drives autonomous multi-agent execution, 5-contour KV-cache coordination, bundled system harness compilation, .context/ graph scanning, and OS adapter bridges.
-- Enforces zero-trust filesystem confinement, Seatbelt SBPL / Linux Micro-VM process isolation, Split-Horizon browser sandboxing, and anti-SSRF egress filtering.
+- Drives autonomous multi-agent execution, 5-contour LRU-bounded KV-cache coordination, bundled `SystemHarness` compilation, `.context/` v3.0 scanning, and OS adapter bridges (`MacOSKeychainService`, `SpeechAnalyzerService`, `WorkspaceSystemService`).
+- Enforces zero-trust filesystem confinement, two-tier Seatbelt SBPL / embedded Apple `Containerization` OCI Micro-VM (`WarmMicroVMContainerPool`), `ZeroSecretGatewayService`, `OutputDLPScrubber`, Split-Horizon browser sandboxing, and anti-SSRF egress filtering.
 
 ## 2. Hard Invariants & Boundaries
-- Zero UI framework or DesignSystem imports across engine modules; only BrowserSandbox isolates main-thread WebKit controllers behind domain contracts.
-- External MCP SDK symbols remain encapsulated via internal import inside EngineRuntime and never leak into package signatures.
+- Zero UI framework or `DesignSystem` imports across engine modules; `mod-engine-sandbox-browser-sandbox` isolates `@MainActor` WebKit controllers behind domain contracts, while `MCP` and `Containerization` remain encapsulated via `internal import`.
+- Single-flight actors (`MCPSessionPool`, `WarmMicroVMContainerPool`, `AgentKernel`) enforce strict RAM/LRU quotas and zero blocking I/O inside `MutexBox` or cooperative pools.
 
 ## 3. State & Data Rules
-- Persists append-only JSONL session ledgers, SHA-256 content-addressed blobs, token telemetry, and 0o600 quarantined artifacts under ~/.mcp-coop/.
+- Persists append-only JSONL session ledgers, SHA-256 content-addressed blobs, dual-write OTel telemetry, `<= 10 MB` rotated `0o600` security audits, and quarantined artifacts under `~/.mcp-coop/`, streaming events over dual-channel `AgentEventBus`.

@@ -5,7 +5,7 @@ title: "Common Foundation"
 summary: "Domain-agnostic nonisolated utilities for Mutex concurrency, single-flight coalescing, SHA-256 canonical digests, and pure metric formatters."
 layer: "Domain"
 status: "active"
-updated_at: "2026-11-17"
+updated_at: "2026-11-30"
 unit: "CommonFoundation"
 execution: "nonisolated"
 visibility: "package"
@@ -27,12 +27,12 @@ relations: []
 Domain-agnostic nonisolated utilities for Mutex concurrency, single-flight coalescing, SHA-256 canonical digests, and pure metric formatters.
 
 ## 1. Architectural Role
-- Provides Synchronization.Mutex wrappers (MutexBox, AtomicCounter), CoalescingGate single-flight deduplication, CryptoKit SHA-256 hashing, and locale-explicit byte/token/duration/ISO-8601 formatters.
-- Serves as the lowest-level dependency shared across Domain and headless Engine targets.
+- Provides `Synchronization.Mutex` wrappers (`MutexBox`, `AtomicCounter`), `CoalescingGate` single-flight async deduplication with cooperative per-waiter cancellation and automatic task teardown when all waiters disconnect, CryptoKit `SHA256Digest` (for `String`, `Data`, and streamed files), and pure `MetricFormatters`.
+- Serves as the lowest-level dependency shared across `Domain` and headless engine targets.
 
 ## 2. Hard Invariants & Boundaries
-- Imports only Foundation, Synchronization, and CryptoKit; forbids legacy NSLock, semaphores, @unchecked Sendable workarounds, and detached unstructured tasks.
-- Contains zero business entities, keychain policies, UI localization bundles, or filesystem configuration paths.
+- Compiles strictly `nonisolated` with `.strictMemorySafety()` (`SE-0458`); imports only `Foundation`, `Synchronization`, and `CryptoKit`, forbidding `NSLock`, semaphores, `@unchecked Sendable`, and unmanaged detached tasks.
+- Contains zero business entities, keychain policies, `Bundle.main` / `AppStrings` lookups, or filesystem configuration paths.
 
 ## 3. State & Data Rules
-- Exposes stateless Sendable value helpers and lock-free/mutex-guarded synchronization primitives safe from any execution context.
+- Exposes stateless `Sendable` formatting/hashing helpers and mutex-guarded synchronization primitives safe from any execution context.

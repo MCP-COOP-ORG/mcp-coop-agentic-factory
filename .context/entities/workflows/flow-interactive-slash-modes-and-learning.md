@@ -5,7 +5,7 @@ title: "Interactive /grill-me, /plan -> Proceed, /learn & /compact Workflow"
 summary: "Human-in-the-loop workflow governing sticky Read-Only interviews and plans, KV-warm Proceed handoff, host-verified /learn persistence, and /compact."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 tags: ["grill-me-interview", "plan-and-proceed", "zero-trust-learn", "session-compaction"]
 relations:
   - type: "ROUTES_TO"
@@ -34,7 +34,7 @@ Human-in-the-loop workflow governing sticky Read-Only interviews and plans, KV-w
 
 ## 1. Execution Pipeline
 - **Step 1 (Composer Autocomplete & Sticky Read-Only Activation):** Typing `/` or `@` in `PromptNativeTextEditor` opens the non-activating `NSPanel` menu/submenu above the composer without stealing keyboard focus; submitting `/grill-me` or `/plan` auto-stops active voice recording, sets persistent `SessionStickySlashMode` (surfaced exclusively as a single dismissible `Read-Only` chip in `PromptComposerControlBarView`, with no duplicate top timeline banner), appends `<slash_command_directive read_only="true">` to the turn tail, and blocks mutating tools in `SlashCommandExecutionGate` across follow-up turns.
-- **Step 2 (`/grill-me` Single-Question Card Loop & Auto-Exit):** Assistant emits `<grill_me_question>` JSON at turn end while open questions remain; `SlashCommandOutputExtractor` strips raw XML and `ChatToolAndDirectiveCardsView` renders 1-click option buttons (`Recommended` highlighted) alongside free-form composer replies. When the turn succeeds with a non-empty final summary and no `<grill_me_question>`, the runtime automatically clears `activeStickyMode` and persists `.stickyModeChanged(mode: nil)` to `events-MA.jsonl`; LLM errors or `Stop` preserve the active mode for retry.
+- **Step 2 (`/grill-me` Single-Question Card Loop & Auto-Exit):** Assistant emits `<grill_me_question>` JSON at turn end while open questions remain; `SlashCommandOutputExtractor` strips raw XML and `ChatInteractiveOverlayView` renders 1-click option buttons (`Recommended` highlighted) alongside free-form composer replies. When the turn succeeds with a non-empty final summary and no `<grill_me_question>`, the runtime automatically clears `activeStickyMode` and persists `.stickyModeChanged(mode: nil)` to `events-MA.jsonl`; LLM errors or `Stop` preserve the active mode for retry.
 - **Step 3 (`/plan` Quarantine, Manual Dismissal & KV-Warm `Proceed`):** Assistant audits codebase/`.context/` and outputs a structured plan saved into `SessionArtifactStore` (`.plan`); clicking `Proceed`, running `/goal`, or clicking `×` on the composer chip clears `Sticky Read-Only` and persists `.stickyModeChanged(mode: nil)` so history replay never resurrects a dismissed mode, while keeping the `5m` server KV-cache prefix `100%` warm on `Proceed`.
 - **Step 4 (`/learn` Host-Confirmed Persistence):** Assistant emits `<harness_learn_proposal>` JSON (never touching `.agents/` directly); user picks `Local (.agents/)` or `Global (~/.mcp-coop/config/)` in the review banner and clicks `Save`, invoking atomic `HarnessLearningWriter` + instant Harness and `/` palette refresh.
 - **Step 5 (`/compact` Checkpoint Summarization):** `[THK]` summarizes conversation and branch state, records `.contextCompacted` in `events-MA.jsonl`, resets `[DEC]`/`[EXC]` branches and prefix cache to a clean baseline, and renders a `Context Compacted` divider while preserving scrollback above it.

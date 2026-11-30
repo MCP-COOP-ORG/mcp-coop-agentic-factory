@@ -24,6 +24,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/NetworkGuard/ZeroSecretGatewayService.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/EgressPolicyCoordinatorTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/NetworkAndShellInspectionTests.swift"
 relations:
   - type: "IMPLEMENTS"
     target: "[[con-zero-trust-sandbox-and-egress-guard]]"

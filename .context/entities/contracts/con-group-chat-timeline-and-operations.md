@@ -5,7 +5,7 @@ title: "Group Chat Interactive Timeline, Operations Telemetry & Anchor Rail Cont
 summary: "Defines the multi-agent group chat feed: elevated Telegram-style bubbles, editorial DSMarkdownBlocksView typography, always-visible user actions, smooth 0.48s scroll-to-bottom, live operations telemetry, floating interactive overlay, and leading-gutter 16-bucket anchor rail."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-28"
+updated_at: "2026-11-30"
 tags: ["group-chat-timeline", "operations-telemetry", "anchor-rail", "interactive-overlay"]
 relations: []
 ---

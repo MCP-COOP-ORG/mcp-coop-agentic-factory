@@ -6,7 +6,7 @@ summary: "Backend security and execution decisions covering Seatbelt/Micro-VM is
 layer: "Infrastructure"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 tags: ["zero-trust-sandbox", "seatbelt-microvm", "cognitive-runtime", "decisions-api"]
 decisions:
   - id: "DEC-2026-11-17-06"
@@ -31,6 +31,9 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-25-13"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-11-30-14"
     status: "active"
     superseded_by: null
 relations: []
@@ -71,3 +74,7 @@ Active security, isolation, and runtime orchestration decisions owned by `sys-en
 ## `DEC-2026-11-25-13`: Three-Mode Invariant Permissions, `.allowForSession` Separation & Cooperative Proxy Cancellation
 - **Why:** Legacy `autoApprove` overlapped `Default`, conflating session-only escalation approval with `.allowForProject` silently persisted temporary domains to disk, and uncancelled `NWConnection`/escalation continuations hung stopped turns.
 - **Decision:** Consolidate permissions into 3 KV-invariant modes (`Request Review / Default / Turbo`, gating `.turbo` on Micro-VM readiness), strictly separate `.allowForSession` (in-memory session rule + proxy allowlist) from `.allowForProject` (`ProjectResourceConfig` disk persistence) over unified `LocalPermissionTokens.matchesDomainPattern`, and wrap both escalation continuations and `SandboxEgressProxyService` `NWConnection` operations in `withTaskCancellationHandler`.
+
+## `DEC-2026-11-30-14`: Embedded OCI Micro-VM Warm Pool, Local Zero-Secret Reverse-Proxy & Bounded Hardening
+- **Why:** Custom `vmlinuz`/rootfs stubs required `.periphery.yml` exemptions, MITM root CAs widen host trust risk, and unbounded caches/pools/event streams degrade long-running multi-session stability.
+- **Decision:** Run Tier 2 OCI Micro-VMs in-process via `internal import Containerization` (`WarmMicroVMContainerPool` with 3-minute idle TTL, slot-limited LRU, and 1-click SHA-256 Kata kernel, zero `.periphery.yml` exemptions), substitute Keychain secrets host-side via `ZeroSecretGatewayService` + `OutputDLPScrubber` (zero MITM CA), enforce RAM/LRU quotas across `AgentKernel`, `BranchPromptCacheCoordinator`, `ToolOutputReadCacheStore`, and `MCPSessionPool`, gate loopback MCP HTTP via `LoopbackOnlyGuardURLProtocol`, and split `AgentEventBus` into unbounded control/audit plus bounded `.turnDelta` channels.

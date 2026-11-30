@@ -5,7 +5,7 @@ title: "KV-Cache-Safe Slash Commands, AAIF Skills & 7-Contour @-Mentions Contrac
 summary: "Unified / and @ trigger grammar, tail XML injection (<slash_command_directive>, <mentioned_context>), Sticky Read-Only, /learn, and progressive @ budgets."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 tags: ["slash-commands", "at-mentions", "aaif-skills", "progressive-injection"]
 relations: []
 ---

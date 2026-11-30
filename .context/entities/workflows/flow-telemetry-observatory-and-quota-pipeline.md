@@ -5,7 +5,7 @@ title: "Telemetry Observatory Live Projection, Ephemeral Quota Streaming & Model
 summary: "End-to-end flow from LLM SSE usage and HTTP rate-limit headers through JSONL telemetry storage and AgentEventBus into the 3-zone Swift Charts Telemetry Observatory."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-28"
+updated_at: "2026-11-30"
 tags: ["telemetry-observatory", "rate-limit-stream", "swift-charts", "undo-sync"]
 relations:
   - type: "ROUTES_TO"

@@ -5,7 +5,7 @@ title: "Two-Phase Cold Bootstrap, Live Port Dispatch & Event-Bus UI Projection"
 summary: "0ms main-actor startup, @concurrent *ActionPort execution, AgentEventBus -> @Observable store projection, PTY terminal sync, and atomic Undo rollback."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-25"
+updated_at: "2026-11-30"
 tags: ["two-phase-bootstrap", "event-projection", "concurrent-ports", "atomic-undo"]
 relations:
   - type: "ROUTES_TO"
@@ -38,7 +38,7 @@ relations:
 
 ## 1. Execution Pipeline
 - **Step 1 (`Frame 0` Instant Window Render):** `AgenticFactoryApp` -> `AppEnvironmentContainer` mounts `WorkbenchRootView` immediately on `@MainActor` using cached `UserDefaults` theme/locale tokens with zero synchronous disk, Git, or Keychain IPC (`ZeroSecretGatewayService` bindings warm up asynchronously in Step 2).
-- **Step 2 (Two-Phase `@concurrent` Hydration):** Phase A loads project/settings catalogs and Zero-Secret bindings off-main-thread while keeping the welcome screen (`selectedSessionID == nil`) and hydrating global orchestration/autocomplete catalogs; Phase B runs upon selecting a session (or materializing a `NewChatDraft` on first prompt submission) to stream `.context/` AST scans, Git status/unpushed commits, `securityAuditEvents`, and `JSONL` history/telemetry snapshots asynchronously.
+- **Step 2 (Two-Phase `@concurrent` Hydration):** Phase A loads project/settings catalogs and Zero-Secret bindings off-main-thread while keeping the welcome screen (`selectedSessionID == nil`) and hydrating global orchestration/autocomplete catalogs; Phase B runs upon selecting a session (or materializing a new conversation session on first prompt submission) to stream `.context/` AST scans, Git status/unpushed commits, `securityAuditEvents`, and `JSONL` history/telemetry snapshots asynchronously.
 - **Step 3 (Unidirectional UDF Action -> `@concurrent` Port -> Bus -> Store Loop):** `Feature*` views dispatch cross-store intents via `WorkbenchEventDispatcher` (`AppWorkspaceContext` SSOT) and `*ActionPort` struct witnesses, `Live*Ports` execute I/O inside `@concurrent` helpers, and `RuntimeEventStreamBinder` reduces `RuntimeDomainEvent` streams back onto `@MainActor` stores.
 - **Step 4 (Terminal, App-Activation & Termination Lifecycle):** Interactive `SwiftTerm` commands (`350ms` debounced) trigger background Git/`.context/` re-syncs; `NSApplication.willTerminateNotification` invokes `AppEnvironmentContainer.shutdown()` to cleanly stop PTYs, `WKWebView`s, MCP servers, egress proxies, and Micro-VMs.
 - **Step 5 (Atomic Checkpoint Undo):** Confirming `Undo` truncates `events-*.jsonl`, rolls back `[THK]/[DEC]/[EXC]` branches and dual telemetry ledgers, invalidates KV/Read caches, restores the prompt/mentions to `PromptComposerStore`, and optionally reverts workspace files.

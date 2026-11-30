@@ -5,7 +5,7 @@ title: "Feature Source Control"
 summary: "Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, flat A/M/D changes list with Commit/Push and Revert All confirmation, checkout switching, and shadow dry-run review."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-23"
+updated_at: "2026-11-30"
 unit: "FeatureSourceControl"
 execution: "main-actor"
 visibility: "package"
@@ -38,11 +38,14 @@ relations:
 Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, flat A/M/D changes list with Commit/Push and Revert All confirmation, checkout switching, and shadow dry-run review.
 
 ## 1. Architectural Role
-- Provides SourceControlChangesWidget (flat chromeless A/M/D icon filter bar, flat file rows with highlighted extensions and colored +N/-M deltas, green Commit popover, red Revert All confirmation, bottom-pinned 200pt Unpushed Commits section with yellow Push), WorkspaceCheckoutSelectorWidget, MultiFileDiffViewerModalWidget, and ShadowDryRunReviewModalWidget.
-- Encapsulates high-performance TextKit 2 unified diff rendering and hunk/file revert actions behind STUnifiedDiffTextViewBridge.
+- Provides `SourceControlChangesWidget` (flat chromeless A/M/D icon filter bar, file rows with highlighted extensions and colored `+N / -M` deltas, green `Commit` popover, red `Revert All` confirmation, bottom-pinned `Unpushed Commits` section with yellow `Push`), `WorkspaceCheckoutSelectorWidget`, `MultiFileDiffViewerModalWidget`, and `ShadowDryRunReviewModalWidget`.
+- Encapsulates high-performance TextKit 2 unified diff rendering and hunk/file revert actions behind `STUnifiedDiffTextViewBridge`.
+- Renders interactive review of speculative APFS Copy-on-Write shadow dry-runs before applying changes to the active workspace.
 
 ## 2. Hard Invariants & Boundaries
-- Sole target permitted to link STTextView via internal import; never leaks STTextView or NSView types into package APIs or spawns git processes directly.
+- Sole target permitted to link `STTextView` via `internal import STTextView`; zero `STTextView` or `AppKit` types escape package signatures.
+- Zero direct `git` process executions; dispatches all Git mutations, commits, pushes, and reverts via `SourceControlActionPort` in `AppComposition`.
 
 ## 3. State & Data Rules
-- Reads working-tree status, diff documents, and speculative shadow-run deltas from SourceControlStore and ProjectsStore.
+- Reads working-tree status, unified diffs, and speculative shadow dry-run deltas from `SourceControlStore` and `AppWorkspaceContext`.
+- Binds Git branch selection and workspace isolation modes (`.standard`, `.gitBranch`, `.apfsShadowCow`) to active session context.
