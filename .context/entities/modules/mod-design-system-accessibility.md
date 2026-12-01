@@ -37,7 +37,6 @@ test_files:
   - "UITests/Screens/SettingsAndModalsScreen.swift"
   - "UITests/Screens/ShellAndProjectsScreen.swift"
   - "UITests/Suites/DevToolsAndDiagnosticsUITests.swift"
-  - "UITests/Suites/FullWorkbenchTourUITest.swift"
   - "UITests/Suites/SettingsAndModalsUITests.swift"
   - "UITests/Suites/ShellAndProjectsUITests.swift"
   - "UITests/Suites/SmokeLaunchUITest.swift"

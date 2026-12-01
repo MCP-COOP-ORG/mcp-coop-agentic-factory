@@ -97,10 +97,4 @@ final class DevToolsAndDiagnosticsUITests: UITestBase {
             "Событие аудита безопасности должно отображаться во вкладке Logs"
         )
     }
-
-    @MainActor
-    func testDevToolsAndDiagnosticsTourChapter() {
-        let screen = launchWorkbench()
-        screen.runTourChapter(pacing: demoPacing)
-    }
 }

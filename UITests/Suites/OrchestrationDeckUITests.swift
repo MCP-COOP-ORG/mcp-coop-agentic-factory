@@ -123,15 +123,4 @@ final class OrchestrationDeckUITests: UITestBase {
         screen.selectTelemetryGroupingSegment(at: 0)
         firstSegment.waitForPredicate("isSelected == true", timeout: 5.0)
     }
-
-    @MainActor
-    func testOrchestrationTourChapterWalksThroughAllTabsCleanly() {
-        app.launch()
-        let screen = OrchestrationDeckScreen(app: app)
-        screen.runTourChapter(pacing: demoPacing)
-
-        let chatTimeline = app.element(UITestAccessibilityIDs.Chat.timeline)
-        XCTAssertTrue(chatTimeline.waitForExistence(timeout: 5.0), "После завершения тура должен отображаться таймлайн Chat")
-        screen.deckRoot.waitForPredicate("exists == false", timeout: 5.0)
-    }
 }

@@ -98,11 +98,4 @@ final class ChatAndComposerUITests: UITestBase {
 
         screen.sendStopButton.waitForPredicate("isEnabled == true", timeout: 5.0)
     }
-
-    @MainActor
-    func testChatAndComposerTourChapter() {
-        app.launch()
-        let screen = ChatAndComposerScreen(app: app)
-        screen.runTourChapter(pacing: demoPacing)
-    }
 }

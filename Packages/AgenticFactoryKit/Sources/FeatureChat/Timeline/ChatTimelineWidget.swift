@@ -54,6 +54,7 @@ package struct ChatTimelineWidget: View {
         .onDisappear {
             scrollSpyStorage.cancelAllTasks()
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.timeline)
     }
 }

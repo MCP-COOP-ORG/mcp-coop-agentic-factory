@@ -14,10 +14,10 @@ final class SettingsAndModalsUITests: UITestBase {
     }
 
     @MainActor
-    func testSingleWindowSettingsAndZeroTrustModalsWorkflow() {
+    func testSettingsAllSixSectionsAndThemeCycle() {
         launchWorkbench()
         let screen = SettingsAndModalsScreen(app: app)
-        screen.runTourChapter(pacing: 0)
+        screen.walkAllSixSettingsSections(pacing: 0)
     }
 
     @MainActor

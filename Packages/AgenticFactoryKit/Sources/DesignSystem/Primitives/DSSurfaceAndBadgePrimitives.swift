@@ -305,7 +305,8 @@ package struct DSEmptyState: View {
         }
         .padding(DSSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: hasTextBlock || actionTitle != nil ? .contain : .ignore)
+        .accessibilityAddTraits(hasTextBlock || actionTitle != nil ? [] : .isImage)
         .optionalAccessibilityIdentifier(accessibilityID)
     }
 

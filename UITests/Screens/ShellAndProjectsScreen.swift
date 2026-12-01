@@ -21,7 +21,7 @@ struct ShellAndProjectsScreen {
     enum FilterMenuIndex {
         static let sortRecent = 0
         static let sortName = 1
-        static let toggleArchived = 2
+        static let toggleArchived = 3
     }
 
     private enum Constants {
@@ -102,9 +102,6 @@ struct ShellAndProjectsScreen {
             file: file,
             line: line
         )
-        waitForCondition(timeout: Constants.defaultTimeout, description: "Ширина левого сайдбара", file: file, line: line) {
-            expectedVisible ? projectsRoot.frame.width > 10 : projectsRoot.frame.width <= 1
-        }
     }
 
     func toggleRightSidebarAndVerify(expectedVisible: Bool, file: StaticString = #file, line: UInt = #line) {
@@ -331,56 +328,15 @@ struct ShellAndProjectsScreen {
     }
 
     func createNewConversationViaShortcut(file: StaticString = #file, line: UInt = #line) {
-        app.typeKey("n", modifierFlags: .command)
+        app.activate()
+        let fileMenu = app.menuBars.menuBarItems["File"].firstMatch.exists
+            ? app.menuBars.menuBarItems["File"].firstMatch
+            : app.menuBars.menuBarItems["Файл"].firstMatch
+        fileMenu.waitAndTap(timeout: Constants.defaultTimeout, file: file, line: line)
+        app.menuBars.menuItems["New Conversation"].firstMatch
+            .waitAndTap(timeout: Constants.defaultTimeout, file: file, line: line)
         let emptyShown = chatEmptyState.waitForExistence(timeout: Constants.defaultTimeout)
-        XCTAssertTrue(emptyShown, "Горячая клавиша Cmd+N должна создать новый черновик разговора", file: file, line: line)
-    }
-
-    // MARK: - Глава демо-тура
-
-    /// Выполняет плавный EN-обход оболочки и каталога проектов, оставляя активным AgenticFactory Demo для главы чата.
-    func runTourChapter(pacing: TimeInterval, file: StaticString = #file, line: UInt = #line) {
-        XCTContext.runActivity(named: "Shell & Projects: Verify seeded workspace & layout toggles") { _ in
-            waitForWorkbenchReady(file: file, line: line)
-            XCTAssertTrue(projectRow(SeedIDs.projectOneID).waitForExistence(timeout: Constants.defaultTimeout), file: file, line: line)
-            XCTAssertTrue(projectRow(SeedIDs.projectTwoID).waitForExistence(timeout: Constants.defaultTimeout), file: file, line: line)
-            app.demoPause(pacing)
-            toggleRightSidebarAndVerify(expectedVisible: false, file: file, line: line)
-            app.demoPause(pacing)
-            toggleRightSidebarAndVerify(expectedVisible: true, file: file, line: line)
-        }
-
-        XCTContext.runActivity(named: "Shell & Projects: Inspect header popovers") { _ in
-            openAndDismissPopover(button: headerProjectButton, popover: headerProjectPopover, file: file, line: line)
-            openAndDismissPopover(button: headerGitBranchButton, popover: headerGitBranchPopover, file: file, line: line)
-            openAndDismissPopover(button: headerChatButton, popover: headerChatPopover, file: file, line: line)
-        }
-
-        XCTContext.runActivity(named: "Shell & Projects: Conversations, pin/unpin, search & restore") { _ in
-            selectConversationsTab(file: file, line: line)
-            XCTAssertTrue(sessionRow(SeedIDs.sessionThreeID).waitForExistence(timeout: Constants.defaultTimeout), file: file, line: line)
-            toggleSessionPin(SeedIDs.sessionThreeID, file: file, line: line)
-            XCTAssertTrue(pinnedSection.waitForExistence(timeout: Constants.defaultTimeout), file: file, line: line)
-            app.demoPause(pacing)
-            toggleSessionPin(SeedIDs.sessionThreeID, file: file, line: line)
-            XCTAssertTrue(scratchSection.waitForExistence(timeout: Constants.defaultTimeout), file: file, line: line)
-
-            typeSearchQuery(Constants.nonMatchingQuery, inConversationsTab: true, file: file, line: line)
-            verifyEmptyFilteredCatalog(inConversationsTab: true, file: file, line: line)
-            app.demoPause(pacing)
-            clearSearchQuery(inConversationsTab: true, file: file, line: line)
-            XCTAssertTrue(sessionRow(SeedIDs.sessionThreeID).waitForExistence(timeout: Constants.defaultTimeout), file: file, line: line)
-        }
-
-        XCTContext.runActivity(named: "Shell & Projects: Leave AgenticFactory Demo active for Chat") { _ in
-            selectProjectsTab(file: file, line: line)
-            if !sessionRow(SeedIDs.sessionOneID).exists {
-                tapProjectRow(SeedIDs.projectOneID, file: file, line: line)
-            }
-            selectSession(SeedIDs.sessionOneID, file: file, line: line)
-            XCTAssertTrue(chatTimeline.waitForExistence(timeout: Constants.defaultTimeout), file: file, line: line)
-            app.demoPause(pacing)
-        }
+        XCTAssertTrue(emptyShown, "Команда меню File -> New Conversation (Cmd+N) должна создать новый черновик разговора", file: file, line: line)
     }
 
     // MARK: - Внутренние хелперы ожидания

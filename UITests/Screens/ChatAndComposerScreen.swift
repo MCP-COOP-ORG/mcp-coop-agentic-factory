@@ -418,44 +418,4 @@ struct ChatAndComposerScreen {
 
     // MARK: - Глава демо-тура
 
-    /// Выполняет сценарий главы демо-тура (EN): лента, @-меню, /plan, /grill-me и отправка промпта.
-    @discardableResult
-    func runTourChapter(
-        pacing: TimeInterval,
-        file: StaticString = #file,
-        line: UInt = #line
-    ) -> Self {
-        XCTContext.runActivity(named: "Chat: Inspect Seeded Timeline & Steps Accordion") { _ in
-            ensureChatTimelineVisible(file: file, line: line)
-            XCTAssertTrue(
-                firstTurnBubble.waitForExistence(timeout: Constants.defaultTimeout),
-                "Сидированная лента должна содержать хотя бы один ход",
-                file: file,
-                line: line
-            )
-            verifyStepsAccordionToggle(file: file, line: line)
-            verifyAnchorRailIfVisible(file: file, line: line)
-            app.demoPause(pacing)
-        }
-
-        XCTContext.runActivity(named: "Composer: @mention Palette & Permission Mode") { _ in
-            openAtMentionPaletteAndDismiss(file: file, line: line)
-            switchPermissionMode(to: "requestReview", file: file, line: line)
-            switchPermissionMode(to: "defaultMode", file: file, line: line)
-            app.demoPause(pacing)
-        }
-
-        XCTContext.runActivity(named: "Composer: Interactive /plan & /grill-me Modes") { _ in
-            activateAndDismissStickySlashMode(commandKeyword: Constants.planKeyword, file: file, line: line)
-            activateAndDismissStickySlashMode(commandKeyword: Constants.grillMeKeyword, file: file, line: line)
-            app.demoPause(pacing)
-        }
-
-        XCTContext.runActivity(named: "Composer: Send Offline Demo Prompt") { _ in
-            focusAndTypePrompt(Constants.tourDemoPrompt, file: file, line: line)
-            sendPromptAndVerifyOfflineMockReply(Constants.tourDemoPrompt, file: file, line: line)
-            app.demoPause(pacing)
-        }
-        return self
-    }
 }

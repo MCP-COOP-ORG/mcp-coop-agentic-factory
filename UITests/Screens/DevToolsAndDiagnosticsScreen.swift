@@ -370,39 +370,4 @@ struct DevToolsAndDiagnosticsScreen {
         app.element(menuButtonID).waitAndTap(timeout: Metrics.defaultTimeout, file: file, line: line)
         app.element(restoreItemID).waitAndTap(timeout: Metrics.defaultTimeout, file: file, line: line)
     }
-
-    // MARK: - Tour Chapter
-
-    /// Выполняет плавный демонстрационный проход по терминалу, Source Control, артефактам, логам и аудиту безопасности.
-    func runTourChapter(pacing: TimeInterval) {
-        XCTContext.runActivity(named: "DevTools & Diagnostics Walkthrough") { _ in
-            switchBottomDockToTerminal()
-            app.demoPause(pacing)
-
-            switchBottomDockToPrompt()
-            app.demoPause(pacing)
-
-            selectChangesTab()
-            exerciseChangesFiltersAndSort(seededFilePath: "Package.swift")
-            app.demoPause(pacing)
-
-            openDiffViewer(forFilePath: "Package.swift")
-            app.demoPause(pacing)
-            selectFileInsideDiffViewer(path: "README.md")
-            app.demoPause(pacing)
-            closeDiffViewer()
-            app.demoPause(pacing)
-
-            selectArtifactsTab()
-            exerciseArtifactsFiltersSortAndGroupToggle(seededFileName: "plan.md")
-            app.demoPause(pacing)
-
-            openSecurityAuditViaHeaderBadge()
-            app.demoPause(pacing)
-
-            exerciseAllLogFiltersAndSort()
-            openClearLogsPopoverAndCancel()
-            app.demoPause(pacing)
-        }
-    }
 }

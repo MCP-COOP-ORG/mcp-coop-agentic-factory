@@ -158,20 +158,13 @@ final class ShellAndProjectsUITests: UITestBase {
         screen.createNewConversationViaButton()
 
         screen.selectProjectsTab()
+        if !screen.sessionRow(ShellAndProjectsScreen.SeedIDs.sessionOneID).exists {
+            screen.tapProjectRow(ShellAndProjectsScreen.SeedIDs.projectOneID)
+        }
         screen.selectSession(ShellAndProjectsScreen.SeedIDs.sessionOneID)
         screen.chatEmptyState.waitForPredicate("exists == false", timeout: Constants.defaultTimeout)
         XCTAssertTrue(screen.chatTimeline.waitForExistence(timeout: Constants.defaultTimeout))
 
         screen.createNewConversationViaShortcut()
-    }
-
-    @MainActor
-    func testShellAndProjectsTourChapter() {
-        app.launch()
-        let screen = ShellAndProjectsScreen(app: app)
-        screen.runTourChapter(pacing: demoPacing)
-
-        XCTAssertTrue(screen.chatTimeline.exists, "После главы тура должен оставаться открытым чат активной сессии")
-        XCTAssertTrue(screen.projectRow(ShellAndProjectsScreen.SeedIDs.projectOneID).exists)
     }
 }

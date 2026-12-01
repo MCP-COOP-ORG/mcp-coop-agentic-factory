@@ -258,6 +258,7 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
                 }
                 .padding(DSSpacing.xs)
             }
+            .accessibilityElement(children: .contain)
             .optionalAccessibilityIdentifier(popoverAccessibilityID)
         }
     }

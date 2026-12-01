@@ -64,6 +64,7 @@ struct AgenticFactoryApp: App {
             AppRootView(bootstrapper: bootstrapper)
                 .onAppear {
                     appDelegate.environment = bootstrapper.environment
+                    expandMainWindowToVisibleScreenFrame()
                 }
         }
         .defaultSize(
@@ -74,6 +75,17 @@ struct AgenticFactoryApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             WorkbenchSidebarCommands(container: bootstrapper.environment)
+        }
+    }
+
+    private func expandMainWindowToVisibleScreenFrame() {
+        Task { @MainActor in
+            guard let window = NSApplication.shared.windows.first(where: { $0.canBecomeMain }),
+                  let screen = window.screen ?? NSScreen.main
+            else {
+                return
+            }
+            window.setFrame(screen.visibleFrame, display: true)
         }
     }
 }

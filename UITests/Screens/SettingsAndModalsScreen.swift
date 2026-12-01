@@ -358,16 +358,6 @@ struct SettingsAndModalsScreen {
         verifyAndResolveEscalationModal(allowOnce: false, pacing: pacing, timeout: timeout, file: file, line: line)
     }
 
-    // MARK: - Demo Tour Chapter (EN-only)
-
-    /// Глава единого EN-тура: все Zero-Trust модалки в сессии + обход всех 6 разделов Settings.
-    func runTourChapter(pacing: TimeInterval) {
-        XCTContext.runActivity(named: "Settings & Zero-Trust Modals") { _ in
-            exerciseAllZeroTrustModalsInSession(pacing: pacing)
-            walkAllSixSettingsSections(pacing: pacing)
-        }
-    }
-
     // MARK: - Private Helpers
 
     private func cycleEnabledSegments(

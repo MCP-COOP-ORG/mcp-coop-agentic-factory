@@ -4,7 +4,7 @@
 #  Единые команды разработки (Debug), автоформатирования, 6-контурной верификации (Verify) и поставки (Release / Ship)
 #
 
-.PHONY: prep format audit deadcode verify install run install-new run-new ship ship-open ui-test record-tour
+.PHONY: prep format audit deadcode verify install run install-new run-new ship ship-open ui-test
 
 ## Подготовить компактный бриф, TOC и API-шапку модуля (пример: make prep MODULE=FeatureChat)
 prep:
@@ -47,8 +47,4 @@ ship-open: verify run
 ## Запуск нативных macOS UI-тестов таргета UITests
 ui-test:
 	@xcodebuild test -project agentic-factory.xcodeproj -scheme AgenticFactoryApp -only-testing:UITests
-
-## Запуск демонстрационного видео-тура интерфейса с управляемым темпом MCP_COOP_DEMO_PACING
-record-tour:
-	@TEST_RUNNER_MCP_COOP_UI_DEMO_SEED=1 TEST_RUNNER_MCP_COOP_UI_LOCALE=en TEST_RUNNER_MCP_COOP_DEMO_PACING=1.0 xcodebuild test -project agentic-factory.xcodeproj -scheme AgenticFactoryApp -only-testing:UITests
 
