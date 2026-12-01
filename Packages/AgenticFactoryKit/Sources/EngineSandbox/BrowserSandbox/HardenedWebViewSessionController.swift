@@ -104,10 +104,10 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         initialHorizonMode: BrowserNetworkHorizonMode = .externalWeb,
         proxyEndpoint: SandboxEgressProxyEndpoint? = nil,
         domainAuthorizer: SandboxDomainAuthorizationHandler? = nil,
-        artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
+        artifactStore: any SessionArtifactStoring = SessionArtifactStore.ephemeralFallback(),
         domBridge: IsolatedDOMSnapshotBridge? = nil,
         dlpScrubber: OutputDLPScrubber = OutputDLPScrubber(),
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
+        auditLogger: any SecurityAuditLogging? = nil,
         securityPolicyProvider: (@MainActor () -> ProjectSecurityPolicy)? = nil,
         downloadApprovalHandler: QuarantinedWebDownloadHandler.DownloadApprovalHandler? = nil,
         viewportSize: CGSize = CGSize(
@@ -125,7 +125,10 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
         self.artifactStore = artifactStore
         self.domBridge = domBridge ?? IsolatedDOMSnapshotBridge(dlpScrubber: dlpScrubber, auditLogger: auditLogger)
         self.viewportSize = viewportSize
-        self.uploadStagingDirectoryURL = SandboxTokens.browserUploadStagingDirectoryURL(sessionID: sessionID)
+        self.uploadStagingDirectoryURL = SandboxTokens.browserUploadStagingDirectoryURL(
+            sessionID: sessionID,
+            sessionsRootURL: artifactStore.sessionsRootURL
+        )
 
         let configuration = WKWebViewConfiguration()
         let ephemeralStore = WKWebsiteDataStore.nonPersistent()

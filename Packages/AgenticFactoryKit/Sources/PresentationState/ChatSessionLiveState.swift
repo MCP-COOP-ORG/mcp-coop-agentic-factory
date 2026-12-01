@@ -39,8 +39,6 @@ package final class SessionLiveStateModel {
     package var liveActorActivities: [ChatLiveActorActivity] = []
     package var pendingUndoConfirmation: ConversationUndoConfirmationState?
     package var pendingLearnProposal: HarnessLearnProposal?
-    package var activeSandboxContourBadge: ActiveSandboxContourBadge = .initial
-    package var blockedSecurityEventsCount: Int = 0
     package var queuedPrompts: [QueuedPromptItem] = []
     package var isQueuePaused: Bool = false
     package var activeUserMessageID: UUID?

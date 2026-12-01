@@ -63,14 +63,19 @@ struct ZeroTrustCompositionIntegrationTests {
         let afterRevoke = try await settingsPort.loadSettings()
         #expect(afterRevoke.projectSecurityPolicy.allowedEgressDomains.isEmpty)
 
+        let sessionID = UUID()
         await services.auditLogger.record(
             SecurityAuditEvent(
+                sessionID: sessionID,
                 kind: .ssrfBlocked,
                 summary: "Blocked loopback SSRF attempt",
                 target: "127.0.0.1"
             )
         )
-        let auditEvents = try await diagnosticsPort.loadSecurityAuditEvents(nil)
+        let unscopedAuditEvents = try await diagnosticsPort.loadSecurityAuditEvents(nil)
+        #expect(unscopedAuditEvents.isEmpty)
+
+        let auditEvents = try await diagnosticsPort.loadSecurityAuditEvents(sessionID)
         #expect(auditEvents.contains { $0.kind == .ssrfBlocked })
     }
 
@@ -92,12 +97,23 @@ struct ZeroTrustCompositionIntegrationTests {
             environmentOverride: [CompositionEnvironmentTokens.disableKeychain: "1"]
         )
         let workbench = WorkbenchStateContainer.makePreviewMock()
+        let activeSessionID = try #require(workbench.projects.selectedSessionID)
         let binder = RuntimeEventStreamBinder(services: services, workbench: workbench)
         binder.start()
         defer { binder.stop() }
 
+        // Событие без sessionID не должно попадать в активную сессию.
         await services.auditLogger.record(
             SecurityAuditEvent(
+                sessionID: nil,
+                kind: .egressDomainBlocked,
+                summary: "Unscoped host event",
+                target: "denied.example.test"
+            )
+        )
+        await services.auditLogger.record(
+            SecurityAuditEvent(
+                sessionID: activeSessionID,
                 kind: .dlpSecretRedacted,
                 summary: "Redacted token in test",
                 target: "run_command.stdout"
@@ -112,7 +128,7 @@ struct ZeroTrustCompositionIntegrationTests {
         }
 
         #expect(workbench.diagnostics.securityAuditEvents.contains { $0.kind == .dlpSecretRedacted })
-        #expect(workbench.chatSession.blockedSecurityEventsCount >= 1)
+        #expect(!workbench.diagnostics.securityAuditEvents.contains { $0.sessionID == nil })
     }
 
     @Test

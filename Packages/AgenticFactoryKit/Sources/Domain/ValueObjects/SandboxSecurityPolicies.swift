@@ -270,30 +270,3 @@ package struct SecurityAuditEvent: Identifiable, Codable, Sendable, Equatable, H
         self.metadata = metadata
     }
 }
-
-/// Компактное состояние живого UI-бейджа активного контура изоляции и счётчика угроз.
-package struct ActiveSandboxContourBadge: Codable, Sendable, Equatable, Hashable {
-    package static let initial = ActiveSandboxContourBadge(
-        tier: .seatbeltProcess,
-        isShadowDryRunActive: false,
-        blockedThreatsCount: 0,
-        latestEventKind: nil
-    )
-
-    package let tier: SandboxTier
-    package let isShadowDryRunActive: Bool
-    package let blockedThreatsCount: Int
-    package let latestEventKind: SecurityAuditEventKind?
-
-    package init(
-        tier: SandboxTier,
-        isShadowDryRunActive: Bool = false,
-        blockedThreatsCount: Int = 0,
-        latestEventKind: SecurityAuditEventKind? = nil
-    ) {
-        self.tier = tier
-        self.isShadowDryRunActive = isShadowDryRunActive
-        self.blockedThreatsCount = max(0, blockedThreatsCount)
-        self.latestEventKind = latestEventKind
-    }
-}

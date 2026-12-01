@@ -48,7 +48,6 @@ package struct RunCommandToolDependencies: Sendable {
     package var zeroSecretEnvironmentProvider: RunCommandToolExecutor.ZeroSecretEnvironmentProvider?
     package var dlpScrubber: any OutputDLPScrubbing?
     package var quotaProvider: RunCommandToolExecutor.QuotaProvider?
-    package var onContourBadgeUpdated: RunCommandToolExecutor.ContourBadgeHandler?
     package var auditLogger: any SecurityAuditLogging?
 
     package init(
@@ -68,8 +67,7 @@ package struct RunCommandToolDependencies: Sendable {
         zeroSecretEnvironmentProvider: RunCommandToolExecutor.ZeroSecretEnvironmentProvider? = nil,
         dlpScrubber: any OutputDLPScrubbing? = OutputDLPScrubber(),
         quotaProvider: RunCommandToolExecutor.QuotaProvider? = nil,
-        onContourBadgeUpdated: RunCommandToolExecutor.ContourBadgeHandler? = nil,
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
+        auditLogger: any SecurityAuditLogging? = nil
     ) {
         self.sandboxExecutor = sandboxExecutor
         self.seatbeltRuntime = seatbeltRuntime
@@ -87,7 +85,6 @@ package struct RunCommandToolDependencies: Sendable {
         self.zeroSecretEnvironmentProvider = zeroSecretEnvironmentProvider
         self.dlpScrubber = dlpScrubber
         self.quotaProvider = quotaProvider
-        self.onContourBadgeUpdated = onContourBadgeUpdated
         self.auditLogger = auditLogger
     }
 }

@@ -181,14 +181,6 @@ package extension ChatSessionStore {
         set { mutateLiveState(for: activeSessionID) { $0.pendingLearnProposal = newValue } }
     }
 
-    var activeSandboxContourBadge: ActiveSandboxContourBadge {
-        activeLiveState.activeSandboxContourBadge
-    }
-
-    var blockedSecurityEventsCount: Int {
-        activeLiveState.blockedSecurityEventsCount
-    }
-
     var queuedPrompts: [QueuedPromptItem] {
         activeLiveState.queuedPrompts
     }
@@ -372,50 +364,6 @@ package extension ChatSessionStore {
             if state.thinkingActorsByCode[actorTag.code] != nil {
                 state.thinkingActorsByCode.removeValue(forKey: actorTag.code)
             }
-        }
-    }
-
-    func updateSandboxContourBadge(_ badge: ActiveSandboxContourBadge, sessionID: UUID? = nil) {
-        let targetSessionID = sessionID ?? activeSessionID
-        mutateLiveState(for: targetSessionID) { state in
-            if state.activeSandboxContourBadge != badge {
-                state.activeSandboxContourBadge = badge
-            }
-            if state.blockedSecurityEventsCount != badge.blockedThreatsCount {
-                state.blockedSecurityEventsCount = badge.blockedThreatsCount
-            }
-        }
-    }
-
-    func updateActiveSandboxTier(
-        _ tier: SandboxTier,
-        isShadowDryRunActive: Bool = false,
-        sessionID: UUID? = nil
-    ) {
-        let targetSessionID = sessionID ?? activeSessionID
-        mutateLiveState(for: targetSessionID) { state in
-            let nextBadge = ActiveSandboxContourBadge(
-                tier: tier,
-                isShadowDryRunActive: isShadowDryRunActive,
-                blockedThreatsCount: state.blockedSecurityEventsCount,
-                latestEventKind: state.activeSandboxContourBadge.latestEventKind
-            )
-            if state.activeSandboxContourBadge != nextBadge {
-                state.activeSandboxContourBadge = nextBadge
-            }
-        }
-    }
-
-    func recordBlockedSecurityEvent(kind: SecurityAuditEventKind? = nil, sessionID: UUID? = nil) {
-        let targetSessionID = sessionID ?? activeSessionID
-        mutateLiveState(for: targetSessionID) { state in
-            state.blockedSecurityEventsCount += 1
-            state.activeSandboxContourBadge = ActiveSandboxContourBadge(
-                tier: state.activeSandboxContourBadge.tier,
-                isShadowDryRunActive: state.activeSandboxContourBadge.isShadowDryRunActive,
-                blockedThreatsCount: state.blockedSecurityEventsCount,
-                latestEventKind: kind ?? state.activeSandboxContourBadge.latestEventKind
-            )
         }
     }
 

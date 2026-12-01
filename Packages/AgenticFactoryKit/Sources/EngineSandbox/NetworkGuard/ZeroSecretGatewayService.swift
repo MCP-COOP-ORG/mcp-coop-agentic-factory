@@ -104,7 +104,7 @@ package actor ZeroSecretGatewayService {
         bindings: [ZeroSecretServiceBinding] = [],
         secretProvider: @escaping ZeroSecretKeychainProvider,
         urlSession: URLSession? = nil,
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
+        auditLogger: any SecurityAuditLogging? = nil
     ) {
         self.bindingsByID = Dictionary(uniqueKeysWithValues: bindings.map { ($0.serviceID, $0) })
         self.secretProvider = secretProvider

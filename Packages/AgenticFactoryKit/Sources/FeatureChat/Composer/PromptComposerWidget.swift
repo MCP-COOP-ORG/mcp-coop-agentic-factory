@@ -3,15 +3,14 @@
 // BOUNDARIES: Потребляет PromptComposerStore и ChatSessionStore; инжектирует LeadingControlAccessory без связи с FeatureSourceControl.
 // CONTEXT: Центральный композер промпта рабочей области, связывающий ввод текста, автодополнение команд и вложения файлов.
 
-package import Domain
 package import SwiftUI
 internal import UniformTypeIdentifiers
 import DesignSystem
+import Domain
 import PresentationState
 
 package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
     private let showsControlBar: Bool
-    private let onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)?
     private let leadingControlAccessory: LeadingControlAccessory
 
     @Environment(PromptComposerStore.self) private var composerStore
@@ -23,11 +22,9 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
 
     package init(
         showsControlBar: Bool = true,
-        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil,
         @ViewBuilder leadingControlAccessory: () -> LeadingControlAccessory
     ) {
         self.showsControlBar = showsControlBar
-        self.onPermissionModeSelected = onPermissionModeSelected
         self.leadingControlAccessory = leadingControlAccessory()
     }
 
@@ -55,7 +52,6 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
                 DSDivider()
 
                 PromptComposerControlBarView(
-                    onPermissionModeSelected: onPermissionModeSelected,
                     onSubmit: {
                         dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
                     }
@@ -266,11 +262,8 @@ private struct PromptAutocompletePanelHostView: View {
 }
 
 package extension PromptComposerWidget where LeadingControlAccessory == EmptyView {
-    init(
-        showsControlBar: Bool = true,
-        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil
-    ) {
-        self.init(showsControlBar: showsControlBar, onPermissionModeSelected: onPermissionModeSelected) {
+    init(showsControlBar: Bool = true) {
+        self.init(showsControlBar: showsControlBar) {
             EmptyView()
         }
     }

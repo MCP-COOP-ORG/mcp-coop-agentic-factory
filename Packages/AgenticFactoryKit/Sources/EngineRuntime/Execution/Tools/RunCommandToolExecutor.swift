@@ -33,7 +33,6 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
     package typealias ShadowDeltaHandler = @Sendable (ShadowExecutionDelta) async -> Void
     package typealias QuotaProvider = @Sendable () async -> SandboxResourceQuota
     package typealias ZeroSecretEnvironmentProvider = @Sendable () async -> [String: String]
-    package typealias ContourBadgeHandler = @Sendable (ActiveSandboxContourBadge) async -> Void
 
     package let kind: AgentToolKind = .runCommand
     private let dependencies: RunCommandToolDependencies
@@ -100,10 +99,6 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
 
     private var quotaProvider: QuotaProvider? {
         dependencies.quotaProvider
-    }
-
-    private var onContourBadgeUpdated: ContourBadgeHandler? {
-        dependencies.onContourBadgeUpdated
     }
 
     private var auditLogger: any SecurityAuditLogging? {
@@ -222,14 +217,6 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             rawResult,
             sessionID: context.sessionID,
             tier: selectedTier
-        )
-        await onContourBadgeUpdated?(
-            ActiveSandboxContourBadge(
-                tier: selectedTier,
-                isShadowDryRunActive: stagedNotice != nil,
-                blockedThreatsCount: 0,
-                latestEventKind: nil
-            )
         )
         readCacheStore?.invalidateBranchOnCommandOrCompaction(
             sessionID: context.sessionID,

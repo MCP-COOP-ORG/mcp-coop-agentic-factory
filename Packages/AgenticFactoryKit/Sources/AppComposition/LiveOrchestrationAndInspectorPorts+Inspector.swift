@@ -189,17 +189,12 @@ extension LiveOrchestrationAndInspectorPorts {
         sessionEventStore: JSONLSessionEventStore,
         sessionID: UUID?
     ) async -> [SecurityAuditEvent] {
-        let events = await logger.loadRecentEvents()
-        guard let sessionID else { return events }
+        guard let sessionID else { return [] }
         let clearedAfter = await (try? sessionEventStore.loadManifest(sessionID: sessionID))?.securityAuditClearedAt
-        return events.filter { event in
-            let matchesSession = event.sessionID == nil || event.sessionID == sessionID
-            guard matchesSession else { return false }
-            if let clearedAfter {
-                return event.timestamp > clearedAfter
-            }
-            return true
-        }
+        return await logger.loadRecentEvents(
+            forSessionID: sessionID,
+            after: clearedAfter
+        )
     }
 
     private static func handleRevertFile(

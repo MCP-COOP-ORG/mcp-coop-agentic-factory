@@ -68,6 +68,8 @@ package struct PromptComposerActionPort {
     package var cleanupTemporaryAttachment: @Sendable (_ fileURL: URL) async -> Void
     package var startVoiceRecording: VoiceStartHandler
     package var stopVoiceRecording: @MainActor () async -> Void
+    package var persistLocalPermissionMode: @MainActor (_ sessionID: UUID, _ mode: AgentLocalPermissionMode) async
+        -> Void
 
     package init(
         loadAutocompleteCatalogs: @escaping @MainActor (_ sessionID: UUID?) async throws
@@ -76,13 +78,18 @@ package struct PromptComposerActionPort {
             -> [ComposerAttachmentDraft] = { _ in [] },
         cleanupTemporaryAttachment: @escaping @Sendable (_ fileURL: URL) async -> Void = { _ in },
         startVoiceRecording: @escaping VoiceStartHandler = { _ in },
-        stopVoiceRecording: @escaping @MainActor () async -> Void = {}
+        stopVoiceRecording: @escaping @MainActor () async -> Void = {},
+        persistLocalPermissionMode: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ mode: AgentLocalPermissionMode
+        ) async -> Void = { _, _ in }
     ) {
         self.loadAutocompleteCatalogs = loadAutocompleteCatalogs
         self.pickAttachmentFiles = pickAttachmentFiles
         self.cleanupTemporaryAttachment = cleanupTemporaryAttachment
         self.startVoiceRecording = startVoiceRecording
         self.stopVoiceRecording = stopVoiceRecording
+        self.persistLocalPermissionMode = persistLocalPermissionMode
     }
 
     package static let noop = PromptComposerActionPort()
@@ -138,6 +145,7 @@ package final class PromptComposerStore: SessionScopedStore {
     @ObservationIgnored var inlineInsertedMentionIDs: Set<String> = []
     @ObservationIgnored var dismissedTriggerSignature: String?
     @ObservationIgnored var draftAccessOrder: [UUID] = []
+    @ObservationIgnored private var persistPermissionModeTasksBySessionID: [UUID: Task<Void, Never>] = [:]
 
     private func updateSubmissionState() {
         let nextCanSubmit = draftText.trimmedNonEmpty != nil || !attachments.isEmpty
@@ -150,10 +158,22 @@ package final class PromptComposerStore: SessionScopedStore {
         }
     }
 
-    /// Принудительно откатывает режим `Турбо` на `По умолчанию`, если образ Micro-VM не готов.
-    /// Синхронизирует локальный режим разрешений композера через явный UDF-интент.
+    /// Синхронизирует локальный режим разрешений композера и сохраняет его в манифест активной сессии.
     package func syncLocalPermissionMode(_ mode: AgentLocalPermissionMode) {
+        guard localPermissionMode != mode else { return }
         localPermissionMode = mode
+        guard let sessionID = activeSessionID else { return }
+        if var cachedDraft = draftsBySessionID[sessionID] {
+            cachedDraft.localPermissionMode = mode
+            draftsBySessionID[sessionID] = cachedDraft
+        }
+        let previousTask = persistPermissionModeTasksBySessionID[sessionID]
+        previousTask?.cancel()
+        persistPermissionModeTasksBySessionID[sessionID] = Task { [port] in
+            _ = await previousTask?.value
+            guard !Task.isCancelled else { return }
+            await port.persistLocalPermissionMode(sessionID, mode)
+        }
     }
 
     package func enforceMicroVMGating(isMicroVMReady: Bool) {

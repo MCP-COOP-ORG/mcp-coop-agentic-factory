@@ -12386,40 +12386,6 @@
         }
       }
     },
-    "shell.contourBadge.shadowDryRun": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shadow Dry-Run"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Теневой прогон Shadow"
-          }
-        }
-      }
-    },
-    "shell.contourBadge.threatsBlockedFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld blocked"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заблокировано: %lld"
-          }
-        }
-      }
-    },
     "sidebar.archived.folderTitle": {
       "comment": "Title of the collapsible Archived conversations folder in the sidebar",
       "extractionState": "manual",

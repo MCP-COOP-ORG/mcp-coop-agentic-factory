@@ -21,6 +21,9 @@ package struct SessionArtifactIngestResult: Sendable, Equatable {
 
 /// Контракт карантинного хранения и обнаружения артефактов сессии.
 package protocol SessionArtifactStoring: Sendable {
+    /// Корневая директория сессий, внутри которой изолируются карантинные артефакты и staging-каталоги.
+    var sessionsRootURL: URL { get }
+
     func ingestExternalFiles(
         _ fileURLs: [URL],
         sessionID: UUID,

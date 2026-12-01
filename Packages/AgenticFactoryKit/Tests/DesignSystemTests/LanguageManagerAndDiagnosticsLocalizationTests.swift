@@ -311,14 +311,6 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             assertBilingualDistinct { AppStrings.ZeroTrust.ociStatusTitle(status, manager: $0) }
         }
 
-        assertBilingualDistinct { AppStrings.ZeroTrust.contourBadgeTitle(.initial, manager: $0) }
-        assertBilingualDistinct {
-            AppStrings.ZeroTrust.contourBadgeTitle(
-                ActiveSandboxContourBadge(tier: .seatbeltProcess, isShadowDryRunActive: true),
-                manager: $0
-            )
-        }
-        assertBilingualDistinct { AppStrings.ZeroTrust.contourThreatsBlocked(3, manager: $0) }
         assertBilingualDistinct { AppStrings.ZeroTrust.formattedMemoryMB(1024, manager: $0) }
         assertBilingualDistinct { AppStrings.ZeroTrust.formattedOutputBytes(524_288, manager: $0) }
     }

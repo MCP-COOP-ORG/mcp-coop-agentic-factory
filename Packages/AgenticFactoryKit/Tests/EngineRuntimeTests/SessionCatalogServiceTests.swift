@@ -273,6 +273,11 @@ struct SessionCatalogServiceTests {
 }
 
 private struct NoopArtifactStore: SessionArtifactStoring {
+    var sessionsRootURL: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("mcp-coop-noop-sessions", isDirectory: true)
+    }
+
     func ingestExternalFiles(
         _ fileURLs: [URL],
         sessionID: UUID,

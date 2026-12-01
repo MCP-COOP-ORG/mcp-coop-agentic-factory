@@ -77,7 +77,7 @@ package final class IsolatedDOMSnapshotBridge {
         maxValuePreviewCharacters: Int = SandboxTokens.browserDOMMaxValuePreviewCharacters,
         maxVisibleTextCharacters: Int = SandboxTokens.browserDOMMaxVisibleTextCharacters,
         dlpScrubber: OutputDLPScrubber = OutputDLPScrubber(),
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
+        auditLogger: any SecurityAuditLogging? = nil
     ) {
         self.contentWorld = WKContentWorld.world(name: contentWorldName)
         self.maxInteractiveElements = max(BridgeTokens.minimumInteractiveElements, maxInteractiveElements)

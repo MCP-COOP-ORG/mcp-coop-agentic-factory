@@ -71,9 +71,6 @@ package struct DiagnosticsLogsWidget: View {
                 }
             }
         )
-        .task(id: diagnosticsStore.activeSessionID) {
-            await diagnosticsStore.loadSecurityAuditEvents()
-        }
     }
 
     private var filterHeaderRow: some View {

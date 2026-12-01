@@ -61,8 +61,8 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         downloadPolicy: BrowserDownloadPolicy = .quarantineWithApproval,
         downloadPolicyProvider: (@MainActor () -> BrowserDownloadPolicy)? = nil,
         downloadApprovalHandler: DownloadApprovalHandler? = nil,
-        artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
+        artifactStore: any SessionArtifactStoring = SessionArtifactStore.ephemeralFallback(),
+        auditLogger: any SecurityAuditLogging? = nil,
         stagingDirectoryURL: URL? = nil,
         redirectValidator: @escaping @MainActor (URL) -> Result<URL, BrowserSandboxError>,
         onArtifactQuarantined: @escaping @MainActor (AgentArtifactItem) -> Void,
@@ -76,7 +76,10 @@ package final class QuarantinedWebDownloadHandler: NSObject {
         self.artifactStore = artifactStore
         self.auditLogger = auditLogger
         self.stagingDirectoryURL = stagingDirectoryURL
-            ?? SandboxTokens.browserDownloadStagingDirectoryURL(sessionID: sessionID)
+            ?? SandboxTokens.browserDownloadStagingDirectoryURL(
+                sessionID: sessionID,
+                sessionsRootURL: artifactStore.sessionsRootURL
+            )
         self.redirectValidator = redirectValidator
         self.onArtifactQuarantined = onArtifactQuarantined
         self.onDownloadRejected = onDownloadRejected

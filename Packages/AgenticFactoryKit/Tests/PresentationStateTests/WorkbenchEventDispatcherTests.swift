@@ -130,7 +130,19 @@ struct WorkbenchEventDispatcherTests {
         )
         container.dispatcher.reduce(.securityAudit(auditEvent))
         #expect(container.diagnostics.securityAuditEvents.count == 1)
-        #expect(container.chatSession.liveStateBySessionID[TestTokens.sessionID]?.blockedSecurityEventsCount == 1)
+
+        // События без sessionID и из чужой сессии не должны просачиваться в активную сессию.
+        container.dispatcher.reduce(.securityAudit(SecurityAuditEvent(
+            sessionID: nil,
+            kind: .egressDomainBlocked,
+            summary: "Unscoped event"
+        )))
+        container.dispatcher.reduce(.securityAudit(SecurityAuditEvent(
+            sessionID: UUID(),
+            kind: .ssrfBlocked,
+            summary: "Foreign session event"
+        )))
+        #expect(container.diagnostics.securityAuditEvents.count == 1)
     }
 
     @Test

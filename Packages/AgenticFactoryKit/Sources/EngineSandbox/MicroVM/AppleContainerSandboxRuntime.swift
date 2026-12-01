@@ -82,7 +82,7 @@ package actor AppleContainerSandboxRuntime: SandboxRuntimePort {
     package init(
         imageManager: OCIImageManager = .shared,
         executor: any MicroVMCommandExecuting = NativeContainerizationExecutor(),
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
+        auditLogger: any SecurityAuditLogging? = nil
     ) {
         self.imageManager = imageManager
         self.executor = executor

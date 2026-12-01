@@ -3,9 +3,9 @@
 // BOUNDARIES: Чистая SwiftUI-вьюха поверх DesignSystem без локальных цветов и теней; не импортирует FeatureSourceControl.
 // CONTEXT: Встраивается в PromptComposerWidget, объединяя контролы черновика, переключатели режимов и инжектируемый LeadingControlAccessory.
 
-package import Domain
 package import SwiftUI
 import DesignSystem
+import Domain
 import PresentationState
 
 private enum ControlBarPopoverTokens {
@@ -14,7 +14,6 @@ private enum ControlBarPopoverTokens {
 }
 
 package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View {
-    private let onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)?
     private let onSubmit: (() -> Void)?
     private let leadingControlAccessory: LeadingControlAccessory
 
@@ -28,11 +27,9 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
     @State private var showPermissionPopover = false
 
     package init(
-        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil,
         onSubmit: (() -> Void)? = nil,
         @ViewBuilder leadingControlAccessory: () -> LeadingControlAccessory
     ) {
-        self.onPermissionModeSelected = onPermissionModeSelected
         self.onSubmit = onSubmit
         self.leadingControlAccessory = leadingControlAccessory()
     }
@@ -243,7 +240,6 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             return
         }
         composerStore.syncLocalPermissionMode(mode)
-        onPermissionModeSelected?(mode)
     }
 
     private func permissionTone(_ mode: AgentLocalPermissionMode) -> DSTone {
@@ -339,14 +335,8 @@ private struct SubmitAndStopActionClusterView: View {
 }
 
 package extension PromptComposerControlBarView where LeadingControlAccessory == EmptyView {
-    init(
-        onPermissionModeSelected: ((AgentLocalPermissionMode) -> Void)? = nil,
-        onSubmit: (() -> Void)? = nil
-    ) {
-        self.init(
-            onPermissionModeSelected: onPermissionModeSelected,
-            onSubmit: onSubmit
-        ) {
+    init(onSubmit: (() -> Void)? = nil) {
+        self.init(onSubmit: onSubmit) {
             EmptyView()
         }
     }

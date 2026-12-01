@@ -305,24 +305,8 @@ package final class WorkbenchEventDispatcher {
     }
 
     private func handleSecurityAuditEvent(_ auditEvent: SecurityAuditEvent) {
-        if let eventSessionID = auditEvent.sessionID {
-            chatSession?.recordBlockedSecurityEvent(kind: auditEvent.kind, sessionID: eventSessionID)
-            if let tier = auditEvent.tier {
-                let current = chatSession?.liveStateBySessionID[eventSessionID]?
-                    .activeSandboxContourBadge ?? .initial
-                chatSession?.updateSandboxContourBadge(
-                    ActiveSandboxContourBadge(
-                        tier: tier,
-                        isShadowDryRunActive: current.isShadowDryRunActive,
-                        blockedThreatsCount: current.blockedThreatsCount,
-                        latestEventKind: current.latestEventKind
-                    ),
-                    sessionID: eventSessionID
-                )
-            }
-            guard activeSessionID == eventSessionID else { return }
-        } else {
-            chatSession?.recordBlockedSecurityEvent(kind: auditEvent.kind)
+        guard let eventSessionID = auditEvent.sessionID, activeSessionID == eventSessionID else {
+            return
         }
         diagnostics?.appendSecurityAuditEvent(auditEvent)
     }

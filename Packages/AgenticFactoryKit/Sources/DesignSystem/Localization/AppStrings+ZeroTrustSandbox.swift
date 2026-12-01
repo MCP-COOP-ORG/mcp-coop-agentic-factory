@@ -229,21 +229,5 @@ package extension AppStrings {
                 AppStrings.tr("diagnostics.securityAudit.kind.microVMFailClosed", manager: manager)
             }
         }
-
-        // MARK: - Live Contour Badge
-
-        package static func contourBadgeTitle(
-            _ badge: ActiveSandboxContourBadge,
-            manager: LanguageManager? = nil
-        ) -> String {
-            if badge.isShadowDryRunActive {
-                return AppStrings.tr("shell.contourBadge.shadowDryRun", manager: manager)
-            }
-            return AppStrings.sandboxTierBadge(badge.tier, manager: manager)
-        }
-
-        package static func contourThreatsBlocked(_ count: Int, manager: LanguageManager? = nil) -> String {
-            AppStrings.trFormat("shell.contourBadge.threatsBlockedFormat", manager: manager, count)
-        }
     }
 }

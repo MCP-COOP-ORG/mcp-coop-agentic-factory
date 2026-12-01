@@ -21,13 +21,16 @@ package extension DiagnosticsStore {
         }
     }
 
-    /// Загружает сохранённый журнал аудита безопасности через `DiagnosticsActionPort`.
+    /// Загружает сохранённый журнал аудита безопасности через `DiagnosticsActionPort` с защитой от гонок переключения.
     func loadSecurityAuditEvents() async {
+        let requestedSessionID = activeSessionID
         lastErrorMessage = nil
         do {
-            let loaded = try await port.loadSecurityAuditEvents(activeSessionID)
+            let loaded = try await port.loadSecurityAuditEvents(requestedSessionID)
+            guard activeSessionID == requestedSessionID else { return }
             securityAuditEvents = sortAndLimitSecurityAuditEvents(loaded)
         } catch {
+            guard activeSessionID == requestedSessionID else { return }
             lastErrorMessage = formatError(error)
         }
     }

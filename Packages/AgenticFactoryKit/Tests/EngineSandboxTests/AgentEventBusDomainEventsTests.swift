@@ -144,6 +144,65 @@ struct AgentEventBusDomainEventsTests {
             }
         }
     }
+
+    @Test
+    func `SecurityAuditLedgerStore isolates sessions, excludes nil sessionID, and avoids window starvation`(
+    ) async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SecurityAuditIsolation-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = SecurityAuditLedgerStore(fileURL: tempDir.appendingPathComponent("security-audit.jsonl"))
+        let sessionA = UUID()
+        let sessionB = UUID()
+
+        // Записываем событие для Сессии B, затем событие без sessionID и 5 шумных событий для Сессии A.
+        let oldEventB = SecurityAuditEvent(
+            timestamp: Date(timeIntervalSince1970: 100),
+            sessionID: sessionB,
+            kind: .egressDomainBlocked,
+            summary: "Session B old event"
+        )
+        let freshEventB = SecurityAuditEvent(
+            timestamp: Date(timeIntervalSince1970: 200),
+            sessionID: sessionB,
+            kind: .ssrfBlocked,
+            summary: "Session B fresh event"
+        )
+        await store.record(oldEventB)
+        await store.record(freshEventB)
+        await store.record(SecurityAuditEvent(
+            timestamp: Date(timeIntervalSince1970: 250),
+            sessionID: nil,
+            kind: .egressDomainBlocked,
+            summary: "Unscoped event"
+        ))
+        for index in 0 ..< 5 {
+            await store.record(SecurityAuditEvent(
+                timestamp: Date(timeIntervalSince1970: Double(300 + index)),
+                sessionID: sessionA,
+                kind: .pathBoundaryBlocked,
+                summary: "Session A burst \(index)"
+            ))
+        }
+
+        // При limit == 2 шум Сессии A не должен вытеснить события Сессии B, а nil-событие не должно попасть никому.
+        let loadedB = await store.loadRecentEvents(forSessionID: sessionB, limit: 2)
+        #expect(loadedB.map(\.id) == [oldEventB.id, freshEventB.id])
+
+        // Watermark after отсекает старое событие Сессии B.
+        let loadedBAfterWatermark = await store.loadRecentEvents(
+            forSessionID: sessionB,
+            after: Date(timeIntervalSince1970: 150),
+            limit: 10
+        )
+        #expect(loadedBAfterWatermark.map(\.id) == [freshEventB.id])
+
+        let loadedA = await store.loadRecentEvents(forSessionID: sessionA, limit: 2)
+        #expect(loadedA.count == 2)
+        #expect(loadedA.allSatisfy { $0.sessionID == sessionA })
+    }
 }
 
 private struct DomainEventFixtures {

@@ -67,7 +67,6 @@ enum UITestAccessibilityIDs {
         static let headerChatPopover = scopedID("shell", "header.chatPopover")
         static let headerProjectSearchField = scopedID("shell", "header.projectSearchField")
         static let headerNewProjectButton = scopedID("shell", "header.newProjectButton")
-        static let headerSandboxContourBadge = scopedID("shell", "header.sandboxContourBadge")
 
         static func leadingSidebarTab(_ rawSlug: String) -> String {
             scopedID("shell", "leadingSidebar.tab", item: rawSlug)

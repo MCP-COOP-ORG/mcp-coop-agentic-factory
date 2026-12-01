@@ -262,23 +262,4 @@ struct ZeroTrustSandboxStoresTests {
         #expect(store.filteredLogFeedItems.count == 2)
         #expect(store.filteredLogFeedItems.allSatisfy { $0.filterKind == .security })
     }
-
-    @Test
-    func `ChatSessionStore tracks activeSandboxContourBadge and blockedSecurityEventsCount`() {
-        let store = ChatSessionStore()
-        #expect(store.activeSandboxContourBadge == .initial)
-        #expect(store.blockedSecurityEventsCount == 0)
-
-        store.updateActiveSandboxTier(.microVMContainer, isShadowDryRunActive: true)
-        store.recordBlockedSecurityEvent(kind: .secretExfiltrationAttempt)
-
-        #expect(store.activeSandboxContourBadge.tier == .microVMContainer)
-        #expect(store.activeSandboxContourBadge.isShadowDryRunActive)
-        #expect(store.activeSandboxContourBadge.latestEventKind == .secretExfiltrationAttempt)
-        #expect(store.blockedSecurityEventsCount == 1)
-
-        store.clearActiveSession()
-        #expect(store.activeSandboxContourBadge == .initial)
-        #expect(store.blockedSecurityEventsCount == 0)
-    }
 }

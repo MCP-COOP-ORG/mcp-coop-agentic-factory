@@ -82,7 +82,7 @@ package actor SandboxEgressProxyService: SandboxEgressProxying {
         initialAllowedDomains: Set<String> = [],
         allowedLoopbackPorts: Set<UInt16> = [],
         domainAuthorizationHandler: SandboxDomainAuthorizationHandler? = nil,
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared
+        auditLogger: any SecurityAuditLogging? = nil
     ) {
         self.sessionAllowedDomains = Set(initialAllowedDomains.map(Self.normalizeDomain).filter { !$0.isEmpty })
         self.globalAllowedLoopbackPorts = allowedLoopbackPorts

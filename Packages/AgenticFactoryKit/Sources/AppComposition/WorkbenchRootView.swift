@@ -48,10 +48,7 @@ public struct WorkbenchRootView: View {
                 workbench.modalRouter.present(.settings())
             },
             headerCenter: {
-                WorkbenchHeaderBreadcrumbsView {
-                    layoutState.isRightSidebarOpen = true
-                    Task { await workbench.diagnostics.loadSecurityAuditEvents() }
-                }
+                WorkbenchHeaderBreadcrumbsView()
             },
             leadingSidebar: {
                 TabbedCardContainer(
@@ -96,11 +93,7 @@ public struct WorkbenchRootView: View {
                     bottomBar: { activeTab in
                         switch activeTab {
                         case .prompt:
-                            PromptComposerControlBarView(
-                                onPermissionModeSelected: { mode in
-                                    workbench.promptComposer.syncLocalPermissionMode(mode)
-                                }
-                            )
+                            PromptComposerControlBarView()
                         case .terminal:
                             WorkspaceTerminalControlBarView()
                         }
@@ -108,12 +101,7 @@ public struct WorkbenchRootView: View {
                 ) { activeTab in
                     switch activeTab {
                     case .prompt:
-                        PromptComposerWidget(
-                            showsControlBar: false,
-                            onPermissionModeSelected: { mode in
-                                workbench.promptComposer.syncLocalPermissionMode(mode)
-                            }
-                        )
+                        PromptComposerWidget(showsControlBar: false)
                     case .terminal:
                         WorkspaceTerminalWidget(showsStatusBar: false)
                     }

@@ -264,29 +264,6 @@ package final class RuntimeEventStreamBinder {
         )
 
         await workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
-        let isMicroVMReady = await services.ociImageManager.currentStatus().isReady
-        guard !Task.isCancelled, workbench.projects.selectedSessionID == sessionID else { return }
-        let activeTier: SandboxTier = switch services.profileStore.sandboxRoutingPolicy {
-        case .preferMicroVM:
-            isMicroVMReady ? .microVMContainer : .seatbeltProcess
-        case .autoHybrid, .seatbeltOnly:
-            .seatbeltProcess
-        }
-        let liveState = workbench.chatSession.liveStateBySessionID[sessionID]
-        let currentBadge = liveState?.activeSandboxContourBadge ?? .initial
-        let blockedThreatsCount = max(
-            liveState?.blockedSecurityEventsCount ?? 0,
-            workbench.diagnostics.blockedSecurityEventsCount
-        )
-        workbench.chatSession.updateSandboxContourBadge(
-            ActiveSandboxContourBadge(
-                tier: activeTier,
-                isShadowDryRunActive: currentBadge.isShadowDryRunActive,
-                blockedThreatsCount: blockedThreatsCount,
-                latestEventKind: currentBadge.latestEventKind
-            ),
-            sessionID: sessionID
-        )
     }
 
     package func scheduleDebouncedContextGraphRefresh(for sessionID: UUID?) {

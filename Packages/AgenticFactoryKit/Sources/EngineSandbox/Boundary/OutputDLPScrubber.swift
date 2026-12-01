@@ -82,7 +82,7 @@ private enum DLPScannerTokens {
 package struct OutputDLPScrubber: OutputDLPScrubbing, Sendable {
     private let auditLogger: any SecurityAuditLogging?
 
-    package init(auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared) {
+    package init(auditLogger: any SecurityAuditLogging? = nil) {
         self.auditLogger = auditLogger
     }
 

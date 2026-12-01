@@ -35,6 +35,14 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
         self.maxInlinePromptBytes = max(Self.minimumAllowedLimitBytes, maxInlinePromptBytes)
     }
 
+    /// Изолированный временный фолбэк для тестов и автономного создания без доступа к `~/.mcp-coop/sessions/`.
+    package static func ephemeralFallback() -> Self {
+        Self(
+            sessionsRootURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("mcp-coop-ephemeral-sessions", isDirectory: true)
+        )
+    }
+
     // MARK: - Прикрепление внешних файлов и запись сгенерированных артефактов
 
     package func ingestExternalFiles(

@@ -38,9 +38,9 @@ package final class BrowserSessionRegistry {
     package init(
         egressProxyService: any SandboxEgressProxying? = nil,
         egressProxyEndpointProvider: (@Sendable () async -> SandboxEgressProxyEndpoint?)? = nil,
-        artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
+        artifactStore: any SessionArtifactStoring = SessionArtifactStore.ephemeralFallback(),
         dlpScrubber: OutputDLPScrubber = OutputDLPScrubber(),
-        auditLogger: any SecurityAuditLogging? = SecurityAuditLedgerStore.shared,
+        auditLogger: any SecurityAuditLogging? = nil,
         securityPolicyProvider: (@MainActor () -> ProjectSecurityPolicy)? = nil,
         downloadApprovalHandler: QuarantinedWebDownloadHandler.DownloadApprovalHandler? = nil,
         maxLiveSessions: Int = SandboxTokens.maxLiveBrowserSessions,

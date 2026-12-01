@@ -13,8 +13,6 @@ package protocol SecurityAuditLogging: Sendable {
 
 /// Акторное append-only хранилище журнала безопасности (`~/.mcp-coop/audit/security-audit.jsonl`).
 package actor SecurityAuditLedgerStore: SecurityAuditLogging {
-    package static let shared = SecurityAuditLedgerStore()
-
     package nonisolated let fileURL: URL
     package nonisolated let maxFileBytes: Int
 
@@ -64,11 +62,7 @@ package actor SecurityAuditLedgerStore: SecurityAuditLogging {
         limit: Int = SandboxTokens.securityAuditDefaultLoadLimit
     ) async -> [SecurityAuditEvent] {
         await Task.yield()
-        guard limit > 0, FileManager.default.fileExists(atPath: fileURL.path),
-              let fileData = try? Data(contentsOf: fileURL) else {
-            return []
-        }
-        let lineSlices = fileData.split(separator: SandboxTokens.newlineByte, omittingEmptySubsequences: true)
+        let lineSlices = readAuditLineSlices(limit: limit)
         let tailSlices = lineSlices.suffix(limit)
         var events: [SecurityAuditEvent] = []
         events.reserveCapacity(tailSlices.count)
@@ -78,6 +72,41 @@ package actor SecurityAuditLedgerStore: SecurityAuditLogging {
             }
         }
         return events
+    }
+
+    /// Загружает последние события строго для указанной сессии (обратный проход с конца файла без вытеснения чужими
+    /// сессиями и без подмешивания событий с `sessionID == nil`).
+    package func loadRecentEvents(
+        forSessionID sessionID: UUID,
+        after clearedAfter: Date? = nil,
+        limit: Int = SandboxTokens.securityAuditDefaultLoadLimit
+    ) async -> [SecurityAuditEvent] {
+        await Task.yield()
+        let lineSlices = readAuditLineSlices(limit: limit)
+        var matchedReversed: [SecurityAuditEvent] = []
+        matchedReversed.reserveCapacity(min(limit, lineSlices.count))
+        for slice in lineSlices.reversed() {
+            guard let decoded = try? decoder.decode(SecurityAuditEvent.self, from: Data(slice)),
+                  decoded.sessionID == sessionID else {
+                continue
+            }
+            if let clearedAfter, decoded.timestamp <= clearedAfter {
+                continue
+            }
+            matchedReversed.append(decoded)
+            if matchedReversed.count >= limit {
+                break
+            }
+        }
+        return matchedReversed.reversed()
+    }
+
+    private func readAuditLineSlices(limit: Int) -> [Data.SubSequence] {
+        guard limit > 0, FileManager.default.fileExists(atPath: fileURL.path),
+              let fileData = try? Data(contentsOf: fileURL) else {
+            return []
+        }
+        return fileData.split(separator: SandboxTokens.newlineByte, omittingEmptySubsequences: true)
     }
 
     private func ensureAuditFileReady() throws {

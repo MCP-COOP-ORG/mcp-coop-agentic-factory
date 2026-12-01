@@ -193,6 +193,14 @@ enum LiveChatAndComposerPorts {
                 services.activeVoiceTranscriptionTask?.cancel()
                 services.activeVoiceTranscriptionTask = nil
                 await services.speechService.stopTranscribing()
+            },
+            persistLocalPermissionMode: { sessionID, mode in
+                guard !Task.isCancelled, let updated = await persistLocalPermissionModeOffMainActor(
+                    kernel: services.kernel,
+                    sessionID: sessionID,
+                    mode: mode
+                ), !Task.isCancelled else { return }
+                coordinator.workbench?.projects.upsertSessionManifest(updated)
             }
         )
     }
@@ -200,5 +208,18 @@ enum LiveChatAndComposerPorts {
     @concurrent
     private static func removeTemporaryAttachmentFile(at fileURL: URL) async {
         try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    @concurrent
+    private nonisolated static func persistLocalPermissionModeOffMainActor(
+        kernel: AgentKernel,
+        sessionID: UUID,
+        mode: AgentLocalPermissionMode
+    ) async -> AgentSessionManifest? {
+        try? await kernel.updateSessionManifest(sessionID: sessionID) { manifest in
+            var workspace = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot()
+            workspace.localPermissionMode = mode
+            manifest.workspaceSnapshot = workspace
+        }
     }
 }

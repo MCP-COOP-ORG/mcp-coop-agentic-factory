@@ -96,7 +96,7 @@ struct MultiSessionBinderIsolationTests {
         #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.activeModuleSlot == .execution)
         #expect(container.workbench.orchestration.liveActivity(for: sessionA).isMainAgentWorking == true)
 
-        // Событие аудита безопасности для Чата A не должно инкрементить счётчик активного Чата B.
+        // Событие аудита безопасности для Чата A не должно просачиваться в активный Чат B.
         await container.services.auditLogger.record(
             SecurityAuditEvent(
                 sessionID: sessionA,
@@ -107,15 +107,40 @@ struct MultiSessionBinderIsolationTests {
         )
         try await Task.sleep(for: .milliseconds(50))
 
-        #expect(container.workbench.chatSession.blockedSecurityEventsCount == 0)
-        #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.blockedSecurityEventsCount == 1)
+        #expect(container.workbench.diagnostics.securityAuditEvents.isEmpty)
 
-        // Возвращаемся в Чат A — черновик и накопленный прогресс на месте.
+        // Возвращаемся в Чат A — черновик, накопленный прогресс и событие аудита Чата A на месте.
         container.workbench.projects.selectSession(sessionA)
         await container.eventBinder.waitForPendingSessionReload()
 
         #expect(container.workbench.promptComposer.draftText == "Draft in Chat A")
         #expect(container.workbench.chatSession.streamingAssistantText == "Background chunk A")
+        #expect(container.workbench.diagnostics.securityAuditEvents.contains { $0.sessionID == sessionA })
+    }
+
+    @Test
+    func `LocalPermissionMode persists independently per session in AgentSessionManifest`() async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        let (sessionA, sessionB) = try await bootstrapTwoSessions(in: container)
+
+        // В Сессии B выбираем строгую проверку запросов.
+        container.workbench.promptComposer.syncLocalPermissionMode(.requestReview)
+        try await Task.sleep(for: .milliseconds(60))
+
+        // Переключаемся на Сессию A и выставляем Turbo.
+        container.workbench.projects.selectSession(sessionA)
+        await container.eventBinder.waitForPendingSessionReload()
+        #expect(container.workbench.promptComposer.localPermissionMode == .defaultMode)
+
+        container.workbench.promptComposer.syncLocalPermissionMode(.turbo)
+        try await Task.sleep(for: .milliseconds(60))
+
+        let manifestA = try await container.services.sessionEventStore.loadManifest(sessionID: sessionA)
+        let manifestB = try await container.services.sessionEventStore.loadManifest(sessionID: sessionB)
+        #expect(manifestA?.workspaceSnapshot?.localPermissionMode == .turbo)
+        #expect(manifestB?.workspaceSnapshot?.localPermissionMode == .requestReview)
     }
 
     @Test

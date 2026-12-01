@@ -35,11 +35,7 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
     }
 
     private func renderPrimaryFeatureWidgets(state: WorkbenchStateContainer) {
-        let composerWidget = PromptComposerWidget(
-            onPermissionModeSelected: { mode in
-                state.promptComposer.syncLocalPermissionMode(mode)
-            }
-        ) {
+        let composerWidget = PromptComposerWidget {
             WorkspaceCheckoutSelectorWidget()
         }
         renderInHost(ProjectsCatalogWidget(activeTab: .projects), state: state)

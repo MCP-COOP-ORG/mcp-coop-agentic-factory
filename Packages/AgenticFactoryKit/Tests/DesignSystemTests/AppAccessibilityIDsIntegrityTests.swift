@@ -16,7 +16,6 @@ struct AppAccessibilityIDsIntegrityTests {
             AppAccessibilityIDs.Chat.timeline,
             AppAccessibilityIDs.PromptComposer.textEditor,
             AppAccessibilityIDs.PromptComposer.sendStopButton,
-            AppAccessibilityIDs.Shell.headerSandboxContourBadge,
             AppAccessibilityIDs.Settings.ociStatusBadge,
             AppAccessibilityIDs.Settings.ociPullImageButton,
             AppAccessibilityIDs.Settings.ociRemoveImageButton,

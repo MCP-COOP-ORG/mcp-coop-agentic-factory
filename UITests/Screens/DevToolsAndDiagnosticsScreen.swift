@@ -196,10 +196,6 @@ struct DevToolsAndDiagnosticsScreen {
         app.element(UITestAccessibilityIDs.Diagnostics.artifactsRoot)
     }
 
-    var sandboxContourBadge: XCUIElement {
-        app.element(UITestAccessibilityIDs.Shell.headerSandboxContourBadge)
-    }
-
     var firstActivityLogEntry: XCUIElement {
         let prefix = UITestAccessibilityIDs.scopedID(Scope.diagnostics, "logs.entry") + "."
         return app.descendants(matching: .any)
@@ -324,12 +320,6 @@ struct DevToolsAndDiagnosticsScreen {
         app.element(UITestAccessibilityIDs.scopedID(Scope.diagnostics, "logs.clearConfirmButton"))
             .waitAndTap(timeout: Metrics.defaultTimeout, file: file, line: line)
         firstActivityLogEntry.waitForPredicate(ModalTokens.notExistsPredicate, timeout: Metrics.defaultTimeout, file: file, line: line)
-    }
-
-    func openSecurityAuditViaHeaderBadge(file: StaticString = #file, line: UInt = #line) {
-        sandboxContourBadge.waitAndTap(timeout: Metrics.defaultTimeout, file: file, line: line)
-        selectLogsTab(file: file, line: line)
-        XCTAssertTrue(firstSecurityAuditRow.waitForExistence(timeout: Metrics.defaultTimeout), file: file, line: line)
     }
 
     func verifyRightSidebarCollapsed(file: StaticString = #file, line: UInt = #line) {

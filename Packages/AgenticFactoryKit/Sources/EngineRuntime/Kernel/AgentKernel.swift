@@ -104,7 +104,7 @@ package actor AgentKernel {
         hookDispatcher: any AgentHookDispatching = HookPipelineDispatcher(),
         sessionStore: JSONLSessionEventStore = JSONLSessionEventStore(),
         projectConfigStore: ProjectConfigStore = ProjectConfigStore(),
-        artifactStore: any SessionArtifactStoring = SessionArtifactStore(),
+        artifactStore: any SessionArtifactStoring? = nil,
         telemetryStore: JSONLTelemetryStore = JSONLTelemetryStore(),
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
@@ -119,7 +119,7 @@ package actor AgentKernel {
         self.hookDispatcher = hookDispatcher
         self.sessionStore = sessionStore
         self.systemHarnessProvider = systemHarnessProvider
-        self.artifactStore = artifactStore
+        self.artifactStore = artifactStore ?? SessionArtifactStore(sessionsRootURL: sessionStore.sessionsRootURL)
         self.telemetryStore = telemetryStore
         self.promptCacheCoordinator = promptCacheCoordinator
         self.readCacheStore = readCacheStore

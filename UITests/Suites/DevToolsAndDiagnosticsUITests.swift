@@ -78,18 +78,18 @@ final class DevToolsAndDiagnosticsUITests: UITestBase {
     }
 
     @MainActor
-    func testDiagnosticsArtifactsAndHeaderSecurityAuditBadge() {
+    func testDiagnosticsArtifactsAndRightSidebarSecurityAuditLogs() {
         let screen = launchWorkbench()
 
         screen.selectArtifactsTab()
         screen.exerciseArtifactsFiltersSortAndGroupToggle(seededFileName: SeedFiles.planArtifact)
 
-        // Скрываем правую панель (ширина 0 + allowsHitTesting(false)) и проверяем открытие через sandboxContourBadge
-        app.element(UITestAccessibilityIDs.Shell.toggleRightSidebar)
-            .waitAndTap(timeout: Metrics.defaultTimeout)
+        // Скрываем правую панель (ширина 0 + allowsHitTesting(false)) и проверяем повторное открытие через кнопку сайдбара
+        let toggleRightSidebar = app.element(UITestAccessibilityIDs.Shell.toggleRightSidebar)
+        toggleRightSidebar.waitAndTap(timeout: Metrics.defaultTimeout)
         screen.verifyRightSidebarCollapsed()
 
-        screen.sandboxContourBadge.waitAndTap(timeout: Metrics.defaultTimeout)
+        toggleRightSidebar.waitAndTap(timeout: Metrics.defaultTimeout)
         screen.verifyRightSidebarExpanded()
         screen.selectLogsTab()
         XCTAssertTrue(
