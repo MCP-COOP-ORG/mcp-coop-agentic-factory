@@ -136,9 +136,9 @@ struct TelemetrySessionAnalyticsDeckView: View {
             ForEach(breakdown) { item in
                 HStack(spacing: DSSpacing.xxs) {
                     DSBadge(
-                        text: item.moduleKind.bracketedBadge,
-                        tone: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind),
-                        isMonospaced: true
+                        text: AppStrings.cognitiveNodeTitle(item.moduleKind, manager: languageManager),
+                        systemImage: AppSymbols.cognitiveNodeSymbol(for: item.moduleKind),
+                        tone: TelemetryChartThemeMapper.moduleTone(for: item.moduleKind)
                     )
                     Text(AgentTelemetryTokens.formatCompactTokens(item.tokens))
                         .font(DSTypography.monoCaption)

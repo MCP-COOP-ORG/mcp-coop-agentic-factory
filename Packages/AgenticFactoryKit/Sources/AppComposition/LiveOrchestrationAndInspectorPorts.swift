@@ -22,7 +22,7 @@ enum LiveOrchestrationAndInspectorPorts {
             removeModelFromSlot: makeAssignSlotModelHandler(services: services, add: false),
             setSubagentOverride: makeSubagentOverrideHandler(services: services, coordinator: coordinator),
             setSlotModelChain: makeSetSlotModelChainHandler(services: services),
-            resetSlotToGlobalDefault: makeResetSlotHandler(services: services),
+            resetSlotToCatalogDefault: makeResetSlotHandler(services: services),
             saveSubagentGridSnapshot: makeSaveGridSnapshotHandler(services: services),
             stopMainAgentCascade: makeStopMainAgentHandler(services: services, coordinator: coordinator)
         )
@@ -82,7 +82,21 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph,
         add: Bool
     ) -> OrchestrationActionPort.AssignSlotHandler {
-        { try await mutateModelSlot(store: services.modelCatalogStore, actorTag: $1, slot: $2, modelID: $3, add: add) }
+        { sessionID, actorTag, slot, modelID in
+            let updatedWorkspace = try await HarnessPersistenceCoordinator.mutateSlotModel(
+                SlotModelMutationRequest(
+                    sessionID: sessionID,
+                    actorTag: actorTag,
+                    slot: slot,
+                    modelID: modelID,
+                    add: add,
+                    sessionEventStore: services.sessionEventStore
+                )
+            )
+            if let sessionID {
+                await services.kernel.syncSessionWorkspaceSnapshot(updatedWorkspace, sessionID: sessionID)
+            }
+        }
     }
 
     private static func makeSaveMCPSecretHandler(
@@ -248,16 +262,18 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, AgentActorTag, AgentModelModuleKind, [UUID]) async throws -> Void {
         { sessionID, actorTag, slot, modelIDs in
-            try await HarnessPersistenceCoordinator.saveSlotModelChain(
+            let updatedWorkspace = try await HarnessPersistenceCoordinator.saveSlotModelChain(
                 SlotModelChainSaveRequest(
                     sessionID: sessionID,
                     actorTag: actorTag,
                     slot: slot,
                     modelIDs: modelIDs,
-                    sessionEventStore: services.sessionEventStore,
-                    modelCatalogStore: services.modelCatalogStore
+                    sessionEventStore: services.sessionEventStore
                 )
             )
+            if let sessionID {
+                await services.kernel.syncSessionWorkspaceSnapshot(updatedWorkspace, sessionID: sessionID)
+            }
         }
     }
 
@@ -265,13 +281,15 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, AgentActorTag, AgentModelModuleKind) async throws -> Void {
         { sessionID, actorTag, slot in
-            try await HarnessPersistenceCoordinator.resetSlotToGlobalDefault(
+            let updatedWorkspace = try await HarnessPersistenceCoordinator.resetSlotToCatalogDefault(
                 sessionID: sessionID,
                 actorTag: actorTag,
                 slot: slot,
-                sessionEventStore: services.sessionEventStore,
-                modelCatalogStore: services.modelCatalogStore
+                sessionEventStore: services.sessionEventStore
             )
+            if let sessionID {
+                await services.kernel.syncSessionWorkspaceSnapshot(updatedWorkspace, sessionID: sessionID)
+            }
         }
     }
 
@@ -362,30 +380,6 @@ enum LiveOrchestrationAndInspectorPorts {
     }
 
     @concurrent
-    private nonisolated static func mutateModelSlot(
-        store: ModelCatalogStore,
-        actorTag: AgentActorTag,
-        slot: AgentModelModuleKind,
-        modelID: UUID,
-        add: Bool
-    ) async throws {
-        var catalog = (try? store.loadCatalogConfiguration())
-            ?? LLMModelCatalogConfiguration()
-        var agentChains = catalog.moduleChainsByAgent[actorTag.code] ?? [:]
-        var chain = agentChains[slot.rawValue] ?? []
-        if add {
-            if !chain.contains(modelID) {
-                chain.append(modelID)
-            }
-            agentChains[slot.rawValue] = chain
-        } else {
-            chain.removeAll { $0 == modelID }
-            agentChains[slot.rawValue] = chain.isEmpty ? nil : chain
-        }
-        catalog.moduleChainsByAgent[actorTag.code] = agentChains
-        try store.saveCatalogConfiguration(catalog)
-    }
-
     private static func saveMCPServerConfiguration(
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox,
@@ -428,27 +422,5 @@ enum LiveOrchestrationAndInspectorPorts {
                 state: targetState
             )
         }
-    }
-
-    // MARK: - Вспомогательные функции маппинга
-
-    nonisolated static func mapModelChains(
-        from catalog: LLMModelCatalogConfiguration,
-        declaredAgents: [AgentActorTag]
-    ) -> [AgentActorTag: [AgentModelModuleKind: [UUID]]] {
-        var result: [AgentActorTag: [AgentModelModuleKind: [UUID]]] = [:]
-        for agent in declaredAgents {
-            guard let rawSlots = catalog.moduleChainsByAgent[agent.code] else { continue }
-            var typedSlots: [AgentModelModuleKind: [UUID]] = [:]
-            for slot in AgentModelModuleKind.allCases {
-                if let ids = rawSlots[slot.rawValue], !ids.isEmpty {
-                    typedSlots[slot] = ids
-                }
-            }
-            if !typedSlots.isEmpty {
-                result[agent] = typedSlots
-            }
-        }
-        return result
     }
 }

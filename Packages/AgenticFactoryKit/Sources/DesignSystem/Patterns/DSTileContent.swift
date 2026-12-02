@@ -46,6 +46,7 @@ package struct DSTileRingMetric: Equatable, Sendable {
 /// Единый inline-маркер в начале верхней строки (в одну линию с заголовком): круглый аватар или иконка.
 package enum DSTileTitleBadge: Equatable, Sendable {
     case monogram(text: String, tone: DSTone, isActive: Bool = false)
+    case symbolCircle(systemImage: String, tone: DSTone, isActive: Bool = false)
     case icon(systemImage: String, tone: DSTone)
 }
 
@@ -294,6 +295,8 @@ package struct DSTileContent: View {
         switch badge {
         case let .monogram(text, tone, isActive):
             DSAgentAvatar(label: text, tone: tone, size: avatarSize, isActive: isActive)
+        case let .symbolCircle(systemImage, tone, isActive):
+            DSAgentAvatar(systemImage: systemImage, tone: tone, size: avatarSize, isActive: isActive)
         case let .icon(systemImage, tone):
             Image(systemName: systemImage)
                 .font(.system(

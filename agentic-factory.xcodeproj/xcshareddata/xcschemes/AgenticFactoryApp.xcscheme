@@ -90,7 +90,7 @@
          <EnvironmentVariable
             key = "MCP_COOP_DISABLE_KEYCHAIN"
             value = "1"
-            isEnabled = "YES">
+            isEnabled = "NO">
          </EnvironmentVariable>
       </EnvironmentVariables>
    </LaunchAction>

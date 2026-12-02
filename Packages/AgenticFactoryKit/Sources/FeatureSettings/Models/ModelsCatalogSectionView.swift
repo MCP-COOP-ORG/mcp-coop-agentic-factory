@@ -172,9 +172,9 @@ struct ModelsCatalogSectionView: View {
         return VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             HStack(spacing: DSSpacing.xs) {
                 DSBadge(
-                    text: model.recommendedTag.bracketedBadge,
-                    tone: tagTone(for: model.recommendedTag),
-                    isMonospaced: true
+                    text: AppStrings.cognitiveNodeTitle(model.recommendedTag, manager: languageManager),
+                    systemImage: AppSymbols.cognitiveNodeSymbol(for: model.recommendedTag),
+                    tone: .cognitiveNodeTone(for: model.recommendedTag)
                 )
 
                 Text(model.title)
@@ -299,16 +299,5 @@ struct ModelsCatalogSectionView: View {
             accordionState = .editing(matched.id)
         }
         onScrollToAnchor(matched.id.uuidString)
-    }
-
-    private func tagTone(for kind: AgentModelModuleKind) -> DSTone {
-        switch kind {
-        case .thinking:
-            .violet
-        case .decision:
-            .teal
-        case .execution:
-            .accent
-        }
     }
 }

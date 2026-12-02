@@ -25,8 +25,8 @@ struct TelemetryChartThemeMapperTests {
         #expect(TelemetryChartThemeMapper.ringTone(for: .warning) == .warning)
         #expect(TelemetryChartThemeMapper.ringTone(for: .critical) == .danger)
 
-        #expect(TelemetryChartThemeMapper.moduleTone(for: .thinking) == .info)
-        #expect(TelemetryChartThemeMapper.moduleTone(for: .decision) == .violet)
+        #expect(TelemetryChartThemeMapper.moduleTone(for: .thinking) == .violet)
+        #expect(TelemetryChartThemeMapper.moduleTone(for: .decision) == .accent)
         #expect(TelemetryChartThemeMapper.moduleTone(for: .execution) == .teal)
 
         #expect(TelemetryChartThemeMapper.ringMiddleTone(for: .healthy) == .teal)

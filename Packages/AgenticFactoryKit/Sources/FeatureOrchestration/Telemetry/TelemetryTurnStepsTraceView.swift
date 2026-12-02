@@ -75,9 +75,9 @@ struct TelemetryTurnStepsTraceView: View {
     private func stepRow(_ step: TelemetryStepTraceRow) -> some View {
         HStack(spacing: DSSpacing.sm) {
             DSBadge(
-                text: step.moduleKind.bracketedBadge,
-                tone: TelemetryChartThemeMapper.moduleTone(for: step.moduleKind),
-                isMonospaced: true
+                text: AppStrings.cognitiveNodeTitle(step.moduleKind, manager: languageManager),
+                systemImage: AppSymbols.cognitiveNodeSymbol(for: step.moduleKind),
+                tone: TelemetryChartThemeMapper.moduleTone(for: step.moduleKind)
             )
             DSBadge(
                 text: step.agentActor.bracketedBadge,

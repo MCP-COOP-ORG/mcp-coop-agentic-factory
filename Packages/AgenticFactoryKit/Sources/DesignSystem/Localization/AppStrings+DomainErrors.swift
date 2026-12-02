@@ -54,7 +54,7 @@ package extension AppStrings {
             trFormat(
                 DomainErrorTokens.llmNoModelKey,
                 manager: manager,
-                module.bracketedBadge
+                AppStrings.cognitiveNodeTitle(module, manager: manager)
             )
         case let .missingAPIKey(modelTitle):
             trFormat(

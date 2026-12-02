@@ -119,24 +119,48 @@ extension AgentKernel {
         }
     }
 
+    /// Синхронизирует `workspaceSnapshot` активной сессии в памяти ядра после фоновых мутаций `manifest.json`.
+    package func syncSessionWorkspaceSnapshot(
+        _ workspaceSnapshot: SessionWorkspaceSnapshot?,
+        sessionID: UUID
+    ) {
+        guard sessions[sessionID] != nil else { return }
+        sessions[sessionID]?.manifest.workspaceSnapshot = workspaceSnapshot
+    }
+
+    /// Сохраняет манифест сессии, предварительно подтягивая актуальный `workspaceSnapshot` с диска (SSOT).
+    @discardableResult
+    func saveManifestPreservingWorkspaceSnapshot(
+        _ manifest: AgentSessionManifest,
+        preloadedDiskManifest: AgentSessionManifest? = nil
+    ) async throws -> AgentSessionManifest {
+        var merged = manifest
+        let diskManifest: AgentSessionManifest? = if let preloadedDiskManifest {
+            preloadedDiskManifest
+        } else {
+            try? await sessionStore.loadManifest(sessionID: manifest.sessionID)
+        }
+        if let latestWorkspace = diskManifest?.workspaceSnapshot {
+            merged.workspaceSnapshot = latestWorkspace
+        }
+        try await sessionStore.saveManifest(merged)
+        if sessions[merged.sessionID] != nil {
+            sessions[merged.sessionID]?.manifest = merged
+        }
+        return merged
+    }
+
     func touchSessionManifestTimestamp(sessionID: UUID, autoTitleFromPrompt prompt: String? = nil) async throws {
         touchSessionAccess(sessionID)
+        let diskManifest = try? await sessionStore.loadManifest(sessionID: sessionID)
         let cachedManifest = sessions[sessionID]?.manifest
-        let fallbackManifest: AgentSessionManifest? = if cachedManifest == nil {
-            try? await sessionStore.loadManifest(sessionID: sessionID)
-        } else {
-            nil
-        }
-        guard var manifest = cachedManifest ?? fallbackManifest else { return }
+        guard var manifest = cachedManifest ?? diskManifest else { return }
         manifest.updatedAt = Date()
         if let prompt, !manifest.isCustomTitle, let autoTitle = makeAutoTitle(from: prompt) {
             manifest.title = autoTitle
             manifest.isCustomTitle = true
         }
-        try await sessionStore.saveManifest(manifest)
-        if sessions[sessionID] != nil {
-            sessions[sessionID]?.manifest = manifest
-        }
+        try await saveManifestPreservingWorkspaceSnapshot(manifest, preloadedDiskManifest: diskManifest)
     }
 
     func makeAutoTitle(from prompt: String) -> String? {

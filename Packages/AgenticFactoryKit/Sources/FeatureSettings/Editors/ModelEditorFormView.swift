@@ -62,7 +62,8 @@ struct ModelEditorFormView: View {
         AgentModelModuleKind.allCases.map { kind in
             DSSegmentItem(
                 id: kind,
-                title: "\(kind.bracketedBadge) \(AppStrings.cognitiveNodeTitle(kind, manager: languageManager))"
+                title: AppStrings.cognitiveNodeTitle(kind, manager: languageManager),
+                systemImage: AppSymbols.cognitiveNodeSymbol(for: kind)
             )
         }
     }

@@ -283,7 +283,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
         }
 
         for node in AgentCognitiveNodeKind.allCases {
-            #expect(AppStrings.cognitiveNodeBadge(node) == node.bracketedBadge)
+            #expect(!AppSymbols.cognitiveNodeSymbol(for: node).isEmpty)
             assertBilingualDistinct { AppStrings.cognitiveNodeTitle(node, manager: $0) }
             assertBilingualDistinct { AppStrings.cognitiveNodeDescription(node, manager: $0) }
         }

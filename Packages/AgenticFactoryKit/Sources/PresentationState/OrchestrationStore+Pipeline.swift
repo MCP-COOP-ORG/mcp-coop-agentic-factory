@@ -255,12 +255,12 @@ package extension OrchestrationStore {
     }
 
     /// Сбрасывает локальное сессионное переопределение слота к глобальному профилю каталога.
-    func resetSlotToGlobalDefault(slot: AgentModelModuleKind) async {
+    func resetSlotToCatalogDefault(slot: AgentModelModuleKind) async {
         let capturedSessionID = activeSessionID
         lastErrorMessage = nil
         await performIfSessionActive(
             capturedSessionID,
-            operation: { try await self.port.resetSlotToGlobalDefault(capturedSessionID, .mainAgent, slot) },
+            operation: { try await self.port.resetSlotToCatalogDefault(capturedSessionID, .mainAgent, slot) },
             onSuccess: { _ in
                 var agentSlots = self.modelChainsByAgent[.mainAgent] ?? [:]
                 agentSlots.removeValue(forKey: slot)

@@ -111,7 +111,7 @@ struct PipelineLivePortsAndBinderTests {
         #expect(reloadedCodes == ["SA-3", "SA-2"])
         #expect(container.workbench.orchestration.sessionOverriddenSlots.contains(.thinking))
 
-        await container.workbench.orchestration.resetSlotToGlobalDefault(slot: .thinking)
+        await container.workbench.orchestration.resetSlotToCatalogDefault(slot: .thinking)
         #expect(!container.workbench.orchestration.sessionOverriddenSlots.contains(.thinking))
 
         await container.workbench.orchestration.loadOrchestration(for: sessionID)

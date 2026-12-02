@@ -264,6 +264,111 @@ struct DomainBridgeAndKeychainTests {
         }
     }
 
+    @Test
+    func `KeychainSecItemBackend migrates from legacy and deletes both stores without resurrection`() throws {
+        let dpStore = MutexBox<[String: Data]>([:])
+        let legacyStore = MutexBox<[String: Data]>([:])
+        let backend = makeDataProtectionMockBackend(
+            dpStore: dpStore,
+            legacyStore: legacyStore,
+            dpAvailable: true
+        )
+        let serviceName = "\(TestTokens.ephemeralLLMService).dp.\(UUID().uuidString)"
+        let service = MacOSKeychainService(
+            serviceName: serviceName,
+            useInMemoryWhenProfileOverridden: false,
+            backend: backend
+        )
+        let modelID = UUID()
+        // Записываем ключ напрямую в legacy-хранилище через fallback-драйвер.
+        let legacyOnlyBackend = makeDataProtectionMockBackend(
+            dpStore: dpStore,
+            legacyStore: legacyStore,
+            dpAvailable: false
+        )
+        let legacyWriter = MacOSKeychainService(
+            serviceName: serviceName,
+            useInMemoryWhenProfileOverridden: false,
+            backend: legacyOnlyBackend
+        )
+        try legacyWriter.saveAPIKey(TestTokens.sampleAPIKey, forModelID: modelID)
+        #expect(dpStore.withLock { $0.isEmpty })
+        #expect(legacyStore.withLock { $0.count } == 1)
+
+        // Холодный старт с DP мигрирует сейф из legacy в DP.
+        MacOSKeychainService.clearRuntimeCache()
+        #expect(try service.loadAPIKey(forModelID: modelID) == TestTokens.sampleAPIKey)
+        #expect(dpStore.withLock { $0.count } == 1)
+
+        // Удаление последнего ключа очищает и DP, и legacy — после рестарта ключ не воскресает.
+        try service.deleteAPIKey(forModelID: modelID)
+        #expect(dpStore.withLock { $0.isEmpty })
+        #expect(legacyStore.withLock { $0.isEmpty })
+
+        MacOSKeychainService.clearRuntimeCache()
+        #expect(try service.loadAPIKey(forModelID: modelID) == nil)
+    }
+
+    private func makeDataProtectionMockBackend(
+        dpStore: MutexBox<[String: Data]>,
+        legacyStore: MutexBox<[String: Data]>,
+        dpAvailable: Bool
+    ) -> KeychainSecItemBackend {
+        @Sendable func key(for query: [String: String]) -> String {
+            "\(query[kSecAttrService as String] ?? "")|\(query[kSecAttrAccount as String] ?? "")"
+        }
+        return KeychainSecItemBackend.makeDataProtectionAware(
+            driver: KeychainSecItemDriver(
+                exists: { query, isDP, _ in
+                    if isDP, !dpAvailable {
+                        return errSecMissingEntitlement
+                    }
+                    let store = isDP ? dpStore : legacyStore
+                    return store.withLock { $0[key(for: query)] != nil ? errSecSuccess : errSecItemNotFound }
+                },
+                update: { query, data, isDP in
+                    if isDP, !dpAvailable {
+                        return errSecMissingEntitlement
+                    }
+                    let store = isDP ? dpStore : legacyStore
+                    return store.withLock { dict in
+                        guard dict[key(for: query)] != nil else { return errSecItemNotFound }
+                        dict[key(for: query)] = data
+                        return errSecSuccess
+                    }
+                },
+                add: { query, data, isDP in
+                    if isDP, !dpAvailable {
+                        return errSecMissingEntitlement
+                    }
+                    let store = isDP ? dpStore : legacyStore
+                    store.withLock { $0[key(for: query)] = data }
+                    return errSecSuccess
+                },
+                copyMatching: { query, isDP, _ in
+                    if isDP, !dpAvailable {
+                        return (errSecMissingEntitlement, nil)
+                    }
+                    let store = isDP ? dpStore : legacyStore
+                    return store.withLock { dict in
+                        guard let value = dict[key(for: query)] else { return (errSecItemNotFound, nil) }
+                        return (errSecSuccess, value)
+                    }
+                },
+                delete: { query, isDP in
+                    if isDP, !dpAvailable {
+                        return errSecMissingEntitlement
+                    }
+                    let store = isDP ? dpStore : legacyStore
+                    return store.withLock { dict in
+                        guard dict.removeValue(forKey: key(for: query)) != nil else { return errSecItemNotFound }
+                        return errSecSuccess
+                    }
+                }
+            )
+        )
+    }
+
     private func makeMockKeychainBackend(
         backingDict: MutexBox<[String: Data]>,
         copyCalls: MutexBox<Int>

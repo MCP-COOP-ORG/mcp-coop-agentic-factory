@@ -215,6 +215,7 @@ extension LiveChatAndComposerPorts {
         )
         let prepared = await prepareTurnResourcesOffMainActor(
             TurnPreparationOffloadInput(
+                sessionID: manifest.sessionID,
                 authority: manifest.authority,
                 projectID: manifest.projectID,
                 fallbackProjects: uiSnapshot.fallbackProjects,
@@ -222,6 +223,7 @@ extension LiveChatAndComposerPorts {
                 ingestedAttachments: ingestedAttachments,
                 agentCatalogStore: services.agentCatalogStore,
                 modelCatalogStore: services.modelCatalogStore,
+                sessionEventStore: services.sessionEventStore,
                 projectConfigStore: services.projectConfigStore,
                 contextGraphScanner: services.contextGraphScanner,
                 artifactStore: services.artifactStore

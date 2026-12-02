@@ -89,7 +89,7 @@ struct OrchestrationStorePipelineTests {
                 setSlotModelChain: { _, _, _, chain in
                     recordedChains.append(chain)
                 },
-                resetSlotToGlobalDefault: { _, _, slot in
+                resetSlotToCatalogDefault: { _, _, slot in
                     resetSlots.append(slot)
                 }
             )
@@ -130,7 +130,7 @@ struct OrchestrationStorePipelineTests {
         #expect(emptySummary.resolvedModelIDs.isEmpty)
         #expect(emptySummary.degradationHint == .thinkingDisconnected)
 
-        await store.resetSlotToGlobalDefault(slot: .thinking)
+        await store.resetSlotToCatalogDefault(slot: .thinking)
         #expect(resetSlots == [.thinking])
         #expect(!store.sessionOverriddenSlots.contains(.thinking))
         let restoredSummary = store.slotSummary(for: .thinking, models: models, engineeringMode: .graph)

@@ -412,8 +412,8 @@ package actor AgentKernel {
         }
         session.manifest.authority = updatedAuthority
         session.manifest.updatedAt = Date()
-        try await sessionStore.saveManifest(session.manifest)
         sessions[sessionID] = session
+        try await saveManifestPreservingWorkspaceSnapshot(session.manifest)
         return updatedAuthority
     }
 

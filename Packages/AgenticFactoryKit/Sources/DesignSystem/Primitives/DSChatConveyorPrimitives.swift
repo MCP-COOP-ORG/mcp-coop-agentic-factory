@@ -24,12 +24,13 @@ package nonisolated enum DSAgentAvatarSize: Sendable {
     }
 }
 
-/// Круглый аватар с коротким кодом (`MA`, `SA1`…, `THK`, `DEC`, `EXC`), цветом роли и мягкой пульсацией.
+/// Круглый аватар с коротким кодом (`MA`, `SA1`…) или иконкой роли, цветом и мягкой пульсацией.
 package struct DSAgentAvatar: View, Equatable {
     private enum Tokens {
         static let regularFontRatio: CGFloat = 0.37
         static let compactFontRatio: CGFloat = 0.40
         static let microFontRatio: CGFloat = 0.44
+        static let symbolFontRatio: CGFloat = 0.48
         static let pulseRingExpansion: CGFloat = 3
         static let pulseMinOpacity: Double = 0.22
         static let pulseMaxOpacity: Double = 0.65
@@ -37,9 +38,14 @@ package struct DSAgentAvatar: View, Equatable {
         static let minLabelScaleFactor: CGFloat = 0.65
     }
 
+    private enum Content: Equatable {
+        case label(String)
+        case symbol(String)
+    }
+
     @Environment(\.theme) private var theme
 
-    private let label: String
+    private let content: Content
     private let tone: DSTone
     private let size: DSAgentAvatarSize
     private let isActive: Bool
@@ -50,14 +56,26 @@ package struct DSAgentAvatar: View, Equatable {
         size: DSAgentAvatarSize = .compact,
         isActive: Bool = false
     ) {
-        self.label = label
+        self.content = .label(label)
+        self.tone = tone
+        self.size = size
+        self.isActive = isActive
+    }
+
+    package init(
+        systemImage: String,
+        tone: DSTone,
+        size: DSAgentAvatarSize = .compact,
+        isActive: Bool = false
+    ) {
+        self.content = .symbol(systemImage)
         self.tone = tone
         self.size = size
         self.isActive = isActive
     }
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.label == rhs.label &&
+        lhs.content == rhs.content &&
             lhs.tone == rhs.tone &&
             lhs.size == rhs.size &&
             lhs.isActive == rhs.isActive
@@ -81,13 +99,20 @@ package struct DSAgentAvatar: View, Equatable {
                 Circle()
                     .strokeBorder(theme.subtleBorderColor(for: tone), lineWidth: DSStroke.subtle)
             )
-            .overlay(
-                Text(verbatim: label)
-                    .font(.system(size: diameter * fontRatio, weight: .bold, design: .rounded))
-                    .foregroundStyle(foreground)
-                    .minimumScaleFactor(Tokens.minLabelScaleFactor)
-                    .lineLimit(1)
-            )
+            .overlay {
+                switch content {
+                case let .symbol(systemImage):
+                    Image(systemName: systemImage)
+                        .font(.system(size: diameter * Tokens.symbolFontRatio, weight: .semibold))
+                        .foregroundStyle(foreground)
+                case let .label(label):
+                    Text(verbatim: label)
+                        .font(.system(size: diameter * fontRatio, weight: .bold, design: .rounded))
+                        .foregroundStyle(foreground)
+                        .minimumScaleFactor(Tokens.minLabelScaleFactor)
+                        .lineLimit(1)
+                }
+            }
             .overlay {
                 if isActive {
                     PhaseAnimator([false, true]) { isExpanded in

@@ -43,11 +43,7 @@ package extension AppStrings {
         static let transportHTTPDescKey = "mcp.transport.streamableHTTP.descriptionFormat"
     }
 
-    // MARK: - AgentCognitiveNodeKind ([THK] / [DEC] / [EXC])
-
-    static func cognitiveNodeBadge(_ kind: AgentCognitiveNodeKind) -> String {
-        kind.bracketedBadge
-    }
+    // MARK: - AgentCognitiveNodeKind (Thinking / Decision / Execution)
 
     static func cognitiveNodeTitle(_ kind: AgentCognitiveNodeKind, manager: LanguageManager? = nil) -> String {
         switch kind {

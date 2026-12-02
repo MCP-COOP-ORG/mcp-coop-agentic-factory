@@ -21,9 +21,6 @@ struct PipelineCognitiveModelsRowView: View {
         static let rowEstimatedHeight: CGFloat = 44
         static let fallbackPrefix = "+"
         static let subtitleSeparator = " · "
-        static let thinkingMonogram = "THK"
-        static let decisionMonogram = "DEC"
-        static let executionMonogram = "EXC"
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
@@ -139,7 +136,11 @@ struct PipelineCognitiveModelsRowView: View {
         )
 
         return DSTileModel(
-            titleBadge: .monogram(text: slotMonogram(for: slot), tone: slotMonogramTone(for: slot), isActive: isActive),
+            titleBadge: .symbolCircle(
+                systemImage: AppSymbols.cognitiveNodeSymbol(for: slot),
+                tone: .cognitiveNodeTone(for: slot),
+                isActive: isActive
+            ),
             title: title,
             subtitle: quickMetrics?.compactMetricsLine,
             subtitleIsMonospaced: true,
@@ -177,22 +178,6 @@ struct PipelineCognitiveModelsRowView: View {
             return .metric(text: "\(Tokens.fallbackPrefix)\(summary.resolvedModelIDs.count - 1)", tone: .info)
         }
         return nil
-    }
-
-    private func slotMonogram(for slot: AgentModelModuleKind) -> String {
-        switch slot {
-        case .thinking: Tokens.thinkingMonogram
-        case .decision: Tokens.decisionMonogram
-        case .execution: Tokens.executionMonogram
-        }
-    }
-
-    private func slotMonogramTone(for slot: AgentModelModuleKind) -> DSTone {
-        switch slot {
-        case .thinking: .violet
-        case .decision: .accent
-        case .execution: .teal
-        }
     }
 
     private func slotPopover(
@@ -242,7 +227,11 @@ struct PipelineCognitiveModelsRowView: View {
         isSessionOverride: Bool
     ) -> some View {
         HStack(spacing: DSSpacing.xs) {
-            DSBadge(text: slot.bracketedBadge, tone: .accent, isMonospaced: true)
+            DSBadge(
+                text: AppStrings.cognitiveNodeTitle(slot, manager: languageManager),
+                systemImage: AppSymbols.cognitiveNodeSymbol(for: slot),
+                tone: .cognitiveNodeTone(for: slot)
+            )
             Text(AppStrings.Orchestration.pipelineSlotModelsCount(activeCount, manager: languageManager))
                 .font(DSTypography.cardTitle)
                 .foregroundStyle(theme.textPrimary)
@@ -250,7 +239,7 @@ struct PipelineCognitiveModelsRowView: View {
             Spacer(minLength: .zero)
             if isSessionOverride {
                 Button {
-                    Task { await orchestrationStore.resetSlotToGlobalDefault(slot: slot) }
+                    Task { await orchestrationStore.resetSlotToCatalogDefault(slot: slot) }
                 } label: {
                     DSButtonLabel(
                         AppStrings.Orchestration.pipelineSlotResetToGlobal(manager: languageManager),

@@ -284,4 +284,46 @@ struct InfoTileListStateTests {
         #expect(state.items.first?.id == "B")
         #expect(state.items.first?.isActive == true)
     }
+
+    @Test
+    func `applyingSessionOverrides изолирует сессионные цепочки от глобальных и уважает пустой слот`() {
+        let hydrogen = LLMModelDescriptor(
+            title: "Gemini 4 Hydrogen",
+            provider: "Google Gemini",
+            modelIdentifier: "gemini-4-hydrogen",
+            recommendedTag: .thinking
+        )
+        let gemma = LLMModelDescriptor(
+            title: "Gemma 4 31B",
+            provider: "Google Gemini",
+            modelIdentifier: "gemma-4-31b-it",
+            recommendedTag: .thinking,
+            isDefault: true
+        )
+        let globalCatalog = LLMModelCatalogConfiguration(
+            models: [hydrogen, gemma],
+            moduleChainsByAgent: [
+                AgentActorTag.mainAgent.code: [AgentModelModuleKind.thinking.rawValue: [gemma.id]]
+            ]
+        )
+
+        // Без сессионных переопределений игнорирует устаревшую глобальную цепочку и использует автоподбор по роли.
+        let autoCatalog = globalCatalog.applyingSessionOverrides(nil)
+        #expect(autoCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [
+            hydrogen.id,
+            gemma.id
+        ])
+
+        // Явный выбор сессии (только Hydrogen) переопределяет автоподбор.
+        let sessionCatalog = globalCatalog.applyingSessionOverrides([
+            AgentActorTag.mainAgent.code: [AgentModelModuleKind.thinking.rawValue: [hydrogen.id]]
+        ])
+        #expect(sessionCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [hydrogen.id])
+
+        // Явно отключённый слот ([]) в сессии остаётся пустым и не откатывается к автоподбору.
+        let disconnectedCatalog = globalCatalog.applyingSessionOverrides([
+            AgentActorTag.mainAgent.code: [AgentModelModuleKind.thinking.rawValue: []]
+        ])
+        #expect(disconnectedCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking).isEmpty)
+    }
 }

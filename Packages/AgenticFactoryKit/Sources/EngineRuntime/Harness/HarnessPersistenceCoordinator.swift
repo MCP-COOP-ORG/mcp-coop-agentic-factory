@@ -7,29 +7,52 @@ package import Domain
 package import EngineSandbox
 package import Foundation
 
-/// Параметры сохранения цепочки моделей для слота агента (сессия или глобальный каталог).
+/// Параметры сохранения цепочки моделей для слота агента в манифест активной сессии.
 package struct SlotModelChainSaveRequest: Sendable {
     package let sessionID: UUID?
     package let actorTag: AgentActorTag
     package let slot: AgentModelModuleKind
     package let modelIDs: [UUID]
     package let sessionEventStore: JSONLSessionEventStore
-    package let modelCatalogStore: ModelCatalogStore
 
     package init(
         sessionID: UUID?,
         actorTag: AgentActorTag,
         slot: AgentModelModuleKind,
         modelIDs: [UUID],
-        sessionEventStore: JSONLSessionEventStore,
-        modelCatalogStore: ModelCatalogStore
+        sessionEventStore: JSONLSessionEventStore
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
         self.slot = slot
         self.modelIDs = modelIDs
         self.sessionEventStore = sessionEventStore
-        self.modelCatalogStore = modelCatalogStore
+    }
+}
+
+/// Параметры добавления или удаления одной модели в слоте агента активной сессии.
+package struct SlotModelMutationRequest: Sendable {
+    package let sessionID: UUID?
+    package let actorTag: AgentActorTag
+    package let slot: AgentModelModuleKind
+    package let modelID: UUID
+    package let add: Bool
+    package let sessionEventStore: JSONLSessionEventStore
+
+    package init(
+        sessionID: UUID?,
+        actorTag: AgentActorTag,
+        slot: AgentModelModuleKind,
+        modelID: UUID,
+        add: Bool,
+        sessionEventStore: JSONLSessionEventStore
+    ) {
+        self.sessionID = sessionID
+        self.actorTag = actorTag
+        self.slot = slot
+        self.modelID = modelID
+        self.add = add
+        self.sessionEventStore = sessionEventStore
     }
 }
 
@@ -64,36 +87,67 @@ package struct HarnessEntityToggleRequest: Sendable {
 
 /// Чистый неизолированный координатор чтения-модификации-записи конфигурации харнесса и слотов моделей.
 package enum HarnessPersistenceCoordinator {
-    /// Сохраняет цепочку моделей для слота в манифест сессии или в глобальный `ModelCatalogStore`.
+    /// Сохраняет цепочку моделей для слота строго в манифест активной сессии (не затрагивая глобальный `models.json`).
     @concurrent
-    package static func saveSlotModelChain(_ request: SlotModelChainSaveRequest) async throws {
+    @discardableResult
+    package static func saveSlotModelChain(
+        _ request: SlotModelChainSaveRequest
+    ) async throws -> SessionWorkspaceSnapshot? {
         try await updateSlotModelChain(
             sessionID: request.sessionID,
             actorTag: request.actorTag,
             slot: request.slot,
             modelIDs: request.modelIDs,
-            sessionEventStore: request.sessionEventStore,
-            modelCatalogStore: request.modelCatalogStore
+            sessionEventStore: request.sessionEventStore
         )
     }
 
-    /// Сбрасывает переопределение слота к глобальному значению по умолчанию.
+    /// Сбрасывает сессионное переопределение слота к автоподбору из каталога моделей.
     @concurrent
-    package static func resetSlotToGlobalDefault(
+    @discardableResult
+    package static func resetSlotToCatalogDefault(
         sessionID: UUID?,
         actorTag: AgentActorTag,
         slot: AgentModelModuleKind,
-        sessionEventStore: JSONLSessionEventStore,
-        modelCatalogStore: ModelCatalogStore
-    ) async throws {
+        sessionEventStore: JSONLSessionEventStore
+    ) async throws -> SessionWorkspaceSnapshot? {
         try await updateSlotModelChain(
             sessionID: sessionID,
             actorTag: actorTag,
             slot: slot,
             modelIDs: nil,
-            sessionEventStore: sessionEventStore,
-            modelCatalogStore: modelCatalogStore
+            sessionEventStore: sessionEventStore
         )
+    }
+
+    /// Добавляет или удаляет одну модель из цепочки слота в манифесте активной сессии.
+    /// Удаление последней модели сохраняет явный пустой список `[]` (отключённый слот), не сбрасывая в автоподбор.
+    @concurrent
+    @discardableResult
+    package static func mutateSlotModel(
+        _ request: SlotModelMutationRequest
+    ) async throws -> SessionWorkspaceSnapshot? {
+        try await mutateSessionWorkspaceSnapshotReturning(
+            sessionID: request.sessionID,
+            sessionEventStore: request.sessionEventStore
+        ) { workspace in
+            var chains = workspace.moduleChainsByAgent ?? [:]
+            var chain = chains[request.actorTag.code]?[request.slot.rawValue] ?? []
+            if request.add {
+                if !chain.contains(request.modelID) {
+                    chain.append(request.modelID)
+                }
+            } else {
+                chain.removeAll { $0 == request.modelID }
+            }
+            applySlotChainMutation(
+                chain,
+                actorCode: request.actorTag.code,
+                slotKey: request.slot.rawValue,
+                into: &chains
+            )
+            workspace.moduleChainsByAgent = chains.isEmpty ? nil : chains
+        }
     }
 
     /// Включает или отключает сущность харнесса для агента в манифесте сессии либо в `agents.json`.
@@ -216,10 +270,9 @@ package enum HarnessPersistenceCoordinator {
         actorTag: AgentActorTag,
         slot: AgentModelModuleKind,
         modelIDs: [UUID]?,
-        sessionEventStore: JSONLSessionEventStore,
-        modelCatalogStore: ModelCatalogStore
-    ) async throws {
-        let updatedSession = try await mutateSessionWorkspaceSnapshot(
+        sessionEventStore: JSONLSessionEventStore
+    ) async throws -> SessionWorkspaceSnapshot? {
+        try await mutateSessionWorkspaceSnapshotReturning(
             sessionID: sessionID,
             sessionEventStore: sessionEventStore
         ) { workspace in
@@ -227,16 +280,6 @@ package enum HarnessPersistenceCoordinator {
             applySlotChainMutation(modelIDs, actorCode: actorTag.code, slotKey: slot.rawValue, into: &chains)
             workspace.moduleChainsByAgent = chains.isEmpty ? nil : chains
         }
-        guard !updatedSession else { return }
-
-        var catalog = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
-        applySlotChainMutation(
-            modelIDs,
-            actorCode: actorTag.code,
-            slotKey: slot.rawValue,
-            into: &catalog.moduleChainsByAgent
-        )
-        try modelCatalogStore.saveCatalogConfiguration(catalog)
     }
 
     private static func applySlotChainMutation(
@@ -264,15 +307,27 @@ package enum HarnessPersistenceCoordinator {
         sessionEventStore: JSONLSessionEventStore,
         mutate: (inout SessionWorkspaceSnapshot) -> Void
     ) async throws -> Bool {
+        try await mutateSessionWorkspaceSnapshotReturning(
+            sessionID: sessionID,
+            sessionEventStore: sessionEventStore,
+            mutate: mutate
+        ) != nil
+    }
+
+    private static func mutateSessionWorkspaceSnapshotReturning(
+        sessionID: UUID?,
+        sessionEventStore: JSONLSessionEventStore,
+        mutate: (inout SessionWorkspaceSnapshot) -> Void
+    ) async throws -> SessionWorkspaceSnapshot? {
         guard let sessionID,
               var manifest = try await sessionEventStore.loadManifest(sessionID: sessionID) else {
-            return false
+            return nil
         }
         var workspace = manifest.workspaceSnapshot ?? SessionWorkspaceSnapshot()
         mutate(&workspace)
         manifest.workspaceSnapshot = workspace
         try await sessionEventStore.saveManifest(manifest)
-        return true
+        return workspace
     }
 
     private static func parseDisabledHarnessIDsByAgent(

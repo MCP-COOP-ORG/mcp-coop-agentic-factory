@@ -34,8 +34,7 @@ package extension AgentKernel {
             manifest.authority = promotedAuthority
             manifest.projectID = persistedProject?.id
             manifest.updatedAt = Date()
-            try await sessionStore.saveManifest(manifest)
-            sessions[sessionID]?.manifest = manifest
+            try await saveManifestPreservingWorkspaceSnapshot(manifest)
         }
 
         try await recordAndPublish(
@@ -142,8 +141,7 @@ package extension AgentKernel {
         if var manifest = sessions[sessionID]?.manifest {
             manifest.authority = updatedAuthority
             manifest.updatedAt = Date()
-            try await sessionStore.saveManifest(manifest)
-            sessions[sessionID]?.manifest = manifest
+            try await saveManifestPreservingWorkspaceSnapshot(manifest)
         }
 
         let diagnostic: RuntimeDiagnosticCode = mode == .isolatedSnapshot

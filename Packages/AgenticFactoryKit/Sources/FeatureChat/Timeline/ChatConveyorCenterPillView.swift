@@ -54,9 +54,9 @@ struct ChatThinkingCenterPillView: View, Equatable {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     DSBadge(
-                        text: AppStrings.cognitiveNodeBadge(thinking.moduleSlot),
-                        tone: actorTone,
-                        isMonospaced: true
+                        text: AppStrings.cognitiveNodeTitle(thinking.moduleSlot, manager: languageManager),
+                        systemImage: AppSymbols.cognitiveNodeSymbol(for: thinking.moduleSlot),
+                        tone: actorTone
                     )
                     Spacer(minLength: DSSpacing.xs)
                     ChatElapsedDurationLabel(startedAt: thinking.startedAt)

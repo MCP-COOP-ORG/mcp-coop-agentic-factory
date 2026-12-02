@@ -57,11 +57,11 @@ extension LiveOrchestrationAndInspectorPorts {
         _ input: OrchestrationOffloadInput
     ) async -> OrchestrationOffloadedPayload {
         let harnessProvider = DefaultSystemHarnessProvider.shared
-        var (agentCatalog, modelCatalog, modelChains) = loadBaseCatalogs(
+        var (agentCatalog, modelCatalog) = loadBaseCatalogs(
             agentCatalogStore: input.agentCatalogStore,
-            modelCatalogStore: input.modelCatalogStore,
-            declaredAgents: harnessProvider.declaredSquadAgents
+            modelCatalogStore: input.modelCatalogStore
         )
+        var modelChains: [AgentActorTag: [AgentModelModuleKind: [UUID]]] = [:]
         let sessionOverrides = await loadSessionWorkspaceOverrides(
             sessionID: input.sessionID,
             sessionEventStore: input.sessionEventStore,
@@ -166,16 +166,14 @@ extension LiveOrchestrationAndInspectorPorts {
 
     private nonisolated static func loadBaseCatalogs(
         agentCatalogStore: AgentCatalogStore,
-        modelCatalogStore: ModelCatalogStore,
-        declaredAgents: [AgentActorTag]
-    ) -> (AgentCatalogConfiguration, LLMModelCatalogConfiguration, [AgentActorTag: [AgentModelModuleKind: [UUID]]]) {
+        modelCatalogStore: ModelCatalogStore
+    ) -> (AgentCatalogConfiguration, LLMModelCatalogConfiguration) {
         var agentCatalog = (try? agentCatalogStore.loadCatalogConfiguration())
             ?? .defaultSquadConfiguration()
         agentCatalog.synchronizeSystemHarnessDefaults()
         let modelCatalog = (try? modelCatalogStore.loadCatalogConfiguration())
             ?? LLMModelCatalogConfiguration()
-        let modelChains = mapModelChains(from: modelCatalog, declaredAgents: declaredAgents)
-        return (agentCatalog, modelCatalog, modelChains)
+        return (agentCatalog, modelCatalog)
     }
 
     private nonisolated static func buildInitialRateLimits(

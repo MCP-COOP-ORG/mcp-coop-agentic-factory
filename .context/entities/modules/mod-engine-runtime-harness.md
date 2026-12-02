@@ -64,6 +64,7 @@ Workspace and global harness scanner resolving rules, AAIF skills, SHA-256 hooks
 
 ## 2. Hard Invariants & Boundaries
 - Catalog scanning reads metadata without mutating workspace files; /learn writes enforce slug sanitization and block local writes inside ephemeral Scratch sessions.
+- `HarnessPersistenceCoordinator` persists Pipeline slot model chains strictly inside the active session `manifest.json` (`workspaceSnapshot.moduleChainsByAgent`) and never mutates global `models.json`.
 - Zero UI dependencies, raw secret persistence in JSON configs, or unverified external hook script execution.
 
 ## 3. State & Data Rules

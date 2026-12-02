@@ -126,6 +126,7 @@ extension LiveChatAndComposerPorts {
     }
 
     struct TurnPreparationOffloadInput: Sendable {
+        let sessionID: UUID
         let authority: WorkspaceAuthority
         let projectID: UUID?
         let fallbackProjects: [ProjectResourceConfig]
@@ -133,6 +134,7 @@ extension LiveChatAndComposerPorts {
         let ingestedAttachments: [AgentArtifactItem]
         let agentCatalogStore: AgentCatalogStore
         let modelCatalogStore: ModelCatalogStore
+        let sessionEventStore: JSONLSessionEventStore
         let projectConfigStore: ProjectConfigStore
         let contextGraphScanner: WorkspaceContextGraphScanner
         let artifactStore: any SessionArtifactStoring
@@ -152,8 +154,12 @@ extension LiveChatAndComposerPorts {
     ) async -> TurnPreparationPayload {
         let agentCatalog = (try? input.agentCatalogStore.loadCatalogConfiguration())
             ?? .defaultSquadConfiguration()
-        let modelCatalog = (try? input.modelCatalogStore.loadCatalogConfiguration())
+        let baseModelCatalog = (try? input.modelCatalogStore.loadCatalogConfiguration())
             ?? LLMModelCatalogConfiguration()
+        let sessionManifest = try? await input.sessionEventStore.loadManifest(sessionID: input.sessionID)
+        let modelCatalog = baseModelCatalog.applyingSessionOverrides(
+            sessionManifest?.workspaceSnapshot?.moduleChainsByAgent
+        )
         let contextGraph = input.cachedContextGraph
             ?? input.contextGraphScanner.scanContextGraph(workspaceAuthority: input.authority)
         let project: ProjectResourceConfig? = if let projectID = input.projectID {

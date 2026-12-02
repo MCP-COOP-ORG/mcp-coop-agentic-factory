@@ -3,6 +3,7 @@
 // BOUNDARIES: Запрещены строковые литералы SF Symbols в View.body; pure nonisolated константы без SwiftUI.
 // CONTEXT: Единый справочник системных символов и настроек тултипов для DesignSystem и всех UI-модулей.
 
+package import Domain
 package import Foundation
 
 /// Централизованный каталог имён SF Symbols дизайн-системы и фич-модулей.
@@ -64,6 +65,20 @@ package nonisolated enum AppSymbols {
     package static let gitBranch = "arrow.triangle.branch"
     package static let undo = "arrow.uturn.backward"
     package static let openExternalApp = "arrow.up.forward.app"
+
+    // Когнитивные роли моделей (Thinking / Decision / Execution)
+    package static let cognitiveThinking = "brain.head.profile"
+    package static let cognitiveDecision = "arrow.triangle.branch"
+    package static let cognitiveExecution = "bolt.fill"
+
+    /// Возвращает канонический SF Symbol для когнитивной роли модели.
+    package static func cognitiveNodeSymbol(for kind: AgentModelModuleKind) -> String {
+        switch kind {
+        case .thinking: cognitiveThinking
+        case .decision: cognitiveDecision
+        case .execution: cognitiveExecution
+        }
+    }
 }
 
 /// Системные параметры `UserDefaults` для отзывчивости нативных подсказок macOS.

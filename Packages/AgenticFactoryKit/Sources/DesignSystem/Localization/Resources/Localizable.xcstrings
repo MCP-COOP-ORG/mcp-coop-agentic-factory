@@ -6108,13 +6108,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No model configured for [THK]"
+            "value": "No model configured for Thinking"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не настроена модель для [THK]"
+            "value": "Не настроена модель для Мышления"
           }
         }
       }
@@ -6492,13 +6492,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Three-node cognitive state graph ([THK] ⇄ [DEC] → [EXC]) with isolated branch caches."
+            "value": "Three-node cognitive state graph (Thinking ⇄ Decision → Execution) with isolated branch caches."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Трёхузловой когнитивный граф состояний ([THK] ⇄ [DEC] → [EXC]) с изолированным кэшем веток."
+            "value": "Трёхузловой когнитивный граф состояний (Мышление ⇄ Решения → Исполнение) с изолированным кэшем веток."
           }
         }
       }
@@ -6528,13 +6528,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fast deterministic classification, safety audit, and routing verdicts [DEC]."
+            "value": "Fast deterministic classification, safety audit, and routing verdicts."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Быстрая классификация, аудит безопасности и маршрутизация решений [DEC]."
+            "value": "Быстрая классификация, аудит безопасности и маршрутизация решений."
           }
         }
       }
@@ -6546,13 +6546,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "High-throughput code synthesis, file edits, and tool execution [EXC]."
+            "value": "High-throughput code synthesis, file edits, and tool execution."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Высокоскоростная генерация кода, правка файлов и вызов инструментов [EXC]."
+            "value": "Высокоскоростная генерация кода, правка файлов и вызов инструментов."
           }
         }
       }
@@ -6564,13 +6564,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deep architectural reasoning, planning, and multi-step orchestration [THK]."
+            "value": "Deep architectural reasoning, planning, and multi-step orchestration."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Глубокое архитектурное рассуждение, планирование и оркестрация шагов [THK]."
+            "value": "Глубокое архитектурное рассуждение, планирование и оркестрация шагов."
           }
         }
       }
@@ -7807,13 +7807,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Handled by [THK]"
+            "value": "Handled by Thinking"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выполняет [THK]"
+            "value": "Выполняет Мышление"
           }
         }
       }
@@ -8368,13 +8368,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cognitive model chain for Thinking [THK], Decision [DEC], and Execution [EXC] stages."
+            "value": "Cognitive model chain for Thinking, Decision, and Execution stages."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Когнитивная цепочка моделей оркестратора для этапов мышления [THK], принятия решений [DEC] и исполнения [EXC]."
+            "value": "Когнитивная цепочка моделей оркестратора для этапов мышления, принятия решений и исполнения."
           }
         }
       }
@@ -8899,13 +8899,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No model connected to [THK] module. Click + on the [THK] tile or open Settings -> Models to add a model."
+            "value": "No model connected to Thinking slot. Click the Thinking tile or open Settings -> Models to add a model."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "К модулю [THK] не подключена ни одна модель. Нажмите + на плитке [THK] или откройте Настройки -> Модели."
+            "value": "К слоту «Мышление» не подключена ни одна модель. Нажмите на плитку «Мышление» или откройте Настройки -> Модели."
           }
         }
       }
@@ -14422,13 +14422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No models bound to [THK]/[DEC]/[EXC] slots"
+            "value": "No models bound to Thinking / Decision / Execution slots"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет моделей в слотах [THK]/[DEC]/[EXC]"
+            "value": "Нет моделей в слотах Мышление / Решения / Исполнение"
           }
         }
       }
@@ -16656,13 +16656,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decision Arbitrator [DEC]"
+            "value": "Decision Arbitrator"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Арбитр решений [DEC]"
+            "value": "Арбитр решений"
           }
         }
       }
@@ -16674,13 +16674,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Code Executor [EXC]"
+            "value": "Code Executor"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Исполнитель кода [EXC]"
+            "value": "Исполнитель кода"
           }
         }
       }

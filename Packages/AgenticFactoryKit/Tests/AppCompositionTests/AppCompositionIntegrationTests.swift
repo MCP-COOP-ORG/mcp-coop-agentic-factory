@@ -269,15 +269,22 @@ struct AppCompositionIntegrationTests {
         #expect(try harness.keychain.loadAPIKey(forModelID: customModel.id) == TestTokens.sampleAPIKey)
         #expect(FileManager.default.fileExists(atPath: container.services.modelCatalogStore.configFileURL.path))
 
+        let session = try #require(await container.workbench.projects.createScratchSession())
+        container.workbench.projects.selectSession(session.sessionID)
+        await container.waitForPendingSessionHydration()
+
         await container.workbench.orchestration.assignModelToSlot(
             modelID: customModel.id,
             slot: .thinking,
             for: .mainAgent
         )
+        let persistedManifest = try await container.services.sessionEventStore
+            .loadManifest(sessionID: session.sessionID)
+        let savedSessionThinkingChain = persistedManifest?.workspaceSnapshot?
+            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue]
+        #expect(savedSessionThinkingChain == [customModel.id])
         let persistedCatalog = try container.services.modelCatalogStore.loadCatalogConfiguration()
-        let savedThinkingChain = persistedCatalog
-            .moduleChainsByAgent[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue]
-        #expect(savedThinkingChain == [customModel.id])
+        #expect(persistedCatalog.moduleChainsByAgent.isEmpty)
 
         await container.shutdown()
     }

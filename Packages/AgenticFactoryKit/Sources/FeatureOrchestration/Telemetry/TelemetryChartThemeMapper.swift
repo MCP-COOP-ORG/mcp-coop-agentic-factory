@@ -163,16 +163,9 @@ enum TelemetryChartThemeMapper {
         date.formatted(utcHourMinuteFormatStyle)
     }
 
-    /// Цвет и `DSTone` для когнитивного модуля `[THK]`, `[DEC]`, `[EXC]`.
+    /// Цвет и `DSTone` для когнитивного модуля (`Thinking` / `Decision` / `Execution`).
     static func moduleTone(for kind: AgentModelModuleKind) -> DSTone {
-        switch kind {
-        case .thinking:
-            .info
-        case .decision:
-            .violet
-        case .execution:
-            .teal
-        }
+        DSTone.cognitiveNodeTone(for: kind)
     }
 
     /// `DSTone` для статуса завершения шага.

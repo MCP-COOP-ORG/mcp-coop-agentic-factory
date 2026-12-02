@@ -23,6 +23,15 @@ package nonisolated enum DSTone: String, CaseIterable, Sendable {
     case danger
     case violet
     case teal
+
+    /// Единый канонический тон когнитивной роли модели (`Thinking` / `Decision` / `Execution`).
+    package static func cognitiveNodeTone(for kind: AgentModelModuleKind) -> DSTone {
+        switch kind {
+        case .thinking: .violet
+        case .decision: .accent
+        case .execution: .teal
+        }
+    }
 }
 
 /// Полная семантическая палитра темы окна `MCP COOP` (`22` цветовых слота + метаданные).

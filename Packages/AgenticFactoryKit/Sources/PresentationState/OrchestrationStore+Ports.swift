@@ -135,7 +135,7 @@ package struct PipelineActionPort: Sendable {
     package var removeModelFromSlot: AssignSlotHandler
     package var setSubagentOverride: SubagentOverrideHandler
     package var setSlotModelChain: SetSlotModelChainHandler
-    package var resetSlotToGlobalDefault: ResetSlotHandler
+    package var resetSlotToCatalogDefault: ResetSlotHandler
     package var saveSubagentGridSnapshot: SaveSubagentGridHandler
     package var stopMainAgentCascade: @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void
 
@@ -144,7 +144,7 @@ package struct PipelineActionPort: Sendable {
         removeModelFromSlot: @escaping AssignSlotHandler = { _, _, _, _ in },
         setSubagentOverride: @escaping SubagentOverrideHandler = { _, _, _ in },
         setSlotModelChain: @escaping SetSlotModelChainHandler = { _, _, _, _ in },
-        resetSlotToGlobalDefault: @escaping ResetSlotHandler = { _, _, _ in },
+        resetSlotToCatalogDefault: @escaping ResetSlotHandler = { _, _, _ in },
         saveSubagentGridSnapshot: @escaping SaveSubagentGridHandler = { _, _ in },
         stopMainAgentCascade: @escaping @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void = { _ in }
     ) {
@@ -152,7 +152,7 @@ package struct PipelineActionPort: Sendable {
         self.removeModelFromSlot = removeModelFromSlot
         self.setSubagentOverride = setSubagentOverride
         self.setSlotModelChain = setSlotModelChain
-        self.resetSlotToGlobalDefault = resetSlotToGlobalDefault
+        self.resetSlotToCatalogDefault = resetSlotToCatalogDefault
         self.saveSubagentGridSnapshot = saveSubagentGridSnapshot
         self.stopMainAgentCascade = stopMainAgentCascade
     }
@@ -347,8 +347,8 @@ package struct OrchestrationActionPort: Sendable {
         pipeline.setSlotModelChain
     }
 
-    package var resetSlotToGlobalDefault: PipelineActionPort.ResetSlotHandler {
-        pipeline.resetSlotToGlobalDefault
+    package var resetSlotToCatalogDefault: PipelineActionPort.ResetSlotHandler {
+        pipeline.resetSlotToCatalogDefault
     }
 
     package var saveSubagentGridSnapshot: PipelineActionPort.SaveSubagentGridHandler {

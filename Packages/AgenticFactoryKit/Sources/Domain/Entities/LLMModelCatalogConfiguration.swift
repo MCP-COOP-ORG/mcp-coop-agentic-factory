@@ -27,6 +27,17 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
         Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
     }
 
+    /// Возвращает копию каталога с применёнными сессионными цепочками моделей.
+    /// Глобальные цепочки из `models.json` игнорируются — выбор и порядок слотов принадлежат активной сессии.
+    package func applyingSessionOverrides(
+        _ sessionChains: [String: [String: [UUID]]]?
+    ) -> LLMModelCatalogConfiguration {
+        LLMModelCatalogConfiguration(
+            models: models,
+            moduleChainsByAgent: sessionChains ?? [:]
+        )
+    }
+
     /// Возвращает все зарегистрированные модели, у которых рекомендованный тег совпадает с указанным модулем.
     package func profileModels(for module: AgentModelModuleKind) -> [LLMModelDescriptor] {
         models.filter { $0.recommendedTag == module }
