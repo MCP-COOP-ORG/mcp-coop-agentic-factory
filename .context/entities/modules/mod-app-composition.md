@@ -29,6 +29,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+BackgroundExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+ChatExecution.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LivePorts+HarnessExecution.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts+Evals.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts+ZeroTrust.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeDeltaBatcher.swift"
@@ -43,8 +44,10 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/AppCompositionIntegrationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ContextGraphMissionMapIntegrationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/EgressDomainAuthorizationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/EvalGoldenCaseWiringTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/HeaderBreadcrumbsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ModalHostAndShowcaseTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ModelReadinessWiringTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/MultiSessionBinderIsolationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/PipelineLivePortsAndBinderTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ZeroTrustCompositionIntegrationTests.swift"
@@ -53,6 +56,8 @@ relations:
     target: "[[flow-harness-control-deck-and-mcp-configuration]]"
   - type: "CONTAINS"
     target: "[[flow-live-browser-handoff-and-navigation]]"
+  - type: "CONTAINS"
+    target: "[[flow-model-readiness-probe]]"
   - type: "USES"
     target: "[[mod-design-system]]"
   - type: "USES"
@@ -85,6 +90,8 @@ relations:
     target: "[[con-sidebar-projects-and-conversations]]"
   - type: "IMPLEMENTS"
     target: "[[con-trailing-sidebar-diagnostics-and-changes]]"
+  - type: "USES"
+    target: "[[con-model-readiness-probe]]"
 ---
 # App Composition
 

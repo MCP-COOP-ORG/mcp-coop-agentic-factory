@@ -34,13 +34,15 @@ relations:
     target: "[[con-session-ledger-and-quarantine-storage]]"
   - type: "IMPLEMENTS"
     target: "[[con-trailing-sidebar-diagnostics-and-changes]]"
+  - type: "USES"
+    target: "[[con-eval-golden-dataset-and-cli]]"
 ---
 # Feature Diagnostics
 
 Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts, and hardened [SA-4] browser takeover.
 
 ## 1. Architectural Role
-- Exports `DiagnosticsLogsWidget` (unified activity + security audit feed with 5-kind `DSIconFilterBar`, `DiagnosticsLogSortOrder` + actor menu, and `SecurityAuditEventRowView`), `DiagnosticsArtifactsWidget`, and the XL `BrowserTakeoverModalWidget` over shared `DesignSystem` primitives.
+- Exports `DiagnosticsLogsWidget` (unified activity + security audit feed with 5-kind `DSIconFilterBar`, `DiagnosticsLogSortOrder` + actor menu, regression flagging to Golden Dataset, and `SecurityAuditEventRowView`), `DiagnosticsArtifactsWidget`, and the XL `BrowserTakeoverModalWidget` over shared `DesignSystem` primitives.
 - Displays live injected browser viewports with Desktop/Tablet/Mobile framing, fixed-width HTTP/ms telemetry, host-verified security audit details, human handoff banners, and Finder/delete actions for quarantined session artifacts.
 
 ## 2. Hard Invariants & Boundaries

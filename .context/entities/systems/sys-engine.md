@@ -5,7 +5,7 @@ title: "Engine System"
 summary: "Headless nonisolated backend layer executing AgentKernel turns, cognitive state graphs, MCP sessions, AST/context indexing, and multi-tier sandboxes."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-06"
 tags: ["headless-engine", "agent-runtime", "zero-trust-sandbox"]
 relations:
   - type: "CONTAINS"
@@ -14,6 +14,8 @@ relations:
     target: "[[mod-engine-runtime]]"
   - type: "CONTAINS"
     target: "[[mod-engine-sandbox]]"
+  - type: "CONTAINS"
+    target: "[[mod-eval-cli]]"
   - type: "CONTAINS"
     target: "[[mod-platform-services]]"
   - type: "CONTAINS"

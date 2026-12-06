@@ -21,7 +21,9 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Diagnostics.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DomainErrors.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DomainErrorsSystemFallbacks.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+EvalCases.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Harness.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ModelReadiness.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ModelsAndMCP.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Orchestration.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+PipelineSlots.swift"
@@ -47,6 +49,8 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/LanguageManagerAndDiagnosticsLocalizationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/TelemetryDesignSystemTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ThemeAndWorkbenchLayoutTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/EvalCasesSettingsAndDiagnosticsUITests.swift"
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/ModelReadinessSettingsUITests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/TelemetryChartThemeMapperTests.swift"
   - "UITests/Suites/OrchestrationDeckUITests.swift"
 relations: []

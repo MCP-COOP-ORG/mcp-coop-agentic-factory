@@ -18,6 +18,8 @@ relations:
   - type: "CONTAINS"
     target: "[[mod-engine-runtime-caching]]"
   - type: "CONTAINS"
+    target: "[[mod-engine-runtime-evaluation]]"
+  - type: "CONTAINS"
     target: "[[mod-engine-runtime-execution]]"
   - type: "CONTAINS"
     target: "[[mod-engine-runtime-harness]]"
@@ -33,7 +35,7 @@ relations:
 Core headless orchestration target grouping AgentKernel, cognitive/ReAct execution, 5-contour KV caching, harness discovery, LLM streaming, and MCP.
 
 ## 1. Architectural Role
-- Coordinates the six cohesive runtime subsystems (Kernel, Execution, Caching, Harness, LLM, MCP) behind Domain contracts.
+- Coordinates the seven cohesive runtime subsystems (Kernel, Execution, Evaluation, Caching, Harness, LLM, MCP) behind Domain contracts.
 - Serves as the sole build target in the workspace authorized to link the external MCP SDK.
 
 ## 2. Hard Invariants & Boundaries

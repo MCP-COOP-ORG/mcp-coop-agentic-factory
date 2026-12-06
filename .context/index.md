@@ -26,6 +26,8 @@ relations:
     target: "[[sys-app]]"
   - type: "CONTAINS"
     target: "[[dec-2026-11-17-modular-kit-architecture]]"
+  - type: "CONTAINS"
+    target: "[[dec-2026-12-06-model-evals-and-learning-loop]]"
 ---
 
 # MCP COOP (`AgenticFactoryKit`) — Architecture Context Root
@@ -57,5 +59,6 @@ Native macOS 26.0+ agentic development environment (`MCP COOP.app`) engineered a
 | UI screens, theming, EN/RU copy, `DesignSystem` primitives | `sys-features`, `sys-presentation` (`mod-design-system`, `mod-presentation-state`) |
 | Cross-layer `UI <-> Engine` port wiring, bootstrap & teardown | `sys-foundation` (`mod-domain-contracts`), `sys-app` (`mod-app-composition`) |
 | Agent loop `[THK]⇄[DEC]→[EXC]`, LLM, MCP, KV-cache, telemetry | `sys-engine` (`mod-engine-runtime`, `mod-engine-context`, `mod-system-harness`) |
+| Model readiness probes, Golden Dataset & headless `make eval` | `sys-engine` (`mod-engine-runtime-evaluation`, `mod-eval-cli`, `con-model-readiness-probe`, `con-eval-golden-dataset-and-cli`), `sys-app` (`flow-model-readiness-probe`) |
 | Sandbox, Seatbelt, `MicroVM`, Egress/Zero-Secret, Browser, Git/CoW | `sys-engine` (`mod-engine-sandbox`, `con-zero-trust-sandbox-and-egress-guard`, `con-hardened-browser-split-horizon`) |
 | Architectural decisions & rationale | `dec-2026-11-17-modular-kit-architecture`, `dec-2026-11-17-runtime-sandbox-security`, `dec-2026-11-17-ui-state-design-system` |

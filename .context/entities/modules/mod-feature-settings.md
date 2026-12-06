@@ -16,11 +16,13 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/MCPConnectorFormView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelEditorFormView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelMetadataEditorSectionView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelReadinessProbePanelView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Models/ModelsCatalogSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sandbox/SettingsMicroVMCardView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sandbox/SettingsNetworkAndBrowserCardView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sandbox/SettingsQuotasCardView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ConnectorsSectionView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/EvalCasesSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/GeneralAppearanceSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectSettingsSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/RuntimeSandboxSectionView.swift"
@@ -35,6 +37,10 @@ relations:
   - type: "USES"
     target: "[[con-llm-streaming-and-decisions-wire]]"
   - type: "USES"
+    target: "[[con-model-readiness-probe]]"
+  - type: "USES"
+    target: "[[con-eval-golden-dataset-and-cli]]"
+  - type: "USES"
     target: "[[con-zero-trust-sandbox-and-egress-guard]]"
   - type: "USES"
     target: "[[con-mcp-connectors-and-progressive-disclosure]]"
@@ -46,8 +52,8 @@ relations:
 Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, inline Models and MCP Connectors catalogs, per-project trust/egress, and scratch Conversations.
 
 ## 1. Architectural Role
-- Provides the unified two-column `SettingsModalWidget` inside `DSModalFrame(.large, scrollsContent: false)` with deep-link `SettingsSection` navigation (`General`, `Appearance`, `Models`, `Connectors`, `Projects`, `Conversations`).
-- Embeds Zero-Trust Sandbox cards (`SettingsMicroVMCardView` 1-click kernel/OCI provisioning, `SettingsQuotasCardView`, `SettingsNetworkAndBrowserCardView`), strict single-open Models accordion (`ModelsCatalogSectionView` with top `+ Add Model` card, collapsed metadata summary, and inline `ModelEditorFormView` + collapsible `ModelMetadataEditorSectionView` for `RPM`/`TPM`/`RPD`, `Context Window`, and `$/1M` pricing), `MCPConnectorFormView`, and `ProjectSettingsSectionView`.
+- Provides the unified two-column `SettingsModalWidget` inside `DSModalFrame(.large, scrollsContent: false)` with deep-link `SettingsSection` navigation (`General`, `Appearance`, `Models`, `Connectors`, `Projects`, `Conversations`, and `evalCases` via `EvalCasesSectionView`).
+- Embeds Zero-Trust Sandbox cards (`SettingsMicroVMCardView` 1-click kernel/OCI provisioning, `SettingsQuotasCardView`, `SettingsNetworkAndBrowserCardView`), strict single-open Models accordion (`ModelsCatalogSectionView` with readiness passport badges, top `+ Add Model` card, inline `ModelEditorFormView` + save-gated `ModelReadinessProbePanelView` Soft Gate, and collapsible `ModelMetadataEditorSectionView`), `MCPConnectorFormView`, and `ProjectSettingsSectionView`.
 
 ## 2. Hard Invariants & Boundaries
 - Consumes `SettingsStore`, `ProjectsStore`, `OrchestrationStore`, and `ModalRouter` via environment; forbids direct `UserDefaults`, Keychain, `NSOpenPanel`, `AppKit`, or `Engine*` imports.

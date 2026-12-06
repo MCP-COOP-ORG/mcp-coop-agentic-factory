@@ -5,7 +5,7 @@ title: "App System"
 summary: "Thin application entry point, dependency injection root, background live port adapters, and cross-layer UI <-> Engine workflows."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-06"
 tags: ["composition-root", "di-wiring", "e2e-workflows"]
 relations:
   - type: "CONTAINS"
