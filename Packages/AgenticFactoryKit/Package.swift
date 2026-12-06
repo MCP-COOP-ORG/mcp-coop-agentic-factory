@@ -262,6 +262,17 @@ let package = Package(
                 "DesignSystem"
             ],
             swiftSettings: uiSwiftSettings
+        ),
+
+        // MARK: - 6. Headless Eval CLI (nonisolated)
+
+        .executableTarget(
+            name: "EvalCLI",
+            dependencies: [
+                "EngineRuntime",
+                "Domain"
+            ],
+            swiftSettings: headlessSwiftSettings
         )
     ],
     swiftLanguageModes: [.v6]

@@ -4,7 +4,7 @@
 #  Единые команды разработки (Debug), автоформатирования, 6-контурной верификации (Verify) и поставки (Release / Ship)
 #
 
-.PHONY: prep format audit deadcode verify install run install-new run-new ship ship-open ui-test
+.PHONY: prep format audit deadcode verify eval install run install-new run-new ship ship-open ui-test
 
 ## Подготовить компактный бриф, TOC и API-шапку модуля (пример: make prep MODULE=FeatureChat)
 prep:
@@ -25,6 +25,10 @@ deadcode:
 ## Полный 6-контурный финальный гейт 10/10 (Audit + .context/ + SwiftFormat + SwiftLint + 10 Test Suites + 0-Warnings + Periphery)
 verify:
 	@python3 scripts/kit-dev-tools.py verify
+
+## Headless-оценка качества агента и регрессионный прогон моделей (не входит в verify/ship)
+eval:
+	@swift run --package-path Packages/AgenticFactoryKit EvalCLI $(if $(SUITE),--suite $(SUITE),) $(if $(MODEL),--model $(MODEL),) $(if $(JUDGE),--judge $(JUDGE),) $(if $(ALLOW_SELF_JUDGE),--allow-self-judge,) $(if $(FIXTURES),--fixtures $(FIXTURES),) $(if $(RUNS),--runs $(RUNS),) $(if $(MAX_TASKS),--max-tasks $(MAX_TASKS),) $(if $(MAX_TOKENS),--max-tokens $(MAX_TOKENS),) $(if $(TIMEOUT),--timeout $(TIMEOUT),) $(if $(BASELINE),--baseline $(BASELINE),) $(if $(COMPARE_BASELINE),--compare-baseline $(COMPARE_BASELINE),) $(if $(OUTPUT),--output $(OUTPUT),) $(if $(MIN_PASS_RATE),--min-pass-rate $(MIN_PASS_RATE),)
 
 ## Собрать оптимизированную Release-версию и установить в /Applications/MCP COOP.app
 install:
