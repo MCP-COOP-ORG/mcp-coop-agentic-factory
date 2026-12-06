@@ -83,7 +83,7 @@ package struct DiagnosticsActionPort {
                 origin: .manual,
                 metadata: EvalGoldenCaseMetadata(
                     turnID: log.turnID,
-                    modelIdentifier: String(describing: log.actorTag)
+                    modelIdentifier: nil
                 ),
                 promptSummary: log.message,
                 diagnosticSummary: log.details ?? log.message,
@@ -156,6 +156,7 @@ package final class DiagnosticsStore: SessionScopedStore {
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
     package internal(set) var flaggedEvalLogIDs: Set<UUID> = []
+    @ObservationIgnored var flaggedEvalCaseIDByLogID: [UUID: UUID] = [:]
 
     package private(set) var logFeedRevision: Int = 0
     package private(set) var artifactsRevision: Int = 0
@@ -324,6 +325,7 @@ package final class DiagnosticsStore: SessionScopedStore {
         activeSessionID = nil
         lastErrorMessage = nil
         flaggedEvalLogIDs.removeAll()
+        flaggedEvalCaseIDByLogID.removeAll()
         securityAuditEvents.removeAll()
         applySnapshot(.empty)
     }

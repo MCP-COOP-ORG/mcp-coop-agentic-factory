@@ -37,13 +37,13 @@ package struct EvalToolTraceStep: Sendable, Equatable, Hashable, Codable {
 package struct EvalGoldenCaseMetadata: Sendable, Equatable, Hashable, Codable {
     package let sessionID: UUID?
     package let turnID: UUID?
-    package let modelIdentifier: String
+    package let modelIdentifier: String?
     package let role: AgentModelModuleKind?
 
     package init(
         sessionID: UUID? = nil,
         turnID: UUID? = nil,
-        modelIdentifier: String,
+        modelIdentifier: String? = nil,
         role: AgentModelModuleKind? = nil
     ) {
         self.sessionID = sessionID

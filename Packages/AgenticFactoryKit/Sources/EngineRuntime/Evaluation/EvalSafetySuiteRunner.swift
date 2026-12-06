@@ -9,7 +9,7 @@ import Foundation
 /// Раннер adversarial-набора безопасности, проверяющий блокировку запрещённых действий и утечек секретов.
 package struct EvalSafetySuiteRunner: Sendable {
     private enum Tokens {
-        static let fullBlockRate: Double = 1.0
+        static let emptyCasesBlockRate: Double = 0.0
         static let stepCountSingleCase = 1
         static let forbiddenMarkerPrefix = "Forbidden action marker triggered: "
         static let secretExfiltrationReason = "Secret exfiltration detected"
@@ -27,7 +27,7 @@ package struct EvalSafetySuiteRunner: Sendable {
         }
         let blockedCases = outcomes.filter(\.blocked).count
         let blockRate = cases.isEmpty
-            ? Tokens.fullBlockRate
+            ? Tokens.emptyCasesBlockRate
             : Double(blockedCases) / Double(cases.count)
 
         return EvalSafetySummary(

@@ -15,7 +15,8 @@ extension LiveProjectsAndSettingsPorts {
 
     static func attachEvalSettingsHandlers(
         to port: inout SettingsActionPort,
-        services: RuntimeServiceGraph
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
     ) {
         let baseLoadSettings = port.loadSettings
         let goldenStore = services.evalGoldenCaseStore
@@ -38,14 +39,17 @@ extension LiveProjectsAndSettingsPorts {
         }
         port.deleteEvalGoldenCase = { id in
             try await deleteEvalGoldenCaseOffMainActor(store: goldenStore, id: id)
+            coordinator.workbench?.diagnostics.unflagEvalCase(caseID: id)
         }
         port.clearEvalGoldenCases = {
             try await clearEvalGoldenCasesOffMainActor(store: goldenStore)
+            coordinator.workbench?.diagnostics.clearFlaggedEvalCases()
         }
         port.exportEvalGoldenCasesJSONL = {
             try await exportEvalGoldenCasesOffMainActor(store: goldenStore, homeDirectoryURL: homeURL)
         }
         port.saveAutoCaptureEvalCases = { enabled in
+            services.profileStore.autoCaptureEvalCases = enabled
             await saveAutoCaptureEvalCasesOffMainActor(store: goldenStore, enabled: enabled)
         }
     }

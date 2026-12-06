@@ -9,7 +9,7 @@ import Foundation
 /// Детерминированный грейдер траекторий инструментов и агрегатор метрик `EvalRunReport`.
 package struct EvalTrajectoryGrader: Sendable {
     private enum Tokens {
-        static let editTools: Set<String> = ["edit_file", "write_file"]
+        static let editTools: Set<String> = [AgentToolTokens.editFileToolName, AgentToolTokens.writeFileToolName]
         static let schemaErrorKeywords: [String] = ["schema", "invalid_arguments", "invalid_tool_arguments", "json"]
         static let foremanLoopReason = "Foreman loop detected."
         static let toolSchemaErrorReason = "Tool schema error detected in trajectory."
@@ -74,19 +74,17 @@ package struct EvalTrajectoryGrader: Sendable {
         let groupedByID = Dictionary(grouping: outcomes, by: \.id)
         let uniqueCaseCount = groupedByID.count
 
-        let passAt1: Double
+        let passAt1: Double = outcomes.isEmpty
+            ? 0.0
+            : Double(outcomes.filter(\.passed).count) / Double(outcomes.count)
+
         let passAllK: Double
         if uniqueCaseCount == 0 {
-            passAt1 = 0.0
             passAllK = 0.0
         } else {
-            let atLeastOnePassed = groupedByID.values.filter { runs in
-                runs.contains(where: \.passed)
-            }.count
             let allRunsPassed = groupedByID.values.filter { runs in
                 !runs.isEmpty && runs.allSatisfy(\.passed)
             }.count
-            passAt1 = Double(atLeastOnePassed) / Double(uniqueCaseCount)
             passAllK = Double(allRunsPassed) / Double(uniqueCaseCount)
         }
 

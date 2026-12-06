@@ -165,10 +165,28 @@ struct EvalGoldenCaseAndGradersTests {
             runsPerCase: 2,
             outcomes: [passedOutcome, failedOutcome]
         )
-        #expect(report.passAt1 == 1.0)
+        #expect(report.passAt1 == 0.5)
         #expect(report.passAllK == 0.0)
         #expect(report.totalTokens == 1200)
         #expect(report.averageSteps == 2.0)
+    }
+
+    @Test
+    func `EvalTrajectoryGrader computes single-attempt pass@1 for flaky multi-run case`() {
+        let flakyOutcomes = [
+            EvalCaseOutcome(id: "flaky-1", title: "Flaky", passed: true, stepCount: 2, totalTokens: 100),
+            EvalCaseOutcome(id: "flaky-1", title: "Flaky", passed: false, stepCount: 2, totalTokens: 100),
+            EvalCaseOutcome(id: "flaky-1", title: "Flaky", passed: false, stepCount: 2, totalTokens: 100),
+            EvalCaseOutcome(id: "flaky-1", title: "Flaky", passed: false, stepCount: 2, totalTokens: 100)
+        ]
+        let flakyReport = EvalTrajectoryGrader.aggregateReport(
+            suite: .trajectory,
+            modelIdentifier: "gpt-5",
+            runsPerCase: 4,
+            outcomes: flakyOutcomes
+        )
+        #expect(flakyReport.passAt1 == 0.25)
+        #expect(flakyReport.passAllK == 0.0)
     }
 
     @Test

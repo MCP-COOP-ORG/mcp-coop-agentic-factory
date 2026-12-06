@@ -169,6 +169,16 @@ struct EvalCasesStoreTests {
         #expect(store.flaggedEvalLogIDs.contains(log.id))
         #expect(store.lastErrorMessage == nil)
 
+        if let savedID = saved?.id {
+            store.unflagEvalCase(caseID: savedID)
+        }
+        #expect(!store.flaggedEvalLogIDs.contains(log.id))
+
+        _ = await store.flagLogAsEvalCase(log, note: TestTokens.userNote)
+        #expect(store.flaggedEvalLogIDs.contains(log.id))
+        store.clearFlaggedEvalCases()
+        #expect(store.flaggedEvalLogIDs.isEmpty)
+
         shouldFailBox.value = true
         let secondLog = AgentRuntimeLogRecord(level: .warning, actorTag: .subAgent(index: 1), message: "Loop warning")
         let failedSave = await store.flagLogAsEvalCase(secondLog)

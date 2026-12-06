@@ -18,6 +18,7 @@ package protocol AppProfileStoring: AnyObject, Sendable {
     var projectSecurityPolicy: ProjectSecurityPolicy { get set }
     var lastActiveSessionID: UUID? { get set }
     var autoCleanEmptyScratchSessions: Bool { get set }
+    var autoCaptureEvalCases: Bool { get set }
     var externalIDE: ExternalIDESelection? { get set }
 }
 
@@ -64,6 +65,11 @@ package extension AppProfileStoring {
 
     var projectSecurityPolicy: ProjectSecurityPolicy {
         get { .defaultValue }
+        set { _ = newValue }
+    }
+
+    var autoCaptureEvalCases: Bool {
+        get { true }
         set { _ = newValue }
     }
 }

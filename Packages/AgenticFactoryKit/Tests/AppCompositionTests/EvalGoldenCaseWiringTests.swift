@@ -48,6 +48,7 @@ struct EvalGoldenCaseWiringTests {
         let savedCase = try await diagnosticsPort.flagLogAsEvalCase(logRecord, "Regression in tool arguments")
 
         #expect(savedCase.origin == .manual)
+        #expect(savedCase.metadata.modelIdentifier == nil)
         #expect(!savedCase.promptSummary.contains("sk-secretkey99999999"))
         #expect(!savedCase.diagnosticSummary.contains("super_secret_token_123456"))
 
@@ -69,5 +70,35 @@ struct EvalGoldenCaseWiringTests {
         _ = try await diagnosticsPort.flagLogAsEvalCase(logRecord, "Second case")
         try await settingsPort.clearEvalGoldenCases()
         #expect(await settingsPort.loadEvalGoldenCases().isEmpty)
+    }
+
+    @Test
+    @MainActor
+    func `autoCaptureEvalCases persists in AppProfileStore across RuntimeServiceGraph restarts`() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ac-eval-persist-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let suiteName = "mcp.coop.eval.persist.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let firstServices = RuntimeServiceGraph(
+            profileRootURL: tempRoot,
+            userDefaults: defaults,
+            environmentOverride: [CompositionEnvironmentTokens.disableKeychain: "1"]
+        )
+        let coordinator = WorkbenchCoordinatorBox()
+        let firstPort = LiveProjectsAndSettingsPorts.makeSettingsPort(services: firstServices, coordinator: coordinator)
+        try await firstPort.saveAutoCaptureEvalCases(false)
+
+        let reloadedServices = RuntimeServiceGraph(
+            profileRootURL: tempRoot,
+            userDefaults: defaults,
+            environmentOverride: [CompositionEnvironmentTokens.disableKeychain: "1"]
+        )
+        #expect(reloadedServices.profileStore.autoCaptureEvalCases == false)
+        #expect(await reloadedServices.evalGoldenCaseStore.isAutoCaptureEnabled() == false)
     }
 }

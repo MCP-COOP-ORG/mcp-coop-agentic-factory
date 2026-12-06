@@ -55,11 +55,11 @@ enum ModelReadinessProbeCatalog: Sendable {
     }
 
     enum ToolNames {
-        static let readFile = "read_file"
+        static let readFile = AgentToolTokens.readFileToolName
         static let searchCodebase = "search_codebase"
-        static let pathParam = "path"
-        static let queryParam = "query"
-        static let stringType = "string"
+        static let pathParam = AgentToolTokens.pathParam
+        static let queryParam = AgentToolTokens.queryParam
+        static let stringType = AgentToolTokens.stringSchemaType
         static let readFileDescription = "Read a UTF-8 text file by relative workspace path."
         static let searchDescription = "Search for a symbol or text pattern in the workspace."
         static let pathDescription = "Relative path to the file to read."
@@ -72,7 +72,6 @@ enum ModelReadinessProbeCatalog: Sendable {
         static let localHosts: Set<String> = ["localhost", "127.0.0.1", "::1", "0.0.0.0"]
         static let decisionsAliases: Set<String> = ["openrouter", "google", "gemini", "google gemini"]
         static let openRouterHostToken = "openrouter"
-        static let redactedSecretPlaceholder = "[REDACTED]"
         static let cancelledDetail = "Probe cancelled."
         static let timeoutDetail = "Probe step timed out."
         static let missingAPIKeyDetail = "API key is missing for remote provider."
@@ -283,15 +282,13 @@ enum ModelReadinessProbeCatalog: Sendable {
         }
     }
 
-    /// Очищает диагностическое сообщение от сырого API-ключа и ограничивает его длину.
+    /// Очищает диагностическое сообщение от секретов через `EvalSecretRedactor` и ограничивает его длину.
     static func sanitizeDiagnostic(_ raw: String, apiKey: String) -> String {
-        var sanitized = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let secret = apiKey.trimmedNonEmpty {
-            sanitized = sanitized.replacingOccurrences(
-                of: secret,
-                with: EndpointTokens.redactedSecretPlaceholder
-            )
-        }
+        let knownSecrets = apiKey.trimmedNonEmpty.map { [$0] } ?? []
+        let sanitized = EvalSecretRedactor.redact(
+            raw.trimmingCharacters(in: .whitespacesAndNewlines),
+            knownSecrets: knownSecrets
+        )
         if sanitized.count > Limits.maxDiagnosticLength {
             return String(sanitized.prefix(Limits.maxDiagnosticLength)) + "…"
         }

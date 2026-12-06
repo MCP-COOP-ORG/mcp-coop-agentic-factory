@@ -205,7 +205,9 @@ private struct EvalGoldenCaseCardView: View {
                 text: AppStrings.Settings.evalCasesOriginTitle(evalCase.origin, manager: languageManager),
                 tone: originTone
             )
-            DSBadge(text: evalCase.metadata.modelIdentifier, tone: .neutral, isMonospaced: true)
+            if let modelIdentifier = evalCase.metadata.modelIdentifier, !modelIdentifier.isEmpty {
+                DSBadge(text: modelIdentifier, tone: .neutral, isMonospaced: true)
+            }
             if let role = evalCase.metadata.role {
                 DSBadge(
                     text: AppStrings.cognitiveNodeTitle(role, manager: languageManager),

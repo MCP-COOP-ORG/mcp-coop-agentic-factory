@@ -205,7 +205,8 @@ package final class RuntimeServiceGraph {
             eventBus: ws.eventBus, llmKeychain: core.llmKeychain
         )
         self.evalGoldenCaseStore = EvalGoldenCaseStore(
-            storageURL: EvalGoldenCaseStore.defaultStorageURL(homeDirectoryURL: core.homeURL)
+            storageURL: EvalGoldenCaseStore.defaultStorageURL(homeDirectoryURL: core.homeURL),
+            autoCaptureEnabled: core.profileStore.autoCaptureEvalCases
         )
         self.bindEgressProxyDomainAuthorization()
     }

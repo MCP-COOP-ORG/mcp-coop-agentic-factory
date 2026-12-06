@@ -11,6 +11,7 @@ import CommonFoundation
 package final class AppProfileStore: AppProfileStoring {
     package static let shared = AppProfileStore()
     package static let defaultAutoCleanEmptyScratchSessions = true
+    package static let defaultAutoCaptureEvalCases = true
 
     /// Типизированные ключи профиля настроек с сохранением обратной совместимости схемы `UserDefaults`.
     enum StorageKey: String, CaseIterable, Sendable {
@@ -25,6 +26,7 @@ package final class AppProfileStore: AppProfileStoring {
         case trustedHookDigests = "app.profile.trustedHookDigests"
         case lastActiveSessionID = "app.profile.lastActiveSessionID"
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
+        case autoCaptureEvalCases = "app.profile.autoCaptureEvalCases"
         case externalIDE = "app.profile.externalIDE"
     }
 
@@ -160,6 +162,22 @@ package final class AppProfileStore: AppProfileStoring {
         set {
             lock.withLock { _ in
                 handle.defaults.set(newValue, forKey: StorageKey.autoCleanEmptyScratchSessions.rawValue)
+            }
+        }
+    }
+
+    package var autoCaptureEvalCases: Bool {
+        get {
+            lock.withLock { _ in
+                guard handle.defaults.object(forKey: StorageKey.autoCaptureEvalCases.rawValue) != nil else {
+                    return Self.defaultAutoCaptureEvalCases
+                }
+                return handle.defaults.bool(forKey: StorageKey.autoCaptureEvalCases.rawValue)
+            }
+        }
+        set {
+            lock.withLock { _ in
+                handle.defaults.set(newValue, forKey: StorageKey.autoCaptureEvalCases.rawValue)
             }
         }
     }

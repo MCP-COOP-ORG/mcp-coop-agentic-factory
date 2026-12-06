@@ -22,6 +22,14 @@ package struct EvalExecutionRunner: Sendable {
         static let successExitCode: Int32 = 0
         static let cancelledReason = "Execution verification cancelled."
         static let timeoutReason = "Execution verification timed out."
+        static let safeEnvironmentKeys: [String] = [
+            "PATH",
+            "HOME",
+            "TMPDIR",
+            "LANG",
+            "USER",
+            "DEVELOPER_DIR"
+        ]
     }
 
     private struct ExecutionTimeoutError: Error {}
@@ -137,6 +145,7 @@ package struct EvalExecutionRunner: Sendable {
         process.executableURL = URL(fileURLWithPath: Tokens.zshPath)
         process.arguments = [Tokens.shellFlag, command]
         process.currentDirectoryURL = workingDirectory
+        process.environment = makeSanitizedEnvironment()
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
@@ -148,7 +157,7 @@ package struct EvalExecutionRunner: Sendable {
         attachPipeDrain(stdoutPipe.fileHandleForReading, into: stdoutBox)
         attachPipeDrain(stderrPipe.fileHandleForReading, into: stderrBox)
 
-        let pidBox = MutexBox<pid_t>(0)
+        let pidBox = MutexBox<(pid: pid_t, pgid: pid_t)>((0, 0))
         let exitStateBox = MutexBox(ProcessExitState())
         process.terminationHandler = { terminated in
             let pending: CheckedContinuation<Int32, Never>? = exitStateBox.withLock { state in
@@ -163,7 +172,9 @@ package struct EvalExecutionRunner: Sendable {
 
         do {
             try process.run()
-            pidBox.value = process.processIdentifier
+            let pid = process.processIdentifier
+            let pgid: pid_t = Darwin.setpgid(pid, pid) == 0 ? pid : 0
+            pidBox.value = (pid, pgid)
         } catch {
             stdoutPipe.fileHandleForReading.readabilityHandler = nil
             stderrPipe.fileHandleForReading.readabilityHandler = nil
@@ -210,7 +221,7 @@ package struct EvalExecutionRunner: Sendable {
     }
 
     private static func awaitProcessExit(
-        pidBox: MutexBox<pid_t>,
+        pidBox: MutexBox<(pid: pid_t, pgid: pid_t)>,
         exitStateBox: MutexBox<ProcessExitState>
     ) async -> Int32 {
         await withTaskCancellationHandler {
@@ -227,17 +238,24 @@ package struct EvalExecutionRunner: Sendable {
                 }
             }
         } onCancel: {
-            let pid = pidBox.value
+            let (pid, pgid) = pidBox.value
             if pid > 0, !exitStateBox.read({ $0.didExit }) {
-                _ = Darwin.kill(pid, SIGTERM)
+                signalProcessTree(pid: pid, pgid: pgid, signal: SIGTERM)
                 Task.detached {
                     try? await Task.sleep(for: .milliseconds(sigkillGraceMilliseconds))
                     if !exitStateBox.read({ $0.didExit }) {
-                        _ = Darwin.kill(pid, SIGKILL)
+                        signalProcessTree(pid: pid, pgid: pgid, signal: SIGKILL)
                     }
                 }
             }
         }
+    }
+
+    private static func signalProcessTree(pid: pid_t, pgid: pid_t, signal: Int32) {
+        if pgid > 0 {
+            _ = Darwin.kill(-pgid, signal)
+        }
+        _ = Darwin.kill(pid, signal)
     }
 
     private func buildOutcome(
@@ -279,6 +297,17 @@ package struct EvalExecutionRunner: Sendable {
             latencyMs: latencyMs,
             failureReasons: [reason]
         )
+    }
+
+    private static func makeSanitizedEnvironment() -> [String: String] {
+        let hostEnv = ProcessInfo.processInfo.environment
+        var sanitized: [String: String] = [:]
+        for key in Tokens.safeEnvironmentKeys {
+            if let value = hostEnv[key] {
+                sanitized[key] = value
+            }
+        }
+        return sanitized
     }
 
     private func clampedTimeout(_ raw: Double) -> Double {

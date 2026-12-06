@@ -115,4 +115,37 @@ struct ModelReadinessProjectionTests {
         #expect(ModelReadinessProjection.validPassport(for: mismatchedModel) == nil)
         #expect(ModelReadinessProjection.validPassport(for: missingPassportModel) == nil)
     }
+
+    @Test
+    @MainActor
+    func `SettingsStore deleteAPIKey clears model readinessPassport and persists updated catalog`() async {
+        let passport = ModelReadinessPassport(
+            role: .thinking,
+            status: .passed,
+            averageLatencyMs: TestTokens.sampleLatencyMs
+        )
+        let model = makeExistingModel(role: .thinking, passport: passport)
+        var deletedKeyModelIDs: [UUID] = []
+        var savedCatalogs: [LLMModelCatalogConfiguration] = []
+
+        var port = SettingsActionPort.noop
+        port.deleteAPIKey = { deletedKeyModelIDs.append($0) }
+        port.saveModelCatalog = { savedCatalogs.append($0) }
+
+        let store = SettingsStore(
+            initialSnapshot: SettingsSnapshot(
+                modelCatalog: LLMModelCatalogConfiguration(models: [model]),
+                configuredAPIKeyModelIDs: [model.id]
+            ),
+            port: port
+        )
+
+        await store.deleteAPIKey(forModelID: model.id)
+
+        #expect(deletedKeyModelIDs == [model.id])
+        #expect(!store.configuredAPIKeyModelIDs.contains(model.id))
+        #expect(store.models.first?.readinessPassport == nil)
+        #expect(savedCatalogs.last?.models.first?.readinessPassport == nil)
+        #expect(store.lastErrorMessage == nil)
+    }
 }

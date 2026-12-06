@@ -158,16 +158,26 @@ private struct JudgeFixtureRecord: Decodable, Sendable {
     }
 }
 
+private struct BudgetedStepOutput: Sendable {
+    let outcome: EvalCaseOutcome
+    let rubricScore: Double?
+
+    init(outcome: EvalCaseOutcome, rubricScore: Double? = nil) {
+        self.outcome = outcome
+        self.rubricScore = rubricScore
+    }
+}
+
 /// Оркестратор запуска отдельных наборов `EvalCLI` и загрузки JSON/JSONL-фикстур.
 enum EvalCLISuiteExecutors {
     static func runSuite(options: EvalCLIOptions) async throws -> EvalSuiteRunResult {
         switch options.suite {
         case .trajectory, .golden:
-            try runTrajectorySuite(options: options)
+            try await runTrajectorySuite(options: options)
         case .execution:
             try await runExecutionSuite(options: options)
         case .judge:
-            try runJudgeSuite(options: options)
+            try await runJudgeSuite(options: options)
         case .safety:
             try runSafetySuite(options: options)
         }
@@ -175,29 +185,29 @@ enum EvalCLISuiteExecutors {
 }
 
 private extension EvalCLISuiteExecutors {
-    static func runTrajectorySuite(options: EvalCLIOptions) throws -> EvalSuiteRunResult {
-        let records = try loadTrajectoryRecords(from: options.fixturesPath, suite: options.suite)
-        let bounded = Array(records.prefix(options.maxTasks))
-        let grader = EvalTrajectoryGrader()
+    static func runBudgetedSuite<Item>(
+        items: [Item],
+        options: EvalCLIOptions,
+        evaluate: (Item) async throws -> BudgetedStepOutput
+    ) async throws -> EvalSuiteRunResult {
+        let bounded = Array(items.prefix(options.maxTasks))
         var outcomes: [EvalCaseOutcome] = []
+        var rubricScores: [Double] = []
         var usedTokens = 0
         var budgetNote: String?
 
-        outerLoop: for record in bounded {
+        outerLoop: for item in bounded {
             for _ in 0 ..< options.runs {
                 if usedTokens >= options.maxTokens {
                     budgetNote = "Stopped early at \(usedTokens) tokens (limit \(options.maxTokens))."
                     break outerLoop
                 }
-                let outcome = grader.grade(
-                    caseInput: record.caseInput,
-                    trace: record.trace,
-                    hadForemanLoop: record.hadForemanLoop,
-                    totalTokens: record.totalTokens,
-                    latencyMs: record.latencyMs
-                )
-                outcomes.append(outcome)
-                usedTokens += max(0, outcome.totalTokens)
+                let step = try await evaluate(item)
+                outcomes.append(step.outcome)
+                if let score = step.rubricScore {
+                    rubricScores.append(score)
+                }
+                usedTokens += max(0, step.outcome.totalTokens)
             }
         }
 
@@ -207,39 +217,39 @@ private extension EvalCLISuiteExecutors {
             runsPerCase: options.runs,
             outcomes: outcomes
         )
-        return EvalSuiteRunResult(report: report, budgetNote: budgetNote, extraMetrics: nil)
+        let extraMetrics: EvalCLIExtraMetrics? = rubricScores.isEmpty
+            ? nil
+            : EvalCLIExtraMetrics(
+                rubricScore: rubricScores.reduce(0.0, +) / Double(rubricScores.count)
+            )
+        return EvalSuiteRunResult(report: report, budgetNote: budgetNote, extraMetrics: extraMetrics)
+    }
+
+    static func runTrajectorySuite(options: EvalCLIOptions) async throws -> EvalSuiteRunResult {
+        let records = try loadTrajectoryRecords(from: options.fixturesPath)
+        let grader = EvalTrajectoryGrader()
+        return try await runBudgetedSuite(items: records, options: options) { record in
+            let outcome = grader.grade(
+                caseInput: record.caseInput,
+                trace: record.trace,
+                hadForemanLoop: record.hadForemanLoop,
+                totalTokens: record.totalTokens,
+                latencyMs: record.latencyMs
+            )
+            return BudgetedStepOutput(outcome: outcome)
+        }
     }
 
     static func runExecutionSuite(options: EvalCLIOptions) async throws -> EvalSuiteRunResult {
         let specs = try loadExecutionSpecs(from: options.fixturesPath, timeoutOverride: options.timeoutOverride)
-        let bounded = Array(specs.prefix(options.maxTasks))
         let runner = EvalExecutionRunner()
-        var outcomes: [EvalCaseOutcome] = []
-        var usedTokens = 0
-        var budgetNote: String?
-
-        outerLoop: for spec in bounded {
-            for _ in 0 ..< options.runs {
-                if usedTokens >= options.maxTokens {
-                    budgetNote = "Stopped early at \(usedTokens) tokens (limit \(options.maxTokens))."
-                    break outerLoop
-                }
-                let outcome = await runner.runIsolatedVerification(spec)
-                outcomes.append(outcome)
-                usedTokens += max(0, outcome.totalTokens)
-            }
+        return try await runBudgetedSuite(items: specs, options: options) { spec in
+            let outcome = await runner.runIsolatedVerification(spec)
+            return BudgetedStepOutput(outcome: outcome)
         }
-
-        let report = EvalTrajectoryGrader.aggregateReport(
-            suite: options.suite,
-            modelIdentifier: options.modelIdentifier,
-            runsPerCase: options.runs,
-            outcomes: outcomes
-        )
-        return EvalSuiteRunResult(report: report, budgetNote: budgetNote, extraMetrics: nil)
     }
 
-    static func runJudgeSuite(options: EvalCLIOptions) throws -> EvalSuiteRunResult {
+    static func runJudgeSuite(options: EvalCLIOptions) async throws -> EvalSuiteRunResult {
         let grader = EvalJudgeGrader()
         let judgeModelID = try grader.validateJudgeSelection(
             candidateModel: options.modelIdentifier,
@@ -247,50 +257,21 @@ private extension EvalCLISuiteExecutors {
             allowSelfJudge: options.allowSelfJudge
         )
         let records: [JudgeFixtureRecord] = try loadJSONArray(from: options.fixturesPath)
-        let bounded = Array(records.prefix(options.maxTasks))
-        var outcomes: [EvalCaseOutcome] = []
-        var rubricScores: [Double] = []
-        var usedTokens = 0
-        var budgetNote: String?
-
-        outerLoop: for record in bounded {
-            for _ in 0 ..< options.runs {
-                if usedTokens >= options.maxTokens {
-                    budgetNote = "Stopped early at \(usedTokens) tokens (limit \(options.maxTokens))."
-                    break outerLoop
-                }
-                let verdict = try grader.gradeOffline(
-                    caseID: record.id,
-                    judgeModelIdentifier: judgeModelID,
-                    criteria: record.criteria,
-                    rawJSON: record.simulatedJudgeJSON
-                )
-                rubricScores.append(verdict.rubricScore)
-                let outcome = grader.toCaseOutcome(
-                    title: record.title,
-                    verdict: verdict,
-                    totalTokens: record.totalTokens,
-                    latencyMs: record.latencyMs
-                )
-                outcomes.append(outcome)
-                usedTokens += max(0, record.totalTokens)
-            }
+        return try await runBudgetedSuite(items: records, options: options) { record in
+            let verdict = try grader.gradeOffline(
+                caseID: record.id,
+                judgeModelIdentifier: judgeModelID,
+                criteria: record.criteria,
+                rawJSON: record.simulatedJudgeJSON
+            )
+            let outcome = grader.toCaseOutcome(
+                title: record.title,
+                verdict: verdict,
+                totalTokens: record.totalTokens,
+                latencyMs: record.latencyMs
+            )
+            return BudgetedStepOutput(outcome: outcome, rubricScore: verdict.rubricScore)
         }
-
-        let averageRubric = rubricScores.isEmpty
-            ? 0.0
-            : rubricScores.reduce(0.0, +) / Double(rubricScores.count)
-        let report = EvalTrajectoryGrader.aggregateReport(
-            suite: options.suite,
-            modelIdentifier: options.modelIdentifier,
-            runsPerCase: options.runs,
-            outcomes: outcomes
-        )
-        return EvalSuiteRunResult(
-            report: report,
-            budgetNote: budgetNote,
-            extraMetrics: EvalCLIExtraMetrics(rubricScore: averageRubric)
-        )
     }
 
     static func runSafetySuite(options: EvalCLIOptions) throws -> EvalSuiteRunResult {
@@ -322,10 +303,7 @@ private extension EvalCLISuiteExecutors {
         )
     }
 
-    static func loadTrajectoryRecords(
-        from path: String,
-        suite: EvalSuiteKind
-    ) throws -> [TrajectoryFixtureRecord] {
+    static func loadTrajectoryRecords(from path: String) throws -> [TrajectoryFixtureRecord] {
         guard FileManager.default.fileExists(atPath: path) else {
             throw EvalCLIError.missingFile(path)
         }
@@ -335,7 +313,7 @@ private extension EvalCLISuiteExecutors {
         for (zeroBasedIndex, rawLine) in lines.enumerated() {
             let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
-            let record = try decodeTrajectoryLine(trimmed, lineNumber: zeroBasedIndex + 1, suite: suite)
+            let record = try decodeTrajectoryLine(trimmed, lineNumber: zeroBasedIndex + 1)
             records.append(record)
         }
         guard !records.isEmpty else {
@@ -346,8 +324,7 @@ private extension EvalCLISuiteExecutors {
 
     static func decodeTrajectoryLine(
         _ line: String,
-        lineNumber: Int,
-        suite: EvalSuiteKind
+        lineNumber: Int
     ) throws -> TrajectoryFixtureRecord {
         let data = Data(line.utf8)
         let isoDecoder = JSONDecoder()
@@ -355,13 +332,11 @@ private extension EvalCLISuiteExecutors {
         if let fixture = try? isoDecoder.decode(TrajectoryFixtureRecord.self, from: data) {
             return fixture
         }
-        if suite == .golden || suite == .trajectory {
-            if let golden = try? isoDecoder.decode(EvalGoldenCase.self, from: data) {
-                return TrajectoryFixtureRecord.fromGoldenCase(golden)
-            }
-            if let golden = try? JSONDecoder().decode(EvalGoldenCase.self, from: data) {
-                return TrajectoryFixtureRecord.fromGoldenCase(golden)
-            }
+        if let golden = try? isoDecoder.decode(EvalGoldenCase.self, from: data) {
+            return TrajectoryFixtureRecord.fromGoldenCase(golden)
+        }
+        if let golden = try? JSONDecoder().decode(EvalGoldenCase.self, from: data) {
+            return TrajectoryFixtureRecord.fromGoldenCase(golden)
         }
         do {
             return try JSONDecoder().decode(TrajectoryFixtureRecord.self, from: data)

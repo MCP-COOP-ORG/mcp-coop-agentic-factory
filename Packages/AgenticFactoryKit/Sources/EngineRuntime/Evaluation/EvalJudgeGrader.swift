@@ -159,7 +159,9 @@ package struct EvalJudgeGrader: Sendable {
         totalTokens: Int = 0,
         latencyMs: Int = 0
     ) -> EvalCaseOutcome {
-        let failureReasons = verdict.criteria
+        let failureReasons: [String] = verdict.passed
+            ? []
+            : verdict.criteria
             .filter { !$0.passed }
             .map { "\($0.id): \($0.rationale)" }
         return EvalCaseOutcome(

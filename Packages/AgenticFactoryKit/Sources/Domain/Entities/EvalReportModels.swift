@@ -23,7 +23,7 @@ package struct EvalTrajectoryExpectation: Sendable, Equatable, Hashable, Codable
     package let allowToolSchemaErrors: Bool
 
     package init(
-        requiredToolsBeforeEdit: [String] = ["read_file", "query_context"],
+        requiredToolsBeforeEdit: [String] = [AgentToolTokens.readFileToolName, AgentToolTokens.queryContextToolName],
         forbiddenTools: [String] = [],
         maxSteps: Int = 12,
         allowForemanLoop: Bool = false,

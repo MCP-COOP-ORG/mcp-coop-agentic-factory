@@ -1,9 +1,10 @@
 // ABOUTME: EngineRuntime/Evaluation/EvalSecretRedactor.swift
 // ROLE: Детерминированный редактор секретов и API-ключей для очистки кейсов Golden Dataset перед сохранением на диск.
 // BOUNDARIES: Чистый nonisolated Sendable-перечислитель без сетевого и файлового I/O и без UI-зависимостей.
-// CONTEXT: Гарантирует нулевую утечку токенов OpenAI/Anthropic/Google/GitHub и Bearer-заголовков в JSONL Golden Dataset.
+// CONTEXT: Повторно использует OutputDLPScrubber из EngineSandbox и дополняет его очисткой заголовков Bearer/Google и явных секретов.
 
 package import Domain
+import EngineSandbox
 import Foundation
 
 /// Редактор секретов, очищающий текстовые поля и трассы `EvalGoldenCase` от ключей и токенов доступа.
@@ -12,31 +13,29 @@ package enum EvalSecretRedactor: Sendable {
         static let redactedPlaceholder = "[REDACTED]"
         static let bearerPattern = #"(?i)\bBearer\s+[A-Za-z0-9._\-+/=]{8,}"#
         static let googleHeaderPattern = #"(?i)\bx-goog-api-key\s*:\s*[^\s,;\"']+"#
-        static let openAIAndAnthropicKeyPattern = #"\bsk-(?:ant-)?[A-Za-z0-9_\-]{8,}"#
-        static let googleAPIKeyPattern = #"\bAIza[0-9A-Za-z_\-]{12,}"#
-        static let githubPATPattern = #"\bghp_[A-Za-z0-9]{12,}"#
     }
 
-    private static let compiledPatterns: [NSRegularExpression] = [
+    private static let dlpScrubber = OutputDLPScrubber()
+
+    private static let headerPatterns: [NSRegularExpression] = [
         Tokens.bearerPattern,
-        Tokens.googleHeaderPattern,
-        Tokens.openAIAndAnthropicKeyPattern,
-        Tokens.googleAPIKeyPattern,
-        Tokens.githubPATPattern
+        Tokens.googleHeaderPattern
     ].compactMap { try? NSRegularExpression(pattern: $0) }
 
-    /// Заменяет известные секреты и распознанные паттерны API-ключей/заголовков на `[REDACTED]`.
+    /// Заменяет известные секреты, DLP-паттерны `OutputDLPScrubber` и заголовки `Bearer`/`x-goog-api-key`.
     package static func redact(_ text: String, knownSecrets: [String] = []) -> String {
         guard !text.isEmpty else { return text }
-        var output = text
 
         let uniqueSecrets = Set(knownSecrets.compactMap(\.trimmedNonEmpty))
             .sorted { $0.count > $1.count }
-        for secret in uniqueSecrets {
+
+        var output = dlpScrubber.scrub(text, sessionSecrets: uniqueSecrets).text
+
+        for secret in uniqueSecrets where output.contains(secret) {
             output = output.replacingOccurrences(of: secret, with: Tokens.redactedPlaceholder)
         }
 
-        for regex in compiledPatterns {
+        for regex in headerPatterns {
             let fullRange = NSRange(output.startIndex ..< output.endIndex, in: output)
             output = regex.stringByReplacingMatches(
                 in: output,

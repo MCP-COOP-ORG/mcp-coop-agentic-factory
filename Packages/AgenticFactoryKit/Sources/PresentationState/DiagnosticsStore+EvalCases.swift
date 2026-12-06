@@ -4,7 +4,7 @@
 // CONTEXT: Связывает кнопку пометки лога в FeatureDiagnostics с фоновым хранилищем регрессионных кейсов.
 
 package import Domain
-import Foundation
+package import Foundation
 
 package extension DiagnosticsStore {
     /// Фиксирует запись журнала рантайма как регрессионный кейс Golden Dataset и помечает её ID в сторе.
@@ -16,11 +16,29 @@ package extension DiagnosticsStore {
         lastErrorMessage = nil
         do {
             let captured = try await port.flagLogAsEvalCase(log, note)
+            flaggedEvalCaseIDByLogID[log.id] = captured.id
             flaggedEvalLogIDs.insert(log.id)
             return captured
         } catch {
             lastErrorMessage = formatError(error)
             return nil
         }
+    }
+
+    /// Снимает отметку регрессионного кейса с логов, привязанных к удалённому кейсу Golden Dataset.
+    func unflagEvalCase(caseID: UUID) {
+        let matchingLogIDs = flaggedEvalCaseIDByLogID.compactMap { logID, storedCaseID in
+            storedCaseID == caseID ? logID : nil
+        }
+        for logID in matchingLogIDs {
+            flaggedEvalCaseIDByLogID.removeValue(forKey: logID)
+            flaggedEvalLogIDs.remove(logID)
+        }
+    }
+
+    /// Снимает все отметки регрессионных кейсов после полной очистки Golden Dataset.
+    func clearFlaggedEvalCases() {
+        flaggedEvalCaseIDByLogID.removeAll()
+        flaggedEvalLogIDs.removeAll()
     }
 }

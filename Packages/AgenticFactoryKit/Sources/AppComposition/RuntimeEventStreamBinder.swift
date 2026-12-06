@@ -35,6 +35,7 @@ package final class RuntimeEventStreamBinder {
     private var contextGraphRefreshTask: Task<Void, Never>?
     private var telemetryRefreshTasksBySessionID: [UUID: Task<Void, Never>] = [:]
     private var backgroundManifestTasksBySessionID: [UUID: Task<Void, Never>] = [:]
+    private var evalCaptureTasksByID: [UUID: Task<Void, Never>] = [:]
 
     package init(
         services: RuntimeServiceGraph,
@@ -144,14 +145,23 @@ package final class RuntimeEventStreamBinder {
             }
             let evalCandidates = Self.extractEvalCandidates(from: batch)
             if !evalCandidates.isEmpty {
-                Task.detached {
-                    await Self.captureEvalCandidatesOffMainActor(evalCandidates, store: goldenStore)
-                }
+                self.scheduleEvalCapture(evalCandidates, store: goldenStore)
             }
         }
         deltaBatcher = batcher
         domainEventStreamTask = Task.detached {
             await batcher.run(stream: stream)
+        }
+    }
+
+    private func scheduleEvalCapture(
+        _ candidates: [EvalGoldenCase],
+        store: EvalGoldenCaseStore
+    ) {
+        let taskID = UUID()
+        evalCaptureTasksByID[taskID] = Task { [weak self] in
+            await Self.captureEvalCandidatesOffMainActor(candidates, store: store)
+            self?.evalCaptureTasksByID.removeValue(forKey: taskID)
         }
     }
 
@@ -173,41 +183,57 @@ package final class RuntimeEventStreamBinder {
     ) -> EvalGoldenCase? {
         guard case let .logEmitted(record) = event.payload,
               let origin = classifyEvalOrigin(for: record) else { return nil }
+        let detailText = record.details ?? record.message
         return EvalGoldenCase(
             origin: origin,
             createdAt: record.timestamp,
             metadata: EvalGoldenCaseMetadata(
                 sessionID: event.sessionID,
                 turnID: record.turnID,
-                modelIdentifier: record.actorTag.code
+                modelIdentifier: nil
             ),
             promptSummary: record.message,
-            diagnosticSummary: record.details ?? record.message
+            diagnosticSummary: "[\(record.actorTag.code)] \(detailText)"
         )
     }
 
     private nonisolated static func classifyEvalOrigin(
         for record: AgentRuntimeLogRecord
     ) -> EvalCaseOrigin? {
+        let combined = "\(record.message) \(record.details ?? "")".lowercased()
+        let isSchemaIndicator = isToolSchemaErrorIndicator(combined)
         if let code = record.diagnosticCode {
             switch code {
             case .changesFileReverted, .changesAllFilesReverted:
                 return .undo
             case .toolFailed:
-                return .toolSchemaError
+                return isSchemaIndicator ? .toolSchemaError : nil
             default:
                 break
             }
         }
         guard record.level == .warning || record.level == .error else { return nil }
-        let combined = "\(record.message) \(record.details ?? "")".lowercased()
         if combined.contains("foreman") || combined.contains("abort_and_replan") {
             return .foremanLoop
         }
-        if combined.contains("schema") || combined.contains("invalid_arguments") {
+        if isSchemaIndicator {
             return .toolSchemaError
         }
         return nil
+    }
+
+    private nonisolated static func isToolSchemaErrorIndicator(_ lowercasedText: String) -> Bool {
+        let indicators = [
+            "schema",
+            "invalid_arguments",
+            "invalid_tool_arguments",
+            "argument",
+            "parameter",
+            "json",
+            "parse",
+            "decode"
+        ]
+        return indicators.contains { lowercasedText.contains($0) }
     }
 
     @concurrent
@@ -244,6 +270,10 @@ package final class RuntimeEventStreamBinder {
             task.cancel()
         }
         backgroundManifestTasksBySessionID.removeAll()
+        for task in evalCaptureTasksByID.values {
+            task.cancel()
+        }
+        evalCaptureTasksByID.removeAll()
         workbench.dispatcher.cancelPendingPulseTasks()
         workbench.modalRouter.cancelAllEscalations()
         workbench.dispatcher.onBackgroundSessionEvent = nil

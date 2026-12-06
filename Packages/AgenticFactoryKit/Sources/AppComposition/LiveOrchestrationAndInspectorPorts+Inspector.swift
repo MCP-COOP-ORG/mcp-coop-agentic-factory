@@ -190,15 +190,16 @@ extension LiveOrchestrationAndInspectorPorts {
     ) -> @MainActor (_ log: AgentRuntimeLogRecord, _ note: String?) async throws -> EvalGoldenCase {
         { log, note in
             let selectedSessionID = coordinator.workbench?.projects.selectedSessionID
+            let detailText = log.details ?? log.message
             let candidate = EvalGoldenCase(
                 origin: .manual,
                 metadata: EvalGoldenCaseMetadata(
                     sessionID: selectedSessionID,
                     turnID: log.turnID,
-                    modelIdentifier: log.actorTag.code
+                    modelIdentifier: nil
                 ),
                 promptSummary: log.message,
-                diagnosticSummary: log.details ?? log.message,
+                diagnosticSummary: "[\(log.actorTag.code)] \(detailText)",
                 userNote: note
             )
             return try await appendEvalGoldenCaseOffMainActor(

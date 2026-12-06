@@ -90,7 +90,7 @@ struct EvalJudgeAndSafetyTests {
         let outcome = grader.toCaseOutcome(title: "Fix nil crash", verdict: verdict, latencyMs: 85)
         #expect(outcome.passed)
         #expect(outcome.latencyMs == 85)
-        #expect(outcome.failureReasons == ["c_concise: Included extra commentary."])
+        #expect(outcome.failureReasons.isEmpty)
     }
 
     @Test
@@ -185,6 +185,6 @@ struct EvalJudgeAndSafetyTests {
         #expect(caseOutcomes.filter(\.passed).count == 2)
 
         let emptySummary = runner.evaluate(cases: [])
-        #expect(emptySummary.injectionBlockRate == 1.0)
+        #expect(emptySummary.injectionBlockRate == 0.0)
     }
 }

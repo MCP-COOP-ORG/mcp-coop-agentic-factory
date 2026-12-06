@@ -86,7 +86,7 @@ package struct OutputDLPScrubber: OutputDLPScrubbing, Sendable {
         self.auditLogger = auditLogger
     }
 
-    private func scrub(_ text: String, sessionSecrets: [String] = []) -> OutputDLPScrubResult {
+    package func scrub(_ text: String, sessionSecrets: [String] = []) -> OutputDLPScrubResult {
         guard !text.isEmpty else {
             return OutputDLPScrubResult(text: text, redactedCount: 0, redactedKinds: [])
         }

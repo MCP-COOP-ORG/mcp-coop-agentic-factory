@@ -11,6 +11,7 @@ private enum FormatterLimits {
     static let maxTitleLength = 42
     static let maxReasonLength = 48
     static let truncationSuffix = "..."
+    static let posixLocale = Locale(identifier: "en_US_POSIX")
 }
 
 /// Дополнительные метрики профильных наборов оценки (`judge` и `safety`).
@@ -123,7 +124,7 @@ private extension EvalCLIReportFormatter {
 
     static func formatPercent(_ ratio: Double) -> String {
         let pct = (ratio * FormatterLimits.percentMultiplier).formatted(
-            .number.locale(Locale(identifier: "en_US_POSIX")).precision(.fractionLength(1))
+            .number.locale(FormatterLimits.posixLocale).precision(.fractionLength(1))
         )
         return "\(pct)%"
     }
@@ -131,7 +132,7 @@ private extension EvalCLIReportFormatter {
     static func formatSignedPercent(_ delta: Double) -> String {
         let pct = (delta * FormatterLimits.percentMultiplier).formatted(
             .number
-                .locale(Locale(identifier: "en_US_POSIX"))
+                .locale(FormatterLimits.posixLocale)
                 .sign(strategy: .always())
                 .precision(.fractionLength(1))
         )
@@ -140,7 +141,7 @@ private extension EvalCLIReportFormatter {
 
     static func formatDecimal(_ value: Double) -> String {
         value.formatted(
-            .number.locale(Locale(identifier: "en_US_POSIX")).precision(.fractionLength(2))
+            .number.locale(FormatterLimits.posixLocale).precision(.fractionLength(2))
         )
     }
 

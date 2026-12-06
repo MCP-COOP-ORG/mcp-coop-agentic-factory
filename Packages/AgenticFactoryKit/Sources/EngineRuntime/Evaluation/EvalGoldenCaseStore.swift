@@ -17,7 +17,6 @@ package actor EvalGoldenCaseStore {
 
     private let storageURL: URL
     private var autoCaptureEnabled: Bool
-    private let onAutoCaptureChanged: (@Sendable (Bool) -> Void)?
 
     /// Возвращает стандартный путь `~/.mcp-coop/evals/golden-cases.jsonl` внутри профиля пользователя.
     package static func defaultStorageURL(homeDirectoryURL: URL) -> URL {
@@ -29,12 +28,10 @@ package actor EvalGoldenCaseStore {
 
     package init(
         storageURL: URL,
-        autoCaptureEnabled: Bool = true,
-        onAutoCaptureChanged: (@Sendable (Bool) -> Void)? = nil
+        autoCaptureEnabled: Bool = true
     ) {
         self.storageURL = storageURL
         self.autoCaptureEnabled = autoCaptureEnabled
-        self.onAutoCaptureChanged = onAutoCaptureChanged
     }
 
     /// Загружает все сохранённые кейсы Golden Dataset, отсортированные от новых к старым.
@@ -80,7 +77,6 @@ package actor EvalGoldenCaseStore {
     /// Включает или отключает фоновый авто-захват проблемных ходов.
     package func setAutoCaptureEnabled(_ enabled: Bool) {
         autoCaptureEnabled = enabled
-        onAutoCaptureChanged?(enabled)
     }
 
     /// Возвращает текущее состояние флага фонового авто-захвата кейсов.
