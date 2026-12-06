@@ -11,7 +11,7 @@ import Testing
 
 // MARK: - Детерминированные тестовые двойники клиентов LLM
 
-private final class StubStreamingClient: LLMStreamingClientProtocol, Sendable {
+final class StubStreamingClient: LLMStreamingClientProtocol, Sendable {
     typealias Handler = @Sendable (LLMChatRequest) -> AsyncThrowingStream<LLMStreamEvent, any Error>
 
     private let handler: Handler
@@ -66,13 +66,18 @@ private final class StubStreamingClient: LLMStreamingClientProtocol, Sendable {
 
     private static let hangingSleepSeconds = 60
 
-    static func hangingStream() -> AsyncThrowingStream<LLMStreamEvent, any Error> {
+    static func hangingStream(
+        onCancel: (@Sendable () -> Void)? = nil
+    ) -> AsyncThrowingStream<LLMStreamEvent, any Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 try? await Task.sleep(for: .seconds(hangingSleepSeconds))
                 continuation.finish()
             }
-            continuation.onTermination = { @Sendable _ in task.cancel() }
+            continuation.onTermination = { @Sendable _ in
+                onCancel?()
+                task.cancel()
+            }
         }
     }
 }

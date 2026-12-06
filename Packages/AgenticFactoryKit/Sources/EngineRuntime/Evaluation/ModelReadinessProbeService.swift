@@ -8,8 +8,6 @@ import Foundation
 
 /// Асинхронный сервис проверки готовности LLM-модели к работе в назначенной когнитивной роли.
 package struct ModelReadinessProbeService: Sendable {
-    private struct StepTimeoutError: Error {}
-
     struct StepExecutionOutcome: Sendable {
         let status: ModelReadinessProbeStepStatus
         let failureCode: ModelReadinessProbeFailureCode?
@@ -50,7 +48,11 @@ package struct ModelReadinessProbeService: Sendable {
         var stepResults = stepKinds.map { ModelReadinessProbeStepResult(kind: $0, status: .pending) }
         await onProgress(ModelReadinessProbeProgress(role: role, steps: stepResults))
 
-        guard let resolvedAPIKey = resolveAPIKey(for: request) else {
+        guard let resolvedAPIKey = EvalRuntimeSupport.resolveAPIKey(
+            for: request.model,
+            override: request.apiKeyOverride,
+            keychainStore: keychainStore
+        ) else {
             return await finishWithImmediateFailure(
                 role: role,
                 stepKinds: stepKinds,
@@ -129,19 +131,6 @@ package struct ModelReadinessProbeService: Sendable {
         }
     }
 
-    private func resolveAPIKey(for request: ModelReadinessProbeRequest) -> String? {
-        if let overrideKey = request.apiKeyOverride?.trimmedNonEmpty {
-            return overrideKey
-        }
-        if let storedKey = (try? keychainStore.loadAPIKey(forModelID: request.model.id))?.trimmedNonEmpty {
-            return storedKey
-        }
-        if ModelReadinessProbeCatalog.isLocalProvider(request.model.provider) {
-            return ModelReadinessProbeCatalog.EndpointTokens.localPlaceholderAPIKey
-        }
-        return nil
-    }
-
     private func finishWithImmediateFailure(
         role: AgentModelModuleKind,
         stepKinds: [ModelReadinessProbeStepKind],
@@ -197,7 +186,10 @@ package struct ModelReadinessProbeService: Sendable {
         let clock = ContinuousClock()
         let start = clock.now
         do {
-            let outcome = try await runWithTimeout(seconds: timeoutSeconds) {
+            let outcome = try await EvalRuntimeSupport.runWithTimeout(
+                seconds: timeoutSeconds,
+                timeoutSleep: timeoutSleep
+            ) {
                 try await performStep(kind, model: model, apiKey: apiKey)
             }
             try Task.checkCancellation()
@@ -209,7 +201,7 @@ package struct ModelReadinessProbeService: Sendable {
                 failureCode: outcome.failureCode,
                 diagnosticDetail: outcome.diagnosticDetail
             )
-        } catch is StepTimeoutError {
+        } catch is EvalRuntimeSupport.TimeoutError {
             let elapsedMs = LLMModelFailoverChainRunner.elapsedMilliseconds(from: start, using: clock)
             return ModelReadinessProbeStepResult(
                 kind: kind,
@@ -231,28 +223,6 @@ package struct ModelReadinessProbeService: Sendable {
                 failureCode: code,
                 diagnosticDetail: ModelReadinessProbeCatalog.sanitizeDiagnostic(rawDetail, apiKey: apiKey)
             )
-        }
-    }
-
-    private func runWithTimeout<T: Sendable>(
-        seconds: Double,
-        operation: @escaping @Sendable () async throws -> T
-    ) async throws -> T {
-        try Task.checkCancellation()
-        let sleepClosure = timeoutSleep
-        return try await withThrowingTaskGroup(of: T.self) { group in
-            group.addTask {
-                try await operation()
-            }
-            group.addTask {
-                try await sleepClosure(.seconds(seconds))
-                throw StepTimeoutError()
-            }
-            guard let first = try await group.next() else {
-                throw CancellationError()
-            }
-            group.cancelAll()
-            return first
         }
     }
 }

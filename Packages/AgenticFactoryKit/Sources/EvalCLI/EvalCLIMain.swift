@@ -8,7 +8,7 @@ import Domain
 import EngineRuntime
 import Foundation
 
-private enum EvalCLIDefaults {
+enum EvalCLIDefaults {
     static let successExitCode: Int32 = 0
     static let failureExitCode: Int32 = 1
     static let defaultModelIdentifier = "offline-fixture"
@@ -27,6 +27,7 @@ private struct EvalCLIOptionsBuilder {
     var modelIdentifier = EvalCLIDefaults.defaultModelIdentifier
     var judgeModel: String?
     var allowSelfJudge = false
+    var live = false
     var fixturesPath: String?
     var runs = EvalCLIDefaults.defaultRuns
     var maxTasks = EvalCLIDefaults.defaultMaxTasks
@@ -101,6 +102,7 @@ private struct EvalCLIOptionsBuilder {
             modelIdentifier: modelIdentifier,
             judgeModel: judgeModel,
             allowSelfJudge: allowSelfJudge,
+            live: live,
             fixturesPath: fixturesPath ?? defaultPath,
             runs: runs,
             maxTasks: maxTasks,
@@ -129,11 +131,12 @@ struct EvalCLIMain {
       --model <id>                                        Candidate model identifier (default: offline-fixture)
       --judge <id>                                        Judge model identifier for --suite judge
       --allow-self-judge                                  Allow candidate and judge to share the same model
+      --live                                              Replay trajectory/golden cases against live LLM provider
       --fixtures <path>                                   Fixture path (.jsonl or .json depending on suite)
       --runs <Int>                                        Runs per case for pass^k (default: 1)
       --max-tasks <Int>                                   Maximum tasks to evaluate (default: 20)
       --max-tokens <Int>                                  Maximum token budget across runs (default: 200000)
-      --timeout <Double>                                  Per-task timeout override in seconds (execution)
+      --timeout <Double>                                  Per-task timeout override in seconds (execution/live)
       --baseline <path>                                   Baseline EvalRunReport JSON for regression check
       --compare-baseline <path>                           Alias for --baseline (A/B validation)
       --output <path>                                     Optional output path to write EvalRunReport JSON
@@ -190,6 +193,11 @@ private extension EvalCLIMain {
             }
             if flag == "--allow-self-judge" {
                 builder.allowSelfJudge = true
+                index += 1
+                continue
+            }
+            if flag == "--live" {
+                builder.live = true
                 index += 1
                 continue
             }

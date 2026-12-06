@@ -28,7 +28,7 @@ verify:
 
 ## Headless-оценка качества агента и регрессионный прогон моделей (не входит в verify/ship)
 eval:
-	@swift run --package-path Packages/AgenticFactoryKit EvalCLI $(if $(SUITE),--suite $(SUITE),) $(if $(MODEL),--model $(MODEL),) $(if $(JUDGE),--judge $(JUDGE),) $(if $(ALLOW_SELF_JUDGE),--allow-self-judge,) $(if $(FIXTURES),--fixtures $(FIXTURES),) $(if $(RUNS),--runs $(RUNS),) $(if $(MAX_TASKS),--max-tasks $(MAX_TASKS),) $(if $(MAX_TOKENS),--max-tokens $(MAX_TOKENS),) $(if $(TIMEOUT),--timeout $(TIMEOUT),) $(if $(BASELINE),--baseline $(BASELINE),) $(if $(COMPARE_BASELINE),--compare-baseline $(COMPARE_BASELINE),) $(if $(OUTPUT),--output $(OUTPUT),) $(if $(MIN_PASS_RATE),--min-pass-rate $(MIN_PASS_RATE),)
+	@swift run --package-path Packages/AgenticFactoryKit EvalCLI $(if $(SUITE),--suite $(SUITE),) $(if $(MODEL),--model $(MODEL),) $(if $(JUDGE),--judge $(JUDGE),) $(if $(ALLOW_SELF_JUDGE),--allow-self-judge,) $(if $(LIVE),--live,) $(if $(FIXTURES),--fixtures $(FIXTURES),) $(if $(RUNS),--runs $(RUNS),) $(if $(MAX_TASKS),--max-tasks $(MAX_TASKS),) $(if $(MAX_TOKENS),--max-tokens $(MAX_TOKENS),) $(if $(TIMEOUT),--timeout $(TIMEOUT),) $(if $(BASELINE),--baseline $(BASELINE),) $(if $(COMPARE_BASELINE),--compare-baseline $(COMPARE_BASELINE),) $(if $(OUTPUT),--output $(OUTPUT),) $(if $(MIN_PASS_RATE),--min-pass-rate $(MIN_PASS_RATE),)
 
 ## Собрать оптимизированную Release-версию и установить в /Applications/MCP COOP.app
 install:

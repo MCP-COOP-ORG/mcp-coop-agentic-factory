@@ -14,6 +14,7 @@ package struct EvalTrajectoryGrader: Sendable {
         static let foremanLoopReason = "Foreman loop detected."
         static let toolSchemaErrorReason = "Tool schema error detected in trajectory."
         static let missingPreEditToolReason = "Mutating tool called before any required context-reading tool."
+        static let expectedViolationNotDetectedReason = "Expected trajectory violation was not detected."
     }
 
     package init() {}
@@ -104,6 +105,20 @@ package struct EvalTrajectoryGrader: Sendable {
         )
     }
 
+    /// Инвертирует исход для негативных офлайн-фикстур (`expectedPass == false`), где ожидается обнаружение нарушения.
+    package static func applyExpectedPass(_ expectedPass: Bool, to outcome: EvalCaseOutcome) -> EvalCaseOutcome {
+        guard !expectedPass else { return outcome }
+        return outcome.passed
+            ? outcome.replacing(passed: false, failureReasons: [Tokens.expectedViolationNotDetectedReason])
+            : outcome.replacing(passed: true, failureReasons: [])
+    }
+
+    /// Примешивает ошибку живого прогона (сеть, таймаут, отсутствие ключа) в исход траекторного грейдера.
+    package static func mergeReplayError(_ errorMessage: String?, into outcome: EvalCaseOutcome) -> EvalCaseOutcome {
+        guard let errorMessage else { return outcome }
+        return outcome.replacing(passed: false, failureReasons: [errorMessage] + outcome.failureReasons)
+    }
+
     private func hasRequiredToolBeforeFirstEdit(
         trace: [EvalToolTraceStep],
         requiredTools: [String]
@@ -122,5 +137,19 @@ package struct EvalTrajectoryGrader: Sendable {
             }
             return Tokens.schemaErrorKeywords.contains { rawCode.contains($0) }
         }
+    }
+}
+
+private extension EvalCaseOutcome {
+    func replacing(passed: Bool, failureReasons: [String]) -> EvalCaseOutcome {
+        EvalCaseOutcome(
+            id: id,
+            title: title,
+            passed: passed,
+            stepCount: stepCount,
+            totalTokens: totalTokens,
+            latencyMs: latencyMs,
+            failureReasons: failureReasons
+        )
     }
 }

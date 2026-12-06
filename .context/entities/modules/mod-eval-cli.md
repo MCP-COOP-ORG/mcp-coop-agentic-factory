@@ -13,6 +13,7 @@ constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
 tags: ["eval-cli", "headless-evals", "regression-runner"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/EvalCLI/EvalCLIFixtureModels.swift"
   - "Packages/AgenticFactoryKit/Sources/EvalCLI/EvalCLIMain.swift"
   - "Packages/AgenticFactoryKit/Sources/EvalCLI/EvalCLIReportFormatter.swift"
   - "Packages/AgenticFactoryKit/Sources/EvalCLI/EvalCLISuiteExecutors.swift"
@@ -21,6 +22,10 @@ relations:
   - type: "USES"
     target: "[[mod-engine-runtime]]"
   - type: "USES"
+    target: "[[mod-engine-sandbox]]"
+  - type: "USES"
+    target: "[[mod-platform-services]]"
+  - type: "USES"
     target: "[[con-eval-golden-dataset-and-cli]]"
 ---
 # Eval CLI
@@ -28,7 +33,7 @@ relations:
 Headless SwiftPM executable target (`EvalCLI`) running trajectory, golden, isolated execution, LLM-as-a-Judge, and indirect prompt-injection safety evaluations via `make eval` without linking into `App`.
 
 ## 1. Architectural Role
-- Parses CLI flags (`--suite`, `--model`, `--fixtures`, `--runs`, `--max-tasks`, `--max-tokens`, `--timeout`, `--judge`, `--allow-self-judge`, `--baseline`/`--compare-baseline`, `--output`, `--min-pass-rate`) in `EvalCLIMain` and delegates suite execution (`EvalCLISuiteExecutors`) to `EngineRuntime/Evaluation`.
+- Parses CLI flags (`--suite`, `--live`, `--model`, `--fixtures`, `--runs`, `--max-tasks`, `--max-tokens`, `--timeout`, `--judge`, `--allow-self-judge`, `--baseline`/`--compare-baseline`, `--output`, `--min-pass-rate`) in `EvalCLIMain` and delegates suite execution (`EvalCLISuiteExecutors`) to `EngineRuntime/Evaluation` (including live replay via `EvalLiveReplayRunner`, `ModelCatalogStore`, and `MacOSKeychainService`).
 - Emits deterministic Markdown summary tables and `.iso8601` JSON `EvalRunReport` files via `EvalCLIReportFormatter` and `FileHandle.standardOutput` (zero `print`).
 
 ## 2. Hard Invariants & Boundaries

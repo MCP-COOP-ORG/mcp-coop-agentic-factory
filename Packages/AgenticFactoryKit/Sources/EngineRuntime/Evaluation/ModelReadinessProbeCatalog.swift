@@ -282,16 +282,8 @@ enum ModelReadinessProbeCatalog: Sendable {
         }
     }
 
-    /// Очищает диагностическое сообщение от секретов через `EvalSecretRedactor` и ограничивает его длину.
+    /// Очищает диагностическое сообщение от секретов через `EvalRuntimeSupport` и ограничивает его длину.
     static func sanitizeDiagnostic(_ raw: String, apiKey: String) -> String {
-        let knownSecrets = apiKey.trimmedNonEmpty.map { [$0] } ?? []
-        let sanitized = EvalSecretRedactor.redact(
-            raw.trimmingCharacters(in: .whitespacesAndNewlines),
-            knownSecrets: knownSecrets
-        )
-        if sanitized.count > Limits.maxDiagnosticLength {
-            return String(sanitized.prefix(Limits.maxDiagnosticLength)) + "…"
-        }
-        return sanitized
+        EvalRuntimeSupport.sanitize(raw, apiKey: apiKey, maxLength: Limits.maxDiagnosticLength)
     }
 }

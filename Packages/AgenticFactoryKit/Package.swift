@@ -270,6 +270,8 @@ let package = Package(
             name: "EvalCLI",
             dependencies: [
                 "EngineRuntime",
+                "EngineSandbox",
+                "PlatformServices",
                 "Domain"
             ],
             swiftSettings: headlessSwiftSettings

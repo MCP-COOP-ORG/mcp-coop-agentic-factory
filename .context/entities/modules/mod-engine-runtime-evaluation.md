@@ -17,6 +17,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalExecutionRunner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalGoldenCaseStore.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalJudgeGrader.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalLiveReplayRunner.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalRuntimeSupport.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalSafetySuiteRunner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalSecretRedactor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalTrajectoryGrader.swift"
@@ -26,6 +28,7 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EvalGoldenCaseAndGradersTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EvalJudgeAndSafetyTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EvalLiveReplayRunnerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ModelReadinessProbeTests.swift"
 relations:
   - type: "CONTAINS"
@@ -35,6 +38,8 @@ relations:
   - type: "USES"
     target: "[[mod-engine-sandbox]]"
   - type: "USES"
+    target: "[[mod-system-harness]]"
+  - type: "USES"
     target: "[[con-llm-streaming-and-decisions-wire]]"
 ---
 # EngineRuntime — Evaluation
@@ -43,11 +48,11 @@ Role-specific model readiness probes, secret-redacted Golden Dataset store, traj
 
 ## 1. Architectural Role
 - Executes ordered, low-token capability probes (`connectivity`, `decisionRouting`, `toolSchemaCompliance`, `parallelToolCalling`, `structuredPlanning`) via `ModelReadinessProbeService` and `ModelReadinessProbeCatalog`.
-- Persists secret-redacted local Golden Dataset cases in `EvalGoldenCaseStore` (`EvalSecretRedactor`), grades trajectories (`EvalTrajectoryGrader`), runs isolated verifications (`EvalExecutionRunner`), evaluates binary rubrics (`EvalJudgeGrader`), tests 4 indirect prompt-injection vectors (`EvalSafetySuiteRunner`), and computes baseline A/B diffs (`EvalBaselineComparator`).
+- Persists secret-redacted local Golden Dataset cases in `EvalGoldenCaseStore` (`EvalSecretRedactor`), replays cases live against configured LLMs (`EvalLiveReplayRunner`), grades trajectories (`EvalTrajectoryGrader`), runs isolated verifications (`EvalExecutionRunner`), evaluates binary rubrics (`EvalJudgeGrader`), tests 4 indirect prompt-injection vectors (`EvalSafetySuiteRunner`), and computes baseline A/B diffs (`EvalBaselineComparator`).
 
 ## 2. Hard Invariants & Boundaries
 - Compiles strictly `nonisolated` with zero UI imports, zero `AppStrings` dependencies, and zero synchronous disk/Keychain blocking on `@MainActor`.
-- Enforces clamped per-step structured-concurrency timeouts (`1...30s`), cooperative `Task.checkCancellation()`, missing-key preflight without hitting the network, and API-key redaction in `diagnosticDetail`.
+- Enforces clamped structured-concurrency timeouts (`1...30s` for readiness probes, `1...120s` for live replay) via `EvalRuntimeSupport`, cooperative `Task.checkCancellation()`, missing-key preflight without hitting the network, and API-key redaction in `diagnosticDetail`.
 
 ## 3. State & Data Rules
 - `ModelReadinessProbeService` and the graders operate as stateless `Sendable` structs, while `actor EvalGoldenCaseStore` serializes JSONL persistence in `.mcp-coop/evals/golden-cases.jsonl` using `EvalSecretRedactor` (`OutputDLPScrubber`).

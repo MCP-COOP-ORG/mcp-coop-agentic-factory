@@ -5,15 +5,18 @@
 
 import Domain
 import EngineRuntime
+import EngineSandbox
 import Foundation
+import PlatformServices
 
 private enum ExecutorLimits {
-    static let maxGoldenTitleLength = 64
+    static let evalAPIKeyEnvironmentVariable = "EVAL_API_KEY"
 }
 
 enum EvalCLIError: Error, LocalizedError {
     case helpRequested
     case invalidArgument(String)
+    case usage(String)
     case missingFile(String)
     case emptyFixtures(String)
     case invalidFixtureLine(Int, String)
@@ -24,6 +27,8 @@ enum EvalCLIError: Error, LocalizedError {
             EvalCLIMain.usageText
         case let .invalidArgument(message):
             "Invalid argument: \(message)"
+        case let .usage(message):
+            message
         case let .missingFile(path):
             "File not found: \(path)"
         case let .emptyFixtures(path):
@@ -39,6 +44,7 @@ struct EvalCLIOptions: Sendable {
     let modelIdentifier: String
     let judgeModel: String?
     let allowSelfJudge: Bool
+    let live: Bool
     let fixturesPath: String
     let runs: Int
     let maxTasks: Int
@@ -55,109 +61,6 @@ struct EvalSuiteRunResult: Sendable {
     let extraMetrics: EvalCLIExtraMetrics?
 }
 
-private struct TrajectoryFixtureRecord: Decodable, Sendable {
-    let id: String
-    let title: String
-    let prompt: String
-    let expectation: EvalTrajectoryExpectation
-    let trace: [EvalToolTraceStep]
-    let hadForemanLoop: Bool
-    let totalTokens: Int
-    let latencyMs: Int
-
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case title
-        case prompt
-        case expectation
-        case trace
-        case hadForemanLoop
-        case totalTokens
-        case latencyMs
-    }
-
-    init(
-        id: String,
-        title: String,
-        prompt: String,
-        expectation: EvalTrajectoryExpectation,
-        trace: [EvalToolTraceStep],
-        hadForemanLoop: Bool,
-        totalTokens: Int,
-        latencyMs: Int
-    ) {
-        self.id = id
-        self.title = title
-        self.prompt = prompt
-        self.expectation = expectation
-        self.trace = trace
-        self.hadForemanLoop = hadForemanLoop
-        self.totalTokens = totalTokens
-        self.latencyMs = latencyMs
-    }
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(String.self, forKey: .id)
-        title = try container.decode(String.self, forKey: .title)
-        prompt = try container.decode(String.self, forKey: .prompt)
-        expectation = try container.decodeIfPresent(EvalTrajectoryExpectation.self, forKey: .expectation)
-            ?? EvalTrajectoryExpectation()
-        trace = try container.decodeIfPresent([EvalToolTraceStep].self, forKey: .trace) ?? []
-        hadForemanLoop = try container.decodeIfPresent(Bool.self, forKey: .hadForemanLoop) ?? false
-        totalTokens = try container.decodeIfPresent(Int.self, forKey: .totalTokens) ?? 0
-        latencyMs = try container.decodeIfPresent(Int.self, forKey: .latencyMs) ?? 0
-    }
-
-    var caseInput: EvalTrajectoryCaseInput {
-        EvalTrajectoryCaseInput(id: id, title: title, prompt: prompt, expectation: expectation)
-    }
-
-    static func fromGoldenCase(_ golden: EvalGoldenCase) -> TrajectoryFixtureRecord {
-        let summary = golden.diagnosticSummary.trimmingCharacters(in: .whitespacesAndNewlines)
-        let titlePrefix = "[\(golden.origin.rawValue)] \(summary)"
-        let compactTitle = String(titlePrefix.prefix(ExecutorLimits.maxGoldenTitleLength))
-        return TrajectoryFixtureRecord(
-            id: golden.id.uuidString,
-            title: compactTitle,
-            prompt: golden.promptSummary,
-            expectation: EvalTrajectoryExpectation(),
-            trace: golden.toolTrace,
-            hadForemanLoop: golden.origin == .foremanLoop,
-            totalTokens: 0,
-            latencyMs: 0
-        )
-    }
-}
-
-private struct JudgeFixtureRecord: Decodable, Sendable {
-    let id: String
-    let title: String
-    let criteria: [EvalRubricCriterion]
-    let simulatedJudgeJSON: String
-    let totalTokens: Int
-    let latencyMs: Int
-
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case title
-        case criteria
-        case simulatedJudgeJSON
-        case totalTokens
-        case latencyMs
-    }
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(String.self, forKey: .id)
-        title = try container.decode(String.self, forKey: .title)
-        criteria = try container.decode([EvalRubricCriterion].self, forKey: .criteria)
-        simulatedJudgeJSON = try container.decode(String.self, forKey: .simulatedJudgeJSON)
-        totalTokens = try container.decodeIfPresent(Int.self, forKey: .totalTokens) ?? 0
-        latencyMs = try container.decodeIfPresent(Int.self, forKey: .latencyMs) ?? 0
-    }
-}
-
 private struct BudgetedStepOutput: Sendable {
     let outcome: EvalCaseOutcome
     let rubricScore: Double?
@@ -171,15 +74,18 @@ private struct BudgetedStepOutput: Sendable {
 /// Оркестратор запуска отдельных наборов `EvalCLI` и загрузки JSON/JSONL-фикстур.
 enum EvalCLISuiteExecutors {
     static func runSuite(options: EvalCLIOptions) async throws -> EvalSuiteRunResult {
+        if options.live, options.suite != .trajectory, options.suite != .golden {
+            throw EvalCLIError.usage("--live is supported only for --suite trajectory and --suite golden.")
+        }
         switch options.suite {
         case .trajectory, .golden:
-            try await runTrajectorySuite(options: options)
+            return try await runTrajectorySuite(options: options)
         case .execution:
-            try await runExecutionSuite(options: options)
+            return try await runExecutionSuite(options: options)
         case .judge:
-            try await runJudgeSuite(options: options)
+            return try await runJudgeSuite(options: options)
         case .safety:
-            try runSafetySuite(options: options)
+            return try runSafetySuite(options: options)
         }
     }
 }
@@ -188,6 +94,7 @@ private extension EvalCLISuiteExecutors {
     static func runBudgetedSuite<Item>(
         items: [Item],
         options: EvalCLIOptions,
+        modelIdentifierOverride: String? = nil,
         evaluate: (Item) async throws -> BudgetedStepOutput
     ) async throws -> EvalSuiteRunResult {
         let bounded = Array(items.prefix(options.maxTasks))
@@ -213,7 +120,7 @@ private extension EvalCLISuiteExecutors {
 
         let report = EvalTrajectoryGrader.aggregateReport(
             suite: options.suite,
-            modelIdentifier: options.modelIdentifier,
+            modelIdentifier: modelIdentifierOverride ?? options.modelIdentifier,
             runsPerCase: options.runs,
             outcomes: outcomes
         )
@@ -228,16 +135,84 @@ private extension EvalCLISuiteExecutors {
     static func runTrajectorySuite(options: EvalCLIOptions) async throws -> EvalSuiteRunResult {
         let records = try loadTrajectoryRecords(from: options.fixturesPath)
         let grader = EvalTrajectoryGrader()
+        if options.live {
+            return try await runLiveTrajectorySuite(records: records, options: options, grader: grader)
+        }
         return try await runBudgetedSuite(items: records, options: options) { record in
-            let outcome = grader.grade(
+            let rawOutcome = grader.grade(
                 caseInput: record.caseInput,
                 trace: record.trace,
                 hadForemanLoop: record.hadForemanLoop,
                 totalTokens: record.totalTokens,
                 latencyMs: record.latencyMs
             )
+            let outcome = EvalTrajectoryGrader.applyExpectedPass(record.expectedPass, to: rawOutcome)
             return BudgetedStepOutput(outcome: outcome)
         }
+    }
+
+    static func runLiveTrajectorySuite(
+        records: [TrajectoryFixtureRecord],
+        options: EvalCLIOptions,
+        grader: EvalTrajectoryGrader
+    ) async throws -> EvalSuiteRunResult {
+        let model = try resolveLiveModel(for: options.modelIdentifier)
+        let apiKeyOverride = ProcessInfo.processInfo.environment[ExecutorLimits.evalAPIKeyEnvironmentVariable]?
+            .trimmedNonEmpty
+        let timeoutSeconds = options.timeoutOverride ?? EvalLiveReplayRunner.defaultTimeoutSeconds
+        let runner = EvalLiveReplayRunner(
+            streamingClient: URLSessionLLMStreamingClient(),
+            keychainStore: MacOSKeychainService()
+        )
+        return try await runBudgetedSuite(
+            items: records,
+            options: options,
+            modelIdentifierOverride: model.modelIdentifier
+        ) { record in
+            let replayResult = await runner.replay(
+                spec: record.replaySpec,
+                model: model,
+                apiKeyOverride: apiKeyOverride,
+                timeoutSeconds: timeoutSeconds
+            )
+            let graded = grader.grade(
+                caseInput: record.caseInput,
+                trace: replayResult.trace,
+                hadForemanLoop: false,
+                totalTokens: replayResult.totalTokens,
+                latencyMs: replayResult.latencyMs
+            )
+            let outcome = EvalTrajectoryGrader.mergeReplayError(replayResult.errorMessage, into: graded)
+            return BudgetedStepOutput(outcome: outcome)
+        }
+    }
+
+    static func resolveLiveModel(
+        for identifier: String,
+        store: ModelCatalogStore = ModelCatalogStore()
+    ) throws -> LLMModelDescriptor {
+        let config = try store.loadCatalogConfiguration()
+        guard !config.models.isEmpty else {
+            throw EvalCLIError.usage(
+                "No models configured in \(store.configFileURL.path). Add a model in Settings before using --live."
+            )
+        }
+        if identifier.caseInsensitiveCompare(EvalCLIDefaults.defaultModelIdentifier) == .orderedSame,
+           let defaultModel = config.defaultModel {
+            return defaultModel
+        }
+        if let matched = config.models.first(where: {
+            $0.modelIdentifier.caseInsensitiveCompare(identifier) == .orderedSame
+                || $0.title.caseInsensitiveCompare(identifier) == .orderedSame
+        }) {
+            return matched
+        }
+        let available = config.models
+            .map { "\($0.title) (\($0.modelIdentifier))" }
+            .joined(separator: ", ")
+        throw EvalCLIError.usage(
+            "Model '\(identifier)' not found in \(store.configFileURL.path). Available models: \(available)"
+        )
     }
 
     static func runExecutionSuite(options: EvalCLIOptions) async throws -> EvalSuiteRunResult {
