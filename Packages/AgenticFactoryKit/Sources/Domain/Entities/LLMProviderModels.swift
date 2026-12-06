@@ -186,6 +186,7 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
     package var createdAt: Date
     package var updatedAt: Date
     package var telemetryMetadata: LLMModelTelemetryMetadata?
+    package var readinessPassport: ModelReadinessPassport?
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -197,6 +198,7 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
         case createdAt
         case updatedAt
         case telemetryMetadata
+        case readinessPassport
     }
 
     package init(
@@ -208,7 +210,8 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
         isDefault: Bool = false,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
-        telemetryMetadata: LLMModelTelemetryMetadata? = nil
+        telemetryMetadata: LLMModelTelemetryMetadata? = nil,
+        readinessPassport: ModelReadinessPassport? = nil
     ) {
         self.id = id
         self.title = title
@@ -219,6 +222,7 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.telemetryMetadata = telemetryMetadata
+        self.readinessPassport = readinessPassport
     }
 
     package init(from decoder: any Decoder) throws {
@@ -234,6 +238,10 @@ package struct LLMModelDescriptor: Identifiable, Sendable, Equatable, Hashable, 
         self.telemetryMetadata = try container.decodeIfPresent(
             LLMModelTelemetryMetadata.self,
             forKey: .telemetryMetadata
+        )
+        self.readinessPassport = try container.decodeIfPresent(
+            ModelReadinessPassport.self,
+            forKey: .readinessPassport
         )
     }
 }
