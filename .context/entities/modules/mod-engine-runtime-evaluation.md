@@ -2,7 +2,7 @@
 id: "mod:engine-runtime.evaluation"
 entityType: "Module"
 title: "EngineRuntime — Evaluation"
-summary: "Role-specific LLM readiness probe service, probe prompt/schema catalog, and sanitized failure diagnostics for [THK], [DEC], and [EXC] slots."
+summary: "Role-specific model readiness probes, secret-redacted Golden Dataset store, trajectory/execution/judge/safety graders, and A/B baseline comparator."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-12-06"
@@ -21,6 +21,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalSecretRedactor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/EvalTrajectoryGrader.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/ModelReadinessProbeCatalog.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/ModelReadinessProbeService+Steps.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/ModelReadinessProbeService.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EvalGoldenCaseAndGradersTests.swift"
@@ -32,11 +33,13 @@ relations:
   - type: "CONTAINS"
     target: "[[con-eval-golden-dataset-and-cli]]"
   - type: "USES"
+    target: "[[mod-engine-sandbox]]"
+  - type: "USES"
     target: "[[con-llm-streaming-and-decisions-wire]]"
 ---
 # EngineRuntime — Evaluation
 
-Role-specific LLM readiness probe service, probe prompt/schema catalog, and sanitized failure diagnostics for `[THK]`, `[DEC]`, and `[EXC]` slots.
+Role-specific model readiness probes, secret-redacted Golden Dataset store, trajectory/execution/judge/safety graders, and A/B baseline comparator.
 
 ## 1. Architectural Role
 - Executes ordered, low-token capability probes (`connectivity`, `decisionRouting`, `toolSchemaCompliance`, `parallelToolCalling`, `structuredPlanning`) via `ModelReadinessProbeService` and `ModelReadinessProbeCatalog`.
@@ -47,4 +50,4 @@ Role-specific LLM readiness probe service, probe prompt/schema catalog, and sani
 - Enforces clamped per-step structured-concurrency timeouts (`1...30s`), cooperative `Task.checkCancellation()`, missing-key preflight without hitting the network, and API-key redaction in `diagnosticDetail`.
 
 ## 3. State & Data Rules
-- Operates as a stateless `Sendable` struct emitting progressive `ModelReadinessProbeProgress` snapshots and aggregating the final `ModelReadinessPassport` for persistence by callers.
+- `ModelReadinessProbeService` and the graders operate as stateless `Sendable` structs, while `actor EvalGoldenCaseStore` serializes JSONL persistence in `.mcp-coop/evals/golden-cases.jsonl` using `EvalSecretRedactor` (`OutputDLPScrubber`).

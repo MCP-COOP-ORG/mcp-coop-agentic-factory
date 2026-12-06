@@ -58,6 +58,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore+Drafts.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PromptComposerStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SessionScopedStoreGuard.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsActionPort.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+EvalCases.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+ModelReadiness.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+ZeroTrustSandbox.swift"

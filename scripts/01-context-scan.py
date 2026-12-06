@@ -190,7 +190,7 @@ def parse_swift_package(package_swift_path: str) -> Tuple[Dict[str, dict], Dict[
         return source_targets, test_targets
     with open(package_swift_path, "r", encoding="utf-8") as handle:
         text = handle.read()
-    for match in re.finditer(r"\.(target|testTarget)\s*\(", text):
+    for match in re.finditer(r"\.(target|executableTarget|testTarget)\s*\(", text):
         kind, pos, depth = match.group(1), match.end(), 1
         while pos < len(text) and depth > 0:
             depth += 1 if text[pos] == "(" else (-1 if text[pos] == ")" else 0)
@@ -204,7 +204,7 @@ def parse_swift_package(package_swift_path: str) -> Tuple[Dict[str, dict], Dict[
         deps_m = re.search(r"dependencies\s*:\s*\[(.*?)\]", block, re.DOTALL)
         plain_deps = re.findall(r'"([^"]+)"', re.sub(r"\.product\s*\([^)]*\)", "", deps_m.group(1))) if deps_m else []
         is_ui = "uiSwiftSettings" in block or "MainActor.self" in block
-        if kind == "target":
+        if kind in ("target", "executableTarget"):
             source_targets[t_name] = {"deps": plain_deps, "products": products, "execution": "main-actor" if is_ui else "nonisolated"}
         else:
             test_targets[t_name] = plain_deps

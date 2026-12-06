@@ -2,14 +2,14 @@
 id: "mod:eval-cli"
 entityType: "Module"
 title: "Eval CLI"
-summary: "Headless SwiftPM executable target running trajectory, golden, and isolated execution evaluations via make eval without linking into App."
+summary: "Headless SwiftPM executable target running trajectory, golden, execution, judge, and safety evaluations via make eval without linking into App."
 layer: "Infrastructure"
 status: "active"
 updated_at: "2026-12-06"
 unit: "EvalCLI"
-execution: "main-actor"
+execution: "nonisolated"
 visibility: "package"
-constraints: ["package-visibility-only"]
+constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: []
 tags: ["eval-cli", "headless-evals", "regression-runner"]
 source_files:
@@ -25,7 +25,7 @@ relations:
 ---
 # Eval CLI
 
-Headless SwiftPM executable target (`EvalCLI`) running trajectory, golden, and isolated execution evaluations via `make eval` without linking into `App`.
+Headless SwiftPM executable target (`EvalCLI`) running trajectory, golden, isolated execution, LLM-as-a-Judge, and indirect prompt-injection safety evaluations via `make eval` without linking into `App`.
 
 ## 1. Architectural Role
 - Parses CLI flags (`--suite`, `--model`, `--fixtures`, `--runs`, `--max-tasks`, `--max-tokens`, `--timeout`, `--judge`, `--allow-self-judge`, `--baseline`/`--compare-baseline`, `--output`, `--min-pass-rate`) in `EvalCLIMain` and delegates suite execution (`EvalCLISuiteExecutors`) to `EngineRuntime/Evaluation`.
