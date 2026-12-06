@@ -139,6 +139,8 @@ package final class RuntimeServiceGraph {
     package let slashAndMentionService: RuntimeSlashAndMentionService
     package let sandboxPolicyService: RuntimeSandboxPolicyService
     package let egressPolicyCoordinator: EgressPolicyCoordinator
+    package let modelReadinessProbeService: ModelReadinessProbeService
+    package let evalGoldenCaseStore: EvalGoldenCaseStore
 
     let escalationBridge = RuntimeEscalationBridge()
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
@@ -198,12 +200,27 @@ package final class RuntimeServiceGraph {
         self.mcpManagementService = exec.mcpManagementService
         self.slashAndMentionService = exec.slashAndMentionService
         self.turnOrchestrator = exec.turnOrchestrator
-        self.egressPolicyCoordinator = Self.makeEgressPolicyCoordinator(
-            ws: ws,
-            exec: exec,
-            bridge: escalationBridge
+        self.egressPolicyCoordinator = Self.makeEgressPolicyCoordinator(ws: ws, exec: exec, bridge: escalationBridge)
+        self.modelReadinessProbeService = Self.makeModelReadinessProbeService(
+            eventBus: ws.eventBus, llmKeychain: core.llmKeychain
+        )
+        self.evalGoldenCaseStore = EvalGoldenCaseStore(
+            storageURL: EvalGoldenCaseStore.defaultStorageURL(homeDirectoryURL: core.homeURL)
         )
         self.bindEgressProxyDomainAuthorization()
+    }
+
+    private static func makeModelReadinessProbeService(
+        eventBus: AgentEventBus,
+        llmKeychain: any LLMKeychainStoring
+    ) -> ModelReadinessProbeService {
+        ModelReadinessProbeService(
+            streamingClient: URLSessionLLMStreamingClient { snapshot in
+                eventBus.publishModelRateLimit(snapshot)
+            },
+            decisionsClient: URLSessionLLMDecisionsClient(),
+            keychainStore: llmKeychain
+        )
     }
 
     // MARK: - Координация манифестов и активной сессии AgentKernel

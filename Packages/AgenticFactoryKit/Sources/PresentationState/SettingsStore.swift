@@ -24,6 +24,8 @@ package struct SettingsSnapshot: Equatable {
     package var installedIDEs: [ExternalIDESelection]
     package var modelCatalog: LLMModelCatalogConfiguration
     package var configuredAPIKeyModelIDs: Set<UUID>
+    package var autoCaptureEvalCases: Bool
+    package var evalGoldenCases: [EvalGoldenCase]
 
     package init(
         themeMode: AppThemeMode = .system,
@@ -40,7 +42,9 @@ package struct SettingsSnapshot: Equatable {
         externalIDE: ExternalIDESelection? = nil,
         installedIDEs: [ExternalIDESelection] = [],
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
-        configuredAPIKeyModelIDs: Set<UUID> = []
+        configuredAPIKeyModelIDs: Set<UUID> = [],
+        autoCaptureEvalCases: Bool = true,
+        evalGoldenCases: [EvalGoldenCase] = []
     ) {
         self.themeMode = themeMode
         self.languageCode = languageCode
@@ -57,6 +61,8 @@ package struct SettingsSnapshot: Equatable {
         self.installedIDEs = installedIDEs
         self.modelCatalog = modelCatalog
         self.configuredAPIKeyModelIDs = configuredAPIKeyModelIDs
+        self.autoCaptureEvalCases = autoCaptureEvalCases
+        self.evalGoldenCases = evalGoldenCases
     }
 
     package static let empty = SettingsSnapshot()
@@ -104,6 +110,16 @@ package struct SettingsActionPort {
     package var saveProjectSecurityPolicy: @MainActor (ProjectSecurityPolicy) async throws -> Void
     package var revokeEgressDomain: @MainActor (_ domain: String) async throws -> Void
     package var loadZeroSecretBindings: @MainActor () async -> [ZeroSecretServiceBinding]
+    package var runModelReadinessProbe:
+        @MainActor (
+            _ request: ModelReadinessProbeRequest,
+            _ onProgress: @escaping @MainActor @Sendable (ModelReadinessProbeProgress) -> Void
+        ) async -> ModelReadinessPassport
+    package var loadEvalGoldenCases: @MainActor () async -> [EvalGoldenCase]
+    package var deleteEvalGoldenCase: @MainActor (_ id: UUID) async throws -> Void
+    package var clearEvalGoldenCases: @MainActor () async throws -> Void
+    package var exportEvalGoldenCasesJSONL: @MainActor () async throws -> URL
+    package var saveAutoCaptureEvalCases: @MainActor (Bool) async throws -> Void
 
     package init(
         loadSettings: @escaping @MainActor () async throws -> SettingsSnapshot = { .empty },
@@ -128,7 +144,32 @@ package struct SettingsActionPort {
         saveSandboxResourceQuota: @escaping @MainActor (SandboxResourceQuota) async throws -> Void = { _ in },
         saveProjectSecurityPolicy: @escaping @MainActor (ProjectSecurityPolicy) async throws -> Void = { _ in },
         revokeEgressDomain: @escaping @MainActor (_ domain: String) async throws -> Void = { _ in },
-        loadZeroSecretBindings: @escaping @MainActor () async -> [ZeroSecretServiceBinding] = { [] }
+        loadZeroSecretBindings: @escaping @MainActor () async -> [ZeroSecretServiceBinding] = { [] },
+        runModelReadinessProbe: @escaping @MainActor (
+            _ request: ModelReadinessProbeRequest,
+            _ onProgress: @escaping @MainActor @Sendable (ModelReadinessProbeProgress) -> Void
+        ) async -> ModelReadinessPassport = { request, onProgress in
+            let steps = ModelReadinessProbeStepKind.steps(for: request.model.recommendedTag).map {
+                ModelReadinessProbeStepResult(kind: $0, status: .passed)
+            }
+            let passport = ModelReadinessPassport.aggregate(role: request.model.recommendedTag, steps: steps)
+            onProgress(
+                ModelReadinessProbeProgress(
+                    role: request.model.recommendedTag,
+                    steps: steps,
+                    isCompleted: true,
+                    passport: passport
+                )
+            )
+            return passport
+        },
+        loadEvalGoldenCases: @escaping @MainActor () async -> [EvalGoldenCase] = { [] },
+        deleteEvalGoldenCase: @escaping @MainActor (_ id: UUID) async throws -> Void = { _ in },
+        clearEvalGoldenCases: @escaping @MainActor () async throws -> Void = {},
+        exportEvalGoldenCasesJSONL: @escaping @MainActor () async throws -> URL = {
+            FileManager.default.temporaryDirectory.appendingPathComponent("golden-cases.jsonl")
+        },
+        saveAutoCaptureEvalCases: @escaping @MainActor (Bool) async throws -> Void = { _ in }
     ) {
         self.loadSettings = loadSettings
         self.saveThemeMode = saveThemeMode
@@ -152,6 +193,12 @@ package struct SettingsActionPort {
         self.saveProjectSecurityPolicy = saveProjectSecurityPolicy
         self.revokeEgressDomain = revokeEgressDomain
         self.loadZeroSecretBindings = loadZeroSecretBindings
+        self.runModelReadinessProbe = runModelReadinessProbe
+        self.loadEvalGoldenCases = loadEvalGoldenCases
+        self.deleteEvalGoldenCase = deleteEvalGoldenCase
+        self.clearEvalGoldenCases = clearEvalGoldenCases
+        self.exportEvalGoldenCasesJSONL = exportEvalGoldenCasesJSONL
+        self.saveAutoCaptureEvalCases = saveAutoCaptureEvalCases
     }
 
     package static let noop = SettingsActionPort()
@@ -187,6 +234,9 @@ package final class SettingsStore {
     package private(set) var configuredAPIKeyModelIDs: Set<UUID>
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
+    package internal(set) var autoCaptureEvalCases: Bool
+    package internal(set) var evalGoldenCases: [EvalGoldenCase]
+    package internal(set) var lastExportedEvalCasesURL: URL?
 
     @ObservationIgnored let port: SettingsActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
@@ -215,6 +265,8 @@ package final class SettingsStore {
         self.installedIDEs = initialSnapshot.installedIDEs
         self.modelCatalog = initialSnapshot.modelCatalog
         self.configuredAPIKeyModelIDs = initialSnapshot.configuredAPIKeyModelIDs
+        self.autoCaptureEvalCases = initialSnapshot.autoCaptureEvalCases
+        self.evalGoldenCases = initialSnapshot.evalGoldenCases
         self.port = port
         self.formatError = formatError
     }
@@ -250,6 +302,8 @@ package final class SettingsStore {
         installedIDEs = snapshot.installedIDEs
         modelCatalog = snapshot.modelCatalog
         configuredAPIKeyModelIDs = snapshot.configuredAPIKeyModelIDs
+        autoCaptureEvalCases = snapshot.autoCaptureEvalCases
+        evalGoldenCases = snapshot.evalGoldenCases
     }
 
     package func dismissError() {
@@ -355,21 +409,34 @@ package final class SettingsStore {
     }
 
     package func upsertModel(_ descriptor: LLMModelDescriptor, apiKey: String? = nil) async {
+        var resolvedDescriptor = descriptor
+        let trimmedKey = apiKey?.trimmedNonEmpty
         var nextCatalog = modelCatalog
-        if descriptor.isDefault {
+        if resolvedDescriptor.isDefault {
             for index in nextCatalog.models.indices {
-                nextCatalog.models[index].isDefault = (nextCatalog.models[index].id == descriptor.id)
+                nextCatalog.models[index].isDefault = (nextCatalog.models[index].id == resolvedDescriptor.id)
             }
         }
-        if let existingIndex = nextCatalog.models.firstIndex(where: { $0.id == descriptor.id }) {
-            nextCatalog.models[existingIndex] = descriptor
+        if let existingIndex = nextCatalog.models.firstIndex(where: { $0.id == resolvedDescriptor.id }) {
+            let existing = nextCatalog.models[existingIndex]
+            let requiresProbe = ModelReadinessProjection.requiresReadinessProbe(
+                existing: existing,
+                draftProvider: resolvedDescriptor.provider,
+                draftModelID: resolvedDescriptor.modelIdentifier,
+                draftRole: resolvedDescriptor.recommendedTag,
+                hasNewAPIKey: trimmedKey != nil
+            )
+            if resolvedDescriptor.readinessPassport == nil, !requiresProbe {
+                resolvedDescriptor.readinessPassport = ModelReadinessProjection.validPassport(for: existing)
+            }
+            nextCatalog.models[existingIndex] = resolvedDescriptor
         } else {
-            nextCatalog.models.append(descriptor)
+            nextCatalog.models.append(resolvedDescriptor)
         }
         await updateModelCatalog(nextCatalog)
 
-        if let trimmedKey = apiKey?.trimmedNonEmpty {
-            await saveAPIKey(trimmedKey, forModelID: descriptor.id)
+        if let trimmedKey {
+            await saveAPIKey(trimmedKey, forModelID: resolvedDescriptor.id)
         }
     }
 

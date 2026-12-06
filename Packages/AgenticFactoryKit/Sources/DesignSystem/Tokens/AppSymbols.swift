@@ -34,6 +34,7 @@ package nonisolated enum AppSymbols {
     package static let statusWarning = "exclamationmark.triangle.fill"
     package static let statusError = "xmark.octagon.fill"
     package static let securityShield = "exclamationmark.shield.fill"
+    package static let verifyShield = "checkmark.shield"
 
     // Плитки оркестрации и аксессуары
     package static let pin = "pin"

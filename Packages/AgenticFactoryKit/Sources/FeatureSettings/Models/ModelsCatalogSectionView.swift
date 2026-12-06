@@ -21,6 +21,7 @@ struct ModelsCatalogSectionView: View {
     let onScrollToAnchor: (String) -> Void
 
     @State private var accordionState: ModelAccordionState = .collapsed
+    @State private var autoStartProbeModelID: UUID?
 
     init(
         initialEditingModelID: UUID? = nil,
@@ -146,6 +147,12 @@ struct ModelsCatalogSectionView: View {
 
                 ModelEditorFormView(
                     existingModel: model,
+                    autoStartProbe: autoStartProbeModelID == model.id,
+                    onProbeAutoStarted: {
+                        if autoStartProbeModelID == model.id {
+                            autoStartProbeModelID = nil
+                        }
+                    },
                     onCancel: collapseAccordion,
                     onSaved: collapseAccordion
                 )
@@ -197,6 +204,8 @@ struct ModelsCatalogSectionView: View {
                     systemImage: AppSymbols.key,
                     tone: hasKey ? .success : .warning
                 )
+
+                readinessBadge(for: model)
             }
 
             Text("\(model.provider) • \(model.modelIdentifier)")
@@ -216,8 +225,48 @@ struct ModelsCatalogSectionView: View {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     }
 
+    private func readinessBadge(for model: LLMModelDescriptor) -> DSBadge {
+        guard let passport = ModelReadinessProjection.validPassport(for: model) else {
+            return DSBadge(
+                text: AppStrings.Settings.readinessCatalogNotVerified(manager: languageManager),
+                systemImage: AppSymbols.infoOutline,
+                tone: .neutral,
+                accessibilityID: AppAccessibilityIDs.Settings.modelReadinessBadge(model.id)
+            )
+        }
+        switch passport.status {
+        case .passed:
+            let label = if let averageLatencyMs = passport.averageLatencyMs {
+                AppStrings.Settings.readinessCatalogVerifiedLatency(averageLatencyMs, manager: languageManager)
+            } else {
+                AppStrings.Settings.readinessCatalogVerified(manager: languageManager)
+            }
+            return DSBadge(
+                text: label,
+                systemImage: AppSymbols.statusSuccess,
+                tone: .success,
+                accessibilityID: AppAccessibilityIDs.Settings.modelReadinessBadge(model.id)
+            )
+        case .warning:
+            return DSBadge(
+                text: AppStrings.Settings.readinessCatalogWarning(manager: languageManager),
+                systemImage: AppSymbols.statusWarning,
+                tone: .warning,
+                accessibilityID: AppAccessibilityIDs.Settings.modelReadinessBadge(model.id)
+            )
+        case .failed:
+            return DSBadge(
+                text: AppStrings.Settings.readinessCatalogFailed(manager: languageManager),
+                systemImage: AppSymbols.statusError,
+                tone: .danger,
+                accessibilityID: AppAccessibilityIDs.Settings.modelReadinessBadge(model.id)
+            )
+        }
+    }
+
     private func modelActionsRow(for model: LLMModelDescriptor, isEditing: Bool) -> some View {
         HStack(spacing: DSSpacing.xs) {
+            verifyModelButton(for: model)
             editModelButton(for: model, isEditing: isEditing)
             if !model.isDefault {
                 setDefaultModelButton(for: model)
@@ -225,6 +274,26 @@ struct ModelsCatalogSectionView: View {
             deleteModelButton(for: model)
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func verifyModelButton(for model: LLMModelDescriptor) -> some View {
+        Button {
+            withAnimation(DSAnimation.panelSpring) {
+                accordionState = .editing(model.id)
+                autoStartProbeModelID = model.id
+            }
+            onScrollToAnchor(model.id.uuidString)
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.verifyShield)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .accent,
+            size: .m,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.Settings.readinessVerifyTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Settings.verifyModelButton(model.id))
     }
 
     private func editModelButton(for model: LLMModelDescriptor, isEditing: Bool) -> some View {
@@ -285,6 +354,7 @@ struct ModelsCatalogSectionView: View {
     }
 
     private func collapseAccordion() {
+        autoStartProbeModelID = nil
         withAnimation(DSAnimation.panelSpring) {
             accordionState = .collapsed
         }

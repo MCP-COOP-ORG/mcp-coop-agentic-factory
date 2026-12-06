@@ -156,6 +156,15 @@ struct SettingsSidebarView: View {
             ) {
                 selection = .connectors()
             }
+
+            SidebarNavRow(
+                title: AppStrings.Settings.evalCasesTabTitle(manager: languageManager),
+                systemImage: AppSymbols.artifactWalkthrough,
+                isSelected: isSelected(.evalCases),
+                accessibilityID: AppAccessibilityIDs.Settings.evalCasesTab
+            ) {
+                selection = .evalCases
+            }
         }
     }
 
@@ -217,6 +226,7 @@ struct SettingsSidebarView: View {
              (.appearance, .appearance),
              (.models, .models),
              (.connectors, .connectors),
+             (.evalCases, .evalCases),
              (.conversations, .conversations):
             true
         case let (.project(lhsID), .project(rhsID)):

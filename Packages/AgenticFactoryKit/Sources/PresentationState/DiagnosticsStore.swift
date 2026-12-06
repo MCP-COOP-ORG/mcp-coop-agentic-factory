@@ -51,6 +51,10 @@ package struct DiagnosticsActionPort {
     ) async throws -> Void
     package var loadSecurityAuditEvents: @MainActor (_ sessionID: UUID?) async throws -> [SecurityAuditEvent]
     package var clearSecurityAuditEvents: @MainActor (_ sessionID: UUID?) async throws -> Void
+    package var flagLogAsEvalCase: @MainActor (
+        _ log: AgentRuntimeLogRecord,
+        _ note: String?
+    ) async throws -> EvalGoldenCase
 
     package init(
         loadDiagnostics: @escaping @MainActor (_ sessionID: UUID) async throws -> DiagnosticsSnapshot = { _ in
@@ -70,7 +74,22 @@ package struct DiagnosticsActionPort {
         ) async throws -> [SecurityAuditEvent] = { _ in [] },
         clearSecurityAuditEvents: @escaping @MainActor (
             _ sessionID: UUID?
-        ) async throws -> Void = { _ in }
+        ) async throws -> Void = { _ in },
+        flagLogAsEvalCase: @escaping @MainActor (
+            _ log: AgentRuntimeLogRecord,
+            _ note: String?
+        ) async throws -> EvalGoldenCase = { log, note in
+            EvalGoldenCase(
+                origin: .manual,
+                metadata: EvalGoldenCaseMetadata(
+                    turnID: log.turnID,
+                    modelIdentifier: String(describing: log.actorTag)
+                ),
+                promptSummary: log.message,
+                diagnosticSummary: log.details ?? log.message,
+                userNote: note
+            )
+        }
     ) {
         self.loadDiagnostics = loadDiagnostics
         self.clearLogs = clearLogs
@@ -78,6 +97,7 @@ package struct DiagnosticsActionPort {
         self.deleteArtifact = deleteArtifact
         self.loadSecurityAuditEvents = loadSecurityAuditEvents
         self.clearSecurityAuditEvents = clearSecurityAuditEvents
+        self.flagLogAsEvalCase = flagLogAsEvalCase
     }
 
     package static let noop = Self()
@@ -135,6 +155,7 @@ package final class DiagnosticsStore: SessionScopedStore {
 
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
+    package internal(set) var flaggedEvalLogIDs: Set<UUID> = []
 
     package private(set) var logFeedRevision: Int = 0
     package private(set) var artifactsRevision: Int = 0
@@ -302,6 +323,7 @@ package final class DiagnosticsStore: SessionScopedStore {
     package func clearActiveSession() {
         activeSessionID = nil
         lastErrorMessage = nil
+        flaggedEvalLogIDs.removeAll()
         securityAuditEvents.removeAll()
         applySnapshot(.empty)
     }

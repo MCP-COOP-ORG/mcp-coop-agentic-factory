@@ -102,6 +102,7 @@ package enum LiveProjectsAndSettingsPorts {
             }
         )
         attachZeroTrustSettingsHandlers(to: &port, services: services, coordinator: coordinator)
+        attachEvalSettingsHandlers(to: &port, services: services)
         return port
     }
 

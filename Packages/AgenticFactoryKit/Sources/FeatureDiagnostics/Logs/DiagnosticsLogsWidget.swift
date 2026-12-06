@@ -58,8 +58,13 @@ package struct DiagnosticsLogsWidget: View {
                         DiagnosticsLogRowView(
                             entry: entry,
                             symbolName: Self.symbol(for: entry.level),
+                            isFlaggedForEval: diagnosticsStore.flaggedEvalLogIDs.contains(entry.id),
                             languageManager: languageManager
-                        )
+                        ) {
+                            Task {
+                                await diagnosticsStore.flagLogAsEvalCase(entry.runtimeRecord)
+                            }
+                        }
                         .equatable()
                     case let .security(event):
                         SecurityAuditEventRowView(
@@ -206,11 +211,14 @@ private struct DiagnosticsLogRowView: View, Equatable {
 
     let entry: AgentLogEntry
     let symbolName: String
+    let isFlaggedForEval: Bool
     let languageManager: LanguageManager
+    let onFlagForEval: () -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.entry == rhs.entry &&
             lhs.symbolName == rhs.symbolName &&
+            lhs.isFlaggedForEval == rhs.isFlaggedForEval &&
             lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
     }
 
@@ -276,6 +284,21 @@ private struct DiagnosticsLogRowView: View, Equatable {
                     .font(DSTypography.monoCaption)
                     .foregroundStyle(theme.textMuted)
             }
+
+            Button(action: onFlagForEval) {
+                DSButtonLabel(leadingSymbol: isFlaggedForEval ? AppSymbols.thumbsDownFill : AppSymbols.thumbsDown)
+            }
+            .buttonStyle(.ds(.bare(
+                tone: isFlaggedForEval ? .accent : .neutral,
+                size: .s,
+                behavior: DSButtonBehavior(
+                    isActive: isFlaggedForEval,
+                    tooltip: isFlaggedForEval
+                        ? AppStrings.Settings.evalCasesSavedToRegressionTooltip(manager: languageManager)
+                        : AppStrings.Settings.evalCasesFlagForRegressionTooltip(manager: languageManager)
+                )
+            )))
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.diagnosticsFlagEvalButton(entry.id))
 
             if entry.hasExpandableDetails {
                 Button {

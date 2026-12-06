@@ -159,6 +159,7 @@ extension LiveOrchestrationAndInspectorPorts {
             )
         }
         attachSecurityAuditHandlers(to: &port, services: services)
+        port.flagLogAsEvalCase = makeFlagLogAsEvalCaseHandler(services: services, coordinator: coordinator)
         return port
     }
 
@@ -181,6 +182,38 @@ extension LiveOrchestrationAndInspectorPorts {
                 manifest.securityAuditClearedAt = clearedAt
             }
         }
+    }
+
+    private static func makeFlagLogAsEvalCaseHandler(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> @MainActor (_ log: AgentRuntimeLogRecord, _ note: String?) async throws -> EvalGoldenCase {
+        { log, note in
+            let selectedSessionID = coordinator.workbench?.projects.selectedSessionID
+            let candidate = EvalGoldenCase(
+                origin: .manual,
+                metadata: EvalGoldenCaseMetadata(
+                    sessionID: selectedSessionID,
+                    turnID: log.turnID,
+                    modelIdentifier: log.actorTag.code
+                ),
+                promptSummary: log.message,
+                diagnosticSummary: log.details ?? log.message,
+                userNote: note
+            )
+            return try await appendEvalGoldenCaseOffMainActor(
+                store: services.evalGoldenCaseStore,
+                candidate: candidate
+            )
+        }
+    }
+
+    @concurrent
+    private nonisolated static func appendEvalGoldenCaseOffMainActor(
+        store: EvalGoldenCaseStore,
+        candidate: EvalGoldenCase
+    ) async throws -> EvalGoldenCase {
+        try await store.append(candidate)
     }
 
     @concurrent

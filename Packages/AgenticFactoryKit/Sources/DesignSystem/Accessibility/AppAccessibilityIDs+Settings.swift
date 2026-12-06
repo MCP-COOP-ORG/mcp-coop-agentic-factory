@@ -3,6 +3,7 @@
 // BOUNDARIES: Чистые строковые константы, формируемые строго через AppAccessibilityIDs.Settings.scopedID.
 // CONTEXT: Предоставляет стабильные UI-селекторы для форм настроек профиля, провайдеров и параметров песочницы FeatureSettings.
 
+package import Domain
 package import Foundation
 
 package extension AppAccessibilityIDs {
@@ -14,6 +15,7 @@ package extension AppAccessibilityIDs {
         package static let appearanceTab = scopedID("settings", "tabAppearance")
         package static let modelsTab = scopedID("settings", "tabModels")
         package static let connectorsTab = scopedID("settings", "tabConnectors")
+        package static let evalCasesTab = scopedID("settings", "tabEvalCases")
         package static let conversationsTab = scopedID("settings", "tabConversations")
         package static let errorBanner = scopedID("settings", "errorBanner")
 
@@ -64,7 +66,18 @@ package extension AppAccessibilityIDs {
         package static let modelPriceCacheReadField = scopedID("settings", "modelPriceCacheReadField")
         package static let modelPriceCacheWriteField = scopedID("settings", "modelPriceCacheWriteField")
         package static let modelSaveButton = scopedID("settings", "modelSaveButton")
+        package static let modelVerifyButton = scopedID("settings", "modelVerifyButton")
         package static let modelDeleteKeyButton = scopedID("settings", "modelDeleteKeyButton")
+        package static let modelReadinessProbePanel = scopedID("settings", "modelReadinessProbePanel")
+        package static let modelReadinessApplyButton = scopedID("settings", "modelReadinessApplyButton")
+        package static let modelReadinessApplyAnywayButton = scopedID("settings", "modelReadinessApplyAnywayButton")
+        package static let modelReadinessRetryButton = scopedID("settings", "modelReadinessRetryButton")
+        package static let modelReadinessCancelButton = scopedID("settings", "modelReadinessCancelButton")
+        package static let evalCasesSection = scopedID("settings", "evalCasesSection")
+        package static let evalCasesAutoCaptureToggle = scopedID("settings", "evalCasesAutoCaptureToggle")
+        package static let evalCasesExportButton = scopedID("settings", "evalCasesExportButton")
+        package static let evalCasesClearButton = scopedID("settings", "evalCasesClearButton")
+        package static let evalCasesExportBanner = scopedID("settings", "evalCasesExportBanner")
 
         package static let mcpServerKeyField = scopedID("settings", "mcpServerKeyField")
         package static let mcpScopeControl = scopedID("settings", "mcpScopeControl")
@@ -101,6 +114,10 @@ package extension AppAccessibilityIDs {
             scopedID("settings", "modelRow", item: id.uuidString)
         }
 
+        package static func verifyModelButton(_ id: UUID) -> String {
+            scopedID("settings", "verifyModelButton", item: id.uuidString)
+        }
+
         package static func editModelButton(_ id: UUID) -> String {
             scopedID("settings", "editModelButton", item: id.uuidString)
         }
@@ -111,6 +128,30 @@ package extension AppAccessibilityIDs {
 
         package static func deleteModelButton(_ id: UUID) -> String {
             scopedID("settings", "deleteModelButton", item: id.uuidString)
+        }
+
+        package static func modelReadinessBadge(_ id: UUID) -> String {
+            scopedID("settings", "modelReadinessBadge", item: id.uuidString)
+        }
+
+        package static func modelReadinessStepRow(_ kind: ModelReadinessProbeStepKind) -> String {
+            scopedID("settings", "modelReadinessStep", item: kind.rawValue)
+        }
+
+        package static func evalCasesFilterChip(_ key: String) -> String {
+            scopedID("settings", "evalCasesFilter", item: key)
+        }
+
+        package static func evalCaseRow(_ id: UUID) -> String {
+            scopedID("settings", "evalCaseRow", item: id.uuidString)
+        }
+
+        package static func evalCaseDeleteButton(_ id: UUID) -> String {
+            scopedID("settings", "evalCaseDeleteButton", item: id.uuidString)
+        }
+
+        package static func diagnosticsFlagEvalButton(_ id: UUID) -> String {
+            scopedID("diagnostics", "flagEvalButton", item: id.uuidString)
         }
 
         package static func projectTab(_ id: UUID) -> String {

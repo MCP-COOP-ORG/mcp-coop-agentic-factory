@@ -10,7 +10,29 @@ import SwiftUI
 
 /// Инлайн-форма создания и редактирования модели LLM для раздела Models единого окна настроек.
 struct ModelEditorFormView: View {
+    private enum ProbePhase {
+        case editing
+        case probing(ModelReadinessProbeProgress, Task<Void, Never>)
+        case review(ModelReadinessPassport)
+
+        var isEditing: Bool {
+            if case .editing = self {
+                return true
+            }
+            return false
+        }
+
+        var isProbing: Bool {
+            if case .probing = self {
+                return true
+            }
+            return false
+        }
+    }
+
     private let existingModel: LLMModelDescriptor?
+    private let autoStartProbe: Bool
+    private let onProbeAutoStarted: () -> Void
     private let onCancel: () -> Void
     private let onSaved: () -> Void
 
@@ -25,13 +47,20 @@ struct ModelEditorFormView: View {
     @State private var apiKey: String = ""
     @State private var metadataDraft: ModelTelemetryFormDraft
     @State private var isMetadataExpanded: Bool = false
+    @State private var probePhase: ProbePhase = .editing
+    @State private var activeProbeToken: UUID?
+    @State private var isSaving: Bool = false
 
     init(
         existingModel: LLMModelDescriptor?,
+        autoStartProbe: Bool = false,
+        onProbeAutoStarted: @escaping () -> Void = {},
         onCancel: @escaping () -> Void,
         onSaved: @escaping () -> Void
     ) {
         self.existingModel = existingModel
+        self.autoStartProbe = autoStartProbe
+        self.onProbeAutoStarted = onProbeAutoStarted
         self.onCancel = onCancel
         self.onSaved = onSaved
         _title = State(initialValue: existingModel?.title ?? "")
@@ -71,7 +100,35 @@ struct ModelEditorFormView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.md) {
             formFields
+                .disabled(!probePhase.isEditing)
+                .opacity(probePhase.isEditing ? 1 : DSOpacity.disabled)
             DSDivider()
+            actionSection
+        }
+        .onAppear {
+            triggerAutoStartProbeIfNeeded()
+        }
+        .onChange(of: autoStartProbe) { _, _ in
+            triggerAutoStartProbeIfNeeded()
+        }
+        .onChange(of: existingModel) { oldModel, updatedModel in
+            if oldModel?.id != updatedModel?.id {
+                cancelActiveProbeTask()
+                probePhase = .editing
+            }
+            if probePhase.isEditing {
+                syncFields(from: updatedModel)
+            }
+        }
+        .onDisappear {
+            cancelActiveProbeTask()
+        }
+    }
+
+    @ViewBuilder
+    private var actionSection: some View {
+        switch probePhase {
+        case .editing:
             EditorModalFooter(
                 cancelTitle: AppStrings.Settings.cancelButton(manager: languageManager),
                 saveTitle: AppStrings.Settings.modelsSaveButton(manager: languageManager),
@@ -80,20 +137,47 @@ struct ModelEditorFormView: View {
                 onCancel: handleCancel,
                 onSave: saveModel
             ) {
-                if let existingModel, hasConfiguredKey {
-                    Button {
-                        Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
-                    } label: {
-                        DSButtonLabel(AppStrings.Settings.removeAPIKeyButton(manager: languageManager))
+                HStack(spacing: DSSpacing.xs) {
+                    if let existingModel {
+                        Button {
+                            startReadinessProbe()
+                        } label: {
+                            DSButtonLabel(
+                                AppStrings.Settings.readinessVerifyButton(manager: languageManager),
+                                leadingSymbol: AppSymbols.verifyShield
+                            )
+                        }
+                        .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                        .disabled(!canSave || isSaving)
+                        .accessibilityIdentifier(AppAccessibilityIDs.Settings.modelVerifyButton)
+
+                        if hasConfiguredKey {
+                            Button {
+                                Task { await settingsStore.deleteAPIKey(forModelID: existingModel.id) }
+                            } label: {
+                                DSButtonLabel(AppStrings.Settings.removeAPIKeyButton(manager: languageManager))
+                            }
+                            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                            .accessibilityIdentifier(AppAccessibilityIDs.Settings.modelDeleteKeyButton)
+                        }
                     }
-                    .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-                    .accessibilityIdentifier(AppAccessibilityIDs.Settings.modelDeleteKeyButton)
                 }
             }
+        case let .probing(progress, _):
+            readinessPanel(for: .probing(progress))
+        case let .review(passport):
+            readinessPanel(for: .review(passport))
         }
-        .onChange(of: existingModel) { _, updatedModel in
-            syncFields(from: updatedModel)
-        }
+    }
+
+    private func readinessPanel(for mode: ModelReadinessProbePanelView.Mode) -> some View {
+        ModelReadinessProbePanelView(
+            mode: mode,
+            onCancel: cancelProbeAndReturnToEditing,
+            onRetry: startReadinessProbe,
+            onApply: applyProbedModel
+        )
+        .disabled(isSaving)
     }
 
     private var formFields: some View {
@@ -173,6 +257,8 @@ struct ModelEditorFormView: View {
     }
 
     private func handleCancel() {
+        cancelActiveProbeTask()
+        probePhase = .editing
         syncFields(from: existingModel)
         isMetadataExpanded = false
         onCancel()
@@ -189,8 +275,100 @@ struct ModelEditorFormView: View {
     }
 
     private func saveModel() {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let needsProbe = ModelReadinessProjection.requiresReadinessProbe(
+            existing: existingModel,
+            draftProvider: provider,
+            draftModelID: modelIdentifier,
+            draftRole: recommendedTag,
+            hasNewAPIKey: !trimmedKey.isEmpty
+        )
+        guard !needsProbe else {
+            startReadinessProbe()
+            return
+        }
+        let preservedPassport = existingModel.flatMap { ModelReadinessProjection.validPassport(for: $0) }
+        let descriptor = buildDraftDescriptor(readinessPassport: preservedPassport)
+        persistModel(descriptor, apiKey: trimmedKey.isEmpty ? nil : trimmedKey)
+    }
+
+    private func startReadinessProbe() {
+        cancelActiveProbeTask()
+        let descriptor = buildDraftDescriptor(readinessPassport: nil)
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = ModelReadinessProbeRequest(
+            model: descriptor,
+            apiKeyOverride: trimmedKey.isEmpty ? nil : trimmedKey
+        )
+        let initialSteps = ModelReadinessProbeStepKind.steps(for: descriptor.recommendedTag).map {
+            ModelReadinessProbeStepResult(kind: $0, status: .pending)
+        }
+        let initialProgress = ModelReadinessProbeProgress(
+            role: descriptor.recommendedTag,
+            steps: initialSteps
+        )
+        let probeID = UUID()
+        activeProbeToken = probeID
+        let task = Task { @MainActor in
+            let passport = await settingsStore.runModelReadinessProbe(request: request) { progress in
+                guard !Task.isCancelled, activeProbeToken == probeID else { return }
+                if case let .probing(_, activeTask) = probePhase {
+                    probePhase = .probing(progress, activeTask)
+                }
+            }
+            guard !Task.isCancelled, activeProbeToken == probeID else { return }
+            withAnimation(DSAnimation.panelSpring) {
+                probePhase = .review(passport)
+            }
+        }
+        withAnimation(DSAnimation.panelSpring) {
+            probePhase = .probing(initialProgress, task)
+        }
+    }
+
+    private func cancelProbeAndReturnToEditing() {
+        cancelActiveProbeTask()
+        withAnimation(DSAnimation.panelSpring) {
+            probePhase = .editing
+        }
+    }
+
+    private func triggerAutoStartProbeIfNeeded() {
+        guard autoStartProbe else { return }
+        onProbeAutoStarted()
+        guard canSave, !probePhase.isProbing else { return }
+        startReadinessProbe()
+    }
+
+    private func cancelActiveProbeTask() {
+        activeProbeToken = nil
+        if case let .probing(_, task) = probePhase {
+            task.cancel()
+        }
+    }
+
+    private func applyProbedModel(_ passport: ModelReadinessPassport) {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let descriptor = buildDraftDescriptor(readinessPassport: passport)
+        persistModel(descriptor, apiKey: trimmedKey.isEmpty ? nil : trimmedKey)
+    }
+
+    private func persistModel(_ descriptor: LLMModelDescriptor, apiKey: String?) {
+        guard !isSaving else { return }
+        isSaving = true
+        Task {
+            defer { isSaving = false }
+            await settingsStore.upsertModel(descriptor, apiKey: apiKey)
+            if settingsStore.lastErrorMessage == nil {
+                probePhase = .editing
+                onSaved()
+            }
+        }
+    }
+
+    private func buildDraftDescriptor(readinessPassport: ModelReadinessPassport?) -> LLMModelDescriptor {
         let now = Date()
-        let descriptor = LLMModelDescriptor(
+        return LLMModelDescriptor(
             id: existingModel?.id ?? UUID(),
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             provider: provider.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -199,18 +377,9 @@ struct ModelEditorFormView: View {
             isDefault: isDefault,
             createdAt: existingModel?.createdAt ?? now,
             updatedAt: now,
-            telemetryMetadata: metadataDraft.buildMetadata()
+            telemetryMetadata: metadataDraft.buildMetadata(),
+            readinessPassport: readinessPassport
         )
-        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        Task {
-            await settingsStore.upsertModel(
-                descriptor,
-                apiKey: trimmedKey.isEmpty ? nil : trimmedKey
-            )
-            if settingsStore.lastErrorMessage == nil {
-                onSaved()
-            }
-        }
     }
 }
 

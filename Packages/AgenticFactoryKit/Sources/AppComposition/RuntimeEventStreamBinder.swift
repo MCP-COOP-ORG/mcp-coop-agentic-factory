@@ -136,15 +136,88 @@ package final class RuntimeEventStreamBinder {
 
     private func startDomainEventStream() {
         let stream = services.eventBus.subscribeDomainEvents()
+        let goldenStore = services.evalGoldenCaseStore
         let batcher = RuntimeDeltaBatcher { [weak self] batch in
             guard let self else { return }
             for event in batch {
                 self.workbench.dispatcher.reduce(event)
             }
+            let evalCandidates = Self.extractEvalCandidates(from: batch)
+            if !evalCandidates.isEmpty {
+                Task.detached {
+                    await Self.captureEvalCandidatesOffMainActor(evalCandidates, store: goldenStore)
+                }
+            }
         }
         deltaBatcher = batcher
         domainEventStreamTask = Task.detached {
             await batcher.run(stream: stream)
+        }
+    }
+
+    private nonisolated static func extractEvalCandidates(
+        from batch: [RuntimeDomainEvent]
+    ) -> [EvalGoldenCase] {
+        var candidates: [EvalGoldenCase] = []
+        for event in batch {
+            guard case let .sessionEvent(sessionEvent) = event else { continue }
+            if let candidate = buildEvalCandidate(from: sessionEvent) {
+                candidates.append(candidate)
+            }
+        }
+        return candidates
+    }
+
+    private nonisolated static func buildEvalCandidate(
+        from event: AgentSessionEvent
+    ) -> EvalGoldenCase? {
+        guard case let .logEmitted(record) = event.payload,
+              let origin = classifyEvalOrigin(for: record) else { return nil }
+        return EvalGoldenCase(
+            origin: origin,
+            createdAt: record.timestamp,
+            metadata: EvalGoldenCaseMetadata(
+                sessionID: event.sessionID,
+                turnID: record.turnID,
+                modelIdentifier: record.actorTag.code
+            ),
+            promptSummary: record.message,
+            diagnosticSummary: record.details ?? record.message
+        )
+    }
+
+    private nonisolated static func classifyEvalOrigin(
+        for record: AgentRuntimeLogRecord
+    ) -> EvalCaseOrigin? {
+        if let code = record.diagnosticCode {
+            switch code {
+            case .changesFileReverted, .changesAllFilesReverted:
+                return .undo
+            case .toolFailed:
+                return .toolSchemaError
+            default:
+                break
+            }
+        }
+        guard record.level == .warning || record.level == .error else { return nil }
+        let combined = "\(record.message) \(record.details ?? "")".lowercased()
+        if combined.contains("foreman") || combined.contains("abort_and_replan") {
+            return .foremanLoop
+        }
+        if combined.contains("schema") || combined.contains("invalid_arguments") {
+            return .toolSchemaError
+        }
+        return nil
+    }
+
+    @concurrent
+    private nonisolated static func captureEvalCandidatesOffMainActor(
+        _ candidates: [EvalGoldenCase],
+        store: EvalGoldenCaseStore
+    ) async {
+        guard await store.isAutoCaptureEnabled() else { return }
+        for candidate in candidates {
+            _ = try? await store.append(candidate)
         }
     }
 
