@@ -237,6 +237,11 @@ package extension AgentKernel {
                 fromRemovedParentEvents: removedEvents,
                 sessionID: authority.sessionID
             )
+            await truncateRolledBackHandoffs(
+                sessionID: authority.sessionID,
+                actorTag: actorTag,
+                removedEvents: removedEvents
+            )
         }
 
         try? await telemetryStore.truncateStepRecords(
@@ -359,5 +364,28 @@ package extension AgentKernel {
             try await recordArtifact(item, sessionID: sessionID, actorTag: actorTag)
         }
         return extracted
+    }
+
+    private func truncateRolledBackHandoffs(
+        sessionID: UUID,
+        actorTag: AgentActorTag,
+        removedEvents: [AgentSessionEvent]
+    ) async {
+        let retainedEvents = await (try? sessionStore.loadEvents(
+            sessionID: sessionID,
+            actorTag: actorTag
+        )) ?? []
+        let retainedUserTurnCount = retainedEvents.count { event in
+            if case .userPromptSubmitted = event.payload {
+                return true
+            }
+            return false
+        }
+        await CheckoutUndoService().truncateHandoffsForUndo(
+            sessionID: sessionID,
+            removedEvents: removedEvents,
+            retainedUserTurnCount: retainedUserTurnCount,
+            blackboard: handoffBlackboard
+        )
     }
 }

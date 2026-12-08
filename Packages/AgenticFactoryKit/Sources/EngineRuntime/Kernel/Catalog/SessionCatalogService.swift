@@ -14,23 +14,45 @@ package struct SessionCatalogService: Sendable {
     package let sessionStore: JSONLSessionEventStore
     package let scratchProvider: ScratchWorkspaceProvider
     package let snapshotService: WorkspaceSnapshotService
+    package let handoffLedgerStore: JSONLHandoffLedgerStore
 
     package init(
         projectConfigStore: ProjectConfigStore = ProjectConfigStore(),
         sessionStore: JSONLSessionEventStore = JSONLSessionEventStore(),
         scratchProvider: ScratchWorkspaceProvider = ScratchWorkspaceProvider(),
-        snapshotService: WorkspaceSnapshotService = WorkspaceSnapshotService()
+        snapshotService: WorkspaceSnapshotService = WorkspaceSnapshotService(),
+        handoffLedgerStore: JSONLHandoffLedgerStore? = nil
     ) {
         self.projectConfigStore = projectConfigStore
         self.sessionStore = sessionStore
         self.scratchProvider = scratchProvider
         self.snapshotService = snapshotService
+        self.handoffLedgerStore = handoffLedgerStore
+            ?? JSONLHandoffLedgerStore(sessionsRootURL: sessionStore.sessionsRootURL)
     }
 
     /// Загружает все манифесты сессий из `~/.mcp-coop/sessions/`, отсортированные по закреплению и дате обновления.
     @concurrent
     package func loadAllSessionManifests() async throws -> [AgentSessionManifest] {
         try await sessionStore.loadAllManifests()
+    }
+
+    /// Детерминированно загружает сохранённые конверты хэндоффов `#H-N` сессии из `handoffs.jsonl`.
+    @concurrent
+    package func loadHandoffEnvelopes(sessionID: UUID) async throws -> [HandoffEnvelope] {
+        try await handoffLedgerStore.loadEnvelopes(sessionID: sessionID)
+    }
+
+    /// Восстанавливает RAM-плоскость `SessionHandoffBlackboard` сессии из дискового журнала `handoffs.jsonl`.
+    @concurrent
+    @discardableResult
+    package func replayHandoffBlackboard(
+        sessionID: UUID,
+        into blackboard: SessionHandoffBlackboard
+    ) async throws -> [HandoffEnvelope] {
+        let records = try await handoffLedgerStore.loadRecords(sessionID: sessionID)
+        blackboard.hydrate(sessionID: sessionID, records: records)
+        return records.map(\.envelope)
     }
 
     /// Реконструирует историю сообщений `ConversationMessage` по каждому агенту с подгрузкой вынесенных блобов `> 64

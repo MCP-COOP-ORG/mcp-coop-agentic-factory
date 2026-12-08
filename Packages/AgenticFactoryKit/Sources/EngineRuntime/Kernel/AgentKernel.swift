@@ -84,6 +84,7 @@ package actor AgentKernel {
     package nonisolated let promptCacheCoordinator: BranchPromptCacheCoordinator
     package nonisolated let readCacheStore: ToolOutputReadCacheStore
     package nonisolated let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
+    package nonisolated let handoffBlackboard: SessionHandoffBlackboard
     package nonisolated let catalogService: SessionCatalogService
     package nonisolated let eventBus: AgentEventBus
 
@@ -109,6 +110,7 @@ package actor AgentKernel {
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
         rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
+        handoffBlackboard: SessionHandoffBlackboard? = nil,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         eventBus: AgentEventBus = AgentEventBus(),
         catalogService: SessionCatalogService? = nil,
@@ -124,11 +126,16 @@ package actor AgentKernel {
         self.promptCacheCoordinator = promptCacheCoordinator
         self.readCacheStore = readCacheStore
         self.rateLimitCoordinator = rateLimitCoordinator
+        let resolvedBlackboard = handoffBlackboard ?? SessionHandoffBlackboard(
+            ledgerStore: JSONLHandoffLedgerStore(sessionsRootURL: sessionStore.sessionsRootURL)
+        )
+        self.handoffBlackboard = resolvedBlackboard
         self.catalogService = catalogService ?? SessionCatalogService(
             projectConfigStore: projectConfigStore,
             sessionStore: sessionStore,
             scratchProvider: scratchProvider,
-            snapshotService: snapshotService
+            snapshotService: snapshotService,
+            handoffLedgerStore: resolvedBlackboard.ledgerStore
         )
         self.eventBus = eventBus
         self.maxIdleLoadedSessions = max(0, maxIdleLoadedSessions)
@@ -276,6 +283,7 @@ package actor AgentKernel {
         if await (try? sessionStore.loadManifest(sessionID: previousSessionID)) == nil {
             sessions.removeValue(forKey: previousSessionID)
             sessionAccessSequenceByID.removeValue(forKey: previousSessionID)
+            handoffBlackboard.evictSession(previousSessionID)
             lastCleanedEmptyScratchSessionID = previousSessionID
         }
     }
@@ -300,6 +308,9 @@ package actor AgentKernel {
         sessions[targetSessionID] = nextSession
         touchSessionAccess(targetSessionID)
         evictIdleSessionsIfNeeded(preserving: targetSessionID)
+        if !handoffBlackboard.isSessionLoaded(targetSessionID) {
+            _ = try? await handoffBlackboard.replaySession(targetSessionID)
+        }
         lastBootstrappedSessionID = targetSessionID
 
         try await recordAndPublish(
@@ -350,6 +361,7 @@ package actor AgentKernel {
         reservedDirectCheckoutSessionsByRootPath.removeAll()
         promptCacheCoordinator.invalidateAll()
         readCacheStore.invalidateAll()
+        handoffBlackboard.evictAll()
         for session in allSessions {
             for snapshot in session.activeSnapshotsByAgent.values {
                 try? await snapshotService.removeSnapshot(snapshot)
@@ -378,6 +390,7 @@ package actor AgentKernel {
     package func deleteSession(sessionID: UUID) async throws {
         promptCacheCoordinator.invalidateSession(sessionID)
         readCacheStore.invalidateSession(sessionID)
+        handoffBlackboard.evictSession(sessionID)
         if let snapshots = sessions[sessionID]?.activeSnapshotsByAgent.values {
             for snapshot in snapshots {
                 try? await snapshotService.removeSnapshot(snapshot)

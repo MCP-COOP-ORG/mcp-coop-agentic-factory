@@ -189,6 +189,39 @@ struct CheckoutUndoService: Sendable {
         return trimmed
     }
 
+    /// Извлекает идентификаторы `#H-N`, опубликованные в откатываемых событиях `handoffPublished`.
+    func collectRolledBackHandoffIDs(from removedEvents: [AgentSessionEvent]) -> Set<HandoffID> {
+        var removedIDs = Set<HandoffID>()
+        for event in removedEvents {
+            if case let .handoffPublished(projection) = event.payload {
+                removedIDs.insert(projection.id)
+            }
+        }
+        return removedIDs
+    }
+
+    /// Усекает хэндоффы `#H-N` откатываемых ходов в RAM и `handoffs.jsonl` при выполнении `Undo`.
+    func truncateHandoffsForUndo(
+        sessionID: UUID,
+        removedEvents: [AgentSessionEvent],
+        retainedUserTurnCount: Int?,
+        blackboard: SessionHandoffBlackboard
+    ) async {
+        if let retainedUserTurnCount {
+            _ = try? await blackboard.truncate(
+                sessionID: sessionID,
+                afterTurnSequence: retainedUserTurnCount
+            )
+        }
+        let removedHandoffIDs = collectRolledBackHandoffIDs(from: removedEvents)
+        if !removedHandoffIDs.isEmpty {
+            _ = try? await blackboard.truncate(
+                sessionID: sessionID,
+                removingHandoffIDs: removedHandoffIDs
+            )
+        }
+    }
+
     private func collectEarliestCheckpoints(
         forTurnIDs turnIDs: [UUID],
         checkpointsBaseDir: URL

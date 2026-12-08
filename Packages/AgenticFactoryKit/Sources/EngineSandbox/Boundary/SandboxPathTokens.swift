@@ -59,6 +59,7 @@ package enum SandboxTokens: Sendable {
     // MARK: - Форматы имён файлов сессий, блобов и телеметрии
 
     package static let sessionManifestFileName = "manifest.json"
+    package static let handoffsLedgerFileName = "handoffs.jsonl"
     package static let agentEventsFilePrefix = "events-"
     package static let jsonFileExtension = "json"
     package static let jsonlFileExtension = "jsonl"
@@ -84,6 +85,8 @@ package enum SandboxTokens: Sendable {
     package static let maxInlineAttachmentPromptBytes: Int = 65536
     /// Порог размера текста (`64 KB`), свыше которого данные выносятся в `blobs/<sha256>.blob`.
     package static let inlineBlobThresholdBytes: Int = 65536
+    /// Порог размера текста хэндоффа (`32 KB`), свыше которого тело выносится в `blobs/<sha256>.blob`.
+    package static let handoffInlineBlobThresholdBytes: Int = 32768
     /// Максимальная длина текстового превью при выносе крупного блоба.
     package static let previewMaxCharacters: Int = 256
     /// Интервал в символах (`512`) для инкрементального сохранения потокового ответа в `events-<agentCode>.jsonl`.

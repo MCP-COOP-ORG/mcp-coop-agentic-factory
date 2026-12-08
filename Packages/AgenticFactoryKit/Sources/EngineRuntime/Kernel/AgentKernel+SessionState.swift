@@ -112,6 +112,7 @@ extension AgentKernel {
         for evictedID in sortedOldestFirst.prefix(excessCount) {
             sessions.removeValue(forKey: evictedID)
             sessionAccessSequenceByID.removeValue(forKey: evictedID)
+            handoffBlackboard.evictSession(evictedID)
             releaseDirectCheckoutReservation(for: evictedID)
             if lastBootstrappedSessionID == evictedID {
                 lastBootstrappedSessionID = nil
