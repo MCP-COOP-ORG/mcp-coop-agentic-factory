@@ -5,7 +5,7 @@ title: "EngineRuntime — Execution"
 summary: "Cognitive graph and ReAct loop runners, permission safety gates, and native agent tool executors including query_context."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-09"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -29,9 +29,11 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/DecisionConsultationCoordinator.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/AgentToolArgumentDecoder.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/AgentToolCallSummarizer.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/AgentToolDispatcher.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/BrowserToolExecutors+Actions.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/BrowserToolExecutors.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/CompleteHandoffToolExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/DelegateSubagentToolExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/EditFileToolExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/MCPToolCallExecutor.swift"
@@ -40,6 +42,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/RunCommandToolExecutor+Dependencies.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/RunCommandToolExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/SearchCodebaseToolExecutor.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/SearchRoleBlueprintsToolExecutor.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/ToolExecutionHookPipeline.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/WriteFileToolExecutor.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentCognitiveGraphAndForemanTests.swift"
@@ -76,15 +80,15 @@ relations:
 ---
 # EngineRuntime — Execution
 
-Executes `[THK]⇄[DEC]→[EXC]` cognitive chains, ReAct tool loops, subagent fan-out boundaries, command permission gates, and native coding tools.
+Executes `Think⇄Decide→Execute` cognitive chains, ReAct tool loops, parallel `AgentInstanceID` fan-out lanes, permission/build safety gates, and native coding tools.
 
 ## 1. Architectural Role
-- Dispatches validated tool calls (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`, `query_context`, `delegate_subagent`, browser actions, and MCP tools).
-- Serves progressive `query_context` slices directly from in-memory `ContextGraphSnapshot` via `con-context-graph-v3` without touching disk I/O.
+- Dispatches validated tool calls (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`, `query_context`, `search_role_blueprints`, `delegate_subagent`, `complete_handoff`, browser actions, and MCP tools) via `AgentToolDispatcher`, `AgentToolCallSummarizer`, and `ToolExecutionHookPipeline`.
+- Executes concurrent `delegate_subagent` calls on parallel `withTaskGroup` lanes keyed by unique `AgentInstanceID` (`CognitiveNodeChainExecutor`) and serves `< 1 ms` in-memory `SearchRoleBlueprintsToolExecutor` and `QueryContextToolExecutor` lookups without disk I/O.
 
 ## 2. Hard Invariants & Boundaries
-- Zero UI imports; all shell, filesystem, and network operations pass through `mod-engine-sandbox` authority and permission gates.
-- Recursive subagent delegation is blocked; subagent `query_context` calls are confined to `scopedContextNodeIDs` expanded only via Parent-Hub-guarded edges.
+- Zero UI imports; all shell, filesystem, and network operations pass through `mod-engine-sandbox` authority, `CommandPermissionExecutionGate`, and `ParallelAuthorBuildGate` (blocking concurrent `swift build`/`swift test`/`xcodebuild` when `>= 2` write-capable authors are active).
+- Recursive delegation is bounded by `maxDelegationDepth`; child `query_context` calls are confined to `scopedContextNodeIDs` expanded only via Parent-Hub-guarded edges.
 
 ## 3. State & Data Rules
-- Tool executors operate over immutable `AgentToolExecutionContext` snapshots and return deterministic `AgentToolResult` envelopes suitable for SHA-256 read-cache deduplication.
+- Tool executors operate over immutable `AgentToolExecutionContext` snapshots; `CompleteHandoffToolExecutor` publishes validated `#H-N` `HandoffEnvelope` records to `SessionHandoffBlackboard` and emits thin `HandoffChipProjection` events.

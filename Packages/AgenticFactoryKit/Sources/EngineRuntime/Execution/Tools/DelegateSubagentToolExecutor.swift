@@ -1,52 +1,82 @@
 // ABOUTME: EngineRuntime/Execution/Tools/DelegateSubagentToolExecutor.swift
-// ROLE: Исполнитель инструмента delegate_subagent и протокол оркестрации резидентных субагентов SubagentOrchestrating.
-// BOUNDARIES: Nonisolated-структура; блокирует рекурсивный вызов из субагентов и не зависит от конкретной реализации AgentKernel или SwiftUI.
-// CONTEXT: Связывает AgentToolDispatcher и CognitiveNodeChainExecutor+SubagentFanOut с SubagentOrchestrationService в слое Kernel.
+// ROLE: Исполнитель инструмента delegate_subagent для рекурсивного найма и пробуждения дочерних агентов с Pass-by-Pointer #H-N и Author⇄Verifier.
+// BOUNDARIES: Nonisolated-структура; не содержит UI-зависимостей и делегирует проверку глубины дерева и путей в SubagentOrchestrating.
+// CONTEXT: Разбирает agent/role_slug, agent_id, input_handoff_ids, verifier_agent_id, workspace_mode и skill_parameters для SubagentOrchestrationService.
 
 package import Domain
 import Foundation
 import SystemHarness
 
-/// Параметры делегирования задачи резидентному субагенту.
+/// Параметры делегирования задачи дочернему экземпляру агента в рекурсивном дереве сессии.
 package struct SubagentDelegationCommand: Sendable {
     package let callID: String
     package let rawAgentIdentifier: String
+    package let explicitAgentID: AgentInstanceID?
     package let objective: String
     package let targetContextNodeIDs: [String]
     package let allowedRelativePaths: [String]
+    package let inputHandoffIDs: [HandoffID]
+    package let verifierAgentIdentifier: String?
+    package let workspaceMode: AgentWorkspaceIsolationMode
+    package let skillParameters: [String: String]
     package let resetContext: Bool
     package let parentContext: AgentToolExecutionContext
 
     package init(
         callID: String,
         rawAgentIdentifier: String,
+        explicitAgentID: AgentInstanceID? = nil,
         objective: String,
-        targetContextNodeIDs: [String],
-        allowedRelativePaths: [String],
-        resetContext: Bool,
+        targetContextNodeIDs: [String] = [],
+        allowedRelativePaths: [String] = [],
+        inputHandoffIDs: [HandoffID] = [],
+        verifierAgentIdentifier: String? = nil,
+        workspaceMode: AgentWorkspaceIsolationMode = .sharedDisjointPaths,
+        skillParameters: [String: String] = [:],
+        resetContext: Bool = false,
         parentContext: AgentToolExecutionContext
     ) {
         self.callID = callID
         self.rawAgentIdentifier = rawAgentIdentifier
+        self.explicitAgentID = explicitAgentID
         self.objective = objective
         self.targetContextNodeIDs = targetContextNodeIDs
         self.allowedRelativePaths = allowedRelativePaths
+        self.inputHandoffIDs = inputHandoffIDs
+        self.verifierAgentIdentifier = verifierAgentIdentifier
+        self.workspaceMode = workspaceMode
+        self.skillParameters = skillParameters
         self.resetContext = resetContext
         self.parentContext = parentContext
     }
 }
 
-/// Протокол сервиса оркестрации автономного цикла резидентного субагента.
+/// Протокол сервиса оркестрации автономного цикла экземпляров агентов в рекурсивном дереве сессии.
 package protocol SubagentOrchestrating: Sendable {
-    /// Выполняет делегирование задачи резидентному субагенту и возвращает результат с `<subagent_memory_footprint>`.
+    /// Выполняет делегирование задачи дочернему агенту (включая опциональный цикл `Author ⇄ Verifier`) и возвращает
+    /// отчёт с `<subagent_memory_footprint>`.
     func executeDelegation(_ command: SubagentDelegationCommand) async -> AgentToolResult
 }
 
-/// Исполнитель инструмента `delegate_subagent` для пробуждения резидентных субагентов отряда (`[MA] -> [SA-1..N]`).
+/// Исполнитель инструмента `delegate_subagent` для спавна и пробуждения дочерних экземпляров агентов в пределах
+/// `maxDelegationDepth`.
 package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
     private enum Tokens {
+        static let roleSlugAlias = "role_slug"
         static let listDelimiters = ",;\n"
-        static let nestedSubagentForbiddenError = "Subagents cannot invoke 'delegate_subagent' recursively. Return your findings or ARCHITECTURAL_BLOCKER directly to the Orchestrator."
+        static let roleDelegationForbiddenPrefix = "Role '"
+        static let roleDelegationForbiddenSuffix =
+            "' is not permitted to invoke 'delegate_subagent'. Publish your findings or architectural_blocker via complete_handoff."
+        static let invalidAgentIDPrefix = "Invalid 'agent_id' format '"
+        static let invalidAgentIDSuffix = "'. Expected '<role_slug>-<ordinal>', e.g. 'implementer-1'."
+        static let mismatchedRoleAndIDPrefix = "Mismatched role '"
+        static let mismatchedRoleAndIDInfix = "' and explicit agent_id '"
+        static let mismatchedRoleAndIDSuffix = "'."
+        static let invalidHandoffIDPrefix = "Invalid handoff ID '"
+        static let invalidHandoffIDSuffix = "' in 'input_handoff_ids'. Expected format 'H-1' or '#H-1'."
+        static let invalidWorkspaceModePrefix = "Invalid 'workspace_mode' value '"
+        static let invalidWorkspaceModeInfix = "'. Allowed values: "
+        static let invalidSkillParametersError = "Parameter 'skill_parameters' must be a JSON key-value object."
     }
 
     package let kind: AgentToolKind = .delegateSubagent
@@ -70,32 +100,52 @@ package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        guard context.actorTag.isDefaultRoot else {
-            return errorResult(callID: callID, content: Tokens.nestedSubagentForbiddenError)
+        let callerSpec = systemHarnessProvider.roleSpec(for: context.actorTag)
+        guard callerSpec.allowedToolKinds.contains(.delegateSubagent) else {
+            return errorResult(
+                callID: callID,
+                content: "\(Tokens.roleDelegationForbiddenPrefix)\(callerSpec.roleSlug)\(Tokens.roleDelegationForbiddenSuffix)"
+            )
         }
 
-        return await withDecodedArguments(callID: callID,
-                                          argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
-            let rawAgent = try AgentToolArgumentDecoder.requireString(AgentToolTokens.agentParam, in: args)
+        return await withDecodedArguments(
+            callID: callID,
+            argumentsJSON: argumentsJSON
+        ) { args throws(AgentToolValidationError) in
+            let explicitAgentID = try Self.parseExplicitAgentID(in: args)
+            let rawAgent = try Self.resolveTargetRoleOrIdentifier(
+                in: args,
+                explicitAgentID: explicitAgentID,
+                systemHarnessProvider: systemHarnessProvider
+            )
             let objective = try AgentToolArgumentDecoder.requireString(AgentToolTokens.objectiveParam, in: args)
-            let rawNodes = AgentToolArgumentDecoder.optionalString(AgentToolTokens.targetContextNodesParam, in: args)
-            let rawAllowedPaths = AgentToolArgumentDecoder.optionalString(AgentToolTokens.allowedPathsParam, in: args)
+            let parsedNodeIDs = Self.parseListOrDelimited(key: AgentToolTokens.targetContextNodesParam, in: args)
+            let parsedAllowedPaths = Self.parseListOrDelimited(key: AgentToolTokens.allowedPathsParam, in: args)
+            let inputHandoffIDs = try Self.parseInputHandoffIDs(in: args)
+            let verifierAgent = AgentToolArgumentDecoder.optionalString(
+                AgentToolTokens.verifierAgentIDParam,
+                in: args
+            )?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let workspaceMode = try Self.parseWorkspaceMode(in: args)
+            let skillParameters = try Self.parseSkillParameters(in: args)
             let resetContext = AgentToolArgumentDecoder.optionalBool(
                 AgentToolTokens.resetContextParam,
                 in: args,
                 default: false
             )
 
-            let parsedNodeIDs = Self.parseDelimitedItems(rawNodes)
-            let parsedAllowedPaths = Self.parseDelimitedItems(rawAllowedPaths)
-
             return await orchestrator.executeDelegation(
                 SubagentDelegationCommand(
                     callID: callID,
                     rawAgentIdentifier: rawAgent,
+                    explicitAgentID: explicitAgentID,
                     objective: objective,
                     targetContextNodeIDs: parsedNodeIDs,
                     allowedRelativePaths: parsedAllowedPaths,
+                    inputHandoffIDs: inputHandoffIDs,
+                    verifierAgentIdentifier: (verifierAgent?.isEmpty == true) ? nil : verifierAgent,
+                    workspaceMode: workspaceMode,
+                    skillParameters: skillParameters,
                     resetContext: resetContext,
                     parentContext: context
                 )
@@ -116,5 +166,150 @@ package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
             ordered.append(trimmed)
         }
         return ordered
+    }
+
+    // MARK: - Валидация параметров рекурсивного делегирования и Pass-by-Pointer
+
+    private static func parseExplicitAgentID(
+        in args: [String: Any]
+    ) throws(AgentToolValidationError) -> AgentInstanceID? {
+        guard let rawAgentID = AgentToolArgumentDecoder.optionalString(
+                  AgentToolTokens.agentIDParam,
+                  in: args
+              )?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawAgentID.isEmpty else {
+            return nil
+        }
+        guard let parsed = AgentInstanceID(rawValue: rawAgentID) else {
+            throw AgentToolValidationError(
+                "\(Tokens.invalidAgentIDPrefix)\(rawAgentID)\(Tokens.invalidAgentIDSuffix)"
+            )
+        }
+        return parsed
+    }
+
+    private static func resolveTargetRoleOrIdentifier(
+        in args: [String: Any],
+        explicitAgentID: AgentInstanceID?,
+        systemHarnessProvider: any SystemHarnessProviding
+    ) throws(AgentToolValidationError) -> String {
+        if let rawAgent = AgentToolArgumentDecoder.optionalString(
+               AgentToolTokens.agentParam,
+               aliases: [Tokens.roleSlugAlias],
+               in: args
+           )?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawAgent.isEmpty {
+            if let explicitAgentID,
+               let resolvedSpec = systemHarnessProvider.resolveRoleBlueprint(by: rawAgent),
+               resolvedSpec.roleSlug.caseInsensitiveCompare(explicitAgentID.roleSlug) != .orderedSame {
+                throw AgentToolValidationError(
+                    "\(Tokens.mismatchedRoleAndIDPrefix)\(rawAgent)\(Tokens.mismatchedRoleAndIDInfix)\(explicitAgentID.rawValue)\(Tokens.mismatchedRoleAndIDSuffix)"
+                )
+            }
+            return rawAgent
+        }
+        if let explicitAgentID {
+            return explicitAgentID.roleSlug
+        }
+        return try AgentToolArgumentDecoder.requireString(
+            AgentToolTokens.agentParam,
+            aliases: [Tokens.roleSlugAlias],
+            in: args
+        )
+    }
+
+    private static func parseListOrDelimited(key: String, in args: [String: Any]) -> [String] {
+        if let arrayItems = AgentToolArgumentDecoder.optionalStringArray(key, in: args) {
+            var seen = Set<String>()
+            return arrayItems.flatMap { parseDelimitedItems($0) }.filter { seen.insert($0).inserted }
+        }
+        return parseDelimitedItems(AgentToolArgumentDecoder.optionalString(key, in: args))
+    }
+
+    private static func parseInputHandoffIDs(
+        in args: [String: Any]
+    ) throws(AgentToolValidationError) -> [HandoffID] {
+        guard let rawValue = args[AgentToolTokens.inputHandoffIDsParam], !(rawValue is NSNull) else {
+            return []
+        }
+        let rawTokens: [String]
+        if let rawArray = rawValue as? [Any] {
+            var collected: [String] = []
+            for item in rawArray {
+                guard let str = item as? String else {
+                    throw AgentToolValidationError(
+                        "\(Tokens.invalidHandoffIDPrefix)\(item)\(Tokens.invalidHandoffIDSuffix)"
+                    )
+                }
+                collected.append(contentsOf: parseDelimitedItems(str))
+            }
+            rawTokens = collected
+        } else if let rawString = rawValue as? String {
+            rawTokens = parseDelimitedItems(rawString)
+        } else {
+            throw AgentToolValidationError(
+                "\(Tokens.invalidHandoffIDPrefix)\(rawValue)\(Tokens.invalidHandoffIDSuffix)"
+            )
+        }
+
+        var seen = Set<HandoffID>()
+        var result: [HandoffID] = []
+        for rawToken in rawTokens {
+            guard let parsed = HandoffID(rawValue: rawToken) else {
+                throw AgentToolValidationError(
+                    "\(Tokens.invalidHandoffIDPrefix)\(rawToken)\(Tokens.invalidHandoffIDSuffix)"
+                )
+            }
+            if seen.insert(parsed).inserted {
+                result.append(parsed)
+            }
+        }
+        return result
+    }
+
+    private static func parseWorkspaceMode(
+        in args: [String: Any]
+    ) throws(AgentToolValidationError) -> AgentWorkspaceIsolationMode {
+        guard let rawMode = AgentToolArgumentDecoder.optionalString(
+                  AgentToolTokens.workspaceModeParam,
+                  in: args
+              )?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawMode.isEmpty else {
+            return .sharedDisjointPaths
+        }
+        guard let mode = AgentWorkspaceIsolationMode(rawValue: rawMode.lowercased()) else {
+            let allowed = AgentWorkspaceIsolationMode.allCases.map(\.rawValue)
+                .joined(separator: HarnessTokens.commaSeparator)
+            throw AgentToolValidationError(
+                "\(Tokens.invalidWorkspaceModePrefix)\(rawMode)\(Tokens.invalidWorkspaceModeInfix)\(allowed)"
+            )
+        }
+        return mode
+    }
+
+    private static func parseSkillParameters(
+        in args: [String: Any]
+    ) throws(AgentToolValidationError) -> [String: String] {
+        guard let rawValue = args[AgentToolTokens.skillParametersParam], !(rawValue is NSNull) else {
+            return [:]
+        }
+        guard let rawDict = rawValue as? [String: Any] else {
+            throw AgentToolValidationError(Tokens.invalidSkillParametersError)
+        }
+        var result: [String: String] = [:]
+        for (rawKey, value) in rawDict {
+            let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty, !(value is NSNull) else { continue }
+            if let str = value as? String {
+                result[key] = str
+            } else if let boolVal = value as? Bool {
+                result[key] = String(boolVal)
+            } else if let numVal = value as? NSNumber {
+                result[key] = numVal.stringValue
+            } else {
+                throw AgentToolValidationError(Tokens.invalidSkillParametersError)
+            }
+        }
+        return result
     }
 }

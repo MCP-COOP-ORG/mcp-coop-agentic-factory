@@ -233,14 +233,14 @@ package extension AgentKernel {
         }
 
         if actorTag.isDefaultRoot {
-            await rollbackSpawnedSubagentEventsIfNeeded(
+            let removedDescendantEvents = await rollbackSpawnedSubagentEventsIfNeeded(
                 fromRemovedParentEvents: removedEvents,
                 sessionID: authority.sessionID
             )
             await truncateRolledBackHandoffs(
                 sessionID: authority.sessionID,
                 actorTag: actorTag,
-                removedEvents: removedEvents
+                removedEvents: removedEvents + removedDescendantEvents
             )
         }
 

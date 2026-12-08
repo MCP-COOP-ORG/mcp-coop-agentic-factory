@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Kernel/Orchestration/RuntimeTurnOrchestrator.swift
-// ROLE: Чистый nonisolated фасад исполнения хода вокруг AgentKernel, каскадной остановки [MA]/[SA-N] и отряда субагентов.
+// ROLE: Чистый nonisolated фасад исполнения хода вокруг AgentKernel, каскадной остановки дерева агентов и отряда субагентов.
 // BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI, AppStrings и UI-колбэки вида onXDidChange.
 // CONTEXT: Координирует когнитивный цикл, стриминг активных модулей, отмену задач и реконструкцию рабочего контекста субагентов.
 
@@ -133,6 +133,8 @@ package final class RuntimeTurnOrchestrator: Sendable {
     package let mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler
     package let cancellationRegistry: AgentTurnCancellationRegistry
     package let subagentContextTracker: SubagentWorkingContextTracker
+    package let agentTreeRegistry: SessionAgentTreeRegistry
+    package let disjointPathGuard: DisjointPathOwnershipGuard
     let escalationHandler: CommandPermissionExecutionGate.EscalationHandler?
     let egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider?
     package let tierRouter: any SandboxTierRouting?
@@ -155,6 +157,8 @@ package final class RuntimeTurnOrchestrator: Sendable {
         mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler = MCPProgressiveDisclosureCompiler(),
         cancellationRegistry: AgentTurnCancellationRegistry = AgentTurnCancellationRegistry(),
         subagentContextTracker: SubagentWorkingContextTracker = SubagentWorkingContextTracker(),
+        agentTreeRegistry: SessionAgentTreeRegistry? = nil,
+        disjointPathGuard: DisjointPathOwnershipGuard? = nil,
         escalationHandler: CommandPermissionExecutionGate.EscalationHandler? = nil,
         egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
         tierRouter: any SandboxTierRouting? = SandboxTierRouter(),
@@ -176,6 +180,12 @@ package final class RuntimeTurnOrchestrator: Sendable {
         self.mcpDisclosureCompiler = mcpDisclosureCompiler
         self.cancellationRegistry = cancellationRegistry
         self.subagentContextTracker = subagentContextTracker
+        self.agentTreeRegistry = agentTreeRegistry ?? SessionAgentTreeRegistry(
+            systemHarnessProvider: systemHarnessProvider
+        )
+        self.disjointPathGuard = disjointPathGuard ?? DisjointPathOwnershipGuard(
+            snapshotService: kernel.workspaceSnapshotService
+        )
         self.escalationHandler = escalationHandler
         self.egressProxyEndpointProvider = egressProxyEndpointProvider
         self.tierRouter = tierRouter

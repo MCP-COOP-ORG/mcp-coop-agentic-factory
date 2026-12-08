@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor+SubagentFanOut.swift
-// ROLE: Параллельное fan-out исполнение пакетов delegate_subagent и координация кеша чтения/инвалидации Контура #4 для инструментов рабочей области.
+// ROLE: Параллельное fan-out исполнение пакетов delegate_subagent по уникальным AgentInstanceID и координация кеша чтения Контура #4.
 // BOUNDARIES: Nonisolated-расширение; запрещены Task.detached, UI-колбэки на @MainActor и дублирующий модификатор package внутри package extension.
-// CONTEXT: Обеспечивает структурированный параллелизм через TaskGroup для субагентов и дедупликацию чтений через ToolOutputReadCacheStore в CognitiveNodeChainExecutor.
+// CONTEXT: Обеспечивает конкурентные полосы withTaskGroup для нескольких экземпляров одной роли (implementer-1..N) без коллизий ключей.
 
 package import Domain
 import EngineContext
@@ -9,9 +9,14 @@ import Foundation
 import SystemHarness
 
 package extension CognitiveNodeChainExecutor {
+    private enum FanOutTokens {
+        static let roleSlugAlias = "role_slug"
+    }
+
     private enum FanOutLaneKey: Hashable, Sendable {
-        case resolvedSubagent(AgentActorTag)
-        case unresolvedRawIdentifier(String)
+        case explicitInstance(AgentInstanceID)
+        case distinctParallelSlot(roleSlug: String, batchSlot: Int)
+        case unresolvedRawIdentifier(String, batchSlot: Int)
         case unparsedCall(Int)
     }
 
@@ -31,16 +36,17 @@ package extension CognitiveNodeChainExecutor {
         call.toolName == AgentToolTokens.delegateSubagentToolName
     }
 
-    /// Выполняет пакет вызовов `delegate_subagent`: разные саб-агенты работают параллельно в `withTaskGroup`,
-    /// вызовы к одному саб-агенту сериализуются в его индивидуальной полосе (`lane`), а порядок результатов
-    /// сохраняется.
+    /// Выполняет пакет вызовов `delegate_subagent`: разные экземпляры `AgentInstanceID` (включая `implementer-1`,
+    /// `implementer-2`, `implementer-3`) работают параллельно в `withTaskGroup`, вызовы к одному явному
+    /// `AgentInstanceID`
+    /// сериализуются в его индивидуальной полосе (`lane`), а исходный порядок результатов сохраняется.
     func executeSubagentFanOutBatch(
         calls: [AgentToolCall],
         toolContext: AgentToolExecutionContext,
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
-        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)?,
-        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?,
+        onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+        onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+        onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
         onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
         onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
     ) async -> [(result: AgentToolResult, completedStep: ConversationAgentStepItem)] {
@@ -101,10 +107,14 @@ package extension CognitiveNodeChainExecutor {
     ) -> [[IndexedSubagentCall]] {
         var orderedLaneKeys: [FanOutLaneKey] = []
         var lanesByKey: [FanOutLaneKey: [IndexedSubagentCall]] = [:]
+        var nextAutoSlotByRoleSlug: [String: Int] = [:]
 
         for (index, call) in calls.enumerated() {
             let laneKey = resolveLaneKey(
-                for: call, fallbackIndex: index, systemHarnessProvider: systemHarnessProvider
+                for: call,
+                fallbackIndex: index,
+                nextAutoSlotByRoleSlug: &nextAutoSlotByRoleSlug,
+                systemHarnessProvider: systemHarnessProvider
             )
             if lanesByKey[laneKey] == nil {
                 orderedLaneKeys.append(laneKey)
@@ -225,18 +235,38 @@ package extension CognitiveNodeChainExecutor {
     private static func resolveLaneKey(
         for call: AgentToolCall,
         fallbackIndex: Int,
+        nextAutoSlotByRoleSlug: inout [String: Int],
         systemHarnessProvider: any SystemHarnessProviding
     ) -> FanOutLaneKey {
-        guard let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON),
-              let rawTarget = (args[AgentToolTokens.agentParam] as? String)?
-                  .trimmingCharacters(in: .whitespacesAndNewlines),
+        guard let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) else {
+            return .unparsedCall(fallbackIndex)
+        }
+
+        if let rawExplicitID = AgentToolArgumentDecoder.optionalString(AgentToolTokens.agentIDParam, in: args)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           let explicitInstanceID = AgentInstanceID(rawValue: rawExplicitID) {
+            return .explicitInstance(explicitInstanceID)
+        }
+
+        guard let rawTarget = AgentToolArgumentDecoder.optionalString(
+                  AgentToolTokens.agentParam,
+                  aliases: [FanOutTokens.roleSlugAlias],
+                  in: args
+              )?.trimmingCharacters(in: .whitespacesAndNewlines),
               !rawTarget.isEmpty else {
             return .unparsedCall(fallbackIndex)
         }
-        if let spec = systemHarnessProvider.resolveRoleBlueprint(by: rawTarget) {
-            return .resolvedSubagent(AgentInstanceID(roleSlug: spec.roleSlug))
+
+        if let directInstanceID = AgentInstanceID(rawValue: rawTarget) {
+            return .explicitInstance(directInstanceID)
         }
-        return .unresolvedRawIdentifier(rawTarget.lowercased())
+
+        if let spec = systemHarnessProvider.resolveRoleBlueprint(by: rawTarget) {
+            let slot = (nextAutoSlotByRoleSlug[spec.roleSlug] ?? 0) + 1
+            nextAutoSlotByRoleSlug[spec.roleSlug] = slot
+            return .distinctParallelSlot(roleSlug: spec.roleSlug, batchSlot: slot)
+        }
+        return .unresolvedRawIdentifier(rawTarget.lowercased(), batchSlot: fallbackIndex)
     }
 }
 

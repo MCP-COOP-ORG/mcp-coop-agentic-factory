@@ -1,16 +1,124 @@
 // ABOUTME: EngineRuntime/Execution/Tools/RunCommandToolExecutor.swift
-// ROLE: Исполнитель инструмента run_command в гибридной песочнице Seatbelt/Micro-VM с теневым прогоном APFS CoW.
-// BOUNDARIES: Nonisolated-структура; запрещены UI-диалоги; проверка прав делегируется в CommandPermissionGating, запуск — в SandboxExecuting.
-// CONTEXT: Регистрируется в AgentToolDispatcher, используя RunCommandToolDependencies и Zero-Secret контекст запуска EngineSandbox.
+// ROLE: Исполнитель инструмента run_command и гейт ParallelAuthorBuildGate для предотвращения конкуренции сборок при параллельной записи.
+// BOUNDARIES: Nonisolated-структуры; запрещены UI-диалоги; проверка прав делегируется в CommandPermissionGating и ParallelAuthorBuildGate.
+// CONTEXT: Регистрируется в AgentToolDispatcher, защищая .build/DerivedData от блокировок при >= 2 активных пишущих агентах в сессии.
 
 package import Domain
 package import Foundation
 import EngineSandbox
 import SystemHarness
 
+/// Предохранитель от конкурирующих тяжёлых сборок (`swift build`, `swift test`, `xcodebuild`) при `>= 2` параллельных
+/// пишущих агентах в одной сессии.
+package struct ParallelAuthorBuildGate: Sendable {
+    package static let minimumBlockedConcurrentAuthors = SquadOrchestrationTokens.parallelBuildGateAuthorThreshold
+
+    package enum Decision: Sendable, Equatable {
+        case allow
+        case block(reason: String)
+    }
+
+    private enum Tokens {
+        static let commandSegmentDelimiters = CharacterSet(charactersIn: ";\n|&()")
+        static let quoteTrimCharacters = CharacterSet(charactersIn: "\"'`$")
+        static let flagPrefix = "-"
+        static let envEqualsSign: Character = "="
+        static let xcodebuildBinary = "xcodebuild"
+        static let swiftBinary = "swift"
+        static let swiftBuildSubcommands: Set<String> = ["build", "test"]
+        static let transparentWrappers: Set<String> = [
+            "env", "xcrun", "time", "nice", "nohup", "command"
+        ]
+        static let blockedPrefix = "[PARALLEL_AUTHOR_BUILD_GATE]: Heavy compilation/test command '"
+        static let blockedActiveAuthorsInfix = "' is blocked while "
+        static let blockedGuidanceSuffix =
+            " write-capable agents are concurrently active in this session to prevent .build/DerivedData lock contention. Finish your scoped file edits and publish complete_handoff so the Verifier or parent Coordinator can run compilation and tests once parallel edits conclude."
+    }
+
+    private let activeWriteAgentCountProvider: @Sendable (UUID) async -> Int
+
+    package init(
+        activeWriteAgentCountProvider: @escaping @Sendable (UUID) async -> Int
+    ) {
+        self.activeWriteAgentCountProvider = activeWriteAgentCountProvider
+    }
+
+    /// Проверяет допустимость запуска терминальной команды с учётом числа параллельных пишущих агентов в сессии.
+    package func evaluate(commandLine: String, sessionID: UUID) async -> Decision {
+        guard Self.isHeavyBuildOrTestCommand(commandLine) else {
+            return .allow
+        }
+        let activeWriteAuthors = await activeWriteAgentCountProvider(sessionID)
+        guard activeWriteAuthors >= Self.minimumBlockedConcurrentAuthors else {
+            return .allow
+        }
+        let trimmedCommand = commandLine
+            .replacingOccurrences(of: AgentToolTokens.newlineString, with: AgentToolTokens.singleSpaceString)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let reason = "\(Tokens.blockedPrefix)\(trimmedCommand)\(Tokens.blockedActiveAuthorsInfix)"
+            + "\(activeWriteAuthors)\(Tokens.blockedGuidanceSuffix)"
+        return .block(reason: reason)
+    }
+
+    /// Определяет, запускает ли командная строка `swift build`, `swift test` или `xcodebuild`.
+    package static func isHeavyBuildOrTestCommand(_ commandLine: String) -> Bool {
+        let segments = commandLine.components(separatedBy: Tokens.commandSegmentDelimiters)
+        for segment in segments {
+            let rawTokens = segment
+                .split(whereSeparator: \.isWhitespace)
+                .map { $0.trimmingCharacters(in: Tokens.quoteTrimCharacters) }
+                .filter { !$0.isEmpty }
+            if segmentInvokesHeavyBuild(tokens: rawTokens) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func segmentInvokesHeavyBuild(tokens: [String]) -> Bool {
+        var index = 0
+        while index < tokens.count {
+            let token = tokens[index]
+            if isEnvironmentAssignment(token) {
+                index += 1
+                continue
+            }
+            let basename = (token as NSString).lastPathComponent.lowercased()
+            if Tokens.transparentWrappers.contains(basename) {
+                index += 1
+                while index < tokens.count, tokens[index].hasPrefix(Tokens.flagPrefix) {
+                    index += 1
+                }
+                continue
+            }
+            if basename == Tokens.xcodebuildBinary {
+                return true
+            }
+            if basename == Tokens.swiftBinary {
+                let remaining = tokens.dropFirst(index + 1)
+                if let subcommand = remaining.first(where: { !$0.hasPrefix(Tokens.flagPrefix) })?.lowercased(),
+                   Tokens.swiftBuildSubcommands.contains(subcommand) {
+                    return true
+                }
+            }
+            return false
+        }
+        return false
+    }
+
+    private static func isEnvironmentAssignment(_ token: String) -> Bool {
+        guard !token.hasPrefix(Tokens.flagPrefix),
+              let eqIndex = token.firstIndex(of: Tokens.envEqualsSign),
+              eqIndex > token.startIndex else {
+            return false
+        }
+        return token[..<eqIndex].allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
+    }
+}
+
 /// Исполнитель запуска терминальных команд в двухконтурной песочнице `SandboxExecuting` (`run_command`).
 package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
-    private enum Tokens {
+    enum Tokens {
         static let exitCodeLinePrefix = "exit_code: "
         static let durationLinePrefix = "duration_ms: "
         static let timedOutLinePrefix = "timed_out: "
@@ -35,75 +143,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
     package typealias ZeroSecretEnvironmentProvider = @Sendable () async -> [String: String]
 
     package let kind: AgentToolKind = .runCommand
-    private let dependencies: RunCommandToolDependencies
-
-    private var sandboxExecutor: any SandboxExecuting {
-        dependencies.sandboxExecutor
-    }
-
-    private var seatbeltRuntime: any SandboxRuntimePort? {
-        dependencies.seatbeltRuntime
-    }
-
-    private var microVMRuntime: any SandboxRuntimePort? {
-        dependencies.microVMRuntime
-    }
-
-    private var boundaryValidator: PathCanonicalizer {
-        dependencies.boundaryValidator
-    }
-
-    private var permissionGate: any CommandPermissionGating? {
-        dependencies.permissionGate
-    }
-
-    private var egressProxyEndpointProvider: EgressProxyEndpointProvider? {
-        dependencies.egressProxyEndpointProvider
-    }
-
-    private var tierRouter: any SandboxTierRouting? {
-        dependencies.tierRouter
-    }
-
-    private var routingContextProvider: RoutingContextProvider? {
-        dependencies.routingContextProvider
-    }
-
-    private var shadowDryRunService: any ShadowWorkspaceDryRunning? {
-        dependencies.shadowDryRunService
-    }
-
-    private var onShadowDeltaStaged: ShadowDeltaHandler? {
-        dependencies.onShadowDeltaStaged
-    }
-
-    private var onShadowDeltaAutoCommitted: ShadowDeltaHandler? {
-        dependencies.onShadowDeltaAutoCommitted
-    }
-
-    private var readCacheStore: ToolOutputReadCacheStore? {
-        dependencies.readCacheStore
-    }
-
-    var zeroSecretGateway: ZeroSecretGatewayService? {
-        dependencies.zeroSecretGateway
-    }
-
-    var zeroSecretEnvironmentProvider: ZeroSecretEnvironmentProvider? {
-        dependencies.zeroSecretEnvironmentProvider
-    }
-
-    private var dlpScrubber: any OutputDLPScrubbing? {
-        dependencies.dlpScrubber
-    }
-
-    private var quotaProvider: QuotaProvider? {
-        dependencies.quotaProvider
-    }
-
-    private var auditLogger: any SecurityAuditLogging? {
-        dependencies.auditLogger
-    }
+    let dependencies: RunCommandToolDependencies
 
     package init(dependencies: RunCommandToolDependencies = RunCommandToolDependencies()) {
         self.dependencies = dependencies
@@ -114,8 +154,10 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID,
-                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
+        await withDecodedArguments(
+            callID: callID,
+            argumentsJSON: argumentsJSON
+        ) { args throws(AgentToolValidationError) in
             let command = try AgentToolArgumentDecoder.requireString(AgentToolTokens.commandParam, in: args)
             let rawWorkdir = AgentToolArgumentDecoder.optionalString(
                 AgentToolTokens.workingDirectoryParam,
@@ -126,7 +168,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
                 rawPath: rawWorkdir,
                 intent: .read,
                 context: context,
-                boundaryValidator: boundaryValidator
+                boundaryValidator: dependencies.boundaryValidator
             )
 
             let rawTimeout = AgentToolArgumentDecoder.optionalInt(AgentToolTokens.timeoutMsParam, in: args)
@@ -153,15 +195,13 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         clampedTimeout: Int,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        if let permissionGate {
-            let gateDecision = await permissionGate.evaluate(
-                commandLine: command,
-                workingDirectoryURL: workingDirectoryURL,
-                context: context
-            )
-            if case let .deny(reason) = gateDecision {
-                return errorResult(callID: callID, content: reason)
-            }
+        if let blocked = await evaluateCommandGates(
+            callID: callID,
+            command: command,
+            workingDirectoryURL: workingDirectoryURL,
+            context: context
+        ) {
+            return blocked
         }
 
         let selectedTier = await resolveSandboxTier(
@@ -169,7 +209,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             sessionID: context.sessionID,
             localPermissionMode: context.localPermissionMode
         )
-        let quota = await quotaProvider?() ?? .defaultValue
+        let quota = await dependencies.quotaProvider?() ?? .defaultValue
         let zeroSecretContext = await resolveZeroSecretLaunchContext(sessionID: context.sessionID)
         let shellExecutablePath = selectedTier == .microVMContainer
             ? AgentToolTokens.microVMShellExecutablePath
@@ -182,17 +222,19 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             timeoutMilliseconds: clampedTimeout,
             tier: selectedTier
         )
-        let proxyEndpoint = await egressProxyEndpointProvider?(context.workspaceAuthority.sessionID)
+        let proxyEndpoint = await dependencies.egressProxyEndpointProvider?(context.workspaceAuthority.sessionID)
 
         do {
             let (rawResult, stagedNotice) = try await runCommandWithOptionalShadow(
-                spec: spec,
-                commandLine: command,
-                workdirURL: workingDirectoryURL,
-                authority: context.workspaceAuthority,
-                proxyEndpoint: proxyEndpoint,
-                quota: quota,
-                zeroSecretContext: zeroSecretContext
+                ShadowExecutionRequest(
+                    spec: spec,
+                    commandLine: command,
+                    workdirURL: workingDirectoryURL,
+                    authority: context.workspaceAuthority,
+                    proxyEndpoint: proxyEndpoint,
+                    quota: quota,
+                    zeroSecretContext: zeroSecretContext
+                )
             )
             return await buildFinalToolResult(
                 callID: callID,
@@ -204,6 +246,34 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         } catch {
             return errorResult(callID: callID, content: "\(Tokens.sandboxErrorPrefix)\(error)")
         }
+    }
+
+    private func evaluateCommandGates(
+        callID: String,
+        command: String,
+        workingDirectoryURL: URL,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolResult? {
+        if let parallelAuthorBuildGate = dependencies.parallelAuthorBuildGate {
+            let buildDecision = await parallelAuthorBuildGate.evaluate(
+                commandLine: command,
+                sessionID: context.sessionID
+            )
+            if case let .block(reason) = buildDecision {
+                return errorResult(callID: callID, content: reason)
+            }
+        }
+        if let permissionGate = dependencies.permissionGate {
+            let gateDecision = await permissionGate.evaluate(
+                commandLine: command,
+                workingDirectoryURL: workingDirectoryURL,
+                context: context
+            )
+            if case let .deny(reason) = gateDecision {
+                return errorResult(callID: callID, content: reason)
+            }
+        }
+        return nil
     }
 
     private func buildFinalToolResult(
@@ -218,7 +288,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             sessionID: context.sessionID,
             tier: selectedTier
         )
-        readCacheStore?.invalidateBranchOnCommandOrCompaction(
+        dependencies.readCacheStore?.invalidateBranchOnCommandOrCompaction(
             sessionID: context.sessionID,
             actorTag: context.actorTag,
             moduleKind: context.activeModuleKind ?? .thinking
@@ -235,9 +305,8 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         sessionID: UUID,
         localPermissionMode: AgentLocalPermissionMode
     ) async -> SandboxTier {
-        let effectiveRouter: any SandboxTierRouting = tierRouter ?? SandboxTierRouter()
-        let routingContext = await routingContextProvider?() ?? (.defaultValue, false)
-        // В режиме Turbo автоматически предпочитаем изолированный Tier 2 Micro-VM (если он готов и не запрещён явно).
+        let effectiveRouter: any SandboxTierRouting = dependencies.tierRouter ?? SandboxTierRouter()
+        let routingContext = await dependencies.routingContextProvider?() ?? (.defaultValue, false)
         let effectivePolicy: SandboxRoutingPolicy = if localPermissionMode == .turbo,
                                                        routingContext.isMicroVMReady,
                                                        routingContext.policy != .seatbeltOnly {
@@ -254,7 +323,7 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
            !routingContext.isMicroVMReady,
            selected == .seatbeltProcess,
            effectiveRouter.selectTier(for: command, policy: .autoHybrid, isMicroVMReady: true) == .microVMContainer {
-            await auditLogger?.record(
+            await dependencies.auditLogger?.record(
                 SecurityAuditEvent(
                     sessionID: sessionID,
                     kind: .tierFallback,
@@ -265,40 +334,6 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
             )
         }
         return selected
-    }
-
-    private func scrubExecutionResult(
-        _ result: SandboxExecutionResult,
-        sessionID: UUID,
-        tier: SandboxTier
-    ) async -> SandboxExecutionResult {
-        guard let dlpScrubber else { return result }
-        let sessionSecrets = await zeroSecretGateway?.activeSessionSecrets() ?? []
-        let stdoutText = String(decoding: result.stdout, as: UTF8.self)
-        let stderrText = String(decoding: result.stderr, as: UTF8.self)
-        let scrubbedOut = await dlpScrubber.scrubAndAudit(
-            stdoutText,
-            sessionSecrets: sessionSecrets,
-            sessionID: sessionID,
-            source: "run_command.stdout",
-            tier: tier
-        )
-        let scrubbedErr = await dlpScrubber.scrubAndAudit(
-            stderrText,
-            sessionSecrets: sessionSecrets,
-            sessionID: sessionID,
-            source: "run_command.stderr",
-            tier: tier
-        )
-        guard scrubbedOut.didRedact || scrubbedErr.didRedact else { return result }
-        return SandboxExecutionResult(
-            exitCode: result.exitCode,
-            stdout: scrubbedOut.didRedact ? Data(scrubbedOut.text.utf8) : result.stdout,
-            stderr: scrubbedErr.didRedact ? Data(scrubbedErr.text.utf8) : result.stderr,
-            durationMilliseconds: result.durationMilliseconds,
-            wasTimedOut: result.wasTimedOut,
-            wasOutputTruncated: result.wasOutputTruncated
-        )
     }
 
     private static func formatCommandOutput(
@@ -325,142 +360,5 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         return AgentToolArgumentDecoder.truncateOutputIfNeeded(
             lines.joined(separator: AgentToolTokens.newlineString)
         )
-    }
-
-    private func runCommandWithOptionalShadow(
-        spec: SandboxCommandSpec,
-        commandLine: String,
-        workdirURL: URL,
-        authority: WorkspaceAuthority,
-        proxyEndpoint: SandboxEgressProxyEndpoint?,
-        quota: SandboxResourceQuota = .defaultValue,
-        zeroSecretContext: ZeroSecretLaunchContext = ZeroSecretLaunchContext(environment: [:], gatewayPort: nil)
-    ) async throws -> (SandboxExecutionResult, String?) {
-        guard let shadowDryRunService else {
-            let direct = try await executeDirectCommand(
-                spec: spec,
-                authority: authority,
-                proxyEndpoint: proxyEndpoint,
-                quota: quota,
-                zeroSecretContext: zeroSecretContext
-            )
-            return (direct, nil)
-        }
-
-        let effectiveRouter: any SandboxTierRouting = tierRouter ?? SandboxTierRouter()
-        let shadowPlan = effectiveRouter.evaluateShadowPlan(
-            for: commandLine,
-            workspaceRootURL: authority.rootDirectoryURL,
-            workingDirectoryURL: workdirURL
-        )
-        let skipShadowForMicroVMReadOnly = spec.tier == .microVMContainer
-            && (effectiveRouter as? SandboxTierRouter)?.isReadOnlyMicroVMGuestInspection(
-                commandLine,
-                workspaceRootURL: authority.rootDirectoryURL,
-                workingDirectoryURL: workdirURL
-            ) == true
-        guard shadowPlan.shouldRunInShadow, !skipShadowForMicroVMReadOnly else {
-            let direct = try await executeDirectCommand(
-                spec: spec,
-                authority: authority,
-                proxyEndpoint: proxyEndpoint,
-                quota: quota,
-                zeroSecretContext: zeroSecretContext
-            )
-            return (direct, nil)
-        }
-
-        let adapter =
-            DirectTierSandboxAdapter { shadowSpec, shadowAuthority, shadowProxy throws(SandboxExecutionError) in
-                try await self.executeDirectCommand(
-                    spec: shadowSpec,
-                    authority: shadowAuthority,
-                    proxyEndpoint: shadowProxy,
-                    quota: quota,
-                    zeroSecretContext: zeroSecretContext
-                )
-            }
-        let dryRun = try await shadowDryRunService.executeDryRun(
-            command: spec,
-            commandLine: commandLine,
-            authority: authority,
-            sandboxExecutor: adapter,
-            egressProxyEndpoint: proxyEndpoint,
-            forceManualReview: shadowPlan.forceManualReview
-        )
-        return try await processShadowDryRunOutcome(
-            dryRun,
-            shadowDryRunService: shadowDryRunService,
-            authority: authority
-        )
-    }
-
-    private func processShadowDryRunOutcome(
-        _ dryRun: ShadowDryRunOutcome,
-        shadowDryRunService: any ShadowWorkspaceDryRunning,
-        authority: WorkspaceAuthority
-    ) async throws -> (SandboxExecutionResult, String?) {
-        let executionResult = dryRun.executionResult
-        let succeeded = (executionResult.exitCode == Tokens.successExitCode && !executionResult.wasTimedOut)
-        guard !dryRun.delta.isEmpty else {
-            return (executionResult, nil)
-        }
-        guard succeeded else {
-            await shadowDryRunService.discardShadowWorkspace(dryRun.delta)
-            return (executionResult, nil)
-        }
-        if dryRun.delta.requiresManualReview {
-            await onShadowDeltaStaged?(dryRun.delta)
-            let notice = "\(Tokens.shadowStagedPrefix)\(dryRun.delta.createdCount)"
-                + "\(Tokens.shadowModifiedInfix)\(dryRun.delta.modifiedCount)"
-                + "\(Tokens.shadowDeletedInfix)\(dryRun.delta.deletedCount)\(Tokens.shadowStagedSuffix)"
-            return (executionResult, notice)
-        }
-        try await shadowDryRunService.commitDeltaToWorkspace(
-            dryRun.delta,
-            liveWorkspaceRootURL: authority.rootDirectoryURL
-        )
-        await onShadowDeltaAutoCommitted?(dryRun.delta)
-        return (executionResult, nil)
-    }
-
-    private func executeDirectCommand(
-        spec: SandboxCommandSpec,
-        authority: WorkspaceAuthority,
-        proxyEndpoint: SandboxEgressProxyEndpoint?,
-        quota: SandboxResourceQuota,
-        zeroSecretContext: ZeroSecretLaunchContext
-    ) async throws(SandboxExecutionError) -> SandboxExecutionResult {
-        let runtime: any SandboxRuntimePort? = switch spec.tier {
-        case .seatbeltProcess:
-            seatbeltRuntime
-        case .microVMContainer:
-            microVMRuntime
-        }
-        guard let runtime else {
-            return try await sandboxExecutor.execute(
-                command: spec,
-                authority: authority,
-                egressProxyEndpoint: proxyEndpoint
-            )
-        }
-        let sessionRequest = SandboxSessionCreateRequest(
-            workspaceAuthority: authority,
-            resourceQuota: quota,
-            egressProxyEndpoint: proxyEndpoint,
-            zeroSecretEnvironment: zeroSecretContext.environment,
-            zeroSecretGatewayPort: zeroSecretContext.gatewayPort
-        )
-        let handle = try await runtime.createSession(sessionRequest)
-        do {
-            let result = try await runtime.execute(
-                SandboxExecRequest(sessionID: handle.sessionID, commandSpec: spec, resourceQuota: quota)
-            )
-            await runtime.destroySession(sessionID: handle.sessionID)
-            return result
-        } catch {
-            await runtime.destroySession(sessionID: handle.sessionID)
-            throw error
-        }
     }
 }

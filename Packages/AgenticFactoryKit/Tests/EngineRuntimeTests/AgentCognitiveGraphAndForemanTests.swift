@@ -394,17 +394,17 @@ struct AgentCognitiveGraphAndForemanTests {
             AgentToolCall(
                 id: "call-0",
                 toolName: AgentToolTokens.delegateSubagentToolName,
-                argumentsJSON: #"{"agent":"explorer","objective":"Scan A"}"#
+                argumentsJSON: #"{"agent":"explorer-1","objective":"Scan A"}"#
             ),
             AgentToolCall(
                 id: "call-1",
                 toolName: AgentToolTokens.delegateSubagentToolName,
-                argumentsJSON: #"{"agent":"reviewer","objective":"Audit B"}"#
+                argumentsJSON: #"{"agent":"reviewer-1","objective":"Audit B"}"#
             ),
             AgentToolCall(
                 id: "call-2",
                 toolName: AgentToolTokens.delegateSubagentToolName,
-                argumentsJSON: #"{"agent":"explorer","objective":"Scan C"}"#
+                argumentsJSON: #"{"agent":"explorer-1","objective":"Scan C"}"#
             )
         ]
 
@@ -419,7 +419,7 @@ struct AgentCognitiveGraphAndForemanTests {
 
         #expect(batchOutcome.map(\.result.toolCallID) == ["call-0", "call-1", "call-2"])
         #expect(laneDispatcher.sameLaneOverlapDetected.value == false)
-        #expect(laneDispatcher.executionOrderByAgent.value["explorer"] == ["call-0", "call-2"])
+        #expect(laneDispatcher.executionOrderByAgent.value["explorer-1"] == ["call-0", "call-2"])
         #expect(laneDispatcher.maxConcurrentAcrossLanes.value >= 2)
     }
 }

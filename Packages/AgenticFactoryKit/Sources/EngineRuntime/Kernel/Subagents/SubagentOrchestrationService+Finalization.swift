@@ -1,32 +1,40 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentOrchestrationService+Finalization.swift
-// ROLE: Форматирование входного брифа, финализация хода резидентного субагента, фиксация диффов/артефактов и присоединение <subagent_memory_footprint>.
+// ROLE: Форматирование брифа с Pass-by-Pointer <inbound_handoff>, финализация хода, синтез фолбэк-конверта #H-N и <subagent_memory_footprint>.
 // BOUNDARIES: Nonisolated-расширение SubagentOrchestrationService; запрещены зависимости от @MainActor, SwiftUI и AppStrings.
-// CONTEXT: Завершает делегированный цикл в SubagentOrchestrationService, обновляя SubagentWorkingContextTracker и возвращая результат в [MA].
+// CONTEXT: Завершает делегированный цикл экземпляра агента, гарантируя детерминированный конверт HandoffEnvelope даже без вызова complete_handoff.
 
 package import Domain
 import Foundation
 
 package extension SubagentOrchestrationService {
-    /// Формирует структурированный входной бриф саб-агента с явными директивами разрешённых путей и узлов `.context/`.
+    /// Формирует структурированный входной бриф дочернего агента с инъекцией `<inbound_handoff id="H-N" from="...">`,
+    /// `<skill_parameters>` и областей видимости.
     static func formatInboundBrief(
         objective: String,
         allowedPaths: [String],
-        targetNodes: [String]
+        targetNodes: [String],
+        inboundEnvelopes: [HandoffEnvelope] = [],
+        skillParameters: [String: String] = [:]
     ) -> String {
-        var result = objective.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !allowedPaths.isEmpty {
-            result += "\(Tokens.allowedPathsDirectiveHeader)\(allowedPaths.joined(separator: HarnessTokens.commaSeparator))"
-        }
-        if !targetNodes.isEmpty {
-            result += "\(Tokens.targetNodesDirectiveHeader)\(targetNodes.joined(separator: HarnessTokens.commaSeparator))"
-        }
-        return result
+        HandoffPassByPointerService.formatInboundBrief(
+            objective: objective,
+            allowedPaths: allowedPaths,
+            targetNodes: targetNodes,
+            inboundEnvelopes: inboundEnvelopes,
+            skillParameters: skillParameters
+        )
     }
 
-    /// Форматирует диагностику провала саб-агента, явно помечая инфраструктурные сбои/таймауты провайдера, чтобы `[MA]`
-    /// не зацикливал повторный спавн.
+    /// Рендерит канонический XML-блок `<inbound_handoff id="H-N" from="...">...</inbound_handoff>` для передачи знаний
+    /// по ссылке (`Pass-by-Pointer`).
+    static func formatInboundHandoffXML(_ envelope: HandoffEnvelope) -> String {
+        HandoffPassByPointerService.formatInboundHandoffXML(envelope)
+    }
+
+    /// Форматирует диагностику провала дочернего агента, явно помечая инфраструктурные сбои/таймауты провайдера.
     static func formatSubagentFailureDiagnostic(
         roleSpec: SystemHarnessAgentRoleSpec,
+        agentID: AgentInstanceID? = nil,
         errorMessage: String
     ) -> String {
         let lowercased = errorMessage.lowercased()
@@ -34,42 +42,53 @@ package extension SubagentOrchestrationService {
             || lowercased.contains("nsurlerrordomain code=-1001")
             || lowercased.contains("timed out")
             || lowercased.contains("status 503")
+            || lowercased.contains("status 429")
             || lowercased.contains("unavailable")
             || lowercased.contains("rate limit")
         guard isProviderOutage else {
             return errorMessage
         }
-        let agentID = AgentInstanceID(roleSlug: roleSpec.roleSlug)
-        return "\(errorMessage)\n[SUBAGENT_PROVIDER_FAILURE]: Subagent \(agentID.displayLabel) failed due to an upstream LLM provider timeout or unavailability. Do not retry the same delegation in a loop; report the provider issue concisely or proceed with remaining available results."
+        let resolvedID = agentID ?? AgentInstanceID(roleSlug: roleSpec.roleSlug)
+        return "\(errorMessage)\n[SUBAGENT_PROVIDER_FAILURE]: Agent \(resolvedID.displayLabel) failed due to an upstream LLM provider timeout or unavailability. Do not retry the same delegation in a loop; report the provider issue concisely or proceed with remaining available results."
     }
 }
 
 extension SubagentOrchestrationService {
+    private enum FinalizationTokens {
+        static let handoffHeaderPrefix = "[Handoff: "
+        static let handoffHeaderStatusInfix = " | status: "
+        static let handoffHeaderClose = "]\n"
+    }
+
+    struct SubagentFinalizationInput {
+        let callID: String
+        let sessionID: UUID
+        let targetAgent: AgentInstanceID
+        let parentAgentID: AgentInstanceID?
+        let roleSpec: SystemHarnessAgentRoleSpec
+        let turnResponseEventID: UUID
+        let turnSequence: Int
+        let outcome: AgentReActLoopOutcome
+        let wasCancelled: Bool
+        let explicitlyPublishedEnvelope: HandoffEnvelope?
+    }
+
     func finalizeSubagentTurn(
-        callID: String,
-        sessionID: UUID,
-        roleSpec: SystemHarnessAgentRoleSpec,
-        turnResponseEventID: UUID,
-        outcome: AgentReActLoopOutcome,
-        wasCancelled: Bool
-    ) async -> AgentToolResult {
-        if wasCancelled {
-            return await finalizeCancelledSubagentTurn(
-                callID: callID,
-                sessionID: sessionID,
-                roleSpec: roleSpec,
-                turnResponseEventID: turnResponseEventID,
-                outcome: outcome
+        _ input: SubagentFinalizationInput
+    ) async -> AuthorVerifierTurnStep {
+        if input.wasCancelled {
+            let cancelledResult = await finalizeCancelledSubagentTurn(input)
+            return AuthorVerifierTurnStep(
+                toolResult: cancelledResult,
+                envelope: input.explicitlyPublishedEnvelope,
+                wasCancelled: true
             )
         }
 
-        switch outcome {
+        switch input.outcome {
         case let .succeeded(accumulatedResponse, modifiedPaths, executedSteps, totalDuration):
             return await finalizeSucceededSubagentTurn(
-                callID: callID,
-                sessionID: sessionID,
-                roleSpec: roleSpec,
-                turnResponseEventID: turnResponseEventID,
+                input: input,
                 result: SucceededSubagentPayload(
                     response: accumulatedResponse,
                     modifiedPaths: modifiedPaths,
@@ -78,64 +97,60 @@ extension SubagentOrchestrationService {
                 )
             )
         case let .failed(errorMessage):
-            return await finalizeFailedSubagentTurn(
-                callID: callID,
-                sessionID: sessionID,
-                roleSpec: roleSpec,
-                turnResponseEventID: turnResponseEventID,
-                errorMessage: errorMessage
-            )
+            return await finalizeFailedSubagentTurn(input: input, errorMessage: errorMessage)
         }
     }
 
     private func finalizeCancelledSubagentTurn(
-        callID: String,
-        sessionID: UUID,
-        roleSpec: SystemHarnessAgentRoleSpec,
-        turnResponseEventID: UUID,
-        outcome: AgentReActLoopOutcome
+        _ input: SubagentFinalizationInput
     ) async -> AgentToolResult {
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
+        let targetAgent = input.targetAgent
         let notice = AgentToolTokens.subagentStoppedByUserNotice
-        if (outcome.accumulatedResponse ?? "").isEmpty {
+        if (input.outcome.accumulatedResponse ?? "").isEmpty {
             await uiBridge.onStreamingChunk(targetAgent, notice)
         }
         try? await kernel.recordAgentResponse(
             notice,
-            sessionID: sessionID,
-            eventID: turnResponseEventID,
-            steps: outcome.executedSteps,
-            totalDurationMilliseconds: outcome.totalDurationMilliseconds,
+            sessionID: input.sessionID,
+            eventID: input.turnResponseEventID,
+            steps: input.outcome.executedSteps,
+            totalDurationMilliseconds: input.outcome.totalDurationMilliseconds,
             hasFileChangesInTurn: false,
             actorTag: targetAgent
         )
         _ = try? await kernel.recordSubagentLifecycleTransition(
-            sessionID: sessionID,
+            sessionID: input.sessionID,
             actorTag: targetAgent,
             state: .stopped,
             resetMemory: false
         )
+        _ = agentTreeRegistry.transitionLifecycleState(
+            sessionID: input.sessionID,
+            agentID: targetAgent,
+            to: .standby
+        )
         let snapshot = workingContextTracker.recordDelegationFinished(
-            sessionID: sessionID,
+            sessionID: input.sessionID,
             actorTag: targetAgent,
             finalState: .stopped
         )
-        await uiBridge.onStreamingFinished(targetAgent, nil, turnResponseEventID, notice)
+        await uiBridge.onStreamingFinished(targetAgent, nil, input.turnResponseEventID, notice)
         await uiBridge.onSubagentStateUpdated()
 
         let isHot = kernel.promptCacheCoordinator.hasHotWindow(
-            sessionID: sessionID,
+            sessionID: input.sessionID,
             actorTag: targetAgent,
             moduleKind: .execution
         )
         let footprint = SubagentMemoryFootprintFormatter.format(
-            roleSpec: roleSpec,
+            roleSpec: input.roleSpec,
+            agentID: targetAgent,
             state: .stopped,
             snapshot: snapshot,
             isKVCacheWarm: isHot
         )
         return AgentToolResult(
-            toolCallID: callID,
+            toolCallID: input.callID,
             toolName: AgentToolTokens.delegateSubagentToolName,
             content: SubagentMemoryFootprintFormatter.appendFootprint(footprint, to: notice),
             isError: false
@@ -150,48 +165,105 @@ extension SubagentOrchestrationService {
     }
 
     private func finalizeSucceededSubagentTurn(
-        callID: String,
-        sessionID: UUID,
-        roleSpec: SystemHarnessAgentRoleSpec,
-        turnResponseEventID: UUID,
+        input: SubagentFinalizationInput,
         result: SucceededSubagentPayload
-    ) async -> AgentToolResult {
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
+    ) async -> AuthorVerifierTurnStep {
+        let targetAgent = input.targetAgent
         await persistSucceededSubagentOutcome(
-            sessionID: sessionID,
+            sessionID: input.sessionID,
             targetAgent: targetAgent,
-            turnResponseEventID: turnResponseEventID,
+            turnResponseEventID: input.turnResponseEventID,
             result: result
         )
         let fallbackTokens = HarnessTokens.estimateTokens(for: result.response)
         let snapshot = workingContextTracker.recordDelegationFinished(
-            sessionID: sessionID,
+            sessionID: input.sessionID,
             actorTag: targetAgent,
             finalState: .standby,
             fallbackWindowTokens: fallbackTokens
         )
-        await uiBridge.onStreamingFinished(targetAgent, nil, turnResponseEventID, result.response)
+        _ = agentTreeRegistry.transitionLifecycleState(
+            sessionID: input.sessionID,
+            agentID: targetAgent,
+            to: .standby,
+            markWarmHistory: true
+        )
+
+        let resolvedEnvelope: HandoffEnvelope = if let explicit = input.explicitlyPublishedEnvelope {
+            explicit
+        } else {
+            await synthesizeAndPublishFallbackHandoff(
+                input: input,
+                responseText: result.response,
+                modifiedPaths: result.modifiedPaths,
+                snapshot: snapshot
+            )
+        }
+
+        await uiBridge.onStreamingFinished(targetAgent, nil, input.turnResponseEventID, result.response)
         await uiBridge.onSubagentStateUpdated()
         if !result.modifiedPaths.isEmpty {
             await uiBridge.onSubagentFilesMutated()
         }
+
+        let toolResult = buildSucceededSubagentToolResult(
+            input: input,
+            result: result,
+            snapshot: snapshot,
+            resolvedEnvelope: resolvedEnvelope
+        )
+        return AuthorVerifierTurnStep(toolResult: toolResult, envelope: resolvedEnvelope)
+    }
+
+    private func buildSucceededSubagentToolResult(
+        input: SubagentFinalizationInput,
+        result: SucceededSubagentPayload,
+        snapshot: SubagentWorkingContextSnapshot,
+        resolvedEnvelope: HandoffEnvelope
+    ) -> AgentToolResult {
         let isHot = kernel.promptCacheCoordinator.hasHotWindow(
-            sessionID: sessionID,
-            actorTag: targetAgent,
+            sessionID: input.sessionID,
+            actorTag: input.targetAgent,
             moduleKind: .execution
         )
         let footprint = SubagentMemoryFootprintFormatter.format(
-            roleSpec: roleSpec,
+            roleSpec: input.roleSpec,
+            agentID: input.targetAgent,
             state: .standby,
             snapshot: snapshot,
             isKVCacheWarm: isHot
         )
+        let handoffBanner = "\(FinalizationTokens.handoffHeaderPrefix)\(resolvedEnvelope.id.displayTag)"
+            + "\(FinalizationTokens.handoffHeaderStatusInfix)\(resolvedEnvelope.status.rawValue)\(FinalizationTokens.handoffHeaderClose)"
+        let bodyText = result.response.trimmedNonEmpty ?? resolvedEnvelope.summary
         return AgentToolResult(
-            toolCallID: callID,
+            toolCallID: input.callID,
             toolName: AgentToolTokens.delegateSubagentToolName,
-            content: SubagentMemoryFootprintFormatter.appendFootprint(footprint, to: result.response),
+            content: SubagentMemoryFootprintFormatter.appendFootprint(footprint, to: handoffBanner + bodyText),
             isError: false,
             modifiedRelativePaths: result.modifiedPaths
+        )
+    }
+
+    private func synthesizeAndPublishFallbackHandoff(
+        input: SubagentFinalizationInput,
+        responseText: String,
+        modifiedPaths: [String],
+        snapshot: SubagentWorkingContextSnapshot
+    ) async -> HandoffEnvelope {
+        await HandoffPassByPointerService().synthesizeAndPublishFallbackEnvelope(
+            FallbackHandoffSynthesisRequest(
+                sessionID: input.sessionID,
+                authorAgentID: input.targetAgent,
+                authorRoleSlug: input.roleSpec.roleSlug,
+                recipientAgentID: input.parentAgentID,
+                responseText: responseText,
+                modifiedPaths: modifiedPaths,
+                workingSnapshot: snapshot,
+                turnSequence: input.turnSequence
+            ),
+            kernel: kernel,
+            agentTreeRegistry: agentTreeRegistry
         )
     }
 
@@ -235,37 +307,62 @@ extension SubagentOrchestrationService {
     }
 
     private func finalizeFailedSubagentTurn(
-        callID: String,
-        sessionID: UUID,
-        roleSpec: SystemHarnessAgentRoleSpec,
-        turnResponseEventID: UUID,
+        input: SubagentFinalizationInput,
         errorMessage: String
-    ) async -> AgentToolResult {
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
+    ) async -> AuthorVerifierTurnStep {
+        let targetAgent = input.targetAgent
+        let watchdogEnvelope: HandoffEnvelope? = if let existing = input.explicitlyPublishedEnvelope {
+            existing
+        } else {
+            await stallWatchdog.inspectErrorAndReportIfDegraded(
+                target: SquadWatchdogTarget(
+                    sessionID: input.sessionID,
+                    agentID: targetAgent,
+                    parentAgentID: input.parentAgentID,
+                    turnSequence: input.turnSequence
+                ),
+                errorMessage: errorMessage
+            )
+        }
+
+        let targetTreeState: AgentLifecycleState = (watchdogEnvelope != nil) ? .stalled : .standby
+        _ = agentTreeRegistry.transitionLifecycleState(
+            sessionID: input.sessionID,
+            agentID: targetAgent,
+            to: targetTreeState
+        )
         _ = try? await kernel.recordSubagentLifecycleTransition(
-            sessionID: sessionID,
+            sessionID: input.sessionID,
             actorTag: targetAgent,
-            state: .standby,
+            state: (watchdogEnvelope != nil) ? .stopped : .standby,
             resetMemory: false
         )
         _ = workingContextTracker.recordDelegationFinished(
-            sessionID: sessionID,
+            sessionID: input.sessionID,
             actorTag: targetAgent,
-            finalState: .standby
+            finalState: (watchdogEnvelope != nil) ? .stopped : .standby
         )
-        await uiBridge.onStreamingFinished(targetAgent, errorMessage, turnResponseEventID, "")
+        await uiBridge.onStreamingFinished(targetAgent, errorMessage, input.turnResponseEventID, "")
         await uiBridge.onSubagentStateUpdated()
-        return AgentToolResult(
-            toolCallID: callID,
+
+        let diagnostic = Self.formatSubagentFailureDiagnostic(
+            roleSpec: input.roleSpec,
+            agentID: targetAgent,
+            errorMessage: errorMessage
+        )
+        let toolResult = AgentToolResult(
+            toolCallID: input.callID,
             toolName: AgentToolTokens.delegateSubagentToolName,
-            content: Self.formatSubagentFailureDiagnostic(roleSpec: roleSpec, errorMessage: errorMessage),
+            content: diagnostic,
             isError: true
         )
+        return AuthorVerifierTurnStep(toolResult: toolResult, envelope: watchdogEnvelope)
     }
 
     func formatAvailableSubagentsRoster() -> String {
-        systemHarnessProvider.declaredSquadSpecs
-            .filter { $0.roleSlug != AgentInstanceID.defaultRootRoleSlug }
+        let rootSlug = systemHarnessProvider.defaultSessionPreset.rootRoleSlug
+        return systemHarnessProvider.declaredSquadSpecs
+            .filter { $0.roleSlug.caseInsensitiveCompare(rootSlug) != .orderedSame }
             .map { spec in
                 let agentID = AgentInstanceID(roleSlug: spec.roleSlug)
                 return "\(spec.roleSlug)\(Tokens.rolePairOpen)\(agentID.code)\(Tokens.rolePairClose)"

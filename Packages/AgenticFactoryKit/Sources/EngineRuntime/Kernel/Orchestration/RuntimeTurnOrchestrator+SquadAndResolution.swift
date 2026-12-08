@@ -9,47 +9,33 @@ import EngineSandbox
 import SystemHarness
 
 package extension RuntimeTurnOrchestrator {
-    /// Гранулярно или каскадно останавливает выбранного агента в рамках сессии.
+    /// Гранулярно или каскадно останавливает выбранного агента и его потомков в рамках сессии.
     func stopAgent(sessionID: UUID, actorTag: AgentActorTag) async {
-        let activeBeforeCancel = cancellationRegistry.activeAgents(in: sessionID)
-        let wasRegistered = activeBeforeCancel.contains(actorTag)
-        cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: actorTag)
-
-        if actorTag.isDefaultRoot {
-            for subagent in systemHarnessProvider.declaredSquadAgents where !subagent.isDefaultRoot {
-                let isWorking = subagentContextTracker
-                    .lifecycleState(sessionID: sessionID, actorTag: subagent) == .working
-                if isWorking, !activeBeforeCancel.contains(subagent) {
-                    await markSubagentStopped(sessionID: sessionID, actorTag: subagent)
-                }
-            }
-            return
-        }
-
-        if !actorTag.isDefaultRoot, !wasRegistered,
-           subagentContextTracker.lifecycleState(sessionID: sessionID, actorTag: actorTag) == .working {
-            await markSubagentStopped(sessionID: sessionID, actorTag: actorTag)
-        }
+        await makeSquadLifecycleController().stopSubtree(sessionID: sessionID, actorTag: actorTag)
     }
 
-    /// Переводит резидентного саб-агента в состояние `Sleep`, инвалидируя его 5-контурные кэши и рабочее окно
-    /// контекста.
+    /// Переводит выбранного агента и его потомков в `Sleep`, инвалидируя кэши и сохраняя `#H-N`.
     func putSubagentToSleep(sessionID: UUID, actorTag: AgentActorTag) async -> RuntimeSubagentSquadSnapshot {
-        if !actorTag.isDefaultRoot {
-            if cancellationRegistry.activeAgents(in: sessionID).contains(actorTag) {
-                cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: actorTag)
-            }
-            await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: actorTag)
-            subagentContextTracker.resetSubagentToSleep(sessionID: sessionID, actorTag: actorTag)
-            _ = try? await kernel.recordSubagentLifecycleTransition(
-                sessionID: sessionID,
-                actorTag: actorTag,
-                state: .sleeping,
-                resetMemory: true
-            )
-        }
+        await makeSquadLifecycleController().sleepSubtree(sessionID: sessionID, actorTag: actorTag)
         let telemetry = await kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
         return currentSquadSnapshot(sessionID: sessionID, telemetryByAgent: telemetry)
+    }
+
+    /// Каскадно распускает выбранного дочернего агента и всё его поддерево потомков, сохраняя `#H-N`.
+    @discardableResult
+    func dismissAgent(sessionID: UUID, actorTag: AgentActorTag) async -> [AgentInstanceID] {
+        await makeSquadLifecycleController().dismissSubtree(sessionID: sessionID, actorTag: actorTag)
+    }
+
+    private func makeSquadLifecycleController() -> SquadSubtreeLifecycleController {
+        SquadSubtreeLifecycleController(
+            kernel: kernel,
+            agentTreeRegistry: agentTreeRegistry,
+            disjointPathGuard: disjointPathGuard,
+            cancellationRegistry: cancellationRegistry,
+            workingContextTracker: subagentContextTracker,
+            systemHarnessProvider: systemHarnessProvider
+        )
     }
 
     /// Реконструирует состояния отряда саб-агентов из `JSONL`-журналов сессии и возвращает консолидированный снимок.
@@ -242,8 +228,13 @@ extension RuntimeTurnOrchestrator {
             uiBridge: subagentBridge ?? makeDefaultSubagentBridge(for: input, callbacks: callbacks),
             permissionGate: permissionGate,
             egressProxyEndpointProvider: egressProxyEndpointProvider,
-            browserSessionRegistry: browserSessionRegistry
+            browserSessionRegistry: browserSessionRegistry,
+            agentTreeRegistry: agentTreeRegistry,
+            disjointPathGuard: disjointPathGuard
         )
+        let buildGate = ParallelAuthorBuildGate { [disjointPathGuard] sessionID in
+            disjointPathGuard.activeWriteAgentCount(in: sessionID)
+        }
         return AgentToolDispatcher(
             hookDispatcher: hookDispatcher,
             mcpToolExecutor: MCPToolCallExecutor(
@@ -262,27 +253,18 @@ extension RuntimeTurnOrchestrator {
             onShadowDeltaAutoCommitted: onShadowDeltaAutoCommitted,
             browserSessionRegistry: browserSessionRegistry,
             zeroTrustDependencies: zeroTrustDependencies,
+            squadOptions: SquadToolDispatcherOptions(
+                handoffBlackboard: kernel.handoffBlackboard,
+                eventBus: kernel.eventBus,
+                parallelAuthorBuildGate: buildGate,
+                disjointPathGuard: disjointPathGuard
+            ),
             readCacheStore: kernel.readCacheStore,
             onContextNodeQueried: { [eventBus = kernel.eventBus] sessionID, actorTag, nodeID in
                 eventBus.publishContextQueryPulse(
                     ContextGraphQueryPulseEvent(sessionID: sessionID, actorTag: actorTag, nodeID: nodeID)
                 )
             }
-        )
-    }
-
-    private func markSubagentStopped(sessionID: UUID, actorTag: AgentActorTag) async {
-        _ = subagentContextTracker.recordDelegationFinished(
-            sessionID: sessionID,
-            actorTag: actorTag,
-            finalState: .stopped
-        )
-        await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: actorTag)
-        _ = try? await kernel.recordSubagentLifecycleTransition(
-            sessionID: sessionID,
-            actorTag: actorTag,
-            state: .stopped,
-            resetMemory: false
         )
     }
 

@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentMemoryFootprintFormatter.swift
-// ROLE: Детерминированный форматер 3-строчного XML-блока <subagent_memory_footprint> для сохранения горячего KV-кеша субагентов.
+// ROLE: Детерминированный форматер 3-строчного XML-блока <subagent_memory_footprint> для сохранения горячего KV-кеша экземпляров агентов.
 // BOUNDARIES: Чистая nonisolated-функция без I/O, сетевых вызовов LLM, SwiftUI и локализованных строк.
-// CONTEXT: Вызывается SubagentOrchestrationService+Finalization при возврате результата субагента в [MA], сохраняя тёплое окно Standby.
+// CONTEXT: Вызывается SubagentOrchestrationService+Finalization при возврате результата дочернего агента родителю, сохраняя тёплое окно Standby.
 
 package import Domain
 import Foundation
@@ -9,11 +9,12 @@ import Foundation
 /// Детерминированный генератор блока `<subagent_memory_footprint>...</subagent_memory_footprint>`.
 ///
 /// Вместо принудительного `/compact` после каждого поручения дописывает 3-строчный паспорт (~30 токенов)
-/// к `AgentToolResult.content`, информируя `[MA]` о тёплом окне памяти саб-агента в состоянии `Standby`.
+/// к `AgentToolResult.content`, информируя родительского агента о тёплом окне памяти в состоянии `Standby`.
 package enum SubagentMemoryFootprintFormatter: Sendable {
-    /// Формирует канонический 3-строчный XML-блок `<subagent_memory_footprint>` по слепку контекста саб-агента.
+    /// Формирует канонический 3-строчный XML-блок `<subagent_memory_footprint>` по слепку контекста экземпляра агента.
     package static func format(
         roleSpec: SystemHarnessAgentRoleSpec,
+        agentID: AgentInstanceID? = nil,
         state: SubagentLifecycleState,
         snapshot: SubagentWorkingContextSnapshot,
         isKVCacheWarm: Bool = false
@@ -22,8 +23,8 @@ package enum SubagentMemoryFootprintFormatter: Sendable {
             ? AgentToolTokens.subagentFootprintWarmValue
             : AgentToolTokens.subagentFootprintColdValue
 
-        let agentID = AgentInstanceID(roleSlug: roleSpec.roleSlug)
-        let headerLine = "\(AgentToolTokens.subagentFootprintAgentPrefix)\(agentID.displayLabel)"
+        let resolvedAgentID = agentID ?? AgentInstanceID(roleSlug: roleSpec.roleSlug)
+        let headerLine = "\(AgentToolTokens.subagentFootprintAgentPrefix)\(resolvedAgentID.displayLabel)"
             + "\(AgentToolTokens.subagentFootprintStateSeparator)\(state.rawValue)"
             + "\(AgentToolTokens.subagentFootprintWindowTokensSeparator)\(snapshot.estimatedWindowTokens)"
             + "\(AgentToolTokens.subagentFootprintKVCacheSeparator)\(kvCacheLabel)"
@@ -57,8 +58,7 @@ package enum SubagentMemoryFootprintFormatter: Sendable {
         ].joined(separator: AgentToolTokens.newlineString)
     }
 
-    /// Присоединяет блок `<subagent_memory_footprint>` к основному тексту отчёта саб-агента через двойной перенос
-    /// строки.
+    /// Присоединяет блок `<subagent_memory_footprint>` к основному тексту отчёта агента через двойной перенос строки.
     package static func appendFootprint(
         _ footprintBlock: String,
         to responseBody: String

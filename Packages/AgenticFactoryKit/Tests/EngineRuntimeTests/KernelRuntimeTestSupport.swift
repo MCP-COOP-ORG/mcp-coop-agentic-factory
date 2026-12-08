@@ -86,6 +86,10 @@ final class ScriptedTestLLMClient: LLMStreamingClientProtocol, LLMDecisionsClien
     private let scriptedStreams = MutexBox<[[LLMStreamEvent]]>([])
     private let recordedRequests = MutexBox<[LLMChatRequest]>([])
 
+    var capturedRequests: [LLMChatRequest] {
+        recordedRequests.value
+    }
+
     func enqueueEvents(_ events: [LLMStreamEvent]) {
         scriptedStreams.withLock { $0.append(events) }
     }

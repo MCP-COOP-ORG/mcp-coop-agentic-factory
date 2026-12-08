@@ -95,6 +95,11 @@ package final class SessionLifecycleCoordinator: Sendable {
 
         dependencies.sandboxPolicyService.clearSessionPermissionRules(for: sessionID)
         dependencies.turnOrchestrator.subagentContextTracker.evictSession(sessionID)
+        dependencies.turnOrchestrator.agentTreeRegistry.evictSession(sessionID)
+        await dependencies.turnOrchestrator.disjointPathGuard.releaseAllClaims(
+            in: sessionID,
+            removeIsolatedSnapshots: true
+        )
         await dependencies.egressProxyService.clearSessionAllowedDomains(for: sessionID)
         await dependencies.zeroSecretGateway.evictSession(sessionID)
         await dependencies.appleContainerRuntime.evictSession(chatSessionID: sessionID)

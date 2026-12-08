@@ -1,32 +1,30 @@
 // ABOUTME: EngineRuntime/Kernel/Subagents/SubagentOrchestrationService.swift
-// ROLE: Фоновый сервис автономного исполнения субагентов с трансляцией активного когнитивного модуля и гранулярной отменой.
-// BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI и AppStrings; взаимодействие с UI строго через асинхронный SubagentRuntimeUIBridge.
-// CONTEXT: Исполняет делегированные задачи субагентов и пробрасывает живые сигналы модулей и шагов в мост оркестрации.
+// ROLE: Рекурсивный оркестратор дерева агентов с Pass-by-Pointer #H-N, DisjointPathOwnershipGuard, Author⇄Verifier и SquadStallWatchdog.
+// BOUNDARIES: Запрещены @MainActor, @Observable, SwiftUI и AppStrings; взаимодействие с UI строго через AgentEventBus и SubagentRuntimeUIBridge.
+// CONTEXT: Исполняет делегированные задачи экземпляров агентов любой глубины (<= maxDelegationDepth) с тёплым Standby и защитой воркспейса.
 
 package import Domain
 package import EngineSandbox
-import Foundation
+package import Foundation
+import CommonFoundation
 import SystemHarness
 
-/// Сервис оркестрации автономного `Loop`-цикла резидентных саб-агентов (`Explorer`, `Implementer`, `Reviewer`,
-/// `Browser`).
+/// Сервис оркестрации автономного `Loop`-цикла экземпляров агентов в едином рекурсивном дереве сессии.
 package final class SubagentOrchestrationService: SubagentOrchestrating, Sendable {
     enum Tokens {
-        static let mainAgentRejectedPrefix = "Cannot delegate to Orchestrator ([MA]). Available resident subagents: "
-        static let unknownSubagentPrefix = "Unknown subagent identifier '"
-        static let unknownSubagentInfix = "'. Available resident subagents: "
-        static let subagentBusyPrefix = "Subagent "
-        static let subagentBusySuffix = " is already executing a turn. Wait for completion or target another subagent."
-        static let allowedPathsDirectiveHeader = "\n\n[Allowed Paths Scope]: "
-        static let targetNodesDirectiveHeader = "\n[Scoped .context/ Nodes]: "
+        static let coordinatorRejectedPrefix = "Cannot delegate child task to root coordinator. Available specialist roles: "
+        static let unknownSubagentPrefix = "Unknown role blueprint identifier '"
+        static let unknownSubagentInfix = "'. Available specialist roles: "
+        static let subagentBusyPrefix = "Agent "
+        static let subagentBusySuffix = " is already executing a turn. Wait for completion or target another agent_id."
         static let rolePairOpen = " ("
         static let rolePairClose = ")"
     }
 
     let kernel: AgentKernel
-    private let keychainStore: any LLMKeychainStoring
-    private let llmClient: any LLMStreamingClientProtocol
-    private let decisionsClient: any LLMDecisionsClientProtocol
+    let keychainStore: any LLMKeychainStoring
+    let llmClient: any LLMStreamingClientProtocol
+    let decisionsClient: any LLMDecisionsClientProtocol
     private let hookDispatcher: any AgentHookDispatching
     let systemHarnessProvider: any SystemHarnessProviding
     private let promptBuilder: HarnessSystemPromptBuilder
@@ -38,6 +36,11 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
     private let permissionGate: any CommandPermissionGating?
     private let egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider?
     private let browserSessionRegistry: BrowserSessionRegistry?
+
+    package let agentTreeRegistry: SessionAgentTreeRegistry
+    package let disjointPathGuard: DisjointPathOwnershipGuard
+    package let stallWatchdog: SquadStallWatchdog
+    let maxVerificationRounds: Int
 
     package init(
         kernel: AgentKernel,
@@ -54,7 +57,12 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         uiBridge: SubagentRuntimeUIBridge,
         permissionGate: any CommandPermissionGating? = nil,
         egressProxyEndpointProvider: RunCommandToolExecutor.EgressProxyEndpointProvider? = nil,
-        browserSessionRegistry: BrowserSessionRegistry? = nil
+        browserSessionRegistry: BrowserSessionRegistry? = nil,
+        agentTreeRegistry: SessionAgentTreeRegistry? = nil,
+        disjointPathGuard: DisjointPathOwnershipGuard? = nil,
+        stallWatchdog: SquadStallWatchdog? = nil,
+        maxVerificationRounds: Int = SquadOrchestrationTokens.defaultMaxVerificationRounds,
+        maxDelegationDepthOverride: Int? = nil
     ) {
         self.kernel = kernel
         self.keychainStore = keychainStore
@@ -71,312 +79,384 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         self.permissionGate = permissionGate
         self.egressProxyEndpointProvider = egressProxyEndpointProvider
         self.browserSessionRegistry = browserSessionRegistry
+
+        let resolvedTree = agentTreeRegistry ?? SessionAgentTreeRegistry(
+            systemHarnessProvider: systemHarnessProvider,
+            maxDelegationDepthOverride: maxDelegationDepthOverride
+        )
+        self.agentTreeRegistry = resolvedTree
+        self.disjointPathGuard = disjointPathGuard ?? DisjointPathOwnershipGuard(
+            snapshotService: kernel.workspaceSnapshotService
+        )
+        self.maxVerificationRounds = max(1, maxVerificationRounds)
+        self.stallWatchdog = stallWatchdog ?? Self.makeDefaultWatchdog(
+            kernel: kernel,
+            cancellationRegistry: cancellationRegistry,
+            agentTreeRegistry: resolvedTree,
+            workingContextTracker: workingContextTracker
+        )
     }
 
     package func executeDelegation(
         _ command: SubagentDelegationCommand
     ) async -> AgentToolResult {
+        let sessionID = command.parentContext.sessionID
+        agentTreeRegistry.ensureRootInitialized(sessionID: sessionID)
+
         let trimmedAgent = command.rawAgentIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rootRoleSlug = systemHarnessProvider.defaultSessionPreset.rootRoleSlug
         guard let roleSpec = systemHarnessProvider.resolveRoleBlueprint(by: trimmedAgent),
-              roleSpec.roleSlug != AgentInstanceID.defaultRootRoleSlug else {
+              roleSpec.roleSlug.caseInsensitiveCompare(rootRoleSlug) != .orderedSame else {
             return makeUnknownSubagentResult(callID: command.callID, trimmedAgent: trimmedAgent)
         }
 
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
-        let sessionID = command.parentContext.sessionID
-        let delegationRequest = AgentDelegationSpec(
-            targetAgentID: targetAgent, roleSlug: roleSpec.roleSlug, objective: command.objective,
-            targetContextNodeIDs: command.targetContextNodeIDs, allowedRelativePaths: command.allowedRelativePaths,
-            resetContext: command.resetContext
-        )
-
-        let formattedBrief = Self.formatInboundBrief(
-            objective: command.objective,
-            allowedPaths: command.allowedRelativePaths,
-            targetNodes: command.targetContextNodeIDs
-        )
-        let promptEventID: UUID
-        switch await beginAndRecordSubagentTurn(
-            sessionID: sessionID, callID: command.callID, roleSpec: roleSpec,
-            delegationRequest: delegationRequest, formattedBrief: formattedBrief
-        ) {
-        case let .success(recordedPromptID):
-            promptEventID = recordedPromptID
-        case let .failure(errorResult):
-            return errorResult.result
+        if let rawVerifier = command.verifierAgentIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawVerifier.isEmpty {
+            let outcome = await executeAuthorVerifierDelegation(
+                command: command,
+                authorRoleSpec: roleSpec,
+                rawVerifierIdentifier: rawVerifier
+            )
+            return outcome.finalToolResult
         }
 
-        let prepared = await prepareSubagentExecution(
-            roleSpec: roleSpec, delegationRequest: delegationRequest,
-            formattedBrief: formattedBrief, parentContext: command.parentContext
+        let singleStep = await executeSingleAgentDelegationStep(
+            command: command,
+            roleSpec: roleSpec
+        )
+        return singleStep.toolResult
+    }
+
+    // MARK: - Исполнение одного раунда делегирования дочернему экземпляру агента
+
+    func executeSingleAgentDelegationStep(
+        command: SubagentDelegationCommand,
+        roleSpec: SystemHarnessAgentRoleSpec
+    ) async -> AuthorVerifierTurnStep {
+        let sessionID = command.parentContext.sessionID
+        let inboundOutcome = await loadInboundHandoffEnvelopes(
+            sessionID: sessionID,
+            handoffIDs: command.inputHandoffIDs
+        )
+        let inboundEnvelopes: [HandoffEnvelope]
+        switch inboundOutcome {
+        case let .success(envelopes):
+            inboundEnvelopes = envelopes
+        case let .failure(missingError):
+            return AuthorVerifierTurnStep(
+                toolResult: makeErrorToolResult(callID: command.callID, message: missingError.message),
+                envelope: nil
+            )
+        }
+
+        let explicitID = resolveExplicitTargetID(from: command)
+        let allocation: ChildAgentAllocationOutcome
+        do {
+            allocation = try agentTreeRegistry.allocateOrWakeChild(
+                ChildAgentAllocationRequest(
+                    sessionID: sessionID,
+                    parentAgentID: command.parentContext.actorTag,
+                    roleSpec: roleSpec,
+                    explicitAgentID: explicitID,
+                    isolationMode: command.workspaceMode,
+                    allowedRelativePaths: command.allowedRelativePaths,
+                    skillParameters: command.skillParameters,
+                    inboundHandoffIDs: command.inputHandoffIDs,
+                    objectiveSummary: command.objective,
+                    resetContext: command.resetContext
+                ),
+                availableRolesSummary: formatAvailableSubagentsRoster()
+            )
+        } catch {
+            return AuthorVerifierTurnStep(
+                toolResult: makeErrorToolResult(
+                    callID: command.callID,
+                    message: error.errorDescription ?? error.localizedDescription
+                ),
+                envelope: nil
+            )
+        }
+
+        return await runAllocatedChildTurn(
+            command: command,
+            roleSpec: roleSpec,
+            allocation: allocation,
+            inboundEnvelopes: inboundEnvelopes
+        )
+    }
+
+    private func runAllocatedChildTurn(
+        command: SubagentDelegationCommand,
+        roleSpec: SystemHarnessAgentRoleSpec,
+        allocation: ChildAgentAllocationOutcome,
+        inboundEnvelopes: [HandoffEnvelope]
+    ) async -> AuthorVerifierTurnStep {
+        let sessionID = command.parentContext.sessionID
+        let targetAgent = allocation.descriptor.id
+        let isWriteCapable = roleSpec.filesystemWriteAllowed && !command.parentContext.blocksMutatingTools
+
+        let reservation: DisjointPathReservation
+        do {
+            reservation = try await disjointPathGuard.reserveWorkspace(
+                DisjointPathReservationRequest(
+                    sessionID: sessionID,
+                    agentID: targetAgent,
+                    isWriteCapable: isWriteCapable,
+                    workspaceMode: command.workspaceMode,
+                    allowedRelativePaths: command.allowedRelativePaths,
+                    baseAuthority: command.parentContext.workspaceAuthority
+                )
+            )
+        } catch {
+            rollbackAllocationAfterGuardFailure(sessionID: sessionID, allocation: allocation)
+            return AuthorVerifierTurnStep(
+                toolResult: makeErrorToolResult(
+                    callID: command.callID,
+                    message: error.errorDescription ?? error.localizedDescription
+                ),
+                envelope: nil
+            )
+        }
+
+        let preparedContext = await prepareAndRecordChildTurn(
+            command: command,
+            roleSpec: roleSpec,
+            allocation: allocation,
+            inboundEnvelopes: inboundEnvelopes,
+            reservation: reservation
+        )
+        switch preparedContext {
+        case let .success(turnContext):
+            return await executePreparedChildLoop(turnContext)
+        case let .failure(startError):
+            return AuthorVerifierTurnStep(toolResult: startError.result, envelope: nil)
+        }
+    }
+
+    private func prepareAndRecordChildTurn(
+        command: SubagentDelegationCommand,
+        roleSpec: SystemHarnessAgentRoleSpec,
+        allocation: ChildAgentAllocationOutcome,
+        inboundEnvelopes: [HandoffEnvelope],
+        reservation: DisjointPathReservation
+    ) async -> Result<PreparedChildTurnContext, ChildTurnStartError> {
+        let sessionID = command.parentContext.sessionID
+        let targetAgent = allocation.descriptor.id
+        await emitSpawnAndRosterEvents(sessionID: sessionID, allocation: allocation)
+        let effectivePaths = reservation.canonicalAllowedRelativePaths.isEmpty
+            ? command.allowedRelativePaths
+            : reservation.canonicalAllowedRelativePaths
+        let delegationRequest = AgentDelegationSpec(
+            targetAgentID: targetAgent,
+            roleSlug: roleSpec.roleSlug,
+            objective: command.objective,
+            targetContextNodeIDs: command.targetContextNodeIDs,
+            allowedRelativePaths: effectivePaths,
+            inputHandoffIDs: command.inputHandoffIDs,
+            workspaceMode: command.workspaceMode,
+            skillParameters: command.skillParameters,
+            resetContext: allocation.effectiveResetContext
+        )
+        let formattedBrief = Self.formatInboundBrief(
+            objective: command.objective,
+            allowedPaths: effectivePaths,
+            targetNodes: command.targetContextNodeIDs,
+            inboundEnvelopes: inboundEnvelopes,
+            skillParameters: command.skillParameters
+        )
+        switch await beginAndRecordChildTurn(
+            ChildTurnStartInput(
+                sessionID: sessionID,
+                callID: command.callID,
+                descriptor: allocation.descriptor,
+                delegationRequest: delegationRequest,
+                formattedBrief: formattedBrief,
+                isolatedSnapshot: reservation.isolatedSnapshot
+            )
+        ) {
+        case let .success(recordedPromptID):
+            return .success(PreparedChildTurnContext(
+                command: command,
+                roleSpec: roleSpec,
+                descriptor: allocation.descriptor,
+                delegationRequest: delegationRequest,
+                reservation: reservation,
+                formattedBrief: formattedBrief,
+                promptEventID: recordedPromptID
+            ))
+        case let .failure(startError):
+            await disjointPathGuard.releaseClaim(
+                sessionID: sessionID,
+                agentID: targetAgent,
+                removeIsolatedSnapshot: reservation.isolatedSnapshot != nil
+            )
+            rollbackAllocationAfterGuardFailure(sessionID: sessionID, allocation: allocation)
+            return .failure(startError)
+        }
+    }
+
+    private func executePreparedChildLoop(
+        _ turnContext: PreparedChildTurnContext
+    ) async -> AuthorVerifierTurnStep {
+        let sessionID = turnContext.command.parentContext.sessionID
+        let targetAgent = turnContext.descriptor.id
+        let publishedHandoffBox = MutexBox<HandoffEnvelope?>(nil)
+        let turnSequence = await kernel.currentUserTurnSequence(sessionID: sessionID)
+
+        let prepared = await makeTurnEnvironmentBuilder().build(
+            SubagentTurnPreparationRequest(
+                targetAgent: targetAgent,
+                roleSpec: turnContext.roleSpec,
+                delegationRequest: turnContext.delegationRequest,
+                effectiveAuthority: turnContext.reservation.effectiveAuthority,
+                formattedBrief: turnContext.formattedBrief,
+                parentContext: turnContext.command.parentContext,
+                turnSequence: turnSequence,
+                publishedHandoffBox: publishedHandoffBox,
+                recipientAgentIDOverride: nil
+            ),
+            recursiveOrchestrator: self
         )
         let turnResponseEventID = UUID()
+        let activeRunningTurn = await publishChildTurnStartTelemetry(
+            turnContext: turnContext,
+            nextTurnIndex: prepared.sessionSnapshot.nextTurnIndex
+        )
+        let loopExecution = await runSubagentLoop(
+            SubagentLoopInput(
+                targetAgent: targetAgent,
+                parentAgentID: turnContext.descriptor.parentAgentID,
+                prepared: prepared,
+                roleSpec: turnContext.roleSpec,
+                objective: turnContext.command.objective,
+                promptEventID: turnContext.promptEventID,
+                turnResponseEventID: turnResponseEventID,
+                activeRunningTurn: activeRunningTurn,
+                sessionID: sessionID,
+                turnSequence: turnSequence
+            )
+        )
+        await disjointPathGuard.releaseClaim(sessionID: sessionID, agentID: targetAgent, removeIsolatedSnapshot: false)
+        await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
+        await uiBridge.onTelemetryUpdated(nil)
+
+        return await finalizeSubagentTurn(
+            SubagentFinalizationInput(
+                callID: turnContext.command.callID,
+                sessionID: sessionID,
+                targetAgent: targetAgent,
+                parentAgentID: turnContext.descriptor.parentAgentID,
+                roleSpec: turnContext.roleSpec,
+                turnResponseEventID: turnResponseEventID,
+                turnSequence: turnSequence,
+                outcome: loopExecution.outcome,
+                wasCancelled: loopExecution.wasCancelled,
+                explicitlyPublishedEnvelope: publishedHandoffBox.value ?? loopExecution.watchdogEnvelope
+            )
+        )
+    }
+
+    private func publishChildTurnStartTelemetry(
+        turnContext: PreparedChildTurnContext,
+        nextTurnIndex: Int
+    ) async -> AgentTelemetryTurnSummary {
+        let targetAgent = turnContext.descriptor.id
         let activeRunningTurn = AgentTelemetryTurnSummary(
-            id: promptEventID, turnIndex: prepared.sessionSnapshot.nextTurnIndex, promptPreview: command.objective,
-            agentActor: targetAgent, engineeringMode: .loop, startedAt: Date(), isRunning: true
+            id: turnContext.promptEventID,
+            turnIndex: nextTurnIndex,
+            promptPreview: turnContext.command.objective,
+            agentActor: targetAgent,
+            engineeringMode: .loop,
+            startedAt: Date(),
+            isRunning: true
         )
         await uiBridge.onStreamingStarted(targetAgent)
         await uiBridge.onActiveModuleChanged(targetAgent, .thinking)
         await uiBridge.onSubagentStateUpdated()
         await uiBridge.onTelemetryUpdated(activeRunningTurn)
-
-        let (outcome, wasCancelled) = await runSubagentLoop(
-            SubagentLoopInput(
-                prepared: prepared, roleSpec: roleSpec, objective: command.objective, promptEventID: promptEventID,
-                turnResponseEventID: turnResponseEventID, activeRunningTurn: activeRunningTurn, sessionID: sessionID
-            )
-        )
-        await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
-        await uiBridge.onTelemetryUpdated(nil)
-
-        return await finalizeSubagentTurn(
-            callID: command.callID, sessionID: sessionID, roleSpec: roleSpec,
-            turnResponseEventID: turnResponseEventID, outcome: outcome, wasCancelled: wasCancelled
-        )
-    }
-}
-
-struct PreparedSubagentExecution {
-    let sessionSnapshot: SubagentRuntimeSessionSnapshot
-    let subagentAuthority: WorkspaceAuthority
-    let liveGraph: ContextGraphSnapshot
-    let mcpDisclosure: MCPProgressiveDisclosureResult
-    let promptOutput: HarnessSystemPromptOutput
-    let subagentToolContext: AgentToolExecutionContext
-    let subagentDispatcher: AgentToolDispatcher
-    let chatMessages: [LLMChatMessage]
-}
-
-extension SubagentOrchestrationService {
-    private func makeUnknownSubagentResult(callID: String, trimmedAgent: String) -> AgentToolResult {
-        let rosterDescription = formatAvailableSubagentsRoster()
-        let isMainAgentTarget = (AgentInstanceID.parse(trimmedAgent) == .defaultRoot)
-            || (trimmedAgent
-                .caseInsensitiveCompare(SubagentOrchestrationTokens.coordinatorRoleSlug) == .orderedSame)
-        let message = isMainAgentTarget
-            ? "\(Tokens.mainAgentRejectedPrefix)\(rosterDescription)"
-            : "\(Tokens.unknownSubagentPrefix)\(trimmedAgent)\(Tokens.unknownSubagentInfix)\(rosterDescription)"
-        return AgentToolResult(
-            toolCallID: callID,
-            toolName: AgentToolTokens.delegateSubagentToolName,
-            content: message,
-            isError: true
-        )
+        return activeRunningTurn
     }
 
-    private func prepareSubagentExecution(
-        roleSpec: SystemHarnessAgentRoleSpec,
-        delegationRequest: AgentDelegationSpec,
-        formattedBrief: String,
-        parentContext: AgentToolExecutionContext
-    ) async -> PreparedSubagentExecution {
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
-        let sessionID = parentContext.sessionID
-        let liveGraph = parentContext.contextGraphMode.isEnabled ? parentContext.contextGraphSnapshot : .empty
-        let resolvedSeedNodes = delegationRequest.targetContextNodeIDs.map { raw in
-            liveGraph.resolveNode(matching: raw)?.id ?? raw
-        }
-        _ = workingContextTracker.recordDelegationStarted(
-            sessionID: sessionID,
-            request: delegationRequest,
-            resolvedRecommendedNodeIDs: resolvedSeedNodes,
-            estimatedInitialTokens: HarnessTokens.estimateTokens(for: formattedBrief)
-        )
-
-        let sessionSnapshot = await uiBridge.readSessionSnapshot(targetAgent)
-        let baseAuthority = parentContext.workspaceAuthority
-        let subagentAuthority: WorkspaceAuthority = roleSpec.filesystemWriteAllowed
-            ? baseAuthority
-            : WorkspaceAuthority(
-                sessionID: baseAuthority.sessionID, mode: baseAuthority.mode,
-                rootDirectoryURL: baseAuthority.rootDirectoryURL,
-                capabilities: baseAuthority.capabilities.subtracting(.writeWorkspace),
-                checkoutContext: baseAuthority.checkoutContext, isWorkspaceTrusted: baseAuthority.isWorkspaceTrusted
-            )
-        let filteredMCPSnapshots = MCPToolCallExecutor.filterSnapshots(
-            sessionSnapshot.mcpSnapshots, policy: roleSpec.mcpAccessPolicy
-        )
-        let mcpDisclosure: MCPProgressiveDisclosureResult = roleSpec.mcpAccessPolicy.allowsMCPAccess
-            ? mcpDisclosureCompiler.compileTools(
-                from: filteredMCPSnapshots, boundServerNames: sessionSnapshot.boundMCPServerNames,
-                moduleKind: .execution, isExecutionModuleActive: true
-            ) : .empty
-        let promptOutput = promptBuilder.build(
-            manifest: sessionSnapshot.manifest, harnessCatalog: sessionSnapshot.harnessCatalog,
-            disabledHarnessIDs: sessionSnapshot.disabledHarnessIDs, includeToolGuidelines: true,
-            contextGraph: liveGraph, contextGraphMode: parentContext.contextGraphMode,
-            moduleKind: .execution, engineeringMode: .loop, mcpLazyToolsXMLSection: mcpDisclosure.availableToolsXML
-        )
-        let subagentToolContext = buildSubagentToolContext(
-            SubagentToolContextInput(
-                roleSpec: roleSpec, delegationRequest: delegationRequest,
-                parentContext: parentContext, subagentAuthority: subagentAuthority,
-                liveGraph: liveGraph, resolvedSeedNodes: resolvedSeedNodes,
-                allowedReadOnlySkillDirectoryPaths: promptOutput.allowedReadOnlySkillDirectoryPaths
-            )
-        )
-        let subagentDispatcher = makeSubagentDispatcher(roleSpec: roleSpec)
-        let chatMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
-            sessionID: sessionID, actorTag: targetAgent, artifactStore: kernel.artifactStore
-        )) ?? [LLMChatMessage(role: .user, content: formattedBrief)]
-
-        return PreparedSubagentExecution(
-            sessionSnapshot: sessionSnapshot, subagentAuthority: subagentAuthority, liveGraph: liveGraph,
-            mcpDisclosure: mcpDisclosure, promptOutput: promptOutput, subagentToolContext: subagentToolContext,
-            subagentDispatcher: subagentDispatcher, chatMessages: chatMessages
-        )
-    }
-
-    private func makeSubagentDispatcher(roleSpec: SystemHarnessAgentRoleSpec) -> AgentToolDispatcher {
-        let subagentMCPExecutor = MCPToolCallExecutor(
-            sessionPool: mcpSessionPool,
-            disclosureCompiler: mcpDisclosureCompiler,
-            mcpAccessPolicy: roleSpec.mcpAccessPolicy
-        )
-        return AgentToolDispatcher(
+    private func makeTurnEnvironmentBuilder() -> SubagentTurnEnvironmentBuilder {
+        SubagentTurnEnvironmentBuilder(
+            kernel: kernel,
             hookDispatcher: hookDispatcher,
-            mcpToolExecutor: subagentMCPExecutor,
-            subagentOrchestrator: nil,
             systemHarnessProvider: systemHarnessProvider,
+            promptBuilder: promptBuilder,
+            mcpSessionPool: mcpSessionPool,
+            mcpDisclosureCompiler: mcpDisclosureCompiler,
+            workingContextTracker: workingContextTracker,
+            agentTreeRegistry: agentTreeRegistry,
+            disjointPathGuard: disjointPathGuard,
+            uiBridge: uiBridge,
             permissionGate: permissionGate,
             egressProxyEndpointProvider: egressProxyEndpointProvider,
-            browserSessionRegistry: browserSessionRegistry,
-            allowedToolKinds: Set(roleSpec.allowedToolKinds),
-            readCacheStore: kernel.readCacheStore,
-            onContextNodeQueried: { [eventBus = kernel.eventBus] sessionID, actorTag, nodeID in
-                eventBus.publishContextQueryPulse(
-                    ContextGraphQueryPulseEvent(sessionID: sessionID, actorTag: actorTag, nodeID: nodeID)
-                )
-            }
+            browserSessionRegistry: browserSessionRegistry
         )
     }
 
-    struct SubagentLoopInput {
-        let prepared: PreparedSubagentExecution
-        let roleSpec: SystemHarnessAgentRoleSpec
-        let objective: String
-        let promptEventID: UUID
-        let turnResponseEventID: UUID
-        let activeRunningTurn: AgentTelemetryTurnSummary
-        let sessionID: UUID
+    // MARK: - Каскадное управление жизненным циклом поддерева (Stop / Sleep / Dismiss)
+
+    package func stopAgent(sessionID: UUID, actorTag: AgentActorTag) async {
+        await makeLifecycleController().stopSubtree(sessionID: sessionID, actorTag: actorTag)
     }
 
-    private func runSubagentLoop(
-        _ input: SubagentLoopInput
-    ) async -> (outcome: AgentReActLoopOutcome, wasCancelled: Bool) {
-        let prepared = input.prepared
-        let roleSpec = input.roleSpec
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
-        let loopRunner = makeSubagentLoopRunner(prepared: prepared, roleSpec: roleSpec)
-        let callbacks = makeSubagentLoopCallbacks(input)
-        let res = await cancellationRegistry.runInterruptibleTurn(
-            sessionID: input.sessionID, actorTag: targetAgent,
-            operation: {
-                await loopRunner.run(
-                    actorTag: targetAgent, initialMessages: prepared.chatMessages,
-                    chains: AgentReActLoopRunner.LoopModelChains(
-                        thinkingChain: prepared.sessionSnapshot.executionChain,
-                        executionChain: prepared.sessionSnapshot.executionChain,
-                        decisionChain: prepared.sessionSnapshot.decisionChain,
-                        systemPrompt: prepared.promptOutput.systemPrompt.trimmedNonEmpty
-                    ),
-                    toolContext: prepared.subagentToolContext,
-                    mcpToolsByModule: [
-                        .thinking: prepared.mcpDisclosure.tools,
-                        .execution: prepared.mcpDisclosure.tools
-                    ],
-                    callbacks: callbacks
-                )
-            }, onCancelledFallback: { .failed(errorMessage: AgentToolTokens.subagentStoppedByUserNotice) }
-        )
-        return (res.value, res.wasCancelled)
+    package func sleepAgent(sessionID: UUID, actorTag: AgentActorTag) async {
+        await makeLifecycleController().sleepSubtree(sessionID: sessionID, actorTag: actorTag)
     }
 
-    private func makeSubagentLoopRunner(
-        prepared: PreparedSubagentExecution,
-        roleSpec: SystemHarnessAgentRoleSpec
-    ) -> AgentReActLoopRunner {
-        AgentReActLoopRunner(
-            keychainStore: keychainStore, llmClient: llmClient, decisionsClient: decisionsClient,
-            toolDispatcher: prepared.subagentDispatcher, systemHarnessProvider: systemHarnessProvider,
-            promptCacheCoordinator: kernel.promptCacheCoordinator, readCacheStore: kernel.readCacheStore,
-            rateLimitCoordinator: kernel.rateLimitCoordinator,
-            rateLimitMode: prepared.sessionSnapshot.rateLimitMode, maxIterations: roleSpec.maxReActIterations
+    @discardableResult
+    package func dismissAgent(sessionID: UUID, actorTag: AgentActorTag) async -> [AgentInstanceID] {
+        await makeLifecycleController().dismissSubtree(sessionID: sessionID, actorTag: actorTag)
+    }
+
+    private func makeLifecycleController() -> SquadSubtreeLifecycleController {
+        SquadSubtreeLifecycleController(
+            kernel: kernel,
+            agentTreeRegistry: agentTreeRegistry,
+            disjointPathGuard: disjointPathGuard,
+            cancellationRegistry: cancellationRegistry,
+            workingContextTracker: workingContextTracker,
+            systemHarnessProvider: systemHarnessProvider
         )
     }
 
-    private struct SubagentToolResultError: Error {
-        let result: AgentToolResult
-    }
-
-    private func beginAndRecordSubagentTurn(
-        sessionID: UUID,
-        callID: String,
-        roleSpec: SystemHarnessAgentRoleSpec,
-        delegationRequest: AgentDelegationSpec,
-        formattedBrief: String
-    ) async -> Result<UUID, SubagentToolResultError> {
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
-        do {
-            _ = try await kernel.beginAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
-        } catch {
-            let busyMsg = "\(Tokens.subagentBusyPrefix)\(targetAgent.displayLabel)\(Tokens.subagentBusySuffix)"
-            return .failure(SubagentToolResultError(result: AgentToolResult(
-                toolCallID: callID, toolName: AgentToolTokens.delegateSubagentToolName,
-                content: busyMsg, isError: true
-            )))
-        }
-        do {
-            let (_, recordedPromptID) = try await kernel.recordSubagentDelegationStart(
-                sessionID: sessionID,
-                request: delegationRequest,
-                formattedPrompt: formattedBrief
+    private static func makeDefaultWatchdog(
+        kernel: AgentKernel,
+        cancellationRegistry: AgentTurnCancellationRegistry,
+        agentTreeRegistry: SessionAgentTreeRegistry,
+        workingContextTracker: SubagentWorkingContextTracker
+    ) -> SquadStallWatchdog {
+        SquadStallWatchdog(
+            dependencies: SquadStallWatchdogDependencies(
+                handoffBlackboard: kernel.handoffBlackboard,
+                eventBus: kernel.eventBus,
+                cancellationRegistry: cancellationRegistry,
+                recordSessionEvent: { event in
+                    _ = try? await kernel.recordSquadLifecycleEvent(
+                        sessionID: event.sessionID,
+                        actorTag: event.actorTag,
+                        payload: event.payload
+                    )
+                },
+                onAgentStalled: { sessionID, agentID, envelope in
+                    agentTreeRegistry.recordOutboundHandoff(
+                        sessionID: sessionID,
+                        authorAgentID: agentID,
+                        handoffID: envelope.id
+                    )
+                    _ = agentTreeRegistry.transitionLifecycleState(
+                        sessionID: sessionID,
+                        agentID: agentID,
+                        to: .stalled
+                    )
+                    _ = workingContextTracker.recordDelegationFinished(
+                        sessionID: sessionID,
+                        actorTag: agentID,
+                        finalState: .stopped
+                    )
+                }
             )
-            return .success(recordedPromptID)
-        } catch {
-            await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
-            return .failure(SubagentToolResultError(result: AgentToolResult(
-                toolCallID: callID, toolName: AgentToolTokens.delegateSubagentToolName,
-                content: error.localizedDescription, isError: true
-            )))
-        }
-    }
-
-    private struct SubagentToolContextInput {
-        let roleSpec: SystemHarnessAgentRoleSpec
-        let delegationRequest: AgentDelegationSpec
-        let parentContext: AgentToolExecutionContext
-        let subagentAuthority: WorkspaceAuthority
-        let liveGraph: ContextGraphSnapshot
-        let resolvedSeedNodes: [String]
-        let allowedReadOnlySkillDirectoryPaths: [String]
-    }
-
-    private func buildSubagentToolContext(
-        _ input: SubagentToolContextInput
-    ) -> AgentToolExecutionContext {
-        let roleSpec = input.roleSpec
-        let delegationRequest = input.delegationRequest
-        let parentContext = input.parentContext
-        let subagentAuthority = input.subagentAuthority
-        let liveGraph = input.liveGraph
-        let resolvedSeedNodes = input.resolvedSeedNodes
-        let allowedReadOnlySkillDirectoryPaths = input.allowedReadOnlySkillDirectoryPaths
-        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
-        let sessionID = parentContext.sessionID
-        let scopedNodes = workingContextTracker.scopedNodeIDs(
-            sessionID: sessionID, actorTag: targetAgent, additionalNodeIDs: resolvedSeedNodes, resetContext: false
-        )
-        return AgentToolExecutionContext(
-            sessionID: sessionID, actorTag: targetAgent, workspaceAuthority: subagentAuthority,
-            allowedReadOnlySkillDirectoryPaths: allowedReadOnlySkillDirectoryPaths,
-            activeHookTileIDs: parentContext.activeHookTileIDs, customHooks: parentContext.customHooks,
-            contextGraphSnapshot: liveGraph, contextGraphMode: parentContext.contextGraphMode,
-            activeModuleKind: .execution, isExecutionModuleActive: true, scopedContextNodeIDs: scopedNodes,
-            maxScopedContextDepth: roleSpec.maxContextGraphDepth,
-            localPermissionMode: parentContext.localPermissionMode,
-            blocksMutatingTools: parentContext.blocksMutatingTools,
-            userGoalSummary: delegationRequest.objective
         )
     }
 }

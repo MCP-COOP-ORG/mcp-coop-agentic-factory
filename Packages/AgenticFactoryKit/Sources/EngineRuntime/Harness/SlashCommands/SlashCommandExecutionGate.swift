@@ -48,11 +48,17 @@ package enum SlashCommandExecutionGate: Sendable {
         }
 
         if call.toolName == AgentToolTokens.delegateSubagentToolName,
-           let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON),
-           let rawTarget = args[AgentToolTokens.agentParam] as? String,
-           let resolvedSpec = systemHarnessProvider.resolveRoleBlueprint(by: rawTarget),
-           !resolvedSpec.filesystemWriteAllowed {
-            return nil
+           let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON) {
+            let rawTarget = AgentToolArgumentDecoder.optionalString(
+                AgentToolTokens.agentParam,
+                aliases: ["role_slug", AgentToolTokens.agentIDParam],
+                in: args
+            )
+            if let rawTarget,
+               let resolvedSpec = systemHarnessProvider.resolveRoleBlueprint(by: rawTarget),
+               !resolvedSpec.filesystemWriteAllowed {
+                return nil
+            }
         }
 
         let policyMessage =
