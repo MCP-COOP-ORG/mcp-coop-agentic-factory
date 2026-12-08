@@ -49,7 +49,7 @@ package enum BrowserNetworkHorizonMode: Sendable, Codable, Equatable, Hashable {
 
 // MARK: - Детерминированные действия агента по [ref=N] индексам
 
-/// Допустимые атомарные действия браузерного саб-агента `[SA-4]`.
+/// Допустимые атомарные действия браузерного агента Browser.
 package enum BrowserActionKind: String, Sendable, Codable, Equatable, Hashable, CaseIterable {
     case click
     case fill

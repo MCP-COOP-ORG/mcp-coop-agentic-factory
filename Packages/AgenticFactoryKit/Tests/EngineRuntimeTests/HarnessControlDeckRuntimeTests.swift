@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/HarnessControlDeckRuntimeTests.swift
 // ROLE: Тесты поагентной фильтрации харнесса в RuntimeTurnOrchestrator и сохранения Role Defaults в AgentCatalogStore.
 // BOUNDARIES: Изолированные Swift Testing тесты поверх EngineRuntime и EngineSandbox во временной директории.
-// CONTEXT: Проверяет корректное разделение [MA] default-on, [SA] default-off и сохранённых профилей agents.json.
+// CONTEXT: Проверяет корректное разделение корневого агента (default-on), субагентов (default-off) и сохранённых профилей agents.json.
 
 import Domain
 @testable import EngineRuntime
@@ -18,26 +18,32 @@ struct HarnessControlDeckRuntimeTests {
         defer { try? FileManager.default.removeItem(at: tempHome) }
 
         let store = AgentCatalogStore(homeDirectoryURL: tempHome)
-        let sa1 = AgentActorTag.subAgent(index: 1)
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
 
-        // Initially no custom defaults for SA-1
+        // Initially no custom defaults for explorer-1
         let initial = try store.roleDefaultDisabledHarnessIDsByAgent()
-        #expect(initial[sa1] == nil)
+        #expect(initial[explorerID] == nil)
 
-        try store.saveRoleDefaultDisabledHarnessIDs(["local:rule:a"], for: sa1)
+        try store.saveRoleDefaultDisabledHarnessIDs(["local:rule:a"], for: explorerID)
         let reloaded = try store.roleDefaultDisabledHarnessIDsByAgent()
-        #expect(reloaded[sa1] == ["local:rule:a"])
+        #expect(reloaded[explorerID] == ["local:rule:a"])
     }
 
     @Test
-    func `RuntimeTurnOrchestrator resolves per-agent disabledHarnessIDs independently of MA`() {
-        let sa1 = AgentActorTag.subAgent(index: 1)
+    func `RuntimeTurnOrchestrator resolves per-agent disabledHarnessIDs independently of root agent`() {
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
         let catalog = AgentCatalogConfiguration(agents: [
-            AgentManifestDescriptor(id: "ma", actorTag: .mainAgent, name: "MA", description: "", systemPrompt: ""),
             AgentManifestDescriptor(
-                id: "sa-1",
-                actorTag: sa1,
-                name: "SA1",
+                id: AgentInstanceID.defaultRoot.code,
+                actorTag: .defaultRoot,
+                name: "Coordinator",
+                description: "",
+                systemPrompt: ""
+            ),
+            AgentManifestDescriptor(
+                id: explorerID.code,
+                actorTag: explorerID,
+                name: "Explorer",
                 description: "",
                 systemPrompt: "",
                 disabledHarnessIDs: [],
@@ -56,20 +62,20 @@ struct HarnessControlDeckRuntimeTests {
             )
         ])
 
-        let maDisabled = RuntimeTurnOrchestrator.resolveDisabledHarnessIDs(
-            for: .mainAgent,
+        let rootDisabled = RuntimeTurnOrchestrator.resolveDisabledHarnessIDs(
+            for: .defaultRoot,
             explicitOverrides: [:],
             in: catalog,
             harnessCatalog: harness
         )
-        let sa1Disabled = RuntimeTurnOrchestrator.resolveDisabledHarnessIDs(
-            for: sa1,
+        let explorerDisabled = RuntimeTurnOrchestrator.resolveDisabledHarnessIDs(
+            for: explorerID,
             explicitOverrides: [:],
             in: catalog,
             harnessCatalog: harness
         )
 
-        #expect(maDisabled.isEmpty)
-        #expect(sa1Disabled == ["local:rule:one"])
+        #expect(rootDisabled.isEmpty)
+        #expect(explorerDisabled == ["local:rule:one"])
     }
 }

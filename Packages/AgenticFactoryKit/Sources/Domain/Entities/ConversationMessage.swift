@@ -175,7 +175,7 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         grillQuestionPayload: InteractiveGrillQuestionPayload? = nil,
         hasActionablePlanArtifact: Bool = false,
         compactionSummary: ContextCompactionSummaryMetadata? = nil,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentInstanceID = .defaultRoot,
         actorRoleTitle: String? = nil,
         interactiveOutcome: ConversationInteractiveOutcome? = nil,
         taskRating: AgentTurnTaskRating? = nil,
@@ -206,96 +206,6 @@ package struct ConversationMessage: Identifiable, Sendable, Equatable, Codable {
         self.deliveryStatus = deliveryStatus
         self.turnError = turnError
         self.reasoningSummary = reasoningSummary
-    }
-
-    package init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(UUID.self, forKey: .id)
-        self.role = try container.decode(ConversationMessageRole.self, forKey: .role)
-        self.text = try container.decode(String.self, forKey: .text)
-        self.isStreaming = try container.decodeIfPresent(Bool.self, forKey: .isStreaming) ?? false
-        self.timestamp = try container.decode(Date.self, forKey: .timestamp)
-        self.attachments = try container.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? []
-        self.mentions = try container.decodeIfPresent([AtMentionAttachment].self, forKey: .mentions) ?? []
-        self.externalHookSteps = try container.decodeIfPresent(
-            [ConversationAgentStepItem].self,
-            forKey: .externalHookSteps
-        ) ?? []
-        self.executionSteps = try container
-            .decodeIfPresent([ConversationAgentStepItem].self, forKey: .executionSteps) ?? []
-        self.timelineSegments = try container
-            .decodeIfPresent([ConversationTimelineSegment].self, forKey: .timelineSegments) ?? []
-        self.totalWorkedDurationMilliseconds = try container.decodeIfPresent(
-            Int.self,
-            forKey: .totalWorkedDurationMilliseconds
-        )
-        self.hasFileChangesInTurn = try container.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false
-        self.invokedSlashCommandSlug = try container.decodeIfPresent(String.self, forKey: .invokedSlashCommandSlug)
-        self.grillQuestionPayload = try container.decodeIfPresent(
-            InteractiveGrillQuestionPayload.self,
-            forKey: .grillQuestionPayload
-        )
-        self.hasActionablePlanArtifact = try container
-            .decodeIfPresent(Bool.self, forKey: .hasActionablePlanArtifact) ?? false
-        self.compactionSummary = try container.decodeIfPresent(
-            ContextCompactionSummaryMetadata.self,
-            forKey: .compactionSummary
-        )
-        self.actorTag = try container.decodeIfPresent(AgentActorTag.self, forKey: .actorTag) ?? .mainAgent
-        self.actorRoleTitle = try container.decodeIfPresent(String.self, forKey: .actorRoleTitle)
-        self.interactiveOutcome = try container.decodeIfPresent(
-            ConversationInteractiveOutcome.self,
-            forKey: .interactiveOutcome
-        )
-        self.taskRating = try container.decodeIfPresent(AgentTurnTaskRating.self, forKey: .taskRating)
-        self.deliveryStatus = try container.decodeIfPresent(PromptTurnDeliveryStatus.self, forKey: .deliveryStatus)
-        self.turnError = try container.decodeIfPresent(ConversationTurnErrorInfo.self, forKey: .turnError)
-        self.reasoningSummary = try container.decodeIfPresent(String.self, forKey: .reasoningSummary)
-    }
-
-    package func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(role, forKey: .role)
-        try container.encode(text, forKey: .text)
-        if isStreaming {
-            try container.encode(isStreaming, forKey: .isStreaming)
-        }
-        try container.encode(timestamp, forKey: .timestamp)
-        if !attachments.isEmpty {
-            try container.encode(attachments, forKey: .attachments)
-        }
-        if !mentions.isEmpty {
-            try container.encode(mentions, forKey: .mentions)
-        }
-        if !externalHookSteps.isEmpty {
-            try container.encode(externalHookSteps, forKey: .externalHookSteps)
-        }
-        if !executionSteps.isEmpty {
-            try container.encode(executionSteps, forKey: .executionSteps)
-        }
-        if !timelineSegments.isEmpty {
-            try container.encode(timelineSegments, forKey: .timelineSegments)
-        }
-        try container.encodeIfPresent(totalWorkedDurationMilliseconds, forKey: .totalWorkedDurationMilliseconds)
-        if hasFileChangesInTurn {
-            try container.encode(hasFileChangesInTurn, forKey: .hasFileChangesInTurn)
-        }
-        try container.encodeIfPresent(invokedSlashCommandSlug, forKey: .invokedSlashCommandSlug)
-        try container.encodeIfPresent(grillQuestionPayload, forKey: .grillQuestionPayload)
-        if hasActionablePlanArtifact {
-            try container.encode(hasActionablePlanArtifact, forKey: .hasActionablePlanArtifact)
-        }
-        try container.encodeIfPresent(compactionSummary, forKey: .compactionSummary)
-        if actorTag != .mainAgent {
-            try container.encode(actorTag, forKey: .actorTag)
-        }
-        try container.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
-        try container.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
-        try container.encodeIfPresent(taskRating, forKey: .taskRating)
-        try container.encodeIfPresent(deliveryStatus, forKey: .deliveryStatus)
-        try container.encodeIfPresent(turnError, forKey: .turnError)
-        try container.encodeIfPresent(reasoningSummary, forKey: .reasoningSummary)
     }
 
     /// Определяет, превышает ли промпт лимит для начального показа в сжатом виде.

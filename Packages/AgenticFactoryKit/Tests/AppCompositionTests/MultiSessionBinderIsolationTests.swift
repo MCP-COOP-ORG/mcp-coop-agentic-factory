@@ -45,7 +45,7 @@ struct MultiSessionBinderIsolationTests {
         try await container.services.sessionEventStore.appendEvent(
             AgentSessionEvent(
                 sessionID: sessionA,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(
                     promptPreview: "Seed A",
                     blobReference: nil,
@@ -80,11 +80,11 @@ struct MultiSessionBinderIsolationTests {
         // Дельты хода Чата A через шину событий не должны протекать в активный Чат B.
         container.services.eventBus.publishDomainEvent(.turnDelta(
             sessionID: sessionA,
-            delta: .activeModuleChanged(actorTag: .mainAgent, moduleKind: .execution)
+            delta: .activeModuleChanged(actorTag: .defaultRoot, moduleKind: .execution)
         ))
         container.services.eventBus.publishDomainEvent(.turnDelta(
             sessionID: sessionA,
-            delta: .chunkEmitted(actorTag: .mainAgent, text: "Background chunk A")
+            delta: .chunkEmitted(actorTag: .defaultRoot, text: "Background chunk A")
         ))
         try await Task.sleep(for: .milliseconds(50))
 
@@ -153,26 +153,28 @@ struct MultiSessionBinderIsolationTests {
         // Thinking-сигналы Чата A не должны появляться в активном Чате B.
         container.services.eventBus.publishDomainEvent(.turnDelta(
             sessionID: sessionA,
-            delta: .activeModuleChanged(actorTag: .subAgent(index: 1), moduleKind: .thinking)
+            delta: .activeModuleChanged(actorTag: AgentInstanceID(roleSlug: "explorer"), moduleKind: .thinking)
         ))
         try await Task.sleep(for: .milliseconds(50))
         #expect(container.workbench.chatSession.thinkingActors.isEmpty)
-        #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.thinkingActorsByCode["SA-1"] != nil)
+        #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?
+            .thinkingActorsByCode["explorer-1"] != nil)
 
         // Старт шага снимает Thinking для этого актора в Чате A.
         let step = ConversationAgentStepItem(kind: .tool(.readFile), title: "Read", status: .running)
         container.services.eventBus.publishDomainEvent(.turnDelta(
             sessionID: sessionA,
-            delta: .stepStarted(actorTag: .subAgent(index: 1), step: step)
+            delta: .stepStarted(actorTag: AgentInstanceID(roleSlug: "explorer"), step: step)
         ))
         try await Task.sleep(for: .milliseconds(50))
-        #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?.thinkingActorsByCode["SA-1"] == nil)
+        #expect(container.workbench.chatSession.liveStateBySessionID[sessionA]?
+            .thinkingActorsByCode["explorer-1"] == nil)
 
         // Персистенция .turnFailedOrCancelled в JSONL для Чата A восстанавливается при загрузке таймлайна.
         let errorInfo = ConversationTurnErrorInfo(
             title: "Stopped by user",
             isCancellation: true,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         await LiveChatAndComposerPorts.persistTurnFailureOffMainActor(
             sessionEventStore: container.services.sessionEventStore,
@@ -202,7 +204,7 @@ struct MultiSessionBinderIsolationTests {
         try await store.appendEvent(AgentSessionEvent(
             id: p1ID,
             sessionID: sessionA,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .userPromptSubmitted(
                 promptPreview: "/grill-me Architecture",
                 blobReference: nil,
@@ -212,7 +214,7 @@ struct MultiSessionBinderIsolationTests {
         try await store.appendEvent(AgentSessionEvent(
             id: p2ID,
             sessionID: sessionA,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .userPromptSubmitted(
                 promptPreview: "Option A",
                 blobReference: nil,
@@ -232,7 +234,7 @@ struct MultiSessionBinderIsolationTests {
 
         try await store.appendEvent(AgentSessionEvent(
             sessionID: sessionA,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .userPromptSubmitted(promptPreview: "Regular write turn", blobReference: nil)
         ))
         await container.workbench.chatSession.loadTimeline(sessionID: sessionA)
@@ -262,14 +264,17 @@ struct MultiSessionBinderIsolationTests {
         }
 
         let (stream, continuation) = AsyncStream<RuntimeDomainEvent>.makeStream()
-        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "Hel")))
-        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "lo ")))
-        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "world")))
+        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .defaultRoot, text: "Hel")))
+        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .defaultRoot, text: "lo ")))
         continuation.yield(.turnDelta(
             sessionID: sessionID,
-            delta: .activeModuleChanged(actorTag: .mainAgent, moduleKind: .execution)
+            delta: .chunkEmitted(actorTag: .defaultRoot, text: "world")
         ))
-        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "Tail")))
+        continuation.yield(.turnDelta(
+            sessionID: sessionID,
+            delta: .activeModuleChanged(actorTag: .defaultRoot, moduleKind: .execution)
+        ))
+        continuation.yield(.turnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .defaultRoot, text: "Tail")))
         continuation.finish()
 
         await batcher.run(stream: stream)

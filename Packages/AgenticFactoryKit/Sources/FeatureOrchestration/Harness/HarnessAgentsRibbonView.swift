@@ -46,16 +46,16 @@ struct HarnessAgentsRibbonView: View {
                 pinTooltip: AppStrings.HarnessDeck.agentPinTooltip(manager: languageManager),
                 lockedTooltip: AppStrings.HarnessDeck.agentPinnedLockedTooltip(manager: languageManager),
                 isPinned: { orchestrationStore.isHarnessAgentPinned($0.actorTag) },
-                isLocked: { $0.actorTag == .mainAgent },
+                isLocked: { $0.actorTag.isDefaultRoot },
                 onTogglePin: { itemID in
-                    guard let actorTag = AgentActorTag.parse(code: itemID) else { return }
+                    guard let actorTag = AgentActorTag.parse(itemID) else { return }
                     Task { await orchestrationStore.toggleSubagentPin(actorTag) }
                 },
                 onReorder: { sourceID, targetID in
-                    guard let sourceTag = AgentActorTag.parse(code: sourceID),
-                          let targetTag = AgentActorTag.parse(code: targetID),
-                          sourceTag.isSubAgent,
-                          targetTag.isSubAgent else {
+                    guard let sourceTag = AgentActorTag.parse(sourceID),
+                          let targetTag = AgentActorTag.parse(targetID),
+                          !sourceTag.isDefaultRoot,
+                          !targetTag.isDefaultRoot else {
                         return
                     }
                     Task { await orchestrationStore.moveSubagent(sourceTag, before: targetTag) }
@@ -74,10 +74,10 @@ struct HarnessAgentsRibbonView: View {
         let roleSpec = orchestrationStore.roleSpecsByTag[actorTag]
         let manifest = orchestrationStore.agentCatalog.manifest(for: actorTag)
         let displayName = roleSpec?.displayName ?? manifest?.name ?? actorTag.defaultRoleTitle
-        let allowsWrite = roleSpec?.filesystemWriteAllowed ?? (actorTag == .mainAgent)
-        let tileSize: DSTileSize = actorTag == .mainAgent ? .l : .m
+        let allowsWrite = roleSpec?.filesystemWriteAllowed ?? actorTag.isDefaultRoot
+        let tileSize: DSTileSize = actorTag.isDefaultRoot ? .l : .m
 
-        let control: DSTileControl? = if actorTag == .mainAgent {
+        let control: DSTileControl? = if actorTag.isDefaultRoot {
             .action(
                 title: AppStrings.HarnessDeck.agentSaveDefault(manager: languageManager),
                 systemImage: AppSymbols.save,
@@ -126,7 +126,7 @@ struct HarnessAgentsRibbonView: View {
                 : AppStrings.HarnessDeck.agentReadOnly(manager: languageManager),
             tone: allowsWrite ? .accent : .neutral
         )
-        let tags: [DSTileTag] = if actorTag == .mainAgent {
+        let tags: [DSTileTag] = if actorTag.isDefaultRoot {
             [
                 DSTileTag(
                     text: disclosureText,

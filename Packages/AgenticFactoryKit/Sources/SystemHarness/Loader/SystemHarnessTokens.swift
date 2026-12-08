@@ -17,7 +17,7 @@ package enum SystemHarnessTokens: Sendable {
     // MARK: - Канонические имена файлов ресурсов в SystemHarness/Resources/Dataset/
 
     package static let catalogJSONResourceName = "system-harness-catalog"
-    package static let orchestratorPromptResourceName = SubagentOrchestrationTokens.orchestratorPromptTemplateName
+    package static let coordinatorPromptResourceName = SubagentOrchestrationTokens.coordinatorPromptTemplateName
     package static let loopWorkflowResourceName = "system-harness-loop-workflow"
     package static let graphWorkflowResourceName = "system-harness-graph-workflow"
     package static let subagentPromptResourceName = SubagentOrchestrationTokens.fallbackSubagentPromptTemplateName
@@ -58,13 +58,13 @@ package enum SystemHarnessTokens: Sendable {
 
     /// Таблица ролевых плейсхолдеров для рендеринга промптов агентов.
     package static func roleTemplateVariables(
-        actorTag: AgentActorTag,
+        actorTag: AgentInstanceID,
         roleTitle: String,
         description: String,
         maxReActIterations: Int
     ) -> [String: String] {
         [
-            agentBadgePlaceholder: actorTag.bracketedBadge,
+            agentBadgePlaceholder: actorTag.displayLabel,
             agentRoleTitlePlaceholder: roleTitle,
             subagentDescriptionPlaceholder: description,
             maxReActIterationsPlaceholder: String(maxReActIterations)

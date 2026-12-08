@@ -63,7 +63,7 @@ struct ToolSecurityAndShadowMicroVMTests {
         )
         let context = AgentToolExecutionContext(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: authority,
             activeModuleKind: .execution,
             isExecutionModuleActive: true
@@ -138,7 +138,7 @@ struct ToolSecurityAndShadowMicroVMTests {
         let shadowService = ShadowWorkspaceDryRunService(shadowWorkspacesRootURL: shadowRoot)
         let context = AgentToolExecutionContext(
             sessionID: baseContext.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: baseContext.workspaceAuthority,
             activeModuleKind: .execution,
             isExecutionModuleActive: true,
@@ -196,7 +196,7 @@ struct ToolSecurityAndShadowMicroVMTests {
         let shadowService = ShadowWorkspaceDryRunService(shadowWorkspacesRootURL: shadowRoot)
         let context = AgentToolExecutionContext(
             sessionID: baseContext.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: baseContext.workspaceAuthority,
             activeModuleKind: .execution,
             isExecutionModuleActive: true,

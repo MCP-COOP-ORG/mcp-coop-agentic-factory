@@ -20,7 +20,7 @@ struct ChatTimelineViewTests {
         let agentMsg = ConversationMessage(
             role: .agent,
             text: "Done.\n```swift\nlet x = 1\n```",
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "reviewer"),
             actorRoleTitle: "Reviewer",
             interactiveOutcome: .planConfirmed
         )
@@ -31,7 +31,7 @@ struct ChatTimelineViewTests {
             diffStat: AgentDiffLineStat(addedLines: 3, deletedLines: 1),
             durationMilliseconds: 180,
             status: .succeeded,
-            actorTag: .subAgent(index: 1)
+            actorTag: AgentInstanceID(roleSlug: "reviewer")
         )
 
         let userA = ChatUserTurnBubbleView(
@@ -95,7 +95,7 @@ struct ChatTimelineViewTests {
     @Test
     func `Conveyor pills, queued bubble, Telegram grouping, and composer control bar instantiate cleanly`() {
         let thinking = ChatActorThinkingState(
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "reviewer"),
             moduleSlot: .thinking,
             reasoningText: "Inspecting DAG boundaries"
         )
@@ -109,7 +109,7 @@ struct ChatTimelineViewTests {
             detail: "HTTP 504",
             isCancellation: false,
             sourceUserMessageID: UUID(),
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let errorA = ChatErrorCenterCardView(
             messageID: errorID,

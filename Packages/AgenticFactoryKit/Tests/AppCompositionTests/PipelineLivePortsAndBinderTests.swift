@@ -84,9 +84,11 @@ struct PipelineLivePortsAndBinderTests {
 
         #expect(!container.workbench.orchestration.roleSpecsByTag.isEmpty)
 
-        await container.workbench.orchestration.toggleSubagentPin(.subAgent(index: 2))
-        await container.workbench.orchestration.toggleSubagentPin(.subAgent(index: 3))
-        await container.workbench.orchestration.moveSubagent(.subAgent(index: 3), before: .subAgent(index: 2))
+        let implementerTag = AgentInstanceID(roleSlug: "implementer")
+        let reviewerTag = AgentInstanceID(roleSlug: "reviewer")
+        await container.workbench.orchestration.toggleSubagentPin(implementerTag)
+        await container.workbench.orchestration.toggleSubagentPin(reviewerTag)
+        await container.workbench.orchestration.moveSubagent(reviewerTag, before: implementerTag)
 
         let modelID = UUID()
         await container.workbench.orchestration.toggleModelInSlot(
@@ -108,7 +110,7 @@ struct PipelineLivePortsAndBinderTests {
 
         await container.workbench.orchestration.loadOrchestration(for: sessionID)
         let reloadedCodes = container.workbench.orchestration.orderedSubagentEntries.prefix(2).map(\.actorTag.code)
-        #expect(reloadedCodes == ["SA-3", "SA-2"])
+        #expect(reloadedCodes == ["reviewer-1", "implementer-1"])
         #expect(container.workbench.orchestration.sessionOverriddenSlots.contains(.thinking))
 
         await container.workbench.orchestration.resetSlotToCatalogDefault(slot: .thinking)
@@ -136,28 +138,30 @@ struct PipelineLivePortsAndBinderTests {
         )
         let hookEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .hookExecuted(decision: hookDecision, durationMilliseconds: 5)
         )
         await container.services.eventBus.publish(hookEvent)
 
         let subagentEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             payload: .subagentStateChanged(state: .working, resetMemory: false)
         )
         await container.services.eventBus.publish(subagentEvent)
 
         for _ in 0 ..< 25 {
             if container.workbench.orchestration.liveActivity.activeHarnessCategories.contains(.hooks),
-               container.workbench.orchestration.lifecycleState(for: .subAgent(index: 1)) == .working {
+               container.workbench.orchestration
+                   .lifecycleState(for: AgentInstanceID(roleSlug: "explorer")) == .working {
                 break
             }
             try await Task.sleep(for: .milliseconds(20))
         }
 
         #expect(container.workbench.orchestration.liveActivity.activeHarnessCategories.contains(.hooks))
-        #expect(container.workbench.orchestration.lifecycleState(for: .subAgent(index: 1)) == .working)
+        #expect(container.workbench.orchestration
+            .lifecycleState(for: AgentInstanceID(roleSlug: "explorer")) == .working)
     }
 
     @Test

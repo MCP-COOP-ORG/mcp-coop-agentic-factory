@@ -1,13 +1,13 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveExecutionNodeRunner.swift
-// ROLE: Автономный кодинг-субграф [EXC] с контролем регрессионных петель CognitiveLoopForemanEvaluator и возвратом отчёта в [THK].
-// BOUNDARIES: Nonisolated-структура; запрещено эскалировать вопросы напрямую в чат в обход [THK] и добавлять UI-зависимости (@MainActor, AppStrings).
-// CONTEXT: Запускается из AgentCognitiveGraphRunner+ToolExecution при делегировании в [EXC], используя CognitiveNodeChainExecutor и CognitiveBranchContextStore.
+// ROLE: Автономный кодинг-субграф Execute с контролем регрессионных петель CognitiveLoopForemanEvaluator и возвратом отчёта в Think.
+// BOUNDARIES: Nonisolated-структура; запрещено эскалировать вопросы напрямую в чат в обход Think и добавлять UI-зависимости (@MainActor, AppStrings).
+// CONTEXT: Запускается из AgentCognitiveGraphRunner+ToolExecution при делегировании в Execute, используя CognitiveNodeChainExecutor и CognitiveBranchContextStore.
 
 package import Domain
 package import Foundation
 import SystemHarness
 
-/// Результат работы автономного кодинг-субграфа `[EXC]` при обработке `delegate_execution`.
+/// Результат работы автономного кодинг-субграфа `Execute` при обработке `delegate_execution`.
 enum CognitiveExecutionNodeOutcome: Sendable, Equatable {
     case succeeded(
         report: DelegateExecutionReport,
@@ -23,10 +23,10 @@ enum CognitiveExecutionNodeTokens: Sendable {
     static let foremanDetailJoiner = "\n\n"
 }
 
-/// Специализированный раннер когнитивного узла исполнения `[EXC]`.
+/// Специализированный раннер когнитивного узла исполнения `Execute`.
 /// Запускает вложенный цикл кодинг-инструментов внутри изолированной ветки `.execution`, отслеживает регрессионные
 /// петли через
-/// `CognitiveLoopForemanEvaluator` и возвращает в `[THK]` компактный отчёт `DelegateExecutionReport`.
+/// `CognitiveLoopForemanEvaluator` и возвращает в `Think` компактный отчёт `DelegateExecutionReport`.
 struct CognitiveExecutionNodeRunner: Sendable {
     private let chainExecutor: CognitiveNodeChainExecutor
     private let foremanEvaluator: CognitiveLoopForemanEvaluator?
@@ -91,7 +91,7 @@ struct CognitiveExecutionNodeRunner: Sendable {
         let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
     }
 
-    /// Выполняет делегированное техническое задание в узле `[EXC]` с публикацией шага `.cognitiveNode(.execution)`,
+    /// Выполняет делегированное техническое задание в узле `Execute` с публикацией шага `.cognitiveNode(.execution)`,
     /// вложенных файловых шагов и контролем `Foreman`.
     func runExecutionNode(
         _ request: ExecutionNodeRequest,

@@ -38,7 +38,7 @@ struct EvalGoldenCaseWiringTests {
 
         let logRecord = AgentRuntimeLogRecord(
             level: .error,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Tool failed with sk-secretkey99999999",
             turnID: UUID(),
             category: .toolExecution,

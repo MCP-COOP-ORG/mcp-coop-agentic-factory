@@ -39,7 +39,9 @@ package struct ThemePalette: Sendable, Equatable {
     private enum DefaultTokens {
         static let shadowHex: UInt32 = 0x000000
         static let tabActiveIconHex: UInt32 = 0x0A84FF
-        static let subAgentToneCycleCount = 4
+        static let avatarMonogramLength = 2
+        static let roleHashMultiplier = 31
+        static let subAgentRoleTones: [DSTone] = [.violet, .teal, .info, .warning, .success]
     }
 
     package let id: String
@@ -225,27 +227,28 @@ package extension ThemePalette {
 
     /// Семантический тон бейджа агента в групповой ленте чата и плитках оркестрации.
     func tone(for actorTag: AgentActorTag) -> DSTone {
-        switch actorTag {
-        case .mainAgent:
-            .accent
-        case let .subAgent(index):
-            switch (index - 1) % DefaultTokens.subAgentToneCycleCount {
-            case 0: .violet
-            case 1: .teal
-            case 2: .info
-            default: .warning
-            }
+        if actorTag.isDefaultRoot {
+            return .accent
         }
+        let hash = actorTag.roleSlug.utf8.reduce(0) { partial, byte in
+            (partial &* DefaultTokens.roleHashMultiplier) &+ Int(byte)
+        }
+        let palette = DefaultTokens.subAgentRoleTones
+        return palette[abs(hash) % palette.count]
     }
 
-    /// Короткий код агента (`MA`, `SA1`…) для круглого аватара `DSAgentAvatar` и `DSTileTitleBadge`.
+    /// Короткая монограмма роли (`CO`, `BA`, `QA`…) для круглого аватара `DSAgentAvatar` и `DSTileTitleBadge`.
     func actorAvatarLabel(for actorTag: AgentActorTag) -> String {
-        switch actorTag {
-        case .mainAgent:
-            AgentActorTag.mainAgentCode
-        case let .subAgent(index):
-            "\(AgentActorTag.subAgentCodePrefix)\(max(1, index))"
+        let words = actorTag.defaultRoleTitle
+            .split(whereSeparator: { $0.isWhitespace })
+            .filter { !$0.isEmpty }
+        if words.count >= DefaultTokens.avatarMonogramLength {
+            let initials = words.prefix(DefaultTokens.avatarMonogramLength).compactMap(\.first)
+            return String(initials).uppercased()
         }
+        let single = actorTag.defaultRoleTitle.filter { $0.isLetter || $0.isNumber }
+        let prefix = String(single.prefix(DefaultTokens.avatarMonogramLength)).uppercased()
+        return prefix.isEmpty ? actorTag.roleSlug.prefix(DefaultTokens.avatarMonogramLength).uppercased() : prefix
     }
 }
 

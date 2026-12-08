@@ -21,7 +21,7 @@ struct PipelineQuickMetricsTests {
         let wasFailoverAttempt: Bool
 
         init(
-            actor: AgentActorTag = .mainAgent,
+            actor: AgentActorTag = .defaultRoot,
             stepIndex: Int = 1,
             inputTokens: Int,
             outputTokens: Int = 1000,
@@ -58,7 +58,7 @@ struct PipelineQuickMetricsTests {
         )
         let store = OrchestrationStore(activeSessionID: sessionID, initialSnapshot: .empty)
         store.applyTelemetry(
-            AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .mainAgent, from: [step])
+            AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .defaultRoot, from: [step])
         )
         store.applyModelRateLimit(
             LLMProviderRateLimitSnapshot(
@@ -135,7 +135,11 @@ struct PipelineQuickMetricsTests {
             fixture: StepFixture(inputTokens: 40000, outputTokens: 2000)
         )
         store.applyTelemetry(
-            AgentSessionTelemetrySnapshot.rebuilding(sessionID: sessionID, agentActor: .mainAgent, from: [uncachedStep])
+            AgentSessionTelemetrySnapshot.rebuilding(
+                sessionID: sessionID,
+                agentActor: .defaultRoot,
+                from: [uncachedStep]
+            )
         )
         #expect(store.pipelineModelQuickMetrics(for: model).compactMetricsLine == "42K")
         #expect(store.pipelineModelQuickMetrics(for: model).popoverStatusText == nil)
@@ -148,7 +152,7 @@ struct PipelineQuickMetricsTests {
         store.applyTelemetry(
             AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
-                agentActor: .mainAgent,
+                agentActor: .defaultRoot,
                 from: [uncachedStep, cachedStep]
             )
         )
@@ -228,7 +232,7 @@ struct PipelineQuickMetricsTests {
             for: model,
             sessionID: sessionID,
             fixture: StepFixture(
-                actor: .subAgent(index: 1),
+                actor: AgentInstanceID(roleSlug: "explorer"),
                 inputTokens: 64000,
                 timestamp: baseDate.addingTimeInterval(12)
             )
@@ -236,14 +240,14 @@ struct PipelineQuickMetricsTests {
         store.applyTelemetry(
             AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
-                agentActor: .mainAgent,
+                agentActor: .defaultRoot,
                 from: [earlierMain, laterMainFailover]
             )
         )
         store.applyTelemetry(
             AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
-                agentActor: .subAgent(index: 1),
+                agentActor: AgentInstanceID(roleSlug: "explorer"),
                 from: [latestSubagent]
             )
         )
@@ -279,15 +283,15 @@ struct PipelineQuickMetricsTests {
         ]
         let subSteps = [
             makeStep(for: modelA, sessionID: sessionID, fixture: StepFixture(
-                actor: .subAgent(index: 1), stepIndex: 1, inputTokens: 45000, cacheReadTokens: 22500,
+                actor: AgentInstanceID(roleSlug: "explorer"), stepIndex: 1, inputTokens: 45000, cacheReadTokens: 22500,
                 timestamp: baseDate.addingTimeInterval(10), wasFailoverAttempt: true
             ))
         ]
         store.applyTelemetry(AgentSessionTelemetrySnapshot.rebuilding(
-            sessionID: sessionID, agentActor: .mainAgent, from: mainSteps
+            sessionID: sessionID, agentActor: .defaultRoot, from: mainSteps
         ))
         store.applyTelemetry(AgentSessionTelemetrySnapshot.rebuilding(
-            sessionID: sessionID, agentActor: .subAgent(index: 1), from: subSteps
+            sessionID: sessionID, agentActor: AgentInstanceID(roleSlug: "explorer"), from: subSteps
         ))
 
         let pregrouped = store.pipelineStepsByModelKey()

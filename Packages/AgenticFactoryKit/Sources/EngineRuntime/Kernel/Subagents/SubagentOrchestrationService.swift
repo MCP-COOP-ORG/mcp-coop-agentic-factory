@@ -76,31 +76,28 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
     package func executeDelegation(
         _ command: SubagentDelegationCommand
     ) async -> AgentToolResult {
-        let callID = command.callID
-        let objective = command.objective
-        let targetContextNodeIDs = command.targetContextNodeIDs
-        let allowedRelativePaths = command.allowedRelativePaths
-        let resetContext = command.resetContext
-        let parentContext = command.parentContext
         let trimmedAgent = command.rawAgentIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let roleSpec = systemHarnessProvider.resolveSubagent(by: trimmedAgent) else {
-            return makeUnknownSubagentResult(callID: callID, trimmedAgent: trimmedAgent)
+        guard let roleSpec = systemHarnessProvider.resolveRoleBlueprint(by: trimmedAgent),
+              roleSpec.roleSlug != AgentInstanceID.defaultRootRoleSlug else {
+            return makeUnknownSubagentResult(callID: command.callID, trimmedAgent: trimmedAgent)
         }
 
-        let targetAgent = roleSpec.actorTag
-        let sessionID = parentContext.sessionID
-        let delegationRequest = SubagentDelegationRequest(
-            targetAgent: targetAgent, roleSlug: roleSpec.roleSlug, objective: objective,
-            targetContextNodeIDs: targetContextNodeIDs, allowedRelativePaths: allowedRelativePaths,
-            resetContext: resetContext
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
+        let sessionID = command.parentContext.sessionID
+        let delegationRequest = AgentDelegationSpec(
+            targetAgentID: targetAgent, roleSlug: roleSpec.roleSlug, objective: command.objective,
+            targetContextNodeIDs: command.targetContextNodeIDs, allowedRelativePaths: command.allowedRelativePaths,
+            resetContext: command.resetContext
         )
 
         let formattedBrief = Self.formatInboundBrief(
-            objective: objective, allowedPaths: allowedRelativePaths, targetNodes: targetContextNodeIDs
+            objective: command.objective,
+            allowedPaths: command.allowedRelativePaths,
+            targetNodes: command.targetContextNodeIDs
         )
         let promptEventID: UUID
         switch await beginAndRecordSubagentTurn(
-            sessionID: sessionID, callID: callID, roleSpec: roleSpec,
+            sessionID: sessionID, callID: command.callID, roleSpec: roleSpec,
             delegationRequest: delegationRequest, formattedBrief: formattedBrief
         ) {
         case let .success(recordedPromptID):
@@ -111,11 +108,11 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
 
         let prepared = await prepareSubagentExecution(
             roleSpec: roleSpec, delegationRequest: delegationRequest,
-            formattedBrief: formattedBrief, parentContext: parentContext
+            formattedBrief: formattedBrief, parentContext: command.parentContext
         )
         let turnResponseEventID = UUID()
         let activeRunningTurn = AgentTelemetryTurnSummary(
-            id: promptEventID, turnIndex: prepared.sessionSnapshot.nextTurnIndex, promptPreview: objective,
+            id: promptEventID, turnIndex: prepared.sessionSnapshot.nextTurnIndex, promptPreview: command.objective,
             agentActor: targetAgent, engineeringMode: .loop, startedAt: Date(), isRunning: true
         )
         await uiBridge.onStreamingStarted(targetAgent)
@@ -125,16 +122,15 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
 
         let (outcome, wasCancelled) = await runSubagentLoop(
             SubagentLoopInput(
-                prepared: prepared, roleSpec: roleSpec, objective: objective, promptEventID: promptEventID,
+                prepared: prepared, roleSpec: roleSpec, objective: command.objective, promptEventID: promptEventID,
                 turnResponseEventID: turnResponseEventID, activeRunningTurn: activeRunningTurn, sessionID: sessionID
             )
         )
-
         await kernel.endAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
         await uiBridge.onTelemetryUpdated(nil)
 
         return await finalizeSubagentTurn(
-            callID: callID, sessionID: sessionID, roleSpec: roleSpec,
+            callID: command.callID, sessionID: sessionID, roleSpec: roleSpec,
             turnResponseEventID: turnResponseEventID, outcome: outcome, wasCancelled: wasCancelled
         )
     }
@@ -154,9 +150,9 @@ struct PreparedSubagentExecution {
 extension SubagentOrchestrationService {
     private func makeUnknownSubagentResult(callID: String, trimmedAgent: String) -> AgentToolResult {
         let rosterDescription = formatAvailableSubagentsRoster()
-        let isMainAgentTarget = (AgentActorTag.parse(code: trimmedAgent) == .mainAgent)
+        let isMainAgentTarget = (AgentInstanceID.parse(trimmedAgent) == .defaultRoot)
             || (trimmedAgent
-                .caseInsensitiveCompare(SubagentOrchestrationTokens.orchestratorRoleSlug) == .orderedSame)
+                .caseInsensitiveCompare(SubagentOrchestrationTokens.coordinatorRoleSlug) == .orderedSame)
         let message = isMainAgentTarget
             ? "\(Tokens.mainAgentRejectedPrefix)\(rosterDescription)"
             : "\(Tokens.unknownSubagentPrefix)\(trimmedAgent)\(Tokens.unknownSubagentInfix)\(rosterDescription)"
@@ -170,11 +166,11 @@ extension SubagentOrchestrationService {
 
     private func prepareSubagentExecution(
         roleSpec: SystemHarnessAgentRoleSpec,
-        delegationRequest: SubagentDelegationRequest,
+        delegationRequest: AgentDelegationSpec,
         formattedBrief: String,
         parentContext: AgentToolExecutionContext
     ) async -> PreparedSubagentExecution {
-        let targetAgent = roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
         let sessionID = parentContext.sessionID
         let liveGraph = parentContext.contextGraphMode.isEnabled ? parentContext.contextGraphSnapshot : .empty
         let resolvedSeedNodes = delegationRequest.targetContextNodeIDs.map { raw in
@@ -270,7 +266,7 @@ extension SubagentOrchestrationService {
     ) async -> (outcome: AgentReActLoopOutcome, wasCancelled: Bool) {
         let prepared = input.prepared
         let roleSpec = input.roleSpec
-        let targetAgent = roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
         let loopRunner = makeSubagentLoopRunner(prepared: prepared, roleSpec: roleSpec)
         let callbacks = makeSubagentLoopCallbacks(input)
         let res = await cancellationRegistry.runInterruptibleTurn(
@@ -317,14 +313,14 @@ extension SubagentOrchestrationService {
         sessionID: UUID,
         callID: String,
         roleSpec: SystemHarnessAgentRoleSpec,
-        delegationRequest: SubagentDelegationRequest,
+        delegationRequest: AgentDelegationSpec,
         formattedBrief: String
     ) async -> Result<UUID, SubagentToolResultError> {
-        let targetAgent = roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
         do {
             _ = try await kernel.beginAgentTurnExecution(sessionID: sessionID, actorTag: targetAgent)
         } catch {
-            let busyMsg = "\(Tokens.subagentBusyPrefix)\(targetAgent.bracketedBadge) \(roleSpec.displayName)\(Tokens.subagentBusySuffix)"
+            let busyMsg = "\(Tokens.subagentBusyPrefix)\(targetAgent.displayLabel)\(Tokens.subagentBusySuffix)"
             return .failure(SubagentToolResultError(result: AgentToolResult(
                 toolCallID: callID, toolName: AgentToolTokens.delegateSubagentToolName,
                 content: busyMsg, isError: true
@@ -348,7 +344,7 @@ extension SubagentOrchestrationService {
 
     private struct SubagentToolContextInput {
         let roleSpec: SystemHarnessAgentRoleSpec
-        let delegationRequest: SubagentDelegationRequest
+        let delegationRequest: AgentDelegationSpec
         let parentContext: AgentToolExecutionContext
         let subagentAuthority: WorkspaceAuthority
         let liveGraph: ContextGraphSnapshot
@@ -366,7 +362,7 @@ extension SubagentOrchestrationService {
         let liveGraph = input.liveGraph
         let resolvedSeedNodes = input.resolvedSeedNodes
         let allowedReadOnlySkillDirectoryPaths = input.allowedReadOnlySkillDirectoryPaths
-        let targetAgent = roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
         let sessionID = parentContext.sessionID
         let scopedNodes = workingContextTracker.scopedNodeIDs(
             sessionID: sessionID, actorTag: targetAgent, additionalNodeIDs: resolvedSeedNodes, resetContext: false

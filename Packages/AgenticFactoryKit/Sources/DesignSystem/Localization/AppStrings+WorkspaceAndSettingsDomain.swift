@@ -24,6 +24,7 @@ package extension AppStrings {
         static let attachmentConnectorsKey = "domain.attachmentMode.connectors.title"
         static let artifactPlanKey = "domain.artifactKind.plan.title"
         static let artifactWalkthroughKey = "domain.artifactKind.walkthrough.title"
+        static let artifactHandoffKey = "domain.artifactKind.handoff.title"
         static let artifactImageKey = "domain.artifactKind.image.title"
         static let artifactAttachmentKey = "domain.artifactKind.attachment.title"
         static let logSuccessKey = "domain.logLevel.success.title"
@@ -157,6 +158,11 @@ package extension AppStrings {
         case .walkthrough:
             tr(
                 WorkspaceSettingsDomainTokens.artifactWalkthroughKey,
+                manager: manager
+            )
+        case .handoff:
+            tr(
+                WorkspaceSettingsDomainTokens.artifactHandoffKey,
                 manager: manager
             )
         case .image:

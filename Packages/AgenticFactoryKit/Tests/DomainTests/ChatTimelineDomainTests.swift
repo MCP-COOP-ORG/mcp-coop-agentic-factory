@@ -1,7 +1,7 @@
 // ABOUTME: DomainTests/ChatTimelineDomainTests.swift
-// ROLE: Модульные тесты доменных моделей группового чата, телеметрии шагов, отката и якорной шкалы.
+// ROLE: Модульные тесты доменных моделей группового чата, телеметрии шагов, отката и оценок ходов.
 // BOUNDARIES: Проверяет только чистую доменную логику без UI и файлового ввода-вывода.
-// CONTEXT: Покрывает обратную совместимость Codable, безопасный дефолт отката и скользящее окно якорей.
+// CONTEXT: Покрывает Codable round-trip, безопасный дефолт отката и метаданные экземпляров агентов.
 
 @testable import Domain
 import Foundation
@@ -10,39 +10,15 @@ import Testing
 @Suite("Chat Timeline Domain Models & Anchor Rail")
 struct ChatTimelineDomainTests {
     @Test
-    func `ConversationMessage decodes legacy JSON without actorTag, actorRoleTitle, interactiveOutcome`() throws {
-        let legacyID = UUID()
-        let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
-        let encoder = JSONEncoder()
-        let legacyJSON = """
-        {
-          "id": "\(legacyID.uuidString)",
-          "role": "agent",
-          "text": "Legacy response",
-          "timestamp": \(timestamp.timeIntervalSinceReferenceDate)
-        }
-        """
-        _ = encoder
-        let data = try #require(legacyJSON.data(using: .utf8))
-        let decoded = try JSONDecoder().decode(ConversationMessage.self, from: data)
-
-        #expect(decoded.id == legacyID)
-        #expect(decoded.role == .agent)
-        #expect(decoded.text == "Legacy response")
-        #expect(decoded.actorTag == .mainAgent)
-        #expect(decoded.actorRoleTitle == nil)
-        #expect(decoded.interactiveOutcome == nil)
-    }
-
-    @Test
-    func `ConversationMessage round-trips subagent metadata and interactiveOutcome`() throws {
+    func `ConversationMessage round-trips agent metadata and interactiveOutcome`() throws {
+        let reviewerID = AgentInstanceID(roleSlug: "reviewer", ordinal: 1)
         let outcome = ConversationInteractiveOutcome.grillSummary(rows: [
             ConversationGrillAnswerRow(question: "Target scope?", selectedAnswer: "FeatureChat")
         ])
         let original = ConversationMessage(
             role: .agent,
             text: "Done",
-            actorTag: .subAgent(index: 2),
+            actorTag: reviewerID,
             actorRoleTitle: "Reviewer",
             interactiveOutcome: outcome
         )
@@ -50,28 +26,14 @@ struct ChatTimelineDomainTests {
         let data = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(ConversationMessage.self, from: data)
 
-        #expect(decoded.actorTag == .subAgent(index: 2))
+        #expect(decoded.actorTag == reviewerID)
         #expect(decoded.actorRoleTitle == "Reviewer")
         #expect(decoded.interactiveOutcome == outcome)
     }
 
     @Test
-    func `ConversationAgentStepItem decodes legacy JSON and round-trips telemetry timestamps`() throws {
-        let stepID = UUID()
-        let legacyJSON = """
-        {
-          "id": "\(stepID.uuidString)",
-          "kind": { "thinking": {} },
-          "title": "Reasoning",
-          "status": "succeeded"
-        }
-        """
-        let legacyData = try #require(legacyJSON.data(using: .utf8))
-        let decodedLegacy = try JSONDecoder().decode(ConversationAgentStepItem.self, from: legacyData)
-        #expect(decodedLegacy.actorTag == .mainAgent)
-        #expect(decodedLegacy.startedAt == nil)
-        #expect(decodedLegacy.completedAt == nil)
-
+    func `ConversationAgentStepItem round-trips telemetry timestamps and agent identity`() throws {
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
         let start = Date(timeIntervalSince1970: 1_700_000_100)
         let end = Date(timeIntervalSince1970: 1_700_000_102)
         let telemetryStep = ConversationAgentStepItem(
@@ -81,13 +43,13 @@ struct ChatTimelineDomainTests {
             diffStat: AgentDiffLineStat(addedLines: 12, deletedLines: 3),
             durationMilliseconds: 2000,
             status: .succeeded,
-            actorTag: .subAgent(index: 1),
+            actorTag: explorerID,
             startedAt: start,
             completedAt: end
         )
         let encoded = try JSONEncoder().encode(telemetryStep)
         let decoded = try JSONDecoder().decode(ConversationAgentStepItem.self, from: encoded)
-        #expect(decoded.actorTag == .subAgent(index: 1))
+        #expect(decoded.actorTag == explorerID)
         #expect(decoded.startedAt == start)
         #expect(decoded.completedAt == end)
         #expect(decoded.diffStat == AgentDiffLineStat(addedLines: 12, deletedLines: 3))
@@ -106,20 +68,21 @@ struct ChatTimelineDomainTests {
 
     @Test
     func `AgentTurnTaskRating and agentTurnRated event encode and decode cleanly`() throws {
+        let implementerID = AgentInstanceID(roleSlug: "implementer", ordinal: 2)
         let targetID = UUID()
         let event = AgentSessionEvent(
             sessionID: UUID(),
-            actorTag: .subAgent(index: 2),
+            actorTag: implementerID,
             payload: .agentTurnRated(targetMessageID: targetID, rating: .positive)
         )
         let data = try JSONEncoder().encode(event)
         let decoded = try JSONDecoder().decode(AgentSessionEvent.self, from: data)
-        #expect(decoded.actorTag == .subAgent(index: 2))
+        #expect(decoded.actorTag == implementerID)
         #expect(decoded.payload == .agentTurnRated(targetMessageID: targetID, rating: .positive))
 
         let clearedEvent = AgentSessionEvent(
             sessionID: event.sessionID,
-            actorTag: .subAgent(index: 2),
+            actorTag: implementerID,
             payload: .agentTurnRated(targetMessageID: targetID, rating: nil)
         )
         let clearedData = try JSONEncoder().encode(clearedEvent)

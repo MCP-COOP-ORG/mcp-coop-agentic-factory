@@ -251,7 +251,7 @@ package extension SessionCatalogService {
         for url in candidateURLs where fileManager.fileExists(atPath: url.path) {
             let snapshot = IsolatedWorkspaceSnapshot(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 snapshotDirectoryURL: url,
                 mechanism: mechanism,
                 sourceProjectRootURL: projectRootURL

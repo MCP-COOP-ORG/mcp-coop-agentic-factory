@@ -217,7 +217,7 @@ package final class OrchestrationStore: SessionScopedStore {
 
     package init(
         activeSessionID: UUID? = nil,
-        selectedAgentTag: AgentActorTag = .mainAgent,
+        selectedAgentTag: AgentActorTag = .defaultRoot,
         initialSnapshot: OrchestrationSnapshot = .empty,
         port: OrchestrationActionPort = .noop,
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
@@ -247,7 +247,7 @@ package final class OrchestrationStore: SessionScopedStore {
     }
 
     package func modelChain(
-        for actorTag: AgentActorTag = .mainAgent,
+        for actorTag: AgentActorTag = .defaultRoot,
         slot: AgentModelModuleKind
     ) -> [UUID] {
         pipelineState.modelChainsByAgent[actorTag]?[slot] ?? []
@@ -286,7 +286,7 @@ package final class OrchestrationStore: SessionScopedStore {
     }
 
     private func resetTransientSessionSelections() {
-        pipelineState.selectedAgentTag = .mainAgent
+        pipelineState.selectedAgentTag = .defaultRoot
         harnessState.resetTransientSelections()
         contextGraphState.resetTransientFocus()
     }
@@ -310,7 +310,7 @@ package final class OrchestrationStore: SessionScopedStore {
     package func assignModelToSlot(
         modelID: UUID,
         slot: AgentModelModuleKind,
-        for actorTag: AgentActorTag = .mainAgent
+        for actorTag: AgentActorTag = .defaultRoot
     ) async {
         await runSessionPortAction(
             operation: { try await self.port.assignModelToSlot($0, actorTag, slot, modelID) },
@@ -321,7 +321,7 @@ package final class OrchestrationStore: SessionScopedStore {
     package func removeModelFromSlot(
         modelID: UUID,
         slot: AgentModelModuleKind,
-        for actorTag: AgentActorTag = .mainAgent
+        for actorTag: AgentActorTag = .defaultRoot
     ) async {
         await runSessionPortAction(
             operation: { try await self.port.removeModelFromSlot($0, actorTag, slot, modelID) },
@@ -330,7 +330,7 @@ package final class OrchestrationStore: SessionScopedStore {
     }
 
     package func setHarnessEntityEnabled(_ entityID: String, isEnabled: Bool) async {
-        await setHarnessEntityEnabled(entityID, for: .mainAgent, isEnabled: isEnabled)
+        await setHarnessEntityEnabled(entityID, for: .defaultRoot, isEnabled: isEnabled)
     }
 
     package func toggleHarnessEntity(_ entityID: String) async {
@@ -473,7 +473,7 @@ package final class OrchestrationStore: SessionScopedStore {
     package static func previewMock() -> OrchestrationStore {
         OrchestrationStore(
             activeSessionID: PresentationPreviewSeeds.projectSessionID,
-            selectedAgentTag: .mainAgent,
+            selectedAgentTag: .defaultRoot,
             initialSnapshot: .previewSample,
             port: .previewMock
         )

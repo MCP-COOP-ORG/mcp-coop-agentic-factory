@@ -128,19 +128,23 @@ struct ChatConveyorQueueTests {
         let sessionID = PresentationPreviewSeeds.projectSessionID
         let store = ChatSessionStore(initialSnapshot: .previewSample, port: .noop)
         store.mutateLiveState(for: sessionID) { $0.isTurnInFlight = true }
-        store.setActorThinking(actorTag: .mainAgent, moduleSlot: .thinking, sessionID: sessionID)
-        store.setActorThinking(actorTag: .subAgent(index: 1), moduleSlot: .thinking, sessionID: sessionID)
+        store.setActorThinking(actorTag: .defaultRoot, moduleSlot: .thinking, sessionID: sessionID)
+        store.setActorThinking(
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
+            moduleSlot: .thinking,
+            sessionID: sessionID
+        )
 
         let subagentEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             payload: .agentResponseEmitted(responsePreview: "Subagent result", blobReference: nil)
         )
         store.applySessionEvent(subagentEvent)
 
         #expect(store.isTurnInFlight == true)
-        #expect(store.thinkingActorsByCode[AgentActorTag.mainAgent.code] != nil)
-        #expect(store.thinkingActorsByCode[AgentActorTag.subAgent(index: 1).code] == nil)
+        #expect(store.thinkingActorsByCode[AgentActorTag.defaultRoot.code] != nil)
+        #expect(store.thinkingActorsByCode[AgentInstanceID(roleSlug: "explorer").code] == nil)
         #expect(store.messages.last?.text == "Subagent result")
     }
 
@@ -240,17 +244,17 @@ struct ChatConveyorQueueTests {
     func `Whitespace-only streaming chunks do not clear thinking state or set streamingActorTag`() {
         let sessionID = PresentationPreviewSeeds.projectSessionID
         let store = ChatSessionStore(initialSnapshot: .previewSample, port: .noop)
-        store.setActorThinking(actorTag: .mainAgent, moduleSlot: .thinking, sessionID: sessionID)
+        store.setActorThinking(actorTag: .defaultRoot, moduleSlot: .thinking, sessionID: sessionID)
 
-        store.appendStreamingChunk(" \n\t ", actorTag: .mainAgent, sessionID: sessionID)
+        store.appendStreamingChunk(" \n\t ", actorTag: .defaultRoot, sessionID: sessionID)
 
         #expect(store.streamingActorTag == nil)
-        #expect(store.thinkingActorsByCode[AgentActorTag.mainAgent.code] != nil)
+        #expect(store.thinkingActorsByCode[AgentActorTag.defaultRoot.code] != nil)
 
-        store.appendStreamingChunk("Hello", actorTag: .mainAgent, sessionID: sessionID)
+        store.appendStreamingChunk("Hello", actorTag: .defaultRoot, sessionID: sessionID)
 
-        #expect(store.streamingActorTag == .mainAgent)
-        #expect(store.thinkingActorsByCode[AgentActorTag.mainAgent.code] == nil)
+        #expect(store.streamingActorTag == .defaultRoot)
+        #expect(store.thinkingActorsByCode[AgentActorTag.defaultRoot.code] == nil)
     }
 
     @Test
@@ -268,12 +272,12 @@ struct ChatConveyorQueueTests {
                 #expect(store.messages.count == initialCount + 1)
                 #expect(store.messages.last?.id == submission.id)
                 #expect(store.messages.last?.deliveryStatus == .inProgress)
-                #expect(store.thinkingActorsByCode[AgentActorTag.mainAgent.code] != nil)
+                #expect(store.thinkingActorsByCode[AgentActorTag.defaultRoot.code] != nil)
 
                 let userEvent = AgentSessionEvent(
                     id: submission.id,
                     sessionID: sid,
-                    actorTag: .mainAgent,
+                    actorTag: .defaultRoot,
                     payload: .userPromptSubmitted(promptPreview: submission.prompt, blobReference: nil)
                 )
                 store.applySessionEvent(userEvent)
@@ -304,40 +308,44 @@ struct ChatConveyorQueueTests {
             kind: .tool(.readFile),
             title: "read_file",
             status: .succeeded,
-            actorTag: .subAgent(index: 1)
+            actorTag: AgentInstanceID(roleSlug: "explorer")
         )
         let maStep = ConversationAgentStepItem(
             kind: .tool(.delegateSubagent),
             title: "delegate_subagent",
             status: .running,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         store.upsertLiveStreamingStep(maStep, sessionID: sessionID)
         store.upsertLiveStreamingStep(saStep, sessionID: sessionID)
 
-        store.appendStreamingChunk("\n\n  Subagent partial", actorTag: .subAgent(index: 1), sessionID: sessionID)
-        store.appendStreamingChunk("Main prelude", actorTag: .mainAgent, sessionID: sessionID)
+        store.appendStreamingChunk(
+            "\n\n  Subagent partial",
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
+            sessionID: sessionID
+        )
+        store.appendStreamingChunk("Main prelude", actorTag: .defaultRoot, sessionID: sessionID)
 
         #expect(store.streamingResponses.count == 2)
-        #expect(store.streamingResponses.first(where: { $0.actorTag == .subAgent(index: 1) })?
+        #expect(store.streamingResponses.first(where: { $0.actorTag == AgentInstanceID(roleSlug: "explorer") })?
             .text == "Subagent partial")
 
-        store.resetActorPartialStreaming(for: .subAgent(index: 1), sessionID: sessionID)
-        #expect(store.streamingResponses.map(\.actorTag) == [.mainAgent])
-        #expect(store.thinkingActorsByCode[AgentActorTag.subAgent(index: 1).code] != nil)
+        store.resetActorPartialStreaming(for: AgentInstanceID(roleSlug: "explorer"), sessionID: sessionID)
+        #expect(store.streamingResponses.map(\.actorTag) == [.defaultRoot])
+        #expect(store.thinkingActorsByCode[AgentInstanceID(roleSlug: "explorer").code] != nil)
 
-        store.appendStreamingChunk("Final SA1", actorTag: .subAgent(index: 1), sessionID: sessionID)
+        store.appendStreamingChunk("Final SA1", actorTag: AgentInstanceID(roleSlug: "explorer"), sessionID: sessionID)
         store.applySessionEvent(
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .subAgent(index: 1),
+                actorTag: AgentInstanceID(roleSlug: "explorer"),
                 payload: .agentResponseEmitted(responsePreview: "Final SA1", blobReference: nil, steps: [saStep])
             )
         )
 
         #expect(store.isTurnInFlight == true)
-        #expect(store.streamingResponses.map(\.actorTag) == [.mainAgent])
-        #expect(store.liveStreamingSteps.map(\.actorTag) == [.mainAgent])
+        #expect(store.streamingResponses.map(\.actorTag) == [.defaultRoot])
+        #expect(store.liveStreamingSteps.map(\.actorTag) == [.defaultRoot])
     }
 
     @Test
@@ -418,10 +426,10 @@ struct ChatConveyorQueueTests {
         let store = ChatSessionStore(initialSnapshot: .previewSample, port: .noop)
         store.mutateLiveState(for: sessionID) { $0.isTurnInFlight = true }
 
-        store.appendStreamingChunk("Checking files...", actorTag: .mainAgent, sessionID: sessionID)
+        store.appendStreamingChunk("Checking files...", actorTag: .defaultRoot, sessionID: sessionID)
         let step1 = ConversationAgentStepItem(kind: .tool(.readFile), title: "read_file", status: .running)
         store.upsertLiveStreamingStep(step1, sessionID: sessionID)
-        store.appendStreamingChunk("Found it, editing now.", actorTag: .mainAgent, sessionID: sessionID)
+        store.appendStreamingChunk("Found it, editing now.", actorTag: .defaultRoot, sessionID: sessionID)
         let step2 = ConversationAgentStepItem(kind: .tool(.editFile), title: "edit_file", status: .succeeded)
         store.upsertLiveStreamingStep(step2, sessionID: sessionID)
 
@@ -433,40 +441,30 @@ struct ChatConveyorQueueTests {
             }
         }
         #expect(entryKinds == [
-            "text:Checking files...",
-            "steps:read_file",
-            "text:Found it, editing now.",
-            "steps:edit_file"
+            "text:Checking files...", "steps:read_file", "text:Found it, editing now.", "steps:edit_file"
         ])
     }
 
     @Test
     func `Queue auto-drains even when agentResponseEmitted arrives before submitTurn returns`() async {
-        @MainActor final class StoreRef {
-            var value: ChatSessionStore?
-        }
+        @MainActor final class StoreRef { var value: ChatSessionStore? }
         let storeRef = StoreRef()
         var submittedPrompts: [String] = []
-        let port = ChatSessionActionPort(
-            submitTurn: { sid, submission in
-                submittedPrompts.append(submission.prompt)
-                if submittedPrompts.count == 1, let store = storeRef.value {
-                    await store.enqueueOrSubmit(PromptTurnSubmission(prompt: "Second queued"), for: sid)
-                    store.applySessionEvent(AgentSessionEvent(
-                        sessionID: sid,
-                        actorTag: .mainAgent,
-                        payload: .agentResponseEmitted(responsePreview: "First reply", blobReference: nil)
-                    ))
-                    #expect(store.isTurnInFlight == true)
-                }
-                return .previewSample
+        let port = ChatSessionActionPort(submitTurn: { sid, submission in
+            submittedPrompts.append(submission.prompt)
+            if submittedPrompts.count == 1, let store = storeRef.value {
+                await store.enqueueOrSubmit(PromptTurnSubmission(prompt: "Second queued"), for: sid)
+                store.applySessionEvent(AgentSessionEvent(
+                    sessionID: sid, actorTag: .defaultRoot,
+                    payload: .agentResponseEmitted(responsePreview: "First reply", blobReference: nil)
+                ))
+                #expect(store.isTurnInFlight == true)
             }
-        )
+            return .previewSample
+        })
         let store = ChatSessionStore(initialSnapshot: .previewSample, port: port)
         storeRef.value = store
-
         await store.submitTurn(PromptTurnSubmission(prompt: "First turn"))
-
         #expect(submittedPrompts == ["First turn", "Second queued"])
         #expect(store.queuedPrompts.isEmpty)
         #expect(store.isTurnInFlight == false)
@@ -486,9 +484,7 @@ struct ChatConveyorQueueTests {
             $0.isTurnInFlight = true
             $0.queuedPrompts = [QueuedPromptItem(prompt: "Keep me paused")]
         }
-
         let succeeded = await store.rollbackToUserPrompt(userEventID: userID, revertFileChanges: false)
-
         #expect(succeeded == true)
         #expect(cancelCount == 1)
         #expect(store.isTurnInFlight == false)

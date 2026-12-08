@@ -112,15 +112,15 @@ struct PersistenceStoresAndArtifactsTests {
 
         let agentStore = AgentCatalogStore(homeDirectoryURL: tempHomeURL)
         var agentConfig = try agentStore.loadCatalogConfiguration()
-        #expect(agentConfig.manifest(for: .mainAgent) != nil)
-        var customOrchestrator = try #require(agentConfig.manifest(for: .mainAgent))
-        customOrchestrator.systemPrompt = "Custom Orchestrator Prompt"
-        agentConfig.upsertAgent(customOrchestrator)
+        #expect(agentConfig.manifest(for: .defaultRoot) != nil)
+        var customCoordinator = try #require(agentConfig.manifest(for: .defaultRoot))
+        customCoordinator.systemPrompt = "Custom Coordinator Prompt"
+        agentConfig.upsertAgent(customCoordinator)
         try agentStore.saveCatalogConfiguration(agentConfig)
 
         let reloadedAgents = try agentStore.loadCatalogConfiguration()
-        #expect(reloadedAgents.manifest(for: .mainAgent)?.systemPrompt == "Custom Orchestrator Prompt")
-        #expect(reloadedAgents.manifest(for: .mainAgent)?.isCustomSystemPrompt == true)
+        #expect(reloadedAgents.manifest(for: .defaultRoot)?.systemPrompt == "Custom Coordinator Prompt")
+        #expect(reloadedAgents.manifest(for: .defaultRoot)?.isCustomSystemPrompt == true)
 
         let modelStore = ModelCatalogStore(homeDirectoryURL: tempHomeURL)
         let fixedTimestamp = Date(timeIntervalSince1970: 1_763_134_500)
@@ -241,7 +241,7 @@ struct PersistenceStoresAndArtifactsTests {
                 turnIndex: turnIdx,
                 promptPreview: "Telemetry test",
                 stepIndex: 1,
-                agentActor: .mainAgent,
+                agentActor: .defaultRoot,
                 engineeringMode: .graph,
                 moduleKind: .thinking,
                 providerKind: "Anthropic",
@@ -265,13 +265,13 @@ struct PersistenceStoresAndArtifactsTests {
         try await store.appendStepRecord(r2)
         try await store.appendStepRecord(rOther)
 
-        let sessionFileURL = store.sessionTelemetryFileURL(for: sessionID, agentActor: .mainAgent)
+        let sessionFileURL = store.sessionTelemetryFileURL(for: sessionID, agentActor: .defaultRoot)
         var fileStat = Darwin.stat()
         #expect(unsafe Darwin.lstat(sessionFileURL.path, &fileStat) == 0)
         #expect((fileStat.st_mode & Fixtures.permissionMask) == mode_t(SandboxTokens.ownerOnlyFilePermissions))
 
-        try await store.truncateStepRecords(sessionID: sessionID, agentActor: .mainAgent, removingTurnIDs: [turn2ID])
-        let remaining = try await store.loadStepRecords(sessionID: sessionID, agentActor: .mainAgent)
+        try await store.truncateStepRecords(sessionID: sessionID, agentActor: .defaultRoot, removingTurnIDs: [turn2ID])
+        let remaining = try await store.loadStepRecords(sessionID: sessionID, agentActor: .defaultRoot)
         #expect(remaining.map(\.id) == [r1.id])
 
         let ledgerText = try String(decoding: Data(contentsOf: store.globalTelemetryLedgerFileURL()), as: UTF8.self)
@@ -304,7 +304,7 @@ struct PersistenceStoresAndArtifactsTests {
 
         let store = SessionArtifactStore(sessionsRootURL: sessionsRootURL)
         let sessionID = UUID()
-        let ingest = store.ingestExternalFiles([schemaURL, imageURL], sessionID: sessionID, actorTag: .mainAgent)
+        let ingest = store.ingestExternalFiles([schemaURL, imageURL], sessionID: sessionID, actorTag: .defaultRoot)
         #expect(ingest.securityWarnings.isEmpty)
         #expect(ingest.acceptedArtifacts.map(\.kind) == [.image, .attachment])
 
@@ -326,7 +326,7 @@ struct PersistenceStoresAndArtifactsTests {
         let extracted = store.extractAndStoreResponseArtifacts(
             from: "# Implementation Plan\n1. Slice 2.2a\n\n## Walkthrough\nAll green.",
             sessionID: sessionID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         #expect(extracted.map(\.kind) == [.plan, .walkthrough])
 
@@ -347,15 +347,15 @@ struct PersistenceStoresAndArtifactsTests {
     ) async throws -> AgentSessionEvent {
         let firstEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .userPromptSubmitted(promptPreview: "Step 1", blobReference: blobRef)
         )
         let secondEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .agentResponseEmitted(responsePreview: "Initial answer", blobReference: nil)
         )
-        let subAgentTag = AgentActorTag.subAgent(index: 1)
+        let subAgentTag = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
         let subAgentEvent = AgentSessionEvent(
             sessionID: sessionID,
             actorTag: subAgentTag,
@@ -373,22 +373,22 @@ struct PersistenceStoresAndArtifactsTests {
         let updatedSecond = AgentSessionEvent(
             id: secondEvent.id,
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             timestamp: secondEvent.timestamp,
             payload: .agentResponseEmitted(responsePreview: "Updated answer", blobReference: nil)
         )
         try await store.upsertEvent(updatedSecond)
 
-        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .mainAgent).count == 2)
+        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .defaultRoot).count == 2)
         #expect(try await store.loadEvents(sessionID: sessionID, actorTag: subAgentTag).count == 1)
 
         let removed = try await store.truncateEventsFrom(
             eventID: secondEvent.id,
             sessionID: sessionID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         #expect(removed.count == 1)
-        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .mainAgent).count == 1)
+        #expect(try await store.loadEvents(sessionID: sessionID, actorTag: .defaultRoot).count == 1)
         return firstEvent
     }
 
@@ -413,7 +413,7 @@ struct PersistenceStoresAndArtifactsTests {
         let blockedResult = cappedStore.ingestExternalFiles(
             [symlinkURL, dotenvURL, pemURL, oversizedURL],
             sessionID: UUID(),
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         #expect(blockedResult.acceptedArtifacts.isEmpty)
         #expect(blockedResult.securityWarnings.count == 4)

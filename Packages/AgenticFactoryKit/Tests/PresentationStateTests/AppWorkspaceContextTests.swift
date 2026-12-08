@@ -27,8 +27,8 @@ struct AppWorkspaceContextTests {
         #expect(context.selectedSessionID == TestTokens.sessionID)
         #expect(context.selectedProjectID == TestTokens.projectID)
 
-        context.selectActor(.subAgent(index: 1))
-        #expect(context.activeActorTag == .subAgent(index: 1))
+        context.selectActor(AgentInstanceID(roleSlug: "explorer"))
+        #expect(context.activeActorTag == AgentInstanceID(roleSlug: "explorer"))
 
         context.setMicroVMImageReady(true)
         #expect(context.isMicroVMImageReady)
@@ -74,7 +74,7 @@ struct AppWorkspaceContextTests {
             .selectSession(TestTokens.sessionID),
             .deleteSession(TestTokens.sessionID),
             .updateMicroVMImageReady(true),
-            .selectActor(.mainAgent),
+            .selectActor(.defaultRoot),
             .submitCurrentPrompt(sessionID: TestTokens.sessionID),
             .clearSessionScopedState(sessionID: TestTokens.sessionID)
         ]

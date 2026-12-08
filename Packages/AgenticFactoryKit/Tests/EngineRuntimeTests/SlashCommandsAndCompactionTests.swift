@@ -331,7 +331,7 @@ struct SlashCommandsAndCompactionTests {
 
         let request = SessionContextCompactionRequest(
             sessionID: UUID(),
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             focusInstruction: "Retain file paths and decisions",
             conversationMessages: [
                 LLMChatMessage(role: .user, content: "Implement SessionCatalogService"),

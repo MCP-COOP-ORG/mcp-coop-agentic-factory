@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/PipelineRuntimeCascadeStopTests.swift
 // ROLE: Модульные тесты каскадной и точечной остановки агентов и персистентности слепка Pipeline в manifest.json.
 // BOUNDARIES: Без сетевых запросов и без GUI; тестирует только nonisolated оркестратор и JSONLSessionEventStore.
-// CONTEXT: Верифицирует инварианты остановки [MA]/[SA-N] и обратной совместимости SessionWorkspaceSnapshot.
+// CONTEXT: Верифицирует инварианты остановки корневого агента и субагентов и обратной совместимости SessionWorkspaceSnapshot.
 
 import Domain
 import EngineRuntime
@@ -13,7 +13,7 @@ import Testing
 @Suite("Pipeline Runtime Cascade Stop & Snapshot Persistence")
 struct PipelineRuntimeCascadeStopTests {
     @Test
-    func `stopAgent(.mainAgent) каскадно останавливает [MA] и все .working субагенты`() async throws {
+    func `stopAgent(.defaultRoot) каскадно останавливает корневого агента и все .working субагенты`() async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -29,22 +29,24 @@ struct PipelineRuntimeCascadeStopTests {
             homeDirectoryURL: env.rootURL
         )
 
-        let request = SubagentDelegationRequest(
-            targetAgent: .subAgent(index: 1),
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        let request = AgentDelegationSpec(
+            targetAgentID: explorerID,
             roleSlug: "explorer",
             objective: "Analyze repository"
         )
         env.tracker.recordDelegationStarted(sessionID: authority.sessionID, request: request)
-        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: .subAgent(index: 1)) == .working)
+        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: explorerID) == .working)
 
-        await orchestrator.stopAgent(sessionID: authority.sessionID, actorTag: .mainAgent)
+        await orchestrator.stopAgent(sessionID: authority.sessionID, actorTag: .defaultRoot)
 
-        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: .subAgent(index: 1)) == .stopped)
+        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: explorerID) == .stopped)
         #expect(env.cancellationRegistry.activeAgents(in: authority.sessionID).isEmpty)
     }
 
     @Test
-    func `stopAgent(SA-1) останавливает только SA-1, не затрагивая другие работающие субагенты`() async throws {
+    func `stopAgent останавливает только целевой экземпляр субагента, не затрагивая другие работающие субагенты`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
 
@@ -60,27 +62,29 @@ struct PipelineRuntimeCascadeStopTests {
             homeDirectoryURL: env.rootURL
         )
 
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        let reviewerID = AgentInstanceID(roleSlug: "reviewer", ordinal: 1)
         env.tracker.recordDelegationStarted(
             sessionID: authority.sessionID,
-            request: SubagentDelegationRequest(
-                targetAgent: .subAgent(index: 1),
+            request: AgentDelegationSpec(
+                targetAgentID: explorerID,
                 roleSlug: "explorer",
                 objective: "Task 1"
             )
         )
         env.tracker.recordDelegationStarted(
             sessionID: authority.sessionID,
-            request: SubagentDelegationRequest(
-                targetAgent: .subAgent(index: 2),
+            request: AgentDelegationSpec(
+                targetAgentID: reviewerID,
                 roleSlug: "reviewer",
                 objective: "Task 2"
             )
         )
 
-        await orchestrator.stopAgent(sessionID: authority.sessionID, actorTag: .subAgent(index: 1))
+        await orchestrator.stopAgent(sessionID: authority.sessionID, actorTag: explorerID)
 
-        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: .subAgent(index: 1)) == .stopped)
-        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: .subAgent(index: 2)) == .working)
+        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: explorerID) == .stopped)
+        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: reviewerID) == .working)
     }
 
     @Test
@@ -96,13 +100,13 @@ struct PipelineRuntimeCascadeStopTests {
         var manifest = try #require(try await env.kernel.catalogService.sessionStore
             .loadManifest(sessionID: authority.sessionID))
         manifest.workspaceSnapshot = SessionWorkspaceSnapshot(
-            selectedAgentCode: AgentActorTag.mainAgent.code,
+            selectedAgentCode: AgentInstanceID.defaultRoot.code,
             agentListSnapshot: SessionTileListSnapshot(
-                orderedTileIDs: ["SA-3", "SA-1", "SA-2", "SA-4"],
-                pinnedTileIDs: ["SA-3", "SA-1"]
+                orderedTileIDs: ["implementer-1", "explorer-1", "architect-1", "browser-1"],
+                pinnedTileIDs: ["implementer-1", "explorer-1"]
             ),
             moduleChainsByAgent: [
-                AgentActorTag.mainAgent.code: [
+                AgentInstanceID.defaultRoot.code: [
                     AgentModelModuleKind.thinking.rawValue: [secondModelID, firstModelID],
                     AgentModelModuleKind.decision.rawValue: []
                 ]
@@ -114,22 +118,27 @@ struct PipelineRuntimeCascadeStopTests {
             .loadManifest(sessionID: authority.sessionID))
         let snapshot = try #require(reloaded.workspaceSnapshot)
 
-        #expect(snapshot.agentListSnapshot?.orderedTileIDs == ["SA-3", "SA-1", "SA-2", "SA-4"])
-        #expect(snapshot.agentListSnapshot?.pinnedTileIDs == ["SA-3", "SA-1"])
+        #expect(snapshot.agentListSnapshot?.orderedTileIDs == [
+            "implementer-1",
+            "explorer-1",
+            "architect-1",
+            "browser-1"
+        ])
+        #expect(snapshot.agentListSnapshot?.pinnedTileIDs == ["implementer-1", "explorer-1"])
         #expect(snapshot
-            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue] == [
+            .moduleChainsByAgent?[AgentInstanceID.defaultRoot.code]?[AgentModelModuleKind.thinking.rawValue] == [
                 secondModelID,
                 firstModelID
             ])
         #expect(snapshot
-            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.decision.rawValue] == [])
+            .moduleChainsByAgent?[AgentInstanceID.defaultRoot.code]?[AgentModelModuleKind.decision.rawValue] == [])
     }
 
     @Test
-    func `SystemHarness промпты [MA] содержат явную директиву делегирования [SA-4] browser в Loop и Graph`() {
+    func `SystemHarness промпты Coordinator содержат явную директиву делегирования browser в Loop и Graph`() {
         let provider = DefaultSystemHarnessProvider.shared
-        let loopWorkflow = provider.workflowInstructions(for: .loop, module: .thinking, actorTag: .mainAgent)
-        let graphWorkflow = provider.workflowInstructions(for: .graph, module: .thinking, actorTag: .mainAgent)
+        let loopWorkflow = provider.workflowInstructions(for: .loop, module: .thinking, actorTag: .defaultRoot)
+        let graphWorkflow = provider.workflowInstructions(for: .graph, module: .thinking, actorTag: .defaultRoot)
         let loopGuidelines = provider.toolUseGuidelines(for: .loop, module: .thinking)
         let graphGuidelines = provider.toolUseGuidelines(for: .graph, module: .thinking)
 
@@ -137,7 +146,7 @@ struct PipelineRuntimeCascadeStopTests {
         #expect(graphWorkflow.contains("agent: \"browser\""))
         #expect(loopGuidelines.contains("\"browser\""))
         #expect(graphGuidelines.contains("\"browser\""))
-        #expect(provider.resolveSubagent(by: "browser")?.actorTag == AgentActorTag.subAgent(index: 4))
+        #expect(provider.resolveRoleBlueprint(by: "browser")?.roleSlug == "browser")
     }
 
     @Test
@@ -234,7 +243,7 @@ struct PipelineRuntimeCascadeStopTests {
             errorMessage: timeoutMsg
         )
         #expect(annotated.contains("[SUBAGENT_PROVIDER_FAILURE]"))
-        #expect(annotated.contains("[SA-4]"))
+        #expect(annotated.contains(browserSpec.displayName))
 
         let regularError = "File not found: Foo.swift"
         let unchanged = SubagentOrchestrationService.formatSubagentFailureDiagnostic(
@@ -255,37 +264,38 @@ struct PipelineRuntimeCascadeStopTests {
         let (sessionStore, catalog) = makeGroupHistoryCatalog(tempRoot: tempRoot)
         let sessionID = UUID()
         let baseDate = Date()
+        let browserID = AgentInstanceID(roleSlug: "browser", ordinal: 1)
         try await sessionStore.appendEvent(AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             timestamp: baseDate,
             payload: .userPromptSubmitted(promptPreview: "User prompt", blobReference: nil)
         ))
         try await sessionStore.appendEvent(AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .subAgent(index: 4),
+            actorTag: browserID,
             timestamp: baseDate.addingTimeInterval(1),
-            payload: .userPromptSubmitted(promptPreview: "Internal brief for SA-4", blobReference: nil)
+            payload: .userPromptSubmitted(promptPreview: "Internal brief for browser-1", blobReference: nil)
         ))
         try await sessionStore.appendEvent(AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .subAgent(index: 4),
+            actorTag: browserID,
             timestamp: baseDate.addingTimeInterval(2),
-            payload: .agentResponseEmitted(responsePreview: "SA-4 result", blobReference: nil)
+            payload: .agentResponseEmitted(responsePreview: "browser-1 result", blobReference: nil)
         ))
 
         let groupMessages = try await catalog.loadUnifiedGroupConversationHistory(
             sessionID: sessionID,
-            agents: [.mainAgent, .subAgent(index: 4)]
+            agents: [.defaultRoot, browserID]
         )
         #expect(groupMessages.count == 2)
-        #expect(groupMessages.map(\.text) == ["User prompt", "SA-4 result"])
+        #expect(groupMessages.map(\.text) == ["User prompt", "browser-1 result"])
 
         let perAgentHistory = try await catalog.loadConversationHistory(
             sessionID: sessionID,
-            agents: [.subAgent(index: 4)]
+            agents: [browserID]
         )
-        #expect(perAgentHistory[.subAgent(index: 4)]?.count == 2)
+        #expect(perAgentHistory[browserID]?.count == 2)
     }
 
     private func makeGroupHistoryCatalog(tempRoot: URL) -> (JSONLSessionEventStore, SessionCatalogService) {

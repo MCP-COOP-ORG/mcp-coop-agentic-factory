@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/SystemHarnessContracts.swift
 // ROLE: Чистые контракты графа инструкций топологии харнеса и провайдера системного харнеса.
 // BOUNDARIES: Запрещены загрузка файлов датасета с диска, доступ к Bundle и обращение к AppStrings.
-// CONTEXT: Протоколы графа когнитивных маршрутов и системного харнеса для оркестрации рассуждений агента.
+// CONTEXT: Протоколы графа когнитивных маршрутов, каталога 15 ролей и пресета сессии SystemHarness.
 
 import Foundation
 
@@ -9,7 +9,7 @@ import Foundation
 
 /// Канонический тип узла в декларативном графе сборки системного промпта агента.
 package enum SystemHarnessPromptNode: Sendable, Equatable, Hashable {
-    /// Базовая системная идентичность и архитектурная роль агента (`[MA]` или `[SA]`).
+    /// Базовая системная идентичность и архитектурная роль агента.
     case agentIdentityPrompt
     /// Активные глобальные и локальные правила `<project_and_global_rules>`.
     case projectAndGlobalRules
@@ -68,34 +68,42 @@ package protocol SystemHarnessBlueprintProtocol: Sendable {
 
 /// Абстракция единого провайдера встроенного системного харнеса приложения.
 package protocol SystemHarnessProviding: Sendable {
-    func blueprint(for actorTag: AgentActorTag) -> any SystemHarnessBlueprintProtocol
-    func defaultRoleDescription(for actorTag: AgentActorTag) -> String
-    func defaultSystemPrompt(for actorTag: AgentActorTag) -> String
+    func blueprint(for actorTag: AgentInstanceID) -> any SystemHarnessBlueprintProtocol
+    func defaultRoleDescription(for actorTag: AgentInstanceID) -> String
+    func defaultSystemPrompt(for actorTag: AgentInstanceID) -> String
     func toolDefinition(for kind: AgentToolKind) -> AgentToolDefinition
     func commandSummary(for kind: AgentHarnessCommandKind) -> String
     var skillsCatalogIntroInstruction: String { get }
     var toolUseGuidelinesText: String { get }
     var maxReActIterationsReachedNotice: String { get }
-    func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String
+    func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentInstanceID) -> String
     func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind,
-                              actorTag: AgentActorTag) -> String
+                              actorTag: AgentInstanceID) -> String
     func toolUseGuidelines(for mode: AgentEngineeringMode, module: AgentModelModuleKind) -> String
     func cognitiveToolDefinition(for kind: AgentCognitiveToolKind) -> AgentToolDefinition
     var builtInSlashCommands: [SlashCommandDescriptor] { get }
     func slashCommandTemplate(for kind: BuiltInSlashCommandKind) -> String
+    var defaultSessionPreset: SystemHarnessSessionPreset { get }
+    var declaredRoleSlugs: [String] { get }
     var declaredSquadSpecs: [SystemHarnessAgentRoleSpec] { get }
-    var declaredSquadAgents: [AgentActorTag] { get }
-    func roleSpec(for actorTag: AgentActorTag) -> SystemHarnessAgentRoleSpec
-    func resolveSubagent(by identifier: String) -> SystemHarnessAgentRoleSpec?
+    var declaredSquadAgents: [AgentInstanceID] { get }
+    func roleSpec(forRoleSlug roleSlug: String) -> SystemHarnessAgentRoleSpec
+    func roleSpec(for actorTag: AgentInstanceID) -> SystemHarnessAgentRoleSpec
+    func resolveRoleBlueprint(by identifier: String) -> SystemHarnessAgentRoleSpec?
+    func searchRoleBlueprints(
+        query: String,
+        department: AgentDepartmentKind?,
+        limit: Int
+    ) -> [RoleBlueprintSearchResult]
 }
 
 package extension SystemHarnessProviding {
-    func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
+    func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentInstanceID) -> String {
         defaultSystemPrompt(for: actorTag)
     }
 
     func workflowInstructions(for mode: AgentEngineeringMode, module: AgentModelModuleKind,
-                              actorTag: AgentActorTag) -> String {
+                              actorTag: AgentInstanceID) -> String {
         ""
     }
 
@@ -115,59 +123,91 @@ package extension SystemHarnessProviding {
         ""
     }
 
+    var defaultSessionPreset: SystemHarnessSessionPreset {
+        SystemHarnessSessionPreset(
+            id: SystemHarnessSessionPreset.defaultPresetID,
+            displayName: SystemHarnessSessionPreset.defaultPresetDisplayName,
+            rootRoleSlug: AgentInstanceID.defaultRootRoleSlug,
+            availableRoleSlugs: declaredRoleSlugs,
+            maxDelegationDepth: AgentToolTokens.defaultMaxDelegationDepth
+        )
+    }
+
     var declaredSquadSpecs: [SystemHarnessAgentRoleSpec] {
-        AgentActorTag.sampleMultiAgentSquad.map { tag in
-            let graph = blueprint(for: tag)
-            return SystemHarnessAgentRoleSpec.defaultFallbackSpec(
-                for: tag,
-                description: defaultRoleDescription(for: tag),
+        let rootTag = AgentInstanceID.defaultRoot
+        let graph = blueprint(for: rootTag)
+        return [
+            SystemHarnessAgentRoleSpec.defaultFallbackSpec(
+                forRoleSlug: rootTag.roleSlug,
+                summary: defaultRoleDescription(for: rootTag),
                 allowedToolKinds: graph.allowedToolKinds,
                 enabledCommandKinds: graph.enabledCommandKinds,
                 maxReActIterations: graph.routePolicy.maxReActIterations
             )
-        }
+        ]
     }
 
-    var declaredSquadAgents: [AgentActorTag] {
-        declaredSquadSpecs.map(\.actorTag)
+    var declaredRoleSlugs: [String] {
+        declaredSquadSpecs.map(\.roleSlug)
     }
 
-    func roleSpec(for actorTag: AgentActorTag) -> SystemHarnessAgentRoleSpec {
-        if let declared = declaredSquadSpecs.first(where: { $0.actorTag == actorTag }) {
+    var declaredSquadAgents: [AgentInstanceID] {
+        declaredRoleSlugs.map { AgentInstanceID(roleSlug: $0, ordinal: AgentInstanceID.defaultOrdinal) }
+    }
+
+    func roleSpec(forRoleSlug roleSlug: String) -> SystemHarnessAgentRoleSpec {
+        if let declared = declaredSquadSpecs.first(where: {
+            $0.roleSlug.caseInsensitiveCompare(roleSlug) == .orderedSame
+        }) {
             return declared
         }
-        let graph = blueprint(for: actorTag)
+        let instanceID = AgentInstanceID(roleSlug: roleSlug)
+        let graph = blueprint(for: instanceID)
         return SystemHarnessAgentRoleSpec.defaultFallbackSpec(
-            for: actorTag,
-            description: defaultRoleDescription(for: actorTag),
+            forRoleSlug: instanceID.roleSlug,
+            summary: defaultRoleDescription(for: instanceID),
             allowedToolKinds: graph.allowedToolKinds,
             enabledCommandKinds: graph.enabledCommandKinds,
             maxReActIterations: graph.routePolicy.maxReActIterations
         )
     }
 
-    func resolveSubagent(by identifier: String) -> SystemHarnessAgentRoleSpec? {
+    func roleSpec(for actorTag: AgentInstanceID) -> SystemHarnessAgentRoleSpec {
+        roleSpec(forRoleSlug: actorTag.roleSlug)
+    }
+
+    func resolveRoleBlueprint(by identifier: String) -> SystemHarnessAgentRoleSpec? {
         let trimmed = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return nil
         }
-        let parsedSubagentTag: AgentActorTag? = {
-            guard let tag = AgentActorTag.parse(code: trimmed), tag.isSubAgent else {
-                return nil
-            }
-            return tag
-        }()
-
+        let targetSlug = AgentInstanceID(rawValue: trimmed)?.roleSlug ?? trimmed
         return declaredSquadSpecs.first { spec in
-            guard spec.actorTag.isSubAgent else {
+            spec.roleSlug.caseInsensitiveCompare(targetSlug) == .orderedSame
+                || spec.displayName.caseInsensitiveCompare(trimmed) == .orderedSame
+                || spec.id.caseInsensitiveCompare(trimmed) == .orderedSame
+        }
+    }
+
+    func searchRoleBlueprints(
+        query: String,
+        department: AgentDepartmentKind? = nil,
+        limit: Int = AgentToolTokens.defaultRoleSearchLimit
+    ) -> [RoleBlueprintSearchResult] {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let clampedLimit = max(1, limit)
+        let filtered = declaredSquadSpecs.filter { spec in
+            if let department, spec.department != department {
                 return false
             }
-            if let parsedSubagentTag, spec.actorTag == parsedSubagentTag {
+            guard !normalizedQuery.isEmpty else {
                 return true
             }
-            return spec.roleSlug.caseInsensitiveCompare(trimmed) == .orderedSame
-                || spec.actorTag.code.caseInsensitiveCompare(trimmed) == .orderedSame
-                || spec.actorTag.bracketedBadge.caseInsensitiveCompare(trimmed) == .orderedSame
+            return spec.roleSlug.lowercased().contains(normalizedQuery)
+                || spec.displayName.lowercased().contains(normalizedQuery)
+                || spec.summary.lowercased().contains(normalizedQuery)
+                || spec.department.rawValue.lowercased().contains(normalizedQuery)
         }
+        return Array(filtered.prefix(clampedLimit)).map { $0.makeSearchResult() }
     }
 }

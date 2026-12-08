@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/AgentKernelMultiSessionIsolationTests.swift
 // ROLE: Тесты физической изоляции нескольких параллельных чат-сессий в AgentKernel и точечной отмены по sessionID.
 // BOUNDARIES: Без сетевых запросов и GUI; все журналы и манифесты изолированы во временной директории.
-// CONTEXT: Проверяет инварианты Фазы 0 (Итерация 1) против перекрёстной записи в events-MA.jsonl и глобальной отмены.
+// CONTEXT: Проверяет инварианты изоляции против перекрёстной записи в events-coordinator-1.jsonl и глобальной отмены.
 
 import CommonFoundation
 import Domain
@@ -49,7 +49,7 @@ struct AgentKernelMultiSessionIsolationTests {
             sessionID: sessionB.sessionID,
             emitOfflineAcknowledgementLog: false
         )
-        _ = try await env.kernel.beginAgentTurnExecution(sessionID: sessionB.sessionID, actorTag: .mainAgent)
+        _ = try await env.kernel.beginAgentTurnExecution(sessionID: sessionB.sessionID, actorTag: .defaultRoot)
         await env.kernel.cancelActiveTurnExecutions(sessionID: sessionB.sessionID)
 
         let stateB = await env.kernel.state(for: sessionB.sessionID)
@@ -85,7 +85,7 @@ struct AgentKernelMultiSessionIsolationTests {
             readCacheStore: env.kernel.readCacheStore
         )
         let manifest = AgentManifestDescriptor.defaultManifest(
-            for: .mainAgent,
+            for: .defaultRoot,
             using: DefaultSystemHarnessProvider.shared,
             updatedAt: Date()
         )
@@ -131,11 +131,11 @@ struct AgentKernelMultiSessionIsolationTests {
     ) async throws {
         let eventsA = try await env.kernel.catalogService.sessionStore.loadEvents(
             sessionID: sessionAID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let eventsB = try await env.kernel.catalogService.sessionStore.loadEvents(
             sessionID: sessionBID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let manifestB = try await env.kernel.catalogService.sessionStore.loadManifest(sessionID: sessionBID)
 
@@ -171,23 +171,23 @@ struct AgentKernelMultiSessionIsolationTests {
         try await env.kernel.emitRuntimeLog(
             sessionID: sessionA.sessionID,
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Log strictly for A"
         )
         try await env.kernel.emitRuntimeLog(
             sessionID: sessionB.sessionID,
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Log strictly for B"
         )
 
         let eventsA = try await env.kernel.catalogService.sessionStore.loadEvents(
             sessionID: sessionA.sessionID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let eventsB = try await env.kernel.catalogService.sessionStore.loadEvents(
             sessionID: sessionB.sessionID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
 
         #expect(eventsA.contains {
@@ -284,7 +284,7 @@ struct AgentKernelMultiSessionIsolationTests {
         _ = try await env.kernel.restoreOrBootstrapSession(preferredSessionID: manifestA.sessionID)
         _ = try await env.kernel.restoreOrBootstrapSession(preferredSessionID: manifestB.sessionID)
 
-        _ = try await env.kernel.beginAgentTurnExecution(sessionID: manifestA.sessionID, actorTag: .mainAgent)
+        _ = try await env.kernel.beginAgentTurnExecution(sessionID: manifestA.sessionID, actorTag: .defaultRoot)
         let isolatedB = try await env.kernel.ensureIsolatedSnapshotIfProjectCheckoutBusy(
             sessionID: manifestB.sessionID
         )
@@ -296,7 +296,7 @@ struct AgentKernelMultiSessionIsolationTests {
         let stateA = await env.kernel.state(for: manifestA.sessionID)
         #expect(stateA.activeAuthority?.checkoutContext?.isolationMode == .directCheckout)
 
-        await env.kernel.endAgentTurnExecution(sessionID: manifestA.sessionID, actorTag: .mainAgent)
+        await env.kernel.endAgentTurnExecution(sessionID: manifestA.sessionID, actorTag: .defaultRoot)
         try await env.kernel.deleteSession(sessionID: manifestB.sessionID)
         #expect(!FileManager.default.fileExists(atPath: worktreePath))
     }
@@ -358,7 +358,7 @@ struct AgentKernelMultiSessionIsolationTests {
         #expect(checkpointMeta?.byteCount == Data("original-content".utf8).count)
         #expect(checkpointMeta?.originalSHA256Hex != nil)
 
-        _ = try await env.kernel.beginAgentTurnExecution(sessionID: s1.sessionID, actorTag: .mainAgent)
+        _ = try await env.kernel.beginAgentTurnExecution(sessionID: s1.sessionID, actorTag: .defaultRoot)
         let s2 = try await env.kernel.bootstrapSession(title: "Idle-Old")
         try await env.kernel.recordAgentResponse("Keep s2 non-empty", sessionID: s2.sessionID)
         let s3 = try await env.kernel.bootstrapSession(title: "Idle-New")
@@ -369,7 +369,7 @@ struct AgentKernelMultiSessionIsolationTests {
         #expect(loadedIDs.contains(s3.sessionID))
 
         try Data("mutated-content".utf8).write(to: trackedURL)
-        await env.kernel.endAgentTurnExecution(sessionID: s1.sessionID, actorTag: .mainAgent)
+        await env.kernel.endAgentTurnExecution(sessionID: s1.sessionID, actorTag: .defaultRoot)
         try await env.kernel.rollbackToUserPrompt(sessionID: s1.sessionID, eventID: turnID, revertFileChanges: true)
         #expect(try String(contentsOf: trackedURL, encoding: .utf8) == "original-content")
     }

@@ -1,5 +1,5 @@
 // ABOUTME: DomainTests/CatalogsAndRoutingTests.swift
-// ROLE: Модульные тесты каталога моделей LLM, фолбэков [THK]/[DEC]/[EXC], связывания харнеса и стейта плиток.
+// ROLE: Модульные тесты каталога моделей LLM, фолбэков Think/Decide/Execute, связывания харнеса и стейта плиток.
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и сетевой ввод-вывод.
 // CONTEXT: .context/entities/modules/mod-domain.md
 
@@ -40,19 +40,19 @@ struct LLMModelCatalogConfigurationTests {
     }
 
     @Test
-    func `Суб-агент наследует цепочку выполнения [EXC] от главного оркестратора [MA]`() {
+    func `Дочерний агент наследует цепочку выполнения Execute от корневого координатора`() {
         let mainExec = makeModel(title: "Main Executor", tag: .execution)
         let config = LLMModelCatalogConfiguration(
             models: [mainExec],
             moduleChainsByAgent: [
-                AgentActorTag.mainAgent.code: [
+                AgentInstanceID.defaultRoot.code: [
                     AgentModelModuleKind.execution.rawValue: [mainExec.id]
                 ]
             ]
         )
 
-        let subAgentTag = AgentActorTag.subAgent(index: 1)
-        let resolved = config.resolvedActiveChain(for: subAgentTag, module: .execution)
+        let childAgentID = AgentInstanceID(roleSlug: "implementer", ordinal: 1)
+        let resolved = config.resolvedActiveChain(for: childAgentID, module: .execution)
         #expect(resolved.count == 1)
         #expect(resolved.first?.id == mainExec.id)
     }
@@ -60,19 +60,19 @@ struct LLMModelCatalogConfigurationTests {
     @Test
     func `Пользовательская цепочка агента переопределяет дефолтное наследование`() {
         let defaultModel = makeModel(title: "Default Model", tag: .thinking, isDefault: true)
-        let customModel = makeModel(title: "Custom Subagent Model", tag: .execution)
+        let customModel = makeModel(title: "Custom Agent Model", tag: .execution)
 
-        let subAgentTag = AgentActorTag.subAgent(index: 1)
+        let childAgentID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
         let config = LLMModelCatalogConfiguration(
             models: [defaultModel, customModel],
             moduleChainsByAgent: [
-                subAgentTag.code: [
+                childAgentID.code: [
                     AgentModelModuleKind.execution.rawValue: [customModel.id]
                 ]
             ]
         )
 
-        let resolved = config.resolvedActiveChain(for: subAgentTag, module: .execution)
+        let resolved = config.resolvedActiveChain(for: childAgentID, module: .execution)
         #expect(resolved.map(\.id) == [customModel.id])
     }
 }
@@ -131,10 +131,10 @@ struct HarnessCatalogSnapshotTests {
     @Test
     func `Синхронизирует привязки сущностей харнеса в каталоге агентов`() {
         let manifest = AgentManifestDescriptor(
-            id: "MA",
-            actorTag: .mainAgent,
-            name: "Orchestrator",
-            description: "Main Agent",
+            id: AgentInstanceID.defaultRoot.id,
+            actorTag: .defaultRoot,
+            name: "Coordinator",
+            description: "Root Coordinator",
             systemPrompt: "Base prompt"
         )
         var catalog = AgentCatalogConfiguration(agents: [manifest])
@@ -145,7 +145,7 @@ struct HarnessCatalogSnapshotTests {
 
         catalog.applyHarnessBindings(from: snapshot, disabledHarnessIDs: Set(["rule_1"]))
 
-        let updated = catalog.manifest(for: .mainAgent)
+        let updated = catalog.manifest(for: .defaultRoot)
         #expect(updated?.boundSkills == ["SwiftSkill"])
         #expect(updated?.boundRules.isEmpty == true)
         #expect(updated?.disabledHarnessIDs == ["rule_1"])
@@ -303,27 +303,27 @@ struct InfoTileListStateTests {
         let globalCatalog = LLMModelCatalogConfiguration(
             models: [hydrogen, gemma],
             moduleChainsByAgent: [
-                AgentActorTag.mainAgent.code: [AgentModelModuleKind.thinking.rawValue: [gemma.id]]
+                AgentInstanceID.defaultRoot.code: [AgentModelModuleKind.thinking.rawValue: [gemma.id]]
             ]
         )
 
         // Без сессионных переопределений игнорирует устаревшую глобальную цепочку и использует автоподбор по роли.
         let autoCatalog = globalCatalog.applyingSessionOverrides(nil)
-        #expect(autoCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [
+        #expect(autoCatalog.resolvedActiveChain(for: .defaultRoot, module: .thinking).map(\.id) == [
             hydrogen.id,
             gemma.id
         ])
 
         // Явный выбор сессии (только Hydrogen) переопределяет автоподбор.
         let sessionCatalog = globalCatalog.applyingSessionOverrides([
-            AgentActorTag.mainAgent.code: [AgentModelModuleKind.thinking.rawValue: [hydrogen.id]]
+            AgentInstanceID.defaultRoot.code: [AgentModelModuleKind.thinking.rawValue: [hydrogen.id]]
         ])
-        #expect(sessionCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking).map(\.id) == [hydrogen.id])
+        #expect(sessionCatalog.resolvedActiveChain(for: .defaultRoot, module: .thinking).map(\.id) == [hydrogen.id])
 
         // Явно отключённый слот ([]) в сессии остаётся пустым и не откатывается к автоподбору.
         let disconnectedCatalog = globalCatalog.applyingSessionOverrides([
-            AgentActorTag.mainAgent.code: [AgentModelModuleKind.thinking.rawValue: []]
+            AgentInstanceID.defaultRoot.code: [AgentModelModuleKind.thinking.rawValue: []]
         ])
-        #expect(disconnectedCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking).isEmpty)
+        #expect(disconnectedCatalog.resolvedActiveChain(for: .defaultRoot, module: .thinking).isEmpty)
     }
 }

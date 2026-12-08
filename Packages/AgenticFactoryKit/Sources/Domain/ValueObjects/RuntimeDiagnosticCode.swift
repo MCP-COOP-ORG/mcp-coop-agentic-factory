@@ -5,7 +5,7 @@
 
 private enum RuntimeDiagnosticTokens {
     static let llmNoModelConfigured =
-        "No model connected to [THK] module. Click + on the [THK] tile or open Settings -> Models to add a model."
+        "No model connected to Think module. Click + on the Think tile or open Settings -> Models to add a model."
     static let rateLimitPrefix = "Rate-Limit Mode: \""
     static let rateLimitRotatedInfix = "\" is in quota window, rotating immediately to ready model \""
     static let rateLimitRotatedSuffix = "\"."

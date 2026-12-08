@@ -1,6 +1,6 @@
 // ABOUTME: EngineSandbox/ShellInspection/ShellCommandRiskAnalyzer+PathAndWrappers.swift
 // ROLE: Лексическая проверка границ путей, разворачивание обёрток env/xargs/shell и канонизация алиасов macOS.
-// BOUNDARIES: Запрещены запуск внешних процессов, файловые I/O мутации и обращение к LLM-классификатору [DEC].
+// BOUNDARIES: Запрещены запуск внешних процессов, файловые I/O мутации и обращение к LLM-классификатору Decide.
 // CONTEXT: Выделенное расширение ShellCommandRiskAnalyzer в модуле EngineSandbox для соблюдения лимита размера файлов.
 
 import Domain

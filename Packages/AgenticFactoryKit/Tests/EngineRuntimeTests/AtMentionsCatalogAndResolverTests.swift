@@ -116,7 +116,7 @@ struct AtMentionsCatalogAndResolverTests {
         )
         #expect(projectCatalog.allCandidates.contains { $0.badge == .subagent && $0.insertionToken == "explorer" })
         #expect(!projectCatalog.allCandidates.contains {
-            if case .subagent(.mainAgent, _, _, _) = $0.target {
+            if case .subagent(.defaultRoot, _, _, _) = $0.target {
                 return true
             }
             return false
@@ -180,7 +180,7 @@ struct AtMentionsCatalogAndResolverTests {
         let readOnlyDirective = AtMentionPassportBuilders.buildSubagentDirective(
             delegatedSubagents: [
                 .subagent(
-                    actorTag: .subAgent(index: 1),
+                    actorTag: AgentInstanceID(roleSlug: "explorer", ordinal: 1),
                     roleSlug: "explorer",
                     displayName: "Explorer",
                     allowsFilesystemWrite: false
@@ -239,7 +239,7 @@ struct AtMentionsCatalogAndResolverTests {
             AtMentionResolutionRequest(
                 promptText: "Check @Clean.swift @con-cache @explorer and @missing.swift",
                 explicitAttachments: attachments, catalogSnapshot: setup.catalog,
-                workspaceAuthority: setup.authority, sessionID: sessionID, actorTag: .mainAgent,
+                workspaceAuthority: setup.authority, sessionID: sessionID, actorTag: .defaultRoot,
                 contextGraphMode: .enabled, contextGraphSnapshot: setup.graph, blocksMutatingToolsInTurn: false
             )
         )
@@ -332,7 +332,7 @@ struct AtMentionsCatalogAndResolverTests {
         for entry in outcome.preloadedReadCacheEntries {
             readCacheStore.seedPreloadedRead(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 toolName: entry.toolName,
                 targetKey: entry.targetKey,
                 content: entry.outputContent,
@@ -343,7 +343,7 @@ struct AtMentionsCatalogAndResolverTests {
         let cleanEntry = try #require(
             outcome.preloadedReadCacheEntries.first { $0.toolName == AgentToolTokens.readFileToolName }
         )
-        let thinkingBranch = AgentBranchCacheKey(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .thinking)
+        let thinkingBranch = AgentBranchCacheKey(sessionID: sessionID, actorTag: .defaultRoot, moduleKind: .thinking)
         let fileDedup = readCacheStore.deduplicateIfUnchanged(
             branch: thinkingBranch,
             stepIndex: 1,

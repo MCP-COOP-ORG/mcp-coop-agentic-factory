@@ -34,7 +34,7 @@ package extension SessionArtifactStore {
     func extractAndStoreResponseArtifacts(
         from responseText: String,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) -> [AgentArtifactItem] {
         let trimmed = responseText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

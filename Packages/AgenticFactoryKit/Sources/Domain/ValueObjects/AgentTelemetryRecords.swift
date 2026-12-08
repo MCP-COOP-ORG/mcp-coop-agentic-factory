@@ -244,7 +244,7 @@ package struct AgentSessionTelemetrySnapshot: Codable, Sendable, Equatable, Hash
     }
 
     package static func empty(sessionID: UUID = UUID(),
-                              agentActor: AgentActorTag = .mainAgent) -> AgentSessionTelemetrySnapshot {
+                              agentActor: AgentInstanceID = .defaultRoot) -> AgentSessionTelemetrySnapshot {
         AgentSessionTelemetrySnapshot(sessionID: sessionID, agentActor: agentActor, turns: [])
     }
 

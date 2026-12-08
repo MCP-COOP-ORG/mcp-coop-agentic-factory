@@ -269,7 +269,7 @@ package enum GitStatusOutputParser: Sendable {
             addedLines: addedLines,
             deletedLines: deletedLines,
             timestamp: timestamp,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceRootPath: workspaceRootPath
         )
     }

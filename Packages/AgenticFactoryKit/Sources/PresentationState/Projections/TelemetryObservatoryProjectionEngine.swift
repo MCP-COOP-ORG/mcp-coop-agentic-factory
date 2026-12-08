@@ -213,10 +213,10 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
 
         // Сортируем ключи, чтобы [MA] всегда обрабатывался первым и задавал канонический turnID и promptPreview.
         let orderedActors = telemetryByAgent.keys.sorted { lhs, rhs in
-            if lhs == .mainAgent {
+            if lhs.isDefaultRoot {
                 return true
             }
-            if rhs == .mainAgent {
+            if rhs.isDefaultRoot {
                 return false
             }
             return lhs.code < rhs.code
@@ -377,7 +377,7 @@ package enum TelemetryObservatoryProjectionEngine: Sendable {
             case .byAgent:
                 key = step.agentActor.code
                 kind = .agent(step.agentActor)
-                name = step.agentActor.bracketedBadge
+                name = step.agentActor.displayLabel
             case .byModel:
                 key = LLMModelCapabilitiesTokens.makeModelKey(provider: step.providerKind, modelID: step.modelID)
                 kind = .model(modelKey: key, providerKind: step.providerKind)

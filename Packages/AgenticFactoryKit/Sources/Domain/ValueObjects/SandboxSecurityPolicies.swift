@@ -137,7 +137,7 @@ package struct ZeroSecretServiceBinding: Identifiable, Codable, Sendable, Equata
 
 // MARK: - Политики сети и браузера проекта
 
-/// Политика обработки загрузок файлов в изолированном браузере `[SA-4]`.
+/// Политика обработки загрузок файлов в изолированном браузере Browser.
 package enum BrowserDownloadPolicy: String, Codable, CaseIterable, Identifiable, Sendable, Equatable, Hashable {
     case denyAll
     case quarantineWithApproval
@@ -151,7 +151,7 @@ package enum BrowserDownloadPolicy: String, Codable, CaseIterable, Identifiable,
     }
 }
 
-/// Проектная политика сетевого выхода (Egress) и правил `[SA-4]` браузера.
+/// Проектная политика сетевого выхода (Egress) и правил изолированного браузера Browser.
 package struct ProjectSecurityPolicy: Sendable, Equatable, Hashable {
     package static let defaultValue = ProjectSecurityPolicy()
 

@@ -79,7 +79,7 @@ struct HookPipelineTests {
         )
         let scratchPayload = AgentHookPayload(
             sessionID: scratchAuth.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             eventKind: .sessionStart,
             workspaceAuthority: scratchAuth
         )
@@ -102,7 +102,7 @@ struct HookPipelineTests {
         )
         let projectPayload = AgentHookPayload(
             sessionID: projectAuth.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             eventKind: .sessionStart,
             workspaceAuthority: projectAuth
         )
@@ -134,7 +134,7 @@ struct HookPipelineTests {
         )
         let payload = AgentHookPayload(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             eventKind: .preToolUse,
             workspaceAuthority: authority,
             targetRelativePath: "Sources/App.swift"
@@ -263,7 +263,7 @@ struct HookPipelineTests {
         )
         let payload = AgentHookPayload(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             eventKind: .userPromptSubmit,
             workspaceAuthority: authority,
             userPrompt: "Refactor parser"
@@ -337,7 +337,7 @@ struct HookPipelineTests {
         )
         let context = AgentToolExecutionContext(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: authority
         )
         let call = AgentToolCall(id: "call-1", toolName: "read_file", argumentsJSON: #"{"path":"README.md"}"#)

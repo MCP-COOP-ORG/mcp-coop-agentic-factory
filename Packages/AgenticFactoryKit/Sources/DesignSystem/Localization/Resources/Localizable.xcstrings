@@ -1,96 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "orchestration.pipeline.department.discovery": {
-      "comment": "Pipeline Research & Discovery department ribbon header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Research & Discovery"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Исследование и анализ"
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.department.engineering": {
-      "comment": "Pipeline Engineering department ribbon header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engineering"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разработка"
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.department.management": {
-      "comment": "Pipeline Management department ribbon header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Management"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Управление"
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.department.management.description": {
-      "comment": "Pipeline Management department ribbon description",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Main orchestrator [MA] coordinating subagent departments, active harness categories, and cascade stop."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Главный оркестратор [MA]: координирует департаменты субагентов, активный харнесс и каскадную остановку."
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.department.qaAudit": {
-      "comment": "Pipeline QA & Audit department ribbon header",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "QA & Audit"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "QA и аудит"
-          }
-        }
-      }
-    },
     "atMention.badge.artifact": {
       "comment": "Localized badge label for ART @-mention",
       "extractionState": "manual",
@@ -724,13 +634,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "about:blank — Waiting for [SA-4] navigation"
+            "value": "about:blank — Waiting for Browser Operator navigation"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "about:blank — Ожидание навигации [SA-4]"
+            "value": "about:blank — Ожидание навигации Browser Operator"
           }
         }
       }
@@ -958,13 +868,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "[SA-4] Hardened Browser"
+            "value": "Hardened Browser"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "[SA-4] Защищённый браузер"
+            "value": "Защищённый браузер"
           }
         }
       }
@@ -1346,6 +1256,40 @@
         }
       }
     },
+    "chat.timeline.anchorGroupPreviewCounter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ из %lld"
+          }
+        }
+      }
+    },
+    "chat.timeline.anchorPreviewCounter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld из %lld"
+          }
+        }
+      }
+    },
     "chat.timeline.copyPath": {
       "extractionState": "manual",
       "localizations": {
@@ -1616,6 +1560,23 @@
         }
       }
     },
+    "chat.timeline.scrollToBottomTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll to bottom"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прокрутить вниз"
+          }
+        }
+      }
+    },
     "diagnostics.artifacts.deleteCancelAction": {
       "localizations": {
         "en": {
@@ -1826,6 +1787,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завершить сессию браузера"
+          }
+        }
+      }
+    },
+    "diagnostics.evalCases.flagForRegression": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flag for regression"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить в регрессию"
+          }
+        }
+      }
+    },
+    "diagnostics.evalCases.savedToRegression": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to regression"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено в регрессию"
           }
         }
       }
@@ -2536,6 +2531,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вложение"
+          }
+        }
+      }
+    },
+    "domain.artifactKind.handoff.title": {
+      "comment": "Title for handoff artifact category",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handoff"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хэндофф"
           }
         }
       }
@@ -7342,6 +7355,23 @@
         }
       }
     },
+    "orchestration.harness.agents.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coordinator and specialist role configuration: bound Rules/Skills/Hooks/MCP counts, token budget, and permissions (RO/Write)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация координатора и ролей-специалистов: счётчики привязанных Rules/Skills/Hooks/MCP, бюджет токенов и права (RO/Write)."
+          }
+        }
+      }
+    },
     "orchestration.harness.emptySubtitle": {
       "extractionState": "manual",
       "localizations": {
@@ -7376,6 +7406,23 @@
         }
       }
     },
+    "orchestration.harness.hooks.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deterministic lifecycle hooks (SessionStart → PreInvocation → PreToolUse → PostToolUse → Stop) executing local commands."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детерминированные lifecycle-хуки оркестратора (SessionStart → PreInvocation → PreToolUse → PostToolUse → Stop), выполняющие локальные команды."
+          }
+        }
+      }
+    },
     "orchestration.harness.hooksGroup": {
       "extractionState": "manual",
       "localizations": {
@@ -7389,6 +7436,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Хуки"
+          }
+        }
+      }
+    },
+    "orchestration.harness.mcp.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External and local Model Context Protocol servers: connection status, transport (HTTP/STDIO), available tools, and activation toggle."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внешние и локальные Model Context Protocol серверы: статус подключения, транспорт (HTTP/STDIO), число инструментов и тумблер активации."
+          }
+        }
+      }
+    },
+    "orchestration.harness.rules.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persistent system instructions (AGENTS.md and project rules) loaded into the selected agent's context with token budget tracking."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Постоянные системные инструкции (AGENTS.md и проектные правила), подгружаемые в контекст выбранного агента с контролем бюджета токенов."
           }
         }
       }
@@ -7423,6 +7504,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Возможности Harness"
+          }
+        }
+      }
+    },
+    "orchestration.harness.skills.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modular skill instructions (SKILL.md) attached on demand without bloating the system prompt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модульные инструкции навыков (SKILL.md), подключаемые к агенту по требованию без раздувания системного промпта."
           }
         }
       }
@@ -7559,6 +7657,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "Стоп"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.discovery": {
+      "comment": "Pipeline Research & Discovery department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Research & Discovery"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исследование и анализ"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.engineering": {
+      "comment": "Pipeline Engineering department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engineering"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разработка"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.management": {
+      "comment": "Pipeline Management department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Management"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.management.description": {
+      "comment": "Pipeline Management department ribbon description",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coordinator orchestrating subagent departments, active harness categories, and cascade stop."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Координатор: управляет департаментами субагентов, активным харнессом и каскадной остановкой."
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.department.qaAudit": {
+      "comment": "Pipeline QA & Audit department ribbon header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QA & Audit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QA и аудит"
           }
         }
       }
@@ -7746,6 +7934,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Цикл"
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.models.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cognitive model chain for Thinking, Decision, and Execution stages."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когнитивная цепочка моделей оркестратора для этапов мышления, принятия решений и исполнения."
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.models.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Models"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модели"
           }
         }
       }
@@ -8090,6 +8312,40 @@
         }
       }
     },
+    "orchestration.pipeline.subagents.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autonomous subagent squad and specialist roles. Shows live status; click an active subagent to open its inspector."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автономный отряд субагентов и ролей-специалистов. Показывает живой статус; клик по активному субагенту открывает инспектор."
+          }
+        }
+      }
+    },
+    "orchestration.pipeline.subagents.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subagents"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Субагенты"
+          }
+        }
+      }
+    },
     "orchestration.subagent.noBrief": {
       "extractionState": "manual",
       "localizations": {
@@ -8154,6 +8410,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Чтение из кэша"
+          }
+        }
+      }
+    },
+    "orchestration.telemetry.cacheTagFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache: %d%%"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кэш: %d%%"
           }
         }
       }
@@ -8277,176 +8550,6 @@
         }
       }
     },
-    "orchestration.harness.agents.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Main orchestrator [MA] and subagent [SA-1..4] configuration: bound Rules/Skills/Hooks/MCP counts, token budget, and permissions (RO/Write)."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Конфигурация главного оркестратора [MA] и субагентов [SA-1..4]: счётчики привязанных Rules/Skills/Hooks/MCP, бюджет токенов и права (RO/Write)."
-          }
-        }
-      }
-    },
-    "orchestration.harness.hooks.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deterministic lifecycle hooks (SessionStart → PreInvocation → PreToolUse → PostToolUse → Stop) executing local commands."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Детерминированные lifecycle-хуки оркестратора (SessionStart → PreInvocation → PreToolUse → PostToolUse → Stop), выполняющие локальные команды."
-          }
-        }
-      }
-    },
-    "orchestration.harness.mcp.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "External and local Model Context Protocol servers: connection status, transport (HTTP/STDIO), available tools, and activation toggle."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Внешние и локальные Model Context Protocol серверы: статус подключения, транспорт (HTTP/STDIO), число инструментов и тумблер активации."
-          }
-        }
-      }
-    },
-    "orchestration.harness.rules.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Persistent system instructions (AGENTS.md and project rules) loaded into the selected agent's context with token budget tracking."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Постоянные системные инструкции (AGENTS.md и проектные правила), подгружаемые в контекст выбранного агента с контролем бюджета токенов."
-          }
-        }
-      }
-    },
-    "orchestration.harness.skills.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modular skill instructions (SKILL.md) attached on demand without bloating the system prompt."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модульные инструкции навыков (SKILL.md), подключаемые к агенту по требованию без раздувания системного промпта."
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.models.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cognitive model chain for Thinking, Decision, and Execution stages."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Когнитивная цепочка моделей оркестратора для этапов мышления, принятия решений и исполнения."
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.models.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Models"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модели"
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.subagents.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autonomous subagent squad ([SA-1..4]) and specialist roles. Shows live status; click an active subagent to open its inspector."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Автономный отряд субагентов ([SA-1..4]) и ролей-специалистов. Показывает живой статус; клик по активному субагенту открывает инспектор."
-          }
-        }
-      }
-    },
-    "orchestration.pipeline.subagents.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Subagents"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Субагенты"
-          }
-        }
-      }
-    },
-    "orchestration.telemetry.cacheTagFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cache: %d%%"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кэш: %d%%"
-          }
-        }
-      }
-    },
     "orchestration.telemetry.emptyTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -8464,23 +8567,6 @@
         }
       }
     },
-    "orchestration.telemetry.models.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Token usage and KV-cache hit rate per session model. Outer ring shows session/quota share; inner ring shows Cache Hit %."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Телеметрия расхода токенов и попаданий в KV-кэш по каждой модели сессии. Внешнее кольцо — доля сессии/квоты, внутреннее — Cache Hit %."
-          }
-        }
-      }
-    },
     "orchestration.telemetry.inputTokens": {
       "extractionState": "manual",
       "localizations": {
@@ -8494,6 +8580,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Входные токены"
+          }
+        }
+      }
+    },
+    "orchestration.telemetry.models.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token usage and KV-cache hit rate per session model. Outer ring shows session/quota share; inner ring shows Cache Hit %."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Телеметрия расхода токенов и попаданий в KV-кэш по каждой модели сессии. Внешнее кольцо — доля сессии/квоты, внутреннее — Cache Hit %."
           }
         }
       }
@@ -10130,6 +10233,380 @@
         }
       }
     },
+    "settings.evalCases.autoCapture.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically save undo rollbacks, agent loops, and tool schema failures."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически сохранять откаты Undo, зацикливания и ошибки схем инструментов."
+          }
+        }
+      }
+    },
+    "settings.evalCases.autoCapture.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-capture regression cases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Авто-захват регрессионных кейсов"
+          }
+        }
+      }
+    },
+    "settings.evalCases.button.clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear All"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить все"
+          }
+        }
+      }
+    },
+    "settings.evalCases.button.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить"
+          }
+        }
+      }
+    },
+    "settings.evalCases.button.export": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export JSONL"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт JSONL"
+          }
+        }
+      }
+    },
+    "settings.evalCases.detailsToggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details & Tool Trace"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детали и трассировка"
+          }
+        }
+      }
+    },
+    "settings.evalCases.empty.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flag runtime logs in Diagnostics or enable auto-capture to collect regression cases."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмечайте записи в диагностике или включите авто-захват для сбора регрессионных кейсов."
+          }
+        }
+      }
+    },
+    "settings.evalCases.empty.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No evaluation cases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кейсов оценки пока нет"
+          }
+        }
+      }
+    },
+    "settings.evalCases.export.successMessageFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved regression dataset to %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Регрессионный набор сохранён в %@"
+          }
+        }
+      }
+    },
+    "settings.evalCases.export.successTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSONL Export Ready"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт JSONL выполнен"
+          }
+        }
+      }
+    },
+    "settings.evalCases.filter.all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все"
+          }
+        }
+      }
+    },
+    "settings.evalCases.filteredEmpty.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching evaluation cases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подходящих кейсов оценки"
+          }
+        }
+      }
+    },
+    "settings.evalCases.label.diagnostic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диагностика"
+          }
+        }
+      }
+    },
+    "settings.evalCases.label.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметка"
+          }
+        }
+      }
+    },
+    "settings.evalCases.label.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prompt"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрос"
+          }
+        }
+      }
+    },
+    "settings.evalCases.label.toolTrace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool Trace"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трассировка инструментов"
+          }
+        }
+      }
+    },
+    "settings.evalCases.origin.foremanLoop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loop"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цикл"
+          }
+        }
+      }
+    },
+    "settings.evalCases.origin.manual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вручную"
+          }
+        }
+      }
+    },
+    "settings.evalCases.origin.toolSchemaError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool Error"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка инструмента"
+          }
+        }
+      }
+    },
+    "settings.evalCases.origin.undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откат"
+          }
+        }
+      }
+    },
+    "settings.evalCases.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review captured regression cases, configure auto-capture, and export JSONL datasets for offline evaluation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотр зафиксированных регрессионных кейсов, настройка авто-захвата и экспорт JSONL для офлайн-оценки."
+          }
+        }
+      }
+    },
+    "settings.evalCases.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eval Cases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кейсы оценки"
+          }
+        }
+      }
+    },
     "settings.general.subtitle": {
       "comment": "Subtitle description on the General settings page",
       "extractionState": "manual",
@@ -10968,6 +11445,584 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без ограничений"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.badge.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.badge.notVerified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not verified"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не проверена"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.badge.verified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверена"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.badge.verifiedLatencyFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified · %lld ms"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверена · %lld мс"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.badge.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предупреждение"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.button.apply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply Model"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить модель"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.button.applyAnyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply Anyway"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно применить"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.button.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.button.verify": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.checkingHeaderFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking readiness for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка готовности для %@"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.detailsToggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technical details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Технические детали"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.authenticationFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication failed. Check your API key."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка аутентификации. Проверьте API-ключ."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Readiness check was cancelled."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка готовности отменена."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.emptyResponse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model returned an empty response."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель вернула пустой ответ."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.invalidDecisionOutput": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decision routing output format was invalid."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некорректный формат вывода маршрутизации решений."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.invalidEndpoint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider endpoint URL is invalid."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некорректный URL эндпоинта провайдера."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.invalidPlanFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structured planning output format was invalid."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некорректный формат структурированного плана."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.invalidToolArguments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool call arguments did not match the schema."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аргументы вызова инструмента не соответствуют схеме."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.missingAPIKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API key is missing."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отсутствует API-ключ."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.missingParallelToolCalls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model did not emit parallel tool calls when requested."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель не выполнила параллельный вызов инструментов по запросу."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.networkError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network connection error."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка сетевого подключения."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.providerError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider returned an error."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Провайдер вернул ошибку."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.rateLimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate limit exceeded by provider."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Превышен лимит запросов провайдера."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.failure.timeout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request timed out."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Превышено время ожидания ответа."
+          }
+        }
+      }
+    },
+    "settings.models.readiness.latencyMsFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ms"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld мс"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.step.connectivity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectivity & Auth"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение и авторизация"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.step.decisionRouting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decision Routing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маршрутизация решений"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.step.parallelToolCalling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parallel Tool Calling"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параллельный вызов инструментов"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.step.structuredPlanning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structured Planning"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Структурированное планирование"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.step.toolSchemaCompliance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool Schema Compliance"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соответствие схеме инструментов"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.verdict.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Readiness check failed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка готовности не пройдена"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.verdict.passedFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готова для %@"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.verdict.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready with warnings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готова с предупреждениями"
+          }
+        }
+      }
+    },
+    "settings.models.readiness.verifyTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify model readiness"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить готовность модели"
           }
         }
       }
@@ -13838,13 +14893,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Orchestrator"
+            "value": "Coordinator"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оркестратор"
+            "value": "Координатор"
           }
         }
       }
@@ -13856,13 +14911,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delegated specialist worker #%d operating within a scoped task brief."
+            "value": "Delegated specialist %@ operating within a scoped task brief."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Делегированный профильный субагент №%d с изолированным контекстом задачи."
+            "value": "Делегированный профильный специалист %@ с изолированным контекстом задачи."
           }
         }
       }
@@ -13874,13 +14929,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subagent #%d"
+            "value": "Specialist %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Субагент №%d"
+            "value": "Специалист %@"
           }
         }
       }
@@ -15684,13 +16739,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open live [SA-4] hardened browser session"
+            "value": "Open live hardened browser session"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открыть живое окно защищённого браузера [SA-4]"
+            "value": "Открыть живое окно защищённого браузера"
           }
         }
       }
@@ -16847,6 +17902,24 @@
         }
       }
     },
+    "workspace.output.tool.completeHandoff": {
+      "comment": "Action title when agent publishes a structured handoff",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Published handoff"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Опубликован хэндофф"
+          }
+        }
+      }
+    },
     "workspace.output.tool.edit": {
       "comment": "Tool execution verb for file editing",
       "extractionState": "manual",
@@ -16933,6 +18006,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск по файлам"
+          }
+        }
+      }
+    },
+    "workspace.output.tool.searchRoleBlueprints": {
+      "comment": "Action title when agent searches role blueprints",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searched role blueprints"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск чертежей ролей"
           }
         }
       }
@@ -18091,13 +19182,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scoped task brief from [MA] Orchestrator"
+            "value": "Scoped task brief from Coordinator"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Целевое задание от оркестратора [MA]"
+            "value": "Целевое задание от Координатора"
           }
         }
       }
@@ -18235,13 +19326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subagents are orchestrated by [MA] via delegate_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle."
+            "value": "Subagents are orchestrated by Coordinator via delegate_subagent. Inspect this specialist's live trace and scoped context, or manage its session lifecycle."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Субагенты управляются оркестратором [MA] через delegate_subagent. Просматривайте живой лог и целевой контекст специалиста или управляйте его памятью."
+            "value": "Субагенты управляются Координатором через delegate_subagent. Просматривайте живой лог и целевой контекст специалиста или управляйте его памятью."
           }
         }
       }
@@ -18253,13 +19344,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch to [MA]"
+            "value": "Switch to Coordinator"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перейти к [MA]"
+            "value": "Перейти к Координатору"
           }
         }
       }
@@ -18651,1043 +19742,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Доверять рабочей области"
-          }
-        }
-      }
-    },
-    "chat.timeline.anchorPreviewCounter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld of %lld"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld из %lld"
-          }
-        }
-      }
-    },
-    "chat.timeline.anchorGroupPreviewCounter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ of %lld"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ из %lld"
-          }
-        }
-      }
-    },
-    "chat.timeline.scrollToBottomTooltip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scroll to bottom"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Прокрутить вниз"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.badge.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибка"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.badge.notVerified": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not verified"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не проверена"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.badge.verified": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verified"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверена"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.badge.verifiedLatencyFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verified · %lld ms"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверена · %lld мс"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.badge.warning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warning"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предупреждение"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.button.apply": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apply Model"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Применить модель"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.button.applyAnyway": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apply Anyway"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Всё равно применить"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.button.retry": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retry"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повторить"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.checkingHeaderFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checking readiness for %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверка готовности для %@"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.detailsToggle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Technical details"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Технические детали"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.authenticationFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authentication failed. Check your API key."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибка аутентификации. Проверьте API-ключ."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.cancelled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Readiness check was cancelled."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверка готовности отменена."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.emptyResponse": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model returned an empty response."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модель вернула пустой ответ."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.invalidDecisionOutput": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decision routing output format was invalid."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Некорректный формат вывода маршрутизации решений."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.invalidEndpoint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Provider endpoint URL is invalid."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Некорректный URL эндпоинта провайдера."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.invalidPlanFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Structured planning output format was invalid."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Некорректный формат структурированного плана."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.invalidToolArguments": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tool call arguments did not match the schema."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Аргументы вызова инструмента не соответствуют схеме."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.missingAPIKey": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API key is missing."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отсутствует API-ключ."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.missingParallelToolCalls": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model did not emit parallel tool calls when requested."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Модель не выполнила параллельный вызов инструментов по запросу."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.networkError": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Network connection error."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибка сетевого подключения."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.providerError": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Provider returned an error."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Провайдер вернул ошибку."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.rateLimited": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rate limit exceeded by provider."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Превышен лимит запросов провайдера."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.failure.timeout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Request timed out."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Превышено время ожидания ответа."
-          }
-        }
-      }
-    },
-    "settings.models.readiness.latencyMsFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ms"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld мс"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.step.connectivity": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connectivity & Auth"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подключение и авторизация"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.step.decisionRouting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decision Routing"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Маршрутизация решений"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.step.parallelToolCalling": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parallel Tool Calling"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Параллельный вызов инструментов"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.step.structuredPlanning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Structured Planning"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Структурированное планирование"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.step.toolSchemaCompliance": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tool Schema Compliance"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Соответствие схеме инструментов"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.verdict.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Readiness check failed"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверка готовности не пройдена"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.verdict.passedFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready for %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готова для %@"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.verdict.warning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready with warnings"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готова с предупреждениями"
-          }
-        }
-      }
-    },
-    "diagnostics.evalCases.flagForRegression": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flag for regression"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить в регрессию"
-          }
-        }
-      }
-    },
-    "diagnostics.evalCases.savedToRegression": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved to regression"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сохранено в регрессию"
-          }
-        }
-      }
-    },
-    "settings.evalCases.autoCapture.subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatically save undo rollbacks, agent loops, and tool schema failures."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Автоматически сохранять откаты Undo, зацикливания и ошибки схем инструментов."
-          }
-        }
-      }
-    },
-    "settings.evalCases.autoCapture.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto-capture regression cases"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Авто-захват регрессионных кейсов"
-          }
-        }
-      }
-    },
-    "settings.evalCases.button.clear": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear All"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Очистить все"
-          }
-        }
-      }
-    },
-    "settings.evalCases.button.delete": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить"
-          }
-        }
-      }
-    },
-    "settings.evalCases.button.export": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export JSONL"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Экспорт JSONL"
-          }
-        }
-      }
-    },
-    "settings.evalCases.detailsToggle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Details & Tool Trace"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Детали и трассировка"
-          }
-        }
-      }
-    },
-    "settings.evalCases.empty.subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flag runtime logs in Diagnostics or enable auto-capture to collect regression cases."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отмечайте записи в диагностике или включите авто-захват для сбора регрессионных кейсов."
-          }
-        }
-      }
-    },
-    "settings.evalCases.empty.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No evaluation cases"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кейсов оценки пока нет"
-          }
-        }
-      }
-    },
-    "settings.evalCases.export.successMessageFormat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved regression dataset to %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Регрессионный набор сохранён в %@"
-          }
-        }
-      }
-    },
-    "settings.evalCases.export.successTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "JSONL Export Ready"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Экспорт JSONL выполнен"
-          }
-        }
-      }
-    },
-    "settings.evalCases.filter.all": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все"
-          }
-        }
-      }
-    },
-    "settings.evalCases.filteredEmpty.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching evaluation cases"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет подходящих кейсов оценки"
-          }
-        }
-      }
-    },
-    "settings.evalCases.label.diagnostic": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diagnostic"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Диагностика"
-          }
-        }
-      }
-    },
-    "settings.evalCases.label.note": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Note"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заметка"
-          }
-        }
-      }
-    },
-    "settings.evalCases.label.prompt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prompt"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запрос"
-          }
-        }
-      }
-    },
-    "settings.evalCases.label.toolTrace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tool Trace"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Трассировка инструментов"
-          }
-        }
-      }
-    },
-    "settings.evalCases.origin.foremanLoop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loop"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цикл"
-          }
-        }
-      }
-    },
-    "settings.evalCases.origin.manual": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manual"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вручную"
-          }
-        }
-      }
-    },
-    "settings.evalCases.origin.toolSchemaError": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tool Error"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибка инструмента"
-          }
-        }
-      }
-    },
-    "settings.evalCases.origin.undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undo"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Откат"
-          }
-        }
-      }
-    },
-    "settings.evalCases.subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review captured regression cases, configure auto-capture, and export JSONL datasets for offline evaluation."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Просмотр зафиксированных регрессионных кейсов, настройка авто-захвата и экспорт JSONL для офлайн-оценки."
-          }
-        }
-      }
-    },
-    "settings.evalCases.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eval Cases"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кейсы оценки"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.button.verify": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verify"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверить"
-          }
-        }
-      }
-    },
-    "settings.models.readiness.verifyTooltip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verify model readiness"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверить готовность модели"
           }
         }
       }

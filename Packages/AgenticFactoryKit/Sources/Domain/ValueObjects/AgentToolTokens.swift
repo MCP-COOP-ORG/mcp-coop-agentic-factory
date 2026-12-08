@@ -14,19 +14,33 @@ package enum AgentToolTokens: Sendable {
     package static let runCommandToolName = "run_command"
     package static let queryContextToolName = "query_context"
     package static let delegateSubagentToolName = "delegate_subagent"
+    package static let searchRoleBlueprintsToolName = "search_role_blueprints"
+    package static let completeHandoffToolName = "complete_handoff"
 
-    /// Имена инструментов изолированного браузера [SA-4] Browser
+    /// Имена инструментов изолированного браузера Browser
     package static let browserActToolName = "browser_act"
 
     /// Имена когнитивных инструментов маршрутизации графа
     package static let consultDecisionToolName = "consult_decision"
 
-    // Ключи параметров JSON Schema делегирования саб-агентам
+    // Ключи параметров JSON Schema делегирования и хэндоффов
     package static let agentParam = "agent"
+    package static let agentIDParam = "agent_id"
     package static let objectiveParam = "objective"
     package static let targetContextNodesParam = "target_context_nodes"
     package static let allowedPathsParam = "allowed_paths"
     package static let resetContextParam = "reset_context"
+    package static let inputHandoffIDsParam = "input_handoff_ids"
+    package static let verifierAgentIDParam = "verifier_agent_id"
+    package static let workspaceModeParam = "workspace_mode"
+    package static let skillParametersParam = "skill_parameters"
+    package static let departmentParam = "department"
+    package static let limitParam = "limit"
+    package static let statusParam = "status"
+    package static let headlineParam = "headline"
+    package static let summaryParam = "summary"
+    package static let exactAnchorsParam = "exact_anchors"
+    package static let openRisksParam = "open_risks"
 
     // Ключи параметров JSON Schema браузерных инструментов
     package static let urlParam = "url"
@@ -117,6 +131,10 @@ package enum AgentToolTokens: Sendable {
     package static let maxReActIterations: Int = 15
     package static let maxExecutionNodeIterations: Int = 10
     package static let maxGraphTransitionsPerTurn: Int = 16
+    package static let defaultMaxDelegationDepth: Int = 3
+    package static let defaultRoleSearchLimit: Int = 15
+    package static let handoffHeadlineMaxLength: Int = 120
+    package static let handoffBlobOffloadThresholdBytes: Int = 32768
     package static let cognitiveStepTargetPreviewMaxLength: Int = 80
     package static let cognitiveStepDetailSeparator = "\n\n---\n"
 
@@ -184,6 +202,8 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
     case runCommand = "run_command"
     case queryContext = "query_context"
     case delegateSubagent = "delegate_subagent"
+    case searchRoleBlueprints = "search_role_blueprints"
+    case completeHandoff = "complete_handoff"
     case browserNavigate = "browser_navigate"
     case browserSnapshot = "browser_snapshot"
     case browserAct = "browser_act"
@@ -197,7 +217,8 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
         switch self {
         case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
             true
-        case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand, .queryContext, .delegateSubagent:
+        case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand, .queryContext,
+             .delegateSubagent, .searchRoleBlueprints, .completeHandoff:
             false
         }
     }
@@ -212,17 +233,17 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
 
     package var isReadOnlyDiscovery: Bool {
         switch self {
-        case .readFile, .searchCodebase, .queryContext, .browserSnapshot, .browserScreenshot:
+        case .readFile, .searchCodebase, .queryContext, .searchRoleBlueprints, .browserSnapshot, .browserScreenshot:
             true
-        case .writeFile, .editFile, .runCommand, .delegateSubagent, .browserNavigate, .browserAct:
+        case .writeFile, .editFile, .runCommand, .delegateSubagent, .completeHandoff, .browserNavigate, .browserAct:
             false
         }
     }
 
     package var isAllowedInThinkingWhenExecutionActive: Bool {
         switch self {
-        case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent, .browserSnapshot,
-             .browserScreenshot:
+        case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent,
+             .searchRoleBlueprints, .completeHandoff, .browserSnapshot, .browserScreenshot:
             true
         case .writeFile, .runCommand, .browserNavigate, .browserAct:
             false

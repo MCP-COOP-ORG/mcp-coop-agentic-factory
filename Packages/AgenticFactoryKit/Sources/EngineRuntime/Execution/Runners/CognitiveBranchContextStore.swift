@@ -1,12 +1,12 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveBranchContextStore.swift
-// ROLE: Изолированное хранилище диалоговых веток ([THK], [EXC]), гарантия 100% безконтекстности [DEC] и форматирование пакетов межузлового обмена.
+// ROLE: Изолированное хранилище диалоговых веток (Think, Execute), гарантия 100% безконтекстности Decide и форматирование пакетов межузлового обмена.
 // BOUNDARIES: Чистое nonisolated-хранилище; запрещены сетевые вызовы, файловый I/O, UI-зависимости (@MainActor, AppStrings) и хранение истории чата для узла .decision.
 // CONTEXT: Обеспечивает когнитивную изоляцию веток памяти внутри AgentCognitiveGraphRunner и CognitiveExecutionNodeRunner.
 
 package import Domain
 import Foundation
 
-/// Типизированные токены форматирования межузловых пакетов `[THK] ⇄ [DEC] → [EXC]` (`Zero-Hardcode`).
+/// Типизированные токены форматирования межузловых пакетов `Think ⇄ Decide → Execute` (`Zero-Hardcode`).
 enum CognitiveBranchTokens: Sendable {
     static let decisionInvariantsOpenTag = "<decision_invariants>"
     static let decisionInvariantsCloseTag = "</decision_invariants>"
@@ -27,7 +27,7 @@ enum CognitiveBranchTokens: Sendable {
     static let timelineParenClose = ")"
     static let timelineRubricSeparator = " | "
 
-    static let verdictHeader = "[DEC] Calibrated Decisions Verdict:"
+    static let verdictHeader = "Decide Calibrated Decisions Verdict:"
     static let verdictBulletPrefix = "- "
     static let verdictSelectedLabel = "selected="
     static let verdictProbabilityLabel = "probability="
@@ -63,7 +63,7 @@ extension ConversationAgentStepItem {
         ConversationAgentStepItem(
             id: id,
             kind: .cognitiveNode(module),
-            title: module.bracketedBadge,
+            title: module.displayLabel,
             targetLabel: targetLabel,
             durationMilliseconds: durationMilliseconds,
             status: status,
@@ -72,8 +72,8 @@ extension ConversationAgentStepItem {
     }
 }
 
-/// Управляет изолированными ветками диалоговой памяти (`[THK]`, `[EXC]`) в рамках сессии агента
-/// и гарантирует `100%` отсутствие накопления истории чата в негенеративном модуле `[DEC]`.
+/// Управляет изолированными ветками диалоговой памяти (`Think`, `Execute`) в рамках сессии агента
+/// и гарантирует `100%` отсутствие накопления истории чата в негенеративном модуле `Decide`.
 package struct CognitiveBranchContextStore: Sendable, Equatable {
     private var messagesByModule: [AgentModelModuleKind: [LLMChatMessage]]
 
@@ -250,7 +250,7 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
         )
     }
 
-    /// Формирует текст технического задания для ветки `[EXC]` из аргументов `delegate_execution`.
+    /// Формирует текст технического задания для ветки `Execute` из аргументов `delegate_execution`.
     package static func formatExecutionPrompt(from args: DelegateExecutionToolArguments) -> String {
         var result = "\(CognitiveBranchTokens.taskSpecHeader)\(args.taskSpecification)"
         if let files = args.targetFiles.trimmedNonEmpty {
@@ -262,7 +262,7 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
         return result
     }
 
-    /// Парсит финальный текстовый ответ узла `[EXC]` и список изменённых файлов в отчёт `DelegateExecutionReport`.
+    /// Парсит финальный текстовый ответ узла `Execute` и список изменённых файлов в отчёт `DelegateExecutionReport`.
     package static func parseExecutionReport(
         from rawText: String,
         modifiedFiles: [String]
@@ -285,7 +285,7 @@ package struct CognitiveBranchContextStore: Sendable, Equatable {
         )
     }
 
-    /// Форматирует компактный ответ инструмента `delegate_execution` для возврата в ветку `[THK]`.
+    /// Форматирует компактный ответ инструмента `delegate_execution` для возврата в ветку `Think`.
     package static func formatExecutionReportForThinking(_ report: DelegateExecutionReport) -> String {
         let bracketedStatus = InfoTileSyntaxTokens.formatBracketedCode(report.status.rawValue.uppercased())
         var text = "\(bracketedStatus) \(report.summary)"

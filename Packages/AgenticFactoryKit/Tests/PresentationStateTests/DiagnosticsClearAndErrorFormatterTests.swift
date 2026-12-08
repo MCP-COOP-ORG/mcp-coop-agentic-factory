@@ -27,7 +27,7 @@ struct DiagnosticsClearAndErrorFormatterTests {
         let store = DiagnosticsStore(
             activeSessionID: sessionID,
             initialSnapshot: DiagnosticsSnapshot(
-                logs: [AgentRuntimeLogRecord(level: .info, actorTag: .mainAgent, message: "Step 1")]
+                logs: [AgentRuntimeLogRecord(level: .info, actorTag: .defaultRoot, message: "Step 1")]
             ),
             port: port
         )

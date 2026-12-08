@@ -6,7 +6,7 @@ summary: "Cross-cutting architectural decisions governing the 17-target hexagona
 layer: "CrossCutting"
 status: "active"
 superseded_by: null
-updated_at: "2026-11-30"
+updated_at: "2026-12-08"
 tags: ["hexagonal-ports", "compiler-isolation", "cold-bootstrap", "context-graph-v3"]
 decisions:
   - id: "DEC-2026-11-17-01"
@@ -34,6 +34,9 @@ decisions:
     status: "active"
     superseded_by: null
   - id: "DEC-2026-11-30-09"
+    status: "active"
+    superseded_by: null
+  - id: "DEC-2026-12-08-01"
     status: "active"
     superseded_by: null
 relations: []
@@ -78,3 +81,7 @@ Cross-cutting foundation decisions across `MCP COOP` (`AgenticFactoryKit`).
 ## `DEC-2026-11-30-09`: YAGNI Contract Pruning, Wave 1–3 Hardening & 12-Contour Semantic Context Gate
 - **Why:** Single-conformer domain protocols added indirection without DI value, unbounded caches/pools risked RAM growth, holding `Mutex` across I/O or IPC stalled cooperative threads, and fragmented specs drifted from live code symbols.
 - **Decision:** Prune 17 YAGNI single-conformer protocols from `Domain/Contracts/` (retaining 12 real I/O & polymorphic contract files); enforce RAM/LRU quotas in `BranchPromptCacheCoordinator`, `ToolOutputReadCacheStore`, `MCPSessionPool`, and `WarmMicroVMContainerPool`; move `MacOSKeychainService` IPC and `SandboxProcessRunner` pipe draining outside `Mutex` while introducing single-flight `CoalescingGate` and `RuntimeDeltaBatcher`; consolidate documentation into `spec/ARCHITECTURE.md` guarded by 12-contour `03-context-check.py --strict` (ghost symbols, canonical sections, cross-doc links, and contract coverage).
+
+## `DEC-2026-12-08-01`: Unified Recursive Agent + 15-Role `SystemHarness` Blueprints, `#H-N` Blackboard & Zero Abbreviations
+- **Why:** Splitting a fixed main agent from 4 singleton subagents prevented parallel same-role workers, nested delegation, and custom root roles, while legacy cryptic abbreviations and `Codable` fallbacks added parsing complexity and prompt noise.
+- **Decision:** Unify all session participants under `AgentInstanceID` (`<roleSlug>-<ordinal>`) and `AgentInstanceDescriptor` (`parentAgentID`, `depth`, bounded by `SystemHarnessSessionPreset.maxDelegationDepth`), bundle 15 specialist role blueprints in `SystemHarness` with in-memory `search_role_blueprints` discovery and `#H-N` `HandoffEnvelope` / `HandoffChipProjection` blackboard exchange, and remove all legacy abbreviations and fallback decoders in favor of full names ("Think", "Decide", "Execute", "Coordinator", and 14 specialist roles).

@@ -29,12 +29,12 @@ struct WorkbenchEventDispatcherTests {
 
         let logRecord = AgentRuntimeLogRecord(
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: TestTokens.logMessage
         )
         let event = AgentSessionEvent(
             sessionID: TestTokens.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .logEmitted(record: logRecord)
         )
 
@@ -50,21 +50,21 @@ struct WorkbenchEventDispatcherTests {
         let sessionID = container.context.selectedSessionID ?? TestTokens.sessionID
         container.dispatcher.reduce(.turnDelta(
             sessionID: sessionID,
-            delta: .activeModuleChanged(actorTag: .mainAgent, moduleKind: .execution)
+            delta: .activeModuleChanged(actorTag: .defaultRoot, moduleKind: .execution)
         ))
         #expect(container.chatSession.liveStateBySessionID[sessionID]?.activeModuleSlot == .execution)
         #expect(container.orchestration.liveActivity(for: sessionID).isMainAgentWorking)
 
         container.dispatcher.reduce(.turnDelta(
             sessionID: sessionID,
-            delta: .chunkEmitted(actorTag: .mainAgent, text: TestTokens.chunkText)
+            delta: .chunkEmitted(actorTag: .defaultRoot, text: TestTokens.chunkText)
         ))
         #expect(container.chatSession.liveStateBySessionID[sessionID]?.streamingAssistantText
             .contains(TestTokens.chunkText) == true)
 
         container.dispatcher.reduce(.turnDelta(
             sessionID: sessionID,
-            delta: .partialStepReset(actorTag: .mainAgent)
+            delta: .partialStepReset(actorTag: .defaultRoot)
         ))
 
         let step = ConversationAgentStepItem(
@@ -72,11 +72,11 @@ struct WorkbenchEventDispatcherTests {
             kind: .thinking,
             title: TestTokens.stepTitle,
             status: .running,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         container.dispatcher.reduce(.turnDelta(
             sessionID: sessionID,
-            delta: .stepStarted(actorTag: .mainAgent, step: step)
+            delta: .stepStarted(actorTag: .defaultRoot, step: step)
         ))
         #expect(container.chatSession.liveStateBySessionID[sessionID]?.liveStreamingSteps
             .contains(where: { $0.id == TestTokens.stepID }) == true)
@@ -85,7 +85,7 @@ struct WorkbenchEventDispatcherTests {
         completedStep.status = .succeeded
         container.dispatcher.reduce(.turnDelta(
             sessionID: sessionID,
-            delta: .stepCompleted(actorTag: .mainAgent, step: completedStep)
+            delta: .stepCompleted(actorTag: .defaultRoot, step: completedStep)
         ))
         #expect(container.chatSession.liveStateBySessionID[sessionID]?.liveStreamingSteps
             .first(where: { $0.id == TestTokens.stepID })?.status == .succeeded)
@@ -106,7 +106,7 @@ struct WorkbenchEventDispatcherTests {
 
         let pulse = ContextGraphQueryPulseEvent(
             sessionID: TestTokens.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             nodeID: TestTokens.nodeID
         )
         container.dispatcher.reduce(.contextQueryPulse(pulse))
@@ -159,9 +159,9 @@ struct WorkbenchEventDispatcherTests {
         #expect(container.context.isMicroVMImageReady)
         #expect(container.chatSession.isMicroVMImageReady)
 
-        container.dispatcher.dispatch(.selectActor(.subAgent(index: 2)))
-        #expect(container.context.activeActorTag == .subAgent(index: 2))
-        #expect(container.chatSession.selectedActorTag == .subAgent(index: 2))
+        container.dispatcher.dispatch(.selectActor(AgentInstanceID(roleSlug: "implementer")))
+        #expect(container.context.activeActorTag == AgentInstanceID(roleSlug: "implementer"))
+        #expect(container.chatSession.selectedActorTag == AgentInstanceID(roleSlug: "implementer"))
     }
 
     @Test

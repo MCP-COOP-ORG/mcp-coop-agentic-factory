@@ -1,7 +1,7 @@
 // ABOUTME: EngineRuntimeTests/GroupChatProjectionTests.swift
 // ROLE: Тесты единой хронологической проекции группового чата и персистентной телеметрии операций.
 // BOUNDARIES: Использует временную директорию песочницы для JSONLSessionEventStore без сети и UI.
-// CONTEXT: Проверяет объединение событий [MA] и [SA-1], сохранность телеметрии шагов и итогов интерактивов.
+// CONTEXT: Проверяет объединение событий корневого агента и субагента, сохранность телеметрии шагов и итогов интерактивов.
 
 import CommonFoundation
 import Domain
@@ -14,7 +14,8 @@ import Testing
 @Suite("Group Chat Projection & Step Telemetry")
 struct GroupChatProjectionTests {
     @Test
-    func `loadUnifiedGroupConversationHistory merges [MA] and [SA-1] chronologically with telemetry`() async throws {
+    func `loadUnifiedGroupConversationHistory merges coordinator and reviewer chronologically with telemetry`(
+    ) async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("group-chat-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -23,6 +24,7 @@ struct GroupChatProjectionTests {
         let store = JSONLSessionEventStore(sessionsRootURL: tempRoot)
         let catalog = SessionCatalogService(sessionStore: store)
         let sessionID = UUID()
+        let reviewerID = AgentInstanceID(roleSlug: "reviewer", ordinal: 1)
         let t0 = Date(timeIntervalSince1970: 1_700_001_000)
         let (saStepStart, saStepEnd) = (t0.addingTimeInterval(1), t0.addingTimeInterval(2))
 
@@ -37,19 +39,19 @@ struct GroupChatProjectionTests {
 
         let unified = try await catalog.loadUnifiedGroupConversationHistory(
             sessionID: sessionID,
-            agents: [.mainAgent, .subAgent(index: 1)]
+            agents: [.defaultRoot, reviewerID]
         )
 
         #expect(unified.count == 3)
         #expect(unified[0].role == .user)
-        #expect(unified[1].actorTag == .subAgent(index: 1))
+        #expect(unified[1].actorTag == reviewerID)
         #expect(unified[1].actorRoleTitle == "Reviewer")
         #expect(unified[1].executionSteps.count == 1)
-        #expect(unified[1].executionSteps[0].actorTag == .subAgent(index: 1))
+        #expect(unified[1].executionSteps[0].actorTag == reviewerID)
         #expect(unified[1].executionSteps[0].startedAt == saStepStart)
         #expect(unified[1].executionSteps[0].completedAt == saStepEnd)
         #expect(unified[1].executionSteps[0].diffStat == AgentDiffLineStat(addedLines: 4, deletedLines: 1))
-        #expect(unified[2].actorTag == .mainAgent)
+        #expect(unified[2].actorTag == .defaultRoot)
         #expect(unified[2].interactiveOutcome == .planConfirmed)
     }
 
@@ -62,9 +64,10 @@ struct GroupChatProjectionTests {
         saStepStart: Date,
         saStepEnd: Date
     ) async throws {
+        let reviewerID = AgentInstanceID(roleSlug: "reviewer", ordinal: 1)
         let userEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             timestamp: t0,
             payload: .userPromptSubmitted(promptPreview: "Review architecture", blobReference: nil)
         )
@@ -76,13 +79,13 @@ struct GroupChatProjectionTests {
             diffStat: AgentDiffLineStat(addedLines: 4, deletedLines: 1),
             durationMilliseconds: 1000,
             status: .succeeded,
-            actorTag: .subAgent(index: 1),
+            actorTag: reviewerID,
             startedAt: saStepStart,
             completedAt: saStepEnd
         )
         let subagentEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .subAgent(index: 1),
+            actorTag: reviewerID,
             timestamp: saStepEnd,
             payload: .agentResponseEmitted(
                 responsePreview: "Subagent findings",
@@ -96,13 +99,13 @@ struct GroupChatProjectionTests {
         let mainEvent = AgentSessionEvent(
             id: mainResponseID,
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             timestamp: t0.addingTimeInterval(5),
             payload: .agentResponseEmitted(
                 responsePreview: "Consolidated plan",
                 blobReference: nil,
                 hasActionablePlan: true,
-                actorRoleTitle: "Orchestrator"
+                actorRoleTitle: "Coordinator"
             )
         )
 
@@ -111,7 +114,7 @@ struct GroupChatProjectionTests {
         try await store.appendEvent(mainEvent)
         try await catalog.recordInteractiveOutcome(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             messageID: mainResponseID,
             outcome: .planConfirmed
         )
@@ -137,13 +140,13 @@ struct GroupChatProjectionTests {
             "Partial checkpoint",
             sessionID: authority.sessionID,
             eventID: eventID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             publishToEventBus: false
         )
 
         let events = try await kernel.catalogService.sessionStore.loadEvents(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         #expect(events.contains(where: { $0.id == eventID }))
     }
@@ -159,7 +162,7 @@ struct GroupChatProjectionTests {
 
         let events: [AgentSessionEvent] = [
             AgentSessionEvent(
-                id: p1, sessionID: sid, actorTag: .mainAgent,
+                id: p1, sessionID: sid, actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(
                     promptPreview: "/grill-me API",
                     blobReference: nil,
@@ -167,15 +170,15 @@ struct GroupChatProjectionTests {
                 )
             ),
             AgentSessionEvent(
-                id: p2, sessionID: sid, actorTag: .mainAgent,
+                id: p2, sessionID: sid, actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(promptPreview: "Use REST", blobReference: nil)
             ),
             AgentSessionEvent(
-                sessionID: sid, actorTag: .mainAgent,
+                sessionID: sid, actorTag: .defaultRoot,
                 payload: .stickyModeChanged(mode: nil)
             ),
             AgentSessionEvent(
-                id: p3, sessionID: sid, actorTag: .mainAgent,
+                id: p3, sessionID: sid, actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(promptPreview: "Regular follow-up", blobReference: nil)
             )
         ]
@@ -185,7 +188,7 @@ struct GroupChatProjectionTests {
 
         let planEvents: [AgentSessionEvent] = [
             AgentSessionEvent(
-                id: p1, sessionID: sid, actorTag: .mainAgent,
+                id: p1, sessionID: sid, actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(
                     promptPreview: "/plan Refactor",
                     blobReference: nil,
@@ -193,7 +196,7 @@ struct GroupChatProjectionTests {
                 )
             ),
             AgentSessionEvent(
-                sessionID: sid, actorTag: .mainAgent,
+                sessionID: sid, actorTag: .defaultRoot,
                 payload: .agentResponseEmitted(
                     responsePreview: "## Plan", blobReference: nil,
                     hasActionablePlan: true, interactiveOutcome: .planConfirmed
@@ -219,7 +222,7 @@ struct GroupChatProjectionTests {
         let template = DefaultSystemHarnessProvider.shared.slashCommandTemplate(for: .grillMe)
         #expect(template.contains("DO NOT emit a `<grill_me_question>` block"))
 
-        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .defaultRoot)
         let grillSticky = SessionStickySlashMode(commandKind: .grillMe, slug: "grill-me", blocksMutatingTools: true)
         _ = try await env.kernel.submitUserPrompt(
             "/grill-me Auth", sessionID: sid, slashCommandSlug: "grill-me", emitOfflineAcknowledgementLog: false
@@ -250,7 +253,7 @@ struct GroupChatProjectionTests {
             )
             let events = try await env.kernel.catalogService.sessionStore.loadEvents(
                 sessionID: sid,
-                actorTag: .mainAgent
+                actorTag: .defaultRoot
             )
             let mode = service.recomputeStickyMode(from: events)
             #expect(index < 2 ? mode?.commandKind == .grillMe : mode == nil)

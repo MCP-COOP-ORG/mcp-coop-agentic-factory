@@ -188,6 +188,7 @@ package struct DiagnosticsArtifactsWidget: View {
         switch kind {
         case .plan: AppSymbols.artifactPlan
         case .walkthrough: AppSymbols.artifactWalkthrough
+        case .handoff: AppSymbols.artifactHandoff
         case .image: AppSymbols.artifactImage
         case .attachment: AppSymbols.paperclip
         }

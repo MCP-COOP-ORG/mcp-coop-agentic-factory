@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Entities/AgentSessionEvent+Coding.swift
-// ROLE: Кастомная сериализация и десериализация JSONL-схемы AgentSessionEventPayload с обратной совместимостью.
+// ROLE: Детерминированная сериализация и десериализация JSONL-схемы AgentSessionEventPayload без legacy-фолбэков.
 // BOUNDARIES: Запрещены файловый ввод-вывод и UI-зависимости; только Codable-кодек доменного перечисления.
-// CONTEXT: Обеспечивает бинарную и текстовую сериализацию событий журнала сессии для JSONL-хранилища.
+// CONTEXT: Обеспечивает компактную сериализацию событий журнала сессии, агентов и хэндоффов (#H-N).
 
 import Foundation
 
@@ -13,7 +13,8 @@ private enum AgentSessionEventCodingTokens: Sendable {
 extension AgentSessionEventPayload: Codable {
     private enum CodingKeys: String, CodingKey {
         case sessionStarted, hookExecuted, userPromptSubmitted, agentResponseEmitted
-        case subagentSpawned, subagentStateChanged, logEmitted
+        case subagentSpawned, subagentStateChanged, agentSpawned, agentDismissed
+        case handoffPublished, squadPlanUpdated, logEmitted
         case fileChanged, artifactProduced, artifactRemoved
         case cognitiveBranchTurnRecorded, contextCompacted, agentTurnRated, turnFailedOrCancelled, stickyModeChanged
     }
@@ -32,6 +33,10 @@ extension AgentSessionEventPayload: Codable {
 
     private enum SubagentSpawnedKeys: String, CodingKey { case contextSlice }
     private enum SubagentStateChangedKeys: String, CodingKey { case state, resetMemory }
+    private enum AgentSpawnedKeys: String, CodingKey { case agent }
+    private enum AgentDismissedKeys: String, CodingKey { case agentID }
+    private enum HandoffPublishedKeys: String, CodingKey { case projection }
+    private enum SquadPlanUpdatedKeys: String, CodingKey { case roster }
     private enum LogEmittedKeys: String, CodingKey { case record }
     private enum FileChangedKeys: String, CodingKey {
         case directoryPath, fileName, kind, addedLines, deletedLines
@@ -56,6 +61,9 @@ extension AgentSessionEventPayload: Codable {
         if try encodeLifecycleEvent(into: &container) {
             return
         }
+        if try encodeSquadEvent(into: &container) {
+            return
+        }
         try encodeWorkspaceAndArtifactEvent(into: &container)
     }
 
@@ -72,6 +80,17 @@ extension AgentSessionEventPayload: Codable {
             try encodeUserPromptSubmitted(into: &container)
         case .agentResponseEmitted:
             try encodeAgentResponseEmitted(into: &container)
+        case let .logEmitted(record):
+            var nested = container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
+            try nested.encode(record, forKey: .record)
+        default:
+            return false
+        }
+        return true
+    }
+
+    private func encodeSquadEvent(into container: inout KeyedEncodingContainer<CodingKeys>) throws -> Bool {
+        switch self {
         case let .subagentSpawned(contextSlice):
             var nested = container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
             try nested.encode(contextSlice, forKey: .contextSlice)
@@ -80,12 +99,19 @@ extension AgentSessionEventPayload: Codable {
                 keyedBy: SubagentStateChangedKeys.self, forKey: .subagentStateChanged
             )
             try nested.encode(state, forKey: .state)
-            if resetMemory {
-                try nested.encode(resetMemory, forKey: .resetMemory)
-            }
-        case let .logEmitted(record):
-            var nested = container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
-            try nested.encode(record, forKey: .record)
+            try nested.encode(resetMemory, forKey: .resetMemory)
+        case let .agentSpawned(agent):
+            var nested = container.nestedContainer(keyedBy: AgentSpawnedKeys.self, forKey: .agentSpawned)
+            try nested.encode(agent, forKey: .agent)
+        case let .agentDismissed(agentID):
+            var nested = container.nestedContainer(keyedBy: AgentDismissedKeys.self, forKey: .agentDismissed)
+            try nested.encode(agentID, forKey: .agentID)
+        case let .handoffPublished(projection):
+            var nested = container.nestedContainer(keyedBy: HandoffPublishedKeys.self, forKey: .handoffPublished)
+            try nested.encode(projection, forKey: .projection)
+        case let .squadPlanUpdated(roster):
+            var nested = container.nestedContainer(keyedBy: SquadPlanUpdatedKeys.self, forKey: .squadPlanUpdated)
+            try nested.encode(roster, forKey: .roster)
         default:
             return false
         }
@@ -149,13 +175,9 @@ extension AgentSessionEventPayload: Codable {
         var nested = container.nestedContainer(keyedBy: UserPromptSubmittedKeys.self, forKey: .userPromptSubmitted)
         try nested.encode(promptPreview, forKey: .promptPreview)
         try nested.encodeIfPresent(blobReference, forKey: .blobReference)
-        if !attachments.isEmpty {
-            try nested.encode(attachments, forKey: .attachments)
-        }
+        try nested.encode(attachments, forKey: .attachments)
         try nested.encodeIfPresent(slashCommandSlug, forKey: .slashCommandSlug)
-        if !mentions.isEmpty {
-            try nested.encode(mentions, forKey: .mentions)
-        }
+        try nested.encode(mentions, forKey: .mentions)
     }
 
     private func encodeAgentResponseEmitted(into container: inout KeyedEncodingContainer<CodingKeys>) throws {
@@ -170,27 +192,21 @@ extension AgentSessionEventPayload: Codable {
         )
         try nested.encode(responsePreview, forKey: .responsePreview)
         try nested.encodeIfPresent(blobReference, forKey: .blobReference)
-        if !steps.isEmpty {
-            try nested.encode(steps, forKey: .steps)
-        }
+        try nested.encode(steps, forKey: .steps)
         try nested.encodeIfPresent(totalDurationMilliseconds, forKey: .totalDurationMilliseconds)
-        if hasFileChangesInTurn {
-            try nested.encode(hasFileChangesInTurn, forKey: .hasFileChangesInTurn)
-        }
+        try nested.encode(hasFileChangesInTurn, forKey: .hasFileChangesInTurn)
         try nested.encodeIfPresent(grillQuestion, forKey: .grillQuestion)
-        if hasActionablePlan {
-            try nested.encode(hasActionablePlan, forKey: .hasActionablePlan)
-        }
+        try nested.encode(hasActionablePlan, forKey: .hasActionablePlan)
         try nested.encodeIfPresent(actorRoleTitle, forKey: .actorRoleTitle)
         try nested.encodeIfPresent(interactiveOutcome, forKey: .interactiveOutcome)
-        if !timelineSegments.isEmpty {
-            try nested.encode(timelineSegments, forKey: .timelineSegments)
-        }
+        try nested.encode(timelineSegments, forKey: .timelineSegments)
     }
 
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         if let decoded = try Self.decodeLifecycleEvent(from: container) {
+            self = decoded
+        } else if let decoded = try Self.decodeSquadEvent(from: container) {
             self = decoded
         } else if let decoded = try Self.decodeWorkspaceAndArtifactEvent(from: container) {
             self = decoded
@@ -224,6 +240,16 @@ extension AgentSessionEventPayload: Codable {
         if container.contains(.agentResponseEmitted) {
             return try decodeAgentResponseEmitted(from: container)
         }
+        if container.contains(.logEmitted) {
+            let nested = try container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
+            return try .logEmitted(record: nested.decode(AgentRuntimeLogRecord.self, forKey: .record))
+        }
+        return nil
+    }
+
+    private static func decodeSquadEvent(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> AgentSessionEventPayload? {
         if container.contains(.subagentSpawned) {
             let nested = try container.nestedContainer(keyedBy: SubagentSpawnedKeys.self, forKey: .subagentSpawned)
             return try .subagentSpawned(contextSlice: nested.decode(SubagentContextSlice.self, forKey: .contextSlice))
@@ -235,12 +261,24 @@ extension AgentSessionEventPayload: Codable {
             )
             return try .subagentStateChanged(
                 state: nested.decode(SubagentLifecycleState.self, forKey: .state),
-                resetMemory: nested.decodeIfPresent(Bool.self, forKey: .resetMemory) ?? false
+                resetMemory: nested.decode(Bool.self, forKey: .resetMemory)
             )
         }
-        if container.contains(.logEmitted) {
-            let nested = try container.nestedContainer(keyedBy: LogEmittedKeys.self, forKey: .logEmitted)
-            return try .logEmitted(record: nested.decode(AgentRuntimeLogRecord.self, forKey: .record))
+        if container.contains(.agentSpawned) {
+            let nested = try container.nestedContainer(keyedBy: AgentSpawnedKeys.self, forKey: .agentSpawned)
+            return try .agentSpawned(agent: nested.decode(AgentInstanceDescriptor.self, forKey: .agent))
+        }
+        if container.contains(.agentDismissed) {
+            let nested = try container.nestedContainer(keyedBy: AgentDismissedKeys.self, forKey: .agentDismissed)
+            return try .agentDismissed(agentID: nested.decode(AgentInstanceID.self, forKey: .agentID))
+        }
+        if container.contains(.handoffPublished) {
+            let nested = try container.nestedContainer(keyedBy: HandoffPublishedKeys.self, forKey: .handoffPublished)
+            return try .handoffPublished(projection: nested.decode(HandoffChipProjection.self, forKey: .projection))
+        }
+        if container.contains(.squadPlanUpdated) {
+            let nested = try container.nestedContainer(keyedBy: SquadPlanUpdatedKeys.self, forKey: .squadPlanUpdated)
+            return try .squadPlanUpdated(roster: nested.decode(SquadPlanRoster.self, forKey: .roster))
         }
         return nil
     }
@@ -303,9 +341,9 @@ extension AgentSessionEventPayload: Codable {
         return try .userPromptSubmitted(
             promptPreview: nested.decode(String.self, forKey: .promptPreview),
             blobReference: nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference),
-            attachments: nested.decodeIfPresent([AgentArtifactItem].self, forKey: .attachments) ?? [],
+            attachments: nested.decode([AgentArtifactItem].self, forKey: .attachments),
             slashCommandSlug: nested.decodeIfPresent(String.self, forKey: .slashCommandSlug),
-            mentions: nested.decodeIfPresent([AtMentionAttachment].self, forKey: .mentions) ?? []
+            mentions: nested.decode([AtMentionAttachment].self, forKey: .mentions)
         )
     }
 
@@ -319,20 +357,17 @@ extension AgentSessionEventPayload: Codable {
         return try .agentResponseEmitted(
             responsePreview: nested.decode(String.self, forKey: .responsePreview),
             blobReference: nested.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference),
-            steps: nested.decodeIfPresent([ConversationAgentStepItem].self, forKey: .steps) ?? [],
+            steps: nested.decode([ConversationAgentStepItem].self, forKey: .steps),
             totalDurationMilliseconds: nested.decodeIfPresent(Int.self, forKey: .totalDurationMilliseconds),
-            hasFileChangesInTurn: nested.decodeIfPresent(Bool.self, forKey: .hasFileChangesInTurn) ?? false,
+            hasFileChangesInTurn: nested.decode(Bool.self, forKey: .hasFileChangesInTurn),
             grillQuestion: nested.decodeIfPresent(InteractiveGrillQuestionPayload.self, forKey: .grillQuestion),
-            hasActionablePlan: nested.decodeIfPresent(Bool.self, forKey: .hasActionablePlan) ?? false,
+            hasActionablePlan: nested.decode(Bool.self, forKey: .hasActionablePlan),
             actorRoleTitle: nested.decodeIfPresent(String.self, forKey: .actorRoleTitle),
             interactiveOutcome: nested.decodeIfPresent(
                 ConversationInteractiveOutcome.self,
                 forKey: .interactiveOutcome
             ),
-            timelineSegments: nested.decodeIfPresent(
-                [ConversationTimelineSegment].self,
-                forKey: .timelineSegments
-            ) ?? []
+            timelineSegments: nested.decode([ConversationTimelineSegment].self, forKey: .timelineSegments)
         )
     }
 
@@ -357,7 +392,7 @@ extension AgentSessionEventPayload: Codable {
             fileName: nested.decode(String.self, forKey: .fileName),
             kind: nested.decode(AgentArtifactKind.self, forKey: .kind),
             artifactFilePath: nested.decodeIfPresent(String.self, forKey: .artifactFilePath),
-            byteCount: nested.decodeIfPresent(Int.self, forKey: .byteCount) ?? 0,
+            byteCount: nested.decode(Int.self, forKey: .byteCount),
             sha256Hex: nested.decodeIfPresent(String.self, forKey: .sha256Hex)
         )
     }

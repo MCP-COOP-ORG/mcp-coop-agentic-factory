@@ -224,7 +224,7 @@ package extension ChatSessionStore {
     func appendStreamingChunk(
         _ chunk: String,
         isReasoning: Bool = false,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         sessionID: UUID? = nil
     ) {
         guard !chunk.isEmpty else { return }

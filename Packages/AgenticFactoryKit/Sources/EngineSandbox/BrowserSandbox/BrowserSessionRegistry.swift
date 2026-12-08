@@ -90,7 +90,7 @@ package final class BrowserSessionRegistry {
     /// `SandboxEgressProxyEndpoint`.
     package func prepareSession(
         sessionID: UUID,
-        actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),
+        actorTag: AgentActorTag = SandboxTokens.browserDefaultAgentID,
         requestedHorizonMode: BrowserNetworkHorizonMode? = nil
     ) async throws -> any HardenedWebViewSessionControlling {
         touchSessionAccess(sessionID)

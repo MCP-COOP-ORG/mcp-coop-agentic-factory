@@ -66,8 +66,8 @@ struct ChatAndPromptComposerStoresTests {
         await composer.pickAttachments(mode: .files)
         #expect(composer.attachments.count == 1)
 
-        let submission = try #require(composer.consumeSubmission(actorTag: .mainAgent))
-        #expect(submission.actorTag == .mainAgent)
+        let submission = try #require(composer.consumeSubmission(actorTag: .defaultRoot))
+        #expect(submission.actorTag == .defaultRoot)
         #expect(submission.resolvedMentions.count == 1)
         #expect(submission.attachmentURLs == [PresentationPreviewSeeds.sampleAttachmentURL])
         #expect(submission.invokedSlashCommand?.explicitDescriptor?.slug == BuiltInSlashCommandKind.plan.rawValue)
@@ -185,7 +185,7 @@ struct ChatAndPromptComposerStoresTests {
         let recordedRollback = try #require(capturedRollbackArgs)
         #expect(recordedRollback.sessionID == PresentationPreviewSeeds.projectSessionID)
         #expect(recordedRollback.userEventID == secondPromptID)
-        #expect(recordedRollback.actorTag == .mainAgent)
+        #expect(recordedRollback.actorTag == .defaultRoot)
         #expect(recordedRollback.revertFiles == true)
     }
 
@@ -218,7 +218,7 @@ struct ChatAndPromptComposerStoresTests {
         let userEvent = AgentSessionEvent(
             id: secondPromptID,
             sessionID: PresentationPreviewSeeds.projectSessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .userPromptSubmitted(
                 promptPreview: ChatAndComposerTestTokens.secondTurnPrompt,
                 blobReference: nil
@@ -226,7 +226,7 @@ struct ChatAndPromptComposerStoresTests {
         )
         let agentEvent = AgentSessionEvent(
             sessionID: PresentationPreviewSeeds.projectSessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .agentResponseEmitted(
                 responsePreview: ChatAndComposerTestTokens.secondTurnResponse,
                 blobReference: nil,
@@ -393,7 +393,7 @@ struct ChatAndPromptComposerStoresTests {
             role: .agent,
             text: "## Plan\n1. Do work cleanly.",
             hasActionablePlanArtifact: true,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let snapshot = ChatTimelineSnapshot(
             manifest: PresentationPreviewSeeds.sampleSessions.first,

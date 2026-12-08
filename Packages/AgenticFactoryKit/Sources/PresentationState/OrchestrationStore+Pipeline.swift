@@ -45,14 +45,14 @@ package extension OrchestrationStore {
 
     /// Доступные теги субагентов в каноническом порядке отряда.
     private var availableSubagentTags: [AgentActorTag] {
-        var tags = Set(roleSpecsByTag.keys.filter(\.isSubAgent))
-        tags.formUnion(agentCatalog.agents.map(\.actorTag).filter(\.isSubAgent))
-        tags.formUnion(subagentLifecycleStates.keys.filter(\.isSubAgent))
+        var tags = Set(roleSpecsByTag.keys.filter { !$0.isDefaultRoot })
+        tags.formUnion(agentCatalog.agents.map(\.actorTag).filter { !$0.isDefaultRoot })
+        tags.formUnion(subagentLifecycleStates.keys.filter { !$0.isDefaultRoot })
         return tags.sorted { lhs, rhs in
-            if case let (.subAgent(lIndex), .subAgent(rIndex)) = (lhs, rhs) {
-                return lIndex < rIndex
+            if lhs.roleSlug != rhs.roleSlug {
+                return lhs.roleSlug < rhs.roleSlug
             }
-            return lhs.code < rhs.code
+            return lhs.ordinal < rhs.ordinal
         }
     }
 
@@ -112,7 +112,7 @@ package extension OrchestrationStore {
         engineeringMode: AgentEngineeringMode
     ) -> PipelineSlotResolutionSummary {
         let catalog = makeCatalogConfiguration(models: models)
-        let configuredChain = modelChainsByAgent[.mainAgent]?[slot]
+        let configuredChain = modelChainsByAgent[.defaultRoot]?[slot]
         return PipelineSlotResolutionSummary.resolve(
             slot: slot,
             configuredChain: configuredChain,
@@ -156,7 +156,7 @@ package extension OrchestrationStore {
 
     /// Истина, если последний шаг оркестратора для указанного когнитивного слота выполнен через резервный фолбэк.
     func isSlotLatestStepFailover(for slot: AgentModelModuleKind) -> Bool {
-        let steps = telemetryByAgent[.mainAgent]?.turns.flatMap(\.steps) ?? []
+        let steps = telemetryByAgent[.defaultRoot]?.turns.flatMap(\.steps) ?? []
         let latestForSlot = steps
             .filter { $0.moduleKind == slot }
             .max { lhs, rhs in
@@ -174,7 +174,7 @@ package extension OrchestrationStore {
         models: [LLMModelDescriptor]
     ) -> [LLMModelDescriptor] {
         let catalog = makeCatalogConfiguration(models: models)
-        let sorted = catalog.sortedModelsForModulePopover(for: .mainAgent, module: slot)
+        let sorted = catalog.sortedModelsForModulePopover(for: .defaultRoot, module: slot)
         if slot == .decision {
             return sorted.filter { $0.recommendedTag == .decision }
         }
@@ -260,14 +260,14 @@ package extension OrchestrationStore {
         lastErrorMessage = nil
         await performIfSessionActive(
             capturedSessionID,
-            operation: { try await self.port.resetSlotToCatalogDefault(capturedSessionID, .mainAgent, slot) },
+            operation: { try await self.port.resetSlotToCatalogDefault(capturedSessionID, .defaultRoot, slot) },
             onSuccess: { _ in
-                var agentSlots = self.modelChainsByAgent[.mainAgent] ?? [:]
+                var agentSlots = self.modelChainsByAgent[.defaultRoot] ?? [:]
                 agentSlots.removeValue(forKey: slot)
                 if agentSlots.isEmpty {
-                    self.modelChainsByAgent.removeValue(forKey: .mainAgent)
+                    self.modelChainsByAgent.removeValue(forKey: .defaultRoot)
                 } else {
-                    self.modelChainsByAgent[.mainAgent] = agentSlots
+                    self.modelChainsByAgent[.defaultRoot] = agentSlots
                 }
                 self.sessionOverriddenSlots.remove(slot)
             },
@@ -334,11 +334,11 @@ package extension OrchestrationStore {
         lastErrorMessage = nil
         await performIfSessionActive(
             capturedSessionID,
-            operation: { try await self.port.setSlotModelChain(capturedSessionID, .mainAgent, slot, chain) },
+            operation: { try await self.port.setSlotModelChain(capturedSessionID, .defaultRoot, slot, chain) },
             onSuccess: { _ in
-                var agentSlots = self.modelChainsByAgent[.mainAgent] ?? [:]
+                var agentSlots = self.modelChainsByAgent[.defaultRoot] ?? [:]
                 agentSlots[slot] = chain
-                self.modelChainsByAgent[.mainAgent] = agentSlots
+                self.modelChainsByAgent[.defaultRoot] = agentSlots
                 self.sessionOverriddenSlots.insert(slot)
             },
             onError: { self.lastErrorMessage = self.formatError($0) }

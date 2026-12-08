@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveLoopForemanEvaluator.swift
-// ROLE: Единый Sendable-гейт прерывания регрессионных циклов ошибок (Foreman) поверх Decisions API для Graph [EXC] и Loop.
+// ROLE: Единый Sendable-гейт прерывания регрессионных циклов ошибок (Foreman) поверх Decisions API для Graph Execute и Loop.
 // BOUNDARIES: Nonisolated-структура; запрещены генеративные текстовые запросы, прямое изменение истории чата и UI-зависимости (@MainActor, AppStrings).
 // CONTEXT: Интегрирован в AgentReActLoopRunner+ToolExecution и CognitiveExecutionNodeRunner для раннего останова зацикленных ошибок инструментов.
 
@@ -34,7 +34,7 @@ package enum ForemanEvaluatorTokens: Sendable {
     package static let foremanStepTargetLabel = "Foreman Loop Gate"
     package static let defaultNeutralProbability = 1.0
 
-    package static let abortReasonPrefix = "Regression loop detected by [DEC] Foreman (action="
+    package static let abortReasonPrefix = "Regression loop detected by Decide Foreman (action="
     package static let abortReasonConfidenceMid = ", confidence="
     package static let abortReasonProgressMid = ", progress_probability="
     package static let abortReasonSuffix = ")."
@@ -43,7 +43,7 @@ package enum ForemanEvaluatorTokens: Sendable {
     package static let loopResetSuffix = " Stop repeating the failing command/edit and reformulate your approach or inspect the root cause first."
 }
 
-/// Состояние трекера последовательных ошибок и затронутых файлов внутри итеративного контура (`Graph [EXC]` или
+/// Состояние трекера последовательных ошибок и затронутых файлов внутри итеративного контура (`Graph Execute` или
 /// `Loop`).
 struct ForemanTrackerState: Sendable, Equatable {
     private(set) var consecutiveErrorIterations: Int = 0

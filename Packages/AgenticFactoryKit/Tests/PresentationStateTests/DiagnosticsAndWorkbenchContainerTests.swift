@@ -33,19 +33,19 @@ struct DiagnosticsAndWorkbenchContainerTests {
     func `Newest-first порядок логов, дедупликация по ID и соблюдение лимита буфера`() async {
         let recordOne = AgentRuntimeLogRecord(
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: TestTokens.logOldest,
             timestamp: TestTokens.baseTimestamp
         )
         let recordTwo = AgentRuntimeLogRecord(
             level: .warning,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             message: TestTokens.logMiddle,
             timestamp: TestTokens.baseTimestamp.addingTimeInterval(10)
         )
         let recordThree = AgentRuntimeLogRecord(
             level: .success,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: TestTokens.logNewest,
             timestamp: TestTokens.baseTimestamp.addingTimeInterval(20)
         )
@@ -70,7 +70,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
 
         let liveOne = AgentRuntimeLogRecord(
             level: .info,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             message: TestTokens.logLiveOne,
             timestamp: TestTokens.baseTimestamp.addingTimeInterval(30)
         )
@@ -82,7 +82,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
         let duplicateIDUpdated = AgentLogEntry(
             id: liveOne.id,
             level: .error,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             message: TestTokens.logLiveTwo
         )
         store.appendLog(duplicateIDUpdated)
@@ -95,19 +95,19 @@ struct DiagnosticsAndWorkbenchContainerTests {
         let store = DiagnosticsStore()
         let oldest = AgentLogEntry(
             level: .info,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             message: TestTokens.logOldest,
             timestamp: TestTokens.baseTimestamp
         )
         let middle = AgentLogEntry(
             level: .warning,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: TestTokens.logMiddle,
             timestamp: TestTokens.baseTimestamp.addingTimeInterval(10)
         )
         let newest = AgentLogEntry(
             level: .error,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             message: TestTokens.logLiveTwo,
             timestamp: TestTokens.baseTimestamp.addingTimeInterval(20)
         )
@@ -131,21 +131,29 @@ struct DiagnosticsAndWorkbenchContainerTests {
         #expect(store.filteredLogFeedItems.prefix(2).map(\.filterKind) == [.error, .security])
 
         store.setLogSortOrder(.actor)
-        #expect(store.filteredLogFeedItems.first?.actorTag == .mainAgent)
+        #expect(store.filteredLogFeedItems.first?.actorTag == .defaultRoot)
         #expect(store.filteredLogFeedItems.last?.filterKind == .security)
 
         store.setLogFilter(.security)
         #expect(store.filteredLogFeedItems.map(\.id) == ["security-\(security.id.uuidString)"])
 
         store.setLogFilter(nil)
-        store.setActorFilter(.subAgent(index: 1))
+        store.setActorFilter(AgentInstanceID(roleSlug: "explorer"))
         #expect(store.filteredLogFeedItems.count == 2)
 
         store.setLogFilter(.error)
         #expect(store.filteredLogFeedItems.count == 1)
 
-        store.appendLog(AgentLogEntry(level: .info, actorTag: .subAgent(index: 4), message: "SA-4 log"))
-        #expect(store.availableLogActors == [.mainAgent, .subAgent(index: 1), .subAgent(index: 4)])
+        store.appendLog(AgentLogEntry(
+            level: .info,
+            actorTag: AgentInstanceID(roleSlug: "browser"),
+            message: "Browser log"
+        ))
+        #expect(store.availableLogActors == [
+            .defaultRoot,
+            AgentInstanceID(roleSlug: "browser"),
+            AgentInstanceID(roleSlug: "explorer")
+        ])
     }
 
     @Test
@@ -157,7 +165,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
             clearSecurityAuditEvents: { _ in clearedSecurity = true }
         )
         let store = DiagnosticsStore(activeSessionID: TestTokens.sessionID, port: port)
-        store.appendLog(AgentLogEntry(level: .info, actorTag: .mainAgent, message: TestTokens.logOldest))
+        store.appendLog(AgentLogEntry(level: .info, actorTag: .defaultRoot, message: TestTokens.logOldest))
         store.appendSecurityAuditEvent(SecurityAuditEvent(kind: .ssrfBlocked, summary: "Blocked SSRF"))
 
         await store.clearUnifiedLogsPersisting()
@@ -198,9 +206,9 @@ struct DiagnosticsAndWorkbenchContainerTests {
         store.setArtifactSortOrder(.newest)
         #expect(store.filteredArtifacts.first?.fileName == TestTokens.screenshotFileName)
 
-        store.setArtifactActorFilter(.subAgent(index: 1))
+        store.setArtifactActorFilter(AgentInstanceID(roleSlug: "explorer"))
         #expect(store.filteredArtifacts.isEmpty)
-        store.setArtifactActorFilter(.mainAgent)
+        store.setArtifactActorFilter(.defaultRoot)
         #expect(store.filteredArtifacts.count == 3)
         store.setArtifactActorFilter(nil)
 
@@ -309,7 +317,7 @@ struct DiagnosticsAndWorkbenchContainerTests {
         // Все модели из слотов оркестратора присутствуют в глобальном каталоге SettingsStore
         let knownModelIDs = Set(preview.settings.models.map(\.id))
         for slot in AgentModelModuleKind.allCases {
-            let slotChain = preview.orchestration.modelChain(for: .mainAgent, slot: slot)
+            let slotChain = preview.orchestration.modelChain(for: .defaultRoot, slot: slot)
             #expect(!slotChain.isEmpty)
             for boundID in slotChain {
                 #expect(knownModelIDs.contains(boundID))

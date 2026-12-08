@@ -332,7 +332,7 @@ struct ChatLiveConveyorSectionView: View {
     }
 
     private func liveActivityCenterPill(_ activity: ChatLiveActorActivity) -> some View {
-        let actorTag = AgentActorTag.parse(code: activity.actorCode) ?? .mainAgent
+        let actorTag = AgentActorTag.parse(activity.actorCode) ?? .defaultRoot
         let tone: DSTone = activity.isWarning ? .warning : theme.tone(for: actorTag)
         return DSCenteredStatusPill(tone: tone) {
             HStack(spacing: DSSpacing.xs) {

@@ -82,7 +82,7 @@ package struct MCPToolSchemaAdapter: Sendable {
         ))
     }
 
-    /// Определяет, разрешён ли вызов MCP-инструмента в узле `[THK]` при активном модуле `[EXC]`.
+    /// Определяет, разрешён ли вызов MCP-инструмента в узле `Think` при активном модуле `Execute`.
     package static func isAllowedInThinkingWhenExecutionActive(_ annotations: MCPToolAnnotationHints) -> Bool {
         classifySafetyProfile(annotations: annotations) == .readOnlySafe
     }

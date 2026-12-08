@@ -282,7 +282,7 @@ struct GitChangesDiffAndShadowTests {
             capabilities: .defaultProjectCapabilities
         )
         let snapshot = try await WorkspaceSnapshotService(worktreesRootURL: worktreesRootURL)
-            .createSnapshot(for: .mainAgent, authority: baseAuthority)
+            .createSnapshot(for: .defaultRoot, authority: baseAuthority)
         let snapshotRoot = snapshot.snapshotDirectoryURL
         try seedMutatedSnapshotFiles(at: snapshotRoot, outsideURL: outsideURL)
 

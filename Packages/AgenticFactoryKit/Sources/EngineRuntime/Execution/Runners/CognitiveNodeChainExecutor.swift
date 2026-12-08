@@ -8,7 +8,7 @@ package import Foundation
 import EngineSandbox
 import SystemHarness
 
-/// Результат выполнения одного потокового обращения к цепочке моделей когнитивного узла (`[THK]`, `[DEC]`, `[EXC]`).
+/// Результат выполнения одного потокового обращения к цепочке моделей когнитивного узла (`Think`, `Decide`, `Execute`).
 package enum CognitiveSingleStepOutcome: Sendable, Equatable {
     case success(text: String, toolCalls: [AgentToolCall])
     case failure(errorMessage: String)

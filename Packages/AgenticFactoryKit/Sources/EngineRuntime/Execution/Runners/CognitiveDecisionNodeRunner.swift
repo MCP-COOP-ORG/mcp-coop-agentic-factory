@@ -1,12 +1,12 @@
 // ABOUTME: EngineRuntime/Execution/Runners/CognitiveDecisionNodeRunner.swift
-// ROLE: Безконтекстный исполнитель узла решений [DEC] поверх Decisions API с авто-инъекцией can_resolve_without_user и калиброванным вердиктом.
+// ROLE: Безконтекстный исполнитель узла решений Decide поверх Decisions API с авто-инъекцией can_resolve_without_user и калиброванным вердиктом.
 // BOUNDARIES: Nonisolated-структура; запрещено накапливать историю чата, вызывать генеративные стриминговые модели и добавлять UI-зависимости (@MainActor, AppStrings).
 // CONTEXT: Вызывается DecisionConsultationCoordinator поверх DecisionsChainExecutor для детерминированной оценки неоднозначностей.
 
 package import Domain
 import Foundation
 
-/// Результат работы негенеративного узла `[DEC]` при обработке `consult_decision`.
+/// Результат работы негенеративного узла `Decide` при обработке `consult_decision`.
 enum CognitiveDecisionNodeOutcome: Sendable, Equatable {
     case succeeded(
         verdict: ConsultDecisionVerdict,
@@ -20,7 +20,7 @@ enum CognitiveDecisionNodeTokens: Sendable {
     static let systemCanResolveInstructions = "The provided context and project rules contain enough unambiguous information to resolve all requested questions without asking the human user."
 }
 
-/// Специализированный раннер когнитивного узла `[DEC]` поверх `DecisionsChainExecutor`.
+/// Специализированный раннер когнитивного узла `Decide` поверх `DecisionsChainExecutor`.
 /// Выполняет `100%` безконтекстную оценку вопросов (`0` истории чата, `0` выходных токенов), автоматически добавляя
 /// системный `noul`-индикатор `can_resolve_without_user`, и возвращает либо `RESOLVED`, либо `ESCALATE_TO_USER`.
 struct CognitiveDecisionNodeRunner: Sendable {
@@ -44,7 +44,8 @@ struct CognitiveDecisionNodeRunner: Sendable {
         let fallbackDurationMs: Int
     }
 
-    /// Выполняет безконтекстную консультацию в узле `[DEC]` с публикацией шага `.cognitiveNode(.decision)` в таймлайне.
+    /// Выполняет безконтекстную консультацию в узле `Decide` с публикацией шага `.cognitiveNode(.decision)` в
+    /// таймлайне.
     func runDecisionNode(
         sessionID: UUID = UUID(),
         actorTag: AgentActorTag,

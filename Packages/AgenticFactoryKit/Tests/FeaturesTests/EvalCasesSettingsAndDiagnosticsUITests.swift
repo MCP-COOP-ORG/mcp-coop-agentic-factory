@@ -141,7 +141,7 @@ struct EvalCasesSettingsAndDiagnosticsUITests {
             palette: .warmGraphite
         )
 
-        let log = AgentRuntimeLogRecord(level: .error, actorTag: .mainAgent, message: "Sample failure log")
+        let log = AgentRuntimeLogRecord(level: .error, actorTag: .defaultRoot, message: "Sample failure log")
         state.diagnostics.appendLog(log)
         _ = await state.diagnostics.flagLogAsEvalCase(log)
         renderFeatureViewInHost(DiagnosticsLogsWidget(), state: state, palette: .light)

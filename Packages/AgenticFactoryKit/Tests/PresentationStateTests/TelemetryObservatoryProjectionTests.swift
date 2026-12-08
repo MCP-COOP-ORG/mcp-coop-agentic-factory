@@ -103,7 +103,7 @@ struct TelemetryObservatoryProjectionTests {
 
         let proj = TelemetryObservatoryProjectionEngine.project(
             .init(
-                telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
+                telemetryByAgent: [.defaultRoot: snapA, AgentInstanceID(roleSlug: "explorer"): snapB],
                 boundModelsBySlot: [.execution: modelB],
                 allModels: [modelB],
                 rateLimitsByModelKey: [:],
@@ -138,7 +138,7 @@ struct TelemetryObservatoryProjectionTests {
         // остаётся полным
         let filteredProj = TelemetryObservatoryProjectionEngine.project(
             .init(
-                telemetryByAgent: [.mainAgent: snapA, .subAgent(index: 1): snapB],
+                telemetryByAgent: [.defaultRoot: snapA, AgentInstanceID(roleSlug: "explorer"): snapB],
                 boundModelsBySlot: [.execution: modelB],
                 allModels: [modelB],
                 rateLimitsByModelKey: [:],
@@ -165,14 +165,14 @@ struct TelemetryObservatoryProjectionTests {
         let t1 = UUID()
         let stepA = makeStep(
             sessionID: sessionID, turnID: t1, turnIndex: 1, stepIndex: 1,
-            actor: .mainAgent, module: .thinking, provider: "OpenRouter",
+            actor: .defaultRoot, module: .thinking, provider: "OpenRouter",
             modelID: "model-a", modelName: "Model A",
             input: 1500, output: 500, cached: 600, sysPrompt: 300,
             declared: 20, emitted: 4, ttft: 200, duration: 1000, timestamp: now
         )
         let stepB = makeStep(
             sessionID: sessionID, turnID: t1, turnIndex: 1, stepIndex: 1,
-            actor: .subAgent(index: 1), module: .execution, provider: "OpenAI",
+            actor: AgentInstanceID(roleSlug: "explorer"), module: .execution, provider: "OpenAI",
             modelID: "model-b", modelName: "Model B",
             input: 800, output: 200, cached: 400, sysPrompt: 100,
             declared: 10, emitted: 2, ttft: 300, duration: 1200, timestamp: now.addingTimeInterval(1)
@@ -185,12 +185,12 @@ struct TelemetryObservatoryProjectionTests {
         )
         let snapA = AgentSessionTelemetrySnapshot.rebuilding(
             sessionID: sessionID,
-            agentActor: .mainAgent,
+            agentActor: .defaultRoot,
             from: [stepA]
         )
         let snapB = AgentSessionTelemetrySnapshot.rebuilding(
             sessionID: sessionID,
-            agentActor: .subAgent(index: 1),
+            agentActor: AgentInstanceID(roleSlug: "explorer"),
             from: [stepB]
         )
         return (snapA, snapB, modelB)
@@ -207,7 +207,7 @@ struct TelemetryObservatoryProjectionTests {
         for idx in 1 ... 19 {
             t1Steps.append(makeStep(
                 sessionID: sessionID, turnID: t1, turnIndex: 1, stepIndex: idx,
-                actor: .mainAgent, module: .execution, provider: "OpenAI", modelID: "gpt-4o", modelName: "GPT-4o",
+                actor: .defaultRoot, module: .execution, provider: "OpenAI", modelID: "gpt-4o", modelName: "GPT-4o",
                 input: 1000, output: 100, cached: 500, sysPrompt: 150,
                 declared: 4, emitted: 1, ttft: idx * 100, duration: idx * 100 + 500,
                 timestamp: now.addingTimeInterval(TimeInterval(idx)), bust: idx == 1 ? .coldStart : .none,
@@ -216,7 +216,7 @@ struct TelemetryObservatoryProjectionTests {
         }
         let t2Step = makeStep(
             sessionID: sessionID, turnID: t2, turnIndex: 2, stepIndex: 1,
-            actor: .mainAgent, module: .thinking, provider: "OpenAI", modelID: "gpt-4o", modelName: "GPT-4o",
+            actor: .defaultRoot, module: .thinking, provider: "OpenAI", modelID: "gpt-4o", modelName: "GPT-4o",
             input: 500, output: 100, cached: 0, sysPrompt: 150,
             declared: 4, emitted: 2, ttft: 5000, duration: 4000,
             timestamp: now.addingTimeInterval(25), bust: .ttlExpired,
@@ -225,12 +225,12 @@ struct TelemetryObservatoryProjectionTests {
 
         let snap = AgentSessionTelemetrySnapshot.rebuilding(
             sessionID: sessionID,
-            agentActor: .mainAgent,
+            agentActor: .defaultRoot,
             from: t1Steps + [t2Step]
         )
         let fullProj = TelemetryObservatoryProjectionEngine.project(
             .init(
-                telemetryByAgent: [.mainAgent: snap], boundModelsBySlot: [:], rateLimitsByModelKey: [:],
+                telemetryByAgent: [.defaultRoot: snap], boundModelsBySlot: [:], rateLimitsByModelKey: [:],
                 groupingMode: .byAgent, selectedTurnID: nil, selectedModelKey: nil,
                 undoRollbacksCount: 2, referenceDate: now
             )
@@ -242,7 +242,7 @@ struct TelemetryObservatoryProjectionTests {
 
         let scopedProj = TelemetryObservatoryProjectionEngine.project(
             .init(
-                telemetryByAgent: [.mainAgent: snap], boundModelsBySlot: [:], rateLimitsByModelKey: [:],
+                telemetryByAgent: [.defaultRoot: snap], boundModelsBySlot: [:], rateLimitsByModelKey: [:],
                 groupingMode: .byAgent, selectedTurnID: t2, selectedModelKey: nil,
                 undoRollbacksCount: 2, referenceDate: now
             )
@@ -369,32 +369,33 @@ struct TelemetryObservatoryProjectionTests {
     ) -> [AgentActorTag: AgentSessionTelemetrySnapshot] {
         let mainT1 = makeStep(
             sessionID: sessionID, turnID: turn1ID, turnIndex: 1, stepIndex: 1,
-            actor: .mainAgent, module: .thinking, provider: "OpenAI", modelID: "gpt-a", modelName: "GPT-A",
+            actor: .defaultRoot, module: .thinking, provider: "OpenAI", modelID: "gpt-a", modelName: "GPT-A",
             input: 1000, output: 200, cached: 400, sysPrompt: 300, declared: 10, emitted: 2,
             ttft: 400, duration: 1000, timestamp: now
         )
         let subT1 = makeStep(
             sessionID: sessionID, turnID: turn1ID, turnIndex: 1, stepIndex: 2,
-            actor: .subAgent(index: 1), module: .execution, provider: "Anthropic", modelID: "claude-b",
+            actor: AgentInstanceID(roleSlug: "explorer"), module: .execution, provider: "Anthropic",
+            modelID: "claude-b",
             modelName: "Claude-B",
             input: 2000, output: 300, cached: 1000, sysPrompt: 250, declared: 8, emitted: 3,
             ttft: 300, duration: 900, timestamp: now.addingTimeInterval(1)
         )
         let mainT2 = makeStep(
             sessionID: sessionID, turnID: turn2ID, turnIndex: 2, stepIndex: 1,
-            actor: .mainAgent, module: .thinking, provider: "OpenAI", modelID: "gpt-a", modelName: "GPT-A",
+            actor: .defaultRoot, module: .thinking, provider: "OpenAI", modelID: "gpt-a", modelName: "GPT-A",
             input: 1500, output: 250, cached: 500, sysPrompt: 300, declared: 10, emitted: 1,
             ttft: 350, duration: 800, timestamp: now.addingTimeInterval(2)
         )
         return [
-            .mainAgent: AgentSessionTelemetrySnapshot.rebuilding(
+            .defaultRoot: AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
-                agentActor: .mainAgent,
+                agentActor: .defaultRoot,
                 from: [mainT1, mainT2]
             ),
-            .subAgent(index: 1): AgentSessionTelemetrySnapshot.rebuilding(
+            AgentInstanceID(roleSlug: "explorer"): AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
-                agentActor: .subAgent(index: 1),
+                agentActor: AgentInstanceID(roleSlug: "explorer"),
                 from: [subT1]
             )
         ]

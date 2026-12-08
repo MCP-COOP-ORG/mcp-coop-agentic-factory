@@ -213,7 +213,7 @@ enum LiveOrchestrationAndInspectorPorts {
         { sessionID in
             if let sessionID {
                 coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
-                await services.turnOrchestrator.stopAgent(sessionID: sessionID, actorTag: .mainAgent)
+                await services.turnOrchestrator.stopAgent(sessionID: sessionID, actorTag: .defaultRoot)
             }
         }
     }
@@ -333,7 +333,7 @@ enum LiveOrchestrationAndInspectorPorts {
         sessionID: UUID?
     ) async -> OrchestrationSnapshot {
         let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
-        let selectedAgent = coordinator.workbench?.orchestration.selectedAgentTag ?? .mainAgent
+        let selectedAgent = coordinator.workbench?.orchestration.selectedAgentTag ?? .defaultRoot
         let payload = await loadOrchestrationPayloadOffMainActor(
             OrchestrationOffloadInput(
                 sessionID: sessionID,

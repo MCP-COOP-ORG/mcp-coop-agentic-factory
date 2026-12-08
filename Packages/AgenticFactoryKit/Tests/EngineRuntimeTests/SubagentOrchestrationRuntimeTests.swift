@@ -21,7 +21,7 @@ struct SubagentOrchestrationRuntimeTests {
         static let explorerSlug = "explorer"
         static let implementerSlug = "implementer"
         static let unknownSlug = "nonexistent_worker"
-        static let mainAgentCode = "MA"
+        static let rootAgentCode = AgentInstanceID.defaultRoot.code
         static let sampleObjective = "Inspect architecture of Kernel runtime"
         static let sampleNodeModRuntime = "mod-core-runtime"
         static let sampleNodeModSandbox = "mod-core-sandbox"
@@ -50,31 +50,32 @@ struct SubagentOrchestrationRuntimeTests {
     }
 
     @Test
-    func `AgentTurnCancellationRegistry поддерживает гранулярный Stop саб-агента и каскадный Stop от [MA]`() async {
+    func `AgentTurnCancellationRegistry поддерживает гранулярный Stop саб-агента и каскадный Stop от Coordinator`(
+    ) async {
         let registry = AgentTurnCancellationRegistry()
         let sessionID = UUID()
-        let sa1 = AgentActorTag.subAgent(index: 1)
-        let sa2 = AgentActorTag.subAgent(index: 2)
+        let explorerID = AgentInstanceID(roleSlug: Fixtures.explorerSlug, ordinal: 1)
+        let architectID = AgentInstanceID(roleSlug: "architect", ordinal: 1)
 
-        let startedGate = MutexBox<Set<AgentActorTag>>([])
-        async let sa1Outcome = registry.runInterruptibleTurn(
+        let startedGate = MutexBox<Set<AgentInstanceID>>([])
+        async let explorerOutcome = registry.runInterruptibleTurn(
             sessionID: sessionID,
-            actorTag: sa1,
+            actorTag: explorerID,
             operation: {
-                _ = startedGate.withLock { $0.insert(sa1) }
+                _ = startedGate.withLock { $0.insert(explorerID) }
                 try? await Task.sleep(for: .seconds(5))
-                return "sa1-completed"
+                return "explorer-completed"
             },
             onCancelledFallback: { Fixtures.cancelledFallback }
         )
 
-        async let sa2Outcome = registry.runInterruptibleTurn(
+        async let architectOutcome = registry.runInterruptibleTurn(
             sessionID: sessionID,
-            actorTag: sa2,
+            actorTag: architectID,
             operation: {
-                _ = startedGate.withLock { $0.insert(sa2) }
+                _ = startedGate.withLock { $0.insert(architectID) }
                 try? await Task.sleep(for: .milliseconds(120))
-                return "sa2-completed"
+                return "architect-completed"
             },
             onCancelledFallback: { Fixtures.cancelledFallback }
         )
@@ -82,41 +83,41 @@ struct SubagentOrchestrationRuntimeTests {
         while startedGate.read({ $0.count < 2 }) {
             await Task.yield()
         }
-        registry.cancelAgent(sessionID: sessionID, actorTag: sa1)
+        registry.cancelAgent(sessionID: sessionID, actorTag: explorerID)
 
-        let first = await sa1Outcome
-        let second = await sa2Outcome
+        let first = await explorerOutcome
+        let second = await architectOutcome
         #expect(first.wasCancelled == true)
         #expect(first.value == Fixtures.cancelledFallback)
         #expect(second.wasCancelled == false)
-        #expect(second.value == "sa2-completed")
+        #expect(second.value == "architect-completed")
 
-        await assertCascadeStopFromMainAgent(registry: registry, sessionID: sessionID, sa1: sa1)
+        await assertCascadeStopFromRootAgent(registry: registry, sessionID: sessionID, explorerID: explorerID)
     }
 
-    private func assertCascadeStopFromMainAgent(
+    private func assertCascadeStopFromRootAgent(
         registry: AgentTurnCancellationRegistry,
         sessionID: UUID,
-        sa1: AgentActorTag
+        explorerID: AgentInstanceID
     ) async {
-        let cascadeStarted = MutexBox<Set<AgentActorTag>>([])
-        async let maCascade = registry.runInterruptibleTurn(
+        let cascadeStarted = MutexBox<Set<AgentInstanceID>>([])
+        async let rootCascade = registry.runInterruptibleTurn(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             operation: {
-                _ = cascadeStarted.withLock { $0.insert(.mainAgent) }
+                _ = cascadeStarted.withLock { $0.insert(.defaultRoot) }
                 try? await Task.sleep(for: .seconds(60))
-                return "ma-ok"
+                return "root-ok"
             },
             onCancelledFallback: { Fixtures.cancelledFallback }
         )
-        async let saCascade = registry.runInterruptibleTurn(
+        async let subCascade = registry.runInterruptibleTurn(
             sessionID: sessionID,
-            actorTag: sa1,
+            actorTag: explorerID,
             operation: {
-                _ = cascadeStarted.withLock { $0.insert(sa1) }
+                _ = cascadeStarted.withLock { $0.insert(explorerID) }
                 try? await Task.sleep(for: .seconds(60))
-                return "sa-ok"
+                return "sub-ok"
             },
             onCancelledFallback: { Fixtures.cancelledFallback }
         )
@@ -124,12 +125,12 @@ struct SubagentOrchestrationRuntimeTests {
         while cascadeStarted.read({ $0.count < 2 }) {
             await Task.yield()
         }
-        registry.cancelAgent(sessionID: sessionID, actorTag: .mainAgent)
+        registry.cancelAgent(sessionID: sessionID, actorTag: .defaultRoot)
 
-        let maRes = await maCascade
-        let saRes = await saCascade
-        #expect(maRes.wasCancelled == true)
-        #expect(saRes.wasCancelled == true)
+        let rootRes = await rootCascade
+        let subRes = await subCascade
+        #expect(rootRes.wasCancelled == true)
+        #expect(subRes.wasCancelled == true)
         #expect(registry.activeAgents(in: sessionID).isEmpty)
     }
 
@@ -146,7 +147,7 @@ struct SubagentOrchestrationRuntimeTests {
             estimatedWindowTokens: 1240
         )
 
-        let roleSpec = DefaultSystemHarnessProvider.shared.roleSpec(for: .subAgent(index: 1))
+        let roleSpec = DefaultSystemHarnessProvider.shared.roleSpec(forRoleSlug: Fixtures.explorerSlug)
         let warmBlock = SubagentMemoryFootprintFormatter.format(
             roleSpec: roleSpec,
             state: .standby,
@@ -154,7 +155,7 @@ struct SubagentOrchestrationRuntimeTests {
             isKVCacheWarm: true
         )
         #expect(warmBlock.contains(Fixtures.footprintOpeningTag))
-        #expect(warmBlock.contains("[SA-1]"))
+        #expect(warmBlock.contains(roleSpec.displayName))
         #expect(warmBlock.contains("standby"))
         #expect(warmBlock.contains("\(Fixtures.sampleNodeModRuntime), \(Fixtures.sampleNodeModSandbox)"))
         #expect(warmBlock.contains("Sources/A.swift (read), Sources/B.swift (modified)"))
@@ -180,28 +181,28 @@ struct SubagentOrchestrationRuntimeTests {
         try Data(Fixtures.sampleFileContent.utf8).write(to: fileURL)
 
         let sessionID = UUID()
-        let sa1 = AgentActorTag.subAgent(index: 1)
+        let explorerID = AgentInstanceID(roleSlug: Fixtures.explorerSlug, ordinal: 1)
         let tracker = SubagentWorkingContextTracker()
 
         assertLiveTrackerReadWriteAndSleep(
             tracker: tracker,
             sessionID: sessionID,
-            sa1: sa1,
+            agentID: explorerID,
             tempDir: tempDir
         )
 
-        let events = makeSubagentReconstructionEvents(sessionID: sessionID, sa1: sa1)
+        let events = makeSubagentReconstructionEvents(sessionID: sessionID, agentID: explorerID)
         tracker.reconstructSession(
             sessionID: sessionID,
             declaredAgents: DefaultSystemHarnessProvider.shared.declaredSquadAgents,
-            eventsByAgent: [sa1: events],
+            eventsByAgent: [explorerID: events],
             telemetryByAgent: [:],
             activeExecutingAgents: [],
             workspaceRootURL: tempDir,
             contextGraph: .empty
         )
-        let reconstructed = tracker.workingContextSnapshot(sessionID: sessionID, actorTag: sa1)
-        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.standby)
+        let reconstructed = tracker.workingContextSnapshot(sessionID: sessionID, actorTag: explorerID)
+        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: explorerID) == SubagentLifecycleState.standby)
         #expect(reconstructed.activeBrief == Fixtures.sampleObjective)
         #expect(reconstructed.recommendedNodeIDs == [Fixtures.sampleNodeModSandbox])
         #expect(reconstructed.touchedFiles.map { $0.relativePath } == [Fixtures.sampleFilePath])
@@ -210,11 +211,11 @@ struct SubagentOrchestrationRuntimeTests {
     private func assertLiveTrackerReadWriteAndSleep(
         tracker: SubagentWorkingContextTracker,
         sessionID: UUID,
-        sa1: AgentActorTag,
+        agentID: AgentInstanceID,
         tempDir: URL
     ) {
-        let request = SubagentDelegationRequest(
-            targetAgent: sa1,
+        let request = AgentDelegationSpec(
+            targetAgentID: agentID,
             roleSlug: Fixtures.implementerSlug,
             objective: Fixtures.sampleObjective,
             targetContextNodeIDs: [Fixtures.sampleNodeModRuntime],
@@ -227,10 +228,10 @@ struct SubagentOrchestrationRuntimeTests {
             resolvedRecommendedNodeIDs: [Fixtures.sampleNodeModRuntime],
             estimatedInitialTokens: 64
         )
-        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.working)
+        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: agentID) == SubagentLifecycleState.working)
 
         tracker.recordToolCallCompleted(
-            sessionID: sessionID, actorTag: sa1,
+            sessionID: sessionID, actorTag: agentID,
             call: AgentToolCall(
                 id: Fixtures.callIDOne, toolName: AgentToolTokens.readFileToolName,
                 argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
@@ -242,7 +243,7 @@ struct SubagentOrchestrationRuntimeTests {
             workspaceRootURL: tempDir, contextGraph: .empty
         )
         tracker.recordToolCallCompleted(
-            sessionID: sessionID, actorTag: sa1,
+            sessionID: sessionID, actorTag: agentID,
             call: AgentToolCall(
                 id: Fixtures.callIDTwo, toolName: AgentToolTokens.editFileToolName,
                 argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
@@ -254,30 +255,30 @@ struct SubagentOrchestrationRuntimeTests {
             workspaceRootURL: tempDir, contextGraph: .empty
         )
 
-        let workingSnap = tracker.workingContextSnapshot(sessionID: sessionID, actorTag: sa1)
+        let workingSnap = tracker.workingContextSnapshot(sessionID: sessionID, actorTag: agentID)
         #expect(workingSnap.touchedFiles.count == 1)
         #expect(workingSnap.touchedFiles.first?.wasModified == true)
-        #expect(tracker.scopedNodeIDs(sessionID: sessionID, actorTag: sa1) == [Fixtures.sampleNodeModRuntime])
+        #expect(tracker.scopedNodeIDs(sessionID: sessionID, actorTag: agentID) == [Fixtures.sampleNodeModRuntime])
 
-        tracker.recordStepWindowTokens(sessionID: sessionID, actorTag: sa1, totalWindowTokens: 320)
+        tracker.recordStepWindowTokens(sessionID: sessionID, actorTag: agentID, totalWindowTokens: 320)
         let finishedSnap = tracker.recordDelegationFinished(
             sessionID: sessionID,
-            actorTag: sa1,
+            actorTag: agentID,
             finalState: .standby
         )
         #expect(finishedSnap.estimatedWindowTokens == 320)
-        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.standby)
+        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: agentID) == SubagentLifecycleState.standby)
 
-        tracker.resetSubagentToSleep(sessionID: sessionID, actorTag: sa1)
-        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: sa1) == SubagentLifecycleState.sleeping)
-        #expect(tracker.workingContextSnapshot(sessionID: sessionID, actorTag: sa1).isEmpty)
+        tracker.resetSubagentToSleep(sessionID: sessionID, actorTag: agentID)
+        #expect(tracker.lifecycleState(sessionID: sessionID, actorTag: agentID) == SubagentLifecycleState.sleeping)
+        #expect(tracker.workingContextSnapshot(sessionID: sessionID, actorTag: agentID).isEmpty)
     }
 
-    private func makeSubagentReconstructionEvents(sessionID: UUID, sa1: AgentActorTag) -> [AgentSessionEvent] {
+    private func makeSubagentReconstructionEvents(sessionID: UUID, agentID: AgentInstanceID) -> [AgentSessionEvent] {
         [
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: sa1,
+                actorTag: agentID,
                 payload: .userPromptSubmitted(
                     promptPreview: "Old task\n[Scoped .context/ Nodes]: old-node",
                     blobReference: nil
@@ -285,23 +286,23 @@ struct SubagentOrchestrationRuntimeTests {
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: sa1,
+                actorTag: agentID,
                 payload: .subagentStateChanged(state: .sleeping, resetMemory: true)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: sa1,
+                actorTag: agentID,
                 payload: .subagentSpawned(contextSlice: SubagentContextSlice(
                     parentSessionID: sessionID,
                     parentEventID: UUID(),
-                    targetSubagentTag: sa1,
+                    agentID: agentID,
                     taskGoal: Fixtures.sampleObjective,
                     targetContextNodeIDs: [Fixtures.sampleNodeModSandbox]
                 ))
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: sa1,
+                actorTag: agentID,
                 payload: .userPromptSubmitted(
                     promptPreview: "\(Fixtures.sampleObjective)\n[Scoped .context/ Nodes]: \(Fixtures.sampleNodeModSandbox)",
                     blobReference: nil
@@ -309,7 +310,7 @@ struct SubagentOrchestrationRuntimeTests {
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: sa1,
+                actorTag: agentID,
                 payload: .agentResponseEmitted(
                     responsePreview: "Done",
                     blobReference: nil,
@@ -325,7 +326,7 @@ struct SubagentOrchestrationRuntimeTests {
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: sa1,
+                actorTag: agentID,
                 payload: .subagentStateChanged(state: .standby, resetMemory: false)
             )
         ]
@@ -349,18 +350,18 @@ struct SubagentOrchestrationRuntimeTests {
         let service = try makeExplorerOrchestrationService(harness: harness, streamEventsCount: streamEventsCount)
         let parentContext = AgentToolExecutionContext(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: authority
         )
 
-        let rejectedMA = await service.executeDelegation(
+        let rejectedRoot = await service.executeDelegation(
             SubagentDelegationCommand(
-                callID: Fixtures.callIDOne, rawAgentIdentifier: Fixtures.mainAgentCode,
+                callID: Fixtures.callIDOne, rawAgentIdentifier: Fixtures.rootAgentCode,
                 objective: Fixtures.sampleObjective, targetContextNodeIDs: [],
                 allowedRelativePaths: [], resetContext: false, parentContext: parentContext
             )
         )
-        #expect(rejectedMA.isError == true)
+        #expect(rejectedRoot.isError == true)
 
         let rejectedUnknown = await service.executeDelegation(
             SubagentDelegationCommand(
@@ -383,8 +384,8 @@ struct SubagentOrchestrationRuntimeTests {
         #expect(explorerResult.content.contains(Fixtures.footprintOpeningTag))
         #expect(explorerResult.content.contains("Sources/SampleFile.swift (read)"))
 
-        let sa1 = AgentActorTag.subAgent(index: 1)
-        #expect(harness.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == .standby)
+        let explorerID = AgentInstanceID(roleSlug: Fixtures.explorerSlug, ordinal: 1)
+        #expect(harness.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: explorerID) == .standby)
         #expect(streamEventsCount.value == 2)
     }
 

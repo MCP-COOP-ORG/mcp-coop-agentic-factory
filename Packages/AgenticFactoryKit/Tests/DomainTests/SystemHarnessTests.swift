@@ -1,7 +1,7 @@
 // ABOUTME: DomainTests/SystemHarnessTests.swift
-// ROLE: Модульные тесты встроенного системного харнеса, компилятора промптов, рендерера шаблонов и бриджей.
+// ROLE: Модульные тесты встроенного системного харнеса, 15 ролей, пресета сессии, компилятора промптов и бриджей.
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и сетевой ввод-вывод.
-// CONTEXT: .context/entities/modules/mod-system-harness.md
+// CONTEXT: Проверяет загрузчик датасета SystemHarness, поиск чертежей ролей и компиляцию промптов.
 
 import Domain
 import Foundation
@@ -35,38 +35,49 @@ struct BundledSystemHarnessDatasetLoaderTests {
     }
 
     @Test
-    func `Загружает встроенный снимок с валидными базовыми промптами и инструкциями`() {
+    func `Загружает встроенный снимок с валидными базовыми промптами и пресетом сессии`() {
         #expect(!snapshot.orchestratorSystemPrompt.isEmpty)
         #expect(!snapshot.subagentPromptTemplate.isEmpty)
         #expect(!snapshot.toolUseGuidelines.isEmpty)
         #expect(!snapshot.skillsIntroInstruction.isEmpty)
         #expect(!snapshot.decisionSystemPrompt.isEmpty)
         #expect(!snapshot.executionSystemPrompt.isEmpty)
+        #expect(snapshot.sessionPreset.rootRoleSlug == "coordinator")
+        #expect(snapshot.sessionPreset.maxDelegationDepth == 3)
+        #expect(snapshot.sessionPreset.availableRoleSlugs.count == 15)
     }
 
     @Test
-    func `Содержит декларативный отряд ролей и покрывает ключевые агенты`() {
+    func `Содержит все 15 ролей по 4 департаментам без аббревиатур`() {
         let squad = snapshot.squadSpecs
-        #expect(!squad.isEmpty)
+        #expect(squad.count == 15)
 
-        let actorTags = squad.map(\.actorTag)
-        #expect(actorTags.contains(.mainAgent))
-        #expect(actorTags.contains(.subAgent(index: 1)))
+        let slugs = Set(squad.map(\.roleSlug))
+        let expectedSlugs: Set = [
+            "coordinator",
+            "explorer", "browser", "architect", "business_analyst", "docs",
+            "implementer", "backend", "frontend", "devops", "data",
+            "reviewer", "qa", "security", "perf"
+        ]
+        #expect(slugs == expectedSlugs)
 
-        let mainSpec = squad.first { $0.actorTag == .mainAgent }
-        #expect(mainSpec != nil)
-        #expect(mainSpec?.filesystemWriteAllowed == true)
-        #expect(mainSpec?.includesContextGraphIndex == true)
+        let coordinatorSpec = squad.first { $0.roleSlug == "coordinator" }
+        #expect(coordinatorSpec?.displayName == "Coordinator")
+        #expect(coordinatorSpec?.department == .coordination)
+        #expect(coordinatorSpec?.filesystemWriteAllowed == true)
+        #expect(coordinatorSpec?.includesContextGraphIndex == true)
     }
 
     @Test
-    func `Содержит схемы встроенных кодинг-инструментов`() throws {
+    func `Содержит схемы встроенных кодинг-инструментов включая search_role_blueprints и complete_handoff`() throws {
         let tools = snapshot.toolDefinitionsByKind
         #expect(tools[.readFile] != nil)
         #expect(tools[.writeFile] != nil)
         #expect(tools[.editFile] != nil)
         #expect(tools[.runCommand] != nil)
         #expect(tools[.queryContext] != nil)
+        #expect(tools[.searchRoleBlueprints] != nil)
+        #expect(tools[.completeHandoff] != nil)
 
         let readFileTool = try #require(tools[.readFile])
         #expect(readFileTool.name == AgentToolKind.readFile.rawValue)
@@ -126,31 +137,45 @@ struct SystemHarnessTemplateRendererTests {
     }
 }
 
-// MARK: - Тесты провайдера и графа топологии
+// MARK: - Тесты провайдера, поиска ролей и графа топологии
 
 @Suite("DefaultSystemHarnessProvider & Graph Topology")
 struct DefaultSystemHarnessProviderTests {
     private let provider = DefaultSystemHarnessProvider.shared
 
     @Test
-    func `Предоставляет корректный blueprint для оркестратора и саб-агента`() {
-        let mainBlueprint = provider.blueprint(for: .mainAgent)
-        #expect(!mainBlueprint.promptNodes.isEmpty)
-        #expect(mainBlueprint.allowedToolKinds.contains(.readFile))
-        #expect(mainBlueprint.allowedToolKinds.contains(.runCommand))
+    func `Предоставляет корректный blueprint для корневого координатора и дочерних ролей`() {
+        let rootBlueprint = provider.blueprint(for: .defaultRoot)
+        #expect(!rootBlueprint.promptNodes.isEmpty)
+        #expect(rootBlueprint.allowedToolKinds.contains(.readFile))
+        #expect(rootBlueprint.allowedToolKinds.contains(.runCommand))
 
-        let subBlueprint = provider.blueprint(for: .subAgent(index: 1))
-        #expect(!subBlueprint.promptNodes.isEmpty)
+        let explorerBlueprint = provider.blueprint(for: AgentInstanceID(roleSlug: "explorer", ordinal: 1))
+        #expect(!explorerBlueprint.promptNodes.isEmpty)
     }
 
     @Test
-    func `Возвращает когнитивные системные промпты для узлов [DEC] и [EXC]`() {
-        let decPrompt = provider.cognitiveNodeSystemPrompt(for: .decision, actorTag: .mainAgent)
-        let excPrompt = provider.cognitiveNodeSystemPrompt(for: .execution, actorTag: .mainAgent)
+    func `Возвращает когнитивные системные промпты для узлов Decide и Execute`() {
+        let decPrompt = provider.cognitiveNodeSystemPrompt(for: .decision, actorTag: .defaultRoot)
+        let excPrompt = provider.cognitiveNodeSystemPrompt(for: .execution, actorTag: .defaultRoot)
 
         #expect(!decPrompt.isEmpty)
         #expect(!excPrompt.isEmpty)
         #expect(decPrompt != excPrompt)
+    }
+
+    @Test
+    func `Выполняет in-memory поиск и разрешение чертежей 15 ролей`() {
+        #expect(provider.declaredRoleSlugs.count == 15)
+        #expect(provider.resolveRoleBlueprint(by: "business_analyst")?.displayName == "Business Analyst")
+        #expect(provider.resolveRoleBlueprint(by: "implementer-2")?.roleSlug == "implementer")
+        #expect(provider.resolveRoleBlueprint(by: "Security")?.department == .qaAndAudit)
+
+        let qaRoles = provider.searchRoleBlueprints(query: "", department: .qaAndAudit, limit: 10)
+        #expect(Set(qaRoles.map(\.roleSlug)) == ["reviewer", "qa", "security", "perf"])
+
+        let archMatches = provider.searchRoleBlueprints(query: "architect", department: nil, limit: 5)
+        #expect(archMatches.contains(where: { $0.roleSlug == "architect" }))
     }
 }
 
@@ -162,12 +187,12 @@ struct SystemHarnessPromptCompilerTests {
     private let provider = DefaultSystemHarnessProvider.shared
 
     @Test
-    func `Компилирует системный промпт оркестратора в режиме thinking`() {
+    func `Компилирует системный промпт координатора в режиме thinking`() {
         let manifest = AgentManifestDescriptor.defaultManifest(
-            for: .mainAgent,
+            for: .defaultRoot,
             using: provider
         )
-        let blueprint = provider.blueprint(for: .mainAgent)
+        let blueprint = provider.blueprint(for: .defaultRoot)
 
         let output = compiler.compile(
             manifest: manifest,
@@ -187,10 +212,10 @@ struct SystemHarnessPromptCompilerTests {
     @Test
     func `Санитизирует инструкции контекстного графа при режиме disabled`() {
         let manifest = AgentManifestDescriptor.defaultManifest(
-            for: .mainAgent,
+            for: .defaultRoot,
             using: provider
         )
-        let blueprint = provider.blueprint(for: .mainAgent)
+        let blueprint = provider.blueprint(for: .defaultRoot)
 
         let output = compiler.compile(
             manifest: manifest,
@@ -213,15 +238,17 @@ struct SystemHarnessPromptCompilerTests {
 struct SystemHarnessDomainBridgesTests {
     @Test
     func `Создаёт дефолтный манифест через расширение AgentManifestDescriptor`() {
-        let mainManifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
-        #expect(mainManifest.actorTag == .mainAgent)
-        #expect(!mainManifest.name.isEmpty)
-        #expect(!mainManifest.description.isEmpty)
-        #expect(!mainManifest.systemPrompt.isEmpty)
-        #expect(!mainManifest.harnessCommands.isEmpty)
+        let rootManifest = AgentManifestDescriptor.defaultManifest(for: .defaultRoot)
+        #expect(rootManifest.actorTag == .defaultRoot)
+        #expect(rootManifest.name == "Coordinator")
+        #expect(!rootManifest.description.isEmpty)
+        #expect(!rootManifest.systemPrompt.isEmpty)
+        #expect(!rootManifest.harnessCommands.isEmpty)
 
-        let subManifest = AgentManifestDescriptor.defaultManifest(for: .subAgent(index: 1))
-        #expect(subManifest.actorTag == .subAgent(index: 1))
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        let explorerManifest = AgentManifestDescriptor.defaultManifest(for: explorerID)
+        #expect(explorerManifest.actorTag == explorerID)
+        #expect(explorerManifest.name == "Explorer")
     }
 
     @Test
@@ -230,14 +257,18 @@ struct SystemHarnessDomainBridgesTests {
         #expect(readDef.name == AgentToolKind.readFile.rawValue)
         #expect(!readDef.description.isEmpty)
 
-        let writeDef = AgentToolKind.writeFile.defaultDefinition
-        #expect(writeDef.name == AgentToolKind.writeFile.rawValue)
-        #expect(!writeDef.description.isEmpty)
+        let searchRolesDef = AgentToolKind.searchRoleBlueprints.defaultDefinition
+        #expect(searchRolesDef.name == AgentToolKind.searchRoleBlueprints.rawValue)
+        #expect(!searchRolesDef.description.isEmpty)
+
+        let handoffDef = AgentToolKind.completeHandoff.defaultDefinition
+        #expect(handoffDef.name == AgentToolKind.completeHandoff.rawValue)
+        #expect(!handoffDef.description.isEmpty)
     }
 
     @Test
     func `Форматирует тултип кнопки i манифеста агента`() {
-        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .defaultRoot)
         let tooltip = manifest.formattedInfoTooltip()
 
         #expect(!tooltip.isEmpty)

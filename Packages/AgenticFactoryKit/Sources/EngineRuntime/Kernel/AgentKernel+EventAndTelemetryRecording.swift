@@ -19,7 +19,7 @@ package extension AgentKernel {
         hasFileChangesInTurn: Bool = false,
         grillQuestion: InteractiveGrillQuestionPayload? = nil,
         hasActionablePlan: Bool = false,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         publishToEventBus: Bool = true,
         timelineSegments: [ConversationTimelineSegment] = []
     ) async throws {
@@ -92,7 +92,7 @@ package extension AgentKernel {
     func recordStickyModeChanged(
         _ mode: SessionStickySlashMode?,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         publishToEventBus: Bool = true
     ) async throws {
         _ = try requireAuthority(for: sessionID)
@@ -118,7 +118,7 @@ package extension AgentKernel {
     func recordContextCompaction(
         _ summary: ContextCompactionSummaryMetadata,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) async throws -> AgentSessionEvent {
         _ = try requireAuthority(for: sessionID)
         promptCacheCoordinator.invalidateSession(sessionID)
@@ -132,14 +132,14 @@ package extension AgentKernel {
         return event
     }
 
-    /// Персистентно записывает обмен внутри изолированной когнитивной ветки (`[DEC]` или `[EXC]`) в
+    /// Персистентно записывает обмен внутри изолированной когнитивной ветки (`Decide` или `Execute`) в
     /// `events-<agentCode>.jsonl`.
     func recordCognitiveBranchTurn(
         sessionID: UUID,
         module: AgentModelModuleKind,
         requestText: String,
         responseText: String,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) async throws {
         guard authority(for: sessionID) != nil else { return }
         let req = try await offloadTextIfNeeded(requestText, sessionID: sessionID)
@@ -208,7 +208,7 @@ package extension AgentKernel {
         for agent in targetAgents {
             let allRecords = await (try? telemetryStore.loadStepRecords(sessionID: sessionID, agentActor: agent)) ?? []
             var activeRecords = allRecords
-            if agent.isSubAgent, !allRecords.isEmpty {
+            if !agent.isDefaultRoot, !allRecords.isEmpty {
                 let events = await (try? sessionStore.loadEvents(sessionID: sessionID, actorTag: agent)) ?? []
                 let hasReset = events.contains {
                     if case let .subagentStateChanged(_, reset) = $0.payload {

@@ -198,7 +198,7 @@ struct TurnRunnerBridgeService: Sendable {
         request: AgentKernelOnlineTurnRequest,
         extracted: SlashCommandExtractedOutput
     ) -> Bool {
-        guard request.actorTag == .mainAgent,
+        guard request.actorTag.isDefaultRoot,
               extracted.grillQuestion == nil,
               extracted.cleanedMarkdownText.trimmedNonEmpty != nil else {
             return false
@@ -224,8 +224,8 @@ struct TurnRunnerBridgeService: Sendable {
         modifiedPaths.compactMap { relativePath in
             let nsPath = relativePath as NSString
             let fileName = nsPath.lastPathComponent
-            let attributedToSubagent = (actorTag == .mainAgent)
-                && existingChangedFiles.contains { $0.relativePath == relativePath && $0.actorTag.isSubAgent }
+            let attributedToSubagent = actorTag.isDefaultRoot
+                && existingChangedFiles.contains { $0.relativePath == relativePath && !$0.actorTag.isDefaultRoot }
                 && !steps.contains { isWriteOrEditStep($0, relativePath: relativePath, fileName: fileName) }
             guard !attributedToSubagent else { return nil }
             let dir = InspectorFileSyntaxTokens.normalizeDirectoryPath(nsPath.deletingLastPathComponent)

@@ -27,6 +27,8 @@ package extension AppStrings {
             static let toolSearchKey = "workspace.output.tool.search"
             static let toolRunCommandKey = "workspace.output.tool.runCommand"
             static let toolSubagentKey = "workspace.output.tool.subagent"
+            static let toolSearchRoleBlueprintsKey = "workspace.output.tool.searchRoleBlueprints"
+            static let toolCompleteHandoffKey = "workspace.output.tool.completeHandoff"
             static let toolBrowserNavigateKey = "workspace.output.tool.browserNavigate"
             static let toolBrowserSnapshotKey = "workspace.output.tool.browserSnapshot"
             static let toolBrowserActKey = "workspace.output.tool.browserAct"
@@ -153,6 +155,10 @@ package extension AppStrings {
                 tr(Tokens.toolRunCommandKey, manager: manager)
             case .delegateSubagent:
                 tr(Tokens.toolSubagentKey, manager: manager)
+            case .searchRoleBlueprints:
+                tr(Tokens.toolSearchRoleBlueprintsKey, manager: manager)
+            case .completeHandoff:
+                tr(Tokens.toolCompleteHandoffKey, manager: manager)
             case .browserNavigate:
                 tr(Tokens.toolBrowserNavigateKey, manager: manager)
             case .browserSnapshot:

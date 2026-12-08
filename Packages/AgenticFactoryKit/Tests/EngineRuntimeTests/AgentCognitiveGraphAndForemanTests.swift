@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntimeTests/AgentCognitiveGraphAndForemanTests.swift
-// ROLE: Модульные тесты когнитивного графа [THK] ⇄ [DEC] → [EXC], изоляции веток памяти, Short-Circuit эскалации, Foreman и SubagentFanOut.
+// ROLE: Модульные тесты когнитивного графа Think ⇄ Decide → Execute, изоляции веток памяти, Short-Circuit эскалации, Foreman и SubagentFanOut.
 // BOUNDARIES: Детерминированные in-memory клиенты без внешних HTTP-запросов, GUI-окон и модификации хост-окружения.
 // CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
@@ -10,7 +10,7 @@ import Foundation
 import SystemHarness
 import Testing
 
-@Suite("AgentCognitiveGraphRunner, BranchContextStore, Short-Circuit [DEC] & SubagentFanOut")
+@Suite("AgentCognitiveGraphRunner, BranchContextStore, Short-Circuit Decide & SubagentFanOut")
 struct AgentCognitiveGraphAndForemanTests {
     private typealias InMemoryKeychainStore = InMemoryTestKeychainStore
 
@@ -134,7 +134,7 @@ struct AgentCognitiveGraphAndForemanTests {
         )
         let context = AgentToolExecutionContext(
             sessionID: UUID(),
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: authority,
             contextGraphMode: .disabled
         )
@@ -142,7 +142,7 @@ struct AgentCognitiveGraphAndForemanTests {
     }
 
     @Test
-    func `CognitiveBranchContextStore guarantees 0 history in [DEC] and tracks isolated branch token savings`() {
+    func `CognitiveBranchContextStore guarantees 0 history in Decide and tracks isolated branch token savings`() {
         var store = CognitiveBranchContextStore(
             thinkingMessages: [LLMChatMessage(role: .user, content: "Design modular architecture")],
             priorBranchHistories: [
@@ -175,7 +175,7 @@ struct AgentCognitiveGraphAndForemanTests {
         let keychain = InMemoryKeychainStore([thkModel.id: "sk-thk", decModel.id: "sk-dec"])
         let consultCall = try makeAmbiguousStorageConsultCall()
 
-        // Второй шаг [THK] не должен быть вызван благодаря Short-Circuit!
+        // Второй шаг Think не должен быть вызван благодаря Short-Circuit!
         let streamingClient = ModuleRoutingStreamingClient(
             thinkingSteps: [
                 [.textDelta("Checking architecture rules."), .toolCall(consultCall)],
@@ -212,7 +212,7 @@ struct AgentCognitiveGraphAndForemanTests {
         )
 
         let outcome = await graphRunner.run(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             initialThinkingMessages: [LLMChatMessage(role: .user, content: "Implement session persistence")],
             configuration: config,
             toolContext: nil,
@@ -251,7 +251,7 @@ struct AgentCognitiveGraphAndForemanTests {
     }
 
     @Test
-    func `Executes full [THK] -> [DEC] -> [EXC] -> [THK] graph, blocks direct write_file in [THK], and records branch turns`(
+    func `Executes full Think -> Decide -> Execute -> Think graph, blocks direct write_file in Think, and records branch turns`(
     ) async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
@@ -268,7 +268,7 @@ struct AgentCognitiveGraphAndForemanTests {
         )
 
         let outcome = await graphRunner.run(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             initialThinkingMessages: [LLMChatMessage(role: .user, content: "Create EngineService")],
             configuration: config,
             toolContext: toolContext,

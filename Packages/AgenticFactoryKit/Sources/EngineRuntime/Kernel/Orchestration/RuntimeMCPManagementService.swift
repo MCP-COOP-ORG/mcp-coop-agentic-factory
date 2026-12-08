@@ -194,7 +194,7 @@ package struct RuntimeMCPManagementService: Sendable {
         serverID: String,
         uri: String,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel
     ) async throws -> AgentArtifactItem {
         let authority: WorkspaceAuthority = if let existing = await kernel.authority(for: sessionID) {
@@ -224,7 +224,7 @@ package struct RuntimeMCPManagementService: Sendable {
     package func attachResourceFromCanonicalURI(
         _ canonicalMCPURI: String,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel
     ) async throws -> AgentArtifactItem? {
         guard let parsed = MCPResourceAttachmentService.parseMCPURI(canonicalMCPURI) else {

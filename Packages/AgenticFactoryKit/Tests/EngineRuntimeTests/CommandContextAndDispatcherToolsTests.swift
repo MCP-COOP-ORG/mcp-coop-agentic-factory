@@ -90,7 +90,7 @@ struct MockHookDispatcher: AgentHookDispatching {
 struct CommandContextAndDispatcherToolsTests {
     func makeContext(
         rootURL: URL,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentInstanceID = .defaultRoot,
         graph: ContextGraphSnapshot = .empty,
         graphMode: AgentContextGraphMode = .enabled
     ) -> AgentToolExecutionContext {
@@ -274,7 +274,10 @@ struct CommandContextAndDispatcherToolsTests {
         let tempRoot = FileManager.default.temporaryDirectory
         let executor = DelegateSubagentToolExecutor(orchestrator: MockSubagentOrchestrator())
 
-        let subagentContext = makeContext(rootURL: tempRoot, actorTag: .subAgent(index: 1))
+        let subagentContext = makeContext(
+            rootURL: tempRoot,
+            actorTag: AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        )
         let recursiveResult = await executor.execute(
             callID: "del-rec",
             argumentsJSON: #"{"agent":"explorer","objective":"Inspect files"}"#,
@@ -282,7 +285,7 @@ struct CommandContextAndDispatcherToolsTests {
         )
         #expect(recursiveResult.isError)
 
-        let mainContext = makeContext(rootURL: tempRoot, actorTag: .mainAgent)
+        let mainContext = makeContext(rootURL: tempRoot, actorTag: .defaultRoot)
         let delegated = await executor.execute(
             callID: "del-ok",
             argumentsJSON: #"{"agent":"implementer","objective":"Fix bug","target_context_nodes":"mod-a, mod-b;mod-a\nmod-c","allowed_paths":"Sources/A.swift, Sources/B.swift","reset_context":true}"#,

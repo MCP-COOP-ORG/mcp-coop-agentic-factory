@@ -244,7 +244,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
 
     @Test
     func `Subagents, Sandbox, Browser, and Cognitive localizers produce distinct EN and RU output`() {
-        for actor in [AgentActorTag.mainAgent, .subAgent(index: 2)] {
+        for actor in [AgentActorTag.defaultRoot, AgentInstanceID(roleSlug: "implementer", ordinal: 2)] {
             #expect(!AppStrings.actorBadge(actor).isEmpty)
             assertBilingualDistinct { AppStrings.actorRoleTitle(actor, manager: $0) }
             assertBilingualDistinct { AppStrings.actorRoleDescription(actor, manager: $0) }
@@ -418,7 +418,7 @@ struct LanguageManagerAndDiagnosticsLocalizationTests {
             assertBilingualDistinct { AppStrings.attachmentModeTitle(attachmentMode, manager: $0) }
         }
 
-        for artifactKind in [AgentArtifactKind.plan, .walkthrough, .image, .attachment] {
+        for artifactKind in [AgentArtifactKind.plan, .walkthrough, .handoff, .image, .attachment] {
             assertBilingualDistinct { AppStrings.artifactKindTitle(artifactKind, manager: $0) }
         }
 

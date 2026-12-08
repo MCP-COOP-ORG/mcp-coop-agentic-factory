@@ -43,18 +43,37 @@ struct OrchestrationStorePipelineTests {
             port: port
         )
 
-        #expect(store.orderedSubagentEntries.map(\.actorTag.code) == ["SA-1", "SA-2", "SA-3", "SA-4"])
+        let explorer = AgentInstanceID(roleSlug: "explorer")
+        let reviewer = AgentInstanceID(roleSlug: "reviewer")
+        let browser = AgentInstanceID(roleSlug: "browser")
+
+        #expect(store.orderedSubagentEntries.map(\.actorTag.code) == [
+            "explorer-1",
+            "implementer-1",
+            "reviewer-1",
+            "browser-1"
+        ])
         #expect(store.orderedSubagentEntries.first?.isPinned == true)
 
-        await store.toggleSubagentPin(.subAgent(index: 3))
+        await store.toggleSubagentPin(reviewer)
         #expect(savedSnapshots.count == 1)
-        #expect(store.orderedSubagentEntries.map(\.actorTag.code) == ["SA-1", "SA-3", "SA-2", "SA-4"])
+        #expect(store.orderedSubagentEntries.map(\.actorTag.code) == [
+            "explorer-1",
+            "reviewer-1",
+            "implementer-1",
+            "browser-1"
+        ])
 
-        await store.moveSubagent(.subAgent(index: 3), before: .subAgent(index: 1))
+        await store.moveSubagent(reviewer, before: explorer)
         #expect(savedSnapshots.count == 2)
-        #expect(store.orderedSubagentEntries.map(\.actorTag.code) == ["SA-3", "SA-1", "SA-2", "SA-4"])
+        #expect(store.orderedSubagentEntries.map(\.actorTag.code) == [
+            "reviewer-1",
+            "explorer-1",
+            "implementer-1",
+            "browser-1"
+        ])
 
-        await store.moveSubagent(.subAgent(index: 4), before: .subAgent(index: 1))
+        await store.moveSubagent(browser, before: explorer)
         #expect(savedSnapshots.count == 2)
     }
 

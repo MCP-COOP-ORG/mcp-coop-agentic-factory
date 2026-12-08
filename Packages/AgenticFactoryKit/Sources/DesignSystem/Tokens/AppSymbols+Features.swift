@@ -72,6 +72,7 @@ package nonisolated extension AppSymbols {
     static let artifactsAll = "tray"
     static let artifactPlan = "map"
     static let artifactWalkthrough = "text.badge.checkmark"
+    static let artifactHandoff = "arrow.left.arrow.right.circle"
     static let artifactImage = "photo.on.rectangle"
     static let artifactsEmpty = artifactsAll
     static let actorFilter = "line.3.horizontal.decrease.circle"
@@ -126,7 +127,7 @@ package nonisolated extension AppSymbols {
         hook, telemetryChart, telemetryGauge, telemetryAgents, telemetryDollar,
         telemetrySpeed, telemetryCache, telemetryCooldown, telemetryFailover,
         arrowDown, readOnly, memoryChip, resetOverride, lock, save,
-        artifactsAll, artifactPlan, artifactWalkthrough, artifactImage,
+        artifactsAll, artifactPlan, artifactWalkthrough, artifactHandoff, artifactImage,
         actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,
         key, externalAppPlaceholder, sliders, shieldCheck, downloadCircle, network,

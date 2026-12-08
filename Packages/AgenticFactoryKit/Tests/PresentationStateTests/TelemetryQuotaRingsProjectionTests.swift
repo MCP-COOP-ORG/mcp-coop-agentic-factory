@@ -237,9 +237,9 @@ struct TelemetryQuotaRingsProjectionTests {
         let key = LLMModelCapabilitiesTokens.makeModelKey(provider: model.provider, modelID: model.modelIdentifier)
         let telemetry: [AgentActorTag: AgentSessionTelemetrySnapshot] = steps.isEmpty
             ? [:]
-            : [.mainAgent: AgentSessionTelemetrySnapshot.rebuilding(
+            : [.defaultRoot: AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: sessionID,
-                agentActor: .mainAgent,
+                agentActor: .defaultRoot,
                 from: steps
             )]
         let rateLimits = rateLimit.map { [key: $0] } ?? [:]
@@ -285,7 +285,7 @@ struct TelemetryQuotaRingsProjectionTests {
             turnIndex: 1,
             promptPreview: "Prompt",
             stepIndex: 1,
-            agentActor: .mainAgent,
+            agentActor: .defaultRoot,
             engineeringMode: .loop,
             moduleKind: .thinking,
             providerKind: model.provider,

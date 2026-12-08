@@ -94,11 +94,11 @@ struct PipelineMainOrchestratorCardView: View {
 
         return DSTileModel(
             titleBadge: .monogram(
-                text: theme.actorAvatarLabel(for: .mainAgent),
-                tone: theme.tone(for: .mainAgent),
+                text: theme.actorAvatarLabel(for: .defaultRoot),
+                tone: theme.tone(for: .defaultRoot),
                 isActive: orchestrationStore.isPipelineActive
             ),
-            title: AgentActorTag.defaultMainAgentRoleTitle,
+            title: AgentActorTag.defaultRoot.defaultRoleTitle,
             trailingTop: trailing,
             tags: tags
         )
@@ -182,7 +182,7 @@ struct PipelineMainOrchestratorCardView: View {
         if let stepTitle = orchestrationStore.liveActivity.activeStepTitle?.trimmedNonEmpty {
             return stepTitle
         }
-        if let mainModule = orchestrationStore.liveActivity.activeModuleByActor[.mainAgent] {
+        if let mainModule = orchestrationStore.liveActivity.activeModuleByActor[.defaultRoot] {
             return AppStrings.cognitiveNodeTitle(mainModule, manager: languageManager)
         }
         return nil

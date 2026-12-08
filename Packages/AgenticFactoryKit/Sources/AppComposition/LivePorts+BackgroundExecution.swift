@@ -98,7 +98,9 @@ extension LiveOrchestrationAndInspectorPorts {
                 workingContexts: squad.workingContexts,
                 telemetryByAgent: squad.telemetryByAgent,
                 roleSpecsByTag: Dictionary(
-                    uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map { ($0.actorTag, $0) }
+                    uniqueKeysWithValues: harnessProvider.declaredSquadSpecs.map {
+                        (AgentInstanceID(roleSlug: $0.roleSlug), $0)
+                    }
                 )
             )
         )
@@ -239,7 +241,7 @@ extension LiveOrchestrationAndInspectorPorts {
         }
         if let rawDisabledByAgent = workspaceSnapshot.disabledHarnessIDsByAgent {
             for (code, ids) in rawDisabledByAgent {
-                if let tag = AgentActorTag.parse(code: code) {
+                if let tag = AgentActorTag.parse(code) {
                     overrides.disabledHarnessIDsByAgent[tag] = Set(ids)
                 }
             }
@@ -260,12 +262,12 @@ extension LiveOrchestrationAndInspectorPorts {
         overriddenSlots: inout Set<AgentModelModuleKind>
     ) {
         for (agentCode, slotMap) in sessionChains {
-            guard let tag = AgentActorTag.parse(code: agentCode) else { continue }
+            guard let tag = AgentActorTag.parse(agentCode) else { continue }
             var mappedSlots = modelChains[tag] ?? [:]
             for (slotRaw, ids) in slotMap {
                 guard let slot = AgentModelModuleKind(rawValue: slotRaw) else { continue }
                 mappedSlots[slot] = ids
-                if tag == .mainAgent {
+                if tag == .defaultRoot {
                     overriddenSlots.insert(slot)
                 }
             }
@@ -319,7 +321,7 @@ extension LiveOrchestrationAndInspectorPorts {
         )
         let roleDefaults = (try? input.agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
         let disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: .mainAgent,
+            for: .defaultRoot,
             catalog: harnessCatalog,
             sessionDisabledByAgent: input.disabledHarnessIDsByAgent,
             roleDefaultDisabledByAgent: roleDefaults
@@ -345,8 +347,8 @@ extension LiveOrchestrationAndInspectorPorts {
         for (tag, ids) in disabledHarnessIDsByAgent {
             disabledOverridesByCode[tag.code] = ids.sorted()
         }
-        if disabledOverridesByCode[AgentActorTag.mainAgent.code] == nil {
-            disabledOverridesByCode[AgentActorTag.mainAgent.code] = disabledHarnessIDs.sorted()
+        if disabledOverridesByCode[AgentActorTag.defaultRoot.code] == nil {
+            disabledOverridesByCode[AgentActorTag.defaultRoot.code] = disabledHarnessIDs.sorted()
         }
         turnOrchestrator.syncSquadHarnessBindings(
             from: harnessCatalog,
@@ -414,7 +416,7 @@ extension LiveOrchestrationAndInspectorPorts {
         let scannedArtifacts = artifactStore.scanSessionArtifacts(
             sessionID: sessionID,
             workspaceAuthority: authority,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         ).acceptedArtifacts
 
         var seenKeys: Set<String> = []

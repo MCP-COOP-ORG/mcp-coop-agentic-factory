@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Execution/Runners/AgentReActLoopRunner.swift
-// ROLE: Изолированный раннер многошагового цикла ReAct (Loop Engineering) с маршрутизацией [THK] -> [EXC], consult_decision и гейтом Foreman.
+// ROLE: Изолированный раннер многошагового цикла ReAct (Loop Engineering) с маршрутизацией Think -> Execute, consult_decision и гейтом Foreman.
 // BOUNDARIES: Nonisolated-структура; запрещено дублировать failover цепочки моделей, логику Read-Only гейта и привязывать колбэки к @MainActor или AppStrings.
 // CONTEXT: Запускается из TurnRunnerBridgeService для линейного режима хода и субагентов, опираясь на CognitiveNodeChainExecutor и расширения +StepExecution/+ToolExecution.
 
@@ -153,8 +153,8 @@ package struct AgentReActLoopRunner: Sendable {
         }
     }
 
-    /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `[THK]`, шагов `2+`
-    /// через `[EXC]` и поддержкой `consult_decision` / `Foreman`.
+    /// Запускает цикл `ReAct` (до `effectiveMaxIterations` шагов) с маршрутизацией шага 1 через `Think`, шагов `2+`
+    /// через `Execute` и поддержкой `consult_decision` / `Foreman`.
     package func run(
         actorTag: AgentActorTag,
         initialMessages: [LLMChatMessage],
@@ -428,7 +428,7 @@ package struct AgentReActLoopRunner: Sendable {
             from: toolDispatcher.registeredDefinitions,
             blueprint: blueprint
         ) ?? []
-        if actorTag == .mainAgent, !decisionChain.isEmpty {
+        if actorTag.isDefaultRoot, !decisionChain.isEmpty {
             tools.append(systemHarnessProvider.cognitiveToolDefinition(for: .consultDecision))
         }
         return tools

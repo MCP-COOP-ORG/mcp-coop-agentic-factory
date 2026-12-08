@@ -137,7 +137,7 @@ struct EvalCasesStoreTests {
     func `DiagnosticsStore flagLogAsEvalCase forwards log and note and tracks flaggedEvalLogIDs`() async {
         let log = AgentRuntimeLogRecord(
             level: .error,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Tool schema validation failed",
             details: "Missing required field `path`"
         )
@@ -180,7 +180,11 @@ struct EvalCasesStoreTests {
         #expect(store.flaggedEvalLogIDs.isEmpty)
 
         shouldFailBox.value = true
-        let secondLog = AgentRuntimeLogRecord(level: .warning, actorTag: .subAgent(index: 1), message: "Loop warning")
+        let secondLog = AgentRuntimeLogRecord(
+            level: .warning,
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
+            message: "Loop warning"
+        )
         let failedSave = await store.flagLogAsEvalCase(secondLog)
         #expect(failedSave == nil)
         #expect(!store.flaggedEvalLogIDs.contains(secondLog.id))

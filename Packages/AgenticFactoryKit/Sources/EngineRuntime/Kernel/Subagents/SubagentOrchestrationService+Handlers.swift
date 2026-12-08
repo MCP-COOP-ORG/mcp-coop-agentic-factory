@@ -11,7 +11,7 @@ extension SubagentOrchestrationService {
         _ input: SubagentLoopInput
     ) -> AgentReActLoopRunner.LoopCallbacks {
         let prepared = input.prepared
-        let targetAgent = input.roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: input.roleSpec.roleSlug)
         let sessionID = input.sessionID
         let runtimeKernel = kernel
         let tracker = workingContextTracker

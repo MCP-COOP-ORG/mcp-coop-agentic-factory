@@ -335,7 +335,7 @@ package enum HarnessPersistenceCoordinator {
     ) -> [AgentActorTag: Set<String>] {
         var parsedByAgent: [AgentActorTag: Set<String>] = [:]
         for (code, ids) in rawByAgent {
-            if let tag = AgentActorTag.parse(code: code) {
+            if let tag = AgentInstanceID.parse(code) {
                 parsedByAgent[tag] = Set(ids)
             }
         }

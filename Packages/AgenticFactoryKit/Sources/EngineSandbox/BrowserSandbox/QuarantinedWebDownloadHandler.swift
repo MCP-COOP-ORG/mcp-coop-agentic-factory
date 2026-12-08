@@ -56,7 +56,7 @@ package final class QuarantinedWebDownloadHandler: NSObject {
 
     package init(
         sessionID: UUID,
-        actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),
+        actorTag: AgentActorTag = SandboxTokens.browserDefaultAgentID,
         maxDownloadBytes: Int64 = SandboxTokens.maxBrowserDownloadBytes,
         downloadPolicy: BrowserDownloadPolicy = .quarantineWithApproval,
         downloadPolicyProvider: (@MainActor () -> BrowserDownloadPolicy)? = nil,

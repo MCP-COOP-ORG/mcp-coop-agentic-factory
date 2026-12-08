@@ -44,7 +44,7 @@ struct ConnectorsSectionView: View {
     }
 
     private var configuredSnapshots: [MCPServerSessionSnapshot] {
-        orchestrationStore.orderedMCPSnapshots(for: .mainAgent)
+        orchestrationStore.orderedMCPSnapshots(for: .defaultRoot)
     }
 
     var body: some View {

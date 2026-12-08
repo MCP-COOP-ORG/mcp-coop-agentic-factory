@@ -304,13 +304,13 @@ package actor AgentKernel {
 
         try await recordAndPublish(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .sessionStarted(authority: authority)
         )
         _ = try await dispatchAndRecordHooks(
             eventKind: .sessionStart,
             authority: authority,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             activeHookTileIDs: activeHookTileIDs,
             customHooks: customHooks
         )
@@ -321,7 +321,7 @@ package actor AgentKernel {
     @discardableResult
     package func dispatchStopHooks(
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = []
     ) async throws -> [AgentHookDecision] {

@@ -70,7 +70,7 @@ package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        guard !context.actorTag.isSubAgent else {
+        guard context.actorTag.isDefaultRoot else {
             return errorResult(callID: callID, content: Tokens.nestedSubagentForbiddenError)
         }
 

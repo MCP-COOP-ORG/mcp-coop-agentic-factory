@@ -142,7 +142,10 @@ extension CommandContextAndDispatcherToolsTests {
                 return session
             }
         )
-        let context = makeContext(rootURL: FileManager.default.temporaryDirectory, actorTag: .subAgent(index: 4))
+        let context = makeContext(
+            rootURL: FileManager.default.temporaryDirectory,
+            actorTag: AgentInstanceID(roleSlug: "browser", ordinal: 1)
+        )
 
         let navExecutor = BrowserNavigateToolExecutor(registry: registry)
         let navResult = await navExecutor.execute(

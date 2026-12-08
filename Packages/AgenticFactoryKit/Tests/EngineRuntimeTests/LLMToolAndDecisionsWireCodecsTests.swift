@@ -42,12 +42,12 @@ struct LLMToolAndDecisionsWireCodecsTests {
         let sessionID = try #require(UUID(uuidString: "11111111-2222-3333-4444-555555555555"))
         let keyMainThk = LLMPromptCacheWirePolicy.makePromptCacheKey(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .thinking
         )
         let keyMainExc = LLMPromptCacheWirePolicy.makePromptCacheKey(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .execution
         )
         #expect(keyMainThk.count == SHA256DigestTokens.fullDigestLength)
@@ -64,7 +64,7 @@ struct LLMToolAndDecisionsWireCodecsTests {
         )
         let hints = LLMPromptCacheWirePolicy.makeCacheHints(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .thinking,
             systemPrompt: "System invariant",
             tools: [Self.sampleToolZ, Self.sampleToolA]

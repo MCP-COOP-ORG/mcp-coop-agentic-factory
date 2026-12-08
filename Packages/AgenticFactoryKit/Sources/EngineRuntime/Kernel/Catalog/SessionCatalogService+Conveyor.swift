@@ -41,7 +41,7 @@ extension SessionCatalogService {
                     && ($0.turnError?.sourceUserMessageID == nil || $0.turnError?.sourceUserMessageID == userID)
             }), let turnError = errorMessage.turnError {
                 messages[userIndex].deliveryStatus = turnError.isCancellation ? .cancelled : .failed
-            } else if turnSlice.contains(where: { $0.role == .agent && !$0.actorTag.isSubAgent }) {
+            } else if turnSlice.contains(where: { $0.role == .agent && $0.actorTag.isDefaultRoot }) {
                 messages[userIndex].deliveryStatus = .completed
             } else if turnSlice.contains(where: { $0.role == .agent }) {
                 messages[userIndex].deliveryStatus = .completed

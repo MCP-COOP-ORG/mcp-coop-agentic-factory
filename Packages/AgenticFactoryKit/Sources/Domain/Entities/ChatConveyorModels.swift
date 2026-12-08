@@ -22,20 +22,12 @@ package struct ConversationTurnErrorInfo: Sendable, Equatable, Hashable, Codable
     package let sourceUserMessageID: UUID?
     package let actorTag: AgentActorTag
 
-    private enum CodingKeys: String, CodingKey {
-        case title
-        case detail
-        case isCancellation
-        case sourceUserMessageID
-        case actorTag
-    }
-
     package init(
         title: String,
         detail: String? = nil,
         isCancellation: Bool = false,
         sourceUserMessageID: UUID? = nil,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentInstanceID = .defaultRoot
     ) {
         self.title = title
         self.detail = detail
@@ -48,7 +40,7 @@ package struct ConversationTurnErrorInfo: Sendable, Equatable, Hashable, Codable
 
     package static func userCancelled(
         sourceUserMessageID: UUID?,
-        actorTag: AgentActorTag
+        actorTag: AgentInstanceID
     ) -> ConversationTurnErrorInfo {
         ConversationTurnErrorInfo(
             title: userCancelledFallbackTitle,
@@ -56,15 +48,6 @@ package struct ConversationTurnErrorInfo: Sendable, Equatable, Hashable, Codable
             sourceUserMessageID: sourceUserMessageID,
             actorTag: actorTag
         )
-    }
-
-    package init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.title = try container.decode(String.self, forKey: .title)
-        self.detail = try container.decodeIfPresent(String.self, forKey: .detail)
-        self.isCancellation = try container.decodeIfPresent(Bool.self, forKey: .isCancellation) ?? false
-        self.sourceUserMessageID = try container.decodeIfPresent(UUID.self, forKey: .sourceUserMessageID)
-        self.actorTag = try container.decodeIfPresent(AgentActorTag.self, forKey: .actorTag) ?? .mainAgent
     }
 }
 
@@ -82,7 +65,7 @@ package struct QueuedPromptItem: Identifiable, Sendable, Equatable {
         id: UUID = UUID(),
         enqueuedAt: Date = Date(),
         prompt: String,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentInstanceID = .defaultRoot,
         resolvedMentions: [AtMentionAttachment] = [],
         attachmentURLs: [URL] = [],
         invokedSlashCommand: ParsedSlashCommandInvocation? = nil
@@ -97,7 +80,7 @@ package struct QueuedPromptItem: Identifiable, Sendable, Equatable {
     }
 }
 
-/// Живое состояние ожидания ответа LLM / фазы рассуждений конкретного актора (`[MA]`, `[SA-1..N]`).
+/// Живое состояние ожидания ответа LLM / фазы рассуждений конкретного экземпляра агента.
 package struct ChatActorThinkingState: Identifiable, Sendable, Equatable, Hashable {
     package let actorTag: AgentActorTag
     package var moduleSlot: AgentModelModuleKind
@@ -127,7 +110,7 @@ package struct ChatActorThinkingState: Identifiable, Sendable, Equatable, Hashab
     }
 }
 
-/// Буфер потокового вывода финального ответа конкретного актора (`[MA]`, `[SA-1..N]`) до фиксации в ленте.
+/// Буфер потокового вывода финального ответа конкретного экземпляра агента до фиксации в ленте.
 package struct ChatActorStreamingState: Identifiable, Sendable, Equatable, Hashable {
     package let bubbleID: UUID
     package let actorTag: AgentActorTag

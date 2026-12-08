@@ -51,7 +51,7 @@ package struct MCPResourceAttachmentService: Sendable {
         serverID: String,
         uri: String,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         workspaceRootPath: String? = nil
     ) async throws -> AgentArtifactItem {
         let payload = try await sessionPool.readResource(

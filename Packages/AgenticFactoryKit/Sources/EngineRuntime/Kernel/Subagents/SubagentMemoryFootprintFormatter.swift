@@ -22,7 +22,8 @@ package enum SubagentMemoryFootprintFormatter: Sendable {
             ? AgentToolTokens.subagentFootprintWarmValue
             : AgentToolTokens.subagentFootprintColdValue
 
-        let headerLine = "\(AgentToolTokens.subagentFootprintAgentPrefix)\(roleSpec.actorTag.bracketedBadge) \(roleSpec.displayName)"
+        let agentID = AgentInstanceID(roleSlug: roleSpec.roleSlug)
+        let headerLine = "\(AgentToolTokens.subagentFootprintAgentPrefix)\(agentID.displayLabel)"
             + "\(AgentToolTokens.subagentFootprintStateSeparator)\(state.rawValue)"
             + "\(AgentToolTokens.subagentFootprintWindowTokensSeparator)\(snapshot.estimatedWindowTokens)"
             + "\(AgentToolTokens.subagentFootprintKVCacheSeparator)\(kvCacheLabel)"

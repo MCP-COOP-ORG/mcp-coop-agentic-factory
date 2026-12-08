@@ -23,7 +23,7 @@ package final class OrchestrationPipelineState {
 
     package init(
         snapshot: OrchestrationSnapshot = .empty,
-        selectedAgentTag: AgentActorTag = .mainAgent,
+        selectedAgentTag: AgentActorTag = .defaultRoot,
         liveActivityBySessionID: [UUID: PipelineLiveActivityState] = [:]
     ) {
         self.selectedAgentTag = selectedAgentTag
@@ -90,11 +90,11 @@ package final class OrchestrationPipelineState {
         agentCatalog.applyHarnessBindings(
             from: harnessCatalog,
             disabledHarnessIDs: disabledHarnessIDs,
-            for: .mainAgent
+            for: .defaultRoot
         )
         if let updatedManifest = agentCatalog.manifest(for: selectedAgentTag) {
             activeAgentManifest = updatedManifest
-        } else if activeAgentManifest?.actorTag == .mainAgent {
+        } else if activeAgentManifest?.actorTag == .defaultRoot {
             let resolved = harnessCatalog.resolvedBoundNames(excluding: disabledHarnessIDs)
             activeAgentManifest?.boundSkills = resolved.skills
             activeAgentManifest?.boundRules = resolved.rules
@@ -127,7 +127,7 @@ package final class OrchestrationHarnessDeckState {
         self.disabledHarnessIDsByAgent = normalizedByAgent
         self.roleDefaultDisabledHarnessIDsByAgent = snapshot.roleDefaultDisabledHarnessIDsByAgent
         self.disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: .mainAgent,
+            for: .defaultRoot,
             catalog: snapshot.harnessCatalog,
             sessionDisabledByAgent: normalizedByAgent,
             roleDefaultDisabledByAgent: snapshot.roleDefaultDisabledHarnessIDsByAgent
@@ -137,7 +137,7 @@ package final class OrchestrationHarnessDeckState {
         self.mcpRibbonSnapshot = snapshot.mcpRibbonSnapshot
         self.mcpConnectorPresets = snapshot.mcpConnectorPresets
         self.configuredMCPSecretKeysByServerID = snapshot.configuredMCPSecretKeysByServerID
-        self.selectedHarnessAgentTag = .mainAgent
+        self.selectedHarnessAgentTag = .defaultRoot
         self.checkingHealthMCPServerIDs = []
         self.authenticatingMCPServerIDs = []
     }
@@ -148,7 +148,7 @@ package final class OrchestrationHarnessDeckState {
         disabledHarnessIDsByAgent = normalizedByAgent
         roleDefaultDisabledHarnessIDsByAgent = snapshot.roleDefaultDisabledHarnessIDsByAgent
         disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: .mainAgent,
+            for: .defaultRoot,
             catalog: snapshot.harnessCatalog,
             sessionDisabledByAgent: normalizedByAgent,
             roleDefaultDisabledByAgent: snapshot.roleDefaultDisabledHarnessIDsByAgent
@@ -161,7 +161,7 @@ package final class OrchestrationHarnessDeckState {
     }
 
     func resetTransientSelections() {
-        selectedHarnessAgentTag = .mainAgent
+        selectedHarnessAgentTag = .defaultRoot
         checkingHealthMCPServerIDs = []
         authenticatingMCPServerIDs = []
     }
@@ -193,8 +193,8 @@ package final class OrchestrationHarnessDeckState {
         from snapshot: OrchestrationSnapshot
     ) -> [AgentActorTag: Set<String>] {
         var normalized = snapshot.disabledHarnessIDsByAgent
-        if normalized[.mainAgent] == nil, !snapshot.disabledHarnessIDs.isEmpty {
-            normalized[.mainAgent] = snapshot.disabledHarnessIDs
+        if normalized[.defaultRoot] == nil, !snapshot.disabledHarnessIDs.isEmpty {
+            normalized[.defaultRoot] = snapshot.disabledHarnessIDs
         }
         return normalized
     }
@@ -288,7 +288,7 @@ package final class OrchestrationTelemetryViewState {
 
     package init(
         snapshot: OrchestrationSnapshot = .empty,
-        selectedAgentTag: AgentActorTag = .mainAgent
+        selectedAgentTag: AgentActorTag = .defaultRoot
     ) {
         self.telemetryByAgent = snapshot.telemetryByAgent
         self.sessionTelemetry = snapshot.sessionTelemetry ?? snapshot.telemetryByAgent[selectedAgentTag]

@@ -7,7 +7,7 @@ import Foundation
 
 /// Режим исполнения когнитивного пайплайна агента:
 /// - `.loop` (Loop Engineering): классический линейный ReAct-цикл.
-/// - `.graph` (Graph Engineering): когнитивный граф состояний [THK] ⇄ [DEC] → [EXC].
+/// - `.graph` (Graph Engineering): когнитивный граф состояний Think ⇄ Decide → Execute.
 package enum AgentEngineeringMode: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
     case loop
     case graph
@@ -32,21 +32,28 @@ package enum AgentAPIRateLimitMode: String, CaseIterable, Identifiable, Sendable
 }
 
 /// Тип когнитивного модуля в контуре пайплайна агента:
-/// - `[THK]` (Thinking): модуль мышления и генерации живых ответов в чат.
-/// - `[DEC]` (Decision): модуль высокоуровневых решений и планов.
-/// - `[EXC]` (Execution): модуль генерации кода и исполнения инструментов.
+/// - `Think` (`think`): модуль мышления и генерации живых ответов в чат.
+/// - `Decide` (`decide`): модуль высокоуровневых решений и планов.
+/// - `Execute` (`execute`): модуль генерации кода и исполнения инструментов.
 package enum AgentModelModuleKind: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
-    case thinking = "THK"
-    case decision = "DEC"
-    case execution = "EXC"
+    case thinking = "think"
+    case decision = "decide"
+    case execution = "execute"
 
     package var id: String {
         rawValue
     }
 
-    /// Код модуля в квадратных скобках ([THK], [DEC], [EXC]).
-    package var bracketedBadge: String {
-        "[\(rawValue)]"
+    /// Человекочитаемое название когнитивного модуля (`Think`, `Decide`, `Execute`).
+    package var displayLabel: String {
+        switch self {
+        case .thinking:
+            "Think"
+        case .decision:
+            "Decide"
+        case .execution:
+            "Execute"
+        }
     }
 }
 

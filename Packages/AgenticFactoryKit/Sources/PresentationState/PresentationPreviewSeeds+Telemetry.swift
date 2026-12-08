@@ -85,9 +85,9 @@ package extension PresentationPreviewSeeds {
         let bust: AgentCacheBustReason
     }
 
-    static let sampleSessionTelemetry: AgentSessionTelemetrySnapshot = sampleTelemetryByAgent[.mainAgent] ?? .empty(
+    static let sampleSessionTelemetry: AgentSessionTelemetrySnapshot = sampleTelemetryByAgent[.defaultRoot] ?? .empty(
         sessionID: projectSessionID,
-        agentActor: .mainAgent
+        agentActor: .defaultRoot
     )
 
     static let sampleTelemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = buildSampleTelemetryByAgent()
@@ -96,14 +96,14 @@ package extension PresentationPreviewSeeds {
         let mainSteps = buildMainAgentTelemetrySteps()
         let subagentSteps = buildSubagentTelemetrySteps()
         return [
-            .mainAgent: AgentSessionTelemetrySnapshot.rebuilding(
+            .defaultRoot: AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: projectSessionID,
-                agentActor: .mainAgent,
+                agentActor: .defaultRoot,
                 from: mainSteps
             ),
-            .subAgent(index: 1): AgentSessionTelemetrySnapshot.rebuilding(
+            AgentInstanceID(roleSlug: "explorer"): AgentSessionTelemetrySnapshot.rebuilding(
                 sessionID: projectSessionID,
-                agentActor: .subAgent(index: 1),
+                agentActor: AgentInstanceID(roleSlug: "explorer"),
                 from: subagentSteps
             )
         ]
@@ -121,7 +121,7 @@ package extension PresentationPreviewSeeds {
                 turnIndex: 1,
                 stepIndex: 1,
                 prompt: TelemetryPreviewTokens.promptOne,
-                actor: .mainAgent,
+                actor: .defaultRoot,
                 module: .thinking,
                 modelID: TelemetryPreviewTokens.opusModelID,
                 modelName: TelemetryPreviewTokens.opusModelTitle,
@@ -146,7 +146,7 @@ package extension PresentationPreviewSeeds {
                 turnIndex: 2,
                 stepIndex: 1,
                 prompt: TelemetryPreviewTokens.promptTwo,
-                actor: .mainAgent,
+                actor: .defaultRoot,
                 module: .decision,
                 modelID: TelemetryPreviewTokens.gptModelID,
                 modelName: TelemetryPreviewTokens.gptModelTitle,
@@ -171,7 +171,7 @@ package extension PresentationPreviewSeeds {
                 turnIndex: TelemetryPreviewMetrics.turnThreeIndex,
                 stepIndex: 1,
                 prompt: TelemetryPreviewTokens.promptThree,
-                actor: .mainAgent,
+                actor: .defaultRoot,
                 module: .execution,
                 modelID: TelemetryPreviewTokens.deepseekModelID,
                 modelName: TelemetryPreviewTokens.deepseekModelTitle,
@@ -197,7 +197,7 @@ package extension PresentationPreviewSeeds {
                     turnIndex: 2,
                     stepIndex: 1,
                     prompt: TelemetryPreviewTokens.promptTwo,
-                    actor: .subAgent(index: 1),
+                    actor: AgentInstanceID(roleSlug: "explorer"),
                     module: .execution,
                     modelID: TelemetryPreviewTokens.deepseekModelID,
                     modelName: TelemetryPreviewTokens.deepseekModelTitle,

@@ -91,7 +91,7 @@ extension LiveChatAndComposerPorts {
     ) async throws {
         let event = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .stickyModeChanged(mode: mode)
         )
         try await sessionEventStore.appendEvent(event)

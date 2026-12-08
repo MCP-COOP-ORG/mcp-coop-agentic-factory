@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Execution/Tools/MCPToolCallExecutor.swift
-// ROLE: Исполнитель прямых, ленивых и поисковых MCP-инструментов через MCPSessionPooling с когнитивным гейтом [THK] -> [EXC].
+// ROLE: Исполнитель прямых, ленивых и поисковых MCP-инструментов через MCPSessionPooling с когнитивным гейтом Think -> Execute.
 // BOUNDARIES: Nonisolated-структура; работает строго через протокол MCPSessionPooling без импорта SDK MCP и без зависимостей от SwiftUI.
 // CONTEXT: Вызывается AgentToolDispatcher для маршрутизации mcp__*, call_mcp_tool и search_mcp_tools с проверкой прав и прогрессивного раскрытия.
 
@@ -14,7 +14,7 @@ package struct MCPToolCallExecutor: Sendable {
         static let invalidNamespacedToolNameError = "Invalid MCP namespaced tool name format. Expected 'mcp__<server>__<tool>'."
         static let mcpToolPrefix = "MCP tool '"
         static let onServerInfix = "' on server '"
-        static let thinkingGateBlockedSuffix = "' is mutating or external and is blocked in [THK] while [EXC] is active. Delegate execution to [EXC] via 'delegate_execution'."
+        static let thinkingGateBlockedSuffix = "' is mutating or external and is blocked in Think while Execute is active. Delegate execution to Execute via 'delegate_execution'."
         static let mcpPolicyNoneBlockedError = "External MCP tools are disabled for this agent role (mcpAccessPolicy: none)."
         static let mcpPolicyReadOnlyBlockedSuffix = "' is blocked for this read-only subagent role (mcpAccessPolicy: read_only). Only MCP tools annotated with readOnlyHint == true are permitted."
 
@@ -68,7 +68,7 @@ package struct MCPToolCallExecutor: Sendable {
             || toolName.hasPrefix(MCPDomainTokens.toolNamePrefix)
     }
 
-    /// Выполняет вызов инструмента через `MCPSessionPooling` с проверкой гейта `[THK]` и `mcpAccessPolicy`.
+    /// Выполняет вызов инструмента через `MCPSessionPooling` с проверкой гейта `Think` и `mcpAccessPolicy`.
     package func execute(
         toolName: String,
         argumentsJSON: String,

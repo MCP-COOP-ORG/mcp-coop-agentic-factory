@@ -23,7 +23,7 @@ struct FileAndSearchToolExecutorsTests {
         )
         let context = AgentToolExecutionContext(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: authority,
             activeModuleKind: .execution,
             isExecutionModuleActive: true

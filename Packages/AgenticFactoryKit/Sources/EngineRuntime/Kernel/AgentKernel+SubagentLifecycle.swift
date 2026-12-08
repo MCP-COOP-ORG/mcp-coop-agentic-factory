@@ -86,8 +86,8 @@ package extension AgentKernel {
         let contextSlice = SubagentContextSlice(
             parentSessionID: authority.sessionID,
             parentEventID: parentSpawnEventID,
-            parentActorTag: .mainAgent,
-            targetSubagentTag: targetSubagentTag,
+            agentID: targetSubagentTag,
+            parentAgentID: .defaultRoot,
             taskGoal: taskGoal,
             allowedRelativePaths: allowedRelativePaths,
             isolatedWorktreePath: snapshotPath,
@@ -98,7 +98,7 @@ package extension AgentKernel {
         let parentEvent = AgentSessionEvent(
             id: parentSpawnEventID,
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .subagentSpawned(contextSlice: contextSlice)
         )
         try await sessionStore.appendEvent(parentEvent)
@@ -112,7 +112,8 @@ package extension AgentKernel {
         return contextSlice
     }
 
-    /// Персистентно фиксирует переход жизненного цикла саб-агента в `events-SA-N.jsonl` и при `resetMemory == true`
+    /// Персистентно фиксирует переход жизненного цикла саб-агента в `events-<agentID>.jsonl` и при `resetMemory ==
+    /// true`
     /// инвалидирует его кэши.
     @discardableResult
     func recordSubagentLifecycleTransition(
@@ -121,7 +122,7 @@ package extension AgentKernel {
         state targetState: SubagentLifecycleState,
         resetMemory: Bool = false
     ) async throws -> AgentSessionEvent {
-        guard actorTag.isSubAgent else {
+        guard !actorTag.isDefaultRoot else {
             throw AgentKernelError.invalidStateTransition(
                 current: actorTag.code,
                 expected: SubagentKernelTokens.subagentActorExpectation
@@ -143,11 +144,12 @@ package extension AgentKernel {
         return event
     }
 
-    /// Фиксирует старт делегирования задачи `[MA] -> [SA-N]` в общем корне воркспейса (`createIsolatedSnapshot: false`)
+    /// Фиксирует старт делегирования задачи `Coordinator -> <agentID>` в общем корне воркспейса
+    /// (`createIsolatedSnapshot: false`)
     /// и записывает входной бриф.
     func recordSubagentDelegationStart(
         sessionID: UUID,
-        request: SubagentDelegationRequest,
+        request: AgentDelegationSpec,
         formattedPrompt: String
     ) async throws -> (slice: SubagentContextSlice, promptEventID: UUID) {
         let authority = try requireAuthority(for: sessionID)
@@ -155,7 +157,7 @@ package extension AgentKernel {
         if request.resetContext {
             _ = try await recordSubagentLifecycleTransition(
                 sessionID: sessionID,
-                actorTag: request.targetAgent,
+                actorTag: request.targetAgentID,
                 state: .sleeping,
                 resetMemory: true
             )
@@ -163,7 +165,7 @@ package extension AgentKernel {
 
         let slice = try await spawnSubagentSlice(
             sessionID: sessionID,
-            targetSubagentTag: request.targetAgent,
+            targetSubagentTag: request.targetAgentID,
             taskGoal: request.objective,
             allowedRelativePaths: request.allowedRelativePaths,
             targetContextNodeIDs: request.targetContextNodeIDs,
@@ -173,7 +175,7 @@ package extension AgentKernel {
 
         _ = try await recordSubagentLifecycleTransition(
             sessionID: sessionID,
-            actorTag: request.targetAgent,
+            actorTag: request.targetAgentID,
             state: .working,
             resetMemory: false
         )
@@ -181,7 +183,7 @@ package extension AgentKernel {
         let offloadedPrompt = try await offloadTextIfNeeded(formattedPrompt, sessionID: authority.sessionID)
         let promptEvent = try await recordAndPublish(
             sessionID: authority.sessionID,
-            actorTag: request.targetAgent,
+            actorTag: request.targetAgentID,
             payload: .userPromptSubmitted(
                 promptPreview: offloadedPrompt.preview,
                 blobReference: offloadedPrompt.blobReference,
@@ -193,7 +195,8 @@ package extension AgentKernel {
         return (slice, promptEvent.id)
     }
 
-    /// Усекает связанные записи в `events-SA-N.jsonl` и `telemetry-SA-N.jsonl` при откате родительского хода `[MA]`.
+    /// Усекает связанные записи в `events-<agentID>.jsonl` и `telemetry-<agentID>.jsonl` при откате родительского хода
+    /// `Coordinator`.
     func rollbackSpawnedSubagentEventsIfNeeded(
         fromRemovedParentEvents removedParentEvents: [AgentSessionEvent],
         sessionID: UUID
@@ -201,11 +204,11 @@ package extension AgentKernel {
         var earliestSliceIDBySubagent: [AgentActorTag: UUID] = [:]
         for event in removedParentEvents {
             guard case let .subagentSpawned(slice) = event.payload,
-                  slice.targetSubagentTag.isSubAgent else {
+                  !slice.agentID.isDefaultRoot else {
                 continue
             }
-            if earliestSliceIDBySubagent[slice.targetSubagentTag] == nil {
-                earliestSliceIDBySubagent[slice.targetSubagentTag] = slice.id
+            if earliestSliceIDBySubagent[slice.agentID] == nil {
+                earliestSliceIDBySubagent[slice.agentID] = slice.id
             }
         }
 

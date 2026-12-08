@@ -1,7 +1,7 @@
 // ABOUTME: DomainTests/HarnessControlDeckTests.swift
-// ROLE: Unit-тесты для HarnessEffectiveStateResolver, HarnessMCPOrderEngine и обратной совместимости Codable.
+// ROLE: Unit-тесты для HarnessEffectiveStateResolver, HarnessMCPOrderEngine и Codable round-trip.
 // BOUNDARIES: Чистые Swift Testing тесты без UI и дискового I/O.
-// CONTEXT: Проверяет поагентное наследование [MA]/[SA], бюджет токенов, Eager/Lazy и 3-групповую сортировку MCP.
+// CONTEXT: Проверяет поагентное наследование харнеса, бюджет токенов, Eager/Lazy и 3-групповую сортировку MCP.
 
 import Domain
 import Foundation
@@ -86,48 +86,49 @@ struct HarnessControlDeckTests {
     }
 
     @Test
-    func `Effective state resolver: [MA] default-on, [SA] default-off, Role Default and Session Override`() {
+    func `Effective state resolver: root coordinator default-on, child roles default-off, Role Default and Session Override`() {
         let catalog = Self.makeCatalog()
-        let sa1 = AgentActorTag.subAgent(index: 1)
-        let sa2 = AgentActorTag.subAgent(index: 2)
+        let explorer = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        let implementer = AgentInstanceID(roleSlug: "implementer", ordinal: 1)
 
-        // [MA] defaults to all enabled
-        let maDisabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: .mainAgent,
+        // Root coordinator defaults to all enabled
+        let rootDisabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: .defaultRoot,
             catalog: catalog,
             sessionDisabledByAgent: [:],
             roleDefaultDisabledByAgent: [:]
         )
-        #expect(maDisabled.isEmpty)
+        #expect(rootDisabled.isEmpty)
 
-        // [SA-1] without role default starts default-off (all disabled)
-        let sa1Disabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: sa1,
+        // Explorer without role default starts default-off (all disabled)
+        let explorerDisabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: explorer,
             catalog: catalog,
             sessionDisabledByAgent: [:],
             roleDefaultDisabledByAgent: [:]
         )
-        #expect(sa1Disabled.count == 4)
+        #expect(explorerDisabled.count == 4)
         #expect(!HarnessEffectiveStateResolver.hasSessionOverride(
-            for: sa1,
+            for: explorer,
             catalog: catalog,
             sessionDisabledByAgent: [:],
             roleDefaultDisabledByAgent: [:]
         ))
 
-        // [SA-2] with Role Default uses Role Default; Session Override takes precedence and marks hasSessionOverride
-        let roleDefaults: [AgentActorTag: Set<String>] = [sa2: ["local:hook:pre", "local:mcp:github"]]
-        let sessionOverrides: [AgentActorTag: Set<String>] = [sa2: ["local:hook:pre"]]
+        // Implementer with Role Default uses Role Default; Session Override takes precedence and marks
+        // hasSessionOverride
+        let roleDefaults: [AgentInstanceID: Set<String>] = [implementer: ["local:hook:pre", "local:mcp:github"]]
+        let sessionOverrides: [AgentInstanceID: Set<String>] = [implementer: ["local:hook:pre"]]
 
-        let sa2Effective = HarnessEffectiveStateResolver.effectiveDisabledIDs(
-            for: sa2,
+        let implementerEffective = HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: implementer,
             catalog: catalog,
             sessionDisabledByAgent: sessionOverrides,
             roleDefaultDisabledByAgent: roleDefaults
         )
-        #expect(sa2Effective == ["local:hook:pre"])
+        #expect(implementerEffective == ["local:hook:pre"])
         #expect(HarnessEffectiveStateResolver.hasSessionOverride(
-            for: sa2,
+            for: implementer,
             catalog: catalog,
             sessionDisabledByAgent: sessionOverrides,
             roleDefaultDisabledByAgent: roleDefaults
@@ -145,7 +146,7 @@ struct HarnessControlDeckTests {
         )
 
         let summary = HarnessEffectiveStateResolver.makeSummary(
-            for: .mainAgent,
+            for: .defaultRoot,
             catalog: catalog,
             mcpSnapshotsByServerID: ["local:mcp:github": mcp],
             sessionDisabledByAgent: [:],
@@ -201,14 +202,25 @@ struct HarnessControlDeckTests {
     }
 
     @Test
-    func `Backward-compatible Codable decoding for SessionWorkspaceSnapshot and AgentManifestDescriptor`() throws {
-        let legacyWorkspaceJSON = #"{"selectedAgentCode":"MA","agentsByCode":{}}"#
-        let workspace = try JSONDecoder().decode(SessionWorkspaceSnapshot.self, from: Data(legacyWorkspaceJSON.utf8))
+    func `Clean Codable round-trip for SessionWorkspaceSnapshot and AgentManifestDescriptor`() throws {
+        let workspaceSnapshot = SessionWorkspaceSnapshot(selectedAgentCode: AgentInstanceID.defaultRoot.code)
+        let workspaceData = try JSONEncoder().encode(workspaceSnapshot)
+        let workspace = try JSONDecoder().decode(SessionWorkspaceSnapshot.self, from: workspaceData)
+        #expect(workspace.selectedAgentCode == "coordinator-1")
         #expect(workspace.mcpRibbonSnapshot == nil)
         #expect(workspace.harnessRibbonSnapshotsByKind == nil)
 
-        let legacyAgentJSON = #"{"id":"sa-1","actorTag":{"subAgent":{"index":1}},"name":"Explorer","description":"Read","systemPrompt":"Prompt"}"#
-        let agent = try JSONDecoder().decode(AgentManifestDescriptor.self, from: Data(legacyAgentJSON.utf8))
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        let originalManifest = AgentManifestDescriptor(
+            id: explorerID.id,
+            actorTag: explorerID,
+            name: "Explorer",
+            description: "Read-only codebase investigator",
+            systemPrompt: "Prompt"
+        )
+        let manifestData = try JSONEncoder().encode(originalManifest)
+        let agent = try JSONDecoder().decode(AgentManifestDescriptor.self, from: manifestData)
+        #expect(agent == originalManifest)
         #expect(agent.hasCustomHarnessDefaults == false)
     }
 

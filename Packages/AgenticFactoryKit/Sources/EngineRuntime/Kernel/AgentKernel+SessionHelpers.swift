@@ -29,7 +29,7 @@ extension AgentKernel {
                .hasCustomWorkspaceOrInspectorState {
             return false
         }
-        let events = await (try? sessionStore.loadEvents(sessionID: sessionID, actorTag: .mainAgent)) ?? []
+        let events = await (try? sessionStore.loadEvents(sessionID: sessionID, actorTag: .defaultRoot)) ?? []
         let hasUserPrompts = events.contains {
             if case .userPromptSubmitted = $0.payload {
                 return true

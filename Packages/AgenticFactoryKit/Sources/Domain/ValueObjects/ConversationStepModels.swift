@@ -7,15 +7,15 @@ package import Foundation
 
 /// Тип процесса или шага выполнения внутри хода агента.
 package enum ConversationProcessKind: Sendable, Equatable, Hashable, Codable {
-    /// Внутреннее размышление модели ([THK] / <thought>).
+    /// Внутреннее размышление модели (`Think` / `<thought>`).
     case thinking
     /// Исполнение кодинг-инструмента.
     case tool(AgentToolKind)
     /// Исполнение внешнего хука сессии/промпта.
     case externalHook(AgentHookEventKind)
-    /// Делегирование задачи вспомогательному саб-агенту.
+    /// Делегирование задачи дочернему агенту.
     case subagentSpawn
-    /// Переход управления в специализированный когнитивный узел графа ([DEC] или [EXC]).
+    /// Переход управления в специализированный когнитивный узел графа (`Decide` или `Execute`).
     case cognitiveNode(AgentModelModuleKind)
     /// Пользовательский или MCP-инструмент / процесс.
     case custom(String)
@@ -41,25 +41,9 @@ package struct ConversationAgentStepItem: Identifiable, Sendable, Equatable, Has
     package var status: ConversationStepExecutionStatus
     package var detailContent: String?
     package var blobReference: SessionBlobReference?
-    package var actorTag: AgentActorTag
+    package var actorTag: AgentInstanceID
     package var startedAt: Date?
     package var completedAt: Date?
-
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case kind
-        case title
-        case targetLabel
-        case filePath
-        case diffStat
-        case durationMilliseconds
-        case status
-        case detailContent
-        case blobReference
-        case actorTag
-        case startedAt
-        case completedAt
-    }
 
     package init(
         id: UUID = UUID(),
@@ -72,7 +56,7 @@ package struct ConversationAgentStepItem: Identifiable, Sendable, Equatable, Has
         status: ConversationStepExecutionStatus = .running,
         detailContent: String? = nil,
         blobReference: SessionBlobReference? = nil,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentInstanceID = .defaultRoot,
         startedAt: Date? = nil,
         completedAt: Date? = nil
     ) {
@@ -89,41 +73,5 @@ package struct ConversationAgentStepItem: Identifiable, Sendable, Equatable, Has
         self.actorTag = actorTag
         self.startedAt = startedAt
         self.completedAt = completedAt
-    }
-
-    package init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(UUID.self, forKey: .id)
-        self.kind = try container.decode(ConversationProcessKind.self, forKey: .kind)
-        self.title = try container.decode(String.self, forKey: .title)
-        self.targetLabel = try container.decodeIfPresent(String.self, forKey: .targetLabel)
-        self.filePath = try container.decodeIfPresent(String.self, forKey: .filePath)
-        self.diffStat = try container.decodeIfPresent(AgentDiffLineStat.self, forKey: .diffStat)
-        self.durationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .durationMilliseconds)
-        self.status = try container.decodeIfPresent(ConversationStepExecutionStatus.self, forKey: .status) ?? .running
-        self.detailContent = try container.decodeIfPresent(String.self, forKey: .detailContent)
-        self.blobReference = try container.decodeIfPresent(SessionBlobReference.self, forKey: .blobReference)
-        self.actorTag = try container.decodeIfPresent(AgentActorTag.self, forKey: .actorTag) ?? .mainAgent
-        self.startedAt = try container.decodeIfPresent(Date.self, forKey: .startedAt)
-        self.completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
-    }
-
-    package func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(kind, forKey: .kind)
-        try container.encode(title, forKey: .title)
-        try container.encodeIfPresent(targetLabel, forKey: .targetLabel)
-        try container.encodeIfPresent(filePath, forKey: .filePath)
-        try container.encodeIfPresent(diffStat, forKey: .diffStat)
-        try container.encodeIfPresent(durationMilliseconds, forKey: .durationMilliseconds)
-        try container.encode(status, forKey: .status)
-        try container.encodeIfPresent(detailContent, forKey: .detailContent)
-        try container.encodeIfPresent(blobReference, forKey: .blobReference)
-        if actorTag != .mainAgent {
-            try container.encode(actorTag, forKey: .actorTag)
-        }
-        try container.encodeIfPresent(startedAt, forKey: .startedAt)
-        try container.encodeIfPresent(completedAt, forKey: .completedAt)
     }
 }

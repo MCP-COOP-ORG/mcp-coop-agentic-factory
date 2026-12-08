@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntimeTests/AgentReActLoopRunnerTests.swift
-// ROLE: Модульные тесты линейного цикла AgentReActLoopRunner ([THK] -> [EXC], масштабирование /goal, Sticky Read-Only гейт, failover и Foreman).
+// ROLE: Модульные тесты линейного цикла AgentReActLoopRunner (Think -> Execute, масштабирование /goal, Sticky Read-Only гейт, failover и Foreman).
 // BOUNDARIES: Изолированные in-memory моки и временные директории без внешних сетевых запросов, диалогов UI и системного Keychain.
 // CONTEXT: Тестовый сьют EngineRuntimeTests пакета AgenticFactoryKit.
 
@@ -95,7 +95,7 @@ struct AgentReActLoopRunnerTests {
         )
         let context = AgentToolExecutionContext(
             sessionID: UUID(),
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: authority,
             contextGraphMode: .disabled
         )
@@ -103,7 +103,7 @@ struct AgentReActLoopRunnerTests {
     }
 
     @Test
-    func `Routes Step 1 via [THK] and Step 2+ via [EXC], captures file checkpoints, and computes diff stats`(
+    func `Routes Step 1 via Think and Step 2+ via Execute, captures file checkpoints, and computes diff stats`(
     ) async throws {
         let (workspaceURL, toolContext) = try Self.makeTempWorkspace()
         defer { try? FileManager.default.removeItem(at: workspaceURL) }
@@ -125,7 +125,7 @@ struct AgentReActLoopRunnerTests {
         )
 
         let outcome = await runner.run(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             initialMessages: [LLMChatMessage(role: .user, content: "Create Sources/Greeting.swift")],
             chains: AgentReActLoopRunner.LoopModelChains(
                 thinkingChain: [thkModel],
@@ -238,7 +238,7 @@ struct AgentReActLoopRunnerTests {
         )
 
         let outcome = await runner.run(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             initialMessages: [LLMChatMessage(role: .user, content: "Inspect repository safely")],
             chains: AgentReActLoopRunner.LoopModelChains(thinkingChain: [model], executionChain: []),
             toolContext: toolContext,
@@ -283,7 +283,7 @@ struct AgentReActLoopRunnerTests {
         )
 
         let outcome = await runner.run(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             initialMessages: [LLMChatMessage(role: .user, content: "Fix missing module import")],
             chains: AgentReActLoopRunner.LoopModelChains(
                 thinkingChain: [primaryModel, fallbackModel],

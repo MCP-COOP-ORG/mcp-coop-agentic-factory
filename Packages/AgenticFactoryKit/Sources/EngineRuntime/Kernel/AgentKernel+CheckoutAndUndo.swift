@@ -39,7 +39,7 @@ package extension AgentKernel {
 
         try await recordAndPublish(
             sessionID: promotedAuthority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .sessionStarted(authority: promotedAuthority)
         )
         return promotedAuthority
@@ -150,7 +150,7 @@ package extension AgentKernel {
         try await emitRuntimeLog(
             sessionID: sessionID,
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: diagnostic.defaultTechnicalMessage
         )
         return updatedAuthority
@@ -161,7 +161,7 @@ package extension AgentKernel {
         sessionID: UUID,
         currentAuthority: WorkspaceAuthority
     ) async throws -> WorkspaceAuthority {
-        let hasActiveSnapshot = sessions[sessionID]?.activeSnapshotsByAgent[.mainAgent] != nil
+        let hasActiveSnapshot = sessions[sessionID]?.activeSnapshotsByAgent[.defaultRoot] != nil
         let outcome = try await CheckoutUndoService().transitionIsolationMode(
             to: mode,
             currentAuthority: currentAuthority,
@@ -169,10 +169,10 @@ package extension AgentKernel {
             snapshotService: snapshotService
         )
         if let createdSnapshot = outcome.createdSnapshot {
-            sessions[sessionID]?.activeSnapshotsByAgent[.mainAgent] = createdSnapshot
+            sessions[sessionID]?.activeSnapshotsByAgent[.defaultRoot] = createdSnapshot
         }
         if outcome.shouldRemoveActiveSnapshot,
-           let existingSnapshot = sessions[sessionID]?.activeSnapshotsByAgent.removeValue(forKey: .mainAgent) {
+           let existingSnapshot = sessions[sessionID]?.activeSnapshotsByAgent.removeValue(forKey: .defaultRoot) {
             try? await snapshotService.removeSnapshot(existingSnapshot)
         } else if let fallbackSnapshot = outcome.fallbackSnapshotToRemove {
             try? await snapshotService.removeSnapshot(fallbackSnapshot)
@@ -214,7 +214,7 @@ package extension AgentKernel {
     func rollbackToUserPrompt(
         sessionID: UUID,
         eventID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         revertFileChanges: Bool
     ) async throws {
         let authority = try requireAuthority(for: sessionID)
@@ -232,7 +232,7 @@ package extension AgentKernel {
             }
         }
 
-        if actorTag == .mainAgent {
+        if actorTag.isDefaultRoot {
             await rollbackSpawnedSubagentEventsIfNeeded(
                 fromRemovedParentEvents: removedEvents,
                 sessionID: authority.sessionID
@@ -268,7 +268,7 @@ package extension AgentKernel {
     func recordFileChange(
         sessionID: UUID,
         directoryPath: String, fileName: String, kind: AgentChangeKind,
-        addedLines: Int = 0, deletedLines: Int = 0, actorTag: AgentActorTag = .mainAgent
+        addedLines: Int = 0, deletedLines: Int = 0, actorTag: AgentActorTag = .defaultRoot
     ) async throws {
         guard authority(for: sessionID) != nil else { return }
         try await recordAndPublish(
@@ -284,7 +284,7 @@ package extension AgentKernel {
     func recordArtifact(
         _ item: AgentArtifactItem,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) async throws {
         guard authority(for: sessionID) != nil else { return }
         try await recordAndPublish(
@@ -300,7 +300,7 @@ package extension AgentKernel {
     func attachContextFiles(
         _ fileURLs: [URL],
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) async throws -> SessionArtifactIngestResult {
         let resolvedAuthority: WorkspaceAuthority = if let existing = authority(for: sessionID) {
             existing
@@ -324,7 +324,7 @@ package extension AgentKernel {
         sessionID: UUID,
         fileName: String,
         kind: AgentArtifactKind,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) async throws -> Bool {
         let removedFromDisk = artifactStore.removeArtifact(
             fileName: fileName,
@@ -347,7 +347,7 @@ package extension AgentKernel {
     func extractAndRecordResponseArtifacts(
         from responseText: String,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) async throws -> [AgentArtifactItem] {
         guard authority(for: sessionID) != nil else { return [] }
         let extracted = artifactStore.extractAndStoreResponseArtifacts(

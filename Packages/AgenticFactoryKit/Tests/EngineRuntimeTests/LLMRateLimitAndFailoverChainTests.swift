@@ -124,7 +124,7 @@ struct LLMRateLimitAndFailoverChainTests {
         )
 
         let outcome = await runner.execute(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             chain: [Self.modelPrimary],
             estimatedInputTokens: 200,
             onLogEmitted: { record in
@@ -182,7 +182,7 @@ struct LLMRateLimitAndFailoverChainTests {
         )
 
         let outcome = await executor.evaluateWithFallback(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .decision,
             chain: [Self.modelPrimary, Self.modelBackup],
             inputText: "Evaluate command safety",
@@ -256,7 +256,7 @@ struct LLMRateLimitAndFailoverChainTests {
 
         for _ in 0 ..< 3 {
             let outcome: LLMChainExecutionOutcome<String> = await runner.execute(
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 chain: [Self.modelPrimary],
                 estimatedInputTokens: 10000
             ) { _ in

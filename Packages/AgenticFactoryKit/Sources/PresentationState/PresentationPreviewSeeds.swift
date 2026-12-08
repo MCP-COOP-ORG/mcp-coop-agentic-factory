@@ -115,7 +115,7 @@ package enum PresentationPreviewSeeds {
     package static let sampleModelCatalog = LLMModelCatalogConfiguration(
         models: sampleModels,
         moduleChainsByAgent: [
-            AgentActorTag.mainAgent.code: [
+            AgentActorTag.defaultRoot.code: [
                 AgentModelModuleKind.thinking.rawValue: [thinkingModelID],
                 AgentModelModuleKind.decision.rawValue: [decisionModelID],
                 AgentModelModuleKind.execution.rawValue: [executionModelID]
@@ -217,14 +217,14 @@ package enum PresentationPreviewSeeds {
         AgentSessionEvent(
             id: sampleUserMessageID,
             sessionID: projectSessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             timestamp: referenceTimestamp.addingTimeInterval(Metrics.twoMinutesAgoOffset),
             payload: .userPromptSubmitted(promptPreview: PreviewPathTokens.userPromptSample, blobReference: nil)
         ),
         AgentSessionEvent(
             id: sampleAgentMessageID,
             sessionID: projectSessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             timestamp: referenceTimestamp.addingTimeInterval(Metrics.oneMinuteAgoOffset),
             payload: .agentResponseEmitted(
                 responsePreview: PreviewPathTokens.agentReplySample,

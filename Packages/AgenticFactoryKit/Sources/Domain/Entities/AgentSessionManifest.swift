@@ -22,7 +22,7 @@ package struct SessionTileListSnapshot: Sendable, Equatable, Hashable, Codable {
     }
 }
 
-/// Сериализуемый слепок состояния агента (MA или SA-1..N) внутри центральной панели Workspace.
+/// Сериализуемый слепок состояния экземпляра агента внутри центральной панели Workspace.
 package struct SessionAgentWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable {
     package var selectedTabRawValue: String
     package var columnTilesByTabAndKind: [String: [String: SessionTileListSnapshot]]
@@ -52,7 +52,7 @@ package struct SessionWorkspaceSnapshot: Sendable, Equatable, Hashable, Codable 
     package var localPermissionMode: AgentLocalPermissionMode?
 
     package init(
-        selectedAgentCode: String = AgentActorTag.mainAgent.code,
+        selectedAgentCode: String = AgentInstanceID.defaultRoot.code,
         agentListSnapshot: SessionTileListSnapshot? = nil,
         agentsByCode: [String: SessionAgentWorkspaceSnapshot] = [:],
         moduleChainsByAgent: [String: [String: [UUID]]]? = nil,
@@ -141,31 +141,13 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
             == URL(fileURLWithPath: rootDirectoryPath).standardizedFileURL.path
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case sessionID
-        case title
-        case createdAt
-        case updatedAt
-        case authority
-        case activeAgentCodes
-        case projectID
-        case isPinned
-        case isArchived
-        case isUnread
-        case isCustomTitle
-        case workspaceSnapshot
-        case inspectorSnapshot
-        case logsClearedAt
-        case securityAuditClearedAt
-    }
-
     package init(
         sessionID: UUID,
         title: String,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         authority: WorkspaceAuthority,
-        activeAgentCodes: [String] = [AgentActorTag.mainAgent.code],
+        activeAgentCodes: [String] = [AgentInstanceID.defaultRoot.code],
         projectID: UUID? = nil,
         isPinned: Bool = false,
         isArchived: Bool = false,
@@ -191,58 +173,5 @@ package struct AgentSessionManifest: Identifiable, Sendable, Equatable, Hashable
         self.inspectorSnapshot = inspectorSnapshot
         self.logsClearedAt = logsClearedAt
         self.securityAuditClearedAt = securityAuditClearedAt
-    }
-
-    package init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.sessionID = try container.decode(UUID.self, forKey: .sessionID)
-        self.title = try container.decode(String.self, forKey: .title)
-        self.createdAt = try container.decode(Date.self, forKey: .createdAt)
-        self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-        self.authority = try container.decode(WorkspaceAuthority.self, forKey: .authority)
-        self.activeAgentCodes = try container.decodeIfPresent([String].self, forKey: .activeAgentCodes)
-            ?? [AgentActorTag.mainAgent.code]
-        self.projectID = try container.decodeIfPresent(UUID.self, forKey: .projectID)
-        self.isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
-        self.isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
-        self.isUnread = try container.decodeIfPresent(Bool.self, forKey: .isUnread) ?? false
-        self.isCustomTitle = try container.decodeIfPresent(Bool.self, forKey: .isCustomTitle) ?? false
-        self.workspaceSnapshot = try container.decodeIfPresent(
-            SessionWorkspaceSnapshot.self,
-            forKey: .workspaceSnapshot
-        )
-        self.inspectorSnapshot = try container.decodeIfPresent(
-            SessionInspectorSnapshot.self,
-            forKey: .inspectorSnapshot
-        )
-        self.logsClearedAt = try container.decodeIfPresent(Date.self, forKey: .logsClearedAt)
-        self.securityAuditClearedAt = try container.decodeIfPresent(Date.self, forKey: .securityAuditClearedAt)
-    }
-
-    package func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(sessionID, forKey: .sessionID)
-        try container.encode(title, forKey: .title)
-        try container.encode(createdAt, forKey: .createdAt)
-        try container.encode(updatedAt, forKey: .updatedAt)
-        try container.encode(authority, forKey: .authority)
-        try container.encode(activeAgentCodes, forKey: .activeAgentCodes)
-        try container.encodeIfPresent(projectID, forKey: .projectID)
-        if isPinned {
-            try container.encode(isPinned, forKey: .isPinned)
-        }
-        if isArchived {
-            try container.encode(isArchived, forKey: .isArchived)
-        }
-        if isUnread {
-            try container.encode(isUnread, forKey: .isUnread)
-        }
-        if isCustomTitle {
-            try container.encode(isCustomTitle, forKey: .isCustomTitle)
-        }
-        try container.encodeIfPresent(workspaceSnapshot, forKey: .workspaceSnapshot)
-        try container.encodeIfPresent(inspectorSnapshot, forKey: .inspectorSnapshot)
-        try container.encodeIfPresent(logsClearedAt, forKey: .logsClearedAt)
-        try container.encodeIfPresent(securityAuditClearedAt, forKey: .securityAuditClearedAt)
     }
 }

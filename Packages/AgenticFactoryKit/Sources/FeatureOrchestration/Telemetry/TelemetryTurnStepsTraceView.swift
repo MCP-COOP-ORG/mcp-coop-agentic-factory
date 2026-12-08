@@ -80,7 +80,7 @@ struct TelemetryTurnStepsTraceView: View {
                 tone: TelemetryChartThemeMapper.moduleTone(for: step.moduleKind)
             )
             DSBadge(
-                text: step.agentActor.bracketedBadge,
+                text: step.agentActor.displayLabel,
                 tone: .neutral,
                 isMonospaced: true
             )

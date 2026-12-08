@@ -26,6 +26,7 @@ package enum SlashCommandExecutionGate: Sendable {
         AgentToolKind.readFile.rawValue,
         AgentToolKind.searchCodebase.rawValue,
         AgentToolKind.queryContext.rawValue,
+        AgentToolKind.searchRoleBlueprints.rawValue,
         AgentCognitiveToolKind.consultDecision.rawValue
     ]
 
@@ -49,7 +50,7 @@ package enum SlashCommandExecutionGate: Sendable {
         if call.toolName == AgentToolTokens.delegateSubagentToolName,
            let args = try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON),
            let rawTarget = args[AgentToolTokens.agentParam] as? String,
-           let resolvedSpec = systemHarnessProvider.resolveSubagent(by: rawTarget),
+           let resolvedSpec = systemHarnessProvider.resolveRoleBlueprint(by: rawTarget),
            !resolvedSpec.filesystemWriteAllowed {
             return nil
         }

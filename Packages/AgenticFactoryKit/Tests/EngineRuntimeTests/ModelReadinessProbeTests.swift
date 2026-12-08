@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntimeTests/ModelReadinessProbeTests.swift
-// ROLE: Детерминированные юнит-тесты сервиса ModelReadinessProbeService для ролей [THK], [DEC], [EXC], таймаутов и отмены.
+// ROLE: Детерминированные юнит-тесты сервиса ModelReadinessProbeService для ролей Think, Decide, Execute, таймаутов и отмены.
 // BOUNDARIES: Без реальных сетевых вызовов и системного Keychain; только in-memory стабы протоколов LLM.
 // CONTEXT: Тестовый таргет EngineRuntimeTests пакета AgenticFactoryKit.
 

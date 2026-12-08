@@ -139,9 +139,9 @@ struct WorkbenchAndFeatureWidgetsSmokeTests {
         var fortyStates: [AgentActorTag: SubagentLifecycleState] = [:]
         var fortyRoleSpecs: [AgentActorTag: SystemHarnessAgentRoleSpec] = [:]
         for index in 1 ... 40 {
-            let tag = AgentActorTag.subAgent(index: index)
+            let tag = AgentInstanceID(roleSlug: "explorer", ordinal: index)
             fortyStates[tag] = (index % 5 == 0) ? .working : .sleeping
-            fortyRoleSpecs[tag] = SystemHarnessAgentRoleSpec.defaultFallbackSpec(for: tag)
+            fortyRoleSpecs[tag] = SystemHarnessAgentRoleSpec.defaultFallbackSpec(forRoleSlug: tag.roleSlug)
         }
         let fortySnapshot = OrchestrationSnapshot(
             subagentLifecycleStates: fortyStates,

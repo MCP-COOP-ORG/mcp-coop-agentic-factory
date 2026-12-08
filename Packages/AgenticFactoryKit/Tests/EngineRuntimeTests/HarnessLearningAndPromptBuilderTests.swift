@@ -166,7 +166,7 @@ struct HarnessLearningAndPromptBuilderTests {
         defer { try? fm.removeItem(at: tempURL) }
 
         let fixture = try makePromptBuilderCatalog(fm: fm, tempURL: tempURL)
-        let manifest = AgentManifestDescriptor.defaultManifest(for: .mainAgent)
+        let manifest = AgentManifestDescriptor.defaultManifest(for: .defaultRoot)
         let builder = HarnessSystemPromptBuilder()
 
         let activeOutput = builder.build(

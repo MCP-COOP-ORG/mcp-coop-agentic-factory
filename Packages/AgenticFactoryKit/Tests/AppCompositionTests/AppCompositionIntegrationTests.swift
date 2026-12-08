@@ -197,10 +197,10 @@ struct AppCompositionIntegrationTests {
         try await container.services.kernel.emitRuntimeLog(
             sessionID: session.sessionID,
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: TestTokens.sampleLogMessage
         )
-        let subagentTag = AgentActorTag.subAgent(index: 1)
+        let subagentTag = AgentInstanceID(roleSlug: "explorer")
         _ = try await container.services.kernel.recordSubagentLifecycleTransition(
             sessionID: session.sessionID,
             actorTag: subagentTag,
@@ -209,7 +209,7 @@ struct AppCompositionIntegrationTests {
 
         let propagated = await waitUntil {
             let hasLog = container.workbench.diagnostics.logs.contains {
-                $0.message == TestTokens.sampleLogMessage && $0.actorTag == .mainAgent
+                $0.message == TestTokens.sampleLogMessage && $0.actorTag == .defaultRoot
             }
             let isWorking = container.workbench.orchestration.lifecycleState(for: subagentTag) == .working
             return hasLog && isWorking
@@ -220,11 +220,11 @@ struct AppCompositionIntegrationTests {
 
         let postShutdownEvent = AgentSessionEvent(
             sessionID: session.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .logEmitted(
                 record: AgentRuntimeLogRecord(
                     level: .warning,
-                    actorTag: .mainAgent,
+                    actorTag: .defaultRoot,
                     message: TestTokens.postShutdownLogMessage
                 )
             )
@@ -276,12 +276,12 @@ struct AppCompositionIntegrationTests {
         await container.workbench.orchestration.assignModelToSlot(
             modelID: customModel.id,
             slot: .thinking,
-            for: .mainAgent
+            for: .defaultRoot
         )
         let persistedManifest = try await container.services.sessionEventStore
             .loadManifest(sessionID: session.sessionID)
         let savedSessionThinkingChain = persistedManifest?.workspaceSnapshot?
-            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue]
+            .moduleChainsByAgent?[AgentActorTag.defaultRoot.code]?[AgentModelModuleKind.thinking.rawValue]
         #expect(savedSessionThinkingChain == [customModel.id])
         let persistedCatalog = try container.services.modelCatalogStore.loadCatalogConfiguration()
         #expect(persistedCatalog.moduleChainsByAgent.isEmpty)
@@ -421,7 +421,7 @@ struct AppCompositionIntegrationTests {
 
         try await container.services.kernel.emitRuntimeLog(
             AgentActivityLogger().makeToolExecutionRecord(
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 toolName: "read_file",
                 target: "BeforeClear.swift",
                 isError: false,
@@ -454,7 +454,7 @@ struct AppCompositionIntegrationTests {
         try await Task.sleep(for: .milliseconds(10))
         try await container.services.kernel.emitRuntimeLog(
             AgentActivityLogger().makeToolExecutionRecord(
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 toolName: "read_file",
                 target: "AfterClear.swift",
                 isError: false,

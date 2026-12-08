@@ -19,12 +19,12 @@ package extension AgentKernel {
         attachments: [AgentArtifactItem] = [],
         mentions: [AtMentionAttachment] = [],
         slashCommandSlug: String? = nil,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         activeHookTileIDs: [String] = [],
         customHooks: [AgentHookDescriptor] = [],
         emitOfflineAcknowledgementLog: Bool = true
     ) async throws -> (eventID: UUID?, decisions: [AgentHookDecision]) {
-        if !actorTag.isSubAgent, case .ready = state(for: sessionID) {
+        if actorTag.isDefaultRoot, case .ready = state(for: sessionID) {
             _ = try await ensureIsolatedSnapshotIfProjectCheckoutBusy(sessionID: sessionID)
         }
         let authority = try await resolveAuthorityForPrompt(
@@ -69,7 +69,7 @@ package extension AgentKernel {
                 mentions: mentions
             )
         )
-        if !actorTag.isSubAgent {
+        if actorTag.isDefaultRoot {
             sessions[sessionID]?.lastSubmittedUserPromptEventID = event.id
         }
         try await touchSessionManifestTimestamp(sessionID: authority.sessionID, autoTitleFromPrompt: prompt)
@@ -93,7 +93,7 @@ package extension AgentKernel {
         callbacks: AgentKernelTurnCallbacks = .noop
     ) async throws -> AgentKernelOnlineTurnResult {
         let sessionID = request.sessionID
-        if !request.actorTag.isSubAgent, case .ready = state(for: sessionID) {
+        if request.actorTag.isDefaultRoot, case .ready = state(for: sessionID) {
             _ = try await ensureIsolatedSnapshotIfProjectCheckoutBusy(sessionID: sessionID)
         }
         let authority = try beginAgentTurnExecution(sessionID: sessionID, actorTag: request.actorTag)
@@ -225,7 +225,7 @@ extension AgentKernel {
         case let .ready(activeAuthority):
             return activeAuthority
         case let .executingTurn(activeAuthority)
-            where actorTag.isSubAgent && !activeExecutingAgents(for: sessionID).contains(actorTag):
+            where !actorTag.isDefaultRoot && !activeExecutingAgents(for: sessionID).contains(actorTag):
             return activeAuthority
         case .bootstrappingSession, .executingTurn, .terminated:
             throw AgentKernelError.invalidStateTransition(current: sessionState.label, expected: State.readyLabel)

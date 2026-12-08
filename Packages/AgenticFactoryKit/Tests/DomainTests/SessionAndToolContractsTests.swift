@@ -1,7 +1,7 @@
 // ABOUTME: DomainTests/SessionAndToolContractsTests.swift
 // ROLE: Модульные тесты событий сессии, манифеста сессии, контрактов исполнения тулов и вердиктов хуков.
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и сетевой/файловый ввод-вывод.
-// CONTEXT: .context/entities/modules/mod-domain.md
+// CONTEXT: Покрытие доменных контрактов событий, манифестов и инструментов агента в DomainTests.
 
 import Domain
 import Foundation
@@ -141,6 +141,10 @@ struct AgentSessionEventSerializationTests {
     }
 
     private func makeSampleSessionEvents(sessionID: UUID) -> [AgentSessionEvent] {
+        makeCoreSessionEvents(sessionID: sessionID) + makeSquadAndHandoffEvents(sessionID: sessionID)
+    }
+
+    private func makeCoreSessionEvents(sessionID: UUID) -> [AgentSessionEvent] {
         let authority = WorkspaceAuthority(
             sessionID: sessionID,
             mode: .scratch(sessionID: sessionID),
@@ -151,22 +155,22 @@ struct AgentSessionEventSerializationTests {
         return [
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .sessionStarted(authority: authority)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .hookExecuted(decision: hookDecision, durationMilliseconds: 42)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(promptPreview: "Refactor architecture", blobReference: blob)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .fileChanged(
                     directoryPath: "Sources",
                     fileName: "App.swift",
@@ -177,18 +181,68 @@ struct AgentSessionEventSerializationTests {
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .artifactProduced(
                     fileName: "report.md",
                     kind: .plan,
                     byteCount: 512,
                     sha256Hex: "abcdef123456"
                 )
+            )
+        ]
+    }
+
+    private func makeSquadAndHandoffEvents(sessionID: UUID) -> [AgentSessionEvent] {
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        let projection = HandoffChipProjection(
+            id: HandoffID(sequenceNumber: 1),
+            authorAgentID: explorerID,
+            authorRoleSlug: "explorer",
+            recipientAgentID: .defaultRoot,
+            status: .completed,
+            headline: "Mapped architecture contracts",
+            anchorCount: 2,
+            openRiskCount: 0
+        )
+        let spawnedAgent = AgentInstanceDescriptor(
+            id: explorerID,
+            roleSlug: "explorer",
+            displayName: "Explorer",
+            department: .researchAndDiscovery,
+            parentAgentID: .defaultRoot,
+            depth: 1,
+            lifecycleState: .working
+        )
+        let member = SquadPlanMemberSpec(
+            id: explorerID,
+            roleSlug: "explorer",
+            displayName: "Explorer",
+            department: .researchAndDiscovery,
+            parentAgentID: .defaultRoot,
+            objectiveSummary: "Inspect Domain contracts"
+        )
+        let roster = SquadPlanRoster(title: "Phase 1 Squad", members: [member], isApprovedByUser: true)
+        return [
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: explorerID,
+                payload: .subagentStateChanged(state: .working, resetMemory: false)
             ),
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .subAgent(index: 1),
-                payload: .subagentStateChanged(state: .working, resetMemory: false)
+                actorTag: .defaultRoot,
+                payload: .agentSpawned(agent: spawnedAgent)
+            ),
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: explorerID,
+                payload: .handoffPublished(projection: projection)
+            ),
+            AgentSessionEvent(sessionID: sessionID, actorTag: .defaultRoot, payload: .squadPlanUpdated(roster: roster)),
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .defaultRoot,
+                payload: .agentDismissed(agentID: explorerID)
             )
         ]
     }
@@ -221,7 +275,7 @@ struct AgentSessionManifestTests {
             sessionID: sessionID,
             title: "Custom Session",
             authority: authority,
-            workspaceSnapshot: SessionWorkspaceSnapshot(selectedAgentCode: "SA-1")
+            workspaceSnapshot: SessionWorkspaceSnapshot(selectedAgentCode: "explorer-1")
         )
         #expect(customizedManifest.hasCustomWorkspaceOrInspectorState)
     }
@@ -237,16 +291,16 @@ struct AgentSessionManifestTests {
                 mode: .scratch(sessionID: sessionID),
                 rootDirectoryURL: URL(fileURLWithPath: "/workspace")
             ),
-            activeAgentCodes: ["MA", "SA-1"],
+            activeAgentCodes: ["coordinator-1", "explorer-1"],
             projectID: UUID(),
             isPinned: true,
             isArchived: false,
             isUnread: true,
             isCustomTitle: true,
             workspaceSnapshot: SessionWorkspaceSnapshot(
-                selectedAgentCode: "MA",
+                selectedAgentCode: "coordinator-1",
                 agentsByCode: [
-                    "MA": SessionAgentWorkspaceSnapshot(
+                    "coordinator-1": SessionAgentWorkspaceSnapshot(
                         selectedTabRawValue: "composer",
                         promptDraftText: "Draft prompt"
                     )
@@ -267,7 +321,7 @@ struct AgentSessionManifestTests {
         #expect(decoded.isPinned == manifest.isPinned)
         #expect(decoded.isCustomTitle == manifest.isCustomTitle)
         #expect(decoded.activeAgentCodes == manifest.activeAgentCodes)
-        #expect(decoded.workspaceSnapshot?.selectedAgentCode == "MA")
+        #expect(decoded.workspaceSnapshot?.selectedAgentCode == "coordinator-1")
         #expect(decoded.inspectorSnapshot?.collapsedChangeDirectories == ["Pods", "Carthage"])
     }
 }

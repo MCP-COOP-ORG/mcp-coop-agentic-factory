@@ -78,11 +78,11 @@ struct OrchestrationStoreContextGraphTests {
             return
         }
 
-        store.recordContextGraphNodeAccess(nodeID: nodeID, actorTag: .mainAgent)
-        store.recordContextGraphNodeAccess(nodeID: nodeID, actorTag: .subAgent(index: 1))
+        store.recordContextGraphNodeAccess(nodeID: nodeID, actorTag: .defaultRoot)
+        store.recordContextGraphNodeAccess(nodeID: nodeID, actorTag: AgentInstanceID(roleSlug: "explorer"))
         #expect(store.contextGraphLiveActivity.activeNodeIDs.contains(nodeID))
         #expect(store.contextGraphLiveActivity.visitedNodeHitCounts[nodeID] == 2)
-        #expect(store.contextGraphLiveActivity.lastAccessedByActor[nodeID] == .subAgent(index: 1))
+        #expect(store.contextGraphLiveActivity.lastAccessedByActor[nodeID] == AgentInstanceID(roleSlug: "explorer"))
 
         store.clearActiveContextGraphPulse(nodeID: nodeID)
         #expect(!store.contextGraphLiveActivity.activeNodeIDs.contains(nodeID))

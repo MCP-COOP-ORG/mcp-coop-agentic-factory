@@ -1,5 +1,5 @@
 // ABOUTME: DomainTests/ChatConveyorModelsTests.swift
-// ROLE: Юнит-тесты доменных моделей конвейерного чата, обратной совместимости JSONL и событий ошибок хода.
+// ROLE: Юнит-тесты доменных моделей конвейерного чата, сериализации JSONL и событий ошибок хода.
 // BOUNDARIES: Без UI-зависимостей и файлового ввода-вывода; только Swift Testing и Foundation.
 // CONTEXT: Модуль DomainTests пакета AgenticFactoryKit.
 
@@ -7,33 +7,8 @@
 import Foundation
 import Testing
 
-@Suite("ChatConveyorModels & JSONL Compatibility")
+@Suite("ChatConveyorModels & JSONL Serialization")
 struct ChatConveyorModelsTests {
-    @Test
-    func `Legacy ConversationMessage JSON decodes with nil conveyor fields`() throws {
-        let id = UUID()
-        let timestamp = Date(timeIntervalSince1970: 1_763_200_000)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        let legacyPayload: [String: Any] = [
-            "id": id.uuidString,
-            "role": "user",
-            "text": "Legacy prompt",
-            "timestamp": ISO8601DateFormatter().string(from: timestamp)
-        ]
-        let data = try JSONSerialization.data(withJSONObject: legacyPayload)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-
-        let decoded = try decoder.decode(ConversationMessage.self, from: data)
-        #expect(decoded.id == id)
-        #expect(decoded.role == .user)
-        #expect(decoded.text == "Legacy prompt")
-        #expect(decoded.deliveryStatus == nil)
-        #expect(decoded.turnError == nil)
-        #expect(decoded.reasoningSummary == nil)
-    }
-
     @Test
     func `ConversationMessage with systemStatus and turnError round-trips via Codable`() throws {
         let sourceID = UUID()
@@ -42,7 +17,7 @@ struct ChatConveyorModelsTests {
             detail: "HTTP 504",
             isCancellation: false,
             sourceUserMessageID: sourceID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let message = ConversationMessage(
             role: .systemStatus,
@@ -68,16 +43,16 @@ struct ChatConveyorModelsTests {
             title: "Stopped by user",
             isCancellation: true,
             sourceUserMessageID: userID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let eventWithUser = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .turnFailedOrCancelled(userEventID: userID, error: errorInfo)
         )
         let eventWithoutUser = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .turnFailedOrCancelled(userEventID: nil, error: errorInfo)
         )
 
@@ -91,16 +66,17 @@ struct ChatConveyorModelsTests {
     }
 
     @Test
-    func `ConversationTurnErrorInfo decodes minimal JSON with safe defaults and all PromptTurnDeliveryStatus cases round-trip`(
-    ) throws {
-        let minimalJSON = #"{"title":"Legacy error"}"#
-        let minimalData = try #require(minimalJSON.data(using: .utf8))
-        let decodedError = try JSONDecoder().decode(ConversationTurnErrorInfo.self, from: minimalData)
-        #expect(decodedError.title == "Legacy error")
-        #expect(decodedError.detail == nil)
-        #expect(decodedError.isCancellation == false)
-        #expect(decodedError.sourceUserMessageID == nil)
-        #expect(decodedError.actorTag == .mainAgent)
+    func `ConversationTurnErrorInfo and PromptTurnDeliveryStatus round-trip cleanly`() throws {
+        let errorInfo = ConversationTurnErrorInfo(
+            title: "Execution failed",
+            detail: "Exit code 1",
+            isCancellation: false,
+            sourceUserMessageID: nil,
+            actorTag: AgentInstanceID(roleSlug: "implementer", ordinal: 1)
+        )
+        let encodedError = try JSONEncoder().encode(errorInfo)
+        let decodedError = try JSONDecoder().decode(ConversationTurnErrorInfo.self, from: encodedError)
+        #expect(decodedError == errorInfo)
 
         for status in PromptTurnDeliveryStatus.allCases {
             let encoded = try JSONEncoder().encode(status)
@@ -120,12 +96,12 @@ struct ChatConveyorModelsTests {
         )
         let activeEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .stickyModeChanged(mode: activeMode)
         )
         let clearedEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .stickyModeChanged(mode: nil)
         )
 

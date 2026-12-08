@@ -84,11 +84,11 @@ struct AgentEventBusDomainEventsTests {
         return DomainEventFixtures(
             sessionEvent: AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .stickyModeChanged(mode: nil)
             ),
-            turnDelta: .chunkEmitted(actorTag: .mainAgent, text: "delta-chunk"),
-            pulse: ContextGraphQueryPulseEvent(sessionID: sessionID, actorTag: .mainAgent, nodeID: "mod-domain"),
+            turnDelta: .chunkEmitted(actorTag: .defaultRoot, text: "delta-chunk"),
+            pulse: ContextGraphQueryPulseEvent(sessionID: sessionID, actorTag: .defaultRoot, nodeID: "mod-domain"),
             rateLimit: LLMProviderRateLimitSnapshot(
                 modelKey: "openai::gpt-4o",
                 requestsLimit: 100,
@@ -107,17 +107,23 @@ struct AgentEventBusDomainEventsTests {
         let stream = bus.subscribeDomainEvents(deltaBufferCapacity: 4)
 
         for idx in 0 ..< 60 {
-            bus.publishTurnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "tok-\(idx)-"))
+            bus.publishTurnDelta(
+                sessionID: sessionID,
+                delta: .chunkEmitted(actorTag: .defaultRoot, text: "tok-\(idx)-")
+            )
         }
         await bus.publish(fixtures.sessionEvent)
         bus.publishSecurityAudit(fixtures.auditEvent)
 
         for idx in 60 ..< 120 {
-            bus.publishTurnDelta(sessionID: sessionID, delta: .chunkEmitted(actorTag: .mainAgent, text: "tok-\(idx)-"))
+            bus.publishTurnDelta(
+                sessionID: sessionID,
+                delta: .chunkEmitted(actorTag: .defaultRoot, text: "tok-\(idx)-")
+            )
         }
         let completionEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .stickyModeChanged(mode: SessionStickySlashMode(commandKind: .plan))
         )
         await bus.publish(completionEvent)

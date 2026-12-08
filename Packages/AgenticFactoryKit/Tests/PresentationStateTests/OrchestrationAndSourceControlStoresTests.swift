@@ -52,21 +52,22 @@ struct OrchestrationAndSourceControlStoresTests {
         await store.assignModelToSlot(
             modelID: TestTokens.primaryModelID,
             slot: .execution,
-            for: .subAgent(index: 1)
+            for: AgentInstanceID(roleSlug: "explorer")
         )
 
-        #expect(store.modelChain(for: .mainAgent, slot: .thinking) == [
+        #expect(store.modelChain(for: .defaultRoot, slot: .thinking) == [
             TestTokens.primaryModelID,
             TestTokens.fallbackModelID
         ])
-        #expect(store.modelChain(for: .subAgent(index: 1), slot: .execution) == [TestTokens.primaryModelID])
+        #expect(store
+            .modelChain(for: AgentInstanceID(roleSlug: "explorer"), slot: .execution) == [TestTokens.primaryModelID])
         #expect(assignedCalls.count == 4)
 
         await store.removeModelFromSlot(modelID: TestTokens.primaryModelID, slot: .thinking)
-        #expect(store.modelChain(for: .mainAgent, slot: .thinking) == [TestTokens.fallbackModelID])
+        #expect(store.modelChain(for: .defaultRoot, slot: .thinking) == [TestTokens.fallbackModelID])
 
         await store.removeModelFromSlot(modelID: TestTokens.fallbackModelID, slot: .thinking)
-        #expect(store.modelChain(for: .mainAgent, slot: .thinking).isEmpty)
+        #expect(store.modelChain(for: .defaultRoot, slot: .thinking).isEmpty)
         #expect(removedCalls.count == 2)
     }
 
@@ -154,7 +155,7 @@ struct OrchestrationAndSourceControlStoresTests {
     }
 
     private func verifySubagentLifecycleAndTelemetry(in store: OrchestrationStore) async {
-        let subagent = AgentActorTag.subAgent(index: 1)
+        let subagent = AgentInstanceID(roleSlug: "explorer")
         store.applySubagentLifecycle(.working, for: subagent)
         #expect(store.lifecycleState(for: subagent) == .working)
         store.applySubagentLifecycle(.sleeping, for: subagent, resetMemory: true)
@@ -206,13 +207,16 @@ struct OrchestrationAndSourceControlStoresTests {
             #expect(alphaIndex < zetaIndex)
         }
 
-        let sa2 = AgentSessionTelemetrySnapshot(sessionID: TestTokens.sessionID, agentActor: .subAgent(index: 2))
-        let ma = AgentSessionTelemetrySnapshot(sessionID: TestTokens.sessionID, agentActor: .mainAgent)
+        let sa2 = AgentSessionTelemetrySnapshot(
+            sessionID: TestTokens.sessionID,
+            agentActor: AgentInstanceID(roleSlug: "implementer")
+        )
+        let ma = AgentSessionTelemetrySnapshot(sessionID: TestTokens.sessionID, agentActor: .defaultRoot)
         store.applyTelemetry(sa2)
         store.applyTelemetry(ma)
         let sortedCodes = store.sortedTelemetryAgents.map(\.code)
-        if let maIndex = sortedCodes.firstIndex(of: AgentActorTag.mainAgent.code),
-           let sa2Index = sortedCodes.firstIndex(of: AgentActorTag.subAgent(index: 2).code) {
+        if let maIndex = sortedCodes.firstIndex(of: AgentActorTag.defaultRoot.code),
+           let sa2Index = sortedCodes.firstIndex(of: AgentInstanceID(roleSlug: "implementer").code) {
             #expect(maIndex < sa2Index)
         }
     }

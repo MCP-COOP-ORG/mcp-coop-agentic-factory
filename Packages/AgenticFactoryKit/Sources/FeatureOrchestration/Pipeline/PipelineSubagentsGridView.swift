@@ -9,7 +9,7 @@ import PresentationState
 import SwiftUI
 
 private struct PipelineSubagentStubDefinition {
-    let index: Int
+    let roleSlug: String
     let title: String
 }
 
@@ -29,43 +29,60 @@ private struct PipelineSubagentRibbonItem: Identifiable {
 struct PipelineSubagentsGridView: View {
     @Environment(\.theme) private var theme
 
-    private enum SubagentSlotIndex {
-        static let explorer = 1
-        static let implementer = 2
-        static let reviewer = 3
-        static let browser = 4
-        static let architect = 5
-        static let businessAnalyst = 6
-        static let docs = 7
-        static let backend = 8
-        static let frontend = 9
-        static let devOps = 10
-        static let data = 11
-        static let qa = 12
-        static let security = 13
-        static let perf = 14
+    private enum SubagentRoleSlug {
+        static let explorer = "explorer"
+        static let implementer = "implementer"
+        static let reviewer = "reviewer"
+        static let browser = "browser"
+        static let architect = "architect"
+        static let businessAnalyst = "business_analyst"
+        static let docs = "docs"
+        static let backend = "backend"
+        static let frontend = "frontend"
+        static let devOps = "devops"
+        static let data = "data"
+        static let qa = "qa"
+        static let security = "security"
+        static let perf = "perf"
     }
 
     private enum Tokens {
-        static let discoveryRealIndices: Set<Int> = [SubagentSlotIndex.explorer, SubagentSlotIndex.browser]
-        static let engineeringRealIndices: Set<Int> = [SubagentSlotIndex.implementer]
-        static let qaRealIndices: Set<Int> = [SubagentSlotIndex.reviewer]
+        static let discoveryRoleSlugs: Set<String> = [
+            SubagentRoleSlug.explorer,
+            SubagentRoleSlug.browser,
+            SubagentRoleSlug.architect,
+            SubagentRoleSlug.businessAnalyst,
+            SubagentRoleSlug.docs
+        ]
+        static let engineeringRoleSlugs: Set<String> = [
+            SubagentRoleSlug.implementer,
+            SubagentRoleSlug.backend,
+            SubagentRoleSlug.frontend,
+            SubagentRoleSlug.devOps,
+            SubagentRoleSlug.data
+        ]
+        static let qaRoleSlugs: Set<String> = [
+            SubagentRoleSlug.reviewer,
+            SubagentRoleSlug.qa,
+            SubagentRoleSlug.security,
+            SubagentRoleSlug.perf
+        ]
 
         static let discoveryStubs: [PipelineSubagentStubDefinition] = [
-            .init(index: SubagentSlotIndex.architect, title: "Architect"),
-            .init(index: SubagentSlotIndex.businessAnalyst, title: "Business Analyst"),
-            .init(index: SubagentSlotIndex.docs, title: "Docs")
+            .init(roleSlug: SubagentRoleSlug.architect, title: "Architect"),
+            .init(roleSlug: SubagentRoleSlug.businessAnalyst, title: "Business Analyst"),
+            .init(roleSlug: SubagentRoleSlug.docs, title: "Docs")
         ]
         static let engineeringStubs: [PipelineSubagentStubDefinition] = [
-            .init(index: SubagentSlotIndex.backend, title: "Backend"),
-            .init(index: SubagentSlotIndex.frontend, title: "Frontend"),
-            .init(index: SubagentSlotIndex.devOps, title: "DevOps"),
-            .init(index: SubagentSlotIndex.data, title: "Data")
+            .init(roleSlug: SubagentRoleSlug.backend, title: "Backend"),
+            .init(roleSlug: SubagentRoleSlug.frontend, title: "Frontend"),
+            .init(roleSlug: SubagentRoleSlug.devOps, title: "DevOps"),
+            .init(roleSlug: SubagentRoleSlug.data, title: "Data")
         ]
         static let qaStubs: [PipelineSubagentStubDefinition] = [
-            .init(index: SubagentSlotIndex.qa, title: "QA"),
-            .init(index: SubagentSlotIndex.security, title: "Security"),
-            .init(index: SubagentSlotIndex.perf, title: "Perf")
+            .init(roleSlug: SubagentRoleSlug.qa, title: "QA"),
+            .init(roleSlug: SubagentRoleSlug.security, title: "Security"),
+            .init(roleSlug: SubagentRoleSlug.perf, title: "Perf")
         ]
     }
 
@@ -79,17 +96,12 @@ struct PipelineSubagentsGridView: View {
     }
 
     private func departmentItems(
-        realIndices: Set<Int>,
+        roleSlugs: Set<String>,
         stubs: [PipelineSubagentStubDefinition]
     ) -> [PipelineSubagentRibbonItem] {
         let sleepTitle = AppStrings.subagentStateTitle(.sleeping, manager: languageManager)
         let realItems = orchestrationStore.orderedSubagentEntries
-            .filter { entry in
-                if case let .subAgent(index) = entry.actorTag {
-                    return realIndices.contains(index)
-                }
-                return false
-            }
+            .filter { !$0.actorTag.isDefaultRoot && roleSlugs.contains($0.actorTag.roleSlug) }
             .map { entry in
                 PipelineSubagentRibbonItem(
                     id: entry.actorTag.code,
@@ -103,20 +115,23 @@ struct PipelineSubagentsGridView: View {
                     realEntry: entry
                 )
             }
-        let stubItems = stubs.map { def in
-            let tag = AgentActorTag.subAgent(index: def.index)
-            return PipelineSubagentRibbonItem(
-                id: tag.code,
-                actorTag: tag,
-                displayName: def.title,
-                isPinned: false,
-                isLocked: true,
-                isWorking: false,
-                statusText: sleepTitle,
-                statusTone: .neutral,
-                realEntry: nil
-            )
-        }
+        let existingSlugs = Set(realItems.map(\.actorTag.roleSlug))
+        let stubItems = stubs
+            .filter { !existingSlugs.contains($0.roleSlug) }
+            .map { def in
+                let tag = AgentInstanceID(roleSlug: def.roleSlug)
+                return PipelineSubagentRibbonItem(
+                    id: tag.code,
+                    actorTag: tag,
+                    displayName: def.title,
+                    isPinned: false,
+                    isLocked: true,
+                    isWorking: false,
+                    statusText: sleepTitle,
+                    statusTone: .neutral,
+                    realEntry: nil
+                )
+            }
         return realItems + stubItems
     }
 
@@ -125,19 +140,19 @@ struct PipelineSubagentsGridView: View {
             departmentRibbon(
                 title: AppStrings.Orchestration.pipelineDepartmentDiscovery(manager: languageManager),
                 systemImage: AppSymbols.search,
-                realIndices: Tokens.discoveryRealIndices,
+                roleSlugs: Tokens.discoveryRoleSlugs,
                 stubs: Tokens.discoveryStubs
             )
             departmentRibbon(
                 title: AppStrings.Orchestration.pipelineDepartmentEngineering(manager: languageManager),
                 systemImage: AppSymbols.wrench,
-                realIndices: Tokens.engineeringRealIndices,
+                roleSlugs: Tokens.engineeringRoleSlugs,
                 stubs: Tokens.engineeringStubs
             )
             departmentRibbon(
                 title: AppStrings.Orchestration.pipelineDepartmentQAAudit(manager: languageManager),
                 systemImage: AppSymbols.securityShield,
-                realIndices: Tokens.qaRealIndices,
+                roleSlugs: Tokens.qaRoleSlugs,
                 stubs: Tokens.qaStubs
             )
         }
@@ -151,11 +166,11 @@ struct PipelineSubagentsGridView: View {
     private func departmentRibbon(
         title: String,
         systemImage: String,
-        realIndices: Set<Int>,
+        roleSlugs: Set<String>,
         stubs: [PipelineSubagentStubDefinition]
     ) -> some View {
-        let items = departmentItems(realIndices: realIndices, stubs: stubs)
-        let allowsReorder = realIndices.count > 1
+        let items = departmentItems(roleSlugs: roleSlugs, stubs: stubs)
+        let allowsReorder = items.filter { $0.realEntry != nil }.count > 1
         return DSTileDeck(
             header: DSTileDeckHeader(
                 title: title,

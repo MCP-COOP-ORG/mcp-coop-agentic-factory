@@ -101,7 +101,7 @@ struct AgentKernelLifecycleAndUndoTests {
             .restoreOrBootstrapSession(preferredSessionID: authority.sessionID)
         #expect(restoredAuthority.sessionID == authority.sessionID)
 
-        let storedEvents = try await sessionStore.loadEvents(sessionID: authority.sessionID, actorTag: .mainAgent)
+        let storedEvents = try await sessionStore.loadEvents(sessionID: authority.sessionID, actorTag: .defaultRoot)
         let logMessages = storedEvents.compactMap { event -> String? in
             if case let .logEmitted(record) = event.payload {
                 return record.message
@@ -140,7 +140,7 @@ struct AgentKernelLifecycleAndUndoTests {
         )
         let model = try makeTestOnlineModel(keychain: keychain)
         let manifest = AgentManifestDescriptor.defaultManifest(
-            for: .mainAgent,
+            for: .defaultRoot,
             using: DefaultSystemHarnessProvider.shared,
             updatedAt: Date()
         )
@@ -168,10 +168,10 @@ struct AgentKernelLifecycleAndUndoTests {
 
         let telemetrySnapshots = await kernel.loadSessionTelemetrySnapshots(
             sessionID: authority.sessionID,
-            agents: [.mainAgent]
+            agents: [.defaultRoot]
         )
-        let maTelemetry = try #require(telemetrySnapshots[.mainAgent])
-        #expect(maTelemetry.turns.count == 2)
+        let rootTelemetry = try #require(telemetrySnapshots[.defaultRoot])
+        #expect(rootTelemetry.turns.count == 2)
     }
 
     private func makeTestOnlineModel(keychain: InMemoryTestLLMKeychainStore) throws -> LLMModelDescriptor {
@@ -306,7 +306,7 @@ struct AgentKernelLifecycleAndUndoTests {
         let turn1ID = try #require(turn1.eventID)
         try await env.kernel.recordAgentResponse("First turn done", sessionID: authority.sessionID)
 
-        // Ход 2 (будет отменён вместе с мутациями файлов, телеметрией и спавном SA-1)
+        // Ход 2 (будет отменён вместе с мутациями файлов, телеметрией и спавном implementer-1)
         let turn2 = try await env.kernel.submitUserPrompt(
             Fixtures.secondPrompt,
             sessionID: authority.sessionID,
@@ -323,8 +323,9 @@ struct AgentKernelLifecycleAndUndoTests {
         try Data(Fixtures.mutatedCode.utf8).write(to: trackedURL)
         try Data(Fixtures.extraCode.utf8).write(to: extraURL)
 
-        let delegation = SubagentDelegationRequest(
-            targetAgent: .subAgent(index: 1), roleSlug: "implementer", objective: "Subagent work during turn 2"
+        let implementerID = AgentInstanceID(roleSlug: "implementer", ordinal: 1)
+        let delegation = AgentDelegationSpec(
+            targetAgentID: implementerID, roleSlug: "implementer", objective: "Subagent work during turn 2"
         )
         _ = try await env.kernel.recordSubagentDelegationStart(
             sessionID: authority.sessionID,
@@ -362,30 +363,30 @@ struct AgentKernelLifecycleAndUndoTests {
         #expect(restoredText == Fixtures.originalCode)
         #expect(FileManager.default.fileExists(atPath: extraURL.path) == false)
 
-        let remainingMAEvents = try await env.kernel.catalogService.sessionStore.loadEvents(
+        let remainingRootEvents = try await env.kernel.catalogService.sessionStore.loadEvents(
             sessionID: sessionID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
-        #expect(remainingMAEvents.contains { $0.id == turnIDs.turn1ID })
-        #expect(!remainingMAEvents.contains { $0.id == turnIDs.turn2ID })
+        #expect(remainingRootEvents.contains { $0.id == turnIDs.turn1ID })
+        #expect(!remainingRootEvents.contains { $0.id == turnIDs.turn2ID })
 
-        let remainingSAEvents = try await env.kernel.catalogService.sessionStore.loadEvents(
+        let remainingSubEvents = try await env.kernel.catalogService.sessionStore.loadEvents(
             sessionID: sessionID,
-            actorTag: .subAgent(index: 1)
+            actorTag: AgentInstanceID(roleSlug: "implementer", ordinal: 1)
         )
-        #expect(remainingSAEvents.isEmpty)
+        #expect(remainingSubEvents.isEmpty)
 
         let telemetryAfterUndo = await env.kernel.loadSessionTelemetrySnapshots(
             sessionID: sessionID,
-            agents: [.mainAgent]
+            agents: [.defaultRoot]
         )
-        #expect(telemetryAfterUndo[.mainAgent]?.turns.isEmpty == true)
+        #expect(telemetryAfterUndo[.defaultRoot]?.turns.isEmpty == true)
     }
 
     private func makeTurn2TelemetryStep(sessionID: UUID, turnID: UUID) -> AgentTelemetryStepRecord {
         AgentTelemetryStepRecord(
             projectID: nil, projectName: "Scratch", sessionID: sessionID, turnID: turnID, turnIndex: 2,
-            promptPreview: Fixtures.secondPrompt, stepIndex: 1, agentActor: .mainAgent,
+            promptPreview: Fixtures.secondPrompt, stepIndex: 1, agentActor: .defaultRoot,
             engineeringMode: .loop, moduleKind: .thinking, providerKind: Fixtures.provider,
             modelID: Fixtures.modelID, modelDisplayName: Fixtures.modelTitle,
             usage: LLMTokenUsage(inputTokens: 50, outputTokens: 10),
@@ -432,7 +433,7 @@ struct AgentKernelLifecycleAndUndoTests {
 
         let events = try await env.kernel.catalogService.sessionStore.loadEvents(
             sessionID: scratchAuthority.sessionID,
-            actorTag: .mainAgent
+            actorTag: .defaultRoot
         )
         let logs = events.compactMap { event -> String? in
             if case let .logEmitted(record) = event.payload {

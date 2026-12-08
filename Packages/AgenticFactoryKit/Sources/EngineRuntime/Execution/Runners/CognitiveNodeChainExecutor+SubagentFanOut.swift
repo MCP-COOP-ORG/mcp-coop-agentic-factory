@@ -156,7 +156,7 @@ package extension CognitiveNodeChainExecutor {
     }
 
     /// Выполняет пакет подряд идущих вызовов `delegate_subagent` или один прямой вызов инструмента рабочей области,
-    /// автоматически пересканируя `.context/` при файловых мутациях (`100% DRY` для `Loop`, `Graph` и `[EXC]`).
+    /// автоматически пересканируя `.context/` при файловых мутациях (`100% DRY` для `Loop`, `Graph` и `Execute`).
     func executeNextWorkspaceOrFanOutChunk(
         toolCalls: [AgentToolCall],
         startingAt callIndex: Int,
@@ -233,8 +233,8 @@ package extension CognitiveNodeChainExecutor {
               !rawTarget.isEmpty else {
             return .unparsedCall(fallbackIndex)
         }
-        if let spec = systemHarnessProvider.resolveSubagent(by: rawTarget) {
-            return .resolvedSubagent(spec.actorTag)
+        if let spec = systemHarnessProvider.resolveRoleBlueprint(by: rawTarget) {
+            return .resolvedSubagent(AgentInstanceID(roleSlug: spec.roleSlug))
         }
         return .unresolvedRawIdentifier(rawTarget.lowercased())
     }
@@ -297,6 +297,7 @@ extension CognitiveNodeChainExecutor {
             return rawResult
 
         case .searchCodebase, .delegateSubagent,
+             .searchRoleBlueprints, .completeHandoff,
              .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot,
              .none:
             return rawResult

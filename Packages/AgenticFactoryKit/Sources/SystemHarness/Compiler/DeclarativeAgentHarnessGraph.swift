@@ -34,7 +34,8 @@ struct DeclarativeAgentHarnessGraph: SystemHarnessBlueprintProtocol, Sendable, E
 
     /// Формирует политику цикла ReAct для роли агента.
     static func makeRoutePolicy(for spec: SystemHarnessAgentRoleSpec) -> SystemHarnessCognitiveRoutePolicy {
-        let initialModule: AgentModelModuleKind = spec.actorTag.isSubAgent ? .execution : .thinking
+        let isRootRole = spec.roleSlug == AgentInstanceID.defaultRootRoleSlug
+        let initialModule: AgentModelModuleKind = isRootRole ? .thinking : .execution
         return SystemHarnessCognitiveRoutePolicy(
             initialStepModule: initialModule,
             toolContinuationModule: .execution,

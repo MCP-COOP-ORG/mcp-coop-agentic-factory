@@ -229,7 +229,7 @@ package final class WorkbenchEventDispatcher {
     private func handleTurnDelta(sessionID: UUID, delta: TurnLiveDeltaEvent) {
         switch delta {
         case let .activeModuleChanged(actorTag, moduleKind):
-            if actorTag == .mainAgent {
+            if actorTag.isDefaultRoot {
                 chatSession?.setActiveModuleSlot(moduleKind, sessionID: sessionID)
             }
             chatSession?.transitionActorToThinkingIfIdle(

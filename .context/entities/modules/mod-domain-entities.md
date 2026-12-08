@@ -2,10 +2,10 @@
 id: "mod:domain.entities"
 entityType: "Module"
 title: "Domain — Entities"
-summary: "Pure Sendable domain entities, closed Context Graph v3.0 ontology, session/manifest models, and security policies."
+summary: "Pure Sendable domain entities, recursive agent/handoff models, Context Graph v3.0 ontology, session/manifest models, and security policies."
 layer: "Domain"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-08"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -34,6 +34,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/EvalJudgeAndSafetyModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/EvalReportModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ExternalIDEModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HandoffBlackboardModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessCatalogSnapshot.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessEntityDescriptor.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessTokensAndScope.swift"
@@ -49,6 +50,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ProtectedPathPolicy.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SlashCommandDescriptor.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SlashCommandPayloads.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SquadPlanningModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SubagentContextSlice.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/SubagentOrchestrationModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/WorkspaceAuthority.swift"
@@ -66,6 +68,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ProtectedPathHardeningTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SecurityAndAuthorityTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SessionAndToolContractsTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/UnifiedAgentAndHandoffModelsTests.swift"
 relations:
   - type: "USES"
     target: "[[mod-common-foundation]]"
@@ -76,11 +79,13 @@ Owns pure `Sendable` value entities shared across all headless engines, reactive
 
 ## 1. Architectural Role
 - Defines session, conversation, LLM provider, MCP connector, harness catalog, `@`-mention, slash-command, and workspace authority models.
+- Models the unified recursive agent hierarchy (`AgentInstanceID`, `AgentInstanceDescriptor` with `parentAgentID` and `depth`, `SystemHarnessSessionPreset`, `SystemHarnessAgentRoleSpec`, `SubagentContextSlice`), blackboard handoffs (`HandoffEnvelope`, `HandoffChipProjection`), and full-name cognitive stages (`think` / `decide` / `execute`).
 - Declares the closed Context Graph `v3.0` ontology (`ContextEntityKind`, `ContextArchitectureLayer`, `ContextRelationKind` edge matrix, `ContextWorkspaceManifest`, `ContextModuleBoundaryPassport`, and `ContextGraphSnapshot`).
 
 ## 2. Hard Invariants & Boundaries
 - Zero imports from `Infrastructure`, `Presentation`, `Features`, or external SDKs (`Foundation` and `CommonFoundation` only).
-- All cross-module entities are immutable `package` value types (`struct` / `enum`) conforming to `Sendable` and `Equatable`.
+- All cross-module entities are immutable `package` value types (`struct` / `enum`) conforming to `Sendable` and `Equatable`, with clean synthesized `Codable` (zero legacy abbreviation or fallback decoders).
 
 ## 3. State & Data Rules
 - `ContextGraphSnapshot.systemPromptIndexXMLBlock` enforces Stage-0 token discipline by projecting only `treeDepth <= 2` index, system, and top-level module nodes.
+- Agent instances are identified solely by `AgentInstanceID` (`<roleSlug>-<ordinal>`) and carry `parentAgentID: nil` for the session root or a parent instance ID for recursive child agents.

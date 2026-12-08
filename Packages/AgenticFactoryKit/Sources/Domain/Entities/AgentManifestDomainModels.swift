@@ -15,6 +15,8 @@ package enum AgentHarnessCommandKind: String, Codable, Sendable, Equatable, Hash
     case searchCodebase = "search_codebase"
     case runCommand = "run_command"
     case delegateSubagent = "delegate_subagent"
+    case searchRoleBlueprints = "search_role_blueprints"
+    case completeHandoff = "complete_handoff"
     case spawnSubagent = "spawn_subagent"
     case bindSkill = "bind_skill"
     case bindMCP = "bind_mcp"
@@ -29,13 +31,14 @@ package enum AgentHarnessCommandKind: String, Codable, Sendable, Equatable, Hash
         rawValue
     }
 
-    /// Показывает, относится ли команда харнеса к изолированному браузерному контуру `[SA-4] Browser`.
+    /// Показывает, относится ли команда харнеса к изолированному браузерному контуру Browser.
     package var isBrowserCommand: Bool {
         switch self {
         case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
             true
         case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand,
-             .delegateSubagent, .spawnSubagent, .bindSkill, .bindMCP,
+             .delegateSubagent, .searchRoleBlueprints, .completeHandoff,
+             .spawnSubagent, .bindSkill, .bindMCP,
              .queryContext, .proposeHarnessEdit:
             false
         }
@@ -87,7 +90,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
     package static let defaultCommandsTooltipHeader = "Commands:"
 
     package let id: String
-    package let actorTag: AgentActorTag
+    package let actorTag: AgentInstanceID
     package var name: String
     package var version: String
     package var description: String
@@ -119,7 +122,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         case name
         case version
         case description
-        case systemPrompt
+        case _systemPrompt = "systemPrompt"
         case isCustomSystemPrompt
         case capabilities
         case boundSkills
@@ -134,7 +137,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
 
     package init(
         id: String,
-        actorTag: AgentActorTag,
+        actorTag: AgentInstanceID,
         name: String,
         version: String = defaultSchemaVersion,
         description: String,
@@ -166,51 +169,6 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
         self.hasCustomHarnessDefaults = hasCustomHarnessDefaults
         self.harnessCommands = harnessCommands
         self.updatedAt = updatedAt
-    }
-
-    package init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .id)
-        self.actorTag = try container.decode(AgentActorTag.self, forKey: .actorTag)
-        self.name = try container.decode(String.self, forKey: .name)
-        self.version = try container.decodeIfPresent(String.self, forKey: .version) ?? Self.defaultSchemaVersion
-        self.description = try container.decode(String.self, forKey: .description)
-        self._systemPrompt = try container.decode(String.self, forKey: .systemPrompt)
-        self.isCustomSystemPrompt = try container.decodeIfPresent(Bool.self, forKey: .isCustomSystemPrompt) ?? false
-        self.capabilities = try container
-            .decodeIfPresent(AgentCapabilityFlags.self, forKey: .capabilities) ?? AgentCapabilityFlags()
-        self.boundSkills = try container.decodeIfPresent([String].self, forKey: .boundSkills) ?? []
-        self.boundRules = try container.decodeIfPresent([String].self, forKey: .boundRules) ?? []
-        self.boundMCPServers = try container.decodeIfPresent([String].self, forKey: .boundMCPServers) ?? []
-        self.boundHooks = try container.decodeIfPresent([String].self, forKey: .boundHooks) ?? []
-        self.disabledHarnessIDs = try container.decodeIfPresent([String].self, forKey: .disabledHarnessIDs) ?? []
-        self.hasCustomHarnessDefaults = try container
-            .decodeIfPresent(Bool.self, forKey: .hasCustomHarnessDefaults) ?? false
-        self.harnessCommands = try container.decodeIfPresent(
-            [AgentHarnessCommandDescriptor].self,
-            forKey: .harnessCommands
-        ) ?? []
-        self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date(timeIntervalSince1970: 0)
-    }
-
-    package func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(actorTag, forKey: .actorTag)
-        try container.encode(name, forKey: .name)
-        try container.encode(version, forKey: .version)
-        try container.encode(description, forKey: .description)
-        try container.encode(_systemPrompt, forKey: .systemPrompt)
-        try container.encode(isCustomSystemPrompt, forKey: .isCustomSystemPrompt)
-        try container.encode(capabilities, forKey: .capabilities)
-        try container.encode(boundSkills, forKey: .boundSkills)
-        try container.encode(boundRules, forKey: .boundRules)
-        try container.encode(boundMCPServers, forKey: .boundMCPServers)
-        try container.encode(boundHooks, forKey: .boundHooks)
-        try container.encode(disabledHarnessIDs, forKey: .disabledHarnessIDs)
-        try container.encode(hasCustomHarnessDefaults, forKey: .hasCustomHarnessDefaults)
-        try container.encode(harnessCommands, forKey: .harnessCommands)
-        try container.encode(updatedAt, forKey: .updatedAt)
     }
 
     /// Применяет обновлённые дефолты из датасета системного харнеса, если пользователь не менял промпт.
@@ -256,7 +214,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
             }
         }
 
-        if actorTag == .mainAgent {
+        if actorTag.isDefaultRoot {
             lines.append("")
             lines.append(builtInSlashHeader)
             let slashCommandsList = BuiltInSlashCommandKind.allCases
@@ -271,7 +229,7 @@ package struct AgentManifestDescriptor: Codable, Sendable, Equatable, Hashable, 
 
 // MARK: - Конфигурация каталога агентов
 
-/// Конфигурация каталога агентов фабрики.
+/// Конфигурация каталога ролей и манифестов агентов фабрики.
 package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
     package var schemaVersion: String
     package var agents: [AgentManifestDescriptor]
@@ -285,8 +243,9 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
     }
 
     /// Возвращает манифест для указанного агента из каталога, если он существует.
-    package func manifest(for actorTag: AgentActorTag) -> AgentManifestDescriptor? {
+    package func manifest(for actorTag: AgentInstanceID) -> AgentManifestDescriptor? {
         agents.first(where: { $0.actorTag == actorTag })
+            ?? agents.first(where: { $0.actorTag.roleSlug == actorTag.roleSlug })
     }
 
     /// Добавляет или обновляет манифест агента в каталоге.
@@ -298,17 +257,20 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
         }
     }
 
-    /// Досеивает недостающих агентов отряда и обновляет некастомизированные манифесты из `SystemHarnessProviding`.
+    /// Досеивает недостающие роли из `SystemHarnessProviding` и обновляет некастомизированные манифесты.
     package mutating func synchronizeSystemHarnessDefaults(
         using harnessProvider: any SystemHarnessProviding
     ) {
-        for spec in harnessProvider.declaredSquadSpecs where !agents.contains(where: { $0.actorTag == spec.actorTag }) {
-            agents.append(AgentManifestDescriptor.defaultManifest(for: spec.actorTag, using: harnessProvider))
+        for roleSlug in harnessProvider.declaredRoleSlugs {
+            let instanceID = AgentInstanceID(roleSlug: roleSlug, ordinal: AgentInstanceID.defaultOrdinal)
+            if !agents.contains(where: { $0.actorTag.roleSlug == roleSlug }) {
+                agents.append(AgentManifestDescriptor.defaultManifest(for: instanceID, using: harnessProvider))
+            }
         }
 
         for index in agents.indices where !agents[index].isCustomSystemPrompt {
             let tag = agents[index].actorTag
-            let spec = harnessProvider.roleSpec(for: tag)
+            let spec = harnessProvider.roleSpec(forRoleSlug: tag.roleSlug)
             agents[index].applySystemHarnessDefaults(
                 name: spec.displayName,
                 description: harnessProvider.defaultRoleDescription(for: tag),
@@ -319,7 +281,7 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
         }
     }
 
-    /// Декларативная конфигурация полного резидентного отряда агентов из `SystemHarnessProviding`.
+    /// Декларативная конфигурация всех 15 ролей из `SystemHarnessProviding`.
     package static func defaultSquadConfiguration(
         using harnessProvider: any SystemHarnessProviding
     ) -> AgentCatalogConfiguration {
@@ -335,11 +297,11 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
 package extension AgentManifestDescriptor {
     /// Синтезирует дефолтный декларативный манифест агента из провайдера системного харнеса.
     static func defaultManifest(
-        for actorTag: AgentActorTag,
+        for actorTag: AgentInstanceID,
         using harnessProvider: any SystemHarnessProviding,
         updatedAt: Date = Date(timeIntervalSince1970: 0)
     ) -> AgentManifestDescriptor {
-        let spec = harnessProvider.roleSpec(for: actorTag)
+        let spec = harnessProvider.roleSpec(forRoleSlug: actorTag.roleSlug)
         return AgentManifestDescriptor(
             id: actorTag.id,
             actorTag: actorTag,

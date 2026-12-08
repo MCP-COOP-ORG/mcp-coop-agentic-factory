@@ -12,12 +12,12 @@ import Testing
 @Suite("AgentActivityLogger 4-Level Contract & Clear Watermark")
 struct AgentActivityLoggerAndClearWatermarkTests {
     @Test
-    func `AgentActivityLogger распределяет уровни: tool -> info/error, approval -> warning, [MA] finish -> success, [SA] finish -> info`() {
+    func `AgentActivityLogger распределяет уровни: tool -> info/error, approval -> warning, Coordinator finish -> success, subagent finish -> info`() {
         let logger = AgentActivityLogger()
         let turnID = UUID()
 
         let okTool = logger.makeToolExecutionRecord(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             turnID: turnID,
             toolName: "read_file",
             target: "Package.swift",
@@ -31,7 +31,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(okTool.durationMilliseconds == 45)
 
         let failedTool = logger.makeToolExecutionRecord(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             turnID: turnID,
             toolName: "run_command",
             target: "swift test",
@@ -44,7 +44,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(failedTool.details == "Exit code 1")
 
         let approval = logger.makeApprovalRequiredRecord(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             turnID: turnID,
             commandLine: "rm -rf .build",
             reasons: ["Destructive deletion"]
@@ -53,7 +53,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(approval.category == .userIntervention)
 
         let mainFinish = logger.makeTurnCompletedRecord(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             turnID: turnID,
             commandCount: 6,
             durationMilliseconds: 3400
@@ -62,7 +62,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(mainFinish.category == .turnCompleted)
 
         let subagentFinish = logger.makeTurnCompletedRecord(
-            actorTag: .subAgent(index: 2),
+            actorTag: AgentInstanceID(roleSlug: "architect", ordinal: 1),
             turnID: turnID,
             commandCount: 3,
             durationMilliseconds: 1200
@@ -86,7 +86,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
             eventKind: .sessionStart
         )
         #expect(logger.makeExternalHookRecord(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             descriptor: builtInDescriptor,
             decision: builtInDecision
         ) == nil)
@@ -99,7 +99,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
             isEnabled: true
         )
         let allowedRecord = logger.makeExternalHookRecord(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             descriptor: externalDescriptor,
             decision: .allow(hookID: externalDescriptor.id, eventKind: .preToolUse)
         )
@@ -107,7 +107,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         #expect(allowedRecord?.category == .userHook)
 
         let blockedRecord = logger.makeExternalHookRecord(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             descriptor: externalDescriptor,
             decision: .block(hookID: externalDescriptor.id, eventKind: .preToolUse, reason: "Lint failed")
         )
@@ -131,7 +131,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         )
         let payload = AgentHookPayload(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             eventKind: .sessionStart,
             workspaceAuthority: authority
         )
@@ -156,13 +156,13 @@ struct AgentActivityLoggerAndClearWatermarkTests {
 
         let oldRecord = AgentRuntimeLogRecord(
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Old step",
             timestamp: oldTime
         )
         let newRecord = AgentRuntimeLogRecord(
             level: .success,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "New finish",
             timestamp: newTime
         )
@@ -170,7 +170,7 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         try await store.appendEvent(
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 timestamp: oldTime,
                 payload: .logEmitted(record: oldRecord)
             )
@@ -178,19 +178,19 @@ struct AgentActivityLoggerAndClearWatermarkTests {
         try await store.appendEvent(
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 timestamp: newTime,
                 payload: .logEmitted(record: newRecord)
             )
         )
 
         let catalog = SessionCatalogService(sessionStore: store)
-        let allLogs = try await catalog.loadSessionLogRecords(sessionID: sessionID, agents: [.mainAgent])
+        let allLogs = try await catalog.loadSessionLogRecords(sessionID: sessionID, agents: [.defaultRoot])
         #expect(allLogs.count == 2)
 
         let filteredLogs = try await catalog.loadSessionLogRecords(
             sessionID: sessionID,
-            agents: [.mainAgent],
+            agents: [.defaultRoot],
             clearedAfter: watermark
         )
         #expect(filteredLogs.count == 1)

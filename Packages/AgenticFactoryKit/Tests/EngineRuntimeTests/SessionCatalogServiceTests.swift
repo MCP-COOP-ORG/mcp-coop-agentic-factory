@@ -151,16 +151,16 @@ struct SessionCatalogServiceTests {
 
         let manifest = try await harness.service.createScratchSession()
         let sessionID = manifest.sessionID
-        let subAgent = AgentActorTag.subAgent(index: 1)
+        let subAgent = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
 
         try await seedReplayTimelineEvents(harness: harness, sessionID: sessionID)
         try await seedSubagentResetEvents(harness: harness, sessionID: sessionID, subAgent: subAgent)
 
         let history = try await harness.service.loadConversationHistory(
             sessionID: sessionID,
-            agents: [.mainAgent, subAgent]
+            agents: [.defaultRoot, subAgent]
         )
-        let mainTimeline = try #require(history[.mainAgent])
+        let mainTimeline = try #require(history[.defaultRoot])
         #expect(mainTimeline.count == 4)
         #expect(mainTimeline[1].grillQuestionPayload?.selectedOptionID == "http")
         #expect(mainTimeline[2].compactionSummary?.summaryMarkdown == "Selected Streamable HTTP transport.")
@@ -171,7 +171,7 @@ struct SessionCatalogServiceTests {
 
         let activeMessages = try await harness.service.loadActiveLLMConversationMessages(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             artifactStore: NoopArtifactStore()
         )
         #expect(activeMessages.count == 3)
@@ -182,10 +182,10 @@ struct SessionCatalogServiceTests {
 
         let changedFiles = try await harness.service.loadSessionChangedFiles(
             sessionID: sessionID,
-            agents: [.mainAgent]
+            agents: [.defaultRoot]
         )
         #expect(changedFiles.map(\.relativePath) == ["Sources/OAuth.swift"])
-        #expect(try await harness.service.loadSessionArtifacts(sessionID: sessionID, agents: [.mainAgent]).isEmpty)
+        #expect(try await harness.service.loadSessionArtifacts(sessionID: sessionID, agents: [.defaultRoot]).isEmpty)
     }
 
     private func seedReplayTimelineEvents(
@@ -201,44 +201,44 @@ struct SessionCatalogServiceTests {
         )
         let responseMessageID = UUID()
         try await harness.sessionStore.appendEvent(AgentSessionEvent(
-            sessionID: sessionID, actorTag: .mainAgent,
+            sessionID: sessionID, actorTag: .defaultRoot,
             payload: .userPromptSubmitted(
                 promptPreview: "Design MCP connector", blobReference: nil, slashCommandSlug: "grill-me"
             )
         ))
         try await harness.sessionStore.appendEvent(AgentSessionEvent(
-            id: responseMessageID, sessionID: sessionID, actorTag: .mainAgent,
+            id: responseMessageID, sessionID: sessionID, actorTag: .defaultRoot,
             payload: .agentResponseEmitted(
                 responsePreview: "Please pick transport.", blobReference: nil, grillQuestion: grillPayload
             )
         ))
         try await harness.service.updateSelectedGrillOption(
-            sessionID: sessionID, actorTag: .mainAgent, messageID: responseMessageID, selectedOptionID: "http"
+            sessionID: sessionID, actorTag: .defaultRoot, messageID: responseMessageID, selectedOptionID: "http"
         )
         let followUpEvents: [AgentSessionEvent] = [
             AgentSessionEvent(
-                sessionID: sessionID, actorTag: .mainAgent,
+                sessionID: sessionID, actorTag: .defaultRoot,
                 payload: .contextCompacted(summary: ContextCompactionSummaryMetadata(
                     summaryMarkdown: "Selected Streamable HTTP transport.",
                     estimatedTokensBefore: 100, estimatedTokensAfter: 20, compactedTurnCount: 1
                 ))
             ),
             AgentSessionEvent(
-                sessionID: sessionID, actorTag: .mainAgent,
+                sessionID: sessionID, actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(promptPreview: "Now implement OAuth PKCE", blobReference: nil)
             ),
             AgentSessionEvent(
-                sessionID: sessionID, actorTag: .mainAgent,
+                sessionID: sessionID, actorTag: .defaultRoot,
                 payload: .fileChanged(
                     directoryPath: "Sources", fileName: "OAuth.swift", kind: .added, addedLines: 45, deletedLines: 0
                 )
             ),
             AgentSessionEvent(
-                sessionID: sessionID, actorTag: .mainAgent,
+                sessionID: sessionID, actorTag: .defaultRoot,
                 payload: .artifactProduced(fileName: "plan.md", kind: .plan, byteCount: 64)
             ),
             AgentSessionEvent(
-                sessionID: sessionID, actorTag: .mainAgent,
+                sessionID: sessionID, actorTag: .defaultRoot,
                 payload: .artifactRemoved(fileName: "plan.md", kind: .plan)
             )
         ]

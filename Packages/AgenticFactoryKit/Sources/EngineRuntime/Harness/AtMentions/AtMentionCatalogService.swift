@@ -213,7 +213,8 @@ package struct AtMentionCatalogService: Sendable {
         specs: [SystemHarnessAgentRoleSpec],
         into allCandidates: inout [AtMentionCandidateDescriptor]
     ) {
-        for spec in specs where spec.actorTag != .mainAgent {
+        for spec in specs where spec.roleSlug != AgentInstanceID.defaultRootRoleSlug {
+            let agentID = AgentInstanceID(roleSlug: spec.roleSlug)
             allCandidates.append(
                 AtMentionCandidateDescriptor(
                     id: "\(AtMentionCatalogTokens.subagentIDPrefix)\(spec.roleSlug)",
@@ -221,9 +222,9 @@ package struct AtMentionCatalogService: Sendable {
                     badge: .subagent,
                     insertionToken: spec.roleSlug,
                     title: spec.displayName,
-                    subtitle: "\(AtMentionCatalogTokens.subagentSubtitlePrefix)\(spec.actorTag.code)",
+                    subtitle: "\(AtMentionCatalogTokens.subagentSubtitlePrefix)\(agentID.code)",
                     target: .subagent(
-                        actorTag: spec.actorTag,
+                        actorTag: agentID,
                         roleSlug: spec.roleSlug,
                         displayName: spec.displayName,
                         allowsFilesystemWrite: spec.filesystemWriteAllowed

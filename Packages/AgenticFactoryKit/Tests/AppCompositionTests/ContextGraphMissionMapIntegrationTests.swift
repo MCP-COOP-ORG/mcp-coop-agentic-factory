@@ -54,7 +54,7 @@ struct ContextGraphMissionMapIntegrationTests {
         container.services.eventBus.publishContextQueryPulse(
             ContextGraphQueryPulseEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 nodeID: "graph:index"
             )
         )
@@ -108,7 +108,7 @@ struct ContextGraphMissionMapIntegrationTests {
 
         let fileEvent = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .fileChanged(
                 directoryPath: ".context",
                 fileName: "index.md",

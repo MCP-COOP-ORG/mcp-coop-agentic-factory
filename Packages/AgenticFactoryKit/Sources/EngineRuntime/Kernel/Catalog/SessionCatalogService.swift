@@ -232,7 +232,7 @@ package struct SessionCatalogService: Sendable {
         let messagesByAgent = try await loadConversationHistory(sessionID: sessionID, agents: agents)
         var unified = messagesByAgent.values
             .flatMap(\.self)
-            .filter { !($0.role == .user && $0.actorTag.isSubAgent) }
+            .filter { !($0.role == .user && !$0.actorTag.isDefaultRoot) }
             .sorted { lhs, rhs in
                 if lhs.timestamp != rhs.timestamp {
                     return lhs.timestamp < rhs.timestamp
@@ -304,7 +304,8 @@ package struct SessionCatalogService: Sendable {
         return result
     }
 
-    /// Реконструирует изолированные ветки диалоговой памяти (`[DEC]` и `[EXC]`) после последнего сброса и `/compact`.
+    /// Реконструирует изолированные ветки диалоговой памяти (`Decide` и `Execute`) после последнего сброса и
+    /// `/compact`.
     @concurrent
     package func loadCognitiveBranchHistories(
         sessionID: UUID,
@@ -339,7 +340,7 @@ package struct SessionCatalogService: Sendable {
         _ events: [AgentSessionEvent],
         actorTag: AgentActorTag
     ) -> ArraySlice<AgentSessionEvent> {
-        guard actorTag.isSubAgent, !events.isEmpty, let lastResetIndex = events.lastIndex(where: {
+        guard !actorTag.isDefaultRoot, !events.isEmpty, let lastResetIndex = events.lastIndex(where: {
             if case let .subagentStateChanged(_, resetMemory) = $0.payload {
                 return resetMemory
             }

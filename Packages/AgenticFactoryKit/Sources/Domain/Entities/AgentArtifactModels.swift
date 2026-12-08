@@ -76,6 +76,7 @@ package enum AgentArtifactClassificationTokens: Sendable {
 package enum AgentArtifactKind: String, CaseIterable, Identifiable, Sendable, Equatable, Hashable, Codable {
     case plan
     case walkthrough
+    case handoff
     case image
     case attachment
 
@@ -141,7 +142,7 @@ package struct AgentArtifactItem: InspectorRuntimeSyncableItem, Sendable, Equata
         fileName: String,
         kind: AgentArtifactKind,
         timestamp: Date = Date(),
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentInstanceID = .defaultRoot,
         artifactFilePath: String? = nil,
         byteCount: Int = 0,
         sha256Hex: String? = nil

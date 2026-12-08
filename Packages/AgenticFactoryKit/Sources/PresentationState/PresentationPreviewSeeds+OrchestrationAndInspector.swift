@@ -11,7 +11,7 @@ package extension PresentationPreviewSeeds {
         static let mainAgentID = "agent:main"
         static let mainAgentDescription = "Primary multi-agent workspace orchestrator."
         static let mainAgentPrompt = "Coordinate architecture slices and verify compilation gates."
-        static let explorerAgentID = "agent:sa-1"
+        static let explorerAgentID = "agent:explorer-1"
         static let explorerAgentName = "Explorer"
         static let explorerAgentDescription = "Fast read-only repository and context explorer."
         static let explorerAgentPrompt = "Inspect context nodes and summarize findings."
@@ -56,7 +56,7 @@ package extension PresentationPreviewSeeds {
         static let logEntryOneID = UUID(uuidString: "77777777-7777-4777-8777-777777777701") ?? UUID()
         static let logEntryTwoID = UUID(uuidString: "77777777-7777-4777-8777-777777777702") ?? UUID()
         static let logMessageBootstrap = "Loaded workspace authority and model chains."
-        static let logMessageSubagent = "Subagent [SA-1] indexed 12 Swift symbols."
+        static let logMessageSubagent = "Explorer #1 indexed 12 Swift symbols."
         static let artifactPlanID = UUID(uuidString: "88888888-8888-4888-8888-888888888801") ?? UUID()
         static let artifactPlanFileName = "implementation_plan.md"
         static let artifactPlanPath = "/Users/preview/.mcp-coop/artifacts/implementation_plan.md"
@@ -72,8 +72,6 @@ package extension PresentationPreviewSeeds {
     private enum PreviewMetrics {
         static let ruleSectionCount = 4
         static let ruleEstimatedTokens = 320
-        static let subagentThreeIndex = 3
-        static let subagentFourIndex = 4
         static let explorerTouchedTokens = 480
         static let explorerWindowTokens = 1920
         static let reviewerTouchedTokens = 640
@@ -137,8 +135,8 @@ package extension PresentationPreviewSeeds {
 
     static let sampleMainAgentManifest = AgentManifestDescriptor(
         id: Slice3BPreviewTokens.mainAgentID,
-        actorTag: .mainAgent,
-        name: AgentActorTag.defaultMainAgentRoleTitle,
+        actorTag: .defaultRoot,
+        name: AgentActorTag.defaultRoot.defaultRoleTitle,
         description: Slice3BPreviewTokens.mainAgentDescription,
         systemPrompt: Slice3BPreviewTokens.mainAgentPrompt,
         capabilities: AgentCapabilityFlags(
@@ -154,7 +152,7 @@ package extension PresentationPreviewSeeds {
 
     static let sampleExplorerAgentManifest = AgentManifestDescriptor(
         id: Slice3BPreviewTokens.explorerAgentID,
-        actorTag: .subAgent(index: 1),
+        actorTag: AgentInstanceID(roleSlug: "explorer"),
         name: Slice3BPreviewTokens.explorerAgentName,
         description: Slice3BPreviewTokens.explorerAgentDescription,
         systemPrompt: Slice3BPreviewTokens.explorerAgentPrompt,
@@ -166,36 +164,38 @@ package extension PresentationPreviewSeeds {
     )
 
     static let sampleModelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]] = [
-        .mainAgent: [
+        .defaultRoot: [
             .thinking: [thinkingModelID],
             .decision: [decisionModelID],
             .execution: [executionModelID]
         ],
-        .subAgent(index: 1): [
+        AgentInstanceID(roleSlug: "explorer"): [
             .execution: [executionModelID]
         ]
     ]
 
     static let sampleSubagentLifecycleStates: [AgentActorTag: SubagentLifecycleState] = [
-        .subAgent(index: 1): .standby,
-        .subAgent(index: 2): .sleeping,
-        .subAgent(index: PreviewMetrics.subagentThreeIndex): .working,
-        .subAgent(index: PreviewMetrics.subagentFourIndex): .sleeping
+        AgentInstanceID(roleSlug: "explorer"): .standby,
+        AgentInstanceID(roleSlug: "implementer"): .sleeping,
+        AgentInstanceID(roleSlug: "reviewer"): .working,
+        AgentInstanceID(roleSlug: "browser"): .sleeping
     ]
 
     static let sampleSubagentGridSnapshot = SessionTileListSnapshot(
-        orderedTileIDs: ["SA-1", "SA-2", "SA-3", "SA-4"],
-        pinnedTileIDs: ["SA-1"]
+        orderedTileIDs: ["explorer-1", "implementer-1", "reviewer-1", "browser-1"],
+        pinnedTileIDs: ["explorer-1"]
     )
 
     static let sampleRoleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec] = [
-        .mainAgent: SystemHarnessAgentRoleSpec.defaultFallbackSpec(for: .mainAgent),
-        .subAgent(index: 1): SystemHarnessAgentRoleSpec(
+        .defaultRoot: SystemHarnessAgentRoleSpec.defaultFallbackSpec(
+            forRoleSlug: AgentInstanceID.defaultRootRoleSlug
+        ),
+        AgentInstanceID(roleSlug: "explorer"): SystemHarnessAgentRoleSpec(
             id: "system.harness.role.explorer",
-            actorTag: .subAgent(index: 1),
             roleSlug: "explorer",
             displayName: "Explorer",
-            description: Slice3BPreviewTokens.explorerAgentDescription,
+            department: .researchAndDiscovery,
+            summary: Slice3BPreviewTokens.explorerAgentDescription,
             promptTemplateName: "system-harness-subagent-explorer",
             allowedToolKinds: [.readFile, .searchCodebase, .queryContext],
             mcpAccessPolicy: .readOnly,
@@ -203,25 +203,25 @@ package extension PresentationPreviewSeeds {
             includesContextGraphIndex: true,
             maxContextGraphDepth: 2
         ),
-        .subAgent(index: 2): SystemHarnessAgentRoleSpec(
-            id: "system.harness.role.coder",
-            actorTag: .subAgent(index: 2),
-            roleSlug: "coder",
-            displayName: "Coder",
-            description: "Implements modular Swift changes.",
-            promptTemplateName: "system-harness-subagent-coder",
+        AgentInstanceID(roleSlug: "implementer"): SystemHarnessAgentRoleSpec(
+            id: "system.harness.role.implementer",
+            roleSlug: "implementer",
+            displayName: "Implementer",
+            department: .engineering,
+            summary: "Implements modular Swift changes.",
+            promptTemplateName: "system-harness-subagent-implementer",
             allowedToolKinds: [.readFile, .writeFile, .editFile, .runCommand],
             mcpAccessPolicy: .inherited,
             filesystemWriteAllowed: true,
             includesContextGraphIndex: true,
             maxContextGraphDepth: 2
         ),
-        .subAgent(index: PreviewMetrics.subagentThreeIndex): SystemHarnessAgentRoleSpec(
+        AgentInstanceID(roleSlug: "reviewer"): SystemHarnessAgentRoleSpec(
             id: "system.harness.role.reviewer",
-            actorTag: .subAgent(index: PreviewMetrics.subagentThreeIndex),
             roleSlug: "reviewer",
             displayName: "Reviewer",
-            description: "Verifies diffs, tests, and invariants.",
+            department: .qaAndAudit,
+            summary: "Verifies diffs, tests, and invariants.",
             promptTemplateName: "system-harness-subagent-reviewer",
             allowedToolKinds: [.readFile, .searchCodebase, .runCommand],
             mcpAccessPolicy: .readOnly,
@@ -229,12 +229,12 @@ package extension PresentationPreviewSeeds {
             includesContextGraphIndex: false,
             maxContextGraphDepth: 1
         ),
-        .subAgent(index: PreviewMetrics.subagentFourIndex): SystemHarnessAgentRoleSpec(
+        AgentInstanceID(roleSlug: "browser"): SystemHarnessAgentRoleSpec(
             id: "system.harness.role.browser",
-            actorTag: .subAgent(index: PreviewMetrics.subagentFourIndex),
             roleSlug: "browser",
             displayName: "Browser",
-            description: "Inspects web docs in sandboxed browser.",
+            department: .researchAndDiscovery,
+            summary: "Inspects web docs in sandboxed browser.",
             promptTemplateName: "system-harness-subagent-browser",
             allowedToolKinds: [.readFile, .browserNavigate, .browserSnapshot],
             mcpAccessPolicy: .none,
@@ -245,7 +245,7 @@ package extension PresentationPreviewSeeds {
     ]
 
     static let sampleSubagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [
-        .subAgent(index: 1): SubagentWorkingContextSnapshot(
+        AgentInstanceID(roleSlug: "explorer"): SubagentWorkingContextSnapshot(
             activeBrief: Slice3BPreviewTokens.subagentBriefSample,
             recommendedNodeIDs: [Slice3BPreviewTokens.contextRootNodeID],
             queriedNodeIDs: [Slice3BPreviewTokens.contextRootNodeID],
@@ -258,7 +258,7 @@ package extension PresentationPreviewSeeds {
             ],
             estimatedWindowTokens: PreviewMetrics.explorerWindowTokens
         ),
-        .subAgent(index: PreviewMetrics.subagentThreeIndex): SubagentWorkingContextSnapshot(
+        AgentInstanceID(roleSlug: "reviewer"): SubagentWorkingContextSnapshot(
             activeBrief: "Verify Pipeline Mission Control state projections.",
             recommendedNodeIDs: [Slice3BPreviewTokens.contextRootNodeID],
             queriedNodeIDs: [],
@@ -351,7 +351,7 @@ package extension PresentationPreviewSeeds {
             addedLines: PreviewMetrics.addedLinesOne,
             deletedLines: 0,
             timestamp: referenceTimestamp,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceRootPath: Slice3BPreviewTokens.workspaceRootPath
         ),
         AgentChangedFileItem(
@@ -362,7 +362,7 @@ package extension PresentationPreviewSeeds {
             addedLines: PreviewMetrics.addedLinesTwo,
             deletedLines: PreviewMetrics.deletedLinesTwo,
             timestamp: referenceTimestamp.addingTimeInterval(PreviewMetrics.thirtySecondsAgoOffset),
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             workspaceRootPath: Slice3BPreviewTokens.workspaceRootPath
         )
     ]
@@ -412,14 +412,14 @@ package extension PresentationPreviewSeeds {
         AgentRuntimeLogRecord(
             id: Slice3BPreviewTokens.logEntryOneID,
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: Slice3BPreviewTokens.logMessageBootstrap,
             timestamp: referenceTimestamp.addingTimeInterval(PreviewMetrics.ninetySecondsAgoOffset)
         ),
         AgentRuntimeLogRecord(
             id: Slice3BPreviewTokens.logEntryTwoID,
             level: .success,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             message: Slice3BPreviewTokens.logMessageSubagent,
             timestamp: referenceTimestamp
         )
@@ -431,7 +431,7 @@ package extension PresentationPreviewSeeds {
             fileName: Slice3BPreviewTokens.artifactPlanFileName,
             kind: .plan,
             timestamp: referenceTimestamp,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             artifactFilePath: Slice3BPreviewTokens.artifactPlanPath,
             byteCount: PreviewMetrics.artifactByteCount,
             sha256Hex: Slice3BPreviewTokens.artifactPlanSHA

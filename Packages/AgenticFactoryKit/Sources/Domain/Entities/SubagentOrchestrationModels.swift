@@ -1,27 +1,23 @@
 // ABOUTME: Domain/Entities/SubagentOrchestrationModels.swift
-// ROLE: Декларативные спецификации ролей саб-агентов, запросы делегирования и слепки рабочего контекста.
-// BOUNDARIES: Запрещены циклы исполнения саб-агентов (ReAct-луп) и создание процессов.
-// CONTEXT: Спецификации ролей агентов, запросы порождения исполнителей и фиксация изменённых ими файлов.
+// ROLE: Декларативные спецификации ролей агентов, запросы делегирования и слепки рабочего контекста.
+// BOUNDARIES: Запрещены циклы исполнения агентов (ReAct-луп), legacy-аббревиатуры и создание процессов.
+// CONTEXT: Спецификации чертежей ролей SystemHarness и фиксация активного контекста экземпляров агентов.
 
 import Foundation
 
-// MARK: - Токены оркестрации саб-агентов
+// MARK: - Токены оркестрации ролей
 
 /// Непереводимые канонические константы идентификаторов ролей и параметров отряда.
 package enum SubagentOrchestrationTokens: Sendable {
     package static let roleIDPrefix = "system.harness.role."
-    package static let orchestratorRoleSlug = "orchestrator"
-    package static let workerFallbackSlugPrefix = "worker-"
+    package static let coordinatorRoleSlug = AgentInstanceID.defaultRootRoleSlug
 
-    package static let orchestratorPromptTemplateName = "system-harness-orchestrator-prompt"
+    package static let coordinatorPromptTemplateName = "system-harness-coordinator-prompt"
     package static let fallbackSubagentPromptTemplateName = "system-harness-subagent-prompt"
 
-    package static let mainAgentIndentationLevel: Int = 0
-    package static let subagentIndentationLevel: Int = 1
-
-    package static let defaultOrchestratorContextGraphDepth: Int = 2
+    package static let defaultCoordinatorContextGraphDepth: Int = 2
     package static let defaultSubagentContextGraphDepth: Int = 1
-    package static let defaultFastSubagentMaxIterations: Int = 10
+    package static let defaultFastSubagentMaxIterations: Int = AgentToolTokens.maxExecutionNodeIterations
     package static let initialStepIndex: Int = 1
 }
 
@@ -48,14 +44,13 @@ package enum SubagentMCPAccessPolicy: String, Codable, Sendable, Equatable, Hash
 
 // MARK: - Декларативная спецификация роли агента
 
-/// Полная декларативная спецификация роли агента отряда (`[MA]` или `[SA-N]`).
+/// Полная декларативная спецификация чертежа роли агента из каталога `SystemHarness`.
 package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equatable, Hashable {
     package let id: String
-    package let actorTag: AgentActorTag
     package let roleSlug: String
     package let displayName: String
-    package let indentationLevel: Int
-    package let description: String
+    package let department: AgentDepartmentKind
+    package let summary: String
     package let promptTemplateName: String
     package let allowedToolKinds: [AgentToolKind]
     package let enabledCommandKinds: [AgentHarnessCommandKind]
@@ -67,11 +62,10 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
 
     package init(
         id: String,
-        actorTag: AgentActorTag,
         roleSlug: String,
         displayName: String,
-        indentationLevel: Int = SubagentOrchestrationTokens.subagentIndentationLevel,
-        description: String,
+        department: AgentDepartmentKind = .engineering,
+        summary: String,
         promptTemplateName: String,
         allowedToolKinds: [AgentToolKind],
         enabledCommandKinds: [AgentHarnessCommandKind] = [],
@@ -82,11 +76,10 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
         maxReActIterations: Int = AgentToolTokens.maxReActIterations
     ) {
         self.id = id
-        self.actorTag = actorTag
         self.roleSlug = roleSlug
         self.displayName = displayName
-        self.indentationLevel = max(0, indentationLevel)
-        self.description = description
+        self.department = department
+        self.summary = summary
         self.promptTemplateName = promptTemplateName
         self.allowedToolKinds = allowedToolKinds
         self.enabledCommandKinds = enabledCommandKinds
@@ -95,6 +88,30 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
         self.includesContextGraphIndex = includesContextGraphIndex
         self.maxContextGraphDepth = max(0, maxContextGraphDepth)
         self.maxReActIterations = max(SubagentOrchestrationTokens.initialStepIndex, maxReActIterations)
+    }
+
+    /// Компактное описание уровня доступа роли для `search_role_blueprints`.
+    package var accessSummary: String {
+        var parts: [String] = [filesystemWriteAllowed ? "read-write" : "read-only"]
+        if allowedToolKinds.contains(.runCommand) {
+            parts.append("shell")
+        }
+        if allowedToolKinds.contains(where: \.isBrowserTool) {
+            parts.append("browser")
+        }
+        parts.append("mcp:\(mcpAccessPolicy.rawValue)")
+        return parts.joined(separator: ", ")
+    }
+
+    /// Проецирует спецификацию роли в 1-строчную карточку результата поиска `RoleBlueprintSearchResult`.
+    package func makeSearchResult() -> RoleBlueprintSearchResult {
+        RoleBlueprintSearchResult(
+            roleSlug: roleSlug,
+            displayName: displayName,
+            department: department,
+            accessSummary: accessSummary,
+            summary: summary
+        )
     }
 
     /// Вычисляет декларативные флаги возможностей паспорта `AgentCapabilityFlags`.
@@ -122,91 +139,58 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
         }
     }
 
-    /// Синтезирует безопасную роленезависимую спецификацию по умолчанию.
+    /// Синтезирует безопасную спецификацию по умолчанию для указанного `roleSlug`.
     package static func defaultFallbackSpec(
-        for actorTag: AgentActorTag,
-        description: String = "",
+        forRoleSlug roleSlug: String,
+        summary: String = "",
         allowedToolKinds: [AgentToolKind]? = nil,
         enabledCommandKinds: [AgentHarnessCommandKind]? = nil,
         maxReActIterations: Int? = nil
     ) -> SystemHarnessAgentRoleSpec {
-        switch actorTag {
-        case .mainAgent:
+        let isCoordinator = roleSlug == SubagentOrchestrationTokens.coordinatorRoleSlug
+        if isCoordinator {
             let tools = allowedToolKinds ?? AgentToolKind.allCases.filter { !$0.isBrowserTool }
             let commands = enabledCommandKinds ?? AgentHarnessCommandKind.allCases.filter { !$0.isBrowserCommand }
             return SystemHarnessAgentRoleSpec(
-                id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(SubagentOrchestrationTokens.orchestratorRoleSlug)",
-                actorTag: .mainAgent,
-                roleSlug: SubagentOrchestrationTokens.orchestratorRoleSlug,
-                displayName: AgentActorTag.defaultMainAgentRoleTitle,
-                indentationLevel: SubagentOrchestrationTokens.mainAgentIndentationLevel,
-                description: description,
-                promptTemplateName: SubagentOrchestrationTokens.orchestratorPromptTemplateName,
+                id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(roleSlug)",
+                roleSlug: roleSlug,
+                displayName: AgentInstanceID.formatRoleTitle(from: roleSlug),
+                department: .coordination,
+                summary: summary,
+                promptTemplateName: SubagentOrchestrationTokens.coordinatorPromptTemplateName,
                 allowedToolKinds: tools,
                 enabledCommandKinds: commands,
                 mcpAccessPolicy: .inherited,
                 filesystemWriteAllowed: true,
                 includesContextGraphIndex: true,
-                maxContextGraphDepth: SubagentOrchestrationTokens.defaultOrchestratorContextGraphDepth,
+                maxContextGraphDepth: SubagentOrchestrationTokens.defaultCoordinatorContextGraphDepth,
                 maxReActIterations: maxReActIterations ?? AgentToolTokens.maxReActIterations
             )
-
-        case let .subAgent(index):
-            let clampedIndex = max(1, index)
-            let slug = "\(SubagentOrchestrationTokens.workerFallbackSlugPrefix)\(clampedIndex)"
-            let tools = allowedToolKinds ?? [.readFile, .searchCodebase, .queryContext]
-            let commands = enabledCommandKinds ?? [.readFile, .searchCodebase, .queryContext]
-            return SystemHarnessAgentRoleSpec(
-                id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(slug)",
-                actorTag: actorTag,
-                roleSlug: slug,
-                displayName: actorTag.defaultRoleTitle,
-                indentationLevel: SubagentOrchestrationTokens.subagentIndentationLevel,
-                description: description,
-                promptTemplateName: SubagentOrchestrationTokens.fallbackSubagentPromptTemplateName,
-                allowedToolKinds: tools,
-                enabledCommandKinds: commands,
-                mcpAccessPolicy: .readOnly,
-                filesystemWriteAllowed: false,
-                includesContextGraphIndex: false,
-                maxContextGraphDepth: SubagentOrchestrationTokens.defaultSubagentContextGraphDepth,
-                maxReActIterations: maxReActIterations ?? SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
-            )
         }
+
+        let tools = allowedToolKinds ?? [.readFile, .searchCodebase, .queryContext, .completeHandoff]
+        let commands = enabledCommandKinds ?? [.readFile, .searchCodebase, .queryContext, .completeHandoff]
+        return SystemHarnessAgentRoleSpec(
+            id: "\(SubagentOrchestrationTokens.roleIDPrefix)\(roleSlug)",
+            roleSlug: roleSlug,
+            displayName: AgentInstanceID.formatRoleTitle(from: roleSlug),
+            department: .researchAndDiscovery,
+            summary: summary,
+            promptTemplateName: SubagentOrchestrationTokens.fallbackSubagentPromptTemplateName,
+            allowedToolKinds: tools,
+            enabledCommandKinds: commands,
+            mcpAccessPolicy: .readOnly,
+            filesystemWriteAllowed: false,
+            includesContextGraphIndex: false,
+            maxContextGraphDepth: SubagentOrchestrationTokens.defaultSubagentContextGraphDepth,
+            maxReActIterations: maxReActIterations ?? SubagentOrchestrationTokens.defaultFastSubagentMaxIterations
+        )
     }
 }
 
-// MARK: - Запрос делегирования задачи саб-агенту
+// MARK: - Слепок рабочего контекста экземпляра агента
 
-/// Валидированный запрос `[MA] -> [SA-N]` от инструмента `delegate_subagent`.
-package struct SubagentDelegationRequest: Codable, Sendable, Equatable, Hashable {
-    package let targetAgent: AgentActorTag
-    package let roleSlug: String
-    package let objective: String
-    package let targetContextNodeIDs: [String]
-    package let allowedRelativePaths: [String]
-    package let resetContext: Bool
-
-    package init(
-        targetAgent: AgentActorTag,
-        roleSlug: String,
-        objective: String,
-        targetContextNodeIDs: [String] = [],
-        allowedRelativePaths: [String] = [],
-        resetContext: Bool = false
-    ) {
-        self.targetAgent = targetAgent
-        self.roleSlug = roleSlug
-        self.objective = objective
-        self.targetContextNodeIDs = targetContextNodeIDs
-        self.allowedRelativePaths = allowedRelativePaths
-        self.resetContext = resetContext
-    }
-}
-
-// MARK: - Слепок рабочего контекста саб-агента
-
-/// Запись о прочитанном или изменённом файле в активном окне памяти саб-агента.
+/// Запись о прочитанном или изменённом файле в активном окне памяти агента.
 package struct SubagentTouchedFileEntry: Identifiable, Codable, Sendable, Equatable, Hashable {
     package let relativePath: String
     package let wasModified: Bool
@@ -227,7 +211,7 @@ package struct SubagentTouchedFileEntry: Identifiable, Codable, Sendable, Equata
     }
 }
 
-/// Неизменяемый слепок активного рабочего контекста саб-агента.
+/// Неизменяемый слепок активного рабочего контекста экземпляра агента.
 package struct SubagentWorkingContextSnapshot: Codable, Sendable, Equatable, Hashable {
     package static let empty = SubagentWorkingContextSnapshot()
 
@@ -251,7 +235,7 @@ package struct SubagentWorkingContextSnapshot: Codable, Sendable, Equatable, Has
         self.estimatedWindowTokens = max(0, estimatedWindowTokens)
     }
 
-    /// Показывает, пуст ли рабочий контекст саб-агента.
+    /// Показывает, пуст ли рабочий контекст агента.
     package var isEmpty: Bool {
         (activeBrief?.trimmedNonEmpty == nil)
             && recommendedNodeIDs.isEmpty

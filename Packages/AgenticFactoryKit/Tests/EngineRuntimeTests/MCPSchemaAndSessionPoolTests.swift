@@ -337,7 +337,7 @@ struct MCPSchemaAndSessionPoolTests {
     }
 
     @Test
-    func `MCPToolCallExecutor enforces SubagentMCPAccessPolicy and [THK] cognitive gate`() async {
+    func `MCPToolCallExecutor enforces SubagentMCPAccessPolicy and Think cognitive gate`() async {
         let readTool = MCPDiscoveredToolDescriptor(
             serverID: "db",
             serverTitle: "Postgres",

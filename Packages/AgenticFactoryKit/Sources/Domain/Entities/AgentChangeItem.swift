@@ -53,7 +53,7 @@ package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, Sendable, Equ
         addedLines: Int = 0,
         deletedLines: Int = 0,
         timestamp: Date = Date(),
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentInstanceID = .defaultRoot,
         workspaceRootPath: String? = nil
     ) {
         self.id = id

@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Execution/Permissions/CommandPermissionExecutionGate.swift
-// ROLE: Единый локальный гейт разрешений shell-команд (Sticky Read-Only, AST-анализ, 3 режима разрешений, [DEC] и эскалация).
+// ROLE: Единый локальный гейт разрешений shell-команд (Sticky Read-Only, AST-анализ, 3 режима разрешений, Decide и эскалация).
 // BOUNDARIES: Nonisolated-структура; запрещены мутации определений инструментов (инвариантность серверного KV-кеша), исполнение процессов и SwiftUI.
 // CONTEXT: Вызывается RunCommandToolExecutor перед запуском команд, объединяя классификатор StatelessCommandSafetyClassifier и пользовательскую эскалацию.
 
@@ -26,7 +26,7 @@ package struct CommandPermissionExecutionGate: CommandPermissionGating, Sendable
         static let safeCommandConfirmationReason = "Command requires explicit user confirmation."
         static let userDeniedReasonPrefix = "User denied execution of terminal command: "
         static let missingEscalationHandlerReason = "Command requires user confirmation, but interactive escalation is unavailable."
-        static let classifierBlockedPrefix = "Blocked by [DEC] command safety audit: "
+        static let classifierBlockedPrefix = "Blocked by Decide command safety audit: "
         static let reasonJoinSeparator = "; "
     }
 

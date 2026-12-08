@@ -19,7 +19,7 @@ package extension SubagentWorkingContextTracker {
         workspaceRootURL: URL? = nil,
         contextGraph: ContextGraphSnapshot = .empty
     ) {
-        let subagents = declaredAgents.filter(\.isSubAgent)
+        let subagents = declaredAgents.filter { !$0.isDefaultRoot }
         var rebuiltByAgent: [AgentActorTag: MutableAgentContextState] = [:]
 
         let environment = ReconstructionEnvironment(

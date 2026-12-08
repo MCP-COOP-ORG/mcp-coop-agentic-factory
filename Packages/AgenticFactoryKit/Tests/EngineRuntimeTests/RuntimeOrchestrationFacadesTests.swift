@@ -74,18 +74,18 @@ struct RuntimeOrchestrationFacadesTests {
         }
         #expect(estimatedPreTurnTokens > 0)
         #expect(turnResult.wasCancelled == false)
-        let sa1 = AgentActorTag.subAgent(index: 1)
-        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: sa1) == .standby)
+        let explorerID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        #expect(env.tracker.lifecycleState(sessionID: authority.sessionID, actorTag: explorerID) == .standby)
 
-        let sleepingSquad = await orchestrator.putSubagentToSleep(sessionID: authority.sessionID, actorTag: sa1)
-        #expect(sleepingSquad.lifecycleStates[sa1] == .sleeping)
-        #expect(sleepingSquad.workingContexts[sa1]?.isEmpty == true)
+        let sleepingSquad = await orchestrator.putSubagentToSleep(sessionID: authority.sessionID, actorTag: explorerID)
+        #expect(sleepingSquad.lifecycleStates[explorerID] == .sleeping)
+        #expect(sleepingSquad.workingContexts[explorerID]?.isEmpty == true)
 
         let reconstructedSquad = await orchestrator.reconstructSquadState(
             sessionID: authority.sessionID,
             workspaceRootURL: authority.rootDirectoryURL
         )
-        #expect(reconstructedSquad.lifecycleStates[sa1] == .sleeping)
+        #expect(reconstructedSquad.lifecycleStates[explorerID] == .sleeping)
     }
 
     private func makeOrchestratorAgentCatalog(
@@ -104,7 +104,7 @@ struct RuntimeOrchestrationFacadesTests {
         )
         orchestrator.syncSquadHarnessBindings(from: HarnessCatalogSnapshot(items: [mcpDescriptor]), in: &agentCatalog)
         let browserManifest = RuntimeTurnOrchestrator.resolveManifest(
-            for: .subAgent(index: 4),
+            for: AgentInstanceID(roleSlug: "browser", ordinal: 1),
             in: agentCatalog,
             using: DefaultSystemHarnessProvider.shared
         )
@@ -134,7 +134,7 @@ struct RuntimeOrchestrationFacadesTests {
             .usage(LLMTokenUsage(inputTokens: 40, outputTokens: 12))
         ])
         env.llmClient.enqueueEvents([
-            .textDelta("Orchestrator synthesized final answer."),
+            .textDelta("Coordinator synthesized final answer."),
             .usage(LLMTokenUsage(inputTokens: 95, outputTokens: 18))
         ])
         return LLMModelCatalogConfiguration(models: [model])
@@ -319,7 +319,7 @@ struct RuntimeOrchestrationFacadesTests {
                 catalogSnapshot: catalogSnap,
                 workspaceAuthority: authority,
                 sessionID: authority.sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 contextGraphMode: .enabled,
                 contextGraphSnapshot: .empty,
                 blocksMutatingToolsInTurn: false

@@ -220,7 +220,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     package func applyShadowDelta(
         _ delta: ShadowExecutionDelta,
         authority: WorkspaceAuthority,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel? = nil
     ) async -> Bool {
         do {
@@ -253,7 +253,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     @concurrent
     package func discardShadowDelta(
         _ delta: ShadowExecutionDelta,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel? = nil
     ) async {
         await shadowDryRunService.discardShadowWorkspace(delta)
@@ -289,7 +289,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     @concurrent
     package func pushUnpushedCommits(
         authority: WorkspaceAuthority,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel? = nil
     ) async -> RuntimeGitPushOutcome {
         let (branchName, output) = await gitRunner.pushUnpushedCommitsAsync(
@@ -326,7 +326,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     package func revertChangedFile(
         _ fileItem: AgentChangedFileItem,
         authority: WorkspaceAuthority,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel? = nil
     ) async -> RuntimeChangesRevertOutcome {
         guard revertService.revertFile(fileItem, authority: authority) else {
@@ -351,7 +351,7 @@ package final class RuntimeSandboxPolicyService: Sendable {
     package func revertAllChangedFiles(
         _ files: [AgentChangedFileItem],
         authority: WorkspaceAuthority,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel? = nil
     ) async -> RuntimeChangesRevertOutcome {
         let count = revertService.revertAllFiles(files, authority: authority)

@@ -27,7 +27,7 @@ struct HarnessPersistenceCoordinatorTests {
         let updatedWorkspace = try await HarnessPersistenceCoordinator.saveSlotModelChain(
             SlotModelChainSaveRequest(
                 sessionID: authority.sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 slot: .thinking,
                 modelIDs: [modelID],
                 sessionEventStore: sessionEventStore
@@ -38,7 +38,7 @@ struct HarnessPersistenceCoordinatorTests {
 
         let savedManifest = try await sessionEventStore.loadManifest(sessionID: authority.sessionID)
         let savedChains = savedManifest?.workspaceSnapshot?.moduleChainsByAgent
-        #expect(savedChains?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue] == [modelID])
+        #expect(savedChains?[AgentInstanceID.defaultRoot.code]?[AgentModelModuleKind.thinking.rawValue] == [modelID])
 
         // Глобальный models.json никогда не должен получать цепочки слотов из Pipeline.
         let globalCatalog = (try? modelCatalogStore.loadCatalogConfiguration()) ?? LLMModelCatalogConfiguration()
@@ -48,7 +48,7 @@ struct HarnessPersistenceCoordinatorTests {
         let nilResult = try await HarnessPersistenceCoordinator.saveSlotModelChain(
             SlotModelChainSaveRequest(
                 sessionID: nil,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 slot: .thinking,
                 modelIDs: [modelID],
                 sessionEventStore: sessionEventStore
@@ -60,7 +60,7 @@ struct HarnessPersistenceCoordinatorTests {
 
         let resetWorkspace = try await HarnessPersistenceCoordinator.resetSlotToCatalogDefault(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             slot: .thinking,
             sessionEventStore: sessionEventStore
         )
@@ -83,7 +83,7 @@ struct HarnessPersistenceCoordinatorTests {
         _ = try await HarnessPersistenceCoordinator.mutateSlotModel(
             SlotModelMutationRequest(
                 sessionID: authority.sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 slot: .thinking,
                 modelID: modelID,
                 add: true,
@@ -93,7 +93,7 @@ struct HarnessPersistenceCoordinatorTests {
         _ = try await HarnessPersistenceCoordinator.mutateSlotModel(
             SlotModelMutationRequest(
                 sessionID: authority.sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 slot: .thinking,
                 modelID: modelID,
                 add: true,
@@ -102,14 +102,14 @@ struct HarnessPersistenceCoordinatorTests {
         )
         let addedManifest = try await sessionEventStore.loadManifest(sessionID: authority.sessionID)
         let addedChain = addedManifest?.workspaceSnapshot?
-            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue]
+            .moduleChainsByAgent?[AgentInstanceID.defaultRoot.code]?[AgentModelModuleKind.thinking.rawValue]
         #expect(addedChain == [modelID])
 
         // Удаление последней модели сохраняет явный пустой список [] (отключённый слот).
         _ = try await HarnessPersistenceCoordinator.mutateSlotModel(
             SlotModelMutationRequest(
                 sessionID: authority.sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 slot: .thinking,
                 modelID: modelID,
                 add: false,
@@ -118,7 +118,7 @@ struct HarnessPersistenceCoordinatorTests {
         )
         let disconnectedManifest = try await sessionEventStore.loadManifest(sessionID: authority.sessionID)
         let disconnectedChain = disconnectedManifest?.workspaceSnapshot?
-            .moduleChainsByAgent?[AgentActorTag.mainAgent.code]?[AgentModelModuleKind.thinking.rawValue]
+            .moduleChainsByAgent?[AgentInstanceID.defaultRoot.code]?[AgentModelModuleKind.thinking.rawValue]
         #expect(disconnectedChain == [])
     }
 
@@ -136,7 +136,7 @@ struct HarnessPersistenceCoordinatorTests {
         try await HarnessPersistenceCoordinator.setHarnessEntityEnabled(
             HarnessEntityToggleRequest(
                 sessionID: authority.sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 entityID: "skill.alpha",
                 isEnabled: false,
                 harnessCatalog: nil,
@@ -145,11 +145,12 @@ struct HarnessPersistenceCoordinatorTests {
             )
         )
         let savedManifest = try await sessionEventStore.loadManifest(sessionID: authority.sessionID)
-        #expect(savedManifest?.workspaceSnapshot?.disabledHarnessIDsByAgent?["MA"] == ["skill.alpha"])
+        #expect(savedManifest?.workspaceSnapshot?
+            .disabledHarnessIDsByAgent?[AgentInstanceID.defaultRoot.code] == ["skill.alpha"])
 
         try await HarnessPersistenceCoordinator.resetAgentHarnessToRoleDefaults(
             sessionID: authority.sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             sessionEventStore: sessionEventStore
         )
         let resetManifest = try await sessionEventStore.loadManifest(sessionID: authority.sessionID)

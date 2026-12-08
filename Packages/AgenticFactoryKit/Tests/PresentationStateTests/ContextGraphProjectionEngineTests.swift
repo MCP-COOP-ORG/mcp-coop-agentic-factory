@@ -220,18 +220,18 @@ struct ContextGraphProjectionEngineTests {
     @Test
     func `Скоуп субагента подсвечивает рекомендуемые/прочитанные узлы и затемняет остальные`() {
         let snapshot = Self.makeSyntheticSnapshot(nodeCount: 10)
-        let subagent = AgentActorTag.subAgent(index: 1)
+        let subagent = AgentInstanceID(roleSlug: "explorer")
         let workingContext = SubagentWorkingContextSnapshot(
             activeBrief: "Inspect node-4",
             recommendedNodeIDs: ["node-4"],
             queriedNodeIDs: ["node-6"]
         )
         let roleSpec = SystemHarnessAgentRoleSpec(
-            id: "sa-1",
-            actorTag: subagent,
+            id: "system.harness.role.explorer",
             roleSlug: "explorer",
             displayName: "Explorer",
-            description: "Explores context",
+            department: .researchAndDiscovery,
+            summary: "Explores context",
             promptTemplateName: "explorer",
             allowedToolKinds: [.queryContext],
             includesContextGraphIndex: false,
@@ -256,7 +256,7 @@ struct ContextGraphProjectionEngineTests {
     func `Линза Tokens и живой радар query_context корректно считают веса и тепловой след`() {
         let snapshot = Self.makeSyntheticSnapshot(nodeCount: 10, untrackedCount: 1)
         var live = ContextGraphLiveActivityState.idle
-        live.recordAccess(nodeID: "node-4", actorTag: .mainAgent, fromSourceNodeID: "sys-1")
+        live.recordAccess(nodeID: "node-4", actorTag: .defaultRoot, fromSourceNodeID: "sys-1")
 
         let tokenScene = ContextGraphProjectionEngine.project(
             snapshot: snapshot,
@@ -269,7 +269,7 @@ struct ContextGraphProjectionEngineTests {
         let node4 = tokenScene.visibleNodes.first { $0.id == "node-4" }
         #expect(node4?.isPulsing == true)
         #expect((node4?.heatLevel ?? 0) > 0)
-        #expect(node4?.lastAccessedBy == .mainAgent)
+        #expect(node4?.lastAccessedBy == .defaultRoot)
 
         live.clearActivePulse(nodeID: "node-4")
         let cooledScene = ContextGraphProjectionEngine.project(
@@ -352,7 +352,7 @@ struct ContextGraphProjectionEngineTests {
         #expect(kindsFilter.isActive)
         #expect(kindsFilter.hasPopoverFiltersActive)
 
-        let actorFilter = ContextGraphFilterCriteria(scopedActorTag: .mainAgent)
+        let actorFilter = ContextGraphFilterCriteria(scopedActorTag: .defaultRoot)
         #expect(actorFilter.isActive)
         #expect(actorFilter.hasPopoverFiltersActive)
     }

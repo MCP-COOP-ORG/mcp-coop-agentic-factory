@@ -63,14 +63,14 @@ struct FeatureProjectsAndDiagnosticsBehaviorTests {
         let infoRecord = AgentRuntimeLogRecord(
             id: UUID(),
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Info step completed",
             timestamp: baseDate
         )
         let errorRecord = AgentRuntimeLogRecord(
             id: UUID(),
             level: .error,
-            actorTag: .subAgent(index: 1),
+            actorTag: AgentInstanceID(roleSlug: "explorer"),
             message: "Subagent tool error",
             timestamp: baseDate.addingTimeInterval(10)
         )
@@ -98,7 +98,7 @@ struct FeatureProjectsAndDiagnosticsBehaviorTests {
         #expect(store.filteredLogFeedItems.first?.filterKind == .security)
 
         store.setLogFilter(nil)
-        store.setActorFilter(.subAgent(index: 1))
+        store.setActorFilter(AgentInstanceID(roleSlug: "explorer"))
         #expect(store.filteredLogFeedItems.count == 1)
         #expect(store.filteredLogFeedItems.first?.filterKind == .error)
 
@@ -121,7 +121,7 @@ struct FeatureProjectsAndDiagnosticsBehaviorTests {
         let store = DiagnosticsStore(activeSessionID: sessionID, port: port)
         store.appendLog(AgentRuntimeLogRecord(
             level: .warning,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Warning entry"
         ))
         store.appendSecurityAuditEvent(SecurityAuditEvent(

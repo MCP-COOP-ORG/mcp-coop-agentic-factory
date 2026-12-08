@@ -1,17 +1,39 @@
 {
+  "sessionPreset": {
+    "id": "default",
+    "displayName": "Agentic Factory Default",
+    "rootRoleSlug": "coordinator",
+    "availableRoleSlugs": [
+      "coordinator",
+      "explorer",
+      "browser",
+      "architect",
+      "business_analyst",
+      "docs",
+      "implementer",
+      "backend",
+      "frontend",
+      "devops",
+      "data",
+      "reviewer",
+      "qa",
+      "security",
+      "perf"
+    ],
+    "maxDelegationDepth": 3
+  },
   "roles": {
-    "orchestratorDescription": "Lead autonomous agent orchestrating cognitive pipeline, delegating tasks to sub-agents, and managing project harness.",
-    "subagentDescription": "Specialized sub-agent executing delegated tasks in an isolated workspace."
+    "coordinatorDescription": "Lead autonomous coordinator managing the cognitive pipeline, delegating scoped work across specialist agents, and governing project harness rules.",
+    "subagentDescription": "Specialized child agent executing delegated objectives and reporting structured #H-N handoffs to its parent agent."
   },
   "agentSquad": [
     {
-      "id": "system.harness.role.orchestrator",
-      "actorCode": "MA",
-      "roleSlug": "orchestrator",
-      "displayName": "Orchestrator",
-      "indentationLevel": 0,
-      "description": "Lead autonomous agent orchestrating cognitive pipeline, delegating tasks to sub-agents, and managing project harness.",
-      "promptTemplateName": "system-harness-orchestrator-prompt",
+      "id": "system.harness.role.coordinator",
+      "roleSlug": "coordinator",
+      "displayName": "Coordinator",
+      "department": "coordination",
+      "summary": "Lead autonomous coordinator orchestrating the cognitive pipeline, delegating scoped work to specialist agents, and synthesizing final user deliverables.",
+      "promptTemplateName": "system-harness-coordinator-prompt",
       "allowedTools": [
         "read_file",
         "write_file",
@@ -19,7 +41,9 @@
         "search_codebase",
         "run_command",
         "query_context",
-        "delegate_subagent"
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
       ],
       "enabledCommands": [
         "read_file",
@@ -27,7 +51,9 @@
         "edit_file",
         "search_codebase",
         "run_command",
+        "search_role_blueprints",
         "delegate_subagent",
+        "complete_handoff",
         "spawn_subagent",
         "bind_skill",
         "bind_mcp",
@@ -42,77 +68,22 @@
     },
     {
       "id": "system.harness.role.explorer",
-      "actorCode": "SA-1",
       "roleSlug": "explorer",
       "displayName": "Explorer",
-      "indentationLevel": 1,
-      "description": "Read-only codebase and context-graph investigator returning concise architecture maps, #L symbol anchors, and invariants.",
+      "department": "research_and_discovery",
+      "summary": "Read-only codebase and context-graph investigator returning concise architecture maps, #L symbol anchors, and active invariants.",
       "promptTemplateName": "system-harness-explorer-prompt",
       "allowedTools": [
         "read_file",
         "search_codebase",
-        "query_context"
+        "query_context",
+        "complete_handoff"
       ],
       "enabledCommands": [
         "read_file",
         "search_codebase",
-        "query_context"
-      ],
-      "mcpAccessPolicy": "read_only",
-      "filesystemWriteAllowed": false,
-      "includesContextGraphIndex": false,
-      "maxContextGraphDepth": 1,
-      "maxReActIterations": 10
-    },
-    {
-      "id": "system.harness.role.implementer",
-      "actorCode": "SA-2",
-      "roleSlug": "implementer",
-      "displayName": "Implementer",
-      "indentationLevel": 1,
-      "description": "Autonomous Loop coding engineer implementing scoped specifications cleanly (SOLID, DRY, Zero Magic) with optional sandbox verification.",
-      "promptTemplateName": "system-harness-implementer-prompt",
-      "allowedTools": [
-        "read_file",
-        "write_file",
-        "edit_file",
-        "search_codebase",
-        "run_command",
-        "query_context"
-      ],
-      "enabledCommands": [
-        "read_file",
-        "write_file",
-        "edit_file",
-        "search_codebase",
-        "run_command",
-        "query_context"
-      ],
-      "mcpAccessPolicy": "inherited",
-      "filesystemWriteAllowed": true,
-      "includesContextGraphIndex": false,
-      "maxContextGraphDepth": 2,
-      "maxReActIterations": 15
-    },
-    {
-      "id": "system.harness.role.reviewer",
-      "actorCode": "SA-3",
-      "roleSlug": "reviewer",
-      "displayName": "Reviewer",
-      "indentationLevel": 1,
-      "description": "Independent read-only code and contract auditor verifying diffs, invariants, and sandbox checks with actionable file#L findings.",
-      "promptTemplateName": "system-harness-reviewer-prompt",
-      "allowedTools": [
-        "read_file",
-        "search_codebase",
-        "run_command",
-        "query_context"
-      ],
-      "enabledCommands": [
-        "read_file",
-        "search_codebase",
-        "run_command",
-        "query_context"
+        "query_context",
+        "complete_handoff"
       ],
       "mcpAccessPolicy": "read_only",
       "filesystemWriteAllowed": false,
@@ -122,28 +93,395 @@
     },
     {
       "id": "system.harness.role.browser",
-      "actorCode": "SA-4",
       "roleSlug": "browser",
       "displayName": "Browser",
-      "indentationLevel": 1,
-      "description": "Isolated hardened WKWebView researcher and localhost UI verifier operating with zero workspace write, shell, or MCP access.",
+      "department": "research_and_discovery",
+      "summary": "Isolated hardened WKWebView researcher and localhost UI verifier operating with zero workspace write, shell, or MCP access.",
       "promptTemplateName": "system-harness-browser-prompt",
       "allowedTools": [
         "browser_navigate",
         "browser_snapshot",
         "browser_act",
-        "browser_screenshot"
+        "browser_screenshot",
+        "complete_handoff"
       ],
       "enabledCommands": [
         "browser_navigate",
         "browser_snapshot",
         "browser_act",
-        "browser_screenshot"
+        "browser_screenshot",
+        "complete_handoff"
       ],
       "mcpAccessPolicy": "none",
       "filesystemWriteAllowed": false,
       "includesContextGraphIndex": false,
       "maxContextGraphDepth": 1,
+      "maxReActIterations": 12
+    },
+    {
+      "id": "system.harness.role.architect",
+      "roleSlug": "architect",
+      "displayName": "Architect",
+      "department": "research_and_discovery",
+      "summary": "System and module boundary architect designing clean layer contracts, dependency graphs, and decomposition plans without mutating source files.",
+      "promptTemplateName": "system-harness-architect-prompt",
+      "allowedTools": [
+        "read_file",
+        "search_codebase",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "search_codebase",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": true,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 12
+    },
+    {
+      "id": "system.harness.role.business_analyst",
+      "roleSlug": "business_analyst",
+      "displayName": "Business Analyst",
+      "department": "research_and_discovery",
+      "summary": "Requirements and domain analyst clarifying user stories, acceptance criteria, edge cases, and business invariants before implementation.",
+      "promptTemplateName": "system-harness-business-analyst-prompt",
+      "allowedTools": [
+        "read_file",
+        "search_codebase",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "search_codebase",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 1,
+      "maxReActIterations": 10
+    },
+    {
+      "id": "system.harness.role.docs",
+      "roleSlug": "docs",
+      "displayName": "Docs",
+      "department": "research_and_discovery",
+      "summary": "Technical documentation and context-graph curator maintaining accurate specifications, READMEs, and architectural references.",
+      "promptTemplateName": "system-harness-docs-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "query_context",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "query_context",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 12
+    },
+    {
+      "id": "system.harness.role.implementer",
+      "roleSlug": "implementer",
+      "displayName": "Implementer",
+      "department": "engineering",
+      "summary": "Autonomous Loop coding engineer implementing scoped specifications cleanly (SOLID, DRY, Zero Magic) with optional sandbox verification.",
+      "promptTemplateName": "system-harness-implementer-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "inherited",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 15
+    },
+    {
+      "id": "system.harness.role.backend",
+      "roleSlug": "backend",
+      "displayName": "Backend",
+      "department": "engineering",
+      "summary": "Backend, runtime, and systems engineer implementing services, actors, persistence, APIs, and concurrency-safe infrastructure.",
+      "promptTemplateName": "system-harness-backend-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "inherited",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 15
+    },
+    {
+      "id": "system.harness.role.frontend",
+      "roleSlug": "frontend",
+      "displayName": "Frontend",
+      "department": "engineering",
+      "summary": "UI, state, and design-system engineer building responsive views, accessible controls, and strict UDF state projections.",
+      "promptTemplateName": "system-harness-frontend-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "search_role_blueprints",
+        "delegate_subagent",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "inherited",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 15
+    },
+    {
+      "id": "system.harness.role.devops",
+      "roleSlug": "devops",
+      "displayName": "DevOps",
+      "department": "engineering",
+      "summary": "Build, CI/CD, packaging, and sandbox infrastructure engineer maintaining deterministic toolchains, scripts, and release workflows.",
+      "promptTemplateName": "system-harness-devops-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "inherited",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 15
+    },
+    {
+      "id": "system.harness.role.data",
+      "roleSlug": "data",
+      "displayName": "Data",
+      "department": "engineering",
+      "summary": "Data modeling, storage, serialization, and migration engineer designing deterministic schemas, ledgers, and query pipelines.",
+      "promptTemplateName": "system-harness-data-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "inherited",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 15
+    },
+    {
+      "id": "system.harness.role.reviewer",
+      "roleSlug": "reviewer",
+      "displayName": "Reviewer",
+      "department": "qa_and_audit",
+      "summary": "Independent read-only code and contract auditor verifying diffs, invariants, and sandbox checks with actionable file#L findings.",
+      "promptTemplateName": "system-harness-reviewer-prompt",
+      "allowedTools": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 1,
+      "maxReActIterations": 10
+    },
+    {
+      "id": "system.harness.role.qa",
+      "roleSlug": "qa",
+      "displayName": "QA",
+      "department": "qa_and_audit",
+      "summary": "Quality assurance and test automation engineer authoring targeted regression tests and verifying edge cases against acceptance criteria.",
+      "promptTemplateName": "system-harness-qa-prompt",
+      "allowedTools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": true,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 12
+    },
+    {
+      "id": "system.harness.role.security",
+      "roleSlug": "security",
+      "displayName": "Security",
+      "department": "qa_and_audit",
+      "summary": "Read-only Zero-Trust security auditor checking sandbox boundaries, secret handling, injection defenses, and least-privilege policies.",
+      "promptTemplateName": "system-harness-security-prompt",
+      "allowedTools": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
+      "maxReActIterations": 12
+    },
+    {
+      "id": "system.harness.role.perf",
+      "roleSlug": "perf",
+      "displayName": "Perf",
+      "department": "qa_and_audit",
+      "summary": "Read-only performance and concurrency profiler auditing allocations, main-thread latency, lock contention, and cache efficiency.",
+      "promptTemplateName": "system-harness-perf-prompt",
+      "allowedTools": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "enabledCommands": [
+        "read_file",
+        "search_codebase",
+        "run_command",
+        "query_context",
+        "complete_handoff"
+      ],
+      "mcpAccessPolicy": "read_only",
+      "filesystemWriteAllowed": false,
+      "includesContextGraphIndex": false,
+      "maxContextGraphDepth": 2,
       "maxReActIterations": 12
     }
   ],
@@ -151,8 +489,10 @@
     "maxReActIterationsReached": "[ReAct loop reached maximum iteration limit ({{MAX_REACT_ITERATIONS}} steps)]"
   },
   "commands": {
-    "delegate_subagent": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', 'reviewer' / 'SA-3', or 'browser' / 'SA-4'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
-    "spawn_subagent": "Spawns an isolated sub-agent workspace to execute delegated tasks in parallel.",
+    "search_role_blueprints": "Search the 15 bundled specialist role blueprints in memory by keyword or department to choose the right child agent role before delegation.",
+    "delegate_subagent": "Spawn or wake a child agent instance for any permitted role blueprint with scoped paths, pass-by-pointer #H-N handoffs, and optional verifier pairing.",
+    "complete_handoff": "Publish a structured #H-N handoff envelope to the session blackboard for the parent agent with outcome status, exact #L anchors, and open risks.",
+    "spawn_subagent": "Spawns an isolated child agent workspace to execute delegated tasks in parallel.",
     "bind_skill": "Binds or activates a specialized skill and guidelines into the active agent runtime.",
     "bind_mcp": "Connects and authorizes Model Context Protocol servers to provide external tools.",
     "query_context": "Traverses and queries the persistent context graph and codebase memory.",
@@ -310,13 +650,54 @@
       "requiredParameters": []
     },
     {
+      "name": "search_role_blueprints",
+      "description": "Search available specialist role blueprints in memory (< 1 ms) and return concise 1-line role passports (roleSlug, displayName, department, access summary) without exposing internal role prompts or skills.",
+      "properties": [
+        {
+          "name": "query",
+          "type": "string",
+          "description": "Search keywords matching role slug, display name, department, or capability summary."
+        },
+        {
+          "name": "department",
+          "type": "string",
+          "description": "Optional department filter.",
+          "enumValues": [
+            "coordination",
+            "research_and_discovery",
+            "engineering",
+            "qa_and_audit"
+          ]
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "Optional maximum number of matching role blueprints to return."
+        }
+      ],
+      "requiredParameters": [
+        "query"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "delegate_subagent",
-      "description": "Wake and delegate a scoped objective to a resident subagent ('explorer' / 'SA-1', 'implementer' / 'SA-2', 'reviewer' / 'SA-3', or 'browser' / 'SA-4'). Emit multiple calls targeting distinct subagents in one step to execute them concurrently in parallel.",
+      "description": "Spawn or wake a child agent instance for any permitted role blueprint (e.g. 'explorer', 'architect', 'implementer', 'backend', 'frontend', 'reviewer', 'qa', 'security', 'browser'). Emit multiple calls targeting distinct agent instances in one step to execute them concurrently in parallel.",
       "properties": [
         {
           "name": "agent",
           "type": "string",
-          "description": "Target subagent roleSlug ('explorer', 'implementer', 'reviewer', 'browser') or code ('SA-1', 'SA-2', 'SA-3', 'SA-4')."
+          "description": "Target roleSlug from the bundled role catalog (discoverable via search_role_blueprints)."
+        },
+        {
+          "name": "agent_id",
+          "type": "string",
+          "description": "Optional explicit child agent instance ID (for example 'implementer-1' or 'implementer-2') to spawn a numbered sibling or wake an existing standby instance."
         },
         {
           "name": "objective",
@@ -331,18 +712,126 @@
         {
           "name": "allowed_paths",
           "type": "string",
-          "description": "Optional comma-separated relative directory/file paths scoping the task."
+          "description": "Optional comma-separated relative directory/file paths scoping the task and enforcing disjoint write ownership."
+        },
+        {
+          "name": "input_handoff_ids",
+          "type": "array",
+          "description": "Optional list of blackboard handoff IDs (for example ['H-1', 'H-2']) injected directly into the child agent via Pass-by-Pointer.",
+          "items": {
+            "type": "string",
+            "description": "Blackboard handoff identifier (for example 'H-1')."
+          }
+        },
+        {
+          "name": "verifier_agent_id",
+          "type": "string",
+          "description": "Optional verifier agent instance ID or roleSlug (for example 'reviewer-1') for direct Author <-> Verifier verification rounds before waking the parent."
+        },
+        {
+          "name": "workspace_mode",
+          "type": "string",
+          "description": "Optional workspace isolation strategy for mutating child agents.",
+          "enumValues": [
+            "shared_disjoint_paths",
+            "isolated_cow"
+          ]
+        },
+        {
+          "name": "skill_parameters",
+          "type": "object",
+          "description": "Optional key-value string parameters injected into the child agent's runtime skill slot without exposing the child's internal skill prompt."
         },
         {
           "name": "reset_context",
           "type": "boolean",
-          "description": "When true, clears the subagent's prior chat memory and KV branch before starting; defaults to false (warm continuation)."
+          "description": "When true, clears the child agent's prior chat memory and KV branch before starting; defaults to false (warm continuation)."
         }
       ],
       "requiredParameters": [
         "agent",
         "objective"
       ]
+    },
+    {
+      "name": "complete_handoff",
+      "description": "Publish a structured #H-N handoff envelope to the session blackboard for your parent agent with outcome status, concise headline, summary, exact file#L anchors, and open risks.",
+      "properties": [
+        {
+          "name": "status",
+          "type": "string",
+          "description": "Outcome status of the delegated task.",
+          "enumValues": [
+            "completed",
+            "partial",
+            "architectural_blocker"
+          ]
+        },
+        {
+          "name": "headline",
+          "type": "string",
+          "description": "Single-line high-signal headline displayed on the #H-N chip."
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "description": "Concise structured report of findings, changes, or blockers for the parent agent."
+        },
+        {
+          "name": "exact_anchors",
+          "type": "array",
+          "description": "Optional list of exact file#L symbol anchors supporting the handoff.",
+          "items": {
+            "type": "object",
+            "description": "Exact workspace file and line anchor.",
+            "requiredParameters": [
+              "path"
+            ],
+            "properties": [
+              {
+                "name": "path",
+                "type": "string",
+                "description": "Workspace-relative file path."
+              },
+              {
+                "name": "start_line",
+                "type": "integer",
+                "description": "Optional 1-based start line."
+              },
+              {
+                "name": "end_line",
+                "type": "integer",
+                "description": "Optional 1-based end line."
+              },
+              {
+                "name": "symbol",
+                "type": "string",
+                "description": "Optional declared symbol name at this anchor."
+              }
+            ]
+          }
+        },
+        {
+          "name": "open_risks",
+          "type": "array",
+          "description": "Optional list of unresolved risks, edge cases, or follow-up constraints.",
+          "items": {
+            "type": "string",
+            "description": "Concise risk or follow-up item."
+          }
+        }
+      ],
+      "requiredParameters": [
+        "status",
+        "headline",
+        "summary"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
     },
     {
       "name": "browser_navigate",
@@ -435,12 +924,12 @@
     },
     {
       "name": "consult_decision",
-      "description": "Consult the non-generative [DEC] System One Decisions API arbitrator (0 output tokens) to evaluate multi-option architectural trade-offs, verify complex project constraints, or check requirement ambiguity (with automatic Short-Circuit escalation to the user when ambiguity or low confidence is detected and escalation_question is provided).",
+      "description": "Consult the non-generative Decide (System One Decisions API) arbitrator (0 output tokens) to evaluate multi-option architectural trade-offs, verify complex project constraints, or check requirement ambiguity (with automatic Short-Circuit escalation to the user when ambiguity or low confidence is detected and escalation_question is provided).",
       "properties": [
         {
           "name": "context_summary",
           "type": "string",
-          "description": "Concise factual summary of relevant code context, constraints, and user goal for [DEC] evaluation."
+          "description": "Concise factual summary of relevant code context, constraints, and user goal for Decide evaluation."
         },
         {
           "name": "questions",
@@ -525,7 +1014,7 @@
         {
           "name": "escalation_question",
           "type": "string",
-          "description": "Optional ready-to-display question for the human user (written in the user's language). When [DEC] determines the context cannot be resolved without user input or choice confidence is low, the runtime immediately outputs this question to chat (Short-Circuit) without another [THK] pass."
+          "description": "Optional ready-to-display question for the human user (written in the user's language). When Decide determines the context cannot be resolved without user input or choice confidence is low, the runtime immediately outputs this question to chat (Short-Circuit) without another Think pass."
         }
       ],
       "requiredParameters": [
@@ -541,7 +1030,7 @@
     },
     {
       "name": "delegate_execution",
-      "description": "Delegate technical specification and multi-file code implementation to the autonomous [EXC] Execution Engine.",
+      "description": "Delegate technical specification and multi-file code implementation to the autonomous Execute engine.",
       "properties": [
         {
           "name": "task_specification",

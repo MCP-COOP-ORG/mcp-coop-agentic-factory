@@ -99,7 +99,7 @@ struct ChatTimelineFeaturesStoreTests {
                 kind: .tool(.readFile),
                 title: "Read File",
                 status: .running,
-                actorTag: .subAgent(index: 1)
+                actorTag: AgentInstanceID(roleSlug: "explorer")
             )
         )
         #expect(store.liveStreamingSteps.count == 1)
@@ -112,7 +112,7 @@ struct ChatTimelineFeaturesStoreTests {
                 title: "Read File",
                 durationMilliseconds: 240,
                 status: .succeeded,
-                actorTag: .subAgent(index: 1)
+                actorTag: AgentInstanceID(roleSlug: "explorer")
             )
         )
         #expect(store.liveStreamingSteps.count == 1)
@@ -151,7 +151,7 @@ struct ChatTimelineFeaturesStoreTests {
             id: agentMsgID,
             role: .agent,
             text: "Done",
-            actorTag: .subAgent(index: 1)
+            actorTag: AgentInstanceID(roleSlug: "explorer")
         )
         var recorded: [(UUID, AgentActorTag, AgentTurnTaskRating?)] = []
         let port = ChatSessionActionPort(
@@ -167,7 +167,7 @@ struct ChatTimelineFeaturesStoreTests {
         await store.rateAgentTurn(messageID: agentMsgID, rating: .positive)
         #expect(store.messages[0].taskRating == .positive)
         #expect(recorded.count == 1)
-        #expect(recorded[0].1 == .subAgent(index: 1))
+        #expect(recorded[0].1 == AgentInstanceID(roleSlug: "explorer"))
         #expect(recorded[0].2 == AgentTurnTaskRating.positive)
 
         await store.rateAgentTurn(messageID: agentMsgID, rating: .positive)
@@ -268,7 +268,7 @@ struct ChatTimelineFeaturesStoreTests {
                 title: "delegate_subagent",
                 targetLabel: "Browser",
                 status: .running,
-                actorTag: .mainAgent
+                actorTag: .defaultRoot
             )
         )
         #expect(store.activeLiveStepTitle == "Browser")
@@ -280,7 +280,7 @@ struct ChatTimelineFeaturesStoreTests {
                 title: "delegate_subagent",
                 targetLabel: "Browser",
                 status: .succeeded,
-                actorTag: .mainAgent
+                actorTag: .defaultRoot
             )
         )
         #expect(store.activeLiveStepTitle == nil)
@@ -297,43 +297,36 @@ struct ChatTimelineFeaturesStoreTests {
         let store = ChatSessionStore(initialSnapshot: .empty, port: .noop)
         store.appendStreamingChunk(" ")
 
+        let browserTag = AgentInstanceID(roleSlug: "browser")
+        let explorerTag = AgentInstanceID(roleSlug: "explorer")
+        let slice = SubagentContextSlice(
+            parentSessionID: sessionID, parentEventID: UUID(), agentID: browserTag, taskGoal: "Open swift.org"
+        )
         let spawned = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .mainAgent,
-            payload: .subagentSpawned(
-                contextSlice: SubagentContextSlice(
-                    parentSessionID: sessionID,
-                    parentEventID: UUID(),
-                    targetSubagentTag: .subAgent(index: 4),
-                    taskGoal: "Open swift.org"
-                )
-            )
+            actorTag: .defaultRoot,
+            payload: .subagentSpawned(contextSlice: slice)
         )
         store.applyLiveActivitySignal(from: spawned)
         #expect(store.liveActorActivities == [
-            ChatLiveActorActivity(actorCode: "SA-4", statusText: "Open swift.org", isWarning: false)
+            ChatLiveActorActivity(actorCode: "browser-1", statusText: "Open swift.org", isWarning: false)
         ])
 
         let fallback = makeLiveLogEvent(
-            sessionID: sessionID,
-            actorTag: .subAgent(index: 4),
-            message: "Fallback",
-            category: .llmResilience,
+            sessionID: sessionID, actorTag: browserTag, message: "Fallback", category: .llmResilience,
             diagnosticCode: .llmFallbackTriggered(
-                failedModel: "Gemini 3.1 Flash-Lite",
-                nextModel: "Gemma 4",
-                reason: "503"
+                failedModel: "Gemini 3.1 Flash-Lite", nextModel: "Gemma 4", reason: "503"
             )
         )
         store.applyLiveActivitySignal(from: fallback)
         #expect(store.liveActorActivities == [
-            ChatLiveActorActivity(actorCode: "SA-4", statusText: "Gemini 3.1 Flash-Lite → Gemma 4", isWarning: true)
+            ChatLiveActorActivity(
+                actorCode: "browser-1", statusText: "Gemini 3.1 Flash-Lite → Gemma 4", isWarning: true
+            )
         ])
 
         let toolEvent = makeLiveLogEvent(
-            sessionID: sessionID,
-            actorTag: .subAgent(index: 1),
-            message: "read_file · PipelineSubagentsGridView.swift",
+            sessionID: sessionID, actorTag: explorerTag, message: "read_file · PipelineSubagentsGridView.swift",
             category: .toolExecution,
             diagnosticCode: .toolExecuted(toolName: "read_file", target: "PipelineSubagentsGridView.swift")
         )
@@ -342,11 +335,11 @@ struct ChatTimelineFeaturesStoreTests {
 
         let standby = AgentSessionEvent(
             sessionID: sessionID,
-            actorTag: .subAgent(index: 4),
+            actorTag: browserTag,
             payload: .subagentStateChanged(state: .standby, resetMemory: false)
         )
         store.applyLiveActivitySignal(from: standby)
-        #expect(store.liveActorActivities.map(\.actorCode) == ["SA-1"])
+        #expect(store.liveActorActivities.map(\.actorCode) == ["explorer-1"])
 
         store.resetStreamingState()
         #expect(store.liveActorActivities.isEmpty)
@@ -393,14 +386,14 @@ struct ChatTimelineFeaturesStoreTests {
         store.applySessionEvent(
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 payload: .userPromptSubmitted(promptPreview: "Check Swift version", blobReference: nil)
             )
         )
         store.applySessionEvent(
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .subAgent(index: 4),
+                actorTag: AgentInstanceID(roleSlug: "browser"),
                 payload: .userPromptSubmitted(
                     promptPreview: "Visit https://docs.swift.org/swift-book/",
                     blobReference: nil
@@ -410,15 +403,15 @@ struct ChatTimelineFeaturesStoreTests {
         store.applySessionEvent(
             AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .subAgent(index: 4),
+                actorTag: AgentInstanceID(roleSlug: "browser"),
                 payload: .agentResponseEmitted(responsePreview: "Swift 6.4", blobReference: nil)
             )
         )
 
         #expect(store.messages.count == 2)
         #expect(store.messages[0].role == .user)
-        #expect(store.messages[0].actorTag == .mainAgent)
+        #expect(store.messages[0].actorTag == .defaultRoot)
         #expect(store.messages[1].role == .agent)
-        #expect(store.messages[1].actorTag == .subAgent(index: 4))
+        #expect(store.messages[1].actorTag == AgentInstanceID(roleSlug: "browser"))
     }
 }

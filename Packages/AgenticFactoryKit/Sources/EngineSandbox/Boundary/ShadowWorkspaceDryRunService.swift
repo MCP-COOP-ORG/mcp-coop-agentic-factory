@@ -349,7 +349,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
                 addedLines: counts.added,
                 deletedLines: counts.deleted,
                 timestamp: delta.createdAt,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 workspaceRootPath: liveRootURL.path
             )
             let diffDoc = AgentFileDiffDocument.build(

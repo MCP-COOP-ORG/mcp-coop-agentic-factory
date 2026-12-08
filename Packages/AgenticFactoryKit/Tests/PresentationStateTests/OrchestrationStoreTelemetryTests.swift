@@ -80,7 +80,7 @@ struct OrchestrationStoreTelemetryTests {
             turnIndex: 1,
             promptPreview: "Live prompt",
             stepIndex: 1,
-            agentActor: .mainAgent,
+            agentActor: .defaultRoot,
             engineeringMode: .loop,
             moduleKind: .thinking,
             providerKind: "OpenAI",
@@ -96,7 +96,7 @@ struct OrchestrationStoreTelemetryTests {
         )
         let snapshot = AgentSessionTelemetrySnapshot.rebuilding(
             sessionID: sessionID,
-            agentActor: .mainAgent,
+            agentActor: .defaultRoot,
             from: [step]
         )
 

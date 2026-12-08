@@ -10,8 +10,10 @@ import XCTest
 final class OrchestrationDeckUITests: UITestBase {
     private enum Constants {
         static let rulesCategory = "rules"
-        static let thinkingSlot = "THK"
-        static let mainAgentCode = "ma"
+        static let thinkingSlot = "think"
+        static let decisionSlot = "decide"
+        static let executionSlot = "execute"
+        static let mainAgentCode = "coordinator-1"
         static let depthTwo = "2"
     }
 
@@ -35,9 +37,9 @@ final class OrchestrationDeckUITests: UITestBase {
         screen.dismissPopoverWithEscape()
         harnessPopover.waitForPredicate("exists == false", timeout: 5.0)
 
-        XCTAssertTrue(screen.pipelineSlotTile(Constants.thinkingSlot).waitForExistence(timeout: 5.0), "Когнитивный слот [THK] должен отображаться")
-        XCTAssertTrue(screen.pipelineSlotTile("DEC").waitForExistence(timeout: 5.0), "Когнитивный слот [DEC] должен отображаться")
-        XCTAssertTrue(screen.pipelineSlotTile("EXC").waitForExistence(timeout: 5.0), "Когнитивный слот [EXC] должен отображаться")
+        XCTAssertTrue(screen.pipelineSlotTile(Constants.thinkingSlot).waitForExistence(timeout: 5.0), "Когнитивный слот Think должен отображаться")
+        XCTAssertTrue(screen.pipelineSlotTile(Constants.decisionSlot).waitForExistence(timeout: 5.0), "Когнитивный слот Decide должен отображаться")
+        XCTAssertTrue(screen.pipelineSlotTile(Constants.executionSlot).waitForExistence(timeout: 5.0), "Когнитивный слот Execute должен отображаться")
     }
 
     @MainActor
@@ -57,7 +59,7 @@ final class OrchestrationDeckUITests: UITestBase {
         screen.deckRoot.scroll(byDeltaX: 0, deltaY: -400)
         XCTAssertTrue(screen.harnessMCPZone.waitForExistence(timeout: 5.0), "Зона MCP должна отображаться")
         XCTAssertTrue(screen.harnessMCPSyncButton.waitForExistence(timeout: 5.0), "Кнопка синхронизации MCP должна отображаться")
-        XCTAssertTrue(screen.harnessAgentCard(Constants.mainAgentCode).waitForExistence(timeout: 5.0), "Карточка [MA] должна присутствовать")
+        XCTAssertTrue(screen.harnessAgentCard(Constants.mainAgentCode).waitForExistence(timeout: 5.0), "Карточка Coordinator должна присутствовать")
     }
 
     @MainActor

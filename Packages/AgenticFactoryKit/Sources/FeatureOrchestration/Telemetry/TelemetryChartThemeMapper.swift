@@ -62,15 +62,16 @@ enum TelemetryChartThemeMapper {
         }
     }
 
-    /// Детерминированный цвет для агента `[MA]` и `[SA-1..N]`.
+    /// Детерминированный цвет для координатора и ролей специалистов по `roleSlug`.
     static func actorColor(for actor: AgentActorTag, in theme: ThemePalette) -> Color {
-        switch actor {
-        case .mainAgent:
+        if actor.isDefaultRoot {
             return theme.accentPrimary
-        case let .subAgent(index):
-            let palette = subagentPalette(in: theme)
-            return palette[max(0, index - 1) % palette.count]
         }
+        let palette = subagentPalette(in: theme)
+        let stableHash = actor.roleSlug.unicodeScalars.reduce(HashTokens.djb2Seed) { hash, scalar in
+            ((hash << HashTokens.djb2Shift) &+ hash) &+ Int(scalar.value)
+        }
+        return palette[abs(stableHash) % palette.count]
     }
 
     private enum HashTokens {

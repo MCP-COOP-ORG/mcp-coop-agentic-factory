@@ -140,13 +140,13 @@
         private static func seedSessionOneHistory(services: RuntimeServiceGraph, sessionID: UUID) async {
             let userEvent = AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 timestamp: Date().addingTimeInterval(SeedMetrics.userPromptOffsetSeconds),
                 payload: .userPromptSubmitted(promptPreview: UIDemoSeedTokens.welcomeUserPrompt, blobReference: nil)
             )
             let agentEvent = AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 timestamp: Date().addingTimeInterval(SeedMetrics.agentReplyOffsetSeconds),
                 payload: .agentResponseEmitted(
                     responsePreview: UIDemoSeedTokens.welcomeAgentReply,
@@ -156,25 +156,25 @@
                             kind: .thinking,
                             title: "Read Project Topology",
                             status: .succeeded,
-                            actorTag: .mainAgent
+                            actorTag: .defaultRoot
                         ),
                         ConversationAgentStepItem(
                             kind: .custom("Zero-Trust"),
                             title: "Verify Zero-Trust Boundaries",
                             status: .succeeded,
-                            actorTag: .mainAgent
+                            actorTag: .defaultRoot
                         )
                     ]
                 )
             )
             let logEvent = AgentSessionEvent(
                 sessionID: sessionID,
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 timestamp: Date().addingTimeInterval(SeedMetrics.logEventOffsetSeconds),
                 payload: .logEmitted(
                     record: AgentRuntimeLogRecord(
                         level: .info,
-                        actorTag: .mainAgent,
+                        actorTag: .defaultRoot,
                         message: "Deterministic demo seed loaded successfully."
                     )
                 )
@@ -200,7 +200,7 @@
                 turnIndex: 1,
                 promptPreview: UIDemoSeedTokens.welcomeUserPrompt,
                 stepIndex: 1,
-                agentActor: .mainAgent,
+                agentActor: .defaultRoot,
                 engineeringMode: .loop,
                 moduleKind: .thinking,
                 providerKind: "Anthropic",

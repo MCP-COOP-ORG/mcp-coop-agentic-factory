@@ -130,7 +130,7 @@ struct PersonalQuotaAndDailyRPDTests {
         )
 
         let outcome = await runner.execute(
-            actorTag: .mainAgent, chain: [primary, backup], estimatedInputTokens: 120,
+            actorTag: .defaultRoot, chain: [primary, backup], estimatedInputTokens: 120,
             onLogEmitted: { rec in logs.mutate { $0.append(rec) } },
             attemptOperation: { attempt in
                 attemptedModelIDs.mutate { $0.append(attempt.model.id) }
@@ -206,7 +206,7 @@ struct PersonalQuotaAndDailyRPDTests {
         )
 
         let firstOutcome = await runner.execute(
-            actorTag: .mainAgent, chain: [singleModel], estimatedInputTokens: 100,
+            actorTag: .defaultRoot, chain: [singleModel], estimatedInputTokens: 100,
             onLogEmitted: { rec in logs.mutate { $0.append(rec) } },
             attemptOperation: { _ in
                 networkCalls.increment()
@@ -222,7 +222,7 @@ struct PersonalQuotaAndDailyRPDTests {
         #expect(snapshots.value.last?.isDailyQuotaExhausted == true)
 
         let secondOutcome: LLMChainExecutionOutcome<String> = await runner.execute(
-            actorTag: .mainAgent, chain: [singleModel], estimatedInputTokens: 100,
+            actorTag: .defaultRoot, chain: [singleModel], estimatedInputTokens: 100,
             onLogEmitted: { rec in logs.mutate { $0.append(rec) } },
             attemptOperation: { _ in
                 networkCalls.increment()
@@ -286,7 +286,7 @@ struct PersonalQuotaAndDailyRPDTests {
         ]
         for error in skippedErrors {
             let outcome: LLMChainExecutionOutcome<String> = await runner.execute(
-                actorTag: .mainAgent, chain: [model], estimatedInputTokens: 50, attemptOperation: { _ in throw error }
+                actorTag: .defaultRoot, chain: [model], estimatedInputTokens: 50, attemptOperation: { _ in throw error }
             )
             if case .success = outcome {
                 Issue.record("Expected failure for \(error)")
@@ -295,7 +295,7 @@ struct PersonalQuotaAndDailyRPDTests {
         #expect(coordinator.dailyUsedCount(for: model) == 0)
 
         let serverOutcome: LLMChainExecutionOutcome<String> = await runner.execute(
-            actorTag: .mainAgent, chain: [model], estimatedInputTokens: 50,
+            actorTag: .defaultRoot, chain: [model], estimatedInputTokens: 50,
             attemptOperation: { _ in throw LLMRuntimeError.serverError(statusCode: 503, message: "Upstream") }
         )
         if case .success = serverOutcome {

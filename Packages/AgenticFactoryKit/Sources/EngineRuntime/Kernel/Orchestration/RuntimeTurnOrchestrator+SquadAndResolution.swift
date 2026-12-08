@@ -15,8 +15,8 @@ package extension RuntimeTurnOrchestrator {
         let wasRegistered = activeBeforeCancel.contains(actorTag)
         cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: actorTag)
 
-        if actorTag == .mainAgent {
-            for subagent in systemHarnessProvider.declaredSquadAgents where subagent.isSubAgent {
+        if actorTag.isDefaultRoot {
+            for subagent in systemHarnessProvider.declaredSquadAgents where !subagent.isDefaultRoot {
                 let isWorking = subagentContextTracker
                     .lifecycleState(sessionID: sessionID, actorTag: subagent) == .working
                 if isWorking, !activeBeforeCancel.contains(subagent) {
@@ -26,7 +26,7 @@ package extension RuntimeTurnOrchestrator {
             return
         }
 
-        if actorTag.isSubAgent, !wasRegistered,
+        if !actorTag.isDefaultRoot, !wasRegistered,
            subagentContextTracker.lifecycleState(sessionID: sessionID, actorTag: actorTag) == .working {
             await markSubagentStopped(sessionID: sessionID, actorTag: actorTag)
         }
@@ -35,7 +35,7 @@ package extension RuntimeTurnOrchestrator {
     /// Переводит резидентного саб-агента в состояние `Sleep`, инвалидируя его 5-контурные кэши и рабочее окно
     /// контекста.
     func putSubagentToSleep(sessionID: UUID, actorTag: AgentActorTag) async -> RuntimeSubagentSquadSnapshot {
-        if actorTag.isSubAgent {
+        if !actorTag.isDefaultRoot {
             if cancellationRegistry.activeAgents(in: sessionID).contains(actorTag) {
                 cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: actorTag)
             }
@@ -60,7 +60,7 @@ package extension RuntimeTurnOrchestrator {
     ) async -> RuntimeSubagentSquadSnapshot {
         let declaredAgents = systemHarnessProvider.declaredSquadAgents
         var eventsBySubagent: [AgentActorTag: [AgentSessionEvent]] = [:]
-        for agent in declaredAgents where agent.isSubAgent {
+        for agent in declaredAgents where !agent.isDefaultRoot {
             eventsBySubagent[agent] = await (try? kernel.catalogService.sessionStore.loadEvents(
                 sessionID: sessionID,
                 actorTag: agent
@@ -87,22 +87,26 @@ package extension RuntimeTurnOrchestrator {
         disabledOverridesByAgentCode: [String: [String]] = [:],
         in catalog: inout AgentCatalogConfiguration
     ) {
-        for spec in systemHarnessProvider.declaredSquadSpecs where catalog.manifest(for: spec.actorTag) == nil {
-            catalog.upsertAgent(AgentManifestDescriptor.defaultManifest(
-                for: spec.actorTag,
-                using: systemHarnessProvider,
-                updatedAt: Date()
-            ))
+        for spec in systemHarnessProvider.declaredSquadSpecs {
+            let agentID = AgentInstanceID(roleSlug: spec.roleSlug)
+            if catalog.manifest(for: agentID) == nil {
+                catalog.upsertAgent(AgentManifestDescriptor.defaultManifest(
+                    for: agentID,
+                    using: systemHarnessProvider,
+                    updatedAt: Date()
+                ))
+            }
         }
         for spec in systemHarnessProvider.declaredSquadSpecs {
+            let agentID = AgentInstanceID(roleSlug: spec.roleSlug)
             let disabledIDs = Self.resolveDisabledHarnessIDs(
-                for: spec.actorTag,
+                for: agentID,
                 explicitOverrides: disabledOverridesByAgentCode,
                 in: catalog
             )
-            catalog.applyHarnessBindings(from: scannedCatalog, disabledHarnessIDs: disabledIDs, for: spec.actorTag)
+            catalog.applyHarnessBindings(from: scannedCatalog, disabledHarnessIDs: disabledIDs, for: agentID)
             if !spec.mcpAccessPolicy.allowsMCPAccess {
-                var updated = Self.resolveManifest(for: spec.actorTag, in: catalog, using: systemHarnessProvider)
+                var updated = Self.resolveManifest(for: agentID, in: catalog, using: systemHarnessProvider)
                 if !updated.boundMCPServers.isEmpty {
                     updated.boundMCPServers = []
                     catalog.upsertAgent(updated)
@@ -125,8 +129,8 @@ package extension RuntimeTurnOrchestrator {
         in modelCatalog: LLMModelCatalogConfiguration
     ) -> [LLMModelDescriptor] {
         let direct = modelCatalog.resolvedActiveChain(for: actorTag, module: .decision)
-        return (!direct.isEmpty || actorTag == .mainAgent) ? direct : modelCatalog.resolvedActiveChain(
-            for: .mainAgent,
+        return (!direct.isEmpty || actorTag.isDefaultRoot) ? direct : modelCatalog.resolvedActiveChain(
+            for: .defaultRoot,
             module: .decision
         )
     }
@@ -153,13 +157,13 @@ package extension RuntimeTurnOrchestrator {
     ) -> Set<String> {
         var sessionDisabledByAgent: [AgentActorTag: Set<String>] = [:]
         for (code, ids) in explicitOverrides {
-            if let tag = AgentActorTag.parse(code: code) {
+            if let tag = AgentInstanceID.parse(code) {
                 sessionDisabledByAgent[tag] = Set(ids)
             }
         }
         var roleDefaultDisabledByAgent: [AgentActorTag: Set<String>] = [:]
         for manifest in catalog.agents {
-            if manifest.actorTag == .mainAgent || manifest.hasCustomHarnessDefaults {
+            if manifest.actorTag.isDefaultRoot || manifest.hasCustomHarnessDefaults {
                 roleDefaultDisabledByAgent[manifest.actorTag] = Set(manifest.disabledHarnessIDs)
             }
         }
@@ -186,7 +190,7 @@ package extension RuntimeTurnOrchestrator {
         if hasCreds(resolvedChain) {
             return resolvedChain
         }
-        let mainThinking = modelCatalog.resolvedActiveChain(for: .mainAgent, module: .thinking)
+        let mainThinking = modelCatalog.resolvedActiveChain(for: .defaultRoot, module: .thinking)
         return hasCreds(mainThinking) ? mainThinking : (resolvedChain.isEmpty ? mainThinking : resolvedChain)
     }
 }

@@ -28,7 +28,7 @@ struct OrchestrationStoreHarnessTests {
         var pinnedSaved: SessionTileListSnapshot?
         var deletedSecret: (String, String)?
 
-        let sa1 = AgentActorTag.subAgent(index: 1)
+        let sa1 = AgentInstanceID(roleSlug: "explorer")
         let updatedSnapshot = makeUpdatedMCPSnapshot()
         let port = OrchestrationActionPort(harness: HarnessActionPort(
             saveAgentHarnessRoleDefaults: { tag, ids in savedDefaults = (tag, ids) },

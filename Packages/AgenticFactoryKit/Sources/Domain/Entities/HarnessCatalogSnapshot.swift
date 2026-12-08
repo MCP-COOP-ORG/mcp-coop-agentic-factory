@@ -69,7 +69,7 @@ package extension AgentCatalogConfiguration {
     mutating func applyHarnessBindings(
         from harnessCatalog: HarnessCatalogSnapshot,
         disabledHarnessIDs: Set<String>,
-        for actorTag: AgentActorTag = .mainAgent
+        for actorTag: AgentInstanceID = .defaultRoot
     ) {
         let resolved = harnessCatalog.resolvedBoundNames(excluding: disabledHarnessIDs)
         guard var updatedManifest = manifest(for: actorTag) else { return }

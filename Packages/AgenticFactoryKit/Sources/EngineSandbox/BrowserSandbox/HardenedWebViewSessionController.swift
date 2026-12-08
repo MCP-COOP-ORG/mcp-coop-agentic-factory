@@ -24,7 +24,7 @@ package extension HardenedWebViewProviding {
     }
 }
 
-/// Боевая реализация эфемерного контроллера браузера для саб-агента `[SA-4] Browser` и интерактивного takeover-окна.
+/// Боевая реализация эфемерного контроллера браузера для роли `Browser` и интерактивного takeover-окна.
 @MainActor
 package final class HardenedWebViewSessionController: NSObject, HardenedWebViewProviding {
     enum SessionTokens {
@@ -100,7 +100,7 @@ package final class HardenedWebViewSessionController: NSObject, HardenedWebViewP
 
     package init(
         sessionID: UUID,
-        actorTag: AgentActorTag = .subAgent(index: SandboxTokens.browserDefaultSubagentIndex),
+        actorTag: AgentActorTag = SandboxTokens.browserDefaultAgentID,
         initialHorizonMode: BrowserNetworkHorizonMode = .externalWeb,
         proxyEndpoint: SandboxEgressProxyEndpoint? = nil,
         domainAuthorizer: SandboxDomainAuthorizationHandler? = nil,

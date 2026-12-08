@@ -1,13 +1,13 @@
 // ABOUTME: EngineRuntime/Execution/Runners/AgentCognitiveGraphRunner.swift
-// ROLE: Координатор когнитивного графа состояний [THK] ⇄ [DEC] → [EXC] с изоляцией веток памяти, Short-Circuit эскалацией и гейтом Foreman.
-// BOUNDARIES: Nonisolated-структура; запрещено смешивать ветки [THK]/[EXC]/[DEC], дублировать failover моделей и привязывать колбэки к @MainActor или AppStrings.
+// ROLE: Координатор когнитивного графа состояний Think ⇄ Decide → Execute с изоляцией веток памяти, Short-Circuit эскалацией и гейтом Foreman.
+// BOUNDARIES: Nonisolated-структура; запрещено смешивать ветки Think/Execute/Decide, дублировать failover моделей и привязывать колбэки к @MainActor или AppStrings.
 // CONTEXT: Запускается из TurnRunnerBridgeService для графового режима хода, координируя CognitiveBranchContextStore и CognitiveNodeChainExecutor.
 
 package import Domain
 import Foundation
 import SystemHarness
 
-/// Конфигурация системных промптов и цепочек моделей для трёх узлов когнитивного графа (`[THK]`, `[DEC]`, `[EXC]`).
+/// Конфигурация системных промптов и цепочек моделей для трёх узлов когнитивного графа (`Think`, `Decide`, `Execute`).
 package struct CognitiveGraphTurnConfiguration: Sendable {
     package let thinkingSystemPrompt: String?
     package let decisionSystemPrompt: String?
@@ -42,12 +42,12 @@ package struct CognitiveGraphTurnConfiguration: Sendable {
 /// Типизированные сообщения ограничений маршрутизации `AgentCognitiveGraphRunner` (`Zero-Hardcode`).
 enum CognitiveGraphRunnerTokens: Sendable {
     static let blockedToolInThinkingPrefix = "Tool '"
-    static let blockedToolInThinkingSuffix = "' is disabled in the [THK] Thinking node while [EXC] Execution node is active. You MUST call 'delegate_execution' to delegate new file creation (write_file) or command execution (run_command) to [EXC]."
+    static let blockedToolInThinkingSuffix = "' is disabled in the Think node while Execute node is active. You MUST call 'delegate_execution' to delegate new file creation (write_file) or command execution (run_command) to Execute."
 }
 
-/// Главный оркестратор когнитивного графа состояний агента (`[THK] ⇄ [DEC] → [EXC]`).
-/// Управляет переходами между узлами `[THK]`, `[DEC]` и `[EXC]`, изолирует диалоговые ветки `[THK]`/`[EXC]` (`0`
-/// истории в `[DEC]`)
+/// Главный координатор когнитивного графа состояний агента (`Think ⇄ Decide → Execute`).
+/// Управляет переходами между узлами `Think`, `Decide` и `Execute`, изолирует диалоговые ветки `Think`/`Execute` (`0`
+/// истории в `Decide`)
 /// и поддерживает `Short-Circuit` эскалацию пользователю.
 package struct AgentCognitiveGraphRunner: Sendable {
     let chainExecutor: CognitiveNodeChainExecutor
@@ -136,7 +136,7 @@ package struct AgentCognitiveGraphRunner: Sendable {
         }
     }
 
-    /// Запускает полный ход когнитивного графа `[THK] ⇄ [DEC] → [EXC]`.
+    /// Запускает полный ход когнитивного графа `Think ⇄ Decide → Execute`.
     package func run(
         actorTag: AgentActorTag,
         initialThinkingMessages: [LLMChatMessage],

@@ -52,8 +52,8 @@ struct TelemetryChartThemeMapperTests {
     @Test
     func `Produces deterministic series colors from ThemePalette and honest N/A cost formatting`() {
         let theme = ThemePalette.warmGraphite
-        let maColor = TelemetryChartThemeMapper.seriesColor(for: .agent(.mainAgent), in: theme)
-        #expect(maColor == theme.accentPrimary)
+        let coordinatorColor = TelemetryChartThemeMapper.seriesColor(for: .agent(.defaultRoot), in: theme)
+        #expect(coordinatorColor == theme.accentPrimary)
 
         let modelColorA = TelemetryChartThemeMapper.seriesColor(
             for: .model(modelKey: "openai::gpt-4o", providerKind: "OpenAI"),
@@ -97,9 +97,9 @@ struct TelemetryChartThemeMapperTests {
     func `Builds N plus 1 nested bar layers at real Y values and resolves hover hit-testing`() {
         let singleSegment = [
             TelemetryBarSegment(
-                seriesKey: "MA",
-                seriesKind: .agent(.mainAgent),
-                displayName: "[MA]",
+                seriesKey: "coordinator-1",
+                seriesKind: .agent(.defaultRoot),
+                displayName: "Coordinator",
                 tokens: 10000,
                 shareRatio: 1.0,
                 estimatedCostUSD: nil
@@ -111,25 +111,25 @@ struct TelemetryChartThemeMapperTests {
 
         let twoSegments: [TelemetryBarSegment] = [
             TelemetryBarSegment(
-                seriesKey: "SA-4",
-                seriesKind: .agent(.subAgent(index: 4)),
-                displayName: "[SA-4]",
+                seriesKey: "browser-1",
+                seriesKind: .agent(AgentInstanceID(roleSlug: "browser")),
+                displayName: "Browser #1",
                 tokens: 3000,
                 shareRatio: 0.3,
                 estimatedCostUSD: nil
             ),
             TelemetryBarSegment(
-                seriesKey: "MA",
-                seriesKind: .agent(.mainAgent),
-                displayName: "[MA]",
+                seriesKey: "coordinator-1",
+                seriesKind: .agent(.defaultRoot),
+                displayName: "Coordinator",
                 tokens: 7000,
                 shareRatio: 0.7,
                 estimatedCostUSD: nil
             ),
             TelemetryBarSegment(
                 seriesKey: "ZERO",
-                seriesKind: .agent(.subAgent(index: 3)),
-                displayName: "[SA-3]",
+                seriesKind: .agent(AgentInstanceID(roleSlug: "reviewer")),
+                displayName: "Reviewer #1",
                 tokens: 0,
                 shareRatio: 0,
                 estimatedCostUSD: nil
@@ -142,8 +142,8 @@ struct TelemetryChartThemeMapperTests {
         #expect(twoLayers.map(\.value) == [10000, 7000, 3000])
 
         #expect(TelemetryNestedBarLayout.layerAt(yValue: -1, in: twoSegments) == nil)
-        #expect(TelemetryNestedBarLayout.layerAt(yValue: 1500, in: twoSegments)?.id == "SA-4")
-        #expect(TelemetryNestedBarLayout.layerAt(yValue: 5000, in: twoSegments)?.id == "MA")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 1500, in: twoSegments)?.id == "browser-1")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 5000, in: twoSegments)?.id == "coordinator-1")
         #expect(TelemetryNestedBarLayout.layerAt(yValue: 8500, in: twoSegments)?.kind == .total(totalTokens: 10000))
         #expect(TelemetryNestedBarLayout.layerAt(yValue: 10001, in: twoSegments) == nil)
     }
@@ -152,25 +152,25 @@ struct TelemetryChartThemeMapperTests {
     func `Builds four overlapping layers from zero for three segments`() {
         let threeSegments: [TelemetryBarSegment] = [
             TelemetryBarSegment(
-                seriesKey: "SA-2",
-                seriesKind: .agent(.subAgent(index: 2)),
-                displayName: "[SA-2]",
+                seriesKey: "implementer-1",
+                seriesKind: .agent(AgentInstanceID(roleSlug: "implementer")),
+                displayName: "Implementer #1",
                 tokens: 1000,
                 shareRatio: 0.1,
                 estimatedCostUSD: nil
             ),
             TelemetryBarSegment(
-                seriesKey: "MA",
-                seriesKind: .agent(.mainAgent),
-                displayName: "[MA]",
+                seriesKey: "coordinator-1",
+                seriesKind: .agent(.defaultRoot),
+                displayName: "Coordinator",
                 tokens: 6000,
                 shareRatio: 0.6,
                 estimatedCostUSD: nil
             ),
             TelemetryBarSegment(
-                seriesKey: "SA-1",
-                seriesKind: .agent(.subAgent(index: 1)),
-                displayName: "[SA-1]",
+                seriesKey: "explorer-1",
+                seriesKind: .agent(AgentInstanceID(roleSlug: "explorer")),
+                displayName: "Explorer #1",
                 tokens: 3000,
                 shareRatio: 0.3,
                 estimatedCostUSD: nil
@@ -180,9 +180,9 @@ struct TelemetryChartThemeMapperTests {
         let layers = TelemetryNestedBarLayout.layers(for: threeSegments)
         #expect(layers.count == 4)
         #expect(layers.map(\.value) == [10000, 6000, 3000, 1000])
-        #expect(TelemetryNestedBarLayout.layerAt(yValue: 500, in: threeSegments)?.id == "SA-2")
-        #expect(TelemetryNestedBarLayout.layerAt(yValue: 2000, in: threeSegments)?.id == "SA-1")
-        #expect(TelemetryNestedBarLayout.layerAt(yValue: 4500, in: threeSegments)?.id == "MA")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 500, in: threeSegments)?.id == "implementer-1")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 2000, in: threeSegments)?.id == "explorer-1")
+        #expect(TelemetryNestedBarLayout.layerAt(yValue: 4500, in: threeSegments)?.id == "coordinator-1")
         #expect(TelemetryNestedBarLayout.layerAt(yValue: 8000, in: threeSegments)?.kind == .total(totalTokens: 10000))
     }
 }

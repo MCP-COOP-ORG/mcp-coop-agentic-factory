@@ -23,7 +23,7 @@ package final class NonisolatedStepIndexCounter: Sendable {
 /// Потокобезопасный реестр управления отменой активных `Task`-дескрипторов по ключу `(sessionID, actorTag)`.
 ///
 /// Обеспечивает точечную остановку отдельного саб-агента без срыва родительского хода `[MA]`
-/// и каскадную остановку всех активных саб-агентов сессии при отмене `.mainAgent`.
+/// и каскадную остановку всех активных саб-агентов сессии при отмене `.defaultRoot`.
 package final class AgentTurnCancellationRegistry: Sendable {
     private struct TurnKey: Hashable, Sendable {
         let sessionID: UUID
@@ -112,14 +112,14 @@ package final class AgentTurnCancellationRegistry: Sendable {
         }
     }
 
-    /// Проверяет, была ли отмена саб-агента вызвана каскадной остановкой родительского `[MA]`.
+    /// Проверяет, была ли отмена саб-агента вызвана каскадной остановкой родительского `Coordinator`.
     package func wasCascadedFromMain(
         sessionID: UUID,
         actorTag: AgentActorTag,
         tokenID: UUID
     ) -> Bool {
         let key = TurnKey(sessionID: sessionID, actorTag: actorTag)
-        let mainKey = TurnKey(sessionID: sessionID, actorTag: .mainAgent)
+        let mainKey = TurnKey(sessionID: sessionID, actorTag: .defaultRoot)
         return entries.read { map in
             if map[mainKey]?.isCancelled == true {
                 return true
@@ -142,11 +142,11 @@ package final class AgentTurnCancellationRegistry: Sendable {
         }
     }
 
-    /// Отменяет активный ход указанного агента: каскадно для `.mainAgent` или точечно для `.subAgent(k)`.
+    /// Отменяет активный ход указанного агента: каскадно для `.defaultRoot` или точечно для дочернего экземпляра.
     package func cancelAgent(sessionID: UUID, actorTag: AgentActorTag) {
         let actionsAndWaiters: [CancellationBatchItem] = entries.withLock { map in
             var collected: [CancellationBatchItem] = []
-            if actorTag == .mainAgent {
+            if actorTag.isDefaultRoot {
                 for (key, var entry) in map where key.sessionID == sessionID {
                     guard !entry.isCancelled else { continue }
                     entry.isCancelled = true
@@ -179,7 +179,7 @@ package final class AgentTurnCancellationRegistry: Sendable {
 
     /// Отменяет и очищает все активные задачи указанной сессии.
     package func cancelSession(_ sessionID: UUID) {
-        cancelAgent(sessionID: sessionID, actorTag: .mainAgent)
+        cancelAgent(sessionID: sessionID, actorTag: .defaultRoot)
         let remaining: [CancellationBatchItem] = entries.withLock { map in
             var collected: [CancellationBatchItem] = []
             for (key, entry) in map where key.sessionID == sessionID {

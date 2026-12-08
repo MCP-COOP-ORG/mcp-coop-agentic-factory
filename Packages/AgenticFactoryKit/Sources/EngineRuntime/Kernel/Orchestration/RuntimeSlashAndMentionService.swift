@@ -161,7 +161,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         proceedPromptLiterals: Set<String> = []
     ) -> SessionStickySlashMode? {
         var resolvedMode: SessionStickySlashMode?
-        for event in events where !event.actorTag.isSubAgent {
+        for event in events where event.actorTag.isDefaultRoot {
             switch event.payload {
             case let .userPromptSubmitted(promptPreview, _, _, slashCommandSlug, _):
                 resolvedMode = nextStickyModeForUserPrompt(
@@ -222,7 +222,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
     @concurrent
     package func executeCompaction(
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         parsedInvocation: ParsedSlashCommandInvocation,
         candidateModels: [LLMModelDescriptor],
         keychainStore: any LLMKeychainStoring,
@@ -319,7 +319,7 @@ package struct RuntimeSlashAndMentionService: Sendable {
         _ proposal: HarnessLearnProposal,
         targetScope: HarnessScope,
         workspaceAuthority: WorkspaceAuthority?,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         kernel: AgentKernel? = nil
     ) async throws -> RuntimeLearnPersistOutcome {
         let writeResult = try learningWriter.persistProposal(

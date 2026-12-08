@@ -72,7 +72,7 @@ package struct CleanEnvironmentBuilder: Sendable {
     /// `zeroSecretEnvironment` и `egressProxyEndpoint`.
     package func buildEnvironment(
         for authority: WorkspaceAuthority,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         sessionTempDirectoryURL: URL? = nil,
         additionalEnvironment: [String: String] = [:],
         scopedServerSecrets: [String: String] = [:],

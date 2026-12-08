@@ -59,7 +59,7 @@ struct PipelineSubagentInspectorPopoverView: View {
             tone: entry.lifecycleState.pipelineStatusTone
         ) {
             DSBadge(
-                text: entry.actorTag.bracketedBadge,
+                text: entry.actorTag.displayLabel,
                 tone: entry.lifecycleState == .working ? .accent : .neutral,
                 isMonospaced: true
             )

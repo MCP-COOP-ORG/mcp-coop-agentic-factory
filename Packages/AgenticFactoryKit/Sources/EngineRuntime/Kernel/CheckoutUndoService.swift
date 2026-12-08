@@ -42,7 +42,7 @@ struct CheckoutUndoService: Sendable {
         case .isolatedSnapshot:
             var baseProjectAuthority = currentAuthority
             baseProjectAuthority.rootDirectoryPath = projectRootURL.path
-            let snapshot = try await snapshotService.createSnapshot(for: .mainAgent, authority: baseProjectAuthority)
+            let snapshot = try await snapshotService.createSnapshot(for: .defaultRoot, authority: baseProjectAuthority)
             updatedAuthority.rootDirectoryPath = snapshot.snapshotDirectoryPath
             updatedAuthority.checkoutContext = WorkspaceCheckoutContext(
                 projectRootDirectoryPath: projectRootURL.path,
@@ -66,7 +66,7 @@ struct CheckoutUndoService: Sendable {
                isolatedPath != projectRootURL.path {
                 fallbackSnapshot = IsolatedWorkspaceSnapshot(
                     sessionID: currentAuthority.sessionID,
-                    actorTag: .mainAgent,
+                    actorTag: .defaultRoot,
                     snapshotDirectoryURL: URL(fileURLWithPath: isolatedPath, isDirectory: true),
                     mechanism: metadata.isGitRepository ? .gitWorktree : .apfsCopyOnWrite,
                     sourceProjectRootURL: projectRootURL

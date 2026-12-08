@@ -108,7 +108,7 @@ package struct SystemHarnessPromptCompiler: Sendable {
         engineeringMode: AgentEngineeringMode
     ) -> [String] {
         var result: [String] = []
-        let rawBasePrompt: String? = if manifest.actorTag.isSubAgent {
+        let rawBasePrompt: String? = if !manifest.actorTag.isDefaultRoot {
             manifest.systemPrompt.trimmedNonEmpty
         } else {
             switch moduleKind {

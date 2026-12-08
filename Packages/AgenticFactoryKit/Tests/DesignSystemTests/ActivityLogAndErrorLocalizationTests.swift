@@ -51,7 +51,7 @@ struct ActivityLogAndErrorLocalizationTests {
 
         let structuredEntry = AgentLogEntry(
             level: .success,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Task completed",
             category: .turnCompleted,
             diagnosticCode: .turnCompleted(commandCount: 4, durationMilliseconds: 2500)
@@ -64,7 +64,7 @@ struct ActivityLogAndErrorLocalizationTests {
 
         let legacyEntry = AgentLogEntry(
             level: .info,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             message: "Plain legacy text"
         )
         #expect(AppStrings.activityLogTitle(for: legacyEntry, manager: ruManager) == "Plain legacy text")

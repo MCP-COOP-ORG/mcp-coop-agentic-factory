@@ -114,15 +114,14 @@ package enum DiagnosticsLogFeedItem: Identifiable, Sendable, Equatable {
         }
     }
 
-    fileprivate var actorSortKey: (group: Int, index: Int) {
-        switch actorTag {
-        case .mainAgent:
-            (SortRankTokens.mainActorGroup, 0)
-        case let .subAgent(index):
-            (SortRankTokens.subActorGroup, index)
-        case nil:
-            (SortRankTokens.systemActorGroup, 0)
+    fileprivate var actorSortKey: (group: Int, roleSlug: String, ordinal: Int) {
+        guard let actorTag else {
+            return (SortRankTokens.systemActorGroup, "", 0)
         }
+        if actorTag.isDefaultRoot {
+            return (SortRankTokens.mainActorGroup, actorTag.roleSlug, actorTag.ordinal)
+        }
+        return (SortRankTokens.subActorGroup, actorTag.roleSlug, actorTag.ordinal)
     }
 }
 
@@ -182,16 +181,13 @@ package extension DiagnosticsStore {
             unique.insert(selected)
         }
         return unique.sorted { lhs, rhs in
-            switch (lhs, rhs) {
-            case (.mainAgent, .subAgent):
-                true
-            case (.subAgent, .mainAgent):
-                false
-            case (.mainAgent, .mainAgent):
-                false
-            case let (.subAgent(lhsIndex), .subAgent(rhsIndex)):
-                lhsIndex < rhsIndex
+            if lhs.isDefaultRoot != rhs.isDefaultRoot {
+                return lhs.isDefaultRoot
             }
+            if lhs.roleSlug != rhs.roleSlug {
+                return lhs.roleSlug < rhs.roleSlug
+            }
+            return lhs.ordinal < rhs.ordinal
         }
     }
 

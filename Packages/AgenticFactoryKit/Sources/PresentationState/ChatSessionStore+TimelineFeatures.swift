@@ -87,7 +87,7 @@ package extension ChatSessionStore {
         switch event.payload {
         case let .subagentSpawned(contextSlice):
             upsertLiveActorActivity(
-                actorCode: contextSlice.targetSubagentTag.code,
+                actorCode: contextSlice.agentID.code,
                 statusText: contextSlice.taskGoal,
                 isWarning: false,
                 sessionID: targetSessionID

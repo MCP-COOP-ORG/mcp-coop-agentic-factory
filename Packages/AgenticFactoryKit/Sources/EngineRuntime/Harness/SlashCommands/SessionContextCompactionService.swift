@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Harness/SlashCommands/SessionContextCompactionService.swift
-// ROLE: Семантическое сжатие истории диалога /compact через цепочку моделей [THK] с фолбэком и защитой квот.
+// ROLE: Семантическое сжатие истории диалога /compact через цепочку моделей Think с фолбэком и защитой квот.
 // BOUNDARIES: Nonisolated-класс; запрещены UI/AppStrings и прямая мутация файлов сессии (возвращает чистую сводку ContextCompactionSummaryMetadata).
 // CONTEXT: Реализует SessionContextCompacting поверх LLMModelFailoverChainRunner для RuntimeSlashAndMentionService и оркестратора сессий.
 
@@ -36,7 +36,7 @@ package final class SessionContextCompactionService: SessionContextCompacting, S
         self.sleepProvider = sleepProvider
     }
 
-    /// Выполняет потоковую суммаризацию истории диалога через приоритетную модель `[THK]` или фолбэки цепочки.
+    /// Выполняет потоковую суммаризацию истории диалога через приоритетную модель `Think` или фолбэки цепочки.
     @concurrent
     package func compactSessionContext(
         request: SessionContextCompactionRequest

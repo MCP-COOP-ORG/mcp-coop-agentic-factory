@@ -5,7 +5,7 @@ title: "Domain — Contracts"
 summary: "Sendable service protocols and struct-witness contracts decoupling runtime, sandbox, MCP, harness, context, speech, and OS adapters."
 layer: "Domain"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-08"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -35,7 +35,7 @@ relations:
 Sendable service protocols and struct-witness contracts decoupling runtime, sandbox, MCP, harness, context, speech, and OS adapters.
 
 ## 1. Architectural Role
-- Declares polymorphic async/Sendable ports and cross-layer inversion interfaces (tool execution/dispatch, sandbox runtimes, LLM/Decisions clients, Keychain/artifact/profile stores, hardened browser controller, MCP pooling, hooks, context compaction, and SystemHarness blueprints) alongside shared DTOs.
+- Declares polymorphic async/Sendable ports and cross-layer inversion interfaces (tool execution/dispatch, sandbox runtimes, LLM/Decisions clients, Keychain/artifact/profile stores, hardened browser controller, MCP pooling, hooks, context compaction, and `SystemHarnessProviding` role blueprint discovery and session preset resolution) alongside shared DTOs.
 - Keeps concrete single-implementation services un-wrapped (YAGNI) while preserving true polymorphic and DAG-inverting boundaries for parallel compilation and deterministic mock injection.
 
 ## 2. Hard Invariants & Boundaries

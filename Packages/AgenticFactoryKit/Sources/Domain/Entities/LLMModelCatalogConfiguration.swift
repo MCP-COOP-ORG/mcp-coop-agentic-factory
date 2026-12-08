@@ -1,5 +1,5 @@
 // ABOUTME: Domain/Entities/LLMModelCatalogConfiguration.swift
-// ROLE: Конфигурация каталога моделей LLM, цепочки фолбэка по агентам и привязка по тегам [THK, DEC, EXC].
+// ROLE: Конфигурация каталога моделей LLM, цепочки фолбэка по агентам и привязка по модулям (Think, Decide, Execute).
 // BOUNDARIES: Запрещены хранение API-ключей в Keychain, сетевые вызовы и привязка к UI-вьюхам.
 // CONTEXT: Конфигурация доступных моделей провайдеров и стратегий деградации при сбоях или исчерпании квот.
 
@@ -70,22 +70,22 @@ package struct LLMModelCatalogConfiguration: Sendable, Equatable, Hashable, Coda
     }
 
     /// Возвращает список активных ID моделей для указанного агента и модуля.
-    package func explicitModelIDs(for actorTag: AgentActorTag, module: AgentModelModuleKind) -> [UUID] {
+    package func explicitModelIDs(for actorTag: AgentInstanceID, module: AgentModelModuleKind) -> [UUID] {
         if let customIDs = customConfiguredModelIDs(for: actorTag, module: module) {
             return customIDs
         }
-        if actorTag.isSubAgent, module == .execution {
-            let mainCustomExec = customConfiguredModelIDs(for: .mainAgent, module: .execution) ?? []
-            let hasDedicatedMainExecution = !mainCustomExec.isEmpty || hasProfileModels(for: .execution)
-            if hasDedicatedMainExecution {
-                let mainExecIDs = explicitModelIDs(for: .mainAgent, module: .execution)
-                if !mainExecIDs.isEmpty {
-                    return mainExecIDs
+        if !actorTag.isDefaultRoot, module == .execution {
+            let rootCustomExec = customConfiguredModelIDs(for: .defaultRoot, module: .execution) ?? []
+            let hasDedicatedRootExecution = !rootCustomExec.isEmpty || hasProfileModels(for: .execution)
+            if hasDedicatedRootExecution {
+                let rootExecIDs = explicitModelIDs(for: .defaultRoot, module: .execution)
+                if !rootExecIDs.isEmpty {
+                    return rootExecIDs
                 }
             }
-            let mainThinkingIDs = explicitModelIDs(for: .mainAgent, module: .thinking)
-            if !mainThinkingIDs.isEmpty {
-                return mainThinkingIDs
+            let rootThinkingIDs = explicitModelIDs(for: .defaultRoot, module: .thinking)
+            if !rootThinkingIDs.isEmpty {
+                return rootThinkingIDs
             }
         }
         return defaultAutomaticModelIDs(for: module)

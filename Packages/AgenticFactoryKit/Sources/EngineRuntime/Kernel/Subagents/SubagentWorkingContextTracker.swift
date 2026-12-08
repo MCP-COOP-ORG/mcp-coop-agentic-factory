@@ -108,7 +108,7 @@ package final class SubagentWorkingContextTracker: Sendable {
         sessionID: UUID?,
         declaredAgents: [AgentActorTag]
     ) -> [AgentActorTag: SubagentLifecycleState] {
-        let subagents = declaredAgents.filter(\.isSubAgent)
+        let subagents = declaredAgents.filter { !$0.isDefaultRoot }
         guard let sessionID else {
             return Dictionary(uniqueKeysWithValues: subagents.map { ($0, .sleeping) })
         }
@@ -138,7 +138,7 @@ package final class SubagentWorkingContextTracker: Sendable {
         sessionID: UUID?,
         declaredAgents: [AgentActorTag]
     ) -> [AgentActorTag: SubagentWorkingContextSnapshot] {
-        let subagents = declaredAgents.filter(\.isSubAgent)
+        let subagents = declaredAgents.filter { !$0.isDefaultRoot }
         guard let sessionID else {
             return Dictionary(uniqueKeysWithValues: subagents.map { ($0, .empty) })
         }
@@ -181,11 +181,11 @@ package final class SubagentWorkingContextTracker: Sendable {
     @discardableResult
     package func recordDelegationStarted(
         sessionID: UUID,
-        request: SubagentDelegationRequest,
+        request: AgentDelegationSpec,
         resolvedRecommendedNodeIDs: [String] = [],
         estimatedInitialTokens: Int = 0
     ) -> SubagentWorkingContextSnapshot {
-        let key = SessionAgentKey(sessionID: sessionID, actorTag: request.targetAgent)
+        let key = SessionAgentKey(sessionID: sessionID, actorTag: request.targetAgentID)
         let effectiveNodes = resolvedRecommendedNodeIDs.isEmpty ? request
             .targetContextNodeIDs : resolvedRecommendedNodeIDs
         return storage.withLock { map in
@@ -215,7 +215,7 @@ package final class SubagentWorkingContextTracker: Sendable {
         workspaceRootURL: URL?,
         contextGraph: ContextGraphSnapshot
     ) -> SubagentWorkingContextSnapshot {
-        guard actorTag.isSubAgent, !result.isError else {
+        guard !actorTag.isDefaultRoot, !result.isError else {
             return workingContextSnapshot(sessionID: sessionID, actorTag: actorTag)
         }
         let args = (try? AgentToolArgumentDecoder.decodeObject(from: call.argumentsJSON)) ?? [:]

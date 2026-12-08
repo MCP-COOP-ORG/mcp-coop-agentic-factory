@@ -1,5 +1,5 @@
 // ABOUTME: Domain/ValueObjects/AgentCognitiveToolModels.swift
-// ROLE: Типизированные аргументы и отчёты когнитивных переходов графа ([THK] ⇄ [DEC] → [EXC]).
+// ROLE: Типизированные аргументы и отчёты когнитивных переходов графа (Think ⇄ Decide → Execute).
 // BOUNDARIES: Запрещены сервисные раннеры субграфа и исполнители Decisions API.
 // CONTEXT: Модели когнитивных переходов графа рассуждений агента между размышлением, решением и исполнением.
 
@@ -25,7 +25,7 @@ package enum AgentCognitiveToolKind: String, Codable, Sendable, Equatable, Hasha
     }
 }
 
-/// Типизированные аргументы вызова consult_decision ([THK]/[MA] -> [DEC]).
+/// Типизированные аргументы вызова consult_decision (Think -> Decide).
 package struct ConsultDecisionToolArguments: Codable, Sendable, Equatable, Hashable {
     package let contextSummary: String
     package let questions: [String: LLMDecisionQuestionPayload]
@@ -149,13 +149,13 @@ package struct ConsultDecisionToolArguments: Codable, Sendable, Equatable, Hasha
     }
 }
 
-/// Тип резолюции когнитивного узла решений [DEC].
+/// Тип резолюции когнитивного узла решений Decide.
 package enum DecisionResolutionKind: String, Codable, Sendable, Equatable, Hashable {
     case resolved
     case escalateToUser
 }
 
-/// Структурированный вердикт узла [DEC] по итогам обработки consult_decision.
+/// Структурированный вердикт узла Decide по итогам обработки consult_decision.
 package struct ConsultDecisionVerdict: Codable, Sendable, Equatable, Hashable {
     package let resolution: DecisionResolutionKind
     package let answer: String
@@ -166,7 +166,7 @@ package struct ConsultDecisionVerdict: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-/// Типизированные аргументы вызова delegate_execution ([THK] -> [EXC]).
+/// Типизированные аргументы вызова delegate_execution (Think -> Execute).
 package struct DelegateExecutionToolArguments: Codable, Sendable, Equatable, Hashable {
     package let taskSpecification: String
     package let targetFiles: String
@@ -183,13 +183,13 @@ package struct DelegateExecutionToolArguments: Codable, Sendable, Equatable, Has
     }
 }
 
-/// Статус завершения работы кодинг-субграфа [EXC].
+/// Статус завершения работы кодинг-субграфа Execute.
 package enum ExecutionCompletionStatus: String, Codable, Sendable, Equatable, Hashable {
     case completed
     case architecturalBlocker
 }
 
-/// Структурированный отчёт узла [EXC] для возврата в [THK].
+/// Структурированный отчёт узла Execute для возврата в Think.
 package struct DelegateExecutionReport: Codable, Sendable, Equatable, Hashable {
     package let status: ExecutionCompletionStatus
     package let summary: String

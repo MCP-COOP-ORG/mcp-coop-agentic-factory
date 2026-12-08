@@ -49,39 +49,35 @@ package extension AppStrings {
     // MARK: - AgentActorTag
 
     static func actorBadge(_ tag: AgentActorTag) -> String {
-        tag.bracketedBadge
+        tag.displayLabel
     }
 
     static func actorRoleTitle(_ tag: AgentActorTag, manager: LanguageManager? = nil) -> String {
-        switch tag {
-        case .mainAgent:
-            tr(
+        if tag.isDefaultRoot {
+            return tr(
                 SubagentSandboxTokens.actorMainTitleKey,
                 manager: manager
             )
-        case let .subAgent(index):
-            trFormat(
-                SubagentSandboxTokens.actorWorkerTitleKey,
-                manager: manager,
-                index
-            )
         }
+        return trFormat(
+            SubagentSandboxTokens.actorWorkerTitleKey,
+            manager: manager,
+            tag.displayLabel
+        )
     }
 
     static func actorRoleDescription(_ tag: AgentActorTag, manager: LanguageManager? = nil) -> String {
-        switch tag {
-        case .mainAgent:
-            tr(
+        if tag.isDefaultRoot {
+            return tr(
                 SubagentSandboxTokens.actorMainDescKey,
                 manager: manager
             )
-        case let .subAgent(index):
-            trFormat(
-                SubagentSandboxTokens.actorWorkerDescKey,
-                manager: manager,
-                index
-            )
         }
+        return trFormat(
+            SubagentSandboxTokens.actorWorkerDescKey,
+            manager: manager,
+            tag.displayLabel
+        )
     }
 
     // MARK: - SubagentLifecycleState

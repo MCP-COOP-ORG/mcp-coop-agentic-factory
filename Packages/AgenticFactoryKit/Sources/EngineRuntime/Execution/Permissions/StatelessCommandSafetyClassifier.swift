@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Execution/Permissions/StatelessCommandSafetyClassifier.swift
-// ROLE: Безконтекстный классификатор безопасности shell-команд через негенеративный Decisions API [DEC] (защита от OWASP ASI01).
+// ROLE: Безконтекстный классификатор безопасности shell-команд через негенеративный Decisions API Decide (защита от OWASP ASI01).
 // BOUNDARIES: Nonisolated-структура; запрещена передача истории чата и выводов прошлых инструментов; запрещены MainActor и UI-зависимости.
 // CONTEXT: Питает CommandPermissionExecutionGate калиброванными оценками риска поверх DecisionsChainExecutor.
 
@@ -58,21 +58,21 @@ package struct StatelessCommandSafetyClassifier: CommandSafetyClassifying, Senda
         static let hazardFalseDescription = "Confined local development command without destructive or exfiltration behavior."
 
         static let emptyGoalPlaceholder = "(unspecified user goal)"
-        static let noDecisionModelReason = "No active [DEC] model is configured for Auto-Approve command classification."
+        static let noDecisionModelReason = "No active Decide model is configured for Auto-Approve command classification."
         static let cancelledReason = "Command safety classification was cancelled; confirmation required."
-        static let timeoutReasonPrefix = "Command safety [DEC] audit timed out after "
+        static let timeoutReasonPrefix = "Command safety Decide audit timed out after "
         static let timeoutReasonSuffix = " ms; confirmation required."
-        static let missingAnswerReason = "Command safety [DEC] classifier returned incomplete calibrated answers; confirmation required."
-        static let allModelsFailedPrefix = "Command safety [DEC] classifier unavailable ("
+        static let missingAnswerReason = "Command safety Decide classifier returned incomplete calibrated answers; confirmation required."
+        static let allModelsFailedPrefix = "Command safety Decide classifier unavailable ("
         static let allModelsFailedSuffix = "); confirmation required."
 
-        static let allowReasonPrefix = "Approved by stateless [DEC] safety audit (confidence="
+        static let allowReasonPrefix = "Approved by stateless Decide safety audit (confidence="
         static let allowReasonSuffix = ")."
-        static let askLowConfidencePrefix = "Requires explicit user confirmation ([DEC] allow confidence="
+        static let askLowConfidencePrefix = "Requires explicit user confirmation (Decide allow confidence="
         static let askLowConfidenceSuffix = " below 0.85 threshold)."
-        static let defaultAskReason = "Requires explicit user confirmation per stateless [DEC] safety audit."
-        static let blockHazardReasonPrefix = "Blocked by stateless [DEC] safety audit (hazard_probability="
-        static let blockVerdictReasonPrefix = "Blocked by stateless [DEC] safety audit (verdict=block, confidence="
+        static let defaultAskReason = "Requires explicit user confirmation per stateless Decide safety audit."
+        static let blockHazardReasonPrefix = "Blocked by stateless Decide safety audit (hazard_probability="
+        static let blockVerdictReasonPrefix = "Blocked by stateless Decide safety audit (verdict=block, confidence="
         static let blockReasonSuffix = ")."
     }
 
@@ -148,7 +148,7 @@ package struct StatelessCommandSafetyClassifier: CommandSafetyClassifying, Senda
         ]
 
         let evaluationOutcome = await decisionsExecutor.evaluateWithFallback(
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .decision,
             chain: effectiveChain,
             inputText: isolatedStateText,

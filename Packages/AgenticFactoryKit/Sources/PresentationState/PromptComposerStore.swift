@@ -323,7 +323,7 @@ package final class PromptComposerStore: SessionScopedStore {
     // MARK: - Формирование и сброс пакета отправки
 
     /// Формирует пакет отправки хода и атомарно очищает черновик, если промпт или список вложений не пусты.
-    package func consumeSubmission(actorTag: AgentActorTag = .mainAgent) -> PromptTurnSubmission? {
+    package func consumeSubmission(actorTag: AgentActorTag = .defaultRoot) -> PromptTurnSubmission? {
         let trimmedPrompt = draftText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPrompt.isEmpty || !attachments.isEmpty else {
             return nil

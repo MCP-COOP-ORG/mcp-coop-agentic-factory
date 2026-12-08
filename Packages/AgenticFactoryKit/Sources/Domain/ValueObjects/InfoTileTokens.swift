@@ -13,7 +13,7 @@ package enum InfoTileSyntaxTokens: Sendable {
     package static let tooltipBulletPrefix = "• "
     package static let tooltipLineSeparator = "\n"
 
-    /// Нормализует короткий код сущности в формат `[CODE]` (`MA` -> `[MA]`, `[MCP]` -> `[MCP]`).
+    /// Нормализует короткий код сущности в формат `[CODE]` (`MCP` -> `[MCP]`).
     package static func formatBracketedCode(_ rawCode: String) -> String {
         let trimmed = rawCode.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

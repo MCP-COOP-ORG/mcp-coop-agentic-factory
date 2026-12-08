@@ -75,7 +75,7 @@ struct CommandPermissionSafetyGateTests {
         )
         return AgentToolExecutionContext(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             workspaceAuthority: authority,
             localPermissionMode: permissionMode,
             blocksMutatingTools: blocksMutatingTools,
@@ -224,7 +224,7 @@ struct CommandPermissionSafetyGateTests {
         if case let .deny(reason) = blockedByClassifier {
             #expect(reason.contains("Secret exfiltration detected"))
         } else {
-            Issue.record("Expected [DEC] block verdict to deny command without user escalation")
+            Issue.record("Expected Decide block verdict to deny command without user escalation")
         }
         #expect(escalationCalls.value == 1)
 

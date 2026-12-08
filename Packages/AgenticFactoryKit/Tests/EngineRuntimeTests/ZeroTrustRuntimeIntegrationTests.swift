@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntimeTests/ZeroTrustRuntimeIntegrationTests.swift
-// ROLE: Тесты 3-режимного CommandPermissionGate ([DEC] в defaultMode, инвариантность toolsSignatureHash) и Output DLP в RunCommand/MCP.
+// ROLE: Тесты 3-режимного CommandPermissionGate (Decide в defaultMode, инвариантность toolsSignatureHash) и Output DLP в RunCommand/MCP.
 // BOUNDARIES: Без реальных LLM API и внешних MCP-серверов; проверка через стабы.
 // CONTEXT: Тестовый таргет EngineRuntimeTests пакета AgenticFactoryKit.
 
@@ -113,7 +113,7 @@ struct ZeroTrustRuntimeIntegrationTests {
     }
 
     @Test
-    func `defaultMode delegates ambiguous commands to [DEC] classifier`() async {
+    func `defaultMode delegates ambiguous commands to Decide classifier`() async {
         let allowGate = CommandPermissionExecutionGate(
             safetyClassifier: StubClassifier(verdict: .allow(reason: "Safe build step"))
         )

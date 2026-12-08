@@ -22,7 +22,7 @@ struct AgentCachingAndCompactorTests {
 
         let coldPrep = coordinator.prepareStepPrefix(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .thinking,
             candidateSystemPrompt: "Pinned header v1",
             tools: [],
@@ -32,8 +32,8 @@ struct AgentCachingAndCompactorTests {
         #expect(coldPrep.cacheBustReason == .coldStart)
         #expect(!coldPrep.isSystemPromptPinned)
         #expect(!coldPrep.shouldRunColdCacheCompaction)
-        #expect(coordinator.hasHotWindow(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .thinking))
-        #expect(!coordinator.hasHotWindow(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution))
+        #expect(coordinator.hasHotWindow(sessionID: sessionID, actorTag: .defaultRoot, moduleKind: .thinking))
+        #expect(!coordinator.hasHotWindow(sessionID: sessionID, actorTag: .defaultRoot, moduleKind: .execution))
 
         _ = elapsedSeconds.swap(120)
         let updatedGraph = ContextGraphSnapshot(untrackedSwiftRelativePaths: ["Sources/NewService.swift"])
@@ -47,7 +47,7 @@ struct AgentCachingAndCompactorTests {
         _ = elapsedSeconds.swap(450)
         let expiredPrep = coordinator.prepareStepPrefix(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .thinking,
             candidateSystemPrompt: "Refreshed header v2",
             tools: [],
@@ -67,7 +67,7 @@ struct AgentCachingAndCompactorTests {
     ) {
         let hotPrep = coordinator.prepareStepPrefix(
             sessionID: sessionID,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             moduleKind: .thinking,
             candidateSystemPrompt: "Modified header v2 (must stay pinned)",
             tools: [],
@@ -108,7 +108,7 @@ struct AgentCachingAndCompactorTests {
         #expect(targetKey == "Sources/App.swift#1-50")
 
         let largeFileContent = String(repeating: "public struct Widget { let value: Int }\n", count: 30)
-        let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution)
+        let branchKey = AgentBranchCacheKey(sessionID: sessionID, actorTag: .defaultRoot, moduleKind: .execution)
         let firstRead = store.deduplicateIfUnchanged(
             branch: branchKey,
             stepIndex: 1,
@@ -256,7 +256,7 @@ struct AgentCachingAndCompactorTests {
 
         let prepared = executor.prepareStepCachingContext(
             CognitiveNodeChainExecutor.StepFallbackRequest(
-                actorTag: .mainAgent,
+                actorTag: .defaultRoot,
                 chain: [primaryWide, backupTight],
                 messages: history,
                 systemPrompt: "System",
@@ -337,9 +337,17 @@ struct ToolOutputReadCacheStoreQuotaTests {
     func `ToolOutputReadCacheStore evicts oldest entries when byte budget or branch cap is exceeded`() {
         let store = ToolOutputReadCacheStore(maxBranches: 2, maxEntriesPerBranch: 2, maxTotalBytes: 120)
         let sessionID = UUID()
-        let branchA = AgentBranchCacheKey(sessionID: sessionID, actorTag: .mainAgent, moduleKind: .execution)
-        let branchB = AgentBranchCacheKey(sessionID: sessionID, actorTag: .subAgent(index: 1), moduleKind: .thinking)
-        let branchC = AgentBranchCacheKey(sessionID: sessionID, actorTag: .subAgent(index: 2), moduleKind: .thinking)
+        let branchA = AgentBranchCacheKey(sessionID: sessionID, actorTag: .defaultRoot, moduleKind: .execution)
+        let branchB = AgentBranchCacheKey(
+            sessionID: sessionID,
+            actorTag: AgentInstanceID(roleSlug: "explorer", ordinal: 1),
+            moduleKind: .thinking
+        )
+        let branchC = AgentBranchCacheKey(
+            sessionID: sessionID,
+            actorTag: AgentInstanceID(roleSlug: "architect", ordinal: 1),
+            moduleKind: .thinking
+        )
         let longBodyA = String(repeating: "alpha\n", count: 80)
         let longBodyB = String(repeating: "bravo\n", count: 80)
 

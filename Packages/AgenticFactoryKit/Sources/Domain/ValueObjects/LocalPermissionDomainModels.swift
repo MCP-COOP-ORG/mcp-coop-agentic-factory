@@ -138,7 +138,7 @@ extension AgentLocalPermissionMode: Codable {
     }
 }
 
-/// Типизированный вердикт изолированного аудитора безопасности команд [DEC].
+/// Типизированный вердикт изолированного аудитора безопасности команд Decide.
 package enum CommandSafetyClassifierVerdict: Sendable, Equatable, Hashable {
     case allow(reason: String)
     case ask(reason: String)

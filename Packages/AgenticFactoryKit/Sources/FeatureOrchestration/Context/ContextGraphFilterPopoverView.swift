@@ -34,10 +34,10 @@ struct ContextGraphFilterPopoverView: View {
     }
 
     private var availableActorTags: [AgentActorTag] {
-        var tags: [AgentActorTag] = [.mainAgent]
+        var tags: [AgentActorTag] = [.defaultRoot]
         let subagentTags = Set(orchestrationStore.subagentWorkingContexts.keys)
             .union(orchestrationStore.roleSpecsByTag.keys)
-            .filter(\.isSubAgent)
+            .filter { !$0.isDefaultRoot }
             .sorted { $0.code < $1.code }
         tags.append(contentsOf: subagentTags)
         return tags
@@ -120,7 +120,7 @@ struct ContextGraphFilterPopoverView: View {
                     )
                     ForEach(availableActorTags) { tag in
                         DSChip(
-                            text: tag.bracketedBadge,
+                            text: tag.displayLabel,
                             tone: currentActor == tag ? .accent : .neutral,
                             onTap: { setActorScope(tag) }
                         )

@@ -189,7 +189,7 @@ package struct PipelineSubagentGridOrderEngine: Sendable {
         let ordered = orderedTags(catalogTags: catalogTags, snapshot: snapshot)
         var pinnedSet = Set(snapshot?.pinnedTileIDs ?? [])
 
-        guard tag.isSubAgent, ordered.contains(tag) else {
+        guard !tag.isDefaultRoot, ordered.contains(tag) else {
             return normalizedSnapshot(ordered: ordered, pinnedSet: pinnedSet, selectedTileID: snapshot?.selectedTileID)
         }
 
@@ -213,8 +213,8 @@ package struct PipelineSubagentGridOrderEngine: Sendable {
         let pinnedSet = Set(snapshot?.pinnedTileIDs ?? [])
 
         guard source != target,
-              source.isSubAgent,
-              target.isSubAgent,
+              !source.isDefaultRoot,
+              !target.isDefaultRoot,
               ordered.contains(source),
               ordered.contains(target),
               pinnedSet.contains(source.code) == pinnedSet.contains(target.code) else {
@@ -240,7 +240,7 @@ package struct PipelineSubagentGridOrderEngine: Sendable {
 
     private static func deduplicatedSubagents(from tags: [AgentActorTag]) -> [AgentActorTag] {
         var seen: Set<String> = []
-        return tags.filter { $0.isSubAgent && seen.insert($0.code).inserted }
+        return tags.filter { !$0.isDefaultRoot && seen.insert($0.code).inserted }
     }
 
     private static func normalizedSnapshot(

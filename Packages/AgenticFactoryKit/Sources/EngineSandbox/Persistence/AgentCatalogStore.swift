@@ -9,13 +9,13 @@ package import Foundation
 package extension AgentManifestDescriptor {
     /// Синтезирует минимальный ролевой манифест по умолчанию при отсутствии провайдера системного харнеса.
     static func fallbackDefaultManifest(for actorTag: AgentActorTag) -> AgentManifestDescriptor {
-        let spec = SystemHarnessAgentRoleSpec.defaultFallbackSpec(for: actorTag)
+        let spec = SystemHarnessAgentRoleSpec.defaultFallbackSpec(forRoleSlug: actorTag.roleSlug)
         return AgentManifestDescriptor(
-            id: spec.id,
+            id: actorTag.id,
             actorTag: actorTag,
             name: spec.displayName,
             version: defaultSchemaVersion,
-            description: spec.description,
+            description: spec.summary,
             systemPrompt: "",
             isCustomSystemPrompt: false,
             capabilities: spec.capabilityFlags,
@@ -27,14 +27,14 @@ package extension AgentManifestDescriptor {
 }
 
 package extension AgentCatalogConfiguration {
-    /// Декларативная конфигурация главного оркестратора `[MA]` из `SystemHarnessProviding`.
-    static func defaultOrchestratorConfiguration(
+    /// Декларативная конфигурация корневого координатора по умолчанию из `SystemHarnessProviding`.
+    static func defaultCoordinatorConfiguration(
         using harnessProvider: any SystemHarnessProviding? = nil
     ) -> AgentCatalogConfiguration {
         let manifest: AgentManifestDescriptor = if let harnessProvider {
-            .defaultManifest(for: .mainAgent, using: harnessProvider)
+            .defaultManifest(for: .defaultRoot, using: harnessProvider)
         } else {
-            .fallbackDefaultManifest(for: .mainAgent)
+            .fallbackDefaultManifest(for: .defaultRoot)
         }
         return AgentCatalogConfiguration(
             schemaVersion: AgentManifestDescriptor.defaultSchemaVersion,
@@ -63,7 +63,7 @@ package struct AgentCatalogStore: Sendable {
     package func loadCatalogConfiguration() throws -> AgentCatalogConfiguration {
         var config = try SandboxTokens.loadJSONConfig(
             from: configFileURL,
-            defaultValue: AgentCatalogConfiguration.defaultOrchestratorConfiguration(using: systemHarnessProvider),
+            defaultValue: AgentCatalogConfiguration.defaultCoordinatorConfiguration(using: systemHarnessProvider),
             persistDefaultIfMissing: systemHarnessProvider != nil
         )
         if let systemHarnessProvider {
@@ -85,7 +85,7 @@ package struct AgentCatalogStore: Sendable {
         let config = try loadCatalogConfiguration()
         var result: [AgentActorTag: Set<String>] = [:]
         for manifest in config.agents {
-            if manifest.actorTag == .mainAgent || manifest.hasCustomHarnessDefaults {
+            if manifest.actorTag.isDefaultRoot || manifest.hasCustomHarnessDefaults {
                 result[manifest.actorTag] = Set(manifest.disabledHarnessIDs)
             }
         }

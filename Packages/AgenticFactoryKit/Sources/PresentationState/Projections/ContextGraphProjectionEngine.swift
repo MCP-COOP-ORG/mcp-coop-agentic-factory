@@ -272,14 +272,13 @@ package enum ContextGraphProjectionEngine: Sendable {
         var scoped: Set<String> = []
         let roleSpec = roleSpecsByTag[actorTag]
 
-        switch actorTag {
-        case .mainAgent:
+        if actorTag.isDefaultRoot {
             let maxDepth = roleSpec?.maxContextGraphDepth ?? ContextGraphTokens.maxTurnZeroTreeDepth
             for node in snapshot.orderedNodes
                 where node.treeDepth <= maxDepth && node.kind.isTurnZeroIndexEligible {
                 scoped.insert(node.id)
             }
-        case .subAgent:
+        } else {
             if let workingContext = subagentContexts[actorTag] {
                 scoped.formUnion(workingContext.recommendedNodeIDs)
                 scoped.formUnion(workingContext.queriedNodeIDs)

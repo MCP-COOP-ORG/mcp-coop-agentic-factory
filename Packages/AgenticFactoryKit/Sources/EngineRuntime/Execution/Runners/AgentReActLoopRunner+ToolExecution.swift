@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/Execution/Runners/AgentReActLoopRunner+ToolExecution.swift
-// ROLE: Обработка вызовов инструментов, консультаций [DEC] и контроля Foreman внутри линейного ReAct-цикла.
+// ROLE: Обработка вызовов инструментов, консультаций Decide и контроля Foreman внутри линейного ReAct-цикла.
 // BOUNDARIES: Nonisolated-расширение AgentReActLoopRunner; запрещены UI-зависимости, @MainActor и дублирование логики failover.
 // CONTEXT: Связывает шаги AgentReActLoopRunner с CognitiveNodeChainExecutor, DecisionConsultationCoordinator и CognitiveLoopForemanEvaluator.
 

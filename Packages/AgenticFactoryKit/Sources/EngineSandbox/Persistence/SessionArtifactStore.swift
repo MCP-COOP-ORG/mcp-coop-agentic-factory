@@ -48,7 +48,7 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
     package func ingestExternalFiles(
         _ fileURLs: [URL],
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) -> SessionArtifactIngestResult {
         var accepted: [AgentArtifactItem] = []
         var warnings: [AgentArtifactSecurityWarning] = []
@@ -78,7 +78,7 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
         kind: AgentArtifactKind,
         data: Data,
         sessionID: UUID,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) throws -> AgentArtifactItem {
         let sanitizedName = InspectorFileSyntaxTokens.sanitizeArtifactFileName(fileName)
         guard !sanitizedName.isEmpty else {
@@ -138,7 +138,7 @@ package struct SessionArtifactStore: SessionArtifactStoring, Sendable {
     package func scanSessionArtifacts(
         sessionID: UUID,
         workspaceAuthority: WorkspaceAuthority?,
-        actorTag: AgentActorTag = .mainAgent
+        actorTag: AgentActorTag = .defaultRoot
     ) -> SessionArtifactIngestResult {
         var discoveredByKey: [String: AgentArtifactItem] = [:]
         var warnings: [AgentArtifactSecurityWarning] = []

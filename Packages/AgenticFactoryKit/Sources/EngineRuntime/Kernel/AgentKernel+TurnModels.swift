@@ -66,7 +66,7 @@ package struct AgentKernelOnlineTurnRequest: Sendable {
     package init(
         sessionID: UUID,
         turnID: UUID? = nil,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         engineeringMode: AgentEngineeringMode = .loop,
         thinkingChain: [LLMModelDescriptor],
         executionChain: [LLMModelDescriptor] = [],

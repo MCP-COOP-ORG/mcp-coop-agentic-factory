@@ -231,7 +231,7 @@
             let config = LLMModelCatalogConfiguration(
                 models: [modelOne, modelTwo],
                 moduleChainsByAgent: [
-                    AgentActorTag.mainAgent.code: [
+                    AgentActorTag.defaultRoot.code: [
                         AgentModelModuleKind.thinking.rawValue: [modelOne.id],
                         AgentModelModuleKind.decision.rawValue: [modelTwo.id]
                     ]
@@ -248,7 +248,7 @@
                 kind: .plan,
                 data: planData,
                 sessionID: sessionID,
-                actorTag: .mainAgent
+                actorTag: .defaultRoot
             )
         }
     }

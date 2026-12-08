@@ -56,7 +56,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         sessionID: UUID,
         userPromptEventID: UUID? = nil,
         prompt: String,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         engineeringMode: AgentEngineeringMode = .loop,
         rateLimitMode: AgentAPIRateLimitMode = .unlimited,
         localPermissionMode: AgentLocalPermissionMode = .defaultValue,
@@ -189,7 +189,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
     }
 
     /// Исполняет полный конвейер хода: `UserPromptSubmit` -> оффлайн/онлайн ветвление -> сборка `AgentToolDispatcher`,
-    /// прав, `[DEC]` и саб-агентов -> `AgentKernel`.
+    /// прав, `Decide` и саб-агентов -> `AgentKernel`.
     package func executeTurn(
         _ input: RuntimeTurnOrchestrationInput,
         callbacks: AgentKernelTurnCallbacks = .noop,

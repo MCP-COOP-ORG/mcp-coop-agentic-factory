@@ -27,11 +27,12 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
         )
 
         return SystemHarnessDatasetSnapshot(
+            sessionPreset: catalog.sessionPreset,
             orchestratorSystemPrompt: SystemHarnessTemplateRenderer.render(prompts.orchestrator),
             loopWorkflowPrompt: SystemHarnessTemplateRenderer.render(prompts.loopWorkflow),
             graphWorkflowPrompt: SystemHarnessTemplateRenderer.render(prompts.graphWorkflow),
             subagentPromptTemplate: SystemHarnessTemplateRenderer.render(prompts.subagentTemplate),
-            orchestratorDescription: SystemHarnessTemplateRenderer.render(catalog.roles.orchestratorDescription),
+            orchestratorDescription: SystemHarnessTemplateRenderer.render(catalog.roles.coordinatorDescription),
             subagentDescription: SystemHarnessTemplateRenderer.render(catalog.roles.subagentDescription),
             squadSpecs: squadSpecs,
             rolePromptsByTemplateName: rolePromptsByTemplateName,
@@ -73,7 +74,7 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
         )
         return try PromptTemplates(
             orchestrator: readText(
-                named: SystemHarnessTokens.orchestratorPromptResourceName,
+                named: SystemHarnessTokens.coordinatorPromptResourceName,
                 ext: mdExt,
                 in: directoryURL
             ),
@@ -259,8 +260,8 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
         var promptsByTemplate: [String: String] = [:]
 
         for entry in entries {
-            guard let actorTag = AgentActorTag.parse(code: entry.actorCode) else {
-                throw .invalidJSON(entry.actorCode)
+            guard let department = AgentDepartmentKind(rawValue: entry.department) else {
+                throw .invalidJSON(entry.department)
             }
             let allowedTools = entry.allowedTools.compactMap(AgentToolKind.init(rawValue:))
             let enabledCommands: [AgentHarnessCommandKind] = if let rawCommands = entry.enabledCommands {
@@ -269,17 +270,16 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
                 entry.allowedTools.compactMap(AgentHarnessCommandKind.init(rawValue:))
             }
             let mcpPolicy = SubagentMCPAccessPolicy(rawValue: entry.mcpAccessPolicy) ?? .readOnly
-            let renderedDescription = SystemHarnessTemplateRenderer.render(entry.description)
+            let renderedSummary = SystemHarnessTemplateRenderer.render(entry.summary)
             let resolvedID = entry.id?.trimmedNonEmpty
                 ?? "\(SubagentOrchestrationTokens.roleIDPrefix)\(entry.roleSlug)"
 
             let spec = SystemHarnessAgentRoleSpec(
                 id: resolvedID,
-                actorTag: actorTag,
                 roleSlug: entry.roleSlug,
                 displayName: entry.displayName,
-                indentationLevel: entry.indentationLevel,
-                description: renderedDescription,
+                department: department,
+                summary: renderedSummary,
                 promptTemplateName: entry.promptTemplateName,
                 allowedToolKinds: allowedTools,
                 enabledCommandKinds: enabledCommands,

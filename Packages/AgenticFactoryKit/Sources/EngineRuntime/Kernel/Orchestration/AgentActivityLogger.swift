@@ -155,7 +155,7 @@ package struct AgentActivityLogger: Sendable {
         commandCount: Int,
         durationMilliseconds: Int
     ) -> AgentRuntimeLogRecord {
-        if actorTag.isSubAgent {
+        if !actorTag.isDefaultRoot {
             let code = RuntimeDiagnosticCode.subagentCompleted(agentCode: actorTag.code)
             return AgentRuntimeLogRecord(
                 level: .info,

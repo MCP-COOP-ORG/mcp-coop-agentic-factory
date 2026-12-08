@@ -97,13 +97,14 @@ package enum SandboxTokens: Sendable {
     /// Размер префикса файла (`8 KB`) для быстрой проверки на бинарность по `NUL`-байту.
     package static let binaryCheckSampleBytes: Int = 8192
 
-    /// Формирует имя файла журнала событий для указанного агента (`events-MA.jsonl`, `events-SA-1.jsonl`).
+    /// Формирует имя файла журнала событий для указанного агента (`events-coordinator-1.jsonl`,
+    /// `events-implementer-1.jsonl`).
     package static func eventsFileName(for actorTag: AgentActorTag) -> String {
         "\(agentEventsFilePrefix)\(actorTag.code).\(jsonlFileExtension)"
     }
 
-    /// Формирует имя файла журнала телеметрии токенов для указанного агента (`telemetry-MA.jsonl`,
-    /// `telemetry-SA-1.jsonl`).
+    /// Формирует имя файла журнала телеметрии токенов для указанного агента (`telemetry-coordinator-1.jsonl`,
+    /// `telemetry-implementer-1.jsonl`).
     package static func sessionTelemetryFileName(for actorTag: AgentActorTag) -> String {
         "\(sessionTelemetryFilePrefix)\(actorTag.code)\(sessionTelemetryFileExtension)"
     }

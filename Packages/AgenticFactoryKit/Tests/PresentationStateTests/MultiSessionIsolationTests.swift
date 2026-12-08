@@ -159,7 +159,7 @@ struct MultiSessionIsolationTests {
         let store = OrchestrationStore(activeSessionID: sessionA)
 
         var activityA = PipelineLiveActivityState(isMainAgentWorking: true)
-        activityA.setActiveModule(.thinking, for: .mainAgent)
+        activityA.setActiveModule(.thinking, for: .defaultRoot)
         store.applyLiveActivity(activityA, for: sessionA)
         #expect(store.liveActivity.isMainAgentWorking == true)
 
@@ -273,7 +273,7 @@ struct MultiSessionIsolationTests {
             $0.isQueuePaused = true
         }
         await store.enqueueOrSubmit(PromptTurnSubmission(prompt: "Queued in A"))
-        store.setActorThinking(actorTag: .mainAgent, moduleSlot: .thinking, sessionID: sessionA)
+        store.setActorThinking(actorTag: .defaultRoot, moduleSlot: .thinking, sessionID: sessionA)
 
         await store.loadTimeline(sessionID: sessionB)
         #expect(store.queuedPrompts.isEmpty)
@@ -284,7 +284,7 @@ struct MultiSessionIsolationTests {
         #expect(store.queuedPrompts.map(\.prompt) == ["Queued in A"])
         #expect(store.isQueuePaused == true)
         #expect(store.thinkingActors.count == 1)
-        #expect(store.thinkingActors.first?.actorTag == .mainAgent)
+        #expect(store.thinkingActors.first?.actorTag == .defaultRoot)
     }
 
     @Test
@@ -325,7 +325,7 @@ struct MultiSessionIsolationTests {
         await Task.yield()
         chatStore.applySessionEvent(AgentSessionEvent(
             sessionID: sessionB,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .agentResponseEmitted(responsePreview: "Live B buffered", blobReference: nil)
         ))
         #expect(chatStore.messages.isEmpty)
@@ -424,7 +424,7 @@ struct MultiSessionIsolationTests {
         // 3. O(1) Set<UUID> deduplication drops repeated event IDs
         let event = AgentSessionEvent(
             sessionID: sessionA,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .stickyModeChanged(mode: SessionStickySlashMode(commandKind: .plan))
         )
         #expect(store.acceptsIncomingEvent(event) == true)
@@ -435,7 +435,7 @@ struct MultiSessionIsolationTests {
         await store.loadTimeline(sessionID: sessionB)
         store.applySessionEvent(AgentSessionEvent(
             sessionID: sessionB,
-            actorTag: .mainAgent,
+            actorTag: .defaultRoot,
             payload: .stickyModeChanged(mode: SessionStickySlashMode(commandKind: .plan))
         ))
         store.dismissStickyMode()

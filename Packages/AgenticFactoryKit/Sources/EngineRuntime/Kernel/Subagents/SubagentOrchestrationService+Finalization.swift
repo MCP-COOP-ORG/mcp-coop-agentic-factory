@@ -39,7 +39,8 @@ package extension SubagentOrchestrationService {
         guard isProviderOutage else {
             return errorMessage
         }
-        return "\(errorMessage)\n[SUBAGENT_PROVIDER_FAILURE]: Subagent \(roleSpec.actorTag.bracketedBadge) \(roleSpec.displayName) failed due to an upstream LLM provider timeout or unavailability. Do not retry the same delegation in a loop; report the provider issue concisely or proceed with remaining available results."
+        let agentID = AgentInstanceID(roleSlug: roleSpec.roleSlug)
+        return "\(errorMessage)\n[SUBAGENT_PROVIDER_FAILURE]: Subagent \(agentID.displayLabel) failed due to an upstream LLM provider timeout or unavailability. Do not retry the same delegation in a loop; report the provider issue concisely or proceed with remaining available results."
     }
 }
 
@@ -94,7 +95,7 @@ extension SubagentOrchestrationService {
         turnResponseEventID: UUID,
         outcome: AgentReActLoopOutcome
     ) async -> AgentToolResult {
-        let targetAgent = roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
         let notice = AgentToolTokens.subagentStoppedByUserNotice
         if (outcome.accumulatedResponse ?? "").isEmpty {
             await uiBridge.onStreamingChunk(targetAgent, notice)
@@ -155,7 +156,7 @@ extension SubagentOrchestrationService {
         turnResponseEventID: UUID,
         result: SucceededSubagentPayload
     ) async -> AgentToolResult {
-        let targetAgent = roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
         await persistSucceededSubagentOutcome(
             sessionID: sessionID,
             targetAgent: targetAgent,
@@ -240,7 +241,7 @@ extension SubagentOrchestrationService {
         turnResponseEventID: UUID,
         errorMessage: String
     ) async -> AgentToolResult {
-        let targetAgent = roleSpec.actorTag
+        let targetAgent = AgentInstanceID(roleSlug: roleSpec.roleSlug)
         _ = try? await kernel.recordSubagentLifecycleTransition(
             sessionID: sessionID,
             actorTag: targetAgent,
@@ -264,8 +265,11 @@ extension SubagentOrchestrationService {
 
     func formatAvailableSubagentsRoster() -> String {
         systemHarnessProvider.declaredSquadSpecs
-            .filter(\.actorTag.isSubAgent)
-            .map { "\($0.roleSlug)\(Tokens.rolePairOpen)\($0.actorTag.code)\(Tokens.rolePairClose)" }
+            .filter { $0.roleSlug != AgentInstanceID.defaultRootRoleSlug }
+            .map { spec in
+                let agentID = AgentInstanceID(roleSlug: spec.roleSlug)
+                return "\(spec.roleSlug)\(Tokens.rolePairOpen)\(agentID.code)\(Tokens.rolePairClose)"
+            }
             .joined(separator: HarnessTokens.commaSeparator)
     }
 }

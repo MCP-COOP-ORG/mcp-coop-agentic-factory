@@ -12,11 +12,11 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
     package static let shared = DefaultSystemHarnessProvider()
 
     package let snapshot: SystemHarnessDatasetSnapshot
-    private let customGraphsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol]
+    private let customGraphsByActor: [AgentInstanceID: any SystemHarnessBlueprintProtocol]
 
     package init(
         snapshot: SystemHarnessDatasetSnapshot? = nil,
-        customBlueprintsByActor: [AgentActorTag: any SystemHarnessBlueprintProtocol] = [:]
+        customBlueprintsByActor: [AgentInstanceID: any SystemHarnessBlueprintProtocol] = [:]
     ) {
         if let snapshot {
             self.snapshot = snapshot
@@ -26,52 +26,64 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
         self.customGraphsByActor = customBlueprintsByActor
     }
 
-    // MARK: - Декларативный ростер отряда
+    // MARK: - Пресет сессии и каталог чертежей ролей
+
+    package var defaultSessionPreset: SystemHarnessSessionPreset {
+        snapshot.sessionPreset
+    }
 
     package var declaredSquadSpecs: [SystemHarnessAgentRoleSpec] {
         snapshot.squadSpecs
     }
 
-    package var declaredSquadAgents: [AgentActorTag] {
-        snapshot.squadSpecs.map(\.actorTag)
+    package var declaredRoleSlugs: [String] {
+        snapshot.squadSpecs.map(\.roleSlug)
     }
 
-    package func roleSpec(for actorTag: AgentActorTag) -> SystemHarnessAgentRoleSpec {
-        if let declared = snapshot.squadSpecs.first(where: { $0.actorTag == actorTag }) {
+    package var declaredSquadAgents: [AgentInstanceID] {
+        declaredRoleSlugs.map { AgentInstanceID(roleSlug: $0, ordinal: AgentInstanceID.defaultOrdinal) }
+    }
+
+    package func roleSpec(forRoleSlug roleSlug: String) -> SystemHarnessAgentRoleSpec {
+        if let declared = snapshot.squadSpecs.first(where: {
+            $0.roleSlug.caseInsensitiveCompare(roleSlug) == .orderedSame
+        }) {
             return declared
         }
-        let fallbackDescription = (actorTag == .mainAgent)
+        let isOrchestrator = roleSlug.caseInsensitiveCompare(AgentInstanceID.defaultRootRoleSlug) == .orderedSame
+        let fallbackSummary = isOrchestrator
             ? snapshot.orchestratorDescription
             : snapshot.subagentDescription
         return SystemHarnessAgentRoleSpec.defaultFallbackSpec(
-            for: actorTag,
-            description: fallbackDescription
+            forRoleSlug: roleSlug,
+            summary: fallbackSummary
         )
+    }
+
+    package func roleSpec(for actorTag: AgentInstanceID) -> SystemHarnessAgentRoleSpec {
+        roleSpec(forRoleSlug: actorTag.roleSlug)
     }
 
     // MARK: - SystemHarnessProviding
 
-    package func blueprint(for actorTag: AgentActorTag) -> any SystemHarnessBlueprintProtocol {
+    package func blueprint(for actorTag: AgentInstanceID) -> any SystemHarnessBlueprintProtocol {
         if let custom = customGraphsByActor[actorTag] {
             return custom
         }
         return DeclarativeAgentHarnessGraph(roleSpec: roleSpec(for: actorTag))
     }
 
-    package func defaultRoleDescription(for actorTag: AgentActorTag) -> String {
+    package func defaultRoleDescription(for actorTag: AgentInstanceID) -> String {
         let spec = roleSpec(for: actorTag)
-        if let clean = spec.description.trimmedNonEmpty {
+        if let clean = spec.summary.trimmedNonEmpty {
             return clean
         }
-        switch actorTag {
-        case .mainAgent:
-            return snapshot.orchestratorDescription
-        case .subAgent:
-            return snapshot.subagentDescription
-        }
+        return actorTag.isDefaultRoot
+            ? snapshot.orchestratorDescription
+            : snapshot.subagentDescription
     }
 
-    package func defaultSystemPrompt(for actorTag: AgentActorTag) -> String {
+    package func defaultSystemPrompt(for actorTag: AgentInstanceID) -> String {
         let spec = roleSpec(for: actorTag)
         let roleVariables = SystemHarnessTokens.roleTemplateVariables(
             actorTag: actorTag,
@@ -85,15 +97,13 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
                 additionalVariables: roleVariables
             )
         }
-        switch actorTag {
-        case .mainAgent:
+        if actorTag.isDefaultRoot {
             return snapshot.orchestratorSystemPrompt
-        case .subAgent:
-            return SystemHarnessTemplateRenderer.render(
-                snapshot.subagentPromptTemplate,
-                additionalVariables: roleVariables
-            )
         }
+        return SystemHarnessTemplateRenderer.render(
+            snapshot.subagentPromptTemplate,
+            additionalVariables: roleVariables
+        )
     }
 
     package func toolDefinition(for kind: AgentToolKind) -> AgentToolDefinition {
@@ -120,8 +130,8 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
         snapshot.maxReActIterationsReachedNotice
     }
 
-    package func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentActorTag) -> String {
-        if actorTag.isSubAgent {
+    package func cognitiveNodeSystemPrompt(for module: AgentModelModuleKind, actorTag: AgentInstanceID) -> String {
+        if !actorTag.isDefaultRoot {
             return defaultSystemPrompt(for: actorTag)
         }
         switch module {
@@ -137,9 +147,9 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
     package func workflowInstructions(
         for mode: AgentEngineeringMode,
         module: AgentModelModuleKind,
-        actorTag: AgentActorTag
+        actorTag: AgentInstanceID
     ) -> String {
-        guard module == .thinking, actorTag == .mainAgent else {
+        guard module == .thinking, actorTag.isDefaultRoot else {
             return SystemHarnessTokens.emptyString
         }
         switch mode {

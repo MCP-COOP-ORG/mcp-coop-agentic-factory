@@ -19,7 +19,7 @@ package struct PromptTurnSubmission: Equatable {
     package init(
         id: UUID = UUID(),
         prompt: String,
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentActorTag = .defaultRoot,
         resolvedMentions: [AtMentionAttachment] = [],
         attachmentURLs: [URL] = [],
         invokedSlashCommand: ParsedSlashCommandInvocation? = nil
@@ -202,7 +202,7 @@ package final class ChatSessionStore {
 
     package init(
         initialSnapshot: ChatTimelineSnapshot = .empty,
-        selectedActorTag: AgentActorTag = .mainAgent,
+        selectedActorTag: AgentActorTag = .defaultRoot,
         port: ChatSessionActionPort = .noop,
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
@@ -343,7 +343,7 @@ package final class ChatSessionStore {
 
         switch event.payload {
         case let .userPromptSubmitted(promptPreview, _, attachments, slashCommandSlug, mentions)
-            where !event.actorTag.isSubAgent:
+            where event.actorTag.isDefaultRoot:
             applyUserPromptEvent(
                 event,
                 promptPreview: promptPreview,
@@ -429,7 +429,7 @@ package final class ChatSessionStore {
             responsePreview, _, steps, totalDurationMilliseconds, hasFileChangesInTurn,
             grillQuestion, hasActionablePlan, actorRoleTitle, interactiveOutcome, timelineSegments
         ) = event.payload else { return }
-        if !event.actorTag.isSubAgent {
+        if event.actorTag.isDefaultRoot {
             if activeTurnTokenBySessionID[event.sessionID] != nil {
                 mutateLiveState(for: event.sessionID) { state in
                     state.streamingReasoningText = ""
@@ -475,7 +475,7 @@ package final class ChatSessionStore {
         if hasActionablePlan, interactiveOutcome == nil, activeStickyMode?.commandKind == .plan {
             pendingPlanConfirmationMessageID = event.id
         }
-        if !event.actorTag.isSubAgent {
+        if event.actorTag.isDefaultRoot {
             markActiveUserTurnCompletedIfNeeded()
         }
     }

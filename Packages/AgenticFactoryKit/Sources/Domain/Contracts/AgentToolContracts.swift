@@ -19,9 +19,9 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
     package let contextGraphSnapshot: ContextGraphSnapshot
     /// Режим доступности графа контекста `.context/` и инструмента `query_context`.
     package let contextGraphMode: AgentContextGraphMode
-    /// Активный когнитивный модуль (`[THK]`, `[DEC]`, `[EXC]`) для проверки гейта мутирующих инструментов.
+    /// Активный когнитивный модуль (`Think`, `Decide`, `Execute`) для проверки гейта мутирующих инструментов.
     package let activeModuleKind: AgentModelModuleKind?
-    /// Признак того, что узел исполнения `[EXC]` активен и обязан принимать мутирующие вызовы.
+    /// Признак того, что узел исполнения `Execute` активен и обязан принимать мутирующие вызовы.
     package let isExecutionModuleActive: Bool
     /// Опциональное подмножество разрешённых узлов `.context/` для ролевого ограничения саб-агента.
     package let scopedContextNodeIDs: Set<String>?
@@ -36,7 +36,7 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
 
     package init(
         sessionID: UUID = UUID(),
-        actorTag: AgentActorTag = .mainAgent,
+        actorTag: AgentInstanceID = .defaultRoot,
         workspaceAuthority: WorkspaceAuthority,
         allowedReadOnlySkillDirectoryPaths: [String] = [],
         activeHookTileIDs: [String] = [],

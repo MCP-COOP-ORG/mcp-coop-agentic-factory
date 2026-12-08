@@ -121,7 +121,7 @@ enum ModelReadinessProbeCatalog: Sendable {
             || host.contains(EndpointTokens.openRouterHostToken)
     }
 
-    /// Возвращает минимальный запрос `Decisions API` для проверки связности `[DEC]`-модели.
+    /// Возвращает минимальный запрос `Decisions API` для проверки связности `Decide`-модели.
     static func makeConnectivityDecisionRequest(
         model: LLMModelDescriptor,
         apiKey: String
@@ -221,7 +221,7 @@ enum ModelReadinessProbeCatalog: Sendable {
             || isValidToolCall(call, expectedName: ToolNames.searchCodebase, requiredKey: ToolNames.queryParam)
     }
 
-    /// Проверяет наличие двух нумерованных шагов (`1.` и `2.`) с непустым текстом в ответе `[THK]`.
+    /// Проверяет наличие двух нумерованных шагов (`1.` и `2.`) с непустым текстом в ответе `Think`.
     static func isValidStructuredPlan(_ text: String) -> Bool {
         let lines = text
             .components(separatedBy: .newlines)

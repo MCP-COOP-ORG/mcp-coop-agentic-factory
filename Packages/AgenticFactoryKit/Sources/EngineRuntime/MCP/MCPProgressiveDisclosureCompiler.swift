@@ -1,5 +1,5 @@
 // ABOUTME: EngineRuntime/MCP/MCPProgressiveDisclosureCompiler.swift
-// ROLE: Компилятор прогрессивного раскрытия MCP-инструментов (Eager vs Lazy) с когнитивной изоляцией узлов [THK] и [DEC].
+// ROLE: Компилятор прогрессивного раскрытия MCP-инструментов (Eager vs Lazy) с когнитивной изоляцией узлов Think и Decide.
 // BOUNDARIES: Чистая nonisolated-структура на доменных моделях без импорта SDK MCP, сетевого/файлового I/O и SwiftUI.
 // CONTEXT: Взаимодействует с MCPToolSchemaAdapter и раннерами выполнения для сборки активных деклараций и поиска через search_mcp_tools.
 

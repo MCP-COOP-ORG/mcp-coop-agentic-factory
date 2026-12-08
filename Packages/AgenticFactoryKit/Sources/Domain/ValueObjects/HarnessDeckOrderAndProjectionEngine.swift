@@ -16,7 +16,7 @@ package enum HarnessEffectiveStateResolver {
         if let roleDefault = roleDefaultDisabledByAgent[actorTag] {
             return roleDefault
         }
-        if actorTag == .mainAgent {
+        if actorTag.isDefaultRoot {
             return []
         }
         return Set((catalog?.items ?? []).map(\.id))

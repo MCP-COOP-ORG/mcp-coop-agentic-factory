@@ -36,8 +36,8 @@ struct BoundaryAndCanonicalizerTests {
         static let sshKeyFileName = "id_ed25519"
         static let validDocRelativePath = "Docs/Guide.md"
         static let swiftFilterPattern = "*.swift"
-        static let firstSubagentIndex = 1
-        static let secondSubagentIndex = 2
+        static let explorerAgentID = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
+        static let implementerAgentID = AgentInstanceID(roleSlug: "implementer", ordinal: 1)
         static let gitInitArgs = ["init", "-q"]
         static let gitConfigUserEmailArgs = ["config", "user.email", "test@mcp-coop.local"]
         static let gitConfigUserNameArgs = ["config", "user.name", "MCP Coop Test"]
@@ -342,7 +342,7 @@ struct BoundaryAndCanonicalizerTests {
             rootDirectoryURL: nonGitURL
         )
         await #expect(throws: SandboxExecutionError.capabilityDenied(required: .createWorktree)) {
-            _ = try await service.createSnapshot(for: .mainAgent, authority: scratchAuthority)
+            _ = try await service.createSnapshot(for: .defaultRoot, authority: scratchAuthority)
         }
 
         // 2. APFS Copy-on-Write снапшот для обычной папки без Git
@@ -367,7 +367,7 @@ struct BoundaryAndCanonicalizerTests {
             capabilities: .defaultProjectCapabilities
         )
         let worktreeSnapshot = try await service.createSnapshot(
-            for: .subAgent(index: Fixtures.secondSubagentIndex),
+            for: Fixtures.implementerAgentID,
             authority: gitAuthority
         )
         #expect(worktreeSnapshot.mechanism == .gitWorktree)
@@ -391,7 +391,7 @@ struct BoundaryAndCanonicalizerTests {
             capabilities: .defaultProjectCapabilities
         )
         let apfsSnapshot = try await service.createSnapshot(
-            for: .subAgent(index: Fixtures.firstSubagentIndex),
+            for: Fixtures.explorerAgentID,
             authority: nonGitAuthority
         )
         #expect(apfsSnapshot.mechanism == .apfsCopyOnWrite)
@@ -431,8 +431,8 @@ struct BoundaryAndCanonicalizerTests {
             capabilities: .defaultProjectCapabilities
         )
 
-        async let snapA = service.createSnapshot(for: .mainAgent, authority: authA)
-        async let snapB = service.createSnapshot(for: .mainAgent, authority: authB)
+        async let snapA = service.createSnapshot(for: .defaultRoot, authority: authA)
+        async let snapB = service.createSnapshot(for: .defaultRoot, authority: authB)
         let (resolvedA, resolvedB) = try await (snapA, snapB)
 
         #expect(resolvedA.mechanism == .gitWorktree)

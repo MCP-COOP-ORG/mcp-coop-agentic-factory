@@ -1,6 +1,6 @@
 // ABOUTME: EngineRuntime/Execution/Runners/DecisionConsultationCoordinator.swift
-// ROLE: Единый Sendable-координатор consult_decision для Loop и Graph с переключением активного модуля [DEC] и Short-Circuit эскалацией пользователю.
-// BOUNDARIES: Nonisolated-структура; запрещено дублировать логику калибровки вероятностей [DEC] и привязывать колбэки к @MainActor и AppStrings.
+// ROLE: Единый Sendable-координатор consult_decision для Loop и Graph с переключением активного модуля Decide и Short-Circuit эскалацией пользователю.
+// BOUNDARIES: Nonisolated-структура; запрещено дублировать логику калибровки вероятностей Decide и привязывать колбэки к @MainActor и AppStrings.
 // CONTEXT: Обслуживает AgentReActLoopRunner и AgentCognitiveGraphRunner, делегируя оценку в CognitiveDecisionNodeRunner.
 
 package import Domain
@@ -8,8 +8,8 @@ import Foundation
 
 /// Типизированный исход выполнения инструмента `consult_decision` в `DecisionConsultationCoordinator`.
 enum DecisionConsultationOutcome: Sendable, Equatable {
-    /// Калиброванные вероятности `[DEC]` требуют немедленной остановки хода и вывода вопроса пользователю без лишней
-    /// итерации `[THK]`/`[MA]`.
+    /// Калиброванные вероятности `Decide` требуют немедленной остановки хода и вывода вопроса пользователю без лишней
+    /// итерации `Think`/`Coordinator`.
     case shortCircuitEscalateToUser(
         escalationText: String,
         completedStep: ConversationAgentStepItem
@@ -60,7 +60,7 @@ struct DecisionConsultationCoordinator: Sendable {
         let totalDurationMilliseconds: Int
     }
 
-    /// Декодирует вызов `consult_decision`, выполняет оценку в `[DEC]` и возвращает либо сигнал `Short-Circuit`
+    /// Декодирует вызов `consult_decision`, выполняет оценку в `Decide` и возвращает либо сигнал `Short-Circuit`
     /// эскалации, либо `AgentToolResult`.
     func consult(
         _ request: ConsultationRequest,

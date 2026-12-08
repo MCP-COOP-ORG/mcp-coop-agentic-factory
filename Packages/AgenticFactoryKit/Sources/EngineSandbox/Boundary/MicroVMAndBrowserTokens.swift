@@ -3,8 +3,8 @@
 // BOUNDARIES: nonisolated; запрещены импорты WebKit/AppKit/Virtualization и дублирование модификатора package внутри расширения.
 // CONTEXT: Расширяет SandboxTokens константами для AppleContainerSandboxRuntime, OutputDLPScrubber, SecurityAuditLedgerStore и BrowserSandbox.
 
+package import Domain
 package import Foundation
-import Domain
 
 package extension SandboxTokens {
     // MARK: - Контур OCI Micro-VM (встроенный Apple Containerization)
@@ -161,7 +161,11 @@ package extension SandboxTokens {
     static let browserScreenshotFileExtension = "png"
     static let browserDownloadFallbackFileName = "download.bin"
     static let browserPasswordMaskedPreview = "••••"
-    static let browserDefaultSubagentIndex: Int = 4
+    static let browserRoleSlug = "browser"
+    static let browserDefaultAgentID = AgentInstanceID(
+        roleSlug: browserRoleSlug,
+        ordinal: AgentInstanceID.defaultOrdinal
+    )
     static let maxLiveBrowserSessions: Int = 4
     static let maxBrowserTelemetryEntries: Int = 100
     static let securityAuditMaxRotatedArchives: Int = 5

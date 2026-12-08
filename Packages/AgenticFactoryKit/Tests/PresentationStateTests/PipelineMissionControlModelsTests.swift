@@ -27,45 +27,48 @@ struct PipelineMissionControlModelsTests {
     }
 
     @Test
-    func `Упорядочивание сетки корректно работает для 0, 4 и 40 субагентов и игнорирует MA`() {
-        #expect(PipelineSubagentGridOrderEngine.orderedTags(catalogTags: [.mainAgent], snapshot: nil).isEmpty)
+    func `Упорядочивание сетки корректно работает для 0, 4 и 40 субагентов и игнорирует Coordinator`() {
+        #expect(PipelineSubagentGridOrderEngine.orderedTags(catalogTags: [.defaultRoot], snapshot: nil).isEmpty)
 
-        let fourTags: [AgentActorTag] = [.mainAgent] + (1 ... 4).map { .subAgent(index: $0) }
+        let fourTags: [AgentActorTag] = [.defaultRoot] + (1 ... 4).map { AgentInstanceID(
+            roleSlug: "explorer",
+            ordinal: $0
+        ) }
         let orderedFour = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: fourTags, snapshot: nil)
-        #expect(orderedFour.map(\.code) == ["SA-1", "SA-2", "SA-3", "SA-4"])
+        #expect(orderedFour.map(\.code) == ["explorer-1", "explorer-2", "explorer-3", "explorer-4"])
 
-        let fortyTags = (1 ... 40).map { AgentActorTag.subAgent(index: $0) }
+        let fortyTags = (1 ... 40).map { AgentInstanceID(roleSlug: "explorer", ordinal: $0) }
         let orderedForty = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: fortyTags, snapshot: nil)
         #expect(orderedForty.count == 40)
-        #expect(orderedForty.first == .subAgent(index: 1))
-        #expect(orderedForty.last == .subAgent(index: 40))
+        #expect(orderedForty.first == AgentInstanceID(roleSlug: "explorer", ordinal: 1))
+        #expect(orderedForty.last == AgentInstanceID(roleSlug: "explorer", ordinal: 40))
     }
 
     @Test
     func `Pin перемещает субагента в начало, Unpin возвращает в группу Unpinned, новые роли добавляются в конец`() {
-        let initialCatalog: [AgentActorTag] = (1 ... 4).map { .subAgent(index: $0) }
+        let initialCatalog: [AgentActorTag] = (1 ... 4).map { AgentInstanceID(roleSlug: "explorer", ordinal: $0) }
 
         var snapshot = PipelineSubagentGridOrderEngine.togglePin(
-            .subAgent(index: 3),
+            AgentInstanceID(roleSlug: "explorer", ordinal: 3),
             in: nil,
             catalogTags: initialCatalog
         )
         snapshot = PipelineSubagentGridOrderEngine.togglePin(
-            .subAgent(index: 1),
+            AgentInstanceID(roleSlug: "explorer", ordinal: 1),
             in: snapshot,
             catalogTags: initialCatalog
         )
 
         let afterTwoPins = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: initialCatalog, snapshot: snapshot)
-        #expect(afterTwoPins.map(\.code) == ["SA-3", "SA-1", "SA-2", "SA-4"])
-        #expect(snapshot.pinnedTileIDs == ["SA-3", "SA-1"])
+        #expect(afterTwoPins.map(\.code) == ["explorer-3", "explorer-1", "explorer-2", "explorer-4"])
+        #expect(snapshot.pinnedTileIDs == ["explorer-3", "explorer-1"])
 
-        let extendedCatalog = initialCatalog + [.subAgent(index: 5)]
+        let extendedCatalog = initialCatalog + [AgentInstanceID(roleSlug: "explorer", ordinal: 5)]
         let withNewRole = PipelineSubagentGridOrderEngine.orderedTags(catalogTags: extendedCatalog, snapshot: snapshot)
-        #expect(withNewRole.map(\.code) == ["SA-3", "SA-1", "SA-2", "SA-4", "SA-5"])
+        #expect(withNewRole.map(\.code) == ["explorer-3", "explorer-1", "explorer-2", "explorer-4", "explorer-5"])
 
         let afterUnpin = PipelineSubagentGridOrderEngine.togglePin(
-            .subAgent(index: 3),
+            AgentInstanceID(roleSlug: "explorer", ordinal: 3),
             in: snapshot,
             catalogTags: extendedCatalog
         )
@@ -73,38 +76,38 @@ struct PipelineMissionControlModelsTests {
             catalogTags: extendedCatalog,
             snapshot: afterUnpin
         )
-        #expect(orderedAfterUnpin.map(\.code) == ["SA-1", "SA-3", "SA-2", "SA-4", "SA-5"])
-        #expect(afterUnpin.pinnedTileIDs == ["SA-1"])
+        #expect(orderedAfterUnpin.map(\.code) == ["explorer-1", "explorer-3", "explorer-2", "explorer-4", "explorer-5"])
+        #expect(afterUnpin.pinnedTileIDs == ["explorer-1"])
     }
 
     @Test
     func `Drag and Drop меняет порядок внутри Pinned и Unpinned, но игнорирует кросс-групповой перенос`() {
-        let catalog: [AgentActorTag] = (1 ... 4).map { .subAgent(index: $0) }
+        let catalog: [AgentActorTag] = (1 ... 4).map { AgentInstanceID(roleSlug: "explorer", ordinal: $0) }
         let initial = SessionTileListSnapshot(
-            orderedTileIDs: ["SA-1", "SA-2", "SA-3", "SA-4"],
-            pinnedTileIDs: ["SA-1", "SA-2"]
+            orderedTileIDs: ["explorer-1", "explorer-2", "explorer-3", "explorer-4"],
+            pinnedTileIDs: ["explorer-1", "explorer-2"]
         )
 
         let pinnedMoved = PipelineSubagentGridOrderEngine.reorder(
-            source: .subAgent(index: 2),
-            before: .subAgent(index: 1),
+            source: AgentInstanceID(roleSlug: "explorer", ordinal: 2),
+            before: AgentInstanceID(roleSlug: "explorer", ordinal: 1),
             in: initial,
             catalogTags: catalog
         )
-        #expect(pinnedMoved.orderedTileIDs == ["SA-2", "SA-1", "SA-3", "SA-4"])
-        #expect(pinnedMoved.pinnedTileIDs == ["SA-2", "SA-1"])
+        #expect(pinnedMoved.orderedTileIDs == ["explorer-2", "explorer-1", "explorer-3", "explorer-4"])
+        #expect(pinnedMoved.pinnedTileIDs == ["explorer-2", "explorer-1"])
 
         let unpinnedMoved = PipelineSubagentGridOrderEngine.reorder(
-            source: .subAgent(index: 4),
-            before: .subAgent(index: 3),
+            source: AgentInstanceID(roleSlug: "explorer", ordinal: 4),
+            before: AgentInstanceID(roleSlug: "explorer", ordinal: 3),
             in: pinnedMoved,
             catalogTags: catalog
         )
-        #expect(unpinnedMoved.orderedTileIDs == ["SA-2", "SA-1", "SA-4", "SA-3"])
+        #expect(unpinnedMoved.orderedTileIDs == ["explorer-2", "explorer-1", "explorer-4", "explorer-3"])
 
         let crossGroupIgnored = PipelineSubagentGridOrderEngine.reorder(
-            source: .subAgent(index: 3),
-            before: .subAgent(index: 1),
+            source: AgentInstanceID(roleSlug: "explorer", ordinal: 3),
+            before: AgentInstanceID(roleSlug: "explorer", ordinal: 1),
             in: unpinnedMoved,
             catalogTags: catalog
         )
@@ -162,7 +165,7 @@ struct PipelineMissionControlModelsTests {
 
     @Test
     func `Честный пустой массив моделей формирует корректные подсказки деградации`() {
-        let thkModel = makeModel(title: "THK", tag: .thinking, isDefault: true)
+        let thkModel = makeModel(title: "Think", tag: .thinking, isDefault: true)
         let catalog = LLMModelCatalogConfiguration(models: [thkModel])
 
         let emptyThk = PipelineSlotResolutionSummary.resolve(
@@ -190,19 +193,19 @@ struct PipelineMissionControlModelsTests {
     @Test
     func `PipelineLiveActivityState хранит ровно один активный модуль на агента и поддерживает параллельность`() {
         var activity = PipelineLiveActivityState(isMainAgentWorking: true)
-        activity.setActiveModule(.thinking, for: .mainAgent)
+        activity.setActiveModule(.thinking, for: .defaultRoot)
         #expect(activity.activeCognitiveModules == [.thinking])
 
-        activity.setActiveModule(.decision, for: .mainAgent)
+        activity.setActiveModule(.decision, for: .defaultRoot)
         #expect(activity.activeCognitiveModules == [.decision])
 
-        activity.setActiveModule(.execution, for: .subAgent(index: 4))
+        activity.setActiveModule(.execution, for: AgentInstanceID(roleSlug: "browser"))
         #expect(activity.activeCognitiveModules == [.decision, .execution])
 
-        activity.clearActiveModule(for: .subAgent(index: 4))
+        activity.clearActiveModule(for: AgentInstanceID(roleSlug: "browser"))
         #expect(activity.activeCognitiveModules == [.decision])
 
-        activity.clearActiveModule(for: .mainAgent)
+        activity.clearActiveModule(for: .defaultRoot)
         #expect(activity.activeCognitiveModules.isEmpty)
     }
 }

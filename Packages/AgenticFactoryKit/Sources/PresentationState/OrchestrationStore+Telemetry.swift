@@ -21,7 +21,7 @@ package extension OrchestrationStore {
     ) -> TelemetryObservatorySnapshot {
         telemetryState.memoizedObservatory(
             models: models,
-            mainAgentChains: modelChainsByAgent[.mainAgent] ?? [:],
+            mainAgentChains: modelChainsByAgent[.defaultRoot] ?? [:],
             referenceDate: referenceDate
         )
     }

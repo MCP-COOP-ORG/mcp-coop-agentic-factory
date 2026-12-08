@@ -11,12 +11,12 @@ package extension OrchestrationStore {
 
     /// Упорядоченный список агентов в верхней ленте: `[MA]` всегда первый, далее субагенты из единого порядка Pipeline.
     var orderedHarnessAgents: [AgentActorTag] {
-        [.mainAgent] + orderedSubagentEntries.map(\.actorTag)
+        [.defaultRoot] + orderedSubagentEntries.map(\.actorTag)
     }
 
     /// Проверяет, закреплён ли агент в ленте (`[MA]` закреплён системно).
     func isHarnessAgentPinned(_ actorTag: AgentActorTag) -> Bool {
-        if actorTag == .mainAgent {
+        if actorTag == .defaultRoot {
             return true
         }
         return Set(subagentGridSnapshot?.pinnedTileIDs ?? []).contains(actorTag.code)
@@ -153,7 +153,7 @@ package extension OrchestrationStore {
             },
             onSuccess: { _ in
                 self.disabledHarnessIDsByAgent[actorTag] = updatedSet
-                if actorTag == .mainAgent {
+                if actorTag == .defaultRoot {
                     self.disabledHarnessIDs = updatedSet
                     self.synchronizeHarnessBindingsIfAvailable()
                 }
@@ -173,7 +173,7 @@ package extension OrchestrationStore {
             onSuccess: { _ in
                 self.roleDefaultDisabledHarnessIDsByAgent[actorTag] = effectiveDisabled
                 self.disabledHarnessIDsByAgent.removeValue(forKey: actorTag)
-                if actorTag == .mainAgent {
+                if actorTag == .defaultRoot {
                     self.disabledHarnessIDs = effectiveDisabled
                     self.synchronizeHarnessBindingsIfAvailable()
                 }
@@ -191,8 +191,8 @@ package extension OrchestrationStore {
             operation: { try await self.port.resetAgentHarnessToRoleDefaults(capturedSessionID, actorTag) },
             onSuccess: { _ in
                 self.disabledHarnessIDsByAgent.removeValue(forKey: actorTag)
-                if actorTag == .mainAgent {
-                    self.disabledHarnessIDs = self.effectiveDisabledHarnessIDs(for: .mainAgent)
+                if actorTag == .defaultRoot {
+                    self.disabledHarnessIDs = self.effectiveDisabledHarnessIDs(for: .defaultRoot)
                     self.synchronizeHarnessBindingsIfAvailable()
                 }
             },
