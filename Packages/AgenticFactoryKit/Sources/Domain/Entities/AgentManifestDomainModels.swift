@@ -258,10 +258,14 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
         }
     }
 
-    /// Досеивает недостающие роли из `SystemHarnessProviding` и обновляет некастомизированные манифесты.
+    /// Досеивает недостающие роли из `SystemHarnessProviding`, удаляет устаревшие и обновляет некастомизированные
+    /// манифесты.
     package mutating func synchronizeSystemHarnessDefaults(
         using harnessProvider: any SystemHarnessProviding
     ) {
+        let declaredSlugs = Set(harnessProvider.declaredRoleSlugs)
+        agents.removeAll { !declaredSlugs.contains($0.actorTag.roleSlug) }
+
         for roleSlug in harnessProvider.declaredRoleSlugs {
             let instanceID = AgentInstanceID(roleSlug: roleSlug, ordinal: AgentInstanceID.defaultOrdinal)
             if !agents.contains(where: { $0.actorTag.roleSlug == roleSlug }) {
@@ -282,7 +286,7 @@ package struct AgentCatalogConfiguration: Codable, Sendable, Equatable {
         }
     }
 
-    /// Декларативная конфигурация всех 15 ролей из `SystemHarnessProviding`.
+    /// Декларативная конфигурация всех ролей из `SystemHarnessProviding`.
     package static func defaultSquadConfiguration(
         using harnessProvider: any SystemHarnessProviding
     ) -> AgentCatalogConfiguration {

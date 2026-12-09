@@ -119,8 +119,6 @@ package struct AgentInstanceID: Sendable, Equatable, Hashable, Identifiable, Cod
         switch roleSlug.lowercased() {
         case "qa":
             "QA"
-        case "devops":
-            "DevOps"
         case "perf":
             "Perf"
         default:

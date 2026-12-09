@@ -45,10 +45,11 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
     }
 
     package func roleSpec(forRoleSlug roleSlug: String) -> SystemHarnessAgentRoleSpec {
-        if let declared = snapshot.squadSpecs.first(where: {
-            $0.roleSlug.caseInsensitiveCompare(roleSlug) == .orderedSame
-        }) {
-            return declared
+        if let resolved = SystemHarnessRoleGraphResolver.resolveRoleSpec(
+            forRoleSlug: roleSlug,
+            in: snapshot.squadSpecs
+        ) {
+            return resolved
         }
         let isOrchestrator = roleSlug.caseInsensitiveCompare(AgentInstanceID.defaultRootRoleSlug) == .orderedSame
         let fallbackSummary = isOrchestrator
@@ -57,6 +58,17 @@ package struct DefaultSystemHarnessProvider: SystemHarnessProviding, Sendable {
         return SystemHarnessAgentRoleSpec.defaultFallbackSpec(
             forRoleSlug: roleSlug,
             summary: fallbackSummary
+        )
+    }
+
+    package func workflowDefinition(for workflowID: AgentWorkflowID) -> AgentWorkflowDefinition? {
+        SystemHarnessWorkflowCatalog.definition(for: workflowID)
+    }
+
+    package func resolvedWorkflow(for actorTag: AgentInstanceID) -> AgentWorkflowDefinition? {
+        SystemHarnessRoleGraphResolver.resolveWorkflow(
+            forRoleSlug: actorTag.roleSlug,
+            in: snapshot.squadSpecs
         )
     }
 

@@ -1,5 +1,5 @@
 // ABOUTME: DomainTests/SystemHarnessTests.swift
-// ROLE: Модульные тесты встроенного системного харнеса, 15 ролей, пресета сессии, компилятора промптов и бриджей.
+// ROLE: Модульные тесты встроенного системного харнеса, 11 ролей, пресета сессии, компилятора промптов и графа воркфлоу.
 // BOUNDARIES: Запрещены платформенные зависимости AppKit/SwiftUI, XCTest и сетевой ввод-вывод.
 // CONTEXT: Проверяет загрузчик датасета SystemHarness, поиск чертежей ролей и компиляцию промптов.
 
@@ -43,20 +43,20 @@ struct BundledSystemHarnessDatasetLoaderTests {
         #expect(!snapshot.decisionSystemPrompt.isEmpty)
         #expect(!snapshot.executionSystemPrompt.isEmpty)
         #expect(snapshot.sessionPreset.rootRoleSlug == "coordinator")
-        #expect(snapshot.sessionPreset.maxDelegationDepth == 3)
-        #expect(snapshot.sessionPreset.availableRoleSlugs.count == 15)
+        #expect(snapshot.sessionPreset.maxDelegationDepth == 1)
+        #expect(snapshot.sessionPreset.availableRoleSlugs.count == 11)
     }
 
     @Test
-    func `Содержит все 15 ролей по 4 департаментам без аббревиатур`() {
+    func `Содержит все 11 ролей по 4 департаментам без аббревиатур`() {
         let squad = snapshot.squadSpecs
-        #expect(squad.count == 15)
+        #expect(squad.count == 11)
 
         let slugs = Set(squad.map(\.roleSlug))
         let expectedSlugs: Set = [
             "coordinator",
-            "explorer", "browser", "architect", "business_analyst", "docs",
-            "implementer", "backend", "frontend", "devops", "data",
+            "explorer", "browser", "architect", "docs",
+            "implementer", "debugger",
             "reviewer", "qa", "security", "perf"
         ]
         #expect(slugs == expectedSlugs)
@@ -78,6 +78,7 @@ struct BundledSystemHarnessDatasetLoaderTests {
         #expect(tools[.queryContext] != nil)
         #expect(tools[.searchRoleBlueprints] != nil)
         #expect(tools[.completeHandoff] != nil)
+        #expect(tools[.advancePhase] != nil)
 
         let readFileTool = try #require(tools[.readFile])
         #expect(readFileTool.name == AgentToolKind.readFile.rawValue)
@@ -165,9 +166,9 @@ struct DefaultSystemHarnessProviderTests {
     }
 
     @Test
-    func `Выполняет in-memory поиск и разрешение чертежей 15 ролей`() {
-        #expect(provider.declaredRoleSlugs.count == 15)
-        #expect(provider.resolveRoleBlueprint(by: "business_analyst")?.displayName == "Business Analyst")
+    func `Выполняет in-memory поиск и разрешение чертежей 11 ролей`() {
+        #expect(provider.declaredRoleSlugs.count == 11)
+        #expect(provider.resolveRoleBlueprint(by: "debugger")?.displayName == "Debugger")
         #expect(provider.resolveRoleBlueprint(by: "implementer-2")?.roleSlug == "implementer")
         #expect(provider.resolveRoleBlueprint(by: "Security")?.department == .qaAndAudit)
 
@@ -176,6 +177,50 @@ struct DefaultSystemHarnessProviderTests {
 
         let archMatches = provider.searchRoleBlueprints(query: "architect", department: nil, limit: 5)
         #expect(archMatches.contains(where: { $0.roleSlug == "architect" }))
+    }
+
+    @Test
+    func `Резолвит граф наследования ролей и 7 базовых воркфлоу без циклов`() {
+        #expect(SystemHarnessWorkflowCatalog.allDefinitions.count == 7)
+        #expect(!SystemHarnessRoleGraphResolver.hasInheritanceCycle(in: provider.declaredSquadSpecs))
+        #expect(provider.resolvedWorkflow(for: .defaultRoot) == nil)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "explorer"))?.id == .discovery)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "architect"))?.id == .plan)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "implementer"))?.id == .implement)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "debugger"))?.id == .debug)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "reviewer"))?.id == .review)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "qa"))?.id == .qa)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "browser"))?.id == .browser)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "docs"))?.id == .implement)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "security"))?.id == .review)
+        #expect(provider.resolvedWorkflow(for: AgentInstanceID(roleSlug: "perf"))?.id == .review)
+    }
+
+    @Test
+    func `Детектирует циклы наследования parentRoleSlug в SystemHarnessRoleGraphResolver`() {
+        let cyclicSpecs = [
+            SystemHarnessAgentRoleSpec(
+                id: "role.a",
+                roleSlug: "role_a",
+                displayName: "Role A",
+                summary: "A",
+                promptTemplateName: "a",
+                allowedToolKinds: [.readFile],
+                parentRoleSlug: "role_b"
+            ),
+            SystemHarnessAgentRoleSpec(
+                id: "role.b",
+                roleSlug: "role_b",
+                displayName: "Role B",
+                summary: "B",
+                promptTemplateName: "b",
+                allowedToolKinds: [.readFile],
+                parentRoleSlug: "role_a"
+            )
+        ]
+
+        #expect(SystemHarnessRoleGraphResolver.hasInheritanceCycle(in: cyclicSpecs))
+        #expect(SystemHarnessRoleGraphResolver.resolveWorkflow(forRoleSlug: "role_a", in: cyclicSpecs) == nil)
     }
 }
 
@@ -229,6 +274,31 @@ struct SystemHarnessPromptCompilerTests {
         )
 
         #expect(!output.systemPrompt.contains(AgentToolTokens.contextGraphIndexOpenTag))
+    }
+
+    @Test
+    func `Инжектирует activeWorkflowPhase в скомпилированный промпт без потери структуры`() throws {
+        let implementerID = AgentInstanceID(roleSlug: "implementer", ordinal: 1)
+        let manifest = AgentManifestDescriptor.defaultManifest(for: implementerID, using: provider)
+        let blueprint = provider.blueprint(for: implementerID)
+        let workflow = try #require(provider.resolvedWorkflow(for: implementerID))
+        let mutatePhase = try #require(workflow.phases.first { $0.id == .mutate })
+
+        let output = compiler.compile(
+            manifest: manifest,
+            blueprint: blueprint,
+            harnessProvider: provider,
+            harnessCatalog: .empty,
+            disabledHarnessIDs: [],
+            includeToolGuidelines: false,
+            contextGraphMode: .disabled,
+            moduleKind: .thinking,
+            activeWorkflowPhase: mutatePhase
+        )
+
+        #expect(output.systemPrompt.contains("<active_workflow_phase>"))
+        #expect(output.systemPrompt.contains("phase_id: mutate"))
+        #expect(output.systemPrompt.contains("</active_workflow_phase>"))
     }
 }
 

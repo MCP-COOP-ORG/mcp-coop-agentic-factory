@@ -1,7 +1,7 @@
 // ABOUTME: Domain/Contracts/SystemHarnessContracts.swift
 // ROLE: Чистые контракты графа инструкций топологии харнеса и провайдера системного харнеса.
 // BOUNDARIES: Запрещены загрузка файлов датасета с диска, доступ к Bundle и обращение к AppStrings.
-// CONTEXT: Протоколы графа когнитивных маршрутов, каталога 15 ролей и пресета сессии SystemHarness.
+// CONTEXT: Протоколы графа когнитивных маршрутов, каталога ролей и пресета сессии SystemHarness.
 
 import Foundation
 

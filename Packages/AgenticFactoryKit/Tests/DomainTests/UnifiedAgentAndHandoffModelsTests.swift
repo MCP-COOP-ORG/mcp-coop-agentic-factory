@@ -19,16 +19,16 @@ struct UnifiedAgentAndHandoffModelsTests {
         #expect(root.eventFileName == "events-coordinator-1.jsonl")
         #expect(root.isDefaultRoot == true)
 
-        let analyst = AgentInstanceID(roleSlug: "business_analyst", ordinal: 2)
-        #expect(analyst.rawValue == "business_analyst-2")
-        #expect(analyst.displayLabel == "Business Analyst #2")
-        #expect(analyst.eventFileName == "events-business_analyst-2.jsonl")
+        let debugger = AgentInstanceID(roleSlug: "debugger", ordinal: 2)
+        #expect(debugger.rawValue == "debugger-2")
+        #expect(debugger.displayLabel == "Debugger #2")
+        #expect(debugger.eventFileName == "events-debugger-2.jsonl")
 
-        let encoded = try JSONEncoder().encode(analyst)
+        let encoded = try JSONEncoder().encode(debugger)
         let encodedString = String(data: encoded, encoding: .utf8)
-        #expect(encodedString == "\"business_analyst-2\"")
+        #expect(encodedString == "\"debugger-2\"")
         let decoded = try JSONDecoder().decode(AgentInstanceID.self, from: encoded)
-        #expect(decoded == analyst)
+        #expect(decoded == debugger)
 
         #expect(AgentInstanceID(rawValue: "MA") == nil)
         #expect(AgentInstanceID(rawValue: "SA-1") == nil)

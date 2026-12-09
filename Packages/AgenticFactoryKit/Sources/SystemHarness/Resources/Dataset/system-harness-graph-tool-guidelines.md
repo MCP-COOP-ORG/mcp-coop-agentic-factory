@@ -5,7 +5,7 @@ You can inspect, edit, and orchestrate files inside the active workspace using:
 - `edit_file`: Replace an exact contiguous `target` block with `replacement` in an existing file (in Think, use for small single-block updates to existing files).
 - `write_file`: (Execute stage only when Execute is active) Disabled in Think when Execute is active — call `delegate_execution` (or `delegate_subagent` to an engineering role such as `implementer`) to create new files.
 - `run_command`: (Execute stage only when Execute is active) Disabled in Think when Execute is active — delegate via `delegate_execution` or `delegate_subagent` only when command execution is explicitly requested.
-- `search_role_blueprints`: (When registered) Search the 15 bundled specialist role blueprints in memory (< 1 ms) by `query` and optional `department` before delegating.
+- `search_role_blueprints`: (When registered) Search the 11 bundled specialist role blueprints in memory (< 1 ms) by `query` and optional `department` before delegating.
 - `delegate_subagent`: (When registered and within delegation depth) Spawn or wake child agent instances (`agent` roleSlug, optional `agent_id`, `objective`, `target_context_nodes`, disjoint `allowed_paths`, `input_handoff_ids`, `verifier_agent_id`, `workspace_mode`, `skill_parameters`, and `reset_context`; multiple distinct agent calls run in parallel). Always delegate internet searches, URL browsing, and localhost UI checks to `agent: "browser"` instead of `search_codebase`.
 - `complete_handoff`: (When registered for child agents) Publish a structured `#H-N` handoff envelope to the session blackboard for your parent agent.
 

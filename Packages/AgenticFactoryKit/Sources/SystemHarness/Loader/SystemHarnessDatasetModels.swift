@@ -23,6 +23,8 @@ struct SystemHarnessSquadMemberDTO: Codable, Sendable, Equatable {
     let includesContextGraphIndex: Bool
     let maxContextGraphDepth: Int
     let maxReActIterations: Int
+    let parentRoleSlug: String?
+    let workflowID: String?
 }
 
 // MARK: - DTO встроенного JSON-каталога системного харнеса

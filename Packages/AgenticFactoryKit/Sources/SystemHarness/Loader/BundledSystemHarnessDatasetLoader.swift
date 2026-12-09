@@ -273,6 +273,8 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
             let renderedSummary = SystemHarnessTemplateRenderer.render(entry.summary)
             let resolvedID = entry.id?.trimmedNonEmpty
                 ?? "\(SubagentOrchestrationTokens.roleIDPrefix)\(entry.roleSlug)"
+            let resolvedWorkflowID = entry.workflowID?.trimmedNonEmpty
+                .flatMap(AgentWorkflowID.init(rawValue:))
 
             let spec = SystemHarnessAgentRoleSpec(
                 id: resolvedID,
@@ -287,7 +289,9 @@ package enum BundledSystemHarnessDatasetLoader: Sendable {
                 filesystemWriteAllowed: entry.filesystemWriteAllowed,
                 includesContextGraphIndex: entry.includesContextGraphIndex,
                 maxContextGraphDepth: entry.maxContextGraphDepth,
-                maxReActIterations: entry.maxReActIterations
+                maxReActIterations: entry.maxReActIterations,
+                parentRoleSlug: entry.parentRoleSlug?.trimmedNonEmpty,
+                workflowID: resolvedWorkflowID
             )
             specs.append(spec)
 
