@@ -5,7 +5,7 @@ title: "Presentation State"
 summary: "Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-09"
 unit: "PresentationState"
 execution: "main-actor"
 visibility: "package"
@@ -77,6 +77,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/FeatureProjectsAndDiagnosticsBehaviorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/HarnessControlDeckFeaturesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/PromptComposerDropAndStripTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/SquadAndHandoffsFeaturesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/AppWorkspaceContextTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAnchorRailModelTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAndPromptComposerStoresTests.swift"
@@ -139,5 +140,5 @@ Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter 
 - Depends solely on `Domain` and `CommonFoundation`; forbids `SwiftUI`, `AppKit`, `WebKit`, `Engine*`, or `PlatformServices` imports and never performs direct disk, Git, or network I/O.
 
 ## 3. State & Data Rules
-- Isolates per-session live turn state, lightweight `handoffChips`, and `squadPlanRoster` in granular `@Observable` `SessionLiveStateModel` instances (`ChatSessionStore.activeLiveState` backed by `@ObservationIgnored` `liveModelsBySessionID` with in-place chronological `liveTimelineEntries` mutation and `Set<UUID>` deduplication), `@Observable` `OrchestrationSubStates` aggregates (`hiredAgentsByID`, `sessionPreset`, and memoized telemetry projections), composer drafts (`PromptComposerStore` stored `canSubmit`/`isDraftEmpty`), and revision-cached `DiagnosticsStore` filters with lazy `loadedHandoffEnvelopesByID` caching; on `S1 -> S2` switch, `prepareForSessionSwitch` updates `activeLiveState` immediately, buffers incoming `S2` events in `pendingHydrationEvents`, and routes `.submitCurrentPrompt(sessionID:)` strictly by `sessionID`.
-- Builds `PipelineAgentTreeProjection` strictly from live active `hiredAgentsByID` (`isActiveInSession`) without leaking catalog ghost roles, groups `roleBlueprintsByDepartment`, enforces stale-await `activeSessionID == sessionID` guards across `OrchestrationStore` and `DiagnosticsStore` (clearing `loadedHandoffEnvelopesByID` on session switch/clear), preserves `securityAuditEvents` across snapshot refreshes, and routes `.agentSpawned`, `.agentDismissed`, `.handoffPublished`, and `.squadPlanUpdated` via `WorkbenchEventDispatcher`.
+- Isolates per-session live turn state, lightweight `handoffChips`, and `squadPlanRoster` in granular `@Observable` `SessionLiveStateModel` instances (`ChatSessionStore.activeLiveState` backed by `@ObservationIgnored` `liveModelsBySessionID` with in-place chronological `liveTimelineEntries` mutation and `Set<UUID>` deduplication), `@Observable` `OrchestrationSubStates` aggregates (`hiredAgentsByID` and memoized telemetry projections), composer drafts (`PromptComposerStore` stored `canSubmit`/`isDraftEmpty`), and revision-cached `DiagnosticsStore` filters with lazy `loadedHandoffEnvelopesByID` caching; on `S1 -> S2` switch, `prepareForSessionSwitch` updates `activeLiveState` immediately, buffers incoming `S2` events in `pendingHydrationEvents`, and routes `.submitCurrentPrompt(sessionID:)` strictly by `sessionID`.
+- Builds `PipelineAgentTreeProjection` strictly from live active `hiredAgentsByID` (`isActiveInSession`) without leaking catalog ghost roles, exposes `ProjectsStore.setProjectMaxDelegationDepth`, enforces stale-await `activeSessionID == sessionID` guards across `OrchestrationStore` and `DiagnosticsStore` (clearing `loadedHandoffEnvelopesByID` on session switch/clear), preserves `securityAuditEvents` across snapshot refreshes, and routes `.agentSpawned`, `.agentDismissed`, `.handoffPublished`, and `.squadPlanUpdated` via `WorkbenchEventDispatcher`.

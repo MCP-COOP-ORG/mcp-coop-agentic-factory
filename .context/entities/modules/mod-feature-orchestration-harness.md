@@ -2,7 +2,7 @@
 id: "mod:feature-orchestration.harness"
 entityType: "Module"
 title: "FeatureOrchestration — Harness"
-summary: "5-ribbon Harness Control Deck configuring per-agent Rules, Skills, Hooks, MCP servers, session presets, and department-grouped role blueprints."
+summary: "5-ribbon Harness Control Deck configuring per-agent Rules, Skills, Hooks, and MCP servers with clean agent tiles."
 layer: "Features"
 status: "active"
 updated_at: "2026-12-09"
@@ -30,14 +30,14 @@ relations:
 ---
 # FeatureOrchestration — Harness
 
-`@MainActor` 5-ribbon agent configuration deck (`Harness Control Deck`) exposing per-agent `Rules`, `Skills`, `Hooks`, `MCP Servers`, session preset selection, and department-grouped role blueprints.
+`@MainActor` 5-ribbon agent configuration deck (`Harness Control Deck`) exposing per-agent `Rules`, `Skills`, `Hooks`, and `MCP Servers` with clean agent tiles.
 
 ## 1. Architectural Role
 - Renders 5 fixed-height horizontal `DSTileDeck` ribbons without vertical scroll (`Agents` `L`/`M`, `Rules`/`Skills`/`Hooks` `S`, and `MCP Servers` `L` with header-popover add action and automatic MCP sync on session/tab load).
-- Displays the `Session Preset` selector row (`rootRoleSlug`, `maxDelegationDepth`) and all 15 ghost role blueprints grouped by `AgentDepartmentKind` in `HarnessAgentsRibbonView`.
+- Renders clean active agent tiles in `HarnessAgentsRibbonView` (with `Session Preset` / `Role Blueprint Catalog` removed from the ribbon).
 
 ## 2. Hard Invariants & Boundaries
-- Zero direct `Engine*` or `PlatformServices` imports; routes per-agent toggles, Role Defaults, session preset selection, MCP Health/OAuth, and file opening through `OrchestrationStore` and `ModalRouter`.
+- Zero direct `Engine*` or `PlatformServices` imports; routes per-agent toggles, Role Defaults, MCP Health/OAuth, and file opening through `OrchestrationStore` and `ModalRouter`.
 
 ## 3. State & Data Rules
-- Owns only ephemeral hover/popover/drop-target `@State`; persistent per-agent bindings, Role Defaults, `sessionPreset`, and `roleBlueprintsByDepartment` live in `OrchestrationStore+Harness`.
+- Owns only ephemeral hover/popover/drop-target `@State`; persistent per-agent bindings and Role Defaults live in `OrchestrationStore+Harness`.

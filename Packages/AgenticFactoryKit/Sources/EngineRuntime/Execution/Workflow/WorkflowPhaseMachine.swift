@@ -43,9 +43,6 @@ package struct WorkflowPhaseMachine: Sendable {
     package private(set) var currentPhaseIndex: Int = 0
     package private(set) var phaseStepCount: Int = 0
     package private(set) var selfCorrectionAttempts: Int = 0
-    package private(set) var shouldEscalate: Bool = false
-    package private(set) var escalationReason: String?
-    package private(set) var hasCompletedTerminalHandoff: Bool = false
     private var completedPreActionsPhaseIndices: Set<Int> = []
 
     package init(workflow: AgentWorkflowDefinition) {
@@ -119,8 +116,6 @@ package struct WorkflowPhaseMachine: Sendable {
     package mutating func recordViolation(reason: String) -> WorkflowViolationOutcome {
         selfCorrectionAttempts += 1
         if selfCorrectionAttempts > workflow.maxSelfCorrectionAttempts {
-            shouldEscalate = true
-            escalationReason = reason
             return .escalate(reason: reason)
         }
         let remaining = workflow.maxSelfCorrectionAttempts - selfCorrectionAttempts
@@ -145,7 +140,6 @@ package struct WorkflowPhaseMachine: Sendable {
     ) -> WorkflowPhaseTransitionEvent {
         if let handoffResult = results.first(where: { $0.toolName == AgentToolTokens.completeHandoffToolName }) {
             if !handoffResult.isError {
-                hasCompletedTerminalHandoff = true
                 return .terminalHandoffCompleted
             }
             if case let .escalate(reason) = recordViolation(reason: handoffResult.content) {

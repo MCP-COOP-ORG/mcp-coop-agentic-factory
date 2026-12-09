@@ -5,7 +5,7 @@ title: "Harness Control Deck Per-Agent Configuration, Role Defaults & MCP Lifecy
 summary: "End-to-end flow from workspace/global harness discovery and MCP session pooling through per-agent Role Defaults and Session Overrides into the 5-ribbon Harness Control Deck."
 layer: "Composition"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-09"
 tags: ["harness-control-deck", "role-defaults", "mcp-connectors", "agent-configuration"]
 relations:
   - type: "ROUTES_TO"
@@ -29,7 +29,7 @@ relations:
 ---
 # Harness Control Deck Per-Agent Configuration, Role Defaults & MCP Lifecycle Workflow
 
-End-to-end flow linking the 5-ribbon `Harness Control Deck` UI, `OrchestrationStore+Harness`, `@concurrent` persistence/MCP ports, `AgentCatalogStore`, `MCPSessionPool`, and per-agent turn compilation in `RuntimeTurnOrchestrator`.
+End-to-end flow linking the 5-ribbon `Harness Control Deck` UI (clean `Agents` tiles without session preset or blueprint catalog rows, plus `Rules`, `Skills`, `Hooks`, `MCP Servers`), `OrchestrationStore+Harness`, `@concurrent` persistence/MCP ports, `AgentCatalogStore`, `MCPSessionPool`, and per-agent turn compilation in `RuntimeTurnOrchestrator`.
 
 ## 1. Execution Pipeline
 - **Step 1 (Non-Blocking Hydration in `AppComposition` -> `PresentationState`):** `LiveOrchestrationAndInspectorPorts.loadOrchestration` invokes `@concurrent` helpers in `LivePorts+HarnessExecution` to load `HarnessCatalogSnapshot`, `SessionWorkspaceSnapshot` (`disabledHarnessIDsByAgent`, `mcpRibbonSnapshot`, `harnessRibbonSnapshotsByKind`), `AgentCatalogStore.roleDefaultDisabledHarnessIDsByAgent`, `MCPConnectorPresetCatalog.allPresets`, and configured Keychain keys into `OrchestrationStore`.

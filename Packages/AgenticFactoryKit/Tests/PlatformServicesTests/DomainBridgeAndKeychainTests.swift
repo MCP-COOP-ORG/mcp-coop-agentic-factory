@@ -10,7 +10,7 @@ import PlatformServices
 import Security
 import Testing
 
-@Suite("Domain Bridge Delta & Keychain Isolation Tests")
+@Suite("Domain Bridge Delta & Keychain Isolation Tests", .serialized)
 struct DomainBridgeAndKeychainTests {
     private enum TestTokens {
         static let legacyDarkRaw = "warmGraphite"

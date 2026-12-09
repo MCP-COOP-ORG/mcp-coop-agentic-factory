@@ -2,10 +2,10 @@
 id: "mod:system-harness"
 entityType: "Module"
 title: "System Harness"
-summary: "Bundled read-only system harness dataset, 15 specialist role blueprints, session presets, and deterministic prompt/topology compiler."
+summary: "Bundled read-only system harness dataset, 11-role inheritance graph, 7 deterministic workflows, and prompt/topology compiler."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-12-08"
+updated_at: "2026-12-09"
 unit: "SystemHarness"
 execution: "nonisolated"
 visibility: "package"
@@ -17,6 +17,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Compiler/DefaultSystemHarnessProvider.swift"
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Compiler/SystemHarnessDomainBridges.swift"
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Compiler/SystemHarnessPromptCompiler.swift"
+  - "Packages/AgenticFactoryKit/Sources/SystemHarness/Compiler/SystemHarnessRoleGraphResolver.swift"
+  - "Packages/AgenticFactoryKit/Sources/SystemHarness/Compiler/SystemHarnessWorkflowCatalog.swift"
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Loader/BundledSystemHarnessDatasetLoader.swift"
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Loader/SystemHarnessDatasetModels.swift"
   - "Packages/AgenticFactoryKit/Sources/SystemHarness/Loader/SystemHarnessTemplateRenderer.swift"
@@ -30,10 +32,10 @@ relations:
 ---
 # System Harness
 
-Bundled read-only system harness dataset, 15 specialist role blueprints, session presets, and deterministic prompt/topology compiler.
+Bundled read-only system harness dataset, 11-role inheritance graph (`SystemHarnessRoleGraphResolver`), 7 deterministic workflows (`SystemHarnessWorkflowCatalog`), and prompt/topology compiler.
 
 ## 1. Architectural Role
-- Packages default Markdown role prompts, 15 bundled role blueprints across 4 departments (Coordination, Research & Discovery, Engineering, QA & Audit), default `SystemHarnessSessionPreset`, tool schemas (`search_role_blueprints`, `delegate_subagent`, `complete_handoff`), and built-in slash command definitions inside `Bundle.module`.
+- Packages default Markdown role prompts, 11 bundled role blueprints (`coordinator` + 7 base roles incl. `debugger` + 3 subclasses `docs`, `security`, `perf`), 7 `AgentWorkflowDefinition` pipelines (`wf.discovery`, `wf.plan`, `wf.implement`, `wf.debug`, `wf.review`, `wf.qa`, `wf.browser`), default `SystemHarnessSessionPreset`, tool schemas (`search_role_blueprints`, `delegate_subagent`, `advance_phase`, `complete_handoff`), and built-in slash commands inside `Bundle.module`.
 - Compiles declarative Think / Decide / Execute harness graphs and role-scoped system prompts with byte-stable ordering for server KV-cache reuse, and serves in-memory role blueprint search without exposing internal role prompts.
 
 ## 2. Hard Invariants & Boundaries

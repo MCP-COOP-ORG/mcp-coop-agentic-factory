@@ -27,6 +27,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/SessionArtifactStore.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Persistence/SessionBlobStore.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AgentCatalogStorePruningTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AgentEventBusDomainEventsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AgentEventBusRateLimitTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/JSONLHandoffLedgerStoreTests.swift"

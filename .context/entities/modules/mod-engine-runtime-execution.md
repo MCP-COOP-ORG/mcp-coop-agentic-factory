@@ -28,6 +28,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor+SubagentFanOut.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/CognitiveNodeChainExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Runners/DecisionConsultationCoordinator.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/AdvancePhaseToolExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/AgentToolArgumentDecoder.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/AgentToolCallSummarizer.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/AgentToolDispatcher.swift"
@@ -45,6 +46,10 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/SearchRoleBlueprintsToolExecutor.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/ToolExecutionHookPipeline.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Tools/WriteFileToolExecutor.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Workflow/WorkflowInputValidator.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Workflow/WorkflowOutputValidator.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Workflow/WorkflowPhaseMachine.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Execution/Workflow/WorkflowPreActionRunner.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentCognitiveGraphAndForemanTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentReActLoopRunnerTests.swift"
@@ -55,6 +60,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/FileAndSearchToolExecutorsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HookPipelineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ToolSecurityAndShadowMicroVMTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/WorkflowPhaseEngineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ZeroTrustRuntimeIntegrationTests.swift"
 relations:
   - type: "USES"
@@ -83,8 +89,8 @@ relations:
 Executes `Think⇄Decide→Execute` cognitive chains, ReAct tool loops, parallel `AgentInstanceID` fan-out lanes, permission/build safety gates, and native coding tools.
 
 ## 1. Architectural Role
-- Dispatches validated tool calls (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`, `query_context`, `search_role_blueprints`, `delegate_subagent`, `complete_handoff`, browser actions, and MCP tools) via `AgentToolDispatcher`, `AgentToolCallSummarizer`, and `ToolExecutionHookPipeline`.
-- Executes concurrent `delegate_subagent` calls on parallel `withTaskGroup` lanes keyed by unique `AgentInstanceID` (`CognitiveNodeChainExecutor`) and serves `< 1 ms` in-memory `SearchRoleBlueprintsToolExecutor` and `QueryContextToolExecutor` lookups without disk I/O.
+- Dispatches validated tool calls (`read_file`, `write_file`, `edit_file`, `search_codebase`, `run_command`, `query_context`, `search_role_blueprints`, `delegate_subagent`, `advance_phase`, `complete_handoff`, browser actions, and MCP tools) via `AgentToolDispatcher`, `AgentToolCallSummarizer`, and `ToolExecutionHookPipeline`.
+- Executes deterministic `AgentWorkflowDefinition` phase pipelines (`WorkflowInputValidator`, `WorkflowPreActionRunner`, `WorkflowPhaseMachine`, `WorkflowOutputValidator`) for specialist roles while keeping `Coordinator` unrestricted, runs concurrent `delegate_subagent` calls on parallel `withTaskGroup` lanes (`CognitiveNodeChainExecutor`), and serves `< 1 ms` in-memory `SearchRoleBlueprintsToolExecutor` / `QueryContextToolExecutor` lookups.
 
 ## 2. Hard Invariants & Boundaries
 - Zero UI imports; all shell, filesystem, and network operations pass through `mod-engine-sandbox` authority, `CommandPermissionExecutionGate`, and `ParallelAuthorBuildGate` (blocking concurrent `swift build`/`swift test`/`xcodebuild` when `>= 2` write-capable authors are active).

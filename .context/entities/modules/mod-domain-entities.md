@@ -5,7 +5,7 @@ title: "Domain — Entities"
 summary: "Pure Sendable domain entities, recursive agent/handoff models, Context Graph v3.0 ontology, session/manifest models, and security policies."
 layer: "Domain"
 status: "active"
-updated_at: "2026-12-08"
+updated_at: "2026-12-09"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -24,6 +24,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentSessionEvent+Coding.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentSessionEvent.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentSessionManifest.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentWorkflowGraphModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AtMentionDomainModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/BrowserSandboxEntities.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ChatConveyorModels.swift"
@@ -56,6 +57,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/WorkspaceAuthority.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ActivityLogModelsAndManifestTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/AgentWorkflowGraphModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/CatalogsAndRoutingTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ChatConveyorModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ChatTimelineDomainTests.swift"
@@ -79,7 +81,7 @@ Owns pure `Sendable` value entities shared across all headless engines, reactive
 
 ## 1. Architectural Role
 - Defines session, conversation, LLM provider, MCP connector, harness catalog, `@`-mention, slash-command, and workspace authority models.
-- Models the unified recursive agent hierarchy (`AgentInstanceID`, `AgentInstanceDescriptor` with `parentAgentID` and `depth`, `SystemHarnessSessionPreset`, `SystemHarnessAgentRoleSpec`, `SubagentContextSlice`), blackboard handoffs (`HandoffEnvelope`, `HandoffChipProjection`), and full-name cognitive stages (`think` / `decide` / `execute`).
+- Models the unified recursive agent hierarchy (`AgentInstanceID`, `AgentInstanceDescriptor` with `parentAgentID` and `depth`, `SystemHarnessSessionPreset`, `SystemHarnessAgentRoleSpec`, `SubagentContextSlice`), deterministic role-workflow graphs (`AgentWorkflowDefinition`, `WorkflowPhaseSpec`, `WorkflowInputRequirement`, `WorkflowOutputRequirement`), project delegation depth (`ProjectResourceConfig.maxDelegationDepth`, default `1`), blackboard handoffs (`HandoffEnvelope`, `HandoffChipProjection`), and full-name cognitive stages (`think` / `decide` / `execute`).
 - Declares the closed Context Graph `v3.0` ontology (`ContextEntityKind`, `ContextArchitectureLayer`, `ContextRelationKind` edge matrix, `ContextWorkspaceManifest`, `ContextModuleBoundaryPassport`, and `ContextGraphSnapshot`).
 
 ## 2. Hard Invariants & Boundaries

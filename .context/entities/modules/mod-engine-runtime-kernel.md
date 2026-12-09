@@ -92,7 +92,7 @@ Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecy
 ## 2. Hard Invariants & Boundaries
 - Strictly nonisolated actor and facade boundary; forbids main-actor isolation, `MainActor.run`, UI frameworks, localized `AppStrings` (emits `RuntimeDiagnosticCode` only), and implicit global active-session reads.
 - Every recording, hook, handoff, checkpoint, path-claim, and cancellation call requires an explicit `sessionID`; `SessionHandoffBlackboard` and `SessionAgentTreeRegistry` never perform disk I/O inside `MutexBox` locks.
-- Enforces `maxDelegationDepth`, disjoint canonical `allowedRelativePaths` across parallel write-capable agents (or `.isolatedCoW`), bounded `<= 2`-round `AuthorVerifierSubgraphRunner` loops, and LRU eviction (`maxIdleLoadedSessions`) across kernel and blackboard RAM.
+- Enforces project-configured `maxDelegationDepth` (default `1`), disjoint canonical `allowedRelativePaths` across parallel write-capable agents (or `.isolatedCoW`), bounded `<= 2`-round `AuthorVerifierSubgraphRunner` loops, and LRU eviction (`maxIdleLoadedSessions`) across kernel and blackboard RAM.
 
 ## 3. State & Data Rules
 - Shares `SessionCatalogService` for deterministic JSONL/handoff replay, cascades `stopSubtree`/`sleepSubtree`/`dismissSubtree` down descendant agent trees while preserving `#H-N` envelopes, truncates rolled-back `#H-N` handoffs via `CheckoutUndoService`, and releases tree/path claims in `SessionLifecycleCoordinator.deleteSessionCompletely`.
