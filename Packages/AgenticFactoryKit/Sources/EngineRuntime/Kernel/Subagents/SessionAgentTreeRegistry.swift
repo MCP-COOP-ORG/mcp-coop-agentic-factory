@@ -77,6 +77,23 @@ package final class SessionAgentTreeRegistry: Sendable {
         sessions.read { map in map[sessionID]?.preset }
     }
 
+    /// Обновляет `maxDelegationDepth` в пресете сессии (например, из конфигурации проекта).
+    package func updateMaxDelegationDepth(sessionID: UUID, maxDelegationDepth: Int) {
+        let clamped = min(
+            AgentToolTokens.maxConfigurableDelegationDepth,
+            max(AgentToolTokens.minDelegationDepth, maxDelegationDepth)
+        )
+        let basePreset = sessionPreset(in: sessionID) ?? resolveEffectivePreset(explicitPreset: nil)
+        guard basePreset.maxDelegationDepth != clamped else { return }
+        _ = updateSessionPreset(
+            sessionID: sessionID,
+            preset: SystemHarnessSessionPreset(
+                rootRoleSlug: basePreset.rootRoleSlug,
+                maxDelegationDepth: clamped
+            )
+        )
+    }
+
     /// Возвращает идентификатор корневого агента сессии (или `.defaultRoot`, если сессия ещё не инициализирована).
     package func rootAgentID(in sessionID: UUID) -> AgentInstanceID {
         sessions.read { map in map[sessionID]?.rootAgentID ?? .defaultRoot }

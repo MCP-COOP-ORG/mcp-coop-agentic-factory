@@ -33,7 +33,7 @@ struct HandoffAuthorVerifierAndWatchdogTests {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
         let authority = try await env.kernel.bootstrapSession()
-        let service = try makeService(harness: env)
+        let service = try makeService(harness: env, maxDelegationDepthOverride: 2)
 
         let published = try await env.kernel.handoffBlackboard.publishAndPersist(
             HandoffPublishRequest(
@@ -95,7 +95,7 @@ struct HandoffAuthorVerifierAndWatchdogTests {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
         let authority = try await env.kernel.bootstrapSession()
-        let service = try makeService(harness: env)
+        let service = try makeService(harness: env, maxDelegationDepthOverride: 2)
 
         env.llmClient.enqueueEvents([
             .textDelta("Refactored service cleanly without calling complete_handoff."),
@@ -223,7 +223,7 @@ struct HandoffAuthorVerifierAndWatchdogTests {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
         let authority = try await env.kernel.bootstrapSession()
-        let service = try makeService(harness: env)
+        let service = try makeService(harness: env, maxDelegationDepthOverride: 2)
         let registry = service.agentTreeRegistry
         let root = registry.ensureRootInitialized(sessionID: authority.sessionID)
 
@@ -355,7 +355,10 @@ struct HandoffAuthorVerifierAndWatchdogTests {
         )
     }
 
-    private func makeService(harness: SubagentTestEnvironment) throws -> SubagentOrchestrationService {
+    private func makeService(
+        harness: SubagentTestEnvironment,
+        maxDelegationDepthOverride: Int? = nil
+    ) throws -> SubagentOrchestrationService {
         let model = LLMModelDescriptor(
             title: Fixtures.modelTitle,
             provider: Fixtures.provider,
@@ -385,7 +388,8 @@ struct HandoffAuthorVerifierAndWatchdogTests {
             mcpSessionPool: StubMCPSessionPool(),
             cancellationRegistry: harness.cancellationRegistry,
             workingContextTracker: harness.tracker,
-            uiBridge: bridge
+            uiBridge: bridge,
+            maxDelegationDepthOverride: maxDelegationDepthOverride
         )
     }
 }

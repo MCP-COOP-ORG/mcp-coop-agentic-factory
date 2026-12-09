@@ -15,6 +15,7 @@ extension AgentReActLoopRunner {
         var executedSteps: [ConversationAgentStepItem] = []
         var foremanState = ForemanTrackerState()
         var liveContextGraph: ContextGraphSnapshot
+        var phaseMachine: WorkflowPhaseMachine?
     }
 
     struct LoopToolContext {
@@ -50,21 +51,19 @@ extension AgentReActLoopRunner {
         var callIndex = 0
         while callIndex < toolCalls.count {
             let call = toolCalls[callIndex]
-            if let blockedResult = SlashCommandExecutionGate.interceptToolCallIfNeeded(
+            if await interceptReadOnlySlashGate(call, state: &state, context: context) {
+                callIndex += 1
+                continue
+            }
+
+            if let phaseCheck = await interceptDisallowedPhaseToolCall(
                 call,
-                blocksMutatingTools: context.blocksMutatingTools,
-                allowedReadOnlyMCPToolNames: context.readOnlyMCPToolNames,
-                systemHarnessProvider: systemHarnessProvider
+                state: &state,
+                context: context
             ) {
-                let gateStep = await DecisionConsultationCoordinator.emitReadOnlyGateStep(
-                    toolName: call.toolName,
-                    detailContent: blockedResult.content,
-                    onStepStarted: context.onStepStarted,
-                    onStepCompleted: context.onStepCompleted
-                )
-                state.executedSteps.append(gateStep)
-                await emitLoopCheckpoint(state: state, context: context)
-                state.conversationMessages.append(LLMChatMessage.toolResult(blockedResult))
+                if let escalation = phaseCheck.escalation {
+                    return (escalation, iterationWorkspaceToolResults)
+                }
                 callIndex += 1
                 continue
             }
@@ -95,7 +94,14 @@ extension AgentReActLoopRunner {
             )
         }
 
-        return (nil, iterationWorkspaceToolResults)
+        return (
+            applyWorkflowPhaseTransitionsIfNeeded(
+                calls: toolCalls,
+                workspaceResults: iterationWorkspaceToolResults,
+                state: &state
+            ),
+            iterationWorkspaceToolResults
+        )
     }
 
     private struct ToolCallSlice {
@@ -129,7 +135,8 @@ extension AgentReActLoopRunner {
                         blocksMutatingTools: context.blocksMutatingTools,
                         allowedReadOnlyMCPToolNames: context.readOnlyMCPToolNames,
                         systemHarnessProvider: systemHarnessProvider
-                    ) == nil
+                    ) == nil &&
+                    (state.phaseMachine?.isToolCallAllowed(candidate.toolName) ?? true)
             },
             callbacks: CognitiveNodeChainExecutor.WorkspaceChunkCallbacks(
                 onStepStarted: context.onStepStarted,
@@ -252,5 +259,97 @@ extension AgentReActLoopRunner {
             CognitiveNodeChainExecutor.elapsedMilliseconds(from: context.loopStartTime, using: context.loopClock),
             !state.allModifiedRelativePaths.isEmpty
         )
+    }
+
+    private func interceptReadOnlySlashGate(
+        _ call: AgentToolCall,
+        state: inout LoopToolMutableState,
+        context: LoopToolContext
+    ) async -> Bool {
+        guard let blockedResult = SlashCommandExecutionGate.interceptToolCallIfNeeded(
+            call,
+            blocksMutatingTools: context.blocksMutatingTools,
+            allowedReadOnlyMCPToolNames: context.readOnlyMCPToolNames,
+            systemHarnessProvider: systemHarnessProvider
+        ) else {
+            return false
+        }
+        let gateStep = await DecisionConsultationCoordinator.emitReadOnlyGateStep(
+            toolName: call.toolName,
+            detailContent: blockedResult.content,
+            onStepStarted: context.onStepStarted,
+            onStepCompleted: context.onStepCompleted
+        )
+        state.executedSteps.append(gateStep)
+        await emitLoopCheckpoint(state: state, context: context)
+        state.conversationMessages.append(LLMChatMessage.toolResult(blockedResult))
+        return true
+    }
+
+    private func interceptDisallowedPhaseToolCall(
+        _ call: AgentToolCall,
+        state: inout LoopToolMutableState,
+        context: LoopToolContext
+    ) async -> (intercepted: Bool, escalation: AgentReActLoopOutcome?)? {
+        guard var machine = state.phaseMachine,
+              !machine.isToolCallAllowed(call.toolName) else {
+            return nil
+        }
+        let outcome = machine
+            .recordViolation(
+                reason: "Disallowed tool '\(call.toolName)' in phase '\(machine.currentPhase.id.rawValue)'"
+            )
+        let remaining = switch outcome {
+        case let .correctiveError(rem, _): rem
+        case .escalate: 0
+        }
+        let message = machine.formatDisallowedToolMessage(toolName: call.toolName, remainingAttempts: remaining)
+        state.phaseMachine = machine
+
+        let errorToolResult = AgentToolResult(
+            toolCallID: call.id,
+            toolName: call.toolName,
+            content: message,
+            isError: true
+        )
+        let gateStep = await DecisionConsultationCoordinator.emitReadOnlyGateStep(
+            toolName: call.toolName,
+            detailContent: message,
+            onStepStarted: context.onStepStarted,
+            onStepCompleted: context.onStepCompleted
+        )
+        state.executedSteps.append(gateStep)
+        await emitLoopCheckpoint(state: state, context: context)
+        state.conversationMessages.append(LLMChatMessage.toolResult(errorToolResult))
+
+        if case let .escalate(reason) = outcome {
+            return (true, .failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)"))
+        }
+        return (true, nil)
+    }
+
+    private func applyWorkflowPhaseTransitionsIfNeeded(
+        calls: [AgentToolCall],
+        workspaceResults: [AgentToolResult],
+        state: inout LoopToolMutableState
+    ) -> AgentReActLoopOutcome? {
+        guard var machine = state.phaseMachine else {
+            return nil
+        }
+        let transition = machine.processToolResults(workspaceResults, calls: calls)
+        let stepViolation: WorkflowViolationOutcome? = if case .stayed = transition {
+            machine.recordStepCompleted()
+        } else {
+            nil
+        }
+        state.phaseMachine = machine
+
+        if case let .escalate(reason) = transition {
+            return .failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)")
+        }
+        if case let .escalate(reason) = stepViolation {
+            return .failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)")
+        }
+        return nil
     }
 }

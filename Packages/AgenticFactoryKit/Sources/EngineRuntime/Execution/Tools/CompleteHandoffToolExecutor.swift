@@ -87,52 +87,70 @@ struct CompleteHandoffToolExecutor: AgentToolExecuting, Sendable {
             argumentsJSON: argumentsJSON
         ) { args throws(AgentToolValidationError) in
             let validated = try Self.validatePayload(in: args)
-            let recipientID = hooks.resolveRecipientAgentID?(context.sessionID, context.actorTag)
-            let modifiedPaths = hooks.resolveModifiedPaths?(context.sessionID, context.actorTag) ?? []
-            let turnSequence = await hooks.resolveTurnSequence?(context.sessionID) ?? Tokens.defaultTurnSequence
-
-            let request = HandoffPublishRequest(
-                sessionID: context.sessionID,
-                authorAgentID: context.actorTag,
-                authorRoleSlug: context.actorTag.roleSlug,
-                recipientAgentID: recipientID,
-                status: validated.status,
-                headline: validated.headline,
-                summary: validated.summary,
-                exactAnchors: validated.exactAnchors,
-                openRisks: validated.openRisks,
-                modifiedRelativePaths: modifiedPaths,
-                turnSequence: turnSequence
-            )
-
-            let envelope: HandoffEnvelope
-            do {
-                envelope = try await handoffBlackboard.publishAndPersist(request)
-            } catch {
-                return errorResult(
-                    callID: callID,
-                    content: "\(Tokens.persistFailedPrefix)\(error.localizedDescription)"
+            if let workflow = systemHarnessProvider.resolvedWorkflow(for: context.actorTag) {
+                let outputInput = HandoffOutputValidationInput(
+                    status: validated.status,
+                    headline: validated.headline,
+                    summary: validated.summary,
+                    exactAnchors: validated.exactAnchors,
+                    openRisks: validated.openRisks
                 )
+                if let outputError = WorkflowOutputValidator.validate(
+                    outputInput,
+                    requirement: workflow.outputRequirement,
+                    workflowID: workflow.id
+                ) {
+                    throw AgentToolValidationError(outputError)
+                }
             }
+            return await publishValidatedHandoff(validated, callID: callID, context: context)
+        }
+    }
 
-            let projection = envelope.makeChipProjection()
-            let handoffEvent = AgentSessionEvent(
-                sessionID: context.sessionID,
-                actorTag: context.actorTag,
-                payload: .handoffPublished(projection: projection)
-            )
-            if let recordSessionEvent = hooks.recordSessionEvent {
-                await recordSessionEvent(handoffEvent)
-            } else if let eventBus {
-                await eventBus.publish(handoffEvent)
-            }
-            await hooks.onEnvelopePublished?(envelope)
+    private func publishValidatedHandoff(
+        _ validated: ValidatedHandoffPayload,
+        callID: String,
+        context: AgentToolExecutionContext
+    ) async -> AgentToolResult {
+        let recipientID = hooks.resolveRecipientAgentID?(context.sessionID, context.actorTag)
+        let modifiedPaths = hooks.resolveModifiedPaths?(context.sessionID, context.actorTag) ?? []
+        let turnSequence = await hooks.resolveTurnSequence?(context.sessionID) ?? Tokens.defaultTurnSequence
+        let request = HandoffPublishRequest(
+            sessionID: context.sessionID,
+            authorAgentID: context.actorTag,
+            authorRoleSlug: context.actorTag.roleSlug,
+            recipientAgentID: recipientID,
+            status: validated.status,
+            headline: validated.headline,
+            summary: validated.summary,
+            exactAnchors: validated.exactAnchors,
+            openRisks: validated.openRisks,
+            modifiedRelativePaths: modifiedPaths,
+            turnSequence: turnSequence
+        )
 
-            return successResult(
+        let envelope: HandoffEnvelope
+        do {
+            envelope = try await handoffBlackboard.publishAndPersist(request)
+        } catch {
+            return errorResult(
                 callID: callID,
-                content: Self.formatConfirmation(for: envelope)
+                content: "\(Tokens.persistFailedPrefix)\(error.localizedDescription)"
             )
         }
+
+        let handoffEvent = AgentSessionEvent(
+            sessionID: context.sessionID,
+            actorTag: context.actorTag,
+            payload: .handoffPublished(projection: envelope.makeChipProjection())
+        )
+        if let recordSessionEvent = hooks.recordSessionEvent {
+            await recordSessionEvent(handoffEvent)
+        } else if let eventBus {
+            await eventBus.publish(handoffEvent)
+        }
+        await hooks.onEnvelopePublished?(envelope)
+        return successResult(callID: callID, content: Self.formatConfirmation(for: envelope))
     }
 
     // MARK: - Строгая валидация полей конверта complete_handoff

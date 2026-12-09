@@ -75,4 +75,69 @@ extension AgentReActLoopRunner {
         let fallbackModule = routePolicy.initialStepModule
         return (fallbackModule, (fallbackModule == .execution) ? executionChain : thinkingChain)
     }
+
+    func runPendingWorkflowPreActionsIfNeeded(
+        state: inout LoopToolMutableState,
+        toolContext: AgentToolExecutionContext?,
+        onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void
+    ) async {
+        let runner = WorkflowPreActionRunner()
+        while var machine = state.phaseMachine, machine.needsPreActionsForCurrentPhase() {
+            let output = await runner.run(
+                phaseID: machine.currentPhase.id,
+                preActions: machine.currentPhase.preActions,
+                toolContext: toolContext
+            )
+            for logRecord in output.emittedLogs {
+                await onLogEmitted(logRecord)
+            }
+            if let contextBlock = output.contextBlock, !contextBlock.isEmpty {
+                state.conversationMessages.append(LLMChatMessage(role: .user, content: contextBlock))
+            }
+            machine.markPreActionsCompleted()
+            state.phaseMachine = machine
+        }
+    }
+
+    static func systemPromptWithPhaseDirective(
+        _ basePrompt: String?,
+        phaseMachine: WorkflowPhaseMachine?
+    ) -> String? {
+        guard let phaseMachine else {
+            return basePrompt
+        }
+        let directive = phaseMachine.formatActivePhaseDirective()
+        guard let trimmedBase = basePrompt?.trimmedNonEmpty else {
+            return directive
+        }
+        return "\(trimmedBase)\(AgentToolTokens.paragraphSeparator)\(directive)"
+    }
+
+    struct StepConfigBuildInput {
+        let iteration: Int
+        let activeModule: AgentModelModuleKind
+        let activeChain: [LLMModelDescriptor]
+        let setup: LoopSetup
+        let chains: LoopModelChains
+        let toolContext: AgentToolExecutionContext?
+        let mcpToolsByModule: [AgentModelModuleKind: [AgentToolDefinition]]
+        let phaseMachine: WorkflowPhaseMachine?
+    }
+
+    func buildStepConfig(_ input: StepConfigBuildInput) -> LoopIterationStepConfig {
+        let rawActiveTools = input.setup.baseWorkspaceTools
+            + ((input.toolContext != nil) ? (input.mcpToolsByModule[input.activeModule] ?? []) : [])
+        let activeTools = input.phaseMachine?.filterTools(rawActiveTools) ?? rawActiveTools
+        let effectiveSystemPrompt = Self.systemPromptWithPhaseDirective(
+            input.chains.systemPrompt,
+            phaseMachine: input.phaseMachine
+        )
+        return LoopIterationStepConfig(
+            iteration: input.iteration,
+            effectiveMaxIterations: input.setup.effectiveMaxIterations,
+            activeChain: input.activeChain,
+            systemPrompt: effectiveSystemPrompt,
+            activeTools: activeTools
+        )
+    }
 }

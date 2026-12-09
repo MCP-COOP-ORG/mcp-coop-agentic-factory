@@ -112,45 +112,69 @@ package struct DelegateSubagentToolExecutor: AgentToolExecuting, Sendable {
             callID: callID,
             argumentsJSON: argumentsJSON
         ) { args throws(AgentToolValidationError) in
-            let explicitAgentID = try Self.parseExplicitAgentID(in: args)
-            let rawAgent = try Self.resolveTargetRoleOrIdentifier(
-                in: args,
-                explicitAgentID: explicitAgentID,
+            let command = try Self.buildDelegationCommand(
+                callID: callID,
+                args: args,
+                context: context,
                 systemHarnessProvider: systemHarnessProvider
             )
-            let objective = try AgentToolArgumentDecoder.requireString(AgentToolTokens.objectiveParam, in: args)
-            let parsedNodeIDs = Self.parseListOrDelimited(key: AgentToolTokens.targetContextNodesParam, in: args)
-            let parsedAllowedPaths = Self.parseListOrDelimited(key: AgentToolTokens.allowedPathsParam, in: args)
-            let inputHandoffIDs = try Self.parseInputHandoffIDs(in: args)
-            let verifierAgent = AgentToolArgumentDecoder.optionalString(
-                AgentToolTokens.verifierAgentIDParam,
-                in: args
-            )?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let workspaceMode = try Self.parseWorkspaceMode(in: args)
-            let skillParameters = try Self.parseSkillParameters(in: args)
-            let resetContext = AgentToolArgumentDecoder.optionalBool(
-                AgentToolTokens.resetContextParam,
-                in: args,
-                default: false
-            )
-
-            return await orchestrator.executeDelegation(
-                SubagentDelegationCommand(
-                    callID: callID,
-                    rawAgentIdentifier: rawAgent,
-                    explicitAgentID: explicitAgentID,
-                    objective: objective,
-                    targetContextNodeIDs: parsedNodeIDs,
-                    allowedRelativePaths: parsedAllowedPaths,
-                    inputHandoffIDs: inputHandoffIDs,
-                    verifierAgentIdentifier: (verifierAgent?.isEmpty == true) ? nil : verifierAgent,
-                    workspaceMode: workspaceMode,
-                    skillParameters: skillParameters,
-                    resetContext: resetContext,
-                    parentContext: context
-                )
-            )
+            if let validationError = validateWorkflowInput(for: command) {
+                return errorResult(callID: callID, content: validationError)
+            }
+            return await orchestrator.executeDelegation(command)
         }
+    }
+
+    private func validateWorkflowInput(for command: SubagentDelegationCommand) -> String? {
+        guard let targetSpec = systemHarnessProvider.resolveRoleBlueprint(by: command.rawAgentIdentifier) else {
+            return nil
+        }
+        let targetAgentID = AgentInstanceID(roleSlug: targetSpec.roleSlug)
+        let workflow = systemHarnessProvider.resolvedWorkflow(for: targetAgentID)
+        return WorkflowInputValidator.validate(command: command, roleSpec: targetSpec, workflow: workflow)
+    }
+
+    private static func buildDelegationCommand(
+        callID: String,
+        args: [String: Any],
+        context: AgentToolExecutionContext,
+        systemHarnessProvider: any SystemHarnessProviding
+    ) throws(AgentToolValidationError) -> SubagentDelegationCommand {
+        let explicitAgentID = try parseExplicitAgentID(in: args)
+        let rawAgent = try resolveTargetRoleOrIdentifier(
+            in: args,
+            explicitAgentID: explicitAgentID,
+            systemHarnessProvider: systemHarnessProvider
+        )
+        let objective = try AgentToolArgumentDecoder.requireString(AgentToolTokens.objectiveParam, in: args)
+        let parsedNodeIDs = parseListOrDelimited(key: AgentToolTokens.targetContextNodesParam, in: args)
+        let parsedAllowedPaths = parseListOrDelimited(key: AgentToolTokens.allowedPathsParam, in: args)
+        let inputHandoffIDs = try parseInputHandoffIDs(in: args)
+        let verifierAgent = AgentToolArgumentDecoder.optionalString(
+            AgentToolTokens.verifierAgentIDParam,
+            in: args
+        )?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let workspaceMode = try parseWorkspaceMode(in: args)
+        let skillParameters = try parseSkillParameters(in: args)
+        let resetContext = AgentToolArgumentDecoder.optionalBool(
+            AgentToolTokens.resetContextParam,
+            in: args,
+            default: false
+        )
+        return SubagentDelegationCommand(
+            callID: callID,
+            rawAgentIdentifier: rawAgent,
+            explicitAgentID: explicitAgentID,
+            objective: objective,
+            targetContextNodeIDs: parsedNodeIDs,
+            allowedRelativePaths: parsedAllowedPaths,
+            inputHandoffIDs: inputHandoffIDs,
+            verifierAgentIdentifier: (verifierAgent?.isEmpty == true) ? nil : verifierAgent,
+            workspaceMode: workspaceMode,
+            skillParameters: skillParameters,
+            resetContext: resetContext,
+            parentContext: context
+        )
     }
 
     /// Разбирает строку идентификаторов узлов или относительных путей, разделённых запятыми, точками с запятой или

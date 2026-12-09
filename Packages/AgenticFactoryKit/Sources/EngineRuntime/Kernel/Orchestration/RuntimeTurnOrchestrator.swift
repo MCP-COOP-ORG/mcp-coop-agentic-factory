@@ -51,6 +51,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
     package var projectID: UUID?
     package var projectName: String
     package var existingChangedFiles: [AgentChangedFileItem]
+    package var maxDelegationDepth: Int
 
     package init(
         sessionID: UUID,
@@ -76,7 +77,8 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         customHooks: [AgentHookDescriptor] = [],
         projectID: UUID? = nil,
         projectName: String = SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
-        existingChangedFiles: [AgentChangedFileItem] = []
+        existingChangedFiles: [AgentChangedFileItem] = [],
+        maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth
     ) {
         self.sessionID = sessionID
         self.userPromptEventID = userPromptEventID
@@ -102,6 +104,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         self.projectID = projectID
         self.projectName = projectName
         self.existingChangedFiles = existingChangedFiles
+        self.maxDelegationDepth = maxDelegationDepth
     }
 }
 
@@ -231,6 +234,10 @@ package final class RuntimeTurnOrchestrator: Sendable {
         }
 
         let decisionChain = Self.resolveDecisionChain(for: input.actorTag, in: input.modelCatalog)
+        agentTreeRegistry.updateMaxDelegationDepth(
+            sessionID: input.sessionID,
+            maxDelegationDepth: input.maxDelegationDepth
+        )
         let manifest = Self.resolveManifest(for: input.actorTag, in: input.agentCatalog, using: systemHarnessProvider)
         let permissionGate = makePermissionGate(for: input, decisionChain: decisionChain)
         let toolDispatcher = makeToolDispatcher(

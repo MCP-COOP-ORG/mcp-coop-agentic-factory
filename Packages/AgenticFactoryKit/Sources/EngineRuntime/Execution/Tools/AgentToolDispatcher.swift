@@ -328,7 +328,8 @@ package struct AgentToolDispatcher: AgentToolDispatching, Sendable {
                 )
             ),
             QueryContextToolExecutor(),
-            SearchRoleBlueprintsToolExecutor(systemHarnessProvider: config.systemHarnessProvider)
+            SearchRoleBlueprintsToolExecutor(systemHarnessProvider: config.systemHarnessProvider),
+            AdvancePhaseToolExecutor(systemHarnessProvider: config.systemHarnessProvider)
         ]
     }
 }

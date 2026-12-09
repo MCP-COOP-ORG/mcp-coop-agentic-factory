@@ -179,10 +179,7 @@ package struct AgentReActLoopRunner: Sendable {
         let hasSeparateExecutionChain = !chains.executionChain
             .isEmpty && (chains.executionChain != chains.thinkingChain)
         let resolvedSessionID = toolContext?.sessionID ?? UUID()
-        var loopState = LoopToolMutableState(
-            conversationMessages: setup.initialConversation,
-            liveContextGraph: toolContext?.contextGraphSnapshot ?? .empty
-        )
+        var loopState = makeInitialLoopState(actorTag: actorTag, setup: setup, toolContext: toolContext)
 
         for iteration in SystemHarnessCognitiveRoutePolicy.initialStepIndex ... setup.effectiveMaxIterations {
             let (activeModule, activeChain) = resolveStepModuleAndChain(
@@ -190,9 +187,17 @@ package struct AgentReActLoopRunner: Sendable {
                 thinkingChain: chains.thinkingChain, executionChain: chains.executionChain
             )
             await callbacks.onActiveModuleChanged?(activeModule)
+            await runPendingWorkflowPreActionsIfNeeded(
+                state: &loopState, toolContext: toolContext, onLogEmitted: callbacks.onLogEmitted
+            )
 
-            let activeTools = setup.baseWorkspaceTools
-                + ((toolContext != nil) ? (mcpToolsByModule[activeModule] ?? []) : [])
+            let stepConfig = buildStepConfig(
+                StepConfigBuildInput(
+                    iteration: iteration, activeModule: activeModule, activeChain: activeChain,
+                    setup: setup, chains: chains, toolContext: toolContext,
+                    mcpToolsByModule: mcpToolsByModule, phaseMachine: loopState.phaseMachine
+                )
+            )
             let loopContext = makeLoopContext(
                 LoopContextBuildInput(
                     sessionID: resolvedSessionID, actorTag: actorTag, activeModule: activeModule,
@@ -202,10 +207,6 @@ package struct AgentReActLoopRunner: Sendable {
                     loopClock: loopClock, loopStartTime: loopStartTime, callbacks: callbacks
                 )
             )
-            let stepConfig = LoopIterationStepConfig(
-                iteration: iteration, effectiveMaxIterations: setup.effectiveMaxIterations,
-                activeChain: activeChain, systemPrompt: chains.systemPrompt, activeTools: activeTools
-            )
             if let terminalOutcome = await runLoopIteration(
                 config: stepConfig, state: &loopState, context: loopContext,
                 onPartialStepReset: callbacks.onPartialStepReset
@@ -213,10 +214,37 @@ package struct AgentReActLoopRunner: Sendable {
                 return terminalOutcome
             }
         }
+        return await finalizeLoopTail(
+            state: loopState,
+            loopStartTime: loopStartTime,
+            loopClock: loopClock,
+            callbacks: callbacks
+        )
+    }
+
+    private func makeInitialLoopState(
+        actorTag: AgentActorTag,
+        setup: LoopSetup,
+        toolContext: AgentToolExecutionContext?
+    ) -> LoopToolMutableState {
+        LoopToolMutableState(
+            conversationMessages: setup.initialConversation,
+            liveContextGraph: toolContext?.contextGraphSnapshot ?? .empty,
+            phaseMachine: systemHarnessProvider.resolvedWorkflow(for: actorTag)
+                .map { WorkflowPhaseMachine(workflow: $0) }
+        )
+    }
+
+    private func finalizeLoopTail(
+        state: LoopToolMutableState,
+        loopStartTime: ContinuousClock.Instant,
+        loopClock: ContinuousClock,
+        callbacks: LoopCallbacks
+    ) async -> AgentReActLoopOutcome {
         let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: loopStartTime, using: loopClock)
         return await DecisionConsultationCoordinator.finalizeTurnOutcome(
-            accumulatedResponse: loopState.totalAccumulatedResponse,
-            modifiedRelativePaths: loopState.allModifiedRelativePaths, executedSteps: loopState.executedSteps,
+            accumulatedResponse: state.totalAccumulatedResponse,
+            modifiedRelativePaths: state.allModifiedRelativePaths, executedSteps: state.executedSteps,
             totalDurationMilliseconds: loopTotalDurationMs, onChunkEmitted: callbacks.onChunkEmitted,
             onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated
         )
@@ -265,7 +293,7 @@ package struct AgentReActLoopRunner: Sendable {
         let iterationMultiplier: Int
     }
 
-    private struct LoopSetup {
+    struct LoopSetup {
         let initialConversation: [LLMChatMessage]
         let userObjectiveSummary: String
         let routePolicy: SystemHarnessCognitiveRoutePolicy
