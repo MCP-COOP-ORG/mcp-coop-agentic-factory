@@ -1,0 +1,709 @@
+/*
+ * SSOT Design Tokens — MCP COOP · Agentic Factory
+ * Derived directly from DesignSystem/Tokens/Themes/{LightTheme,WarmGraphiteTheme}.swift
+ * Edit this single file to re-theme both the landing pages and Starlight documentation.
+ */
+
+:root {
+  /* ─── Typography (Apple-inspired system stack + crisp monospace) ─── */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* Type scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: clamp(1.45rem, 2.1vw, 1.8rem);
+  --text-3xl: clamp(1.85rem, 3.1vw, 2.5rem);
+  --text-hero: clamp(2.4rem, 5vw, 4.1rem);
+
+  /* Unified Layout & Header Dimensions (pixel-identical across / and /docs/) */
+  --container-max: 1180px;
+  --header-max: 1360px;
+  --header-height: 80px;
+  --sl-nav-height: 80px;
+  --sl-nav-pad-x: 2rem;
+  --sl-nav-pad-y: 0px;
+  --sl-content-width: 48rem;
+  --control-height: 36px;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-9: 2.25rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radii (macOS 26 Tahoe feel) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Transitions */
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-base: 260ms;
+}
+
+@media (max-width: 800px) {
+  :root {
+    --header-height: 64px;
+    --sl-nav-height: 64px;
+    --sl-nav-pad-x: 1rem;
+    --control-height: 32px;
+  }
+}
+
+/* ─── Light Theme (LightTheme.swift: #F5F5F5 + warm elevated paper) ─── */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --surface-window: #F5F5F5;
+  --surface-content: #FFFFFF;
+  --surface-elevated: #F8F5F0;
+  --surface-input: #F3EFE8;
+  --surface-glass: rgba(245, 245, 245, 0.94);
+  --surface-hover: rgba(24, 24, 27, 0.05);
+  --surface-selected: rgba(47, 93, 124, 0.11);
+
+  --text-primary: #18181B;
+  --text-secondary: #525660;
+  --text-muted: #7C828E;
+  --text-on-accent: #FFFFFF;
+
+  --border-subtle: rgba(24, 24, 27, 0.11);
+  --border-hover: rgba(24, 24, 27, 0.24);
+  --divider: rgba(24, 24, 27, 0.08);
+
+  --accent-primary: #2F5D7C;
+  --accent-primary-hover: #254B65;
+  --accent-blue: #007AFF;
+  --accent-violet: #6D4FD6;
+  --accent-teal: #0D9488;
+  --status-success: #169C52;
+  --status-info: #1C74DA;
+  --status-warning: #CC840E;
+  --status-error: #D63630;
+
+  --grid-line: rgba(24, 24, 27, 0.045);
+  --grid-line-major: rgba(24, 24, 27, 0.085);
+  --hero-glow: radial-gradient(60% 50% at 50% 0%, rgba(47, 93, 124, 0.12) 0%, rgba(0, 122, 255, 0.04) 48%, transparent 100%);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+  --shadow-elevated: 0 12px 36px rgba(24, 24, 27, 0.09);
+
+  /* Starlight Theme Bridge (SSOT -> Starlight) */
+  --sl-font: var(--font-sans);
+  --sl-font-mono: var(--font-mono);
+  --sl-color-white: #18181B;
+  --sl-color-gray-1: #27272A;
+  --sl-color-gray-2: #3F3F46;
+  --sl-color-gray-3: #646872;
+  --sl-color-gray-4: #989DA8;
+  --sl-color-gray-5: #D4D4D8;
+  --sl-color-gray-6: #EFECE6;
+  --sl-color-gray-7: #F5F5F5;
+  --sl-color-black: #F5F5F5;
+  --sl-color-bg: var(--surface-window);
+  --sl-color-bg-nav: var(--surface-glass);
+  --sl-color-bg-sidebar: var(--surface-window);
+  --sl-color-bg-inline-code: var(--surface-input);
+  --sl-color-hairline-light: var(--divider);
+  --sl-color-hairline: var(--border-subtle);
+  --sl-color-accent-low: rgba(47, 93, 124, 0.14);
+  --sl-color-accent: var(--accent-primary);
+  --sl-color-accent-high: #1D435C;
+  --sl-color-text-accent: var(--accent-primary);
+  --sl-color-text-invert: #FFFFFF;
+
+  /* Muted, refined Starlight Aside palettes (replaces loud neon stock colors) */
+  --sl-color-blue-low: rgba(47, 93, 124, 0.08);
+  --sl-color-blue: #2F5D7C;
+  --sl-color-blue-high: #1D435C;
+  --sl-color-purple-low: rgba(109, 79, 214, 0.07);
+  --sl-color-purple: #6D4FD6;
+  --sl-color-purple-high: #4C33A8;
+  --sl-color-orange-low: rgba(204, 132, 14, 0.09);
+  --sl-color-orange: #B8740A;
+  --sl-color-orange-high: #855206;
+  --sl-color-red-low: rgba(214, 54, 48, 0.08);
+  --sl-color-red: #D63630;
+  --sl-color-red-high: #9E2420;
+}
+
+/* ─── Warm Graphite Theme (WarmGraphiteTheme.swift: #272822) ─── */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface-window: #272822;
+  --surface-content: #272824;
+  --surface-elevated: #30322C;
+  --surface-input: #1E1F1C;
+  --surface-glass: rgba(39, 40, 34, 0.94);
+  --surface-hover: rgba(255, 255, 255, 0.07);
+  --surface-selected: rgba(91, 147, 182, 0.2);
+
+  --text-primary: #F8F8F6;
+  --text-secondary: rgba(255, 255, 255, 0.68);
+  --text-muted: rgba(255, 255, 255, 0.44);
+  --text-on-accent: #101518;
+
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --border-hover: rgba(255, 255, 255, 0.26);
+  --divider: #3A3C36;
+
+  --accent-primary: #5B93B6;
+  --accent-primary-hover: #71A8CA;
+  --accent-blue: #0A84FF;
+  --accent-violet: #A78BFA;
+  --accent-teal: #2DD4BF;
+  --status-success: #4AC97E;
+  --status-info: #5EA8F8;
+  --status-warning: #EEB648;
+  --status-error: #F2645C;
+
+  --grid-line: rgba(255, 255, 255, 0.035);
+  --grid-line-major: rgba(255, 255, 255, 0.07);
+  --hero-glow: radial-gradient(60% 50% at 50% 0%, rgba(91, 147, 182, 0.18) 0%, rgba(10, 132, 255, 0.05) 48%, transparent 100%);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24), 0 10px 28px rgba(0, 0, 0, 0.22);
+  --shadow-elevated: 0 20px 52px rgba(0, 0, 0, 0.42);
+
+  /* Starlight Theme Bridge (SSOT -> Starlight) */
+  --sl-font: var(--font-sans);
+  --sl-font-mono: var(--font-mono);
+  --sl-color-white: #F8F8F6;
+  --sl-color-gray-1: #E4E4E0;
+  --sl-color-gray-2: #B8B9B2;
+  --sl-color-gray-3: #8E9088;
+  --sl-color-gray-4: #5C5E56;
+  --sl-color-gray-5: #3A3C36;
+  --sl-color-gray-6: #30322C;
+  --sl-color-gray-7: #272822;
+  --sl-color-black: #272822;
+  --sl-color-bg: var(--surface-window);
+  --sl-color-bg-nav: var(--surface-glass);
+  --sl-color-bg-sidebar: var(--surface-window);
+  --sl-color-bg-inline-code: var(--surface-input);
+  --sl-color-hairline-light: var(--divider);
+  --sl-color-hairline: var(--border-subtle);
+  --sl-color-accent-low: rgba(91, 147, 182, 0.22);
+  --sl-color-accent: #5B93B6;
+  --sl-color-accent-high: #9BC7E3;
+  --sl-color-text-accent: #8EC0DF;
+  --sl-color-text-invert: #0F1417;
+
+  /* Muted, refined Starlight Aside palettes in Warm Graphite */
+  --sl-color-blue-low: rgba(91, 147, 182, 0.12);
+  --sl-color-blue: #5B93B6;
+  --sl-color-blue-high: #B8DCF2;
+  --sl-color-purple-low: rgba(167, 139, 250, 0.11);
+  --sl-color-purple: #A78BFA;
+  --sl-color-purple-high: #DDD0FE;
+  --sl-color-orange-low: rgba(238, 182, 72, 0.12);
+  --sl-color-orange: #EEB648;
+  --sl-color-orange-high: #F9DF9E;
+  --sl-color-red-low: rgba(242, 100, 92, 0.12);
+  --sl-color-red: #F2645C;
+  --sl-color-red-high: #FAC2BE;
+}
+
+/* Blueprint engineering grid utility */
+.blueprint-surface {
+  background-color: var(--surface-window);
+  background-image:
+    var(--hero-glow),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-line-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line-major) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    24px 24px,
+    24px 24px,
+    120px 120px,
+    120px 120px;
+}
+
+/* Universal [hidden] guard */
+[hidden] {
+  display: none !important;
+}
+
+/* ─── Starlight Global Polish & Layout Fixes ─── */
+header.header {
+  height: var(--header-height) !important;
+  padding: 0 var(--sl-nav-pad-x) !important;
+  background-color: var(--surface-glass) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid var(--divider);
+  isolation: isolate;
+}
+
+/* Match Starlight mobile menu button to landing .icon-btn */
+starlight-menu-button button {
+  background-color: var(--surface-content) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
+  width: var(--control-height) !important;
+  height: var(--control-height) !important;
+  top: calc((var(--sl-nav-height) - var(--control-height)) / 2) !important;
+}
+
+/* Prevent scrolled headings/tables from bleeding behind mobile "On this page" bar */
+mobile-starlight-toc nav {
+  background-color: var(--surface-glass) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--divider) !important;
+}
+
+/* Apple Developer Docs / macOS 26 style left sidebar (no heavy colored slab) */
+.sidebar-pane {
+  background-color: var(--surface-window) !important;
+  border-inline-end: 1px solid var(--divider) !important;
+}
+
+.sidebar-content {
+  padding: 1.25rem 0.9rem 3rem !important;
+}
+
+.sidebar-content ul.top-level > li + li {
+  margin-top: 1rem;
+}
+
+.sidebar-content summary {
+  padding: 0.35rem 0.65rem !important;
+  border-radius: var(--radius-sm);
+}
+
+.sidebar-content summary .large {
+  font-size: 0.72rem !important;
+  font-weight: 650 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted) !important;
+}
+
+.sidebar-content ul ul,
+.sidebar-content ul ul li {
+  border-inline-start: none !important;
+}
+
+.sidebar-content ul ul {
+  margin-inline-start: 0 !important;
+  padding-inline-start: 0.25rem !important;
+  margin-top: 0.2rem;
+}
+
+.sidebar-content a {
+  display: block;
+  padding: 0.36rem 0.7rem !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: 0.86rem !important;
+  line-height: 1.4 !important;
+  color: var(--text-secondary) !important;
+  transition:
+    background-color var(--duration-fast) var(--ease-apple),
+    color var(--duration-fast) var(--ease-apple);
+}
+
+.sidebar-content a:hover {
+  background-color: var(--surface-hover) !important;
+  color: var(--text-primary) !important;
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background-color: var(--surface-selected) !important;
+  color: var(--sl-color-accent-high) !important;
+  font-weight: 600 !important;
+}
+
+.docs-reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: 0;
+  z-index: 100;
+  background: var(--accent-primary);
+  transition: width 80ms linear;
+}
+
+/* ─── Apple / Stripe Best-Practice Docs Typography ─── */
+.content-panel h1[id="_top"] {
+  font-size: clamp(1.95rem, 3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  text-wrap: balance;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
+.sl-markdown-content {
+  font-size: 1.02rem;
+  line-height: 1.76;
+  letter-spacing: -0.006em;
+  color: var(--sl-color-gray-1);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+
+.sl-markdown-content p {
+  margin-top: 1.05rem;
+  margin-bottom: 1.05rem;
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+.sl-markdown-content h4 {
+  scroll-margin-top: calc(var(--header-height) + 28px);
+}
+
+.sl-markdown-content :is(h2, h3, h4):target {
+  animation: target-flash 1.6s var(--ease-apple);
+  border-radius: 6px;
+}
+
+@keyframes target-flash {
+  0% {
+    background-color: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.sl-markdown-content h2 {
+  margin-top: 2.75rem !important;
+  margin-bottom: 0.9rem !important;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--divider);
+  font-size: 1.45rem;
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.022em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.sl-markdown-content h3 {
+  margin-top: 2rem !important;
+  margin-bottom: 0.65rem !important;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.sl-markdown-content h4 {
+  margin-top: 1.5rem !important;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.sl-markdown-content ul,
+.sl-markdown-content ol {
+  padding-inline-start: 1.45rem;
+  margin-block: 1rem;
+}
+
+.sl-markdown-content li {
+  margin-block: 0.45rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.sl-markdown-content strong {
+  font-weight: 640;
+  color: var(--text-primary);
+}
+
+.sl-markdown-content a {
+  color: var(--sl-color-text-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: text-decoration-color var(--duration-fast) var(--ease-apple);
+}
+
+.sl-markdown-content a:hover {
+  text-decoration-color: currentColor;
+}
+
+.sl-markdown-content :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.14rem 0.42rem;
+  border-radius: 6px;
+  background: var(--surface-input);
+  border: 1px solid var(--divider);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.sl-markdown-content pre {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.88rem;
+  line-height: 1.62;
+}
+
+.sl-markdown-content hr {
+  border: 0;
+  border-top: 1px solid var(--divider);
+  margin-block: 2.25rem;
+}
+
+/* Clean, aligned, spacious tables (single native table layout, generous cell padding) */
+.sl-markdown-content table {
+  display: table !important;
+  width: 100% !important;
+  margin-block: 1.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  background: var(--surface-content);
+}
+
+.sl-markdown-content thead {
+  display: table-header-group !important;
+  background: var(--surface-elevated);
+}
+
+.sl-markdown-content tbody {
+  display: table-row-group !important;
+}
+
+.sl-markdown-content th {
+  font-weight: 640;
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.sl-markdown-content th,
+.sl-markdown-content td {
+  padding: 0.85rem 1.15rem !important;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: none;
+  border-bottom: 1px solid var(--divider);
+  vertical-align: top;
+}
+
+.sl-markdown-content tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sl-markdown-content th:first-child,
+.sl-markdown-content td:first-child {
+  width: 28%;
+  min-width: 165px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .sl-markdown-content table {
+    display: block !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+.sl-markdown-content .starlight-aside {
+  margin-block: 1.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  border-inline-start-width: 3px;
+  padding: 1rem 1.25rem;
+  font-size: 0.94rem;
+  line-height: 1.66;
+}
+
+.sl-markdown-content .starlight-aside code {
+  background: var(--surface-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Borderless, minimal Apple/Vercel-style Prev/Next pagination (no stacked boxed tiles) */
+footer.astro-3yyafb3n,
+.main-pane footer {
+  margin-top: 1.25rem !important;
+  padding-top: 0 !important;
+  gap: 0.75rem !important;
+}
+
+.pagination-links a {
+  padding: 0.65rem 0.9rem !important;
+  border-radius: var(--radius-sm) !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  min-height: 0 !important;
+  transition:
+    background-color var(--duration-fast) var(--ease-apple),
+    border-color var(--duration-fast) var(--ease-apple);
+}
+
+.pagination-links a:hover {
+  background: var(--surface-hover) !important;
+  border-color: var(--divider) !important;
+}
+
+.pagination-links .link-title {
+  font-size: 0.92rem !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+}
+
+/* Mermaid vector diagrams — large, crisp, interactive zoom lightbox */
+.mermaid-diagram {
+  margin: var(--space-7) 0;
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-content);
+  border: 1px solid var(--border-subtle);
+  cursor: zoom-in;
+  transition: border-color var(--duration-fast) var(--ease-apple);
+}
+
+.mermaid-diagram:hover {
+  border-color: var(--accent-primary);
+}
+
+.mermaid-diagram__canvas {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  justify-content: flex-start;
+  padding-bottom: var(--space-2);
+}
+
+.mermaid-diagram__canvas svg {
+  min-width: 680px;
+  max-width: none !important;
+  height: auto !important;
+  margin-inline: auto;
+}
+
+.mermaid-diagram__hint {
+  margin-top: var(--space-2);
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.mermaid-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: rgba(12, 13, 12, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.mermaid-lightbox__toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-content);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-elevated);
+}
+
+.mermaid-lightbox__btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 0.65rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mermaid-lightbox__btn:hover {
+  border-color: var(--accent-primary);
+}
+
+.mermaid-lightbox__level {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  min-width: 44px;
+  text-align: center;
+}
+
+.mermaid-lightbox__viewport {
+  width: min(94vw, 1380px);
+  height: 82vh;
+  overflow: auto;
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+  background: var(--surface-content);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.mermaid-lightbox__stage {
+  margin: auto;
+  transform-origin: center center;
+  transition: transform 140ms ease;
+}
+
+.mermaid-lightbox__stage svg {
+  width: min(86vw, 1220px) !important;
+  max-width: none !important;
+  height: auto !important;
+  display: block;
+}

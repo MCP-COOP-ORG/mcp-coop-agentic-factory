@@ -1,0 +1,510 @@
+---
+import "../styles/tokens.css";
+import "../styles/landing.css";
+import { SITE_CONFIG, getLocalizedPath, type Locale } from "../config/site";
+import { LANDING_COPY } from "../i18n/landing";
+import SeoHead from "./SeoHead.astro";
+import LiteYouTube from "./LiteYouTube.astro";
+import AgentPipeline from "./AgentPipeline.astro";
+import Icon, { type IconName } from "./Icon.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = LANDING_COPY[locale];
+const enHref = getLocalizedPath("en", "/");
+const ruHref = getLocalizedPath("ru", "/");
+const docsHomeHref = getLocalizedPath(locale, "/docs/");
+const hasDmg = Boolean(SITE_CONFIG.release.dmgUrl);
+const primaryCtaHref = SITE_CONFIG.release.dmgUrl ?? SITE_CONFIG.socials.github;
+const primaryCtaLabel = hasDmg
+  ? `${copy.hero.primaryCtaDmg}${SITE_CONFIG.release.version ? ` v${SITE_CONFIG.release.version}` : ""}`
+  : copy.hero.primaryCtaGithub;
+
+const specIcons: IconName[] = ["bolt", "shield", "plug", "palette"];
+const bentoIcons: Record<string, IconName> = {
+  "cognitive-engine": "cpu",
+  "zero-trust": "shield",
+  "harness-mcp": "layers",
+  "context-graph": "graph",
+  "native-ui": "layout",
+};
+const docIcons: Record<string, IconName> = {
+  "01": "layout",
+  "02": "cpu",
+  "03": "plug",
+  "04": "graph",
+  "05": "shield",
+  "06": "sliders",
+  "07": "code",
+};
+
+const activeSocials = [
+  { label: "GitHub", href: SITE_CONFIG.socials.github },
+  SITE_CONFIG.socials.youtube ? { label: "YouTube", href: SITE_CONFIG.socials.youtube } : null,
+  SITE_CONFIG.socials.telegram ? { label: "Telegram", href: SITE_CONFIG.socials.telegram } : null,
+  SITE_CONFIG.socials.x ? { label: "X", href: SITE_CONFIG.socials.x } : null,
+  SITE_CONFIG.socials.discord ? { label: "Discord", href: SITE_CONFIG.socials.discord } : null,
+].filter((item): item is { label: string; href: string } => item !== null);
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <SeoHead
+      locale={locale}
+      title={copy.seo.title}
+      description={copy.seo.description}
+      keywords={copy.seo.keywords}
+    />
+    <script is:inline>
+      // Prevent theme flash (FOUC) and stay 100% synced with Starlight's `starlight-theme` key
+      (function applyInitialTheme() {
+        const stored = localStorage.getItem("starlight-theme");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const theme = stored === "light" || stored === "dark" ? stored : prefersDark ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-container site-header__inner">
+        <a href={getLocalizedPath(locale, "/")} class="brand-link" aria-label={`${SITE_CONFIG.brandName} · ${SITE_CONFIG.brandSubtitle}`}>
+          <img
+            src="/icons/welcome-blueprint.png"
+            alt={`${SITE_CONFIG.brandName} ${SITE_CONFIG.brandSubtitle}`}
+            class="brand-blueprint"
+          />
+          <img
+            src={SITE_CONFIG.logos.mark}
+            alt={SITE_CONFIG.brandName}
+            width="26"
+            height="26"
+            class="brand-compact-mark"
+          />
+          <span class="brand-compact-name">{SITE_CONFIG.brandName}</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="#walkthrough">{copy.nav.walkthrough}</a>
+          <a href="#capabilities">{copy.nav.features}</a>
+          <a href="#workflow">{copy.nav.workflow}</a>
+          <a href={docsHomeHref}>{copy.nav.docs}</a>
+          <a href="#community">{copy.nav.community}</a>
+        </nav>
+
+        <div class="header-controls">
+          <div class="lang-switch" role="group" aria-label="Language switcher">
+            <a
+              href={enHref}
+              hreflang="en"
+              class:list={["lang-switch__item", { "is-active": locale === "en" }]}
+              aria-current={locale === "en" ? "page" : undefined}
+            >
+              EN
+            </a>
+            <a
+              href={ruHref}
+              hreflang="ru"
+              class:list={["lang-switch__item", { "is-active": locale === "ru" }]}
+              aria-current={locale === "ru" ? "page" : undefined}
+            >
+              RU
+            </a>
+          </div>
+
+          <button
+            type="button"
+            class="icon-btn"
+            data-theme-toggle
+            aria-label={copy.nav.themeToggleLabel}
+          >
+            <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="icon-btn mobile-menu-btn"
+            data-mobile-menu-toggle
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+            aria-label={copy.nav.menuOpenLabel}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav id="mobile-nav-drawer" class="mobile-drawer" hidden aria-label="Mobile navigation">
+        <div class="container mobile-drawer__inner">
+          <a href="#walkthrough">{copy.nav.walkthrough}</a>
+          <a href="#capabilities">{copy.nav.features}</a>
+          <a href="#workflow">{copy.nav.workflow}</a>
+          <a href={docsHomeHref}>{copy.nav.docs}</a>
+          <a href="#community">{copy.nav.community}</a>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero blueprint-surface">
+        <div class="container">
+          <div class="hero__badge">
+            <span class="hero__badge-dot" aria-hidden="true"></span>
+            <span>{copy.hero.badge}</span>
+          </div>
+
+          <h1 class="hero__title">
+            <span class="hero__title-line">{copy.hero.headlineLine1}</span>
+            <span class="hero__title-line hero__title-muted">{copy.hero.headlineLine2}</span>
+          </h1>
+
+          <p class="hero__subtitle">{copy.hero.subtitle}</p>
+
+          <div class="hero__actions">
+            <a
+              href={primaryCtaHref}
+              class="btn btn--primary"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.02c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.23 1.84 1.23 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58A12 12 0 0 0 12 .5z" />
+              </svg>
+              <span>{primaryCtaLabel}</span>
+            </a>
+            <a href={docsHomeHref} class="btn btn--secondary">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+              <span>{copy.hero.secondaryCtaDocs}</span>
+            </a>
+            <a href="#walkthrough" class="btn btn--ghost">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.14v14l11-7-11-7z" />
+              </svg>
+              <span>{copy.hero.tertiaryCtaVideo}</span>
+            </a>
+          </div>
+
+          <ul class="hero__specs">
+            {
+              copy.hero.metaSpecs.map((spec, idx) => (
+                <li class="hero__spec-item">
+                  <Icon name={specIcons[idx] ?? "bolt"} size={14} />
+                  <span>{spec}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </section>
+
+      <section id="walkthrough" class="section section--alt">
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">{copy.videoSection.eyebrow}</span>
+            <h2 class="section-title">{copy.videoSection.title}</h2>
+            <p class="section-subtitle">{copy.videoSection.subtitle}</p>
+          </div>
+
+          <LiteYouTube
+            locale={locale}
+            comingSoonBadge={copy.videoSection.videoComingSoonBadge}
+            watchOnYoutubeLabel={copy.videoSection.watchOnYoutube}
+            playButtonLabel={copy.videoSection.playButtonLabel}
+          />
+        </div>
+      </section>
+
+      <section id="capabilities" class="section">
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">{copy.bento.eyebrow}</span>
+            <h2 class="section-title">{copy.bento.title}</h2>
+            <p class="section-subtitle">{copy.bento.subtitle}</p>
+          </div>
+
+          <div class="bento-grid">
+            {
+              copy.bento.cards.map((card) => (
+                <a
+                  href={getLocalizedPath(locale, `/docs/${card.docsSlug}/`)}
+                  class:list={[
+                    "bento-card",
+                    {
+                      "bento-card--wide": card.layout === "wide",
+                      "bento-card--full": card.layout === "full",
+                    },
+                  ]}
+                  data-accent={card.accent}
+                >
+                  <div class="bento-card__body">
+                    <div>
+                      <div class="bento-card__head">
+                        <span class="icon-badge" data-accent={card.accent}>
+                          <Icon name={bentoIcons[card.id] ?? "cpu"} size={18} />
+                        </span>
+                        <div class="bento-card__eyebrow">{card.eyebrow}</div>
+                      </div>
+                      <h3 class="bento-card__title">{card.title}</h3>
+                      <p class="bento-card__desc">{card.description}</p>
+                    </div>
+
+                    {card.visual === "cognitive" && (
+                      <div class="micro-flow" aria-hidden="true">
+                        <span class="micro-node">Thinking</span>
+                        <span class="micro-arrow">⇄</span>
+                        <span class="micro-node micro-node--accent">Decision</span>
+                        <span class="micro-arrow">→</span>
+                        <span class="micro-node micro-node--success">Execution</span>
+                      </div>
+                    )}
+
+                    {card.visual === "context" && (
+                      <div class="micro-meters" aria-hidden="true">
+                        <div class="micro-meter">
+                          <span>KV-Cache Hit</span>
+                          <div class="micro-meter__track"><div class="micro-meter__fill" style="width: 92%" /></div>
+                          <code>92%</code>
+                        </div>
+                        <div class="micro-meter">
+                          <span>Graph Precision</span>
+                          <div class="micro-meter__track"><div class="micro-meter__fill micro-meter__fill--teal" style="width: 96%" /></div>
+                          <code>12/12</code>
+                        </div>
+                      </div>
+                    )}
+
+                    {card.visual === "workbench" && (
+                      <div class="micro-workbench" aria-hidden="true">
+                        <div class="micro-workbench__slot">Projects</div>
+                        <div class="micro-workbench__slot micro-workbench__slot--main">
+                          <span>Conveyor Chat · Diff · PTY</span>
+                        </div>
+                        <div class="micro-workbench__slot">Changes</div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div class="bento-card__footer">
+                    <span class="bento-card__metric">{card.metric}</span>
+                    <span class="bento-card__link">{copy.bento.readDocsLabel}</span>
+                  </div>
+                </a>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <section id="workflow" class="section section--alt">
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">{copy.pipeline.eyebrow}</span>
+            <h2 class="section-title">{copy.pipeline.title}</h2>
+            <p class="section-subtitle">{copy.pipeline.subtitle}</p>
+          </div>
+
+          <AgentPipeline stageLabel={copy.pipeline.stageLabel} steps={copy.pipeline.steps} />
+        </div>
+      </section>
+
+      <section id="documentation" class="section blueprint-surface">
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">{copy.docsMap.eyebrow}</span>
+            <h2 class="section-title">{copy.docsMap.title}</h2>
+            <p class="section-subtitle">{copy.docsMap.subtitle}</p>
+          </div>
+
+          <div class="docs-grid">
+            {
+              copy.docsMap.sections.map((section) => (
+                <a href={getLocalizedPath(locale, `/docs/${section.slug}/`)} class="doc-tile">
+                  <div class="doc-tile__top">
+                    <span class="doc-tile__icon">
+                      <Icon name={docIcons[section.number] ?? "book"} size={16} />
+                    </span>
+                    <span class="doc-tile__num">{section.number}</span>
+                  </div>
+                  <h3 class="doc-tile__title">{section.title}</h3>
+                  <p class="doc-tile__desc">{section.description}</p>
+                </a>
+              ))
+            }
+          </div>
+
+          <a
+            href={getLocalizedPath(locale, `/docs/${copy.docsMap.developerSection.slug}/`)}
+            class="doc-tile doc-tile--banner"
+          >
+            <div class="doc-tile__banner-left">
+              <span class="doc-tile__icon">
+                <Icon name="code" size={17} />
+              </span>
+              <div>
+                <span class="doc-tile__num">{copy.docsMap.developerSection.number}</span>
+                <h3 class="doc-tile__title">{copy.docsMap.developerSection.title}</h3>
+                <p class="doc-tile__desc">{copy.docsMap.developerSection.description}</p>
+              </div>
+            </div>
+            <span class="doc-tile__arrow" aria-hidden="true">
+              <Icon name="arrow-right" size={18} />
+            </span>
+          </a>
+
+          <div class="docs-map__cta">
+            <a href={docsHomeHref} class="btn btn--primary">
+              {copy.docsMap.openAllDocs}
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section id="community" class="section section--alt">
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">{copy.community.eyebrow}</span>
+            <h2 class="section-title">{copy.community.title}</h2>
+            <p class="section-subtitle">{copy.community.subtitle}</p>
+          </div>
+
+          <div class="community-grid">
+            <a
+              href={SITE_CONFIG.socials.discussions}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="community-card"
+            >
+              <div>
+                <span class="icon-badge community-card__icon" data-accent="primary">
+                  <Icon name="message" size={19} />
+                </span>
+                <h3>{copy.community.discussionsTitle}</h3>
+                <p>{copy.community.discussionsBody}</p>
+              </div>
+              <span class="community-card__link">
+                <span>{copy.community.discussionsCta}</span>
+              </span>
+            </a>
+
+            <a
+              href={SITE_CONFIG.socials.issues}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="community-card"
+            >
+              <div>
+                <span class="icon-badge community-card__icon" data-accent="teal">
+                  <Icon name="bug" size={19} />
+                </span>
+                <h3>{copy.community.issuesTitle}</h3>
+                <p>{copy.community.issuesBody}</p>
+              </div>
+              <span class="community-card__link">
+                <span>{copy.community.issuesCta}</span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <a href={getLocalizedPath(locale, "/")} class="brand-link" aria-label={`${SITE_CONFIG.brandName} · ${SITE_CONFIG.brandSubtitle}`}>
+              <img
+                src="/icons/welcome-blueprint.png"
+                alt={`${SITE_CONFIG.brandName} ${SITE_CONFIG.brandSubtitle}`}
+                class="brand-blueprint brand-blueprint--footer"
+              />
+            </a>
+            <p class="footer-tagline">{copy.footer.tagline}</p>
+          </div>
+
+          <div class="footer-col">
+            <h4>{copy.footer.docsHeading}</h4>
+            <ul>
+              {
+                copy.footer.docsLinks.map((item) => (
+                  <li>
+                    <a href={item.path}>{item.label}</a>
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>{copy.footer.communityHeading}</h4>
+            <ul>
+              {
+                activeSocials.map((social) => (
+                  <li>
+                    <a href={social.href} target="_blank" rel="noopener noreferrer">
+                      {social.label}
+                    </a>
+                  </li>
+                ))
+              }
+              <li>
+                <a href={SITE_CONFIG.socials.discussions} target="_blank" rel="noopener noreferrer">
+                  {copy.footer.discussionsLabel}
+                </a>
+              </li>
+              <li>
+                <a href={SITE_CONFIG.socials.issues} target="_blank" rel="noopener noreferrer">
+                  {copy.footer.issuesLabel}
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>{copy.footer.licenseNote}</span>
+          <span>{SITE_CONFIG.release.requirements}</span>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const toggleBtn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+      toggleBtn?.addEventListener("click", () => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem("starlight-theme", next);
+      });
+
+      const menuBtn = document.querySelector<HTMLButtonElement>("[data-mobile-menu-toggle]");
+      const drawer = document.getElementById("mobile-nav-drawer");
+      menuBtn?.addEventListener("click", () => {
+        if (!drawer) return;
+        const nextOpen = drawer.hidden;
+        drawer.hidden = !nextOpen;
+        menuBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+      });
+      drawer?.querySelectorAll("a").forEach((link) => {
+        link.addEventListener("click", () => {
+          drawer.hidden = true;
+          menuBtn?.setAttribute("aria-expanded", "false");
+        });
+      });
+    </script>
+  </body>
+</html>

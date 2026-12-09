@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="mcp-hex-grad" x1="16" y1="104" x2="104" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E8A9C" />
+      <stop offset="42%" stop-color="#4A549E" />
+      <stop offset="76%" stop-color="#9A36A8" />
+      <stop offset="100%" stop-color="#E0318A" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer hexagon perimeter -->
+  <path
+    d="M60 16 L98 38 L98 82 L60 104 L22 82 L22 38 Z"
+    stroke="url(#mcp-hex-grad)"
+    stroke-width="6.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Inner hexagonal mesh spokes -->
+  <path
+    d="M60 16 L60 104 M22 38 L98 82 M98 38 L22 82"
+    stroke="url(#mcp-hex-grad)"
+    stroke-width="5.5"
+    stroke-linecap="round"
+  />
+
+  <!-- Inner ring connecting intermediate nodes -->
+  <path
+    d="M60 36 L81 48 L81 72 L60 84 L39 72 L39 48 Z"
+    stroke="url(#mcp-hex-grad)"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+
+  <!-- 6 solid intermediate nodes -->
+  <circle cx="60" cy="36" r="6.5" fill="url(#mcp-hex-grad)" />
+  <circle cx="81" cy="48" r="6.5" fill="url(#mcp-hex-grad)" />
+  <circle cx="81" cy="72" r="6.5" fill="url(#mcp-hex-grad)" />
+  <circle cx="60" cy="84" r="6.5" fill="url(#mcp-hex-grad)" />
+  <circle cx="39" cy="72" r="6.5" fill="url(#mcp-hex-grad)" />
+  <circle cx="39" cy="48" r="6.5" fill="url(#mcp-hex-grad)" />
+
+  <!-- 6 hollow outer vertex rings -->
+  <circle cx="60" cy="16" r="7.5" fill="none" stroke="url(#mcp-hex-grad)" stroke-width="5" />
+  <circle cx="98" cy="38" r="7.5" fill="none" stroke="url(#mcp-hex-grad)" stroke-width="5" />
+  <circle cx="98" cy="82" r="7.5" fill="none" stroke="url(#mcp-hex-grad)" stroke-width="5" />
+  <circle cx="60" cy="104" r="7.5" fill="none" stroke="url(#mcp-hex-grad)" stroke-width="5" />
+  <circle cx="22" cy="82" r="7.5" fill="none" stroke="url(#mcp-hex-grad)" stroke-width="5" />
+  <circle cx="22" cy="38" r="7.5" fill="none" stroke="url(#mcp-hex-grad)" stroke-width="5" />
+
+  <!-- Center core ring -->
+  <circle cx="60" cy="60" r="7.5" fill="none" stroke="url(#mcp-hex-grad)" stroke-width="5" />
+</svg>

@@ -47,3 +47,17 @@ Icon?
 
 ## Local agent harness & plugins
 .agents/
+
+## Web site & Firebase Hosting
+!web/public/icons/
+web/node_modules/
+web/dist/
+web/.astro/
+web/src/content/docs/
+web/public/llms.txt
+web/public/llms-full.txt
+web/public/ru/llms-full.txt
+web/public/docs-raw/
+web/public/search-index-*.json
+.firebase/
+web/.firebase/

@@ -1,0 +1,108 @@
+---
+import type { PipelineStep } from "../i18n/landing";
+import Icon, { type IconName } from "./Icon.astro";
+
+interface Props {
+  stageLabel: string;
+  steps: PipelineStep[];
+}
+
+const { stageLabel, steps } = Astro.props;
+
+const stepIcons: Record<string, IconName> = {
+  context: "graph",
+  "think-decide": "cpu",
+  sandbox: "shield",
+  verify: "check-circle",
+};
+---
+
+<div class="pipeline-shell" data-pipeline>
+  <div class="pipeline-tabs" role="tablist" aria-label="Agent execution stages">
+    {
+      steps.map((step, index) => (
+        <button
+          type="button"
+          role="tab"
+          class="pipeline-tab"
+          id={`tab-${step.id}`}
+          aria-selected={index === 0 ? "true" : "false"}
+          aria-controls={`panel-${step.id}`}
+          data-pipeline-tab={step.id}
+        >
+          <span class="pipeline-tab__icon">
+            <Icon name={stepIcons[step.id] ?? "cpu"} size={16} />
+          </span>
+          <span class="pipeline-tab__num">{step.stepNumber}</span>
+          <span class="pipeline-tab__label">{step.shortLabel}</span>
+        </button>
+      ))
+    }
+  </div>
+
+  <div class="pipeline-panels">
+    {
+      steps.map((step, index) => (
+        <article
+          role="tabpanel"
+          id={`panel-${step.id}`}
+          aria-labelledby={`tab-${step.id}`}
+          class="pipeline-panel"
+          data-pipeline-panel={step.id}
+          hidden={index !== 0}
+        >
+          <div class="pipeline-panel__header">
+            <span class="pipeline-panel__badge">
+              <Icon name={stepIcons[step.id] ?? "cpu"} size={13} />
+              <span>{step.moduleTag}</span>
+            </span>
+            <span class="pipeline-panel__step">{stageLabel} {step.stepNumber}</span>
+          </div>
+          <h3 class="pipeline-panel__title">{step.title}</h3>
+          <p class="pipeline-panel__summary">{step.summary}</p>
+          <ul class="pipeline-panel__list">
+            {step.details.map((item) => (
+              <li>
+                <span class="check-bullet"><Icon name="check" size={14} /></span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div class="pipeline-artifact">
+            <div class="pipeline-artifact__bar">
+              <Icon name="terminal" size={13} />
+              <span>{step.artifactTitle}</span>
+            </div>
+            <pre class="pipeline-artifact__code"><code>{step.artifactLines.join("\n")}</code></pre>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-pipeline]").forEach((root) => {
+    const tabs = root.querySelectorAll<HTMLButtonElement>("[data-pipeline-tab]");
+    const panels = root.querySelectorAll<HTMLElement>("[data-pipeline-panel]");
+
+    const activate = (id: string) => {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.pipelineTab === id;
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      panels.forEach((panel) => {
+        const active = panel.dataset.pipelinePanel === id;
+        panel.hidden = !active;
+      });
+    };
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const id = tab.dataset.pipelineTab;
+        if (id) activate(id);
+      });
+    });
+  });
+</script>

@@ -1,0 +1,213 @@
+---
+import Default from "@astrojs/starlight/components/Head.astro";
+import { SITE_CONFIG } from "../../config/site";
+
+const { entry, locale } = Astro.locals.starlightRoute;
+const lang = locale === "ru" ? "ru" : "en";
+const canonicalUrl = new URL(Astro.url.pathname, SITE_CONFIG.siteUrl).toString();
+const title = entry.data.title;
+const description = entry.data.description ?? "";
+
+const articleJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  headline: title,
+  description,
+  inLanguage: lang,
+  url: canonicalUrl,
+  author: {
+    "@type": "Organization",
+    name: SITE_CONFIG.brandName,
+    url: SITE_CONFIG.siteUrl,
+  },
+  publisher: {
+    "@type": "Organization",
+    name: SITE_CONFIG.brandName,
+    url: SITE_CONFIG.siteUrl,
+  },
+};
+---
+
+<Default><slot /></Default>
+<link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Documentation Index" />
+<script is:inline type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />
+
+<script is:inline>
+  // 1. Reading progress bar + 2. Lazy Mermaid vector SVG renderer with full-screen zoomable lightbox
+  (function enhanceDocsExperience() {
+    const boot = () => {
+      const progressBar = document.createElement("div");
+      progressBar.className = "docs-reading-progress";
+      document.body.appendChild(progressBar);
+      const updateProgress = () => {
+        const scrollTop = window.scrollY;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100));
+        progressBar.style.width = `${pct}%`;
+      };
+      window.addEventListener("scroll", updateProgress, { passive: true });
+      updateProgress();
+
+      const blocks = document.querySelectorAll('pre[data-language="mermaid"]');
+      if (!blocks.length) return;
+
+      const isRu = document.documentElement.lang === "ru";
+      const zoomHint = isRu ? "Нажмите на схему, чтобы открыть крупно (SVG)" : "Click diagram to zoom (vector SVG)";
+      const closeLabel = isRu ? "Закрыть" : "Close";
+
+      const sources = Array.from(blocks).map((pre) => {
+        const ecLines = pre.querySelectorAll(".ec-line .code");
+        const code = ecLines.length
+          ? Array.from(ecLines)
+              .map((line) => line.textContent ?? "")
+              .join("\n")
+              .trim()
+          : (pre.textContent ?? "").trim();
+
+        const figure = document.createElement("figure");
+        figure.className = "mermaid-diagram";
+        figure.setAttribute("data-mermaid-src", code);
+        figure.setAttribute("title", zoomHint);
+        figure.setAttribute("role", "button");
+        figure.setAttribute("tabindex", "0");
+
+        const canvas = document.createElement("div");
+        canvas.className = "mermaid-diagram__canvas";
+        figure.appendChild(canvas);
+
+        const caption = document.createElement("figcaption");
+        caption.className = "mermaid-diagram__hint";
+        caption.textContent = zoomHint;
+        figure.appendChild(caption);
+
+        const openLightbox = () => {
+          const svg = canvas.querySelector("svg");
+          if (!svg) return;
+
+          const cloned = svg.cloneNode(true);
+          cloned.removeAttribute("style");
+          cloned.removeAttribute("width");
+          cloned.removeAttribute("height");
+
+          let scale = 1;
+          const modal = document.createElement("div");
+          modal.className = "mermaid-lightbox";
+          modal.innerHTML = `
+            <div class="mermaid-lightbox__toolbar">
+              <button type="button" class="mermaid-lightbox__btn" data-zoom="out">−</button>
+              <span class="mermaid-lightbox__level" data-zoom-level>100%</span>
+              <button type="button" class="mermaid-lightbox__btn" data-zoom="in">+</button>
+              <button type="button" class="mermaid-lightbox__btn" data-zoom="reset">Reset</button>
+              <button type="button" class="mermaid-lightbox__btn" data-zoom="close">${closeLabel} ✕</button>
+            </div>
+            <div class="mermaid-lightbox__viewport">
+              <div class="mermaid-lightbox__stage"></div>
+            </div>
+          `;
+
+          const stage = modal.querySelector(".mermaid-lightbox__stage");
+          const levelEl = modal.querySelector("[data-zoom-level]");
+          stage.appendChild(cloned);
+
+          const applyScale = () => {
+            stage.style.transform = `scale(${scale})`;
+            levelEl.textContent = `${Math.round(scale * 100)}%`;
+          };
+
+          const close = () => modal.remove();
+
+          modal.querySelector('[data-zoom="in"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            scale = Math.min(3, +(scale + 0.25).toFixed(2));
+            applyScale();
+          });
+          modal.querySelector('[data-zoom="out"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            scale = Math.max(0.5, +(scale - 0.25).toFixed(2));
+            applyScale();
+          });
+          modal.querySelector('[data-zoom="reset"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            scale = 1;
+            applyScale();
+          });
+          modal.querySelector('[data-zoom="close"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            close();
+          });
+          modal.addEventListener("click", (e) => {
+            if (e.target === modal) close();
+          });
+          document.addEventListener(
+            "keydown",
+            (e) => {
+              if (e.key === "Escape") close();
+            },
+            { once: true },
+          );
+          document.body.appendChild(modal);
+        };
+
+        figure.addEventListener("click", openLightbox);
+        figure.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openLightbox();
+          }
+        });
+
+        const wrapper = pre.closest(".expressive-code") || pre.closest("figure") || pre;
+        wrapper.replaceWith(figure);
+        return { figure, canvas };
+      });
+
+      const renderAll = async () => {
+        if (!window.mermaid) return;
+        const isDark = document.documentElement.dataset.theme === "dark";
+        window.mermaid.initialize({
+          startOnLoad: false,
+          theme: isDark ? "dark" : "neutral",
+          securityLevel: "loose",
+          fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif",
+          flowchart: {
+            useMaxWidth: false,
+            htmlLabels: true,
+            curve: "basis",
+            nodeSpacing: 40,
+            rankSpacing: 52,
+          },
+          themeVariables: {
+            fontSize: "15px",
+          },
+        });
+        for (let i = 0; i < sources.length; i += 1) {
+          const { figure, canvas } = sources[i];
+          const src = figure.getAttribute("data-mermaid-src") || "";
+          try {
+            const { svg } = await window.mermaid.render(`mmd-${Date.now()}-${i}`, src);
+            canvas.innerHTML = svg;
+            const renderedSvg = canvas.querySelector("svg");
+            if (renderedSvg) renderedSvg.style.maxWidth = "none";
+          } catch {
+            canvas.textContent = src;
+          }
+        }
+      };
+
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js";
+      script.async = true;
+      script.onload = renderAll;
+      document.head.appendChild(script);
+
+      const observer = new MutationObserver(() => renderAll());
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

@@ -1,0 +1,87 @@
+---
+import { SITE_CONFIG, type Locale } from "../config/site";
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  keywords: string;
+}
+
+const { locale, title, description, keywords } = Astro.props;
+const canonicalUrl = new URL(Astro.url.pathname, SITE_CONFIG.siteUrl).toString();
+const enUrl = new URL("/", SITE_CONFIG.siteUrl).toString();
+const ruUrl = new URL("/ru/", SITE_CONFIG.siteUrl).toString();
+const ogImageUrl = new URL(SITE_CONFIG.logos.ogImage, SITE_CONFIG.siteUrl).toString();
+
+const softwareAppJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: `${SITE_CONFIG.brandName} · ${SITE_CONFIG.brandSubtitle}`,
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "macOS 26.0+",
+  softwareRequirements: SITE_CONFIG.release.requirements,
+  programmingLanguage: "Swift",
+  description,
+  url: canonicalUrl,
+  downloadUrl: SITE_CONFIG.release.dmgUrl ?? SITE_CONFIG.socials.github,
+  codeRepository: SITE_CONFIG.socials.github,
+  inLanguage: ["en", "ru"],
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  publisher: {
+    "@type": "Organization",
+    name: SITE_CONFIG.brandName,
+    url: SITE_CONFIG.siteUrl,
+  },
+};
+
+const videoJsonLd = SITE_CONFIG.youtube.demoVideoId
+  ? {
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: SITE_CONFIG.youtube.demoTitle[locale],
+      description,
+      thumbnailUrl: `https://i.ytimg.com/vi/${SITE_CONFIG.youtube.demoVideoId}/maxresdefault.jpg`,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_CONFIG.youtube.demoVideoId}`,
+      contentUrl: `https://www.youtube.com/watch?v=${SITE_CONFIG.youtube.demoVideoId}`,
+      duration: SITE_CONFIG.youtube.demoDurationIso,
+    }
+  : null;
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<meta name="keywords" content={keywords} />
+<meta name="theme-color" content="#272822" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F5F5F5" media="(prefers-color-scheme: light)" />
+
+<link rel="icon" type="image/png" href={SITE_CONFIG.logos.favicon} />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="canonical" href={canonicalUrl} />
+<link rel="alternate" hreflang="en" href={enUrl} />
+<link rel="alternate" hreflang="ru" href={ruUrl} />
+<link rel="alternate" hreflang="x-default" href={enUrl} />
+<link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs.txt — AI Documentation Index" />
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={SITE_CONFIG.brandName} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:image" content={ogImageUrl} />
+<meta property="og:locale" content={locale === "ru" ? "ru_RU" : "en_US"} />
+<meta property="og:locale:alternate" content={locale === "ru" ? "en_US" : "ru_RU"} />
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={ogImageUrl} />
+
+<script is:inline type="application/ld+json" set:html={JSON.stringify(softwareAppJsonLd)} />
+{videoJsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(videoJsonLd)} />}

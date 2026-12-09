@@ -1,0 +1,97 @@
+---
+import { SITE_CONFIG, type Locale } from "../config/site";
+
+interface Props {
+  locale: Locale;
+  comingSoonBadge: string;
+  watchOnYoutubeLabel: string;
+  playButtonLabel: string;
+}
+
+const { locale, comingSoonBadge, watchOnYoutubeLabel, playButtonLabel } = Astro.props;
+const videoId = SITE_CONFIG.youtube.demoVideoId;
+const videoTitle = SITE_CONFIG.youtube.demoTitle[locale];
+const posterUrl = videoId ? `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg` : null;
+const isRu = locale === "ru";
+---
+
+<div class="video-window">
+  <div class="video-window__chrome">
+    <div class="video-window__dots" aria-hidden="true">
+      <span class="dot dot--close"></span>
+      <span class="dot dot--min"></span>
+      <span class="dot dot--max"></span>
+    </div>
+    <span class="video-window__title">{videoTitle}</span>
+    <span class="video-window__badge">{videoId ? "YouTube" : comingSoonBadge}</span>
+  </div>
+
+  {
+    videoId ? (
+      <div class="video-stage" data-lite-youtube={videoId} data-title={videoTitle}>
+        <img
+          src={posterUrl!}
+          alt={videoTitle}
+          loading="lazy"
+          decoding="async"
+          class="video-stage__poster"
+        />
+        <button type="button" class="video-stage__play" aria-label={playButtonLabel}>
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v14l11-7-11-7z" />
+          </svg>
+        </button>
+        <a
+          class="video-stage__external"
+          href={`https://www.youtube.com/watch?v=${videoId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {watchOnYoutubeLabel} ↗
+        </a>
+      </div>
+    ) : (
+      <div class="video-stage video-stage--placeholder blueprint-surface">
+        <svg class="video-stage__reticle" viewBox="0 0 640 320" fill="none" aria-hidden="true">
+          <circle cx="320" cy="160" r="145" stroke="currentColor" stroke-dasharray="4 6" stroke-opacity="0.22" />
+          <circle cx="320" cy="160" r="96" stroke="currentColor" stroke-opacity="0.14" />
+          <path d="M110 160H210M430 160H530M320 20V56M320 264V300" stroke="currentColor" stroke-opacity="0.16" />
+        </svg>
+        <div class="video-placeholder">
+          <div class="video-placeholder__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+              <path d="M8 5.14v14l11-7-11-7z" />
+            </svg>
+          </div>
+          <p class="video-placeholder__title">
+            {isRu ? "Видеотуториал MCP COOP" : "MCP COOP Video Walkthrough"}
+          </p>
+          <p class="video-placeholder__body">
+            {isRu
+              ? "Полная демонстрация рабочего пространства, мультиагентных пайплайнов и безопасного APFS Shadow Dry-Run скоро появится на YouTube."
+              : "A guided tour of the native macOS workbench, multi-agent pipelines, and APFS Shadow Dry-Run is coming soon to YouTube."}
+          </p>
+        </div>
+      </div>
+    )
+  }
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-lite-youtube]").forEach((stage) => {
+    const playBtn = stage.querySelector<HTMLButtonElement>(".video-stage__play");
+    const videoId = stage.dataset.liteYoutube;
+    const title = stage.dataset.title || "MCP COOP Video Walkthrough";
+    if (!playBtn || !videoId) return;
+
+    playBtn.addEventListener("click", () => {
+      const iframe = document.createElement("iframe");
+      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
+      iframe.title = title;
+      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+      iframe.allowFullscreen = true;
+      iframe.className = "video-stage__iframe";
+      stage.replaceChildren(iframe);
+    });
+  });
+</script>

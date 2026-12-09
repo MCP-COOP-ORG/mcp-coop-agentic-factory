@@ -1,0 +1,22 @@
+# Allow classic search engines and AI/LLM search crawlers
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# Sitemaps & Machine-Readable LLM Guides
+Sitemap: https://mcp-coop-87866.web.app/sitemap-index.xml
+# LLM Index: https://mcp-coop-87866.web.app/llms.txt
