@@ -1,6 +1,6 @@
 #
 #  Makefile
-#  MCP COOP (AgenticFactoryKit — Swift 6.4 / macOS 27.0)
+#  MCP COOP (AgenticFactoryKit — Swift 6.4 / macOS 26.0)
 #  Единые команды разработки (Debug), автоформатирования, 6-контурной верификации (Verify) и поставки (Release / Ship)
 #
 

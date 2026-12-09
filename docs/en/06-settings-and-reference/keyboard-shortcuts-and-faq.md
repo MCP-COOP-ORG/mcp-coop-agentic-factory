@@ -40,7 +40,7 @@ This page collects every keyboard shortcut, a quick daily-workflow cheat-sheet, 
 | **Rewind a bad turn safely** | Click **Undo** in the user bubble's footer → leave *Revert file changes* unchecked to edit only the prompt, or check it to rewind files too. |
 | **Attach exact code without burning tokens** | Type `@` → pick `[SYM]` (Swift symbol `#L` range), `[CTX]` (Context Graph node), or `@git:diff`. |
 | **Test a risky command safely** | Let **APFS Shadow Dry-Run** run in an instant clone → inspect command output and `+N / ~M / -K` diff → click **Apply** or **Discard**. |
-| **Stop a runaway subagent** | Open **Orchestration Deck → Pipeline** → hover the subagent card and click **Stop** (or stop `[MA]` for a cascade stop). |
+| **Stop or dismiss a specialist** | Open **Orchestration Deck → Pipeline** → hover the specialist node and click **Stop** or **Dismiss** (or stop the **Coordinator** for a cascade stop). |
 | **Save a team convention permanently** | Run `/learn` → review the proposed rule or skill in the bottom overlay → choose **Local** or **Global** and confirm. |
 | **Inspect cost, cache hits & rate limits** | Open **Orchestration Deck → Telemetry** → click any model ring card to filter analytics, or click its details icon to view `RPM`/`TPM`/`RPD` bars and **Reset RPD**. |
 
@@ -57,7 +57,7 @@ MCP COOP never fabricates pricing or quota numbers. If a model shows `—`, open
 ### Why did my local `.agents/` hooks or `.mcp.json` servers not run automatically?
 For Zero-Trust protection against untrusted repositories, local workspace hooks, local `.mcp.json` servers, and loopback HTTP MCP endpoints are gated behind the **Trusted Repository** flag. Open **`⌘,` → [Your Project]** and enable **Trusted Repository** only for codebases you trust. External hook scripts also require explicit **SHA-256 trust confirmation**.
 
-### Why did `[SA-4] Browser` pause and ask me to take over?
+### Why did the Browser specialist pause and ask me to take over?
 When the isolated browser encounters an SSO/2FA login, payment checkout, or CAPTCHA/anti-bot check, MCP COOP strictly refuses to automate or bypass it. Open the **Browser Takeover** modal, switch to **Takeover**, complete the step yourself, and click **Resume Agent** to return to **Observe** mode.
 
 ### Why can't an agent write directly to `.git/hooks`, `.env`, or `.agents/`?

@@ -8,14 +8,14 @@
 
 **MCP COOP** is built as a native **macOS 26.0+** desktop application in **Swift 6.4** with **`.strictMemorySafety()` (`SE-0458`)**, **`NonisolatedNonsendingByDefault` (`SE-0461`)**, **`InternalImportsByDefault` (`SE-0409`)**, and **`ExistentialAny` (`SE-0335`)**.
 
-Instead of a single monolithic app target where SwiftUI views, background I/O, and third-party SDKs tangle together, the codebase is split into a **thin macOS entry shell** plus a **17-target modular Swift Package (`AgenticFactoryKit`)** organized as a strict **5-layer acyclic graph (DAG)**. That architecture gives contributors three guarantees enforced directly by the Swift compiler and automated CI gates:
+Instead of a single monolithic app target where SwiftUI views, background I/O, and third-party SDKs tangle together, the codebase is split into a **thin macOS entry shell** plus a **modular Swift Package (`AgenticFactoryKit`: 17 library targets + headless `EvalCLI`)** organized as a strict **5-layer acyclic graph (DAG)**. That architecture gives contributors three guarantees enforced directly by the Swift compiler and automated CI gates:
 1. **Zero main-thread I/O on Frame 0:** Startup never touches disk or Keychain synchronously; all persistence, Git, Keychain, and AST work runs off `@MainActor` inside explicit `@concurrent` helpers.
 2. **Compiler-enforced boundaries & SDK quarantine:** Feature slices never import each other or any Engine module, and heavy third-party SDKs stay strictly behind `internal import`.
 3. **Instant hostless testing:** **10 mirrored `Swift Testing` targets** run in seconds via `swift test` without launching `MCP COOP.app`.
 
 ---
 
-## 5-Layer Modular DAG (17 Targets + Thin App Shell)
+## 5-Layer Modular DAG (17 Library Targets + `EvalCLI` + Thin App Shell)
 
 ```mermaid
 flowchart TD
@@ -74,6 +74,8 @@ Every Pull Request and release passes through a deterministic `Makefile` workflo
 | `make audit` | Fast inner loop (~2s) | Checks file (`<= 500` lines) & function ceilings, canonical headers, 5-layer DAG imports, Zero-Bypass policy (blocks `periphery:ignore` and quality `swiftlint:disable`), EN/RU `Localizable.xcstrings` parity, and `PMD CPD` duplicate detection. |
 | `make deadcode` | After refactors | Runs graph-based unused code & import analysis (`Periphery --strict` + `SwiftLint` Analyze). |
 | `make verify` | **Mandatory before PR / merge** | Runs all **6 quality contours**: `audit` + **12-contour Context Graph validation** + `SwiftFormat --lint` + `SwiftLint --strict` + all **10 hostless `Swift Testing` targets** + `xcodebuild` (`0` warnings, `SE-0458`) + `Periphery --strict`. |
+| `make eval` | Optional (offline/live benchmarks) | Runs the headless `EvalCLI` target against Golden Dataset / squad / safety suites (isolated from `make verify` so CI stays 100% offline). |
+| `make ui-test` | UI regression verification | Runs the native macOS `XCUITest` suite (`UITests`). |
 | `make ship` / `make ship-open` | Release delivery | Executes `make verify`, builds the `Release` app, and installs `/Applications/MCP COOP.app` (optionally launching it). |
 
 > [!TIP]

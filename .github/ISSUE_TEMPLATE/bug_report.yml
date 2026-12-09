@@ -1,0 +1,61 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in MCP COOP
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please **never paste API keys, tokens, or private secrets** in logs or screenshots.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal steps to reproduce the behavior.
+      placeholder: |
+        1. Open Settings -> Models...
+        2. Run prompt with...
+        3. Observe error...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Product Area
+      options:
+        - Workspace / UI / Themes
+        - Agents, Workflows & Pipeline
+        - Harness & MCP Connectors
+        - Context Graph & Telemetry
+        - Security, Sandbox & Micro-VM
+        - Settings, Models & Readiness Probes
+        - Evals / EvalCLI
+        - Build / Xcode / Other
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: macOS version, Mac chip (Apple Silicon / Intel), Xcode / Swift version, commit SHA or release version.
+      placeholder: "macOS 26.0 (M4 Max), Xcode 26, commit e144cea"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Diagnostics (Redacted)
+      description: Paste any relevant Diagnostics log snippets or screenshots (redact secrets first).
+      render: text

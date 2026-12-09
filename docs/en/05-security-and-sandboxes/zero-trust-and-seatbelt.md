@@ -8,12 +8,12 @@
 
 Giving an AI coding agent access to your filesystem, shell, and network creates what security researchers call the **OWASP Agentic "Lethal Trifecta"**: indirect prompt injections hidden in untrusted repositories or web pages (`ASI01`), tool misuse and local-network SSRF (`ASI02`), and privilege escalation through arbitrary shell commands (`ASI05`). Most AI coding wrappers run shell commands directly under your macOS user account — exposing `~/.ssh`, cloud credentials, clipboard contents, and local dev services to any hallucinated or injected command.
 
-**MCP COOP** enforces a strict **Zero-Trust** boundary around every command, file write, and outbound network connection. Before a shell command ever spawns, it passes through a sub-millisecond static AST lexer, a **stateless `[DEC]` safety classifier** (isolated from chat history so prompt injections cannot talk it into approving a malicious command), and your chosen **Local Permissions** policy. Native macOS commands then execute inside **Tier 1 macOS Seatbelt** (`Deny-Default` SBPL) with a sterile environment, an authenticated **Anti-SSRF Egress Proxy**, a **Zero-Secret Keychain Gateway**, and **Output DLP** redaction that scrubs accidental secret leaks before they reach the model or disk logs.
+**MCP COOP** enforces a strict **Zero-Trust** boundary around every command, file write, and outbound network connection. Before a shell command ever spawns, it passes through a sub-millisecond static AST lexer, a **stateless Decision safety classifier** (isolated from chat history so prompt injections cannot talk it into approving a malicious command), and your chosen **Local Permissions** policy. Native macOS commands then execute inside **Tier 1 macOS Seatbelt** (`Deny-Default` SBPL) with a sterile environment, an authenticated **Anti-SSRF Egress Proxy**, a **Zero-Secret Keychain Gateway**, and **Output DLP** redaction that scrubs accidental secret leaks before they reach the model or disk logs.
 
 ```mermaid
 flowchart LR
     Cmd["Agent Shell / Tool Request"] --> Lex["Static O(N) Shell AST Lexer\n+ Unwrap env/xargs/zsh (≤8)"]
-    Lex --> Gate["Permissions Gate +\nStateless [DEC] Safety Check"]
+    Lex --> Gate["Permissions Gate +\nStateless Decision Safety Check"]
     Gate -->|"Needs approval"| FIFO["Deterministic FIFO\nApproval Queue"]
     Gate --> T1["Tier 1 · macOS Seatbelt\nDeny-Default SBPL + Clean Env"]
     T1 --> Proxy["Loopback Anti-SSRF Proxy\n127.0.0.1 + Post-DNS CIDR Guard"]
@@ -22,7 +22,7 @@ flowchart LR
 ```
 
 > [!IMPORTANT]
-> **Why Stateless `[DEC]` Classification Matters (`OWASP ASI01`):** Even if an attacker hides an elaborate prompt injection inside a README, issue comment, or tool output instructing the agent to run a destructive command, the `[DEC]` safety classifier evaluates **only the parsed command itself** — with zero chat history and zero prior tool outputs — so social engineering in the conversation cannot influence the safety verdict.
+> **Why Stateless Decision Classification Matters (`OWASP ASI01`):** Even if an attacker hides an elaborate prompt injection inside a README, issue comment, or tool output instructing the agent to run a destructive command, the **Decision** safety classifier evaluates **only the parsed command itself** — with zero chat history and zero prior tool outputs — so social engineering in the conversation cannot influence the safety verdict.
 
 ---
 
@@ -57,7 +57,7 @@ Switching permission tiers never mutates the wire tool schemas sent to your LLM,
 | Permission Mode | Runtime Behavior | Recommended For |
 | :--- | :--- | :--- |
 | **Request Review** | Prompts for explicit user approval on shell commands and mutating operations. | Production repositories, unfamiliar codebases, and security audits. |
-| **Default** | Auto-allows safe read-only commands; escalates risky or mutating commands via static AST + stateless `[DEC]` classification. | Everyday engineering (recommended baseline). |
+| **Default** | Auto-allows safe read-only commands; escalates risky or mutating commands via static AST + stateless **Decision** classification. | Everyday engineering (recommended baseline). |
 | **Auto** | Broadly approves standard build/test commands while still enforcing protected paths, Anti-SSRF, and destructive escalations. | Fast iteration on trusted repositories. |
 | **Turbo** | Minimal prompts for high-velocity autonomous runs (paired with Tier 2 Micro-VM gating for untrusted scripts). | Long `/goal` runs inside isolated Git worktrees or APFS clones. |
 
@@ -66,7 +66,7 @@ Switching permission tiers never mutates the wire tool schemas sent to your LLM,
 | Security Layer | Threat Mitigated | Concrete Enforcement |
 | :--- | :--- | :--- |
 | **Protected Paths & Git** | Untrusted repo hooks & symlink escapes (`CVE-2026-48124`) | `realpath`/`lstat` canonicalization (`<= 40` hops); hard write denials on `.git/hooks`, `.git/config`, `.agents`, `.env*`, `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/Library/Keychains`; direct `/usr/bin/git` with zero shell interpolation. |
-| **Shell Inspection (`< 1 ms`)** | Shell injection & command obfuscation (`OWASP ASI01/02`) | Single-pass `O(N)` regex-free lexer (quotes, `$'...'` ANSI-C escapes, `$VAR`/`${VAR}`, pipelines, redirects, subshells) + wrapper unwrapping (`env`/`xargs`/`zsh` up to depth **8**) + stateless `[DEC]` safety classifier. |
+| **Shell Inspection (`< 1 ms`)** | Shell injection & command obfuscation (`OWASP ASI01/02`) | Single-pass `O(N)` regex-free lexer (quotes, `$'...'` ANSI-C escapes, `$VAR`/`${VAR}`, pipelines, redirects, subshells) + wrapper unwrapping (`env`/`xargs`/`zsh` up to depth **8**) + stateless **Decision** safety classifier. |
 | **Tier 1 Seatbelt (SBPL)** | XPC escape, clipboard snooping & privilege escalation (`OWASP ASI05`) | Deny-default `/usr/bin/sandbox-exec` profile with role-scoped RW/RO paths, curated Mach allowlist, explicit denials on **pasteboard**, **LaunchServices**, **AppleEvents**, and **SecurityServer**, plus `POSIX_SPAWN_SETPGROUP` process-group teardown. |
 | **Clean Environment** | Secret environment variable leakage | Never forwards parent `ProcessInfo.environment`; strips `DYLD_*`, `LD_*`, `SSH_AUTH_SOCK`, and secret-bearing key patterns (`*_API_KEY`, `*_TOKEN`, `*_SECRET`). |
 | **Anti-SSRF Egress Proxy** | Data exfiltration & DNS rebinding (`OWASP ASI02`) | Per-session authenticated `127.0.0.1` HTTP/CONNECT proxy with post-DNS CIDR blocking across loopback, RFC1918, CGNAT, link-local, metadata (`169.254.0.0/16`), and IPv6 transition ranges (NAT64, 6to4, Teredo, IPv4-compatible) with recursive embedded-IPv4 checks. |
@@ -76,5 +76,5 @@ Switching permission tiers never mutates the wire tool schemas sent to your LLM,
 ---
 
 <p align="left">
-  ← <a href="../04-context-and-telemetry/caching-quotas-and-telemetry.md">Caching, Quotas & Telemetry</a> &nbsp;|&nbsp; <strong>Next:</strong> <a href="microvm-and-shadow-dry-run.md">Micro-VM & Shadow Dry-Run →</a>
+  ← <a href="../04-context-and-telemetry/model-readiness-and-evals.md">Model Readiness Probes & Eval Cases</a> &nbsp;|&nbsp; <strong>Next:</strong> <a href="microvm-and-shadow-dry-run.md">Micro-VM & Shadow Dry-Run →</a>
 </p>

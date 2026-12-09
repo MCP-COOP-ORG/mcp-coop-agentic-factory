@@ -8,7 +8,7 @@
 
 In most AI chat interfaces, sending a prompt locks your input box until the model finishes. If you think of a follow-up instruction, spot a typo, or want to scroll back through a long session while tools are running, the UI either blocks you or jumps around as tokens stream in. **MCP COOP's Conveyor Group Chat** works like a modern multi-agent messenger built on a smooth, non-blocking conveyor belt.
 
-Your input composer **never locks**. While `[MA]` and its specialist subagents stream responses and execute tool calls in real time, you can queue follow-up prompts into a **per-session FIFO queue**, attach screenshots via drag-and-drop or `⌘V`, jump to any earlier turn with the **16-bucket Anchor Rail**, or rewind both the conversation and workspace files atomically with **Safe-Default Undo**. Every session runs in strict isolation — switching from Session A to Session B mid-stream never mixes tokens, drops events, or loses your unsent draft.
+Your input composer **never locks**. While the **Coordinator** and hired specialist agents stream responses and execute tool calls in real time, you can queue follow-up prompts into a **per-session FIFO queue**, attach screenshots via drag-and-drop or `⌘V`, jump to any earlier turn with the **16-bucket Anchor Rail**, or rewind both the conversation and workspace files atomically with **Safe-Default Undo**. Every session runs in strict isolation — switching from Session A to Session B mid-stream never mixes tokens, drops events, or loses your unsent draft.
 
 ```mermaid
 flowchart TD
@@ -47,7 +47,7 @@ flowchart TD
 
 | Element | Design & Interactive Behavior |
 | :--- | :--- |
-| **Agent Bubbles (`[MA]`, `[SA-1..N]`)** | Left-aligned elevated cards with circular pulsing agent avatars, consecutive-message grouping, readable `740pt` max width, structured Markdown (`H1–H3`, hanging-indent lists, accented blockquotes, copyable code cards), timestamp, full-message **Copy**, and toggleable **`👍` / `👎` task rating**. |
+| **Agent Bubbles (Coordinator & Specialists)** | Left-aligned elevated cards with circular pulsing agent avatars, consecutive-message grouping, readable `740pt` max width, structured Markdown (`H1–H3`, hanging-indent lists, accented blockquotes, copyable code cards), timestamp, full-message **Copy**, and toggleable **`👍` / `👎` task rating**. |
 | **User Bubbles** | Right-aligned elevated cards (up to `72%` width) clamped to 4 lines with a soft bottom gradient fade in compact view — click to expand to `80%` width. Highlights inline `@`-mentions (with Finder/Copy context menus), shows delivery status glyphs (`queued`, `inProgress`, `completed`, `failed`, `cancelled`), and keeps **Copy** / **Undo** always visible. |
 | **Conveyor Operations & Thinking Pills** | Centered status pills track Thinking phases, active parallel tool calls, and error/stop cards. When an agent emits a text bubble, still-running operations stay anchored below it in true conveyor order; finished steps auto-collapse into compact `N operations · Xs` summaries with expandable logs, `+N / -M` diff badges, and 1-click Live Browser launch. |
 | **Non-Blocking Interactive Overlays** | Interactive workflows (`/grill-me`, `/plan`, `/learn`) float at the bottom of the timeline without dimming or locking scrollback above — and include a **collapse-to-strip** toggle so you can inspect earlier code freely before answering. |
@@ -68,7 +68,7 @@ flowchart TD
 | :--- | :--- |
 | **Zero Cross-Session Bleed** | Every session maintains independent streaming state, FIFO queue, and event hydration. Switching from `Session A` to `Session B` buffers in-flight events cleanly and discards stale async responses from previous sessions. |
 | **Smooth 60fps Streaming** | Finished message history is rendered independently from the live streaming buffer, and high-frequency token chunks are batched cleanly before structural updates. |
-| **Subagent Independence** | When a specialist subagent (`[SA-1..4]`) completes a delegated step, only that subagent's thinking pill clears — your main orchestrator's active stream continues uninterrupted. |
+| **Specialist Independence** | When a hired specialist completes a delegated step, only that specialist's thinking pill clears — the Coordinator's active stream continues uninterrupted. |
 | **Undo & Telemetry Consistency** | Confirming an Undo checkpoint truncates both the session event log and per-session telemetry from that turn onward, keeping your timeline and Telemetry Observatory 100% aligned. |
 
 ---

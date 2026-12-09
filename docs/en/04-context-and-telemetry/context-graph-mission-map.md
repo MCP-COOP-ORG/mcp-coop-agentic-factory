@@ -44,7 +44,7 @@ flowchart LR
 
 ### 2. Watching Agents Navigate Live & Catching Architectural Drift
 1. Start a multi-file implementation or refactoring task in Chat while keeping **Orchestration Deck → Context** open (or switch to it while the agent is working).
-2. Every time `[MA]` or a subagent (`[SA-1] Explorer`, `[SA-2] Implementer`, `[SA-3] Reviewer`) calls `query_context`, **Live Radar** emits ephemeral visual pulses across the queried node and its traversed edges — incrementing the session hit counter in memory with **zero JSONL disk writes**.
+2. Every time the **Coordinator** or a hired specialist (**Explorer**, **Implementer**, **Reviewer**, etc.) calls `query_context`, **Live Radar** emits ephemeral visual pulses across the queried node and its traversed edges — incrementing the session hit counter in memory with **zero JSONL disk writes**.
 3. Whenever files change, get reverted, roll back via `Undo`, or when you promote a Scratch session into a Project, MCP COOP runs a debounced background rescan of your graph automatically.
 4. If a source file was renamed, a referenced symbol disappeared, or a contract link broke, the **Issues** toggle in the footer bar highlights in warning/error tone. Click it to filter straight to the affected nodes and resolve architectural drift before opening a Pull Request.
 
@@ -83,7 +83,7 @@ flowchart LR
 | **12-Contour Self-Validator** | Continuously checks YAML schema validity, `CONTAINS` hierarchy depth, single-owner file mapping, ghost symbols, broken relations, untracked source files, canonical sections, cross-document links, contract coverage, and index drift. |
 
 > [!NOTE]
-> **Subagent Context Scoping:** When `[MA]` delegates a task to `[SA-1] Explorer`, MCP COOP passes a scoped Context Graph slice (`depth <= 1`) so subagents stay focused on their assigned module boundary without paying full-repository token overhead.
+> **Specialist Context Scoping:** When the **Coordinator** delegates a task to a specialist such as **Explorer**, MCP COOP passes a scoped Context Graph slice so specialists stay focused on their assigned module boundary without paying full-repository token overhead.
 
 ---
 

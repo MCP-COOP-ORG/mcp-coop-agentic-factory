@@ -49,7 +49,7 @@ flowchart LR
 ### 3. Scaling to 30+ MCP Tools Without Blowing Up Your Context Window
 1. Connect several rich MCP servers (such as GitHub + Linear + Postgres + Slack) whose combined catalog exceeds **20 active tools**.
 2. Instead of dumping tens of thousands of tokens of JSON schemas into every LLM request, MCP COOP automatically switches from **Eager Mode** to **Lazy Progressive Disclosure** — sending a compact XML tool index plus lightweight `search_mcp_tools` and `call_mcp_tool` bridge tools.
-3. In **Graph Mode**, `[THK]` automatically receives only read-only MCP tools (`readOnlyHint == true`), `[DEC]` remains 100% tool-free, and any mutating or destructive MCP call routes through `[EXC]` (or surfaces an interactive confirmation dialog: **Allow Once**, **Sign In**, or **Deny**).
+3. In **Graph Mode**, **Thinking** automatically receives only read-only MCP tools (`readOnlyHint == true`), **Decision** remains 100% tool-free, and any mutating or destructive MCP call routes through **Execution** (or surfaces an interactive confirmation dialog: **Allow Once**, **Sign In**, or **Deny**).
 4. Need to attach a specific MCP resource (like a Linear spec or database schema) directly to a prompt? Type `@` in the composer to pick from the **`[MCP]`** mention contour, or use **`+ Add Context → Connectors`** to ingest it into session quarantine.
 
 ---
@@ -72,10 +72,10 @@ flowchart LR
 | :--- | :--- |
 | **SHA-256 Rug-Pull Pinning** | Discovered tool catalogs are canonically hashed with SHA-256 and pinned per session; tool descriptions are sanitized against embedded prompt injection before reaching the model. |
 | **Progressive Disclosure Threshold** | **`<= 20` active tools:** **Eager** (full JSON schemas registered directly as `mcp__*`). **`> 20` active tools:** **Lazy** (compact `<available_mcp_tools>` catalog + `search_mcp_tools` / `call_mcp_tool` bridge). |
-| **Cognitive `ToolAnnotations` Routing** | In `Graph` mode, `[THK]` sees read-only MCP tools (`readOnlyHint == true`) only; `[DEC]` stays 100% tool-free; mutating or destructive tools route to `[EXC]` or user approval (`Allow Once`, `Sign In`, `Deny`). |
+| **Cognitive `ToolAnnotations` Routing** | In `Graph` mode, **Thinking** sees read-only MCP tools (`readOnlyHint == true`) only; **Decision** stays 100% tool-free; mutating or destructive tools route to **Execution** or user approval (`Allow Once`, `Sign In`, `Deny`). |
 | **Automatic `MCP Roots` Sync** | Switching between Scratch, Project, or Git Worktree checkouts updates `roots/list` and emits `notifications/roots/list_changed` automatically. |
 | **Per-Workspace Pool Isolation** | Sessions are keyed by `(workspaceRootPath, serverID)` with monotonic connection epochs (preventing stale connect races), handshake/call timeouts, and automatic LRU eviction of idle project sessions. |
-| **Subagent MCP Policies** | `[MA]` uses full active bindings; `[SA-1]` Explorer & `[SA-3]` Reviewer are restricted to **read-only MCP**; `[SA-2]` Implementer inherits active coding MCP bindings; `[SA-4]` Browser has **`none`** (`0` MCP access). |
+| **Specialist Role MCP Policies** | **Coordinator** uses full active bindings; read-only roles (**Explorer**, **Architect**, **Reviewer**, **Security**, **Perf**, **QA**) are restricted to **read-only MCP**; coding roles (**Implementer**, **Debugger**, **Docs**) inherit active coding MCP bindings; **Browser** has **`none`** (`0` MCP access). |
 
 ---
 

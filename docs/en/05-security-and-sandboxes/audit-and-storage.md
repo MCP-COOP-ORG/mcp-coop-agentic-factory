@@ -29,13 +29,13 @@ flowchart TD
 ## Real-World User Cases
 
 ### 1. Auditing Security Events in the Trailing Sidebar & on Disk
-1. Open the right sidebar's **Logs** tab and click the **Security** shield icon in the 5-kind filter bar (`Success`, `Info`, `Warning`, `Error`, `Security`) to isolate every Zero-Trust event — including blocked egress domains, Anti-SSRF triggers, DLP secret redactions, Seatbelt/Micro-VM verdicts, and stripped `[SA-4]` browser prompt injections.
+1. Open the right sidebar's **Logs** tab and click the **Security** shield icon in the 5-kind filter bar (`Success`, `Info`, `Warning`, `Error`, `Security`) to isolate every Zero-Trust event — including blocked egress domains, Anti-SSRF triggers, DLP secret redactions, Seatbelt/Micro-VM verdicts, and stripped **Browser** prompt injections.
 2. Sort entries by **Newest**, **Oldest**, **Severity**, or **Actor** to trace exactly what happened during a parallel subagent run.
 3. Click **Clear Logs** (confirmed via popover) whenever you want a clean UI feed. Clearing logs writes a `logsClearedAt` cursor to the session manifest — **never deleting or mutating** the underlying append-only `events-*.jsonl` or `security-audit.jsonl` files on disk.
 4. For compliance audits or incident reviews, inspect `security-audit.jsonl` directly: every line is structured JSONL with `0o600` permissions and zero raw credentials.
 
 ### 2. Reviewing & Cleaning Up Quarantined Artifacts Safely
-1. Whenever an agent produces a `/plan` document, captures a `[SA-4]` browser screenshot, or downloads a file (up to **10 MB**, governed by your project's Browser Download Policy), MCP COOP stores it strictly inside `sessions/<UUID>/artifacts/` with `0o600` non-executable permissions and `lstat` symlink protection — **never** in `~/Downloads`.
+1. Whenever an agent produces a `/plan` document, captures a **Browser** screenshot, or downloads a file (up to **10 MB**, governed by your project's Browser Download Policy), MCP COOP stores it strictly inside `sessions/<UUID>/artifacts/` with `0o600` non-executable permissions and `lstat` symlink protection — **never** in `~/Downloads`.
 2. Open the right sidebar's **Artifacts** tab to filter by category or actor, spot file types via color-coded extensions, preview safe text/image artifacts, or delete unneeded files through a mandatory confirmation popover.
 3. When you delete a session from the left sidebar, MCP COOP executes a **cascading teardown**: it cancels any in-flight tasks, clears pending escalations, shuts down associated Egress proxies, Micro-VM containers, embedded browsers, and PTY terminals, and removes the session directory, blobs, and quarantined artifacts cleanly.
 

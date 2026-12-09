@@ -38,7 +38,7 @@ flowchart LR
 
 ### 3. Auditing Activity, Security Events & Quarantined Artifacts
 1. Switch the right sidebar to **Logs** to inspect a unified live feed combining agent activity (`info`, `success`, `warning`, `error`) and Zero-Trust **security audit events** (`security`).
-2. Click the 5 chromeless quick-filter icons on the left to isolate specific levels, filter by actor (`[MA]`, `[SA-1..4]`), or switch sort order (**Newest**, **Oldest**, **Severity**, **Actor**). Click **Clear Logs** to reset your current view — MCP COOP records a visual clear timestamp without ever mutating or erasing the underlying append-only audit files on disk.
+2. Click the 5 chromeless quick-filter icons on the left to isolate specific levels, filter by actor (**Coordinator** or any hired specialist), or switch sort order (**Newest**, **Oldest**, **Severity**, **Actor**). You can also flag any log incident directly into your local **Eval Cases** catalog. Click **Clear Logs** to reset your current view — MCP COOP records a visual clear timestamp without ever mutating or erasing the underlying append-only audit files on disk.
 3. Open **Artifacts** to browse plans, reports, browser screenshots, and downloads held in `0o600` quarantine. Filter by category or producing agent, preview contents safely inside the app, or delete unwanted artifacts through a confirmation popover.
 
 ---
@@ -58,7 +58,7 @@ flowchart LR
 
 | Tab | Quick Filters & Sorting | Actions & Safety Guarantees |
 | :--- | :--- | :--- |
-| **Logs** | **5-kind icon bar:** `Success`, `Info`, `Warning`, `Error`, `Security` · **4 sort orders:** `Newest`, `Oldest`, `Severity`, `Actor` · **Actor picker** (`[MA]`, `[SA-1..4]`). | Progressive disclosure rows, 1-click copy, and **Clear Logs** (destructive confirmation popover; hides older entries visually while preserving immutable JSONL history on disk). |
+| **Logs** | **5-kind icon bar:** `Success`, `Info`, `Warning`, `Error`, `Security` · **4 sort orders:** `Newest`, `Oldest`, `Severity`, `Actor` · **Actor picker** (`Coordinator` and hired specialists). | Progressive disclosure rows, 1-click copy, 1-click regression flagging into **Eval Cases**, and **Clear Logs** (destructive confirmation popover; hides older entries visually while preserving immutable JSONL history on disk). |
 | **Changes** | **A / M / D** status icon filters + sort menu. Auto-refreshes on tab appear and window focus return. | Flat file list with `+N / -M` deltas, **Multi-File Diff Viewer**, per-file **Revert** & **Revert All** (confirmation popovers), green **Commit** popover (`git add -A && commit`), and bottom-pinned **Unpushed Commits** panel with yellow **Push**. |
 | **Artifacts** | Category filter bar, sort picker, and **Actor picker**. Auto-refreshes on tab appear and window focus return. | Color-coded extensions, safe in-app preview of `0o600` quarantined files (`<= 10 MB`, never written to `~/Downloads`), and **Delete Artifact** confirmation popover. |
 
