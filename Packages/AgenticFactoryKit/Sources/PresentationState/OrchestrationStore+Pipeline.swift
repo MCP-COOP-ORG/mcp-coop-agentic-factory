@@ -43,6 +43,20 @@ package struct PipelineSubagentGridEntry: Identifiable, Sendable, Equatable {
 package extension OrchestrationStore {
     // MARK: - Проекции карты Pipeline
 
+    /// Живые нанятые экземпляры агентов текущей сессии (без каталожных заглушек).
+    var hiredAgentsByID: [AgentInstanceID: AgentInstanceDescriptor] {
+        get { pipelineState.hiredAgentsByID }
+        set { pipelineState.hiredAgentsByID = newValue }
+    }
+
+    /// Строит рекурсивное дерево живых нанятых агентов сессии и их хэндофф-связей.
+    func pipelineAgentTree(handoffChips: [HandoffChipProjection] = []) -> PipelineAgentTreeProjection {
+        PipelineAgentTreeProjection.build(
+            hiredAgents: Array(pipelineState.hiredAgentsByID.values),
+            handoffChips: handoffChips
+        )
+    }
+
     /// Доступные теги субагентов в каноническом порядке отряда.
     private var availableSubagentTags: [AgentActorTag] {
         var tags = Set(roleSpecsByTag.keys.filter { !$0.isDefaultRoot })
@@ -291,6 +305,51 @@ package extension OrchestrationStore {
                 }
             },
             onError: { self.lastErrorMessage = self.formatError($0) }
+        )
+    }
+
+    /// Регистрирует нанятого агента в дереве живого отряда сессии.
+    func applyAgentSpawned(_ agent: AgentInstanceDescriptor, for sessionID: UUID? = nil) {
+        if let sessionID, sessionID != activeSessionID {
+            return
+        }
+        if agent.lifecycleState.isActiveInSession {
+            pipelineState.hiredAgentsByID[agent.id] = agent
+        } else {
+            pipelineState.hiredAgentsByID.removeValue(forKey: agent.id)
+        }
+    }
+
+    /// Удаляет уволенного агента из дерева живого отряда сессии.
+    func applyAgentDismissed(_ agentID: AgentInstanceID, for sessionID: UUID? = nil) {
+        if let sessionID, sessionID != activeSessionID {
+            return
+        }
+        pipelineState.hiredAgentsByID.removeValue(forKey: agentID)
+        if selectedAgentTag == agentID {
+            selectAgent(.defaultRoot)
+        }
+    }
+
+    /// Увольняет нанятого агента оптимистично с откатом при ошибке порта.
+    func dismissAgent(_ agentID: AgentInstanceID) async {
+        let capturedSessionID = activeSessionID
+        let previousDescriptor = pipelineState.hiredAgentsByID[agentID]
+        lastErrorMessage = nil
+        pipelineState.hiredAgentsByID.removeValue(forKey: agentID)
+        if selectedAgentTag == agentID {
+            selectAgent(.defaultRoot)
+        }
+
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await self.port.dismissAgent(capturedSessionID, agentID) },
+            onError: { error in
+                if let previousDescriptor {
+                    self.pipelineState.hiredAgentsByID[agentID] = previousDescriptor
+                }
+                self.lastErrorMessage = self.formatError(error)
+            }
         )
     }
 

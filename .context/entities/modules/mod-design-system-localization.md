@@ -5,7 +5,7 @@ title: "DesignSystem — Localization"
 summary: "Centralized bilingual EN/RU Localizable.xcstrings catalog, live BCP-47 LanguageManager, and typed AppStrings namespaces including domain error mappers."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-09"
 unit: "DesignSystem"
 execution: "main-actor"
 visibility: "package"
@@ -35,6 +35,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Shell.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SlashAndAtMentions.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SourceControl.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SquadHandoffs.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SubagentsAndSandbox.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Telemetry.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Terminal.swift"
@@ -47,6 +48,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ActivityLogAndErrorLocalizationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ChatDesignPrimitivesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/LanguageManagerAndDiagnosticsLocalizationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/SquadHandoffsDesignSystemTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/TelemetryDesignSystemTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ThemeAndWorkbenchLayoutTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/EvalCasesSettingsAndDiagnosticsUITests.swift"
@@ -61,7 +63,7 @@ Centralized bilingual EN/RU Localizable.xcstrings catalog, live BCP-47 LanguageM
 
 ## 1. Architectural Role
 - Resolves English, Russian, or System locale bundles dynamically from Bundle.module without restarting the application.
-- Provides strongly typed AppStrings wrappers for every UI domain plus exhaustive human-readable translations of Domain/Errors and RuntimeDiagnosticCode.
+- Provides strongly typed `AppStrings` wrappers for every UI domain, including squad lifecycle, handoff blackboard (`AppStrings.SquadHandoffs`), and exhaustive translations of `Domain/Errors` and `RuntimeDiagnosticCode`.
 
 ## 2. Hard Invariants & Boundaries
 - Enforces 100% EN/RU key parity in Localizable.xcstrings; forbids secondary string catalogs in Feature* targets, Bundle.main calls, or unlocalized error dumps.

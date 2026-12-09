@@ -44,6 +44,8 @@ package final class SessionLiveStateModel {
     package var activeUserMessageID: UUID?
     package var pendingOptimisticUserMessageID: UUID?
     package var thinkingActorsByCode: [String: ChatActorThinkingState] = [:]
+    package var handoffChips: [HandoffChipProjection] = []
+    package var squadPlanRoster: SquadPlanRoster?
 
     @ObservationIgnored private var _liveTimelineEntries: [ChatLiveTimelineEntry] = []
 

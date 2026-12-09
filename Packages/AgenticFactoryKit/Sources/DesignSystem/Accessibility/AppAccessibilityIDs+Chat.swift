@@ -52,6 +52,9 @@ package extension AppAccessibilityIDs {
             static let queuedPromptRemoveButton = "queuedPromptRemoveButton"
             static let queuedPromptRunNowButton = "queuedPromptRunNowButton"
             static let messageStatusGlyph = "messageStatusGlyph"
+            static let chatHandoffChip = "handoffChip"
+            static let chatHandoffPopover = "handoffPopover"
+            static let chatSquadPlanBar = "squadPlanBar"
         }
 
         package static let timeline = scopedID(Tokens.scope, Tokens.timeline)
@@ -75,6 +78,8 @@ package extension AppAccessibilityIDs {
         package static let clearQueueButton = scopedID(Tokens.scope, Tokens.clearQueueButton)
         package static let anchorPreviewPopover = scopedID(Tokens.scope, Tokens.anchorPreviewPopover)
         package static let scrollToBottomButton = scopedID(Tokens.scope, Tokens.scrollToBottomButton)
+        package static let chatHandoffPopover = scopedID(Tokens.scope, Tokens.chatHandoffPopover)
+        package static let chatSquadPlanBar = scopedID(Tokens.scope, Tokens.chatSquadPlanBar)
 
         package static func turn(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.turn, item: id.uuidString)
@@ -162,6 +167,10 @@ package extension AppAccessibilityIDs {
 
         package static func messageStatusGlyph(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.messageStatusGlyph, item: id.uuidString)
+        }
+
+        package static func chatHandoffChip(_ handoffID: String) -> String {
+            scopedID(Tokens.scope, Tokens.chatHandoffChip, item: handoffID)
         }
     }
 }

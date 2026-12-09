@@ -16,16 +16,19 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/AppWorkspaceContext.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/BrowserSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionLiveState.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+HandoffsAndPlan.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+InteractiveActions.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+LiveState.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+Queue.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore+TimelineFeatures.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ChatSessionStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+EvalCases.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+Handoffs.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+LogFeed.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore+SecurityAudit.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/DiagnosticsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/ModalRouter.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationSnapshot.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore+ContextGraph.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore+Harness.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationStore+Pipeline.swift"
@@ -35,12 +38,14 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/OrchestrationSubStates.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationErrorFormatting.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+OrchestrationAndInspector.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+SquadAndHandoffs.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds+Telemetry.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ChatAnchorRailModel.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ContextGraphProjectionEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ModelMetadataEditorModels.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ModelReadinessProjection.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/PipelineAgentTreeProjection.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/PipelineMissionControlModels.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/PipelineModelQuickMetrics.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/TelemetryModelOrderEngine.swift"
@@ -97,6 +102,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PromptComposerAttachmentsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SquadTreeAndHandoffsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/TelemetryObservatoryProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/TelemetryQuotaRingsProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/WorkbenchEventDispatcherTests.swift"
@@ -133,5 +139,5 @@ Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter 
 - Depends solely on `Domain` and `CommonFoundation`; forbids `SwiftUI`, `AppKit`, `WebKit`, `Engine*`, or `PlatformServices` imports and never performs direct disk, Git, or network I/O.
 
 ## 3. State & Data Rules
-- Isolates per-session live turn state in granular `@Observable` `SessionLiveStateModel` instances (`ChatSessionStore.activeLiveState` backed by `@ObservationIgnored` `liveModelsBySessionID` with in-place chronological `liveTimelineEntries` mutation and `Set<UUID>` deduplication), `@Observable` `OrchestrationSubStates` aggregates with memoized telemetry projections, composer drafts (`PromptComposerStore` stored `canSubmit`/`isDraftEmpty`), and revision-cached `DiagnosticsStore` filters; on `S1 -> S2` switch, `prepareForSessionSwitch` updates `activeLiveState` immediately, buffers incoming `S2` events in `pendingHydrationEvents`, and routes `.submitCurrentPrompt(sessionID:)` strictly by `sessionID`.
-- Enforces stale-await `activeSessionID == sessionID` guards, safe active-turn cancellation with non-empty queue pause on Undo rollback, running-first sorting in `ProjectsStore`, `PromptComposerAttachmentConfig.maxImageAttachments` (3-image draft cap independent of documents, standardized-URL deduplication, and temp-PNG cleanup delegated through `PromptComposerActionPort.cleanupTemporaryAttachment` on discard/removal while preserving draft files until submit handoff), and reference-counted `activeLoadCount`/`activeBusyCount` spinners across async loaders while preserving accumulated `securityAuditEvents` across snapshot refreshes.
+- Isolates per-session live turn state, lightweight `handoffChips`, and `squadPlanRoster` in granular `@Observable` `SessionLiveStateModel` instances (`ChatSessionStore.activeLiveState` backed by `@ObservationIgnored` `liveModelsBySessionID` with in-place chronological `liveTimelineEntries` mutation and `Set<UUID>` deduplication), `@Observable` `OrchestrationSubStates` aggregates (`hiredAgentsByID`, `sessionPreset`, and memoized telemetry projections), composer drafts (`PromptComposerStore` stored `canSubmit`/`isDraftEmpty`), and revision-cached `DiagnosticsStore` filters with lazy `loadedHandoffEnvelopesByID` caching; on `S1 -> S2` switch, `prepareForSessionSwitch` updates `activeLiveState` immediately, buffers incoming `S2` events in `pendingHydrationEvents`, and routes `.submitCurrentPrompt(sessionID:)` strictly by `sessionID`.
+- Builds `PipelineAgentTreeProjection` strictly from live active `hiredAgentsByID` (`isActiveInSession`) without leaking catalog ghost roles, groups `roleBlueprintsByDepartment`, enforces stale-await `activeSessionID == sessionID` guards across `OrchestrationStore` and `DiagnosticsStore` (clearing `loadedHandoffEnvelopesByID` on session switch/clear), preserves `securityAuditEvents` across snapshot refreshes, and routes `.agentSpawned`, `.agentDismissed`, `.handoffPublished`, and `.squadPlanUpdated` via `WorkbenchEventDispatcher`.

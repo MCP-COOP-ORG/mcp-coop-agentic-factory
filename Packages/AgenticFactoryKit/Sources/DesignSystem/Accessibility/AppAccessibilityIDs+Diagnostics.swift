@@ -28,6 +28,7 @@ package extension AppAccessibilityIDs {
             static let artifactsRoot = "artifacts.root"
             static let artifactsKindFilterAll = "artifacts.kind.all"
             static let artifactsKindFilter = "artifacts.kind"
+            static let artifactsHandoffsFilter = "artifacts.handoffsFilter"
             static let artifactsFilterMenuButton = "artifacts.filterMenuButton"
             static let artifactsGroupRow = "artifacts.group"
             static let artifactsItemRow = "artifacts.item"
@@ -74,6 +75,7 @@ package extension AppAccessibilityIDs {
 
         package static let artifactsRoot = scopedID(Tokens.scope, Tokens.artifactsRoot)
         package static let artifactsKindFilterAll = scopedID(Tokens.scope, Tokens.artifactsKindFilterAll)
+        package static let diagnosticsArtifactsHandoffsFilter = scopedID(Tokens.scope, Tokens.artifactsHandoffsFilter)
         package static let artifactsFilterMenuButton = scopedID(Tokens.scope, Tokens.artifactsFilterMenuButton)
 
         package static let browserModal = scopedID(Tokens.scope, Tokens.browserModal)

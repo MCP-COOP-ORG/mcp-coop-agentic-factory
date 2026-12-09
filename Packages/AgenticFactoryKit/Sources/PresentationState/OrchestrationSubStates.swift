@@ -19,6 +19,7 @@ package final class OrchestrationPipelineState {
     package var subagentGridSnapshot: SessionTileListSnapshot?
     package var sessionOverriddenSlots: Set<AgentModelModuleKind>
     package var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
+    package var hiredAgentsByID: [AgentInstanceID: AgentInstanceDescriptor]
     package var liveActivityBySessionID: [UUID: PipelineLiveActivityState]
 
     package init(
@@ -36,6 +37,10 @@ package final class OrchestrationPipelineState {
         self.subagentGridSnapshot = snapshot.subagentGridSnapshot
         self.sessionOverriddenSlots = snapshot.sessionOverriddenSlots
         self.roleSpecsByTag = snapshot.roleSpecsByTag
+        self.hiredAgentsByID = Dictionary(
+            snapshot.hiredAgents.map { ($0.id, $0) },
+            uniquingKeysWith: { _, latest in latest }
+        )
         self.liveActivityBySessionID = liveActivityBySessionID
     }
 
@@ -49,6 +54,10 @@ package final class OrchestrationPipelineState {
         subagentGridSnapshot = snapshot.subagentGridSnapshot
         sessionOverriddenSlots = snapshot.sessionOverriddenSlots
         roleSpecsByTag = snapshot.roleSpecsByTag
+        hiredAgentsByID = Dictionary(
+            snapshot.hiredAgents.map { ($0.id, $0) },
+            uniquingKeysWith: { _, latest in latest }
+        )
     }
 
     func selectAgent(_ actorTag: AgentActorTag) {
@@ -120,6 +129,7 @@ package final class OrchestrationHarnessDeckState {
     package var selectedHarnessAgentTag: AgentActorTag
     package var checkingHealthMCPServerIDs: Set<String>
     package var authenticatingMCPServerIDs: Set<String>
+    package var sessionPreset: SystemHarnessSessionPreset
 
     package init(snapshot: OrchestrationSnapshot = .empty) {
         let normalizedByAgent = Self.normalizedDisabledByAgent(from: snapshot)
@@ -140,6 +150,7 @@ package final class OrchestrationHarnessDeckState {
         self.selectedHarnessAgentTag = .defaultRoot
         self.checkingHealthMCPServerIDs = []
         self.authenticatingMCPServerIDs = []
+        self.sessionPreset = snapshot.sessionPreset
     }
 
     func apply(snapshot: OrchestrationSnapshot) {
@@ -158,6 +169,7 @@ package final class OrchestrationHarnessDeckState {
         mcpRibbonSnapshot = snapshot.mcpRibbonSnapshot
         mcpConnectorPresets = snapshot.mcpConnectorPresets
         configuredMCPSecretKeysByServerID = snapshot.configuredMCPSecretKeysByServerID
+        sessionPreset = snapshot.sessionPreset
     }
 
     func resetTransientSelections() {

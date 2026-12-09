@@ -178,6 +178,15 @@ package final class WorkbenchEventDispatcher {
             }
         case let .subagentStateChanged(state, resetMemory):
             handleSubagentStateChanged(event, state: state, resetMemory: resetMemory)
+        case let .agentSpawned(agent):
+            orchestration?.applyAgentSpawned(agent, for: event.sessionID)
+        case let .agentDismissed(agentID):
+            orchestration?.applyAgentDismissed(agentID, for: event.sessionID)
+        case let .handoffPublished(projection):
+            chatSession?.applyHandoffPublished(projection, sessionID: event.sessionID)
+            diagnostics?.upsertHandoffChipArtifact(projection, timestamp: event.timestamp)
+        case let .squadPlanUpdated(roster):
+            chatSession?.applySquadPlanUpdated(roster, sessionID: event.sessionID)
         default:
             break
         }

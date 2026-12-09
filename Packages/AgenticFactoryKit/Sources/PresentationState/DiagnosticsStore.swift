@@ -55,6 +55,10 @@ package struct DiagnosticsActionPort {
         _ log: AgentRuntimeLogRecord,
         _ note: String?
     ) async throws -> EvalGoldenCase
+    package var loadFullHandoffEnvelope: @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ handoffID: HandoffID
+    ) async throws -> HandoffEnvelope?
 
     package init(
         loadDiagnostics: @escaping @MainActor (_ sessionID: UUID) async throws -> DiagnosticsSnapshot = { _ in
@@ -89,7 +93,11 @@ package struct DiagnosticsActionPort {
                 diagnosticSummary: log.details ?? log.message,
                 userNote: note
             )
-        }
+        },
+        loadFullHandoffEnvelope: @escaping @MainActor @Sendable (
+            _ sessionID: UUID?,
+            _ handoffID: HandoffID
+        ) async throws -> HandoffEnvelope? = { _, _ in nil }
     ) {
         self.loadDiagnostics = loadDiagnostics
         self.clearLogs = clearLogs
@@ -98,6 +106,7 @@ package struct DiagnosticsActionPort {
         self.loadSecurityAuditEvents = loadSecurityAuditEvents
         self.clearSecurityAuditEvents = clearSecurityAuditEvents
         self.flagLogAsEvalCase = flagLogAsEvalCase
+        self.loadFullHandoffEnvelope = loadFullHandoffEnvelope
     }
 
     package static let noop = Self()
@@ -156,6 +165,8 @@ package final class DiagnosticsStore: SessionScopedStore {
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
     package internal(set) var flaggedEvalLogIDs: Set<UUID> = []
+    package internal(set) var loadedHandoffEnvelopesByID: [HandoffID: HandoffEnvelope] = [:]
+    package internal(set) var loadingHandoffIDs: Set<HandoffID> = []
     @ObservationIgnored var flaggedEvalCaseIDByLogID: [UUID: UUID] = [:]
 
     package private(set) var logFeedRevision: Int = 0
@@ -326,6 +337,8 @@ package final class DiagnosticsStore: SessionScopedStore {
         lastErrorMessage = nil
         flaggedEvalLogIDs.removeAll()
         flaggedEvalCaseIDByLogID.removeAll()
+        loadedHandoffEnvelopesByID.removeAll()
+        loadingHandoffIDs.removeAll()
         securityAuditEvents.removeAll()
         applySnapshot(.empty)
     }
@@ -337,6 +350,10 @@ package final class DiagnosticsStore: SessionScopedStore {
     // MARK: - Асинхронные операции через порт
 
     package func loadDiagnostics(sessionID: UUID) async {
+        if activeSessionID != sessionID {
+            loadedHandoffEnvelopesByID.removeAll()
+            loadingHandoffIDs.removeAll()
+        }
         activeSessionID = sessionID
         beginLoading()
         lastErrorMessage = nil

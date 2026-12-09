@@ -6,102 +6,6 @@
 package import Domain
 package import Foundation
 
-/// Консистентный срез оркестрационного состояния сессии для гидратации `OrchestrationStore`.
-package struct OrchestrationSnapshot: Equatable {
-    package var activeAgentManifest: AgentManifestDescriptor?
-    package var agentCatalog: AgentCatalogConfiguration
-    package var modelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]]
-    package var subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState]
-    package var subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot]
-    package var harnessCatalog: HarnessCatalogSnapshot?
-    package var disabledHarnessIDs: Set<String>
-    package var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
-    package var roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
-    package var contextGraph: ContextGraphSnapshot?
-    package var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
-    package var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot]
-    package var mcpRibbonSnapshot: SessionTileListSnapshot?
-    package var mcpConnectorPresets: [MCPConnectorPresetDescriptor]
-    package var configuredMCPSecretKeysByServerID: [String: Set<String>]
-    package var sessionTelemetry: AgentSessionTelemetrySnapshot?
-    package var telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot]
-    package var rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot]
-    package var subagentGridSnapshot: SessionTileListSnapshot?
-    package var sessionOverriddenSlots: Set<AgentModelModuleKind>
-    package var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
-
-    package init(
-        activeAgentManifest: AgentManifestDescriptor? = nil,
-        agentCatalog: AgentCatalogConfiguration = AgentCatalogConfiguration(),
-        modelChainsByAgent: [AgentActorTag: [AgentModelModuleKind: [UUID]]] = [:],
-        subagentLifecycleStates: [AgentActorTag: SubagentLifecycleState] = [:],
-        subagentWorkingContexts: [AgentActorTag: SubagentWorkingContextSnapshot] = [:],
-        harnessCatalog: HarnessCatalogSnapshot? = nil,
-        disabledHarnessIDs: Set<String> = [],
-        disabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:],
-        roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>] = [:],
-        contextGraph: ContextGraphSnapshot? = nil,
-        mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot] = [:],
-        harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot] = [:],
-        mcpRibbonSnapshot: SessionTileListSnapshot? = nil,
-        mcpConnectorPresets: [MCPConnectorPresetDescriptor] = [],
-        configuredMCPSecretKeysByServerID: [String: Set<String>] = [:],
-        sessionTelemetry: AgentSessionTelemetrySnapshot? = nil,
-        telemetryByAgent: [AgentActorTag: AgentSessionTelemetrySnapshot] = [:],
-        rateLimitsByModelKey: [String: LLMProviderRateLimitSnapshot] = [:],
-        subagentGridSnapshot: SessionTileListSnapshot? = nil,
-        sessionOverriddenSlots: Set<AgentModelModuleKind> = [],
-        roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec] = [:]
-    ) {
-        self.activeAgentManifest = activeAgentManifest
-        self.agentCatalog = agentCatalog
-        self.modelChainsByAgent = modelChainsByAgent
-        self.subagentLifecycleStates = subagentLifecycleStates
-        self.subagentWorkingContexts = subagentWorkingContexts
-        self.harnessCatalog = harnessCatalog
-        self.disabledHarnessIDs = disabledHarnessIDs
-        self.disabledHarnessIDsByAgent = disabledHarnessIDsByAgent
-        self.roleDefaultDisabledHarnessIDsByAgent = roleDefaultDisabledHarnessIDsByAgent
-        self.contextGraph = contextGraph
-        self.mcpSnapshotsByServerID = mcpSnapshotsByServerID
-        self.harnessRibbonSnapshotsByKind = harnessRibbonSnapshotsByKind
-        self.mcpRibbonSnapshot = mcpRibbonSnapshot
-        self.mcpConnectorPresets = mcpConnectorPresets
-        self.configuredMCPSecretKeysByServerID = configuredMCPSecretKeysByServerID
-        self.sessionTelemetry = sessionTelemetry
-        self.telemetryByAgent = telemetryByAgent
-        self.rateLimitsByModelKey = rateLimitsByModelKey
-        self.subagentGridSnapshot = subagentGridSnapshot
-        self.sessionOverriddenSlots = sessionOverriddenSlots
-        self.roleSpecsByTag = roleSpecsByTag
-    }
-
-    package static let empty = Self()
-
-    package static let previewSample = Self(
-        activeAgentManifest: PresentationPreviewSeeds.sampleMainAgentManifest,
-        agentCatalog: PresentationPreviewSeeds.sampleAgentCatalog,
-        modelChainsByAgent: PresentationPreviewSeeds.sampleModelChainsByAgent,
-        subagentLifecycleStates: PresentationPreviewSeeds.sampleSubagentLifecycleStates,
-        subagentWorkingContexts: PresentationPreviewSeeds.sampleSubagentWorkingContexts,
-        harnessCatalog: PresentationPreviewSeeds.sampleHarnessCatalog,
-        disabledHarnessIDs: [],
-        disabledHarnessIDsByAgent: [:],
-        roleDefaultDisabledHarnessIDsByAgent: [:],
-        contextGraph: PresentationPreviewSeeds.sampleContextGraph,
-        mcpSnapshotsByServerID: PresentationPreviewSeeds.sampleMCPSnapshotsByServerID,
-        harnessRibbonSnapshotsByKind: [:],
-        mcpRibbonSnapshot: nil,
-        mcpConnectorPresets: PresentationPreviewSeeds.sampleMCPConnectorPresets,
-        configuredMCPSecretKeysByServerID: [:],
-        sessionTelemetry: PresentationPreviewSeeds.sampleSessionTelemetry,
-        telemetryByAgent: PresentationPreviewSeeds.sampleTelemetryByAgent,
-        subagentGridSnapshot: PresentationPreviewSeeds.sampleSubagentGridSnapshot,
-        sessionOverriddenSlots: [],
-        roleSpecsByTag: PresentationPreviewSeeds.sampleRoleSpecsByTag
-    )
-}
-
 /// Узкий ISP-порт управления слотами моделей, субагентами и каскадным Stop.
 package struct PipelineActionPort: Sendable {
     package typealias AssignSlotHandler = @MainActor @Sendable (
@@ -130,6 +34,10 @@ package struct PipelineActionPort: Sendable {
         _ sessionID: UUID?,
         _ snapshot: SessionTileListSnapshot
     ) async throws -> Void
+    package typealias DismissAgentHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ agentID: AgentInstanceID
+    ) async throws -> Void
 
     package var assignModelToSlot: AssignSlotHandler
     package var removeModelFromSlot: AssignSlotHandler
@@ -138,6 +46,7 @@ package struct PipelineActionPort: Sendable {
     package var resetSlotToCatalogDefault: ResetSlotHandler
     package var saveSubagentGridSnapshot: SaveSubagentGridHandler
     package var stopMainAgentCascade: @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void
+    package var dismissAgent: DismissAgentHandler
 
     package init(
         assignModelToSlot: @escaping AssignSlotHandler = { _, _, _, _ in },
@@ -146,7 +55,8 @@ package struct PipelineActionPort: Sendable {
         setSlotModelChain: @escaping SetSlotModelChainHandler = { _, _, _, _ in },
         resetSlotToCatalogDefault: @escaping ResetSlotHandler = { _, _, _ in },
         saveSubagentGridSnapshot: @escaping SaveSubagentGridHandler = { _, _ in },
-        stopMainAgentCascade: @escaping @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void = { _ in }
+        stopMainAgentCascade: @escaping @MainActor @Sendable (_ sessionID: UUID?) async throws -> Void = { _ in },
+        dismissAgent: @escaping DismissAgentHandler = { _, _ in }
     ) {
         self.assignModelToSlot = assignModelToSlot
         self.removeModelFromSlot = removeModelFromSlot
@@ -155,6 +65,7 @@ package struct PipelineActionPort: Sendable {
         self.resetSlotToCatalogDefault = resetSlotToCatalogDefault
         self.saveSubagentGridSnapshot = saveSubagentGridSnapshot
         self.stopMainAgentCascade = stopMainAgentCascade
+        self.dismissAgent = dismissAgent
     }
 
     package static let noop = Self()
@@ -198,6 +109,10 @@ package struct HarnessActionPort: Sendable {
         _ serverID: String,
         _ envKey: String
     ) async throws -> Void
+    package typealias SelectSessionPresetHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ preset: SystemHarnessSessionPreset
+    ) async throws -> Void
 
     package var setHarnessEntityEnabled: HarnessToggleHandler
     package var saveAgentHarnessRoleDefaults: SaveAgentHarnessDefaultsHandler
@@ -217,6 +132,7 @@ package struct HarnessActionPort: Sendable {
     package var checkMCPServerHealth: MCPServerActionHandler
     package var authenticateMCPServerOAuth: MCPServerActionHandler
     package var deleteMCPSecret: DeleteMCPSecretHandler
+    package var selectSessionPreset: SelectSessionPresetHandler
 
     package init(
         setHarnessEntityEnabled: @escaping HarnessToggleHandler = { _, _, _, _ in },
@@ -245,7 +161,8 @@ package struct HarnessActionPort: Sendable {
         authenticateMCPServerOAuth: @escaping MCPServerActionHandler = { _, _ in
             PresentationPreviewSeeds.sampleMCPServerSnapshot
         },
-        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in }
+        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in },
+        selectSessionPreset: @escaping SelectSessionPresetHandler = { _, _ in }
     ) {
         self.setHarnessEntityEnabled = setHarnessEntityEnabled
         self.saveAgentHarnessRoleDefaults = saveAgentHarnessRoleDefaults
@@ -260,6 +177,7 @@ package struct HarnessActionPort: Sendable {
         self.checkMCPServerHealth = checkMCPServerHealth
         self.authenticateMCPServerOAuth = authenticateMCPServerOAuth
         self.deleteMCPSecret = deleteMCPSecret
+        self.selectSessionPreset = selectSessionPreset
     }
 
     package static let noop = Self()
@@ -359,6 +277,10 @@ package struct OrchestrationActionPort: Sendable {
         pipeline.stopMainAgentCascade
     }
 
+    package var dismissAgent: PipelineActionPort.DismissAgentHandler {
+        pipeline.dismissAgent
+    }
+
     package var setHarnessEntityEnabled: HarnessActionPort.HarnessToggleHandler {
         harness.setHarnessEntityEnabled
     }
@@ -414,6 +336,10 @@ package struct OrchestrationActionPort: Sendable {
 
     package var deleteMCPSecret: HarnessActionPort.DeleteMCPSecretHandler {
         harness.deleteMCPSecret
+    }
+
+    package var selectSessionPreset: HarnessActionPort.SelectSessionPresetHandler {
+        harness.selectSessionPreset
     }
 
     package var refreshContextGraph: @MainActor @Sendable (_ sessionID: UUID?) async throws -> ContextGraphSnapshot {

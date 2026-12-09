@@ -14868,6 +14868,726 @@
         }
       }
     },
+    "squadHandoffs.chat.squadPlanApproved": {
+      "comment": "Squad plan status badge: approved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утверждён"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chat.squadPlanDraft": {
+      "comment": "Squad plan status badge: draft",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Черновик"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chat.squadPlanMemberCountFormat": {
+      "comment": "Squad plan member count label in Chat",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Участников: %d"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chat.squadPlanTitle": {
+      "comment": "Collapsible squad plan roster bar title in Chat",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Squad Plan"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "План отряда"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chat.watchdogStallFormat": {
+      "comment": "Watchdog stall banner message format in Chat",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has stopped making progress and may need intervention."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ перестал продвигаться по задаче и может требовать вмешательства."
+          }
+        }
+      }
+    },
+    "squadHandoffs.chat.watchdogStallTitle": {
+      "comment": "Watchdog stall banner title in Chat",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Stall Detected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обнаружено зависание агента"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.anchorsCountFormat": {
+      "comment": "Anchors count label in handoff chip or popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchors: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якорей: %d"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.authorLabel": {
+      "comment": "Label for handoff author in popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Author"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автор"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.bodyLoading": {
+      "comment": "Loading placeholder for full handoff report body",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading handoff report…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка отчёта хэндоффа…"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.bodyUnavailable": {
+      "comment": "Fallback message when full handoff report body is unavailable",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full handoff report is unavailable."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Полный отчёт хэндоффа недоступен."
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.broadcastRecipient": {
+      "comment": "Fallback recipient label when handoff is broadcast to the whole squad",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Squad"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Весь отряд"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.copyAction": {
+      "comment": "Copy action button in handoff popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.modifiedFilesCountFormat": {
+      "comment": "Modified files count label in handoff popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modified Files: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменённые файлы: %d"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.modifiedFilesHeader": {
+      "comment": "Header for modified files section in handoff popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modified Files"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменённые файлы"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.openAction": {
+      "comment": "Open action button in handoff popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.openRisksCountFormat": {
+      "comment": "Open risks count label in handoff chip or popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Risks: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открытые риски: %d"
+          }
+        }
+      }
+    },
+    "squadHandoffs.chip.recipientLabel": {
+      "comment": "Label for handoff recipient in popover",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipient"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получатель"
+          }
+        }
+      }
+    },
+    "squadHandoffs.department.coordination": {
+      "comment": "Department title for coordination roles",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coordination"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Координация"
+          }
+        }
+      }
+    },
+    "squadHandoffs.department.engineering": {
+      "comment": "Department title for engineering roles",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engineering"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разработка"
+          }
+        }
+      }
+    },
+    "squadHandoffs.department.qaAndAudit": {
+      "comment": "Department title for QA and audit roles",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QA & Audit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контроль качества и аудит"
+          }
+        }
+      }
+    },
+    "squadHandoffs.department.researchAndDiscovery": {
+      "comment": "Department title for research and discovery roles",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Research & Discovery"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исследование и анализ"
+          }
+        }
+      }
+    },
+    "squadHandoffs.diagnostics.handoffsFilter": {
+      "comment": "Diagnostics artifacts filter label for Handoffs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handoffs"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хэндоффы"
+          }
+        }
+      }
+    },
+    "squadHandoffs.harness.maxDepthLabel": {
+      "comment": "Harness session preset max depth label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max Depth"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Макс. глубина"
+          }
+        }
+      }
+    },
+    "squadHandoffs.harness.roleBlueprintsCountFormat": {
+      "comment": "Role blueprints count label in Harness",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Role Blueprints: %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чертежи ролей: %d"
+          }
+        }
+      }
+    },
+    "squadHandoffs.harness.roleBlueprintsHeader": {
+      "comment": "Header for 15-role blueprint catalog in Harness",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Role Blueprint Catalog"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каталог чертежей ролей"
+          }
+        }
+      }
+    },
+    "squadHandoffs.harness.rootRoleLabel": {
+      "comment": "Harness session preset root role label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Root Role"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корневая роль"
+          }
+        }
+      }
+    },
+    "squadHandoffs.harness.sessionPresetLabel": {
+      "comment": "Harness session preset selector label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session Preset"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пресет сессии"
+          }
+        }
+      }
+    },
+    "squadHandoffs.isolation.isolatedCoW": {
+      "comment": "Workspace isolation mode label: isolated CoW clone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isolated CoW Clone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изолированный CoW-клон"
+          }
+        }
+      }
+    },
+    "squadHandoffs.isolation.sharedDisjointPaths": {
+      "comment": "Workspace isolation mode label: shared disjoint paths",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared Workspace (Disjoint Paths)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общий воркспейс (раздельные пути)"
+          }
+        }
+      }
+    },
+    "squadHandoffs.lifecycle.dismissed": {
+      "comment": "Agent lifecycle state label: dismissed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismissed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Распущен"
+          }
+        }
+      }
+    },
+    "squadHandoffs.lifecycle.stalled": {
+      "comment": "Agent lifecycle state label: stalled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stalled"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завис"
+          }
+        }
+      }
+    },
+    "squadHandoffs.lifecycle.standby": {
+      "comment": "Agent lifecycle state label: standby",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standby"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидает"
+          }
+        }
+      }
+    },
+    "squadHandoffs.lifecycle.working": {
+      "comment": "Agent lifecycle state label: working",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работает"
+          }
+        }
+      }
+    },
+    "squadHandoffs.outcome.architecturalBlocker": {
+      "comment": "Handoff outcome status: architectural blocker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Architectural Blocker"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архитектурный блокер"
+          }
+        }
+      }
+    },
+    "squadHandoffs.outcome.completed": {
+      "comment": "Handoff outcome status: completed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершён"
+          }
+        }
+      }
+    },
+    "squadHandoffs.outcome.partial": {
+      "comment": "Handoff outcome status: partial",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частично"
+          }
+        }
+      }
+    },
+    "squadHandoffs.pipeline.dismissAction": {
+      "comment": "Action button title to dismiss a specialist agent",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Распустить"
+          }
+        }
+      }
+    },
+    "squadHandoffs.pipeline.dismissTooltip": {
+      "comment": "Tooltip for dismiss specialist agent action button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss specialist agent and release its workspace"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Распустить агента-специалиста и освободить его воркспейс"
+          }
+        }
+      }
+    },
+    "squadHandoffs.pipeline.emptySquadSubtitle": {
+      "comment": "Empty squad state subtitle when only root Coordinator is active",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Specialist agents will appear in the squad tree once delegated by the Coordinator."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Специалисты появятся в дереве отряда после делегирования задачи Координатором."
+          }
+        }
+      }
+    },
+    "squadHandoffs.pipeline.emptySquadTitle": {
+      "comment": "Empty squad state title when only root Coordinator is active",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coordinator Active — No Specialists Hired"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Координатор активен — специалисты не наняты"
+          }
+        }
+      }
+    },
     "subagent.actor.main.description": {
       "comment": "Description for main orchestrator [MA]",
       "extractionState": "manual",

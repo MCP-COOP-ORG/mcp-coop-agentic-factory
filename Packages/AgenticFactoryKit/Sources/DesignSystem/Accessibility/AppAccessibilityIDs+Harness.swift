@@ -42,6 +42,7 @@ package extension AppAccessibilityIDs {
             static let mcpDelete = "mcp.delete"
             static let mcpPresetChip = "mcp.preset"
             static let mcpAddSecretRow = "mcp.addSecretRow"
+            static let sessionPresetPicker = "sessionPreset.picker"
         }
 
         package static let deckRoot = AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.deckRoot)
@@ -65,6 +66,10 @@ package extension AppAccessibilityIDs {
         package static let mcpEdit = AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.mcpEdit)
         package static let mcpDelete = AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.mcpDelete)
         package static let mcpAddSecretRow = AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.mcpAddSecretRow)
+        package static let harnessSessionPresetPicker = AppAccessibilityIDs.scopedID(
+            Tokens.scope,
+            Tokens.sessionPresetPicker
+        )
 
         package static func agentCard(_ agentCode: String) -> String {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentCard, item: agentCode)
