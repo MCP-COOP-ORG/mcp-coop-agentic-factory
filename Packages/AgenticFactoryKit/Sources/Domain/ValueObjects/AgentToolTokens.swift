@@ -16,6 +16,7 @@ package enum AgentToolTokens: Sendable {
     package static let delegateSubagentToolName = "delegate_subagent"
     package static let searchRoleBlueprintsToolName = "search_role_blueprints"
     package static let completeHandoffToolName = "complete_handoff"
+    package static let advancePhaseToolName = "advance_phase"
 
     /// Имена инструментов изолированного браузера Browser
     package static let browserActToolName = "browser_act"
@@ -41,6 +42,8 @@ package enum AgentToolTokens: Sendable {
     package static let summaryParam = "summary"
     package static let exactAnchorsParam = "exact_anchors"
     package static let openRisksParam = "open_risks"
+    package static let targetPhaseParam = "target_phase"
+    package static let reasonParam = "reason"
 
     // Ключи параметров JSON Schema браузерных инструментов
     package static let urlParam = "url"
@@ -131,7 +134,9 @@ package enum AgentToolTokens: Sendable {
     package static let maxReActIterations: Int = 15
     package static let maxExecutionNodeIterations: Int = 10
     package static let maxGraphTransitionsPerTurn: Int = 16
-    package static let defaultMaxDelegationDepth: Int = 3
+    package static let defaultMaxDelegationDepth: Int = 1
+    package static let minDelegationDepth: Int = 0
+    package static let maxConfigurableDelegationDepth: Int = 3
     package static let defaultRoleSearchLimit: Int = 15
     package static let handoffHeadlineMaxLength: Int = 120
     package static let cognitiveStepTargetPreviewMaxLength: Int = 80
@@ -203,6 +208,7 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
     case delegateSubagent = "delegate_subagent"
     case searchRoleBlueprints = "search_role_blueprints"
     case completeHandoff = "complete_handoff"
+    case advancePhase = "advance_phase"
     case browserNavigate = "browser_navigate"
     case browserSnapshot = "browser_snapshot"
     case browserAct = "browser_act"
@@ -217,7 +223,7 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
         case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
             true
         case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand, .queryContext,
-             .delegateSubagent, .searchRoleBlueprints, .completeHandoff:
+             .delegateSubagent, .searchRoleBlueprints, .completeHandoff, .advancePhase:
             false
         }
     }
@@ -234,7 +240,8 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
         switch self {
         case .readFile, .searchCodebase, .queryContext, .searchRoleBlueprints, .browserSnapshot, .browserScreenshot:
             true
-        case .writeFile, .editFile, .runCommand, .delegateSubagent, .completeHandoff, .browserNavigate, .browserAct:
+        case .writeFile, .editFile, .runCommand, .delegateSubagent, .completeHandoff, .advancePhase,
+             .browserNavigate, .browserAct:
             false
         }
     }
@@ -242,7 +249,7 @@ package enum AgentToolKind: String, Codable, Sendable, Equatable, Hashable, Case
     package var isAllowedInThinkingWhenExecutionActive: Bool {
         switch self {
         case .readFile, .searchCodebase, .queryContext, .editFile, .delegateSubagent,
-             .searchRoleBlueprints, .completeHandoff, .browserSnapshot, .browserScreenshot:
+             .searchRoleBlueprints, .completeHandoff, .advancePhase, .browserSnapshot, .browserScreenshot:
             true
         case .writeFile, .runCommand, .browserNavigate, .browserAct:
             false

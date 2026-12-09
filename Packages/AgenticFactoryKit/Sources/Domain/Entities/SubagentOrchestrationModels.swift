@@ -59,6 +59,8 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
     package let includesContextGraphIndex: Bool
     package let maxContextGraphDepth: Int
     package let maxReActIterations: Int
+    package let parentRoleSlug: String?
+    package let workflowID: AgentWorkflowID?
 
     package init(
         id: String,
@@ -73,7 +75,9 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
         filesystemWriteAllowed: Bool = false,
         includesContextGraphIndex: Bool = false,
         maxContextGraphDepth: Int = SubagentOrchestrationTokens.defaultSubagentContextGraphDepth,
-        maxReActIterations: Int = AgentToolTokens.maxReActIterations
+        maxReActIterations: Int = AgentToolTokens.maxReActIterations,
+        parentRoleSlug: String? = nil,
+        workflowID: AgentWorkflowID? = nil
     ) {
         self.id = id
         self.roleSlug = roleSlug
@@ -88,6 +92,8 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
         self.includesContextGraphIndex = includesContextGraphIndex
         self.maxContextGraphDepth = max(0, maxContextGraphDepth)
         self.maxReActIterations = max(SubagentOrchestrationTokens.initialStepIndex, maxReActIterations)
+        self.parentRoleSlug = parentRoleSlug
+        self.workflowID = workflowID
     }
 
     /// Компактное описание уровня доступа роли для `search_role_blueprints`.

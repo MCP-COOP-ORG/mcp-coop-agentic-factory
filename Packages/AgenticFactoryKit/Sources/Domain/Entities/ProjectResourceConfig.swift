@@ -15,6 +15,12 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
     package var isWorkspaceOnly: Bool
     package var isTrusted: Bool
     package var projectSecurityPolicy: ProjectSecurityPolicy
+    package var maxDelegationDepth: Int {
+        didSet {
+            maxDelegationDepth = Self.clampedDelegationDepth(maxDelegationDepth)
+        }
+    }
+
     package var updatedAt: Date
 
     /// Единый источник истины — `projectSecurityPolicy.allowedEgressDomains`.
@@ -33,7 +39,13 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         case isTrusted
         case allowedNetworkDomains
         case projectSecurityPolicy
+        case maxDelegationDepth
         case updatedAt
+    }
+
+    /// Ограничивает глубину делегирования допустимым диапазоном `0...maxConfigurableDelegationDepth`.
+    package static func clampedDelegationDepth(_ depth: Int) -> Int {
+        min(max(AgentToolTokens.minDelegationDepth, depth), AgentToolTokens.maxConfigurableDelegationDepth)
     }
 
     package init(
@@ -45,6 +57,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         isTrusted: Bool = false,
         allowedNetworkDomains: [String] = [],
         projectSecurityPolicy: ProjectSecurityPolicy? = nil,
+        maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth,
         updatedAt: Date = Date()
     ) {
         let canonicalURL = rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
@@ -67,6 +80,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
                 browserDownloadPolicy: isTrusted ? .defaultForTrusted : .defaultForUntrusted
             )
         }
+        self.maxDelegationDepth = Self.clampedDelegationDepth(maxDelegationDepth)
         self.updatedAt = updatedAt
     }
 
@@ -96,6 +110,9 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
                 browserDownloadPolicy: decodedTrusted ? .defaultForTrusted : .defaultForUntrusted
             )
         }
+        let decodedDepth = try container.decodeIfPresent(Int.self, forKey: .maxDelegationDepth)
+            ?? AgentToolTokens.defaultMaxDelegationDepth
+        self.maxDelegationDepth = Self.clampedDelegationDepth(decodedDepth)
         self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 
@@ -109,6 +126,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         try container.encode(isWorkspaceOnly, forKey: .isWorkspaceOnly)
         try container.encode(isTrusted, forKey: .isTrusted)
         try container.encode(projectSecurityPolicy, forKey: .projectSecurityPolicy)
+        try container.encode(maxDelegationDepth, forKey: .maxDelegationDepth)
         try container.encode(updatedAt, forKey: .updatedAt)
     }
 }

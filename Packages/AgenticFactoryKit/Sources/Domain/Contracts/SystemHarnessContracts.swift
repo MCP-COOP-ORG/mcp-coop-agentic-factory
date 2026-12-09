@@ -95,6 +95,8 @@ package protocol SystemHarnessProviding: Sendable {
         department: AgentDepartmentKind?,
         limit: Int
     ) -> [RoleBlueprintSearchResult]
+    func workflowDefinition(for workflowID: AgentWorkflowID) -> AgentWorkflowDefinition?
+    func resolvedWorkflow(for actorTag: AgentInstanceID) -> AgentWorkflowDefinition?
 }
 
 package extension SystemHarnessProviding {
@@ -209,5 +211,16 @@ package extension SystemHarnessProviding {
                 || spec.department.rawValue.lowercased().contains(normalizedQuery)
         }
         return Array(filtered.prefix(clampedLimit)).map { $0.makeSearchResult() }
+    }
+
+    func workflowDefinition(for workflowID: AgentWorkflowID) -> AgentWorkflowDefinition? {
+        nil
+    }
+
+    func resolvedWorkflow(for actorTag: AgentInstanceID) -> AgentWorkflowDefinition? {
+        guard let workflowID = roleSpec(for: actorTag).workflowID else {
+            return nil
+        }
+        return workflowDefinition(for: workflowID)
     }
 }

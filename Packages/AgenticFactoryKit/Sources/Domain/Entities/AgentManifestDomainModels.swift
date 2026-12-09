@@ -17,6 +17,7 @@ package enum AgentHarnessCommandKind: String, Codable, Sendable, Equatable, Hash
     case delegateSubagent = "delegate_subagent"
     case searchRoleBlueprints = "search_role_blueprints"
     case completeHandoff = "complete_handoff"
+    case advancePhase = "advance_phase"
     case spawnSubagent = "spawn_subagent"
     case bindSkill = "bind_skill"
     case bindMCP = "bind_mcp"
@@ -37,7 +38,7 @@ package enum AgentHarnessCommandKind: String, Codable, Sendable, Equatable, Hash
         case .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot:
             true
         case .readFile, .writeFile, .editFile, .searchCodebase, .runCommand,
-             .delegateSubagent, .searchRoleBlueprints, .completeHandoff,
+             .delegateSubagent, .searchRoleBlueprints, .completeHandoff, .advancePhase,
              .spawnSubagent, .bindSkill, .bindMCP,
              .queryContext, .proposeHarnessEdit:
             false

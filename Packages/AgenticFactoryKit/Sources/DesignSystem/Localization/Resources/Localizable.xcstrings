@@ -18550,6 +18550,24 @@
         }
       }
     },
+    "workspace.output.tool.advancePhase": {
+      "comment": "Action title when agent advances to the next workflow phase",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advance phase"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переход фазы"
+          }
+        }
+      }
+    },
     "workspace.output.tool.browserAct": {
       "comment": "Timeline step verb for browser_act tool",
       "extractionState": "manual",

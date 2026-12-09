@@ -327,7 +327,7 @@ extension CognitiveNodeChainExecutor {
             return rawResult
 
         case .searchCodebase, .delegateSubagent,
-             .searchRoleBlueprints, .completeHandoff,
+             .searchRoleBlueprints, .completeHandoff, .advancePhase,
              .browserNavigate, .browserSnapshot, .browserAct, .browserScreenshot,
              .none:
             return rawResult

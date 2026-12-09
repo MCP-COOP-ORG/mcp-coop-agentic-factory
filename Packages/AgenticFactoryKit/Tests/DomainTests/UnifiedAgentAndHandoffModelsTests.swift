@@ -140,10 +140,10 @@ struct UnifiedAgentAndHandoffModelsTests {
     }
 
     @Test
-    func `SystemHarnessSessionPreset defaults to coordinator root role and depth 3`() throws {
+    func `SystemHarnessSessionPreset defaults to coordinator root role and depth 1`() throws {
         let preset = SystemHarnessSessionPreset.defaultPreset
         #expect(preset.rootRoleSlug == "coordinator")
-        #expect(preset.maxDelegationDepth == 3)
+        #expect(preset.maxDelegationDepth == 1)
 
         let data = try JSONEncoder().encode(preset)
         let decoded = try JSONDecoder().decode(SystemHarnessSessionPreset.self, from: data)
