@@ -53,6 +53,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DesignSystemTests/ThemeAndWorkbenchLayoutTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/EvalCasesSettingsAndDiagnosticsUITests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/ModelReadinessSettingsUITests.swift"
+  - "Packages/AgenticFactoryKit/Tests/FeaturesTests/SquadAndHandoffsFeaturesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/TelemetryChartThemeMapperTests.swift"
   - "UITests/Suites/OrchestrationDeckUITests.swift"
 relations: []

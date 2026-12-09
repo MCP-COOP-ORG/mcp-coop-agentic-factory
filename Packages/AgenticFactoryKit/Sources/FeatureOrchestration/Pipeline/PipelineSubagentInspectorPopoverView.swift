@@ -40,9 +40,7 @@ struct PipelineSubagentInspectorPopoverView: View {
                 permissionsSection(roleSpec: roleSpec)
             }
             contextAndMemorySection
-            if entry.lifecycleState == .working
-                || entry.lifecycleState == .standby
-                || entry.lifecycleState == .stopped {
+            if showsActionsFooter {
                 DSDivider()
                 actionsFooter
             }
@@ -50,6 +48,17 @@ struct PipelineSubagentInspectorPopoverView: View {
         .accessibilityIdentifier(
             AppAccessibilityIDs.Orchestration.pipelineSubagentInspectorPopover(entry.actorTag.code)
         )
+    }
+
+    private var canDismissHiredAgent: Bool {
+        !entry.actorTag.isDefaultRoot && orchestrationStore.hiredAgentsByID[entry.actorTag] != nil
+    }
+
+    private var showsActionsFooter: Bool {
+        entry.lifecycleState == .working
+            || entry.lifecycleState == .standby
+            || entry.lifecycleState == .stopped
+            || canDismissHiredAgent
     }
 
     private var headerSection: some View {
@@ -175,34 +184,65 @@ struct PipelineSubagentInspectorPopoverView: View {
     private var actionsFooter: some View {
         HStack(spacing: DSSpacing.md) {
             Spacer(minLength: .zero)
-            if entry.lifecycleState == .working {
-                Button {
-                    Task {
-                        await orchestrationStore.setSubagentOverride(.stopped, for: entry.actorTag)
-                    }
-                } label: {
-                    DSButtonLabel(
-                        AppStrings.Orchestration.subagentStopButton(manager: languageManager),
-                        leadingSymbol: AppSymbols.stop
-                    )
-                }
-                .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentStopButton)
-            } else if entry.lifecycleState == .standby || entry.lifecycleState == .stopped {
-                Button {
-                    Task {
-                        await orchestrationStore.setSubagentOverride(.sleeping, for: entry.actorTag)
-                    }
-                } label: {
-                    DSButtonLabel(
-                        AppStrings.Orchestration.subagentSleepResetButton(manager: languageManager),
-                        leadingSymbol: AppSymbols.memoryChip
-                    )
-                }
-                .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
-                .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentSleepButton)
+            lifecycleActionButton
+            if canDismissHiredAgent {
+                dismissHiredAgentButton
             }
         }
+    }
+
+    @ViewBuilder
+    private var lifecycleActionButton: some View {
+        if entry.lifecycleState == .working {
+            Button {
+                Task {
+                    await orchestrationStore.setSubagentOverride(.stopped, for: entry.actorTag)
+                }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Orchestration.subagentStopButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.stop
+                )
+            }
+            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentStopButton)
+        } else if entry.lifecycleState == .standby || entry.lifecycleState == .stopped {
+            Button {
+                Task {
+                    await orchestrationStore.setSubagentOverride(.sleeping, for: entry.actorTag)
+                }
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Orchestration.subagentSleepResetButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.memoryChip
+                )
+            }
+            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+            .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.subagentSleepButton)
+        }
+    }
+
+    private var dismissHiredAgentButton: some View {
+        Button {
+            Task {
+                await orchestrationStore.dismissAgent(entry.actorTag)
+            }
+        } label: {
+            DSButtonLabel(
+                AppStrings.SquadHandoffs.pipelineDismissAction(manager: languageManager),
+                leadingSymbol: AppSymbols.dismissAgent
+            )
+        }
+        .buttonStyle(.ds(.pill(
+            tone: .danger,
+            size: .m,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.SquadHandoffs.pipelineDismissTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(
+            AppAccessibilityIDs.Orchestration.pipelineAgentDismissButton(entry.actorTag.code)
+        )
     }
 
     private var warmMemoryLabel: String {

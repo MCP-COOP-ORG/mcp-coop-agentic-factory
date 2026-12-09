@@ -15,10 +15,12 @@ tags: ["chat-timeline", "anchor-rail", "conveyor-feed"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatAgentTurnBubbleView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatConveyorCenterPillView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatHandoffEnvelopePopoverView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatInteractiveOverlayView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatOperationsStripView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatPromptAnchorRailView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatQueuedPromptBubbleView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatSquadPlanRosterBarView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineScrollSpy.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineSections.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureChat/Timeline/ChatTimelineWidget+Blocks.swift"

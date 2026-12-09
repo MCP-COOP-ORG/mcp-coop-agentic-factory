@@ -160,6 +160,13 @@ extension LiveOrchestrationAndInspectorPorts {
         }
         attachSecurityAuditHandlers(to: &port, services: services)
         port.flagLogAsEvalCase = makeFlagLogAsEvalCaseHandler(services: services, coordinator: coordinator)
+        port.loadFullHandoffEnvelope = { sessionID, handoffID in
+            try await loadFullHandoffEnvelopeOffMainActor(
+                sessionID: sessionID,
+                handoffID: handoffID,
+                kernel: services.kernel
+            )
+        }
         return port
     }
 

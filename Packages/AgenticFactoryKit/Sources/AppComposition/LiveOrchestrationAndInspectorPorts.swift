@@ -24,7 +24,14 @@ enum LiveOrchestrationAndInspectorPorts {
             setSlotModelChain: makeSetSlotModelChainHandler(services: services),
             resetSlotToCatalogDefault: makeResetSlotHandler(services: services),
             saveSubagentGridSnapshot: makeSaveGridSnapshotHandler(services: services),
-            stopMainAgentCascade: makeStopMainAgentHandler(services: services, coordinator: coordinator)
+            stopMainAgentCascade: makeStopMainAgentHandler(services: services, coordinator: coordinator),
+            dismissAgent: { sessionID, agentID in
+                await dismissAgentOffMainActor(
+                    sessionID: sessionID,
+                    agentID: agentID,
+                    turnOrchestrator: services.turnOrchestrator
+                )
+            }
         )
         let harness = HarnessActionPort(
             setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services, coordinator: coordinator),
@@ -39,7 +46,14 @@ enum LiveOrchestrationAndInspectorPorts {
             saveMCPSecret: makeSaveMCPSecretHandler(services: services),
             checkMCPServerHealth: connectOrCheckMCP,
             authenticateMCPServerOAuth: connectOrCheckMCP,
-            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services)
+            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services),
+            selectSessionPreset: { sessionID, preset in
+                await selectSessionPresetOffMainActor(
+                    sessionID: sessionID,
+                    preset: preset,
+                    turnOrchestrator: services.turnOrchestrator
+                )
+            }
         )
         let contextGraph = ContextGraphActionPort(
             refreshContextGraph: makeRefreshContextGraphHandler(services: services, coordinator: coordinator),
@@ -334,7 +348,7 @@ enum LiveOrchestrationAndInspectorPorts {
     ) async -> OrchestrationSnapshot {
         let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
         let selectedAgent = coordinator.workbench?.orchestration.selectedAgentTag ?? .defaultRoot
-        let payload = await loadOrchestrationPayloadOffMainActor(
+        async let payloadTask = loadOrchestrationPayloadOffMainActor(
             OrchestrationOffloadInput(
                 sessionID: sessionID,
                 authority: authority,
@@ -353,6 +367,12 @@ enum LiveOrchestrationAndInspectorPorts {
                 rateLimitMode: services.profileStore.apiRateLimitMode
             )
         )
+        async let squadTask = loadSquadAndHandoffsOffMainActor(
+            sessionID: sessionID,
+            turnOrchestrator: services.turnOrchestrator,
+            kernel: services.kernel
+        )
+        let (payload, squadPayload) = await (payloadTask, squadTask)
 
         return OrchestrationSnapshot(
             activeAgentManifest: payload.activeManifest,
@@ -375,7 +395,11 @@ enum LiveOrchestrationAndInspectorPorts {
             rateLimitsByModelKey: payload.rateLimitsByModelKey,
             subagentGridSnapshot: payload.subagentGridSnapshot,
             sessionOverriddenSlots: payload.sessionOverriddenSlots,
-            roleSpecsByTag: payload.roleSpecsByTag
+            roleSpecsByTag: payload.roleSpecsByTag,
+            hiredAgents: squadPayload.hiredAgents,
+            sessionPreset: squadPayload.sessionPreset,
+            handoffChips: squadPayload.handoffChips,
+            squadPlanRoster: squadPayload.squadPlanRoster
         )
     }
 

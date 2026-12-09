@@ -2,10 +2,10 @@
 id: "mod:feature-diagnostics"
 entityType: "Module"
 title: "Feature Diagnostics"
-summary: "Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts, and hardened [SA-4] browser takeover."
+summary: "Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts with Handoffs filter, and hardened browser takeover."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-09"
 unit: "FeatureDiagnostics"
 execution: "main-actor"
 visibility: "package"
@@ -39,14 +39,14 @@ relations:
 ---
 # Feature Diagnostics
 
-Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts, and hardened [SA-4] browser takeover.
+Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts with `Handoffs` filter and lazy envelope inspection, and hardened `[SA-4]` browser takeover.
 
 ## 1. Architectural Role
-- Exports `DiagnosticsLogsWidget` (unified activity + security audit feed with 5-kind `DSIconFilterBar`, `DiagnosticsLogSortOrder` + actor menu, regression flagging to Golden Dataset, and `SecurityAuditEventRowView`), `DiagnosticsArtifactsWidget`, and the XL `BrowserTakeoverModalWidget` over shared `DesignSystem` primitives.
+- Exports `DiagnosticsLogsWidget` (unified activity + security audit feed with 5-kind `DSIconFilterBar`, `DiagnosticsLogSortOrder` + actor menu, regression flagging to Golden Dataset, and `SecurityAuditEventRowView`), `DiagnosticsArtifactsWidget` (including `AgentArtifactKind.handoff` filtering and lazy `HandoffEnvelope` popover inspection), and `BrowserTakeoverModalWidget`.
 - Displays live injected browser viewports with Desktop/Tablet/Mobile framing, fixed-width HTTP/ms telemetry, host-verified security audit details, human handoff banners, and Finder/delete actions for quarantined session artifacts.
 
 ## 2. Hard Invariants & Boundaries
 - Pure declarative views reading `DiagnosticsStore` and `ModalRouter`; zero `WebKit`, `FileManager`, `NSWorkspace`, or `Engine*` imports.
 
 ## 3. State & Data Rules
-- Holds zero local subtab or sort state; reads unified `filteredLogFeedItems`, `selectedLogFilter`, `logSortOrder`, artifact groups, and browser snapshots directly from `DiagnosticsStore`.
+- Holds zero local subtab or sort state; reads unified `filteredLogFeedItems`, `selectedLogFilter`, `logSortOrder`, artifact groups, cached `loadedHandoffEnvelopesByID`, and browser snapshots directly from `DiagnosticsStore`.

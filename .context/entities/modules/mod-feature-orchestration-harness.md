@@ -2,10 +2,10 @@
 id: "mod:feature-orchestration.harness"
 entityType: "Module"
 title: "FeatureOrchestration — Harness"
-summary: "5-ribbon Harness Control Deck configuring per-agent Rules, Skills, Hooks, and MCP servers with DSCardDragPinRail, Role Defaults, and native glass passports."
+summary: "5-ribbon Harness Control Deck configuring per-agent Rules, Skills, Hooks, MCP servers, session presets, and department-grouped role blueprints."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-09"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -30,14 +30,14 @@ relations:
 ---
 # FeatureOrchestration — Harness
 
-`@MainActor` 5-ribbon agent configuration deck (`Harness Control Deck`) exposing per-agent `Rules`, `Skills`, `Hooks`, and `MCP Servers` bindings with coordinate-anchored hover tooltips and native glass `.popover` passports.
+`@MainActor` 5-ribbon agent configuration deck (`Harness Control Deck`) exposing per-agent `Rules`, `Skills`, `Hooks`, `MCP Servers`, session preset selection, and department-grouped role blueprints.
 
 ## 1. Architectural Role
 - Renders 5 fixed-height horizontal `DSTileDeck` ribbons without vertical scroll (`Agents` `L`/`M`, `Rules`/`Skills`/`Hooks` `S`, and `MCP Servers` `L` with header-popover add action and automatic MCP sync on session/tab load).
-- Shares `DSCardDragPinRail` (`28pt` Pin + rail-only 6-dot drag zone) and category tones (`.accent`/`.info`/`.teal`/`.warning`/`.success`, `.neutral` when toggled off) while keeping `Hooks` and `[MA]` locked in fixed order.
+- Displays the `Session Preset` selector row (`rootRoleSlug`, `maxDelegationDepth`) and all 15 ghost role blueprints grouped by `AgentDepartmentKind` in `HarnessAgentsRibbonView`.
 
 ## 2. Hard Invariants & Boundaries
-- Zero direct `Engine*` or `PlatformServices` imports; routes per-agent toggles, Role Defaults, MCP Health/OAuth, and file opening through `OrchestrationStore` and `ModalRouter`.
+- Zero direct `Engine*` or `PlatformServices` imports; routes per-agent toggles, Role Defaults, session preset selection, MCP Health/OAuth, and file opening through `OrchestrationStore` and `ModalRouter`.
 
 ## 3. State & Data Rules
-- Owns only ephemeral hover/popover/drop-target `@State`; persistent per-agent bindings, Role Defaults, and ribbon ordering live in `OrchestrationStore+Harness`.
+- Owns only ephemeral hover/popover/drop-target `@State`; persistent per-agent bindings, Role Defaults, `sessionPreset`, and `roleBlueprintsByDepartment` live in `OrchestrationStore+Harness`.

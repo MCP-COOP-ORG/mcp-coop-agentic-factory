@@ -47,6 +47,7 @@ extension View {
 /// Отдельная лента операций и команд агентов с живым прогрессом и сворачиваемой сводкой.
 package struct ChatOperationsStripView: View, Equatable {
     @Environment(\.theme) private var theme
+    @State private var inspectedHandoffID: HandoffID?
 
     package let messageID: UUID
     package let steps: [ConversationAgentStepItem]
@@ -54,6 +55,8 @@ package struct ChatOperationsStripView: View, Equatable {
     package let isStreaming: Bool
     package let isGroupExpanded: Bool
     package let expandedStepIDs: Set<UUID>
+    package let handoffChips: [HandoffChipProjection]
+    package let activeSessionID: UUID?
     package let languageManager: LanguageManager
     package let onToggleGroup: () -> Void
     package let onToggleStep: (UUID) -> Void
@@ -67,6 +70,8 @@ package struct ChatOperationsStripView: View, Equatable {
         isStreaming: Bool,
         isGroupExpanded: Bool,
         expandedStepIDs: Set<UUID>,
+        handoffChips: [HandoffChipProjection] = [],
+        activeSessionID: UUID? = nil,
         languageManager: LanguageManager,
         onToggleGroup: @escaping () -> Void,
         onToggleStep: @escaping (UUID) -> Void,
@@ -79,6 +84,8 @@ package struct ChatOperationsStripView: View, Equatable {
         self.isStreaming = isStreaming
         self.isGroupExpanded = isGroupExpanded
         self.expandedStepIDs = expandedStepIDs
+        self.handoffChips = handoffChips
+        self.activeSessionID = activeSessionID
         self.languageManager = languageManager
         self.onToggleGroup = onToggleGroup
         self.onToggleStep = onToggleStep
@@ -93,23 +100,30 @@ package struct ChatOperationsStripView: View, Equatable {
             lhs.isStreaming == rhs.isStreaming &&
             lhs.isGroupExpanded == rhs.isGroupExpanded &&
             lhs.expandedStepIDs == rhs.expandedStepIDs &&
+            lhs.handoffChips == rhs.handoffChips &&
+            lhs.activeSessionID == rhs.activeSessionID &&
             lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
     }
 
     package var body: some View {
-        if !steps.isEmpty {
+        if !steps.isEmpty || !handoffChips.isEmpty {
             VStack(alignment: .center, spacing: DSSpacing.xs) {
-                if isStreaming {
-                    ForEach(steps) { step in
-                        stepRow(step)
-                    }
-                } else {
-                    summaryHeaderButton
+                if !handoffChips.isEmpty {
+                    handoffChipsRow
+                }
+                if !steps.isEmpty {
+                    if isStreaming {
+                        ForEach(steps) { step in
+                            stepRow(step)
+                        }
+                    } else {
+                        summaryHeaderButton
 
-                    if isGroupExpanded {
-                        VStack(alignment: .center, spacing: DSSpacing.xxs) {
-                            ForEach(steps) { step in
-                                stepRow(step)
+                        if isGroupExpanded {
+                            VStack(alignment: .center, spacing: DSSpacing.xxs) {
+                                ForEach(steps) { step in
+                                    stepRow(step)
+                                }
                             }
                         }
                     }
@@ -119,6 +133,42 @@ package struct ChatOperationsStripView: View, Equatable {
             .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityIdentifier(AppAccessibilityIDs.Chat.stepsAccordion(messageID))
             .accessibilityElement(children: .contain)
+        }
+    }
+
+    private var handoffChipsRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DSSpacing.xs) {
+                ForEach(handoffChips) { chip in
+                    DSChip(
+                        text: chip.headline,
+                        codePrefix: chip.id.displayTag,
+                        systemImage: AppSymbols.handoffEnvelope,
+                        tone: chip.status.operationsChipTone,
+                        accessibilityID: AppAccessibilityIDs.Chat.chatHandoffChip(chip.id.rawValue),
+                        onTap: {
+                            inspectedHandoffID = inspectedHandoffID == chip.id ? nil : chip.id
+                        }
+                    )
+                    .popover(
+                        isPresented: Binding(
+                            get: { inspectedHandoffID == chip.id },
+                            set: { isPresented in
+                                if !isPresented, inspectedHandoffID == chip.id {
+                                    inspectedHandoffID = nil
+                                }
+                            }
+                        ),
+                        arrowEdge: .bottom
+                    ) {
+                        ChatHandoffEnvelopePopoverView(
+                            chip: chip,
+                            sessionID: activeSessionID,
+                            languageManager: languageManager
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -322,6 +372,16 @@ package struct ChatOperationsStripView: View, Equatable {
         case .succeeded: theme.statusSuccess
         case .warning: theme.statusWarning
         case .failed: theme.statusError
+        }
+    }
+}
+
+private extension HandoffOutcomeStatus {
+    var operationsChipTone: DSTone {
+        switch self {
+        case .completed: .success
+        case .partial: .warning
+        case .architecturalBlocker: .danger
         }
     }
 }

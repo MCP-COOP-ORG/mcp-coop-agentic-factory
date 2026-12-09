@@ -32,19 +32,23 @@ package struct ChatTimelineWidget: View {
     }
 
     package var body: some View {
-        ZStack(alignment: .bottom) {
-            ChatTimelineScrollHostView(
-                isPinnedToBottom: $isPinnedToBottom,
-                scrollToBottomNonce: $scrollToBottomNonce,
-                scrollSpyStorage: scrollSpyStorage,
-                languageManager: languageManager
-            )
+        VStack(spacing: 0) {
+            ChatSquadAndHandoffsHeaderView(languageManager: languageManager)
 
-            ChatTimelineOverlayHostView(
-                isPinnedToBottom: isPinnedToBottom,
-                languageManager: languageManager
-            ) {
-                scrollToBottomNonce &+= 1
+            ZStack(alignment: .bottom) {
+                ChatTimelineScrollHostView(
+                    isPinnedToBottom: $isPinnedToBottom,
+                    scrollToBottomNonce: $scrollToBottomNonce,
+                    scrollSpyStorage: scrollSpyStorage,
+                    languageManager: languageManager
+                )
+
+                ChatTimelineOverlayHostView(
+                    isPinnedToBottom: isPinnedToBottom,
+                    languageManager: languageManager
+                ) {
+                    scrollToBottomNonce &+= 1
+                }
             }
         }
         .onChange(of: chatSession.activeSessionID) { _, _ in
@@ -56,6 +60,76 @@ package struct ChatTimelineWidget: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Chat.timeline)
+    }
+}
+
+/// Верхняя полоса плана отряда и кликабельных чипов хэндоффов `#H-N` активной сессии.
+private struct ChatSquadAndHandoffsHeaderView: View {
+    @Environment(ChatSessionStore.self) private var chatSession
+    @State private var inspectedHandoffID: HandoffID?
+
+    let languageManager: LanguageManager
+
+    var body: some View {
+        let roster = chatSession.activeSquadPlanRoster
+        let chips = chatSession.activeHandoffChips
+
+        if roster != nil || !chips.isEmpty {
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                if let roster {
+                    ChatSquadPlanRosterBarView(roster: roster, languageManager: languageManager)
+                }
+                if !chips.isEmpty {
+                    handoffChipsBar(chips)
+                }
+            }
+            .padding(.horizontal, DSSpacing.lg)
+            .padding(.top, DSSpacing.xs)
+        }
+    }
+
+    private func handoffChipsBar(_ chips: [HandoffChipProjection]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DSSpacing.xs) {
+                ForEach(chips) { chip in
+                    DSChip(
+                        text: chip.headline,
+                        codePrefix: chip.id.displayTag,
+                        systemImage: AppSymbols.handoffEnvelope,
+                        tone: chipTone(chip.status),
+                        accessibilityID: AppAccessibilityIDs.Chat.chatHandoffChip(chip.id.rawValue),
+                        onTap: {
+                            inspectedHandoffID = inspectedHandoffID == chip.id ? nil : chip.id
+                        }
+                    )
+                    .popover(
+                        isPresented: Binding(
+                            get: { inspectedHandoffID == chip.id },
+                            set: { isPresented in
+                                if !isPresented, inspectedHandoffID == chip.id {
+                                    inspectedHandoffID = nil
+                                }
+                            }
+                        ),
+                        arrowEdge: .bottom
+                    ) {
+                        ChatHandoffEnvelopePopoverView(
+                            chip: chip,
+                            sessionID: chatSession.activeSessionID,
+                            languageManager: languageManager
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func chipTone(_ status: HandoffOutcomeStatus) -> DSTone {
+        switch status {
+        case .completed: .success
+        case .partial: .warning
+        case .architecturalBlocker: .danger
+        }
     }
 }
 

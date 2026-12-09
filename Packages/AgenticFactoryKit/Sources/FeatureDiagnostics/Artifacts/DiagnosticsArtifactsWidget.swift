@@ -16,6 +16,7 @@ package struct DiagnosticsArtifactsWidget: View {
     @Environment(\.controlActiveState) private var controlActiveState
 
     @State private var collapsedKinds: Set<AgentArtifactKind> = []
+    @State private var inspectedHandoffItemID: UUID?
 
     package init() {}
 
@@ -28,8 +29,12 @@ package struct DiagnosticsArtifactsWidget: View {
             DSIconFilterItem(
                 id: kind,
                 systemImage: symbol(for: kind),
-                tooltip: AppStrings.artifactKindTitle(kind, manager: languageManager),
-                accessibilityID: AppAccessibilityIDs.Diagnostics.artifactsKindFilter(kind.rawValue)
+                tooltip: kind == .handoff
+                    ? AppStrings.SquadHandoffs.diagnosticsHandoffsFilter(manager: languageManager)
+                    : AppStrings.artifactKindTitle(kind, manager: languageManager),
+                accessibilityID: kind == .handoff
+                    ? AppAccessibilityIDs.Diagnostics.diagnosticsArtifactsHandoffsFilter
+                    : AppAccessibilityIDs.Diagnostics.artifactsKindFilter(kind.rawValue)
             )
         }
     }
@@ -157,23 +162,61 @@ package struct DiagnosticsArtifactsWidget: View {
 
             if isExpanded {
                 ForEach(group.items) { item in
-                    ArtifactItemRowView(
-                        item: item,
-                        languageManager: languageManager,
-                        onReveal: {
-                            Task {
-                                await diagnosticsStore.revealArtifactInFinder(item)
-                            }
-                        },
-                        onDelete: {
-                            Task {
-                                await diagnosticsStore.deleteArtifact(item)
-                            }
-                        }
-                    )
+                    artifactRowWithHandoffPopover(item)
                 }
             }
         }
+    }
+
+    private func artifactRowWithHandoffPopover(_ item: AgentArtifactItem) -> some View {
+        let parsedHandoffID = handoffID(for: item)
+        return ArtifactItemRowView(
+            item: item,
+            languageManager: languageManager,
+            onPrimaryAction: {
+                if parsedHandoffID != nil {
+                    inspectedHandoffItemID = inspectedHandoffItemID == item.id ? nil : item.id
+                } else {
+                    Task {
+                        await diagnosticsStore.revealArtifactInFinder(item)
+                    }
+                }
+            },
+            onReveal: {
+                Task {
+                    await diagnosticsStore.revealArtifactInFinder(item)
+                }
+            },
+            onDelete: {
+                Task {
+                    await diagnosticsStore.deleteArtifact(item)
+                }
+            }
+        )
+        .popover(
+            isPresented: Binding(
+                get: { inspectedHandoffItemID == item.id && parsedHandoffID != nil },
+                set: { isPresented in
+                    if !isPresented, inspectedHandoffItemID == item.id {
+                        inspectedHandoffItemID = nil
+                    }
+                }
+            ),
+            arrowEdge: .leading
+        ) {
+            if let parsedHandoffID {
+                DiagnosticsHandoffEnvelopePopoverView(
+                    handoffID: parsedHandoffID,
+                    languageManager: languageManager
+                )
+            }
+        }
+    }
+
+    private func handoffID(for item: AgentArtifactItem) -> HandoffID? {
+        guard item.kind == .handoff else { return nil }
+        let stem = (item.fileName as NSString).deletingPathExtension
+        return HandoffID(rawValue: stem)
     }
 
     private func toggleKind(_ kind: AgentArtifactKind, isExpanded: Bool) {
@@ -202,12 +245,14 @@ private struct ArtifactItemRowView: View {
     let item: AgentArtifactItem
     let languageManager: LanguageManager
     let formattedSubtitle: String
+    let onPrimaryAction: () -> Void
     let onReveal: () -> Void
     let onDelete: () -> Void
 
     init(
         item: AgentArtifactItem,
         languageManager: LanguageManager,
+        onPrimaryAction: @escaping () -> Void,
         onReveal: @escaping () -> Void,
         onDelete: @escaping () -> Void
     ) {
@@ -215,6 +260,7 @@ private struct ArtifactItemRowView: View {
         self.languageManager = languageManager
         let sizeText = ByteCountFormatter.string(fromByteCount: Int64(item.byteCount), countStyle: .file)
         self.formattedSubtitle = "\(AppStrings.actorBadge(item.actorTag)) · \(sizeText)"
+        self.onPrimaryAction = onPrimaryAction
         self.onReveal = onReveal
         self.onDelete = onDelete
     }
@@ -242,7 +288,7 @@ private struct ArtifactItemRowView: View {
     }
 
     private var revealButton: some View {
-        Button(action: onReveal) {
+        Button(action: onPrimaryAction) {
             HStack(spacing: DSSpacing.sm) {
                 Image(systemName: AppSymbols.document)
                     .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
@@ -310,5 +356,79 @@ private struct ArtifactItemRowView: View {
             cancelAccessibilityID: AppAccessibilityIDs.Diagnostics.artifactsDeleteCancelButton(item.fileName),
             onConfirm: onDelete
         )
+    }
+}
+
+private struct DiagnosticsHandoffEnvelopePopoverView: View {
+    @Environment(\.theme) private var theme
+    @Environment(DiagnosticsStore.self) private var diagnosticsStore
+    @State private var isLoading = false
+
+    let handoffID: HandoffID
+    let languageManager: LanguageManager
+
+    private var loadedEnvelope: HandoffEnvelope? {
+        diagnosticsStore.loadedHandoffEnvelopesByID[handoffID]
+    }
+
+    var body: some View {
+        DSPopoverContainer(
+            width: DSControlMetrics.popoverInspectorWidth,
+            spacing: DSSpacing.sm,
+            surface: .nativeGlass
+        ) {
+            DSPopoverHeader(
+                systemImage: AppSymbols.handoffEnvelope,
+                title: handoffID.displayTag,
+                subtitle: loadedEnvelope?.headline,
+                tone: envelopeTone
+            ) {
+                if let envelope = loadedEnvelope {
+                    DSBadge(
+                        text: AppStrings.SquadHandoffs.handoffOutcomeStatus(
+                            envelope.status,
+                            manager: languageManager
+                        ),
+                        tone: envelopeTone
+                    )
+                }
+            }
+
+            if let envelope = loadedEnvelope {
+                Text(envelope.summary)
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if isLoading {
+                HStack(spacing: DSSpacing.xs) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(AppStrings.SquadHandoffs.chipBodyLoading(manager: languageManager))
+                        .font(DSTypography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                }
+            } else {
+                Text(AppStrings.SquadHandoffs.chipBodyUnavailable(manager: languageManager))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textMuted)
+            }
+        }
+        .task(id: handoffID) {
+            isLoading = true
+            defer { isLoading = false }
+            await diagnosticsStore.loadHandoffEnvelopeIfNeeded(
+                handoffID: handoffID,
+                sessionID: diagnosticsStore.activeSessionID
+            )
+        }
+    }
+
+    private var envelopeTone: DSTone {
+        switch loadedEnvelope?.status {
+        case .completed: .success
+        case .partial: .warning
+        case .architecturalBlocker: .danger
+        case nil: .info
+        }
     }
 }
