@@ -4,12 +4,12 @@
 // CONTEXT: Разделяется между SubagentOrchestrationService и RuntimeTurnOrchestrator для рекурсивных операций над поддеревьями агентов.
 
 package import Domain
-import Foundation
+package import Foundation
 import SystemHarness
 
 /// Контроллер каскадных переходов жизненного цикла (`Stop`, `Sleep`, `Dismiss`) по всему рекурсивному поддереву
 /// потомков с сохранением выпущенных конвертов `#H-N` на `SessionHandoffBlackboard`.
-struct SquadSubtreeLifecycleController: Sendable {
+package struct SquadSubtreeLifecycleController: Sendable {
     let kernel: AgentKernel
     let agentTreeRegistry: SessionAgentTreeRegistry
     let disjointPathGuard: DisjointPathOwnershipGuard
@@ -35,22 +35,24 @@ struct SquadSubtreeLifecycleController: Sendable {
 
     /// Каскадно останавливает активное исполнение целевого агента и всех его потомков любой глубины, сохраняя `#H-N`.
     package func stopSubtree(sessionID: UUID, actorTag: AgentActorTag) async {
+        let sessionRootID = agentTreeRegistry.rootAgentID(in: sessionID)
         let activeBeforeCancel = cancellationRegistry.activeAgents(in: sessionID)
         let targetIDs = collectCascadeTargetIDs(
             sessionID: sessionID,
             actorTag: actorTag,
-            includeRootFallbackSquad: actorTag.isDefaultRoot
+            sessionRootID: sessionRootID,
+            includeRootFallbackSquad: actorTag == sessionRootID
         )
 
         for targetID in targetIDs.reversed() {
             cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: targetID)
         }
-        if actorTag.isDefaultRoot {
-            cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: .defaultRoot)
+        if actorTag == sessionRootID {
+            cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: sessionRootID)
         }
 
         var didMutateTree = false
-        for targetID in targetIDs.reversed() where !targetID.isDefaultRoot {
+        for targetID in targetIDs.reversed() where targetID != sessionRootID {
             await disjointPathGuard.releaseClaim(
                 sessionID: sessionID,
                 agentID: targetID,
@@ -85,14 +87,16 @@ struct SquadSubtreeLifecycleController: Sendable {
     /// Каскадно переводит целевого агента и всех его потомков в `Sleep` со сбросом рабочего окна и KV-кэша, сохраняя
     /// `#H-N`.
     package func sleepSubtree(sessionID: UUID, actorTag: AgentActorTag) async {
+        let sessionRootID = agentTreeRegistry.rootAgentID(in: sessionID)
         let targetIDs = collectCascadeTargetIDs(
             sessionID: sessionID,
             actorTag: actorTag,
-            includeRootFallbackSquad: actorTag.isDefaultRoot
+            sessionRootID: sessionRootID,
+            includeRootFallbackSquad: actorTag == sessionRootID
         )
         var didMutateTree = false
 
-        for targetID in targetIDs.reversed() where !targetID.isDefaultRoot {
+        for targetID in targetIDs.reversed() where targetID != sessionRootID {
             if cancellationRegistry.activeAgents(in: sessionID).contains(targetID) {
                 cancellationRegistry.cancelAgent(sessionID: sessionID, actorTag: targetID)
             }
@@ -130,13 +134,14 @@ struct SquadSubtreeLifecycleController: Sendable {
     /// изолированные CoW-снапшоты, публикуя `agentDismissed` и сохраняя все `#H-N` на `SessionHandoffBlackboard`.
     @discardableResult
     package func dismissSubtree(sessionID: UUID, actorTag: AgentActorTag) async -> [AgentInstanceID] {
+        let sessionRootID = agentTreeRegistry.rootAgentID(in: sessionID)
         let subtreeDescriptors = agentTreeRegistry.descendantSubtree(
             sessionID: sessionID,
             from: actorTag,
             includeDismissed: false
         )
-        var targetIDs = subtreeDescriptors.map(\.id).filter { !$0.isDefaultRoot }
-        if targetIDs.isEmpty, !actorTag.isDefaultRoot {
+        var targetIDs = subtreeDescriptors.map(\.id).filter { $0 != sessionRootID }
+        if targetIDs.isEmpty, actorTag != sessionRootID {
             targetIDs = [actorTag]
         }
 
@@ -174,7 +179,7 @@ struct SquadSubtreeLifecycleController: Sendable {
         }
 
         if !dismissedIDs.isEmpty {
-            await emitUpdatedSquadRoster(sessionID: sessionID, actorTag: .defaultRoot)
+            await emitUpdatedSquadRoster(sessionID: sessionID, actorTag: sessionRootID)
         }
         return dismissedIDs
     }
@@ -184,6 +189,7 @@ struct SquadSubtreeLifecycleController: Sendable {
     private func collectCascadeTargetIDs(
         sessionID: UUID,
         actorTag: AgentActorTag,
+        sessionRootID: AgentInstanceID,
         includeRootFallbackSquad: Bool
     ) -> [AgentInstanceID] {
         var ordered = agentTreeRegistry
@@ -194,7 +200,7 @@ struct SquadSubtreeLifecycleController: Sendable {
         }
         if includeRootFallbackSquad {
             for declared in systemHarnessProvider.declaredSquadAgents
-                where !declared.isDefaultRoot && !ordered.contains(declared) {
+                where declared != sessionRootID && !ordered.contains(declared) {
                 let state = workingContextTracker.lifecycleState(sessionID: sessionID, actorTag: declared)
                 if state != .sleeping || cancellationRegistry.activeAgents(in: sessionID).contains(declared) {
                     ordered.append(declared)

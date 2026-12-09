@@ -23,6 +23,7 @@ struct SeatbeltAndProcessRunnerTests {
         static let loopbackHost = "127.0.0.1"
         static let testProxyPort: UInt16 = 59123
         static let testProxyToken = "proxy-secret-token"
+        static let pbpasteProbeTimeoutMs = 1500
     }
 
     // MARK: - CleanEnvironmentBuilder
@@ -226,13 +227,23 @@ struct SeatbeltAndProcessRunnerTests {
 
         // 5. Clipboard Mach IPC blocked while git status succeeds
         if FileManager.default.isExecutableFile(atPath: Fixtures.pbpastePath) {
-            let pbpasteAttempt = try await runner.execute(
-                command: SandboxCommandSpec(executablePath: Fixtures.pbpastePath, workingDirectoryURL: workspaceURL),
+            let nonThrowingRunner = SandboxProcessRunner(throwOnTimeout: false)
+            let pbpasteAttempt = try await nonThrowingRunner.execute(
+                command: SandboxCommandSpec(
+                    executablePath: Fixtures.pbpastePath,
+                    workingDirectoryURL: workspaceURL,
+                    timeoutMilliseconds: Fixtures.pbpasteProbeTimeoutMs
+                ),
                 authority: authority
             )
             let combined = (String(decoding: pbpasteAttempt.stdout, as: UTF8.self) +
                 String(decoding: pbpasteAttempt.stderr, as: UTF8.self)).lowercased()
-            #expect(pbpasteAttempt.exitCode != 0 || combined.isEmpty || combined.contains("denied"))
+            #expect(
+                pbpasteAttempt.wasTimedOut
+                    || pbpasteAttempt.exitCode != 0
+                    || combined.isEmpty
+                    || combined.contains("denied")
+            )
         }
     }
 

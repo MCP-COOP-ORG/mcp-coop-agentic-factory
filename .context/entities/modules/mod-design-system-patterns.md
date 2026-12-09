@@ -14,6 +14,7 @@ allowed_deps: []
 tags: ["ui-molecules", "composite-patterns", "modal-and-tree"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSCardDragPinRail.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSHandoffEnvelopeBodyView.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSInfoTile.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSModalFrame.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Patterns/DSPopoverAndModal.swift"

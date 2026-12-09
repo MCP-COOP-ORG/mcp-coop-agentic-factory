@@ -360,7 +360,6 @@ private struct ArtifactItemRowView: View {
 }
 
 private struct DiagnosticsHandoffEnvelopePopoverView: View {
-    @Environment(\.theme) private var theme
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
     @State private var isLoading = false
 
@@ -394,24 +393,11 @@ private struct DiagnosticsHandoffEnvelopePopoverView: View {
                 }
             }
 
-            if let envelope = loadedEnvelope {
-                Text(envelope.summary)
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if isLoading {
-                HStack(spacing: DSSpacing.xs) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(AppStrings.SquadHandoffs.chipBodyLoading(manager: languageManager))
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                }
-            } else {
-                Text(AppStrings.SquadHandoffs.chipBodyUnavailable(manager: languageManager))
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textMuted)
-            }
+            DSHandoffEnvelopeBodyView(
+                envelope: loadedEnvelope,
+                isLoading: isLoading,
+                languageManager: languageManager
+            )
         }
         .task(id: handoffID) {
             isLoading = true
@@ -424,11 +410,6 @@ private struct DiagnosticsHandoffEnvelopePopoverView: View {
     }
 
     private var envelopeTone: DSTone {
-        switch loadedEnvelope?.status {
-        case .completed: .success
-        case .partial: .warning
-        case .architecturalBlocker: .danger
-        case nil: .info
-        }
+        loadedEnvelope?.status.dsTone ?? .info
     }
 }

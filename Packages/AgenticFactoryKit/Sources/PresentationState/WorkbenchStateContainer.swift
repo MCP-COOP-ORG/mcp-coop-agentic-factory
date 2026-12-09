@@ -45,6 +45,13 @@ package final class WorkbenchStateContainer {
         self.browserSession.onScreenshotArtifactCaptured = { [weak diagnostics] artifact in
             diagnostics?.upsertArtifact(artifact)
         }
+        self.orchestration.onSnapshotHydrated = { [weak chatSession] sessionID, snapshot in
+            chatSession?.hydrateHandoffsAndPlan(
+                handoffChips: snapshot.handoffChips,
+                squadPlanRoster: snapshot.squadPlanRoster,
+                sessionID: sessionID
+            )
+        }
         let dispatcher = WorkbenchEventDispatcher(
             context: context,
             modalRouter: modalRouter,

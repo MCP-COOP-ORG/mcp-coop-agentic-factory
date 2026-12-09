@@ -49,6 +49,16 @@ package enum AgentLifecycleState: String, CaseIterable, Identifiable, Codable, S
     package var isActiveInSession: Bool {
         self != .dismissed
     }
+
+    /// Каноническое отображение состояния экземпляра агента в `SubagentLifecycleState` для UI-инспектора.
+    package var asSubagentLifecycleState: SubagentLifecycleState {
+        switch self {
+        case .working: .working
+        case .standby: .standby
+        case .stalled: .stopped
+        case .dismissed: .sleeping
+        }
+    }
 }
 
 // MARK: - Единый дескриптор экземпляра агента в дереве отчётности
@@ -238,6 +248,17 @@ package struct HandoffExactAnchor: Codable, Sendable, Equatable, Hashable {
         self.endLine = endLine.map { max(1, $0) }
         self.symbolName = symbolName
     }
+
+    /// Каноническая строковая ссылка якоря (`relativePath#Lstart-Lend`, `relativePath#Lstart` или `relativePath`).
+    package var formattedReference: String {
+        if let startLine, let endLine {
+            return "\(relativePath)#L\(startLine)-L\(endLine)"
+        }
+        if let startLine {
+            return "\(relativePath)#L\(startLine)"
+        }
+        return relativePath
+    }
 }
 
 /// Лёгкий UI-паспорт хэндоффа (`~150B`) для передачи через `AgentEventBus` без тяжёлого тела отчёта.
@@ -319,6 +340,28 @@ package struct HandoffEnvelope: Identifiable, Codable, Sendable, Equatable, Hash
         self.openRisks = openRisks
         self.modifiedRelativePaths = modifiedRelativePaths
         self.createdAt = createdAt
+    }
+
+    /// Возвращает копию конверта с обновлённым текстом `summary` и ссылкой на внешний блоб.
+    package func replacingBody(
+        summary: String,
+        bodyBlobReference: SessionBlobReference?
+    ) -> HandoffEnvelope {
+        HandoffEnvelope(
+            id: id,
+            sessionID: sessionID,
+            authorAgentID: authorAgentID,
+            authorRoleSlug: authorRoleSlug,
+            recipientAgentID: recipientAgentID,
+            status: status,
+            headline: headline,
+            summary: summary,
+            bodyBlobReference: bodyBlobReference,
+            exactAnchors: exactAnchors,
+            openRisks: openRisks,
+            modifiedRelativePaths: modifiedRelativePaths,
+            createdAt: createdAt
+        )
     }
 
     /// Проецирует полный конверт в компактный паспорт чипа (`HandoffChipProjection`).

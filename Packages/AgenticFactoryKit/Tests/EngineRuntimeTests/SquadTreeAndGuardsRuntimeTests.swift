@@ -314,6 +314,58 @@ struct SquadTreeAndGuardsRuntimeTests {
         #expect(singleAllowed == .allow)
     }
 
+    @Test
+    func `SquadSubtreeLifecycleController уважает кастомный rootAgentID из пресета сессии`() async throws {
+        let env = try SubagentTestEnvironment.make()
+        defer { env.cleanup() }
+
+        let authority = try await env.kernel.bootstrapSession()
+        let service = try makeService(harness: env)
+        let registry = service.agentTreeRegistry
+
+        let customPreset = SystemHarnessSessionPreset(
+            id: "architect-root-preset",
+            displayName: "Architect Root",
+            rootRoleSlug: Fixtures.architectSlug,
+            availableRoleSlugs: [Fixtures.architectSlug, Fixtures.implementerSlug],
+            maxDelegationDepth: Fixtures.expectedDepthLimit
+        )
+        let customRoot = registry.updateSessionPreset(sessionID: authority.sessionID, preset: customPreset)
+        #expect(customRoot.id != .defaultRoot)
+        #expect(registry.rootAgentID(in: authority.sessionID) == customRoot.id)
+
+        let implementerSpec = try #require(DefaultSystemHarnessProvider.shared
+            .resolveRoleBlueprint(by: Fixtures.implementerSlug))
+        let childOutcome = try registry.allocateOrWakeChild(
+            ChildAgentAllocationRequest(
+                sessionID: authority.sessionID,
+                parentAgentID: customRoot.id,
+                roleSpec: implementerSpec,
+                objectiveSummary: "Implement child task"
+            ),
+            availableRolesSummary: Fixtures.implementerSlug
+        )
+
+        let controller = SquadSubtreeLifecycleController(
+            kernel: env.kernel,
+            agentTreeRegistry: registry,
+            disjointPathGuard: service.disjointPathGuard,
+            cancellationRegistry: env.cancellationRegistry,
+            workingContextTracker: env.tracker
+        )
+
+        await controller.stopSubtree(sessionID: authority.sessionID, actorTag: customRoot.id)
+        #expect(registry.descriptor(sessionID: authority.sessionID, agentID: childOutcome.descriptor.id)?
+            .lifecycleState == .standby)
+
+        let dismissed = await controller.dismissSubtree(sessionID: authority.sessionID, actorTag: customRoot.id)
+        #expect(dismissed == [childOutcome.descriptor.id])
+        #expect(registry.descriptor(sessionID: authority.sessionID, agentID: customRoot.id)?
+            .lifecycleState != .dismissed)
+        #expect(registry.descriptor(sessionID: authority.sessionID, agentID: childOutcome.descriptor.id)?
+            .lifecycleState == .dismissed)
+    }
+
     private func makeService(
         harness: SubagentTestEnvironment,
         maxDelegationDepthOverride: Int? = nil

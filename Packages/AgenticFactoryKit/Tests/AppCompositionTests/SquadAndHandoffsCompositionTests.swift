@@ -150,6 +150,9 @@ struct SquadAndHandoffsCompositionTests {
 
         await container.workbench.orchestration.selectSessionPreset(customPreset)
         #expect(container.workbench.orchestration.sessionPreset == customPreset)
+        await container.workbench.orchestration.loadOrchestration(for: sessionID)
+        #expect(container.workbench.orchestration.sessionPreset == customPreset)
+        #expect(container.services.turnOrchestrator.agentTreeRegistry.sessionPreset(in: sessionID) == customPreset)
         let activeAgents = container.services.turnOrchestrator.agentTreeRegistry.activeAgents(in: sessionID)
         #expect(activeAgents.contains(where: { $0.id == .defaultRoot }))
 
@@ -265,5 +268,82 @@ struct SquadAndHandoffsCompositionTests {
             try await Task.sleep(for: .milliseconds(TestTokens.pollStepMilliseconds))
         }
         #expect(container.workbench.orchestration.hiredAgentsByID[architectID] == nil)
+    }
+
+    @Test
+    func `loadOrchestration выполняет холодную гидратацию handoffChips и squadPlanRoster строго для активной сессии`(
+    ) async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        await container.bootstrap()
+        await container.workbench.projects.createScratchSession()
+        await container.eventBinder.waitForPendingSessionReload()
+        let firstSessionID = try #require(container.workbench.projects.selectedSessionID)
+        try await seedNonEmptySession(firstSessionID, in: container)
+
+        let treeRegistry = container.services.turnOrchestrator.agentTreeRegistry
+        _ = treeRegistry.ensureRootInitialized(sessionID: firstSessionID)
+        let implementerSpec = DefaultSystemHarnessProvider.shared.roleSpec(forRoleSlug: "implementer")
+        let childAllocation = try treeRegistry.allocateOrWakeChild(
+            ChildAgentAllocationRequest(
+                sessionID: firstSessionID,
+                parentAgentID: .defaultRoot,
+                roleSpec: implementerSpec,
+                objectiveSummary: TestTokens.childObjective
+            ),
+            availableRolesSummary: "implementer"
+        )
+        let published = try await container.services.kernel.handoffBlackboard.publishAndPersist(
+            HandoffPublishRequest(
+                sessionID: firstSessionID,
+                authorAgentID: childAllocation.descriptor.id,
+                recipientAgentID: .defaultRoot,
+                headline: TestTokens.handoffHeadline,
+                summary: TestTokens.handoffSummary
+            )
+        )
+        container.services.kernel.handoffBlackboard.evictSession(firstSessionID)
+
+        await container.workbench.projects.createScratchSession()
+        await container.eventBinder.waitForPendingSessionReload()
+        let secondSessionID = try #require(container.workbench.projects.selectedSessionID)
+        #expect(secondSessionID != firstSessionID)
+        #expect(container.workbench.chatSession.activeHandoffChips.isEmpty)
+        #expect(container.workbench.chatSession.activeSquadPlanRoster == nil)
+
+        container.workbench.projects.selectSession(firstSessionID)
+        await container.workbench.orchestration.loadOrchestration(for: firstSessionID)
+
+        #expect(container.workbench.chatSession.activeHandoffChips.contains(where: { $0.id == published.id }))
+        #expect(
+            container.workbench.chatSession.activeSquadPlanRoster?.members.contains(where: {
+                $0.id == childAllocation.descriptor.id
+            }) == true
+        )
+
+        container.workbench.projects.selectSession(secondSessionID)
+        await container.workbench.orchestration.loadOrchestration(for: secondSessionID)
+        #expect(container.workbench.chatSession.activeHandoffChips.isEmpty)
+        #expect(container.workbench.chatSession.activeSquadPlanRoster == nil)
+    }
+
+    private func seedNonEmptySession(
+        _ sessionID: UUID,
+        in container: AppEnvironmentContainer
+    ) async throws {
+        try await container.services.sessionEventStore.appendEvent(
+            AgentSessionEvent(
+                sessionID: sessionID,
+                actorTag: .defaultRoot,
+                payload: .userPromptSubmitted(
+                    promptPreview: TestTokens.childObjective,
+                    blobReference: nil,
+                    attachments: [],
+                    slashCommandSlug: nil,
+                    mentions: []
+                )
+            )
+        )
     }
 }

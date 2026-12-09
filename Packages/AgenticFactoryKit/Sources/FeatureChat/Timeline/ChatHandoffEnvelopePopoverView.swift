@@ -10,14 +10,6 @@ package import SwiftUI
 
 /// Поповер паспорта хэндоффа `#H-N` с ленивой дозагрузкой полного конверта `HandoffEnvelope`.
 package struct ChatHandoffEnvelopePopoverView: View {
-    private enum Tokens {
-        static let maxAnchorsVisible = 6
-        static let maxRisksVisible = 6
-        static let maxFilesVisible = 6
-        static let linePrefix = "#L"
-    }
-
-    @Environment(\.theme) private var theme
     @Environment(DiagnosticsStore.self) private var injectedDiagnosticsStore: DiagnosticsStore?
 
     @State private var isLoading = false
@@ -50,7 +42,11 @@ package struct ChatHandoffEnvelopePopoverView: View {
             routingSection
             countsRow
             DSDivider()
-            envelopeBodySection
+            DSHandoffEnvelopeBodyView(
+                envelope: loadedEnvelope,
+                isLoading: isLoading,
+                languageManager: languageManager
+            )
         }
         .task(id: chip.id) {
             guard let diagnosticsStore = injectedDiagnosticsStore else { return }
@@ -69,11 +65,11 @@ package struct ChatHandoffEnvelopePopoverView: View {
             systemImage: AppSymbols.handoffEnvelope,
             title: chip.id.displayTag,
             subtitle: chip.headline,
-            tone: chip.status.chatTone
+            tone: chip.status.dsTone
         ) {
             DSBadge(
                 text: AppStrings.SquadHandoffs.handoffOutcomeStatus(chip.status, manager: languageManager),
-                tone: chip.status.chatTone
+                tone: chip.status.dsTone
             )
         }
     }
@@ -123,99 +119,59 @@ package struct ChatHandoffEnvelopePopoverView: View {
             Spacer(minLength: .zero)
         }
     }
-
-    @ViewBuilder
-    private var envelopeBodySection: some View {
-        if let envelope = loadedEnvelope {
-            VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                Text(envelope.summary)
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if !envelope.exactAnchors.isEmpty {
-                    anchorsSection(envelope.exactAnchors)
-                }
-
-                if !envelope.openRisks.isEmpty {
-                    risksSection(envelope.openRisks)
-                }
-
-                if !envelope.modifiedRelativePaths.isEmpty {
-                    modifiedFilesSection(envelope.modifiedRelativePaths)
-                }
-            }
-        } else if isLoading {
-            HStack(spacing: DSSpacing.xs) {
-                ProgressView()
-                    .controlSize(.small)
-                Text(AppStrings.SquadHandoffs.chipBodyLoading(manager: languageManager))
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.textSecondary)
-            }
-        } else {
-            Text(AppStrings.SquadHandoffs.chipBodyUnavailable(manager: languageManager))
-                .font(DSTypography.caption)
-                .foregroundStyle(theme.textMuted)
-        }
-    }
-
-    private func anchorsSection(_ anchors: [HandoffExactAnchor]) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            ForEach(Array(anchors.prefix(Tokens.maxAnchorsVisible).enumerated()), id: \.offset) { _, anchor in
-                Text(formatAnchor(anchor))
-                    .font(DSTypography.monoMicro)
-                    .foregroundStyle(theme.accentPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-        }
-    }
-
-    private func risksSection(_ risks: [String]) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            ForEach(Array(risks.prefix(Tokens.maxRisksVisible).enumerated()), id: \.offset) { _, risk in
-                Text(risk)
-                    .font(DSTypography.caption)
-                    .foregroundStyle(theme.statusWarning)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private func modifiedFilesSection(_ paths: [String]) -> some View {
-        VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-            Text(AppStrings.SquadHandoffs.chipModifiedFilesHeader(manager: languageManager))
-                .font(DSTypography.captionMedium)
-                .foregroundStyle(theme.textSecondary)
-
-            ForEach(paths.prefix(Tokens.maxFilesVisible), id: \.self) { path in
-                Text(path)
-                    .font(DSTypography.monoMicro)
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-        }
-    }
-
-    private func formatAnchor(_ anchor: HandoffExactAnchor) -> String {
-        if let start = anchor.startLine, let end = anchor.endLine {
-            return "\(anchor.relativePath)\(Tokens.linePrefix)\(start)-\(end)"
-        }
-        if let start = anchor.startLine {
-            return "\(anchor.relativePath)\(Tokens.linePrefix)\(start)"
-        }
-        return anchor.relativePath
-    }
 }
 
-private extension HandoffOutcomeStatus {
-    var chatTone: DSTone {
-        switch self {
-        case .completed: .success
-        case .partial: .warning
-        case .architecturalBlocker: .danger
+/// Горизонтальная лента интерактивных чипов `#H-N` с общим поповером `ChatHandoffEnvelopePopoverView`.
+struct ChatHandoffChipStripView: View {
+    @State private var inspectedHandoffID: HandoffID?
+
+    let chips: [HandoffChipProjection]
+    let sessionID: UUID?
+    let languageManager: LanguageManager
+
+    init(
+        chips: [HandoffChipProjection],
+        sessionID: UUID?,
+        languageManager: LanguageManager = .shared
+    ) {
+        self.chips = chips
+        self.sessionID = sessionID
+        self.languageManager = languageManager
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DSSpacing.xs) {
+                ForEach(chips) { chip in
+                    DSChip(
+                        text: chip.headline,
+                        codePrefix: chip.id.displayTag,
+                        systemImage: AppSymbols.handoffEnvelope,
+                        tone: chip.status.dsTone,
+                        accessibilityID: AppAccessibilityIDs.Chat.chatHandoffChip(chip.id.rawValue),
+                        onTap: {
+                            inspectedHandoffID = inspectedHandoffID == chip.id ? nil : chip.id
+                        }
+                    )
+                    .popover(
+                        isPresented: Binding(
+                            get: { inspectedHandoffID == chip.id },
+                            set: { isPresented in
+                                if !isPresented, inspectedHandoffID == chip.id {
+                                    inspectedHandoffID = nil
+                                }
+                            }
+                        ),
+                        arrowEdge: .bottom
+                    ) {
+                        ChatHandoffEnvelopePopoverView(
+                            chip: chip,
+                            sessionID: sessionID,
+                            languageManager: languageManager
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -9,10 +9,6 @@ package import SwiftUI
 
 /// Компактная сворачиваемая полоса плана состава отряда `SquadPlanRoster`.
 package struct ChatSquadPlanRosterBarView: View {
-    private enum Tokens {
-        static let iconSize: CGFloat = 12
-    }
-
     @Environment(\.theme) private var theme
     @State private var isExpanded = false
 
@@ -66,11 +62,11 @@ package struct ChatSquadPlanRosterBarView: View {
     private var headerRow: some View {
         HStack(spacing: DSSpacing.xs) {
             Image(systemName: isExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
-                .font(.system(size: Tokens.iconSize, weight: .medium))
+                .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
                 .foregroundStyle(theme.textMuted)
 
             Image(systemName: AppSymbols.departmentTree)
-                .font(.system(size: Tokens.iconSize, weight: .medium))
+                .font(.system(size: DSChatMetrics.microIconSize, weight: .medium))
                 .foregroundStyle(theme.accentPrimary)
 
             Text(AppStrings.SquadHandoffs.chatSquadPlanTitle(manager: languageManager))

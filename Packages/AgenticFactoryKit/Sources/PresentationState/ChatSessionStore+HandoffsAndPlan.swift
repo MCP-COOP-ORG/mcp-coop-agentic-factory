@@ -37,4 +37,22 @@ package extension ChatSessionStore {
             model.squadPlanRoster = roster
         }
     }
+
+    /// Гидратирует чипы хэндоффов и план отряда для указанной сессии при холодной загрузке без утечки между `S1` и
+    /// `S2`.
+    func hydrateHandoffsAndPlan(
+        handoffChips: [HandoffChipProjection],
+        squadPlanRoster: SquadPlanRoster?,
+        sessionID: UUID?
+    ) {
+        guard let sessionID else { return }
+        mutateLiveState(for: sessionID) { model in
+            var chipsByID: [HandoffID: HandoffChipProjection] = [:]
+            for chip in handoffChips {
+                chipsByID[chip.id] = chip
+            }
+            model.handoffChips = chipsByID.values.sorted { $0.id.sequenceNumber < $1.id.sequenceNumber }
+            model.squadPlanRoster = squadPlanRoster
+        }
+    }
 }

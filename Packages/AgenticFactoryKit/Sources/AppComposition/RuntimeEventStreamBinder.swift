@@ -28,7 +28,7 @@ package final class RuntimeEventStreamBinder {
     }
 
     private let services: RuntimeServiceGraph
-    private unowned let workbench: WorkbenchStateContainer
+    private weak var workbench: WorkbenchStateContainer?
     private var domainEventStreamTask: Task<Void, Never>?
     private var deltaBatcher: RuntimeDeltaBatcher?
     private var sessionReloadTask: Task<Void, Never>?
@@ -53,6 +53,7 @@ package final class RuntimeEventStreamBinder {
     }
 
     private func bindCallbacks() {
+        guard let workbench else { return }
         workbench.projects.onSessionSelected = { [weak self] sessionID in
             self?.handleSessionSelectionChanged(sessionID)
         }
@@ -65,13 +66,14 @@ package final class RuntimeEventStreamBinder {
         }
         workbench.dispatcher.onSubagentWorking = { [weak self] sessionID, actorTag in
             guard let self,
+                  let workbench = self.workbench,
                   let workingContext = self.services.turnOrchestrator.subagentContextTracker.snapshotsBySubagent(
                       sessionID: sessionID,
                       declaredAgents: [actorTag]
                   )[actorTag] else {
                 return
             }
-            self.workbench.orchestration.applySubagentContext(workingContext, for: actorTag)
+            workbench.orchestration.applySubagentContext(workingContext, for: actorTag)
         }
         workbench.dispatcher.onTelemetryUpdated = { [weak self] sessionID, _ in
             self?.scheduleDebouncedTelemetryRefresh(for: sessionID)
@@ -82,20 +84,20 @@ package final class RuntimeEventStreamBinder {
 
     private func bindBrowserAndEscalationCallbacks() {
         services.browserSessionRegistry.onHostFactsUpdated = { [weak self] sessionID, facts in
-            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
-            self.workbench.browserSession.applyBrowserHostFacts(facts)
+            guard let workbench = self?.workbench, workbench.projects.selectedSessionID == sessionID else { return }
+            workbench.browserSession.applyBrowserHostFacts(facts)
         }
         services.browserSessionRegistry.onTelemetryUpdated = { [weak self] sessionID, telemetry in
-            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
-            self.workbench.browserSession.applyBrowserPageTelemetry(telemetry)
+            guard let workbench = self?.workbench, workbench.projects.selectedSessionID == sessionID else { return }
+            workbench.browserSession.applyBrowserPageTelemetry(telemetry)
         }
         services.browserSessionRegistry.onArtifactProduced = { [weak self] sessionID, item, _ in
-            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
-            self.workbench.diagnostics.upsertArtifact(item)
+            guard let workbench = self?.workbench, workbench.projects.selectedSessionID == sessionID else { return }
+            workbench.diagnostics.upsertArtifact(item)
         }
         services.browserSessionRegistry.onHandoffTriggered = { [weak self] sessionID, _ in
-            guard let self, self.workbench.projects.selectedSessionID == sessionID else { return }
-            self.workbench.modalRouter.present(.browserTakeover(sessionID: sessionID))
+            guard let workbench = self?.workbench, workbench.projects.selectedSessionID == sessionID else { return }
+            workbench.modalRouter.present(.browserTakeover(sessionID: sessionID))
         }
 
         services.escalationBridge.onCommandEscalation = { [weak self] request in
@@ -110,8 +112,8 @@ package final class RuntimeEventStreamBinder {
         services.escalationBridge.onShadowDeltaStaged = { [weak self] delta in
             guard let self else { return }
             self.services.stagedShadowDeltasByID[delta.id] = delta
-            if self.workbench.projects.selectedSessionID == delta.sessionID {
-                self.workbench.modalRouter.present(.shadowDryRunReview(sessionID: delta.sessionID))
+            if let workbench = self.workbench, workbench.projects.selectedSessionID == delta.sessionID {
+                workbench.modalRouter.present(.shadowDryRunReview(sessionID: delta.sessionID))
             }
         }
     }
@@ -124,13 +126,17 @@ package final class RuntimeEventStreamBinder {
                     continuation.resume(returning: .deny)
                     return
                 }
-                self.workbench.modalRouter.enqueueEscalation(.mcp(request)) { resolution in
+                guard let workbench = self.workbench else {
+                    continuation.resume(returning: .deny)
+                    return
+                }
+                workbench.modalRouter.enqueueEscalation(.mcp(request)) { resolution in
                     continuation.resume(returning: resolution)
                 }
             }
         } onCancel: { [weak self] in
             Task { @MainActor [weak self] in
-                self?.workbench.modalRouter.cancelEscalation(id: requestID, defaultResolution: .deny)
+                self?.workbench?.modalRouter.cancelEscalation(id: requestID, defaultResolution: .deny)
             }
         }
     }
@@ -139,9 +145,9 @@ package final class RuntimeEventStreamBinder {
         let stream = services.eventBus.subscribeDomainEvents()
         let goldenStore = services.evalGoldenCaseStore
         let batcher = RuntimeDeltaBatcher { [weak self] batch in
-            guard let self else { return }
+            guard let self, let workbench = self.workbench else { return }
             for event in batch {
-                self.workbench.dispatcher.reduce(event)
+                workbench.dispatcher.reduce(event)
             }
             let evalCandidates = Self.extractEvalCandidates(from: batch)
             if !evalCandidates.isEmpty {
@@ -274,13 +280,13 @@ package final class RuntimeEventStreamBinder {
             task.cancel()
         }
         evalCaptureTasksByID.removeAll()
-        workbench.dispatcher.cancelPendingPulseTasks()
-        workbench.modalRouter.cancelAllEscalations()
-        workbench.dispatcher.onBackgroundSessionEvent = nil
-        workbench.dispatcher.onFileChanged = nil
-        workbench.dispatcher.onSubagentWorking = nil
-        workbench.dispatcher.onTelemetryUpdated = nil
-        workbench.projects.onSessionSelected = nil
+        workbench?.dispatcher.cancelPendingPulseTasks()
+        workbench?.modalRouter.cancelAllEscalations()
+        workbench?.dispatcher.onBackgroundSessionEvent = nil
+        workbench?.dispatcher.onFileChanged = nil
+        workbench?.dispatcher.onSubagentWorking = nil
+        workbench?.dispatcher.onTelemetryUpdated = nil
+        workbench?.projects.onSessionSelected = nil
         services.browserSessionRegistry.onHostFactsUpdated = nil
         services.browserSessionRegistry.onTelemetryUpdated = nil
         services.browserSessionRegistry.onArtifactProduced = nil
@@ -293,6 +299,7 @@ package final class RuntimeEventStreamBinder {
     /// Запускает асинхронную перезагрузку контекста при переключении выбранной сессии в `ProjectsStore`.
     package func handleSessionSelectionChanged(_ sessionID: UUID?) {
         services.profileStore.lastActiveSessionID = sessionID
+        guard let workbench else { return }
         workbench.context.selectSession(
             sessionID,
             projectID: workbench.projects.pendingNewChatProjectID ?? workbench.projects.activeProjectID
@@ -331,10 +338,10 @@ package final class RuntimeEventStreamBinder {
     package func scheduleIdleCatalogHydration() {
         sessionReloadTask?.cancel()
         sessionReloadTask = Task { [weak self] in
-            guard let self else { return }
-            await self.workbench.orchestration.loadOrchestration(for: nil)
+            guard let workbench = self?.workbench else { return }
+            await workbench.orchestration.loadOrchestration(for: nil)
             guard !Task.isCancelled else { return }
-            await self.workbench.promptComposer.loadAutocompleteCatalogs(for: nil)
+            await workbench.promptComposer.loadAutocompleteCatalogs(for: nil)
         }
     }
 
@@ -345,6 +352,7 @@ package final class RuntimeEventStreamBinder {
 
     /// Детерминированно загружает сторы рабочей среды без повторного сканирования графа и Харнесса.
     package func reloadSessionNow(_ sessionID: UUID) async {
+        guard let workbench else { return }
         if let manifest = await services.resolveManifest(
                for: sessionID,
                fallbackSessions: workbench.projects.sessions
@@ -373,8 +381,10 @@ package final class RuntimeEventStreamBinder {
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = Task { [weak self] in
             try? await Task.sleep(for: Tokens.contextGraphRefreshDebounce)
-            guard !Task.isCancelled, let self, self.workbench.projects.selectedSessionID == sessionID else { return }
-            await self.workbench.orchestration.refreshContextGraph()
+            guard !Task.isCancelled,
+                  let workbench = self?.workbench,
+                  workbench.projects.selectedSessionID == sessionID else { return }
+            await workbench.orchestration.refreshContextGraph()
         }
     }
 
@@ -385,9 +395,9 @@ package final class RuntimeEventStreamBinder {
             guard !Task.isCancelled, let self else { return }
             self.telemetryRefreshTasksBySessionID.removeValue(forKey: sessionID)
             let snapshots = await self.services.kernel.loadSessionTelemetrySnapshots(sessionID: sessionID)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let workbench = self.workbench else { return }
             for snapshot in snapshots.values {
-                self.workbench.orchestration.applyTelemetry(snapshot, for: sessionID)
+                workbench.orchestration.applyTelemetry(snapshot, for: sessionID)
             }
         }
     }
@@ -403,7 +413,7 @@ package final class RuntimeEventStreamBinder {
             ), !Task.isCancelled else {
                 return
             }
-            self.workbench.projects.upsertSessionManifest(refreshed)
+            self.workbench?.projects.upsertSessionManifest(refreshed)
         }
     }
 }

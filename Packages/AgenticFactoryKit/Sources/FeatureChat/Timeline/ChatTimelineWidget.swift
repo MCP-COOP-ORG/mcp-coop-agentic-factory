@@ -66,7 +66,6 @@ package struct ChatTimelineWidget: View {
 /// Верхняя полоса плана отряда и кликабельных чипов хэндоффов `#H-N` активной сессии.
 private struct ChatSquadAndHandoffsHeaderView: View {
     @Environment(ChatSessionStore.self) private var chatSession
-    @State private var inspectedHandoffID: HandoffID?
 
     let languageManager: LanguageManager
 
@@ -89,47 +88,11 @@ private struct ChatSquadAndHandoffsHeaderView: View {
     }
 
     private func handoffChipsBar(_ chips: [HandoffChipProjection]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DSSpacing.xs) {
-                ForEach(chips) { chip in
-                    DSChip(
-                        text: chip.headline,
-                        codePrefix: chip.id.displayTag,
-                        systemImage: AppSymbols.handoffEnvelope,
-                        tone: chipTone(chip.status),
-                        accessibilityID: AppAccessibilityIDs.Chat.chatHandoffChip(chip.id.rawValue),
-                        onTap: {
-                            inspectedHandoffID = inspectedHandoffID == chip.id ? nil : chip.id
-                        }
-                    )
-                    .popover(
-                        isPresented: Binding(
-                            get: { inspectedHandoffID == chip.id },
-                            set: { isPresented in
-                                if !isPresented, inspectedHandoffID == chip.id {
-                                    inspectedHandoffID = nil
-                                }
-                            }
-                        ),
-                        arrowEdge: .bottom
-                    ) {
-                        ChatHandoffEnvelopePopoverView(
-                            chip: chip,
-                            sessionID: chatSession.activeSessionID,
-                            languageManager: languageManager
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private func chipTone(_ status: HandoffOutcomeStatus) -> DSTone {
-        switch status {
-        case .completed: .success
-        case .partial: .warning
-        case .architecturalBlocker: .danger
-        }
+        ChatHandoffChipStripView(
+            chips: chips,
+            sessionID: chatSession.activeSessionID,
+            languageManager: languageManager
+        )
     }
 }
 

@@ -22,6 +22,9 @@ package final class OrchestrationStore: SessionScopedStore {
     @ObservationIgnored package let port: OrchestrationActionPort
     @ObservationIgnored package let formatError: PresentationErrorFormatter
     @ObservationIgnored private var activeLoadCount: Int = 0
+    @ObservationIgnored package var onSnapshotHydrated: (
+        @MainActor (_ sessionID: UUID, _ snapshot: OrchestrationSnapshot) -> Void
+    )?
 
     // MARK: - Совместимые проксирующие проекции под-состояний
 
@@ -303,7 +306,12 @@ package final class OrchestrationStore: SessionScopedStore {
             for: resolvedSessionID,
             trackLoading: true,
             operation: { try await self.port.loadOrchestration($0) },
-            onSuccess: { self.applyOrchestrationSnapshot($0) }
+            onSuccess: { snapshot in
+                self.applyOrchestrationSnapshot(snapshot)
+                if let resolvedSessionID {
+                    self.onSnapshotHydrated?(resolvedSessionID, snapshot)
+                }
+            }
         )
     }
 

@@ -11,19 +11,7 @@ import SystemHarness
 struct SearchRoleBlueprintsToolExecutor: AgentToolExecuting, Sendable {
     private enum Tokens {
         static let minSearchLimit = 1
-        static let invalidDepartmentPrefix = "Invalid department filter '"
-        static let invalidDepartmentInfix = "'. Allowed values: "
         static let invalidLimitError = "Parameter 'limit' must be a positive integer."
-        static let emptyResultsPrefix = "No role blueprints matched query '"
-        static let emptyResultsDepartmentInfix = "' in department '"
-        static let emptyResultsSuffix = "'. Available departments: "
-        static let headerPrefix = "Matched role blueprints ("
-        static let headerSuffix = "):"
-        static let linePrefix = "- "
-        static let displayOpen = " ("
-        static let displayClose = ") [dept: "
-        static let accessSeparator = " | "
-        static let accessClose = "]: "
     }
 
     package let kind: AgentToolKind = .searchRoleBlueprints
@@ -87,7 +75,7 @@ struct SearchRoleBlueprintsToolExecutor: AgentToolExecuting, Sendable {
             let allowed = AgentDepartmentKind.allCases.map(\.rawValue)
                 .joined(separator: HarnessTokens.commaSeparator)
             throw AgentToolValidationError(
-                "\(Tokens.invalidDepartmentPrefix)\(rawDepartment)\(Tokens.invalidDepartmentInfix)\(allowed)"
+                "Invalid department filter '\(rawDepartment)'. Allowed values: \(allowed)"
             )
         }
         return resolved
@@ -116,17 +104,15 @@ struct SearchRoleBlueprintsToolExecutor: AgentToolExecuting, Sendable {
             let departmentsList = AgentDepartmentKind.allCases.map(\.rawValue)
                 .joined(separator: HarnessTokens.commaSeparator)
             if let department {
-                return "\(Tokens.emptyResultsPrefix)\(query)\(Tokens.emptyResultsDepartmentInfix)\(department.rawValue)\(Tokens.emptyResultsSuffix)\(departmentsList)"
+                return "No role blueprints matched query '\(query)' in department '\(department.rawValue)'. Available departments: \(departmentsList)"
             }
-            return "\(Tokens.emptyResultsPrefix)\(query)\(Tokens.emptyResultsSuffix)\(departmentsList)"
+            return "No role blueprints matched query '\(query)'. Available departments: \(departmentsList)"
         }
 
-        var lines = ["\(Tokens.headerPrefix)\(matches.count)\(Tokens.headerSuffix)"]
+        var lines = ["Matched role blueprints (\(matches.count)):"]
         lines.reserveCapacity(matches.count + 1)
         for item in matches {
-            let line = "\(Tokens.linePrefix)\(item.roleSlug)\(Tokens.displayOpen)\(item.displayName)"
-                + "\(Tokens.displayClose)\(item.department.rawValue)\(Tokens.accessSeparator)"
-                + "\(item.accessSummary)\(Tokens.accessClose)\(item.summary)"
+            let line = "- \(item.roleSlug) (\(item.displayName)) [dept: \(item.department.rawValue) | \(item.accessSummary)]: \(item.summary)"
             lines.append(line)
         }
         return lines.joined(separator: AgentToolTokens.newlineString)

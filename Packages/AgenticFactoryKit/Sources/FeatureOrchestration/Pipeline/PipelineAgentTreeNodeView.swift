@@ -141,14 +141,14 @@ struct PipelineAgentTreeNodeView: View {
             ForEach(node.inboundHandoffs.prefix(Tokens.maxVisibleHandoffBadges)) { chip in
                 DSBadge(
                     text: "\(Tokens.inboundPrefix)\(chip.id.displayTag)",
-                    tone: chip.status.pipelineTone,
+                    tone: chip.status.dsTone,
                     isMonospaced: true
                 )
             }
             ForEach(node.outboundHandoffs.prefix(Tokens.maxVisibleHandoffBadges)) { chip in
                 DSBadge(
                     text: "\(Tokens.outboundPrefix)\(chip.id.displayTag)",
-                    tone: chip.status.pipelineTone,
+                    tone: chip.status.dsTone,
                     isMonospaced: true
                 )
             }
@@ -179,17 +179,11 @@ struct PipelineAgentTreeNodeView: View {
         if let existing = orchestrationStore.orderedSubagentEntries.first(where: { $0.actorTag == descriptor.id }) {
             return existing
         }
-        let subagentState: SubagentLifecycleState = switch descriptor.lifecycleState {
-        case .working: .working
-        case .standby: .standby
-        case .stalled: .stopped
-        case .dismissed: .sleeping
-        }
         return PipelineSubagentGridEntry(
             actorTag: descriptor.id,
             displayName: descriptor.displayName,
             isPinned: orchestrationStore.isHarnessAgentPinned(descriptor.id),
-            lifecycleState: subagentState,
+            lifecycleState: descriptor.lifecycleState.asSubagentLifecycleState,
             roleSpec: orchestrationStore.roleSpecsByTag[descriptor.id],
             workingContext: orchestrationStore.subagentWorkingContexts[descriptor.id] ?? .empty
         )
@@ -203,16 +197,6 @@ private extension AgentLifecycleState {
         case .standby: .success
         case .stalled: .warning
         case .dismissed: .neutral
-        }
-    }
-}
-
-private extension HandoffOutcomeStatus {
-    var pipelineTone: DSTone {
-        switch self {
-        case .completed: .success
-        case .partial: .warning
-        case .architecturalBlocker: .danger
         }
     }
 }

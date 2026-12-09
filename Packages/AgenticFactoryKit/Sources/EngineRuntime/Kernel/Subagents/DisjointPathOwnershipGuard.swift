@@ -213,13 +213,9 @@ package final class DisjointPathOwnershipGuard: Sendable {
         _ request: DisjointPathReservationRequest
     ) async throws(DisjointPathGuardError) -> DisjointPathReservation {
         guard request.isWriteCapable else {
-            let readOnlyAuthority = WorkspaceAuthority(
-                sessionID: request.baseAuthority.sessionID,
-                mode: request.baseAuthority.mode,
-                rootDirectoryURL: request.baseAuthority.rootDirectoryURL,
-                capabilities: request.baseAuthority.capabilities.subtracting(.writeWorkspace),
-                checkoutContext: request.baseAuthority.checkoutContext,
-                isWorkspaceTrusted: request.baseAuthority.isWorkspaceTrusted
+            let readOnlyAuthority = Self.makeDerivedAuthority(
+                from: request.baseAuthority,
+                capabilities: request.baseAuthority.capabilities.subtracting(.writeWorkspace)
             )
             let cleanedReadPaths = request.allowedRelativePaths
                 .map { Self.normalizeCleanRelativePath($0) }
@@ -362,13 +358,9 @@ package final class DisjointPathOwnershipGuard: Sendable {
             !request.baseAuthority.capabilities.contains(.writeWorkspace) {
             request.baseAuthority
         } else {
-            WorkspaceAuthority(
-                sessionID: request.baseAuthority.sessionID,
-                mode: request.baseAuthority.mode,
-                rootDirectoryURL: request.baseAuthority.rootDirectoryURL,
-                capabilities: request.baseAuthority.capabilities.union(.createWorktree),
-                checkoutContext: request.baseAuthority.checkoutContext,
-                isWorkspaceTrusted: request.baseAuthority.isWorkspaceTrusted
+            Self.makeDerivedAuthority(
+                from: request.baseAuthority,
+                capabilities: request.baseAuthority.capabilities.union(.createWorktree)
             )
         }
 
@@ -432,12 +424,25 @@ package final class DisjointPathOwnershipGuard: Sendable {
             isolationMode: .isolatedSnapshot,
             isolatedDirectoryPath: snapshot.snapshotDirectoryPath
         )
-        return WorkspaceAuthority(
+        return makeDerivedAuthority(
+            from: baseAuthority,
+            rootDirectoryURL: snapshot.snapshotDirectoryURL,
+            checkoutContext: isolatedCheckout
+        )
+    }
+
+    private static func makeDerivedAuthority(
+        from baseAuthority: WorkspaceAuthority,
+        rootDirectoryURL: URL? = nil,
+        capabilities: WorkspaceCapability? = nil,
+        checkoutContext: WorkspaceCheckoutContext? = nil
+    ) -> WorkspaceAuthority {
+        WorkspaceAuthority(
             sessionID: baseAuthority.sessionID,
             mode: baseAuthority.mode,
-            rootDirectoryURL: snapshot.snapshotDirectoryURL,
-            capabilities: baseAuthority.capabilities,
-            checkoutContext: isolatedCheckout,
+            rootDirectoryURL: rootDirectoryURL ?? baseAuthority.rootDirectoryURL,
+            capabilities: capabilities ?? baseAuthority.capabilities,
+            checkoutContext: checkoutContext ?? baseAuthority.checkoutContext,
             isWorkspaceTrusted: baseAuthority.isWorkspaceTrusted
         )
     }

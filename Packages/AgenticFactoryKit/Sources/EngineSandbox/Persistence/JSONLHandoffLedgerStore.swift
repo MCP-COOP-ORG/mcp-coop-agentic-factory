@@ -117,7 +117,7 @@ package actor JSONLHandoffLedgerStore {
             reference: blobReference,
             sessionDirectoryURL: directoryURL
         )
-        return makeEnvelope(from: matched, summary: hydratedSummary, bodyBlobReference: blobReference)
+        return matched.replacingBody(summary: hydratedSummary, bodyBlobReference: blobReference)
     }
 
     // MARK: - Усечение при откате Undo
@@ -129,19 +129,7 @@ package actor JSONLHandoffLedgerStore {
         afterTurnSequence maxRetainedTurnSequence: Int
     ) throws -> [HandoffEnvelope] {
         let clampedLimit = max(0, maxRetainedTurnSequence)
-        let records = try loadRecords(sessionID: sessionID)
-        guard !records.isEmpty else {
-            return []
-        }
-
-        let retained = records.filter { $0.turnSequence <= clampedLimit }
-        let removed = records.filter { $0.turnSequence > clampedLimit }.map(\.envelope)
-        guard !removed.isEmpty else {
-            return []
-        }
-
-        try writeRecordsAtomically(retained, to: handoffsFileURL(for: sessionID))
-        return removed
+        return try truncateEnvelopes(sessionID: sessionID) { $0.turnSequence > clampedLimit }
     }
 
     /// Атомарно усекает журнал `handoffs.jsonl`, удаляя конверты с идентификаторами из `removingHandoffIDs`.
@@ -153,13 +141,22 @@ package actor JSONLHandoffLedgerStore {
         guard !removingHandoffIDs.isEmpty else {
             return []
         }
+        return try truncateEnvelopes(sessionID: sessionID) { removingHandoffIDs.contains($0.envelope.id) }
+    }
+
+    // MARK: - Приватные помощники
+
+    private func truncateEnvelopes(
+        sessionID: UUID,
+        whereShouldRemove shouldRemove: (HandoffLedgerRecord) -> Bool
+    ) throws -> [HandoffEnvelope] {
         let records = try loadRecords(sessionID: sessionID)
         guard !records.isEmpty else {
             return []
         }
 
-        let retained = records.filter { !removingHandoffIDs.contains($0.envelope.id) }
-        let removed = records.filter { removingHandoffIDs.contains($0.envelope.id) }.map(\.envelope)
+        let retained = records.filter { !shouldRemove($0) }
+        let removed = records.filter(shouldRemove).map(\.envelope)
         guard !removed.isEmpty else {
             return []
         }
@@ -167,8 +164,6 @@ package actor JSONLHandoffLedgerStore {
         try writeRecordsAtomically(retained, to: handoffsFileURL(for: sessionID))
         return removed
     }
-
-    // MARK: - Приватные помощники
 
     private func offloadSummaryIfNeeded(
         _ envelope: HandoffEnvelope,
@@ -181,32 +176,9 @@ package actor JSONLHandoffLedgerStore {
               ) else {
             return envelope
         }
-        return makeEnvelope(
-            from: envelope,
+        return envelope.replacingBody(
             summary: blobReference.previewText,
             bodyBlobReference: blobReference
-        )
-    }
-
-    private func makeEnvelope(
-        from source: HandoffEnvelope,
-        summary: String,
-        bodyBlobReference: SessionBlobReference?
-    ) -> HandoffEnvelope {
-        HandoffEnvelope(
-            id: source.id,
-            sessionID: source.sessionID,
-            authorAgentID: source.authorAgentID,
-            authorRoleSlug: source.authorRoleSlug,
-            recipientAgentID: source.recipientAgentID,
-            status: source.status,
-            headline: source.headline,
-            summary: summary,
-            bodyBlobReference: bodyBlobReference,
-            exactAnchors: source.exactAnchors,
-            openRisks: source.openRisks,
-            modifiedRelativePaths: source.modifiedRelativePaths,
-            createdAt: source.createdAt
         )
     }
 

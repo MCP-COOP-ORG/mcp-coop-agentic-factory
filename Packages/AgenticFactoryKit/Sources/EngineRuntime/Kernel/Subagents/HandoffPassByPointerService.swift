@@ -38,28 +38,11 @@ struct MaxRoundsEscalationRequest: Sendable {
 /// фолбэк-конвертов.
 struct HandoffPassByPointerService: Sendable {
     private enum Tokens {
-        static let missingPrefix = "Referenced input handoff '"
-        static let missingSuffix = "' was not found on SessionHandoffBlackboard."
         static let allowedPathsDirectiveHeader = "\n\n[Allowed Paths Scope]: "
         static let targetNodesDirectiveHeader = "\n[Scoped .context/ Nodes]: "
-        static let keyValueEquals = "="
-        static let anchorLinePrefix = "#L"
-        static let anchorLineDash = "-L"
-        static let bulletPrefix = "- "
-        static let rolePairOpen = " ("
-        static let rolePairClose = ")"
         static let markdownHeadingChars = CharacterSet(charactersIn: "#-* \t")
-        static let fallbackSummaryPrefix = "Synthesized fallback handoff from working context ("
-        static let fallbackSummaryFilesInfix = " touched files, "
-        static let fallbackSummaryNodesInfix = " queried nodes)."
-        static let fallbackHeadlineSuffix = " completed delegated objective"
         static let blockerRiskSummary = "Agent reported ARCHITECTURAL_BLOCKER during execution."
-        static let maxRoundsEscalationHeadlinePrefix = "[MAX_VERIFICATION_ROUNDS_EXCEEDED] "
-        static let maxRoundsEscalationInfix = " rounds exhausted on "
-        static let maxRoundsEscalationSummaryPrefix =
-            "Author <-> Verifier loop exhausted maximum verification rounds ("
-        static let maxRoundsEscalationSummaryInfix = "). Latest verifier report from "
-        static let colonSpace = ": "
+        static let fallbackHeadlineSuffix = " completed delegated objective"
     }
 
     package init() {}
@@ -89,7 +72,7 @@ struct HandoffPassByPointerService: Sendable {
                 blackboard.envelope(sessionID: sessionID, handoffID: handoffID)
             }
             guard let envelope = resolved else {
-                let msg = "\(Tokens.missingPrefix)\(handoffID.displayTag)\(Tokens.missingSuffix)"
+                let msg = "Referenced input handoff '\(handoffID.displayTag)' was not found on SessionHandoffBlackboard."
                 return .failure(MissingInboundHandoffError(missingID: handoffID, message: msg))
             }
             loaded.append(envelope)
@@ -151,7 +134,7 @@ struct HandoffPassByPointerService: Sendable {
         if !envelope.openRisks.isEmpty {
             lines.append(SquadOrchestrationTokens.inboundRisksOpenTag)
             for risk in envelope.openRisks {
-                lines.append("\(Tokens.bulletPrefix)\(risk)")
+                lines.append("- \(risk)")
             }
             lines.append(SquadOrchestrationTokens.inboundRisksCloseTag)
         }
@@ -174,7 +157,7 @@ struct HandoffPassByPointerService: Sendable {
             agentID: request.authorAgentID
         )
         let summary = request.responseText.trimmedNonEmpty
-            ?? "\(Tokens.fallbackSummaryPrefix)\(request.workingSnapshot.touchedFiles.count)\(Tokens.fallbackSummaryFilesInfix)\(request.workingSnapshot.queriedNodeIDs.count)\(Tokens.fallbackSummaryNodesInfix)"
+            ?? "Synthesized fallback handoff from working context (\(request.workingSnapshot.touchedFiles.count) touched files, \(request.workingSnapshot.queriedNodeIDs.count) queried nodes)."
         let anchors = request.workingSnapshot.touchedFiles.map { HandoffExactAnchor(relativePath: $0.relativePath) }
         var combinedModified = request.modifiedPaths
         for item in request.workingSnapshot.touchedFiles
@@ -209,12 +192,9 @@ struct HandoffPassByPointerService: Sendable {
         kernel: AgentKernel,
         agentTreeRegistry: SessionAgentTreeRegistry
     ) async -> HandoffEnvelope {
-        let rawHeadline = "\(Tokens.maxRoundsEscalationHeadlinePrefix)\(request.maxRounds)"
-            + "\(Tokens.maxRoundsEscalationInfix)\(request.authorEnvelope.authorAgentID.rawValue)"
+        let rawHeadline = "[MAX_VERIFICATION_ROUNDS_EXCEEDED] \(request.maxRounds) rounds exhausted on \(request.authorEnvelope.authorAgentID.rawValue)"
         let headline = String(rawHeadline.prefix(AgentToolTokens.handoffHeadlineMaxLength))
-        let summary = "\(Tokens.maxRoundsEscalationSummaryPrefix)\(request.maxRounds)"
-            + "\(Tokens.maxRoundsEscalationSummaryInfix)\(request.verifierEnvelope.id.displayTag)"
-            + "\(Tokens.colonSpace)\(request.verifierEnvelope.summary)"
+        let summary = "Author <-> Verifier loop exhausted maximum verification rounds (\(request.maxRounds)). Latest verifier report from \(request.verifierEnvelope.id.displayTag): \(request.verifierEnvelope.summary)"
         return await publishAndRecordEnvelope(
             HandoffPublishRequest(
                 sessionID: request.sessionID,
@@ -264,7 +244,7 @@ struct HandoffPassByPointerService: Sendable {
         var lines: [String] = [SquadOrchestrationTokens.skillParametersOpenTag]
         for key in parameters.keys.sorted() {
             if let value = parameters[key] {
-                lines.append("\(key)\(Tokens.keyValueEquals)\(value)")
+                lines.append("\(key)=\(value)")
             }
         }
         lines.append(SquadOrchestrationTokens.skillParametersCloseTag)
@@ -272,17 +252,11 @@ struct HandoffPassByPointerService: Sendable {
     }
 
     private static func formatExactAnchorLine(_ anchor: HandoffExactAnchor) -> String {
-        var line = "\(Tokens.bulletPrefix)\(anchor.relativePath)"
-        if let start = anchor.startLine {
-            line += "\(Tokens.anchorLinePrefix)\(start)"
-            if let end = anchor.endLine, end > start {
-                line += "\(Tokens.anchorLineDash)\(end)"
-            }
-        }
+        let base = "- \(anchor.formattedReference)"
         if let symbol = anchor.symbolName, !symbol.isEmpty {
-            line += "\(Tokens.rolePairOpen)\(symbol)\(Tokens.rolePairClose)"
+            return "\(base) (\(symbol))"
         }
-        return line
+        return base
     }
 
     private static func extractFallbackHeadline(

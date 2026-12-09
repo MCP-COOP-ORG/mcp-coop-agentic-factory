@@ -53,12 +53,6 @@ struct CompleteHandoffToolExecutor: AgentToolExecuting, Sendable {
         static let invalidAnchorEndLineError = "Anchor 'end_line' must be an integer >= 'start_line' (>= 1)."
         static let invalidOpenRisksTypeError = "Parameter 'open_risks' must be an array of strings."
         static let persistFailedPrefix = "Failed to publish handoff envelope: "
-        static let publishedPrefix = "Published handoff "
-        static let statusInfix = " [status: "
-        static let recipientInfix = " | to: "
-        static let anchorsInfix = " | anchors: "
-        static let risksInfix = " | open_risks: "
-        static let closeBracket = "]: "
     }
 
     package let kind: AgentToolKind = .completeHandoff
@@ -283,12 +277,7 @@ struct CompleteHandoffToolExecutor: AgentToolExecuting, Sendable {
     }
 
     private static func formatConfirmation(for envelope: HandoffEnvelope) -> String {
-        let recipientSegment = envelope.recipientAgentID.map { "\(Tokens.recipientInfix)\($0.rawValue)" } ?? ""
-        return "\(Tokens.publishedPrefix)\(envelope.id.displayTag)"
-            + "\(Tokens.statusInfix)\(envelope.status.rawValue)"
-            + recipientSegment
-            + "\(Tokens.anchorsInfix)\(envelope.exactAnchors.count)"
-            + "\(Tokens.risksInfix)\(envelope.openRisks.count)"
-            + "\(Tokens.closeBracket)\(envelope.headline)"
+        let recipientSegment = envelope.recipientAgentID.map { " | to: \($0.rawValue)" } ?? ""
+        return "Published handoff \(envelope.id.displayTag) [status: \(envelope.status.rawValue)\(recipientSegment) | anchors: \(envelope.exactAnchors.count) | open_risks: \(envelope.openRisks.count)]: \(envelope.headline)"
     }
 }

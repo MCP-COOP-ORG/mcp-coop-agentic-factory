@@ -43,6 +43,45 @@ package final class SessionAgentTreeRegistry: Sendable {
         }
     }
 
+    /// Обновляет `SystemHarnessSessionPreset` для существующей или новой сессии; если в дереве только корень и
+    /// изменилась корневая роль, заменяет корневой дескриптор.
+    @discardableResult
+    package func updateSessionPreset(
+        sessionID: UUID,
+        preset: SystemHarnessSessionPreset
+    ) -> AgentInstanceDescriptor {
+        let resolvedPreset = resolveEffectivePreset(explicitPreset: preset)
+        return sessions.withLock { map in
+            guard var tree = map[sessionID] else {
+                let fresh = ensureSessionTreeLocked(in: &map, sessionID: sessionID, preset: resolvedPreset)
+                return fresh.descriptorsByID[fresh.rootAgentID] ?? makeRootDescriptor(preset: resolvedPreset)
+            }
+            tree.preset = resolvedPreset
+            let nextRootDesc = makeRootDescriptor(preset: resolvedPreset)
+            let onlyRootExists = tree.orderedAgentIDs == [tree.rootAgentID]
+            if onlyRootExists, nextRootDesc.id != tree.rootAgentID {
+                tree.descriptorsByID.removeValue(forKey: tree.rootAgentID)
+                tree.rootAgentID = nextRootDesc.id
+                tree.descriptorsByID[nextRootDesc.id] = nextRootDesc
+                tree.orderedAgentIDs = [nextRootDesc.id]
+            } else if tree.descriptorsByID[tree.rootAgentID] == nil {
+                tree.descriptorsByID[tree.rootAgentID] = nextRootDesc
+            }
+            map[sessionID] = tree
+            return tree.descriptorsByID[tree.rootAgentID] ?? nextRootDesc
+        }
+    }
+
+    /// Возвращает сохранённый пресет сессии или `nil`, если дерево сессии ещё не инициализировано.
+    package func sessionPreset(in sessionID: UUID) -> SystemHarnessSessionPreset? {
+        sessions.read { map in map[sessionID]?.preset }
+    }
+
+    /// Возвращает идентификатор корневого агента сессии (или `.defaultRoot`, если сессия ещё не инициализирована).
+    package func rootAgentID(in sessionID: UUID) -> AgentInstanceID {
+        sessions.read { map in map[sessionID]?.rootAgentID ?? .defaultRoot }
+    }
+
     package func allAgents(in sessionID: UUID) -> [AgentInstanceDescriptor] {
         sessions.read { map in
             guard let tree = map[sessionID] else { return [] }

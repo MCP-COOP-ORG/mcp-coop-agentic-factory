@@ -47,7 +47,6 @@ extension View {
 /// Отдельная лента операций и команд агентов с живым прогрессом и сворачиваемой сводкой.
 package struct ChatOperationsStripView: View, Equatable {
     @Environment(\.theme) private var theme
-    @State private var inspectedHandoffID: HandoffID?
 
     package let messageID: UUID
     package let steps: [ConversationAgentStepItem]
@@ -137,39 +136,11 @@ package struct ChatOperationsStripView: View, Equatable {
     }
 
     private var handoffChipsRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DSSpacing.xs) {
-                ForEach(handoffChips) { chip in
-                    DSChip(
-                        text: chip.headline,
-                        codePrefix: chip.id.displayTag,
-                        systemImage: AppSymbols.handoffEnvelope,
-                        tone: chip.status.operationsChipTone,
-                        accessibilityID: AppAccessibilityIDs.Chat.chatHandoffChip(chip.id.rawValue),
-                        onTap: {
-                            inspectedHandoffID = inspectedHandoffID == chip.id ? nil : chip.id
-                        }
-                    )
-                    .popover(
-                        isPresented: Binding(
-                            get: { inspectedHandoffID == chip.id },
-                            set: { isPresented in
-                                if !isPresented, inspectedHandoffID == chip.id {
-                                    inspectedHandoffID = nil
-                                }
-                            }
-                        ),
-                        arrowEdge: .bottom
-                    ) {
-                        ChatHandoffEnvelopePopoverView(
-                            chip: chip,
-                            sessionID: activeSessionID,
-                            languageManager: languageManager
-                        )
-                    }
-                }
-            }
-        }
+        ChatHandoffChipStripView(
+            chips: handoffChips,
+            sessionID: activeSessionID,
+            languageManager: languageManager
+        )
     }
 
     private var summaryHeaderButton: some View {
@@ -372,16 +343,6 @@ package struct ChatOperationsStripView: View, Equatable {
         case .succeeded: theme.statusSuccess
         case .warning: theme.statusWarning
         case .failed: theme.statusError
-        }
-    }
-}
-
-private extension HandoffOutcomeStatus {
-    var operationsChipTone: DSTone {
-        switch self {
-        case .completed: .success
-        case .partial: .warning
-        case .architecturalBlocker: .danger
         }
     }
 }

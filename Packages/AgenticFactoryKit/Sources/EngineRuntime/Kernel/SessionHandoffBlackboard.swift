@@ -205,20 +205,9 @@ package final class SessionHandoffBlackboard: Sendable {
                       let existing = ledger.recordsByID[hotEnvelope.id] else {
                     return
                 }
-                let updatedEnvelope = HandoffEnvelope(
-                    id: existing.envelope.id,
-                    sessionID: existing.envelope.sessionID,
-                    authorAgentID: existing.envelope.authorAgentID,
-                    authorRoleSlug: existing.envelope.authorRoleSlug,
-                    recipientAgentID: existing.envelope.recipientAgentID,
-                    status: existing.envelope.status,
-                    headline: existing.envelope.headline,
-                    summary: existing.envelope.summary,
-                    bodyBlobReference: blobReference,
-                    exactAnchors: existing.envelope.exactAnchors,
-                    openRisks: existing.envelope.openRisks,
-                    modifiedRelativePaths: existing.envelope.modifiedRelativePaths,
-                    createdAt: existing.envelope.createdAt
+                let updatedEnvelope = existing.envelope.replacingBody(
+                    summary: persisted.summary,
+                    bodyBlobReference: blobReference
                 )
                 ledger.recordsByID[hotEnvelope.id] = HandoffLedgerRecord(
                     turnSequence: existing.turnSequence,
@@ -260,26 +249,7 @@ package final class SessionHandoffBlackboard: Sendable {
         afterTurnSequence maxRetainedTurnSequence: Int
     ) async throws -> [HandoffEnvelope] {
         let clampedLimit = max(0, maxRetainedTurnSequence)
-        let ramRemoved = sessionsState.withLock { map -> [HandoffEnvelope] in
-            guard var ledger = map[sessionID] else {
-                return []
-            }
-            var retainedIDs: [HandoffID] = []
-            var removedEnvelopes: [HandoffEnvelope] = []
-            for id in ledger.orderedIDs {
-                guard let record = ledger.recordsByID[id] else { continue }
-                if record.turnSequence <= clampedLimit {
-                    retainedIDs.append(id)
-                } else {
-                    removedEnvelopes.append(record.envelope)
-                    ledger.recordsByID.removeValue(forKey: id)
-                }
-            }
-            ledger.orderedIDs = retainedIDs
-            ledger.recalculateNextSequence()
-            map[sessionID] = ledger
-            return removedEnvelopes
-        }
+        let ramRemoved = truncateRAMEntries(sessionID: sessionID) { $0.turnSequence > clampedLimit }
         let diskRemoved = try await ledgerStore.truncateEnvelopes(
             sessionID: sessionID,
             afterTurnSequence: clampedLimit
@@ -296,7 +266,21 @@ package final class SessionHandoffBlackboard: Sendable {
         guard !removingHandoffIDs.isEmpty else {
             return []
         }
-        let ramRemoved = sessionsState.withLock { map -> [HandoffEnvelope] in
+        let ramRemoved = truncateRAMEntries(sessionID: sessionID) { removingHandoffIDs.contains($0.envelope.id) }
+        let diskRemoved = try await ledgerStore.truncateEnvelopes(
+            sessionID: sessionID,
+            removingHandoffIDs: removingHandoffIDs
+        )
+        return diskRemoved.isEmpty ? ramRemoved : diskRemoved
+    }
+
+    // MARK: - Приватные помощники
+
+    private func truncateRAMEntries(
+        sessionID: UUID,
+        whereShouldRemove shouldRemove: (HandoffLedgerRecord) -> Bool
+    ) -> [HandoffEnvelope] {
+        sessionsState.withLock { map in
             guard var ledger = map[sessionID] else {
                 return []
             }
@@ -304,7 +288,7 @@ package final class SessionHandoffBlackboard: Sendable {
             var removedEnvelopes: [HandoffEnvelope] = []
             for id in ledger.orderedIDs {
                 guard let record = ledger.recordsByID[id] else { continue }
-                if removingHandoffIDs.contains(id) {
+                if shouldRemove(record) {
                     removedEnvelopes.append(record.envelope)
                     ledger.recordsByID.removeValue(forKey: id)
                 } else {
@@ -316,14 +300,7 @@ package final class SessionHandoffBlackboard: Sendable {
             map[sessionID] = ledger
             return removedEnvelopes
         }
-        let diskRemoved = try await ledgerStore.truncateEnvelopes(
-            sessionID: sessionID,
-            removingHandoffIDs: removingHandoffIDs
-        )
-        return diskRemoved.isEmpty ? ramRemoved : diskRemoved
     }
-
-    // MARK: - Приватные помощники
 
     private func removeRAMEntry(sessionID: UUID, handoffID: HandoffID) {
         sessionsState.withLock { map in

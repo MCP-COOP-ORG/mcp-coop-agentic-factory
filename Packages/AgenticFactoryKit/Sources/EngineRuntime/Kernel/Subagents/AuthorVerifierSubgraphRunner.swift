@@ -96,22 +96,10 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
     private enum Tokens {
         static let minVerificationRounds = 1
         static let zeroRounds = 0
-        static let verificationBriefHeader = "[Author <-> Verifier Round "
-        static let verificationBriefInfix = "]: Audit changes and anchors from author handoff "
         static let verificationBriefInstructions =
             ". Call complete_handoff with status='completed' when 100% clean, status='partial' with actionable findings in summary/open_risks when fixes are required, or status='architectural_blocker' on fundamental design conflicts. Original objective: "
-        static let remediationBriefHeader = "[Verifier Remediation Round "
-        static let remediationBriefInfix = "]: Address all findings reported by verifier in "
         static let remediationBriefInstructions =
             " (injected via <inbound_handoff>) and publish an updated complete_handoff. Original objective: "
-        static let approvedHeaderPrefix = "[AUTHOR_VERIFIER_APPROVED in "
-        static let approvedHeaderInfix = " round(s)] Author handoff: "
-        static let approvedVerifierInfix = " -> Verifier handoff: "
-        static let blockerHeaderPrefix = "ARCHITECTURAL_BLOCKER: [Author <-> Verifier escalated after round "
-        static let blockerMaxRoundsPrefix = "ARCHITECTURAL_BLOCKER: [Author <-> Verifier exhausted maxVerificationRounds="
-        static let blockerClosingBracket = "] "
-        static let colonSpace = ": "
-        static let risksSummaryHeader = "\nOpen Risks: "
     }
 
     private struct SubgraphAccumulator: Sendable {
@@ -346,8 +334,7 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
         authorHandoffID: HandoffID,
         originalObjective: String
     ) -> String {
-        "\(Tokens.verificationBriefHeader)\(round)\(Tokens.verificationBriefInfix)"
-            + "\(authorHandoffID.displayTag)\(Tokens.verificationBriefInstructions)\(originalObjective)"
+        "[Author <-> Verifier Round \(round)]: Audit changes and anchors from author handoff \(authorHandoffID.displayTag)\(Tokens.verificationBriefInstructions)\(originalObjective)"
     }
 
     private static func makeRemediationBrief(
@@ -355,8 +342,7 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
         verifierHandoffID: HandoffID,
         originalObjective: String
     ) -> String {
-        "\(Tokens.remediationBriefHeader)\(nextRound)\(Tokens.remediationBriefInfix)"
-            + "\(verifierHandoffID.displayTag)\(Tokens.remediationBriefInstructions)\(originalObjective)"
+        "[Verifier Remediation Round \(nextRound)]: Address all findings reported by verifier in \(verifierHandoffID.displayTag)\(Tokens.remediationBriefInstructions)\(originalObjective)"
     }
 
     private static func makeApprovedOutcome(
@@ -366,10 +352,9 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
         state: SubgraphAccumulator
     ) -> AuthorVerifierSubgraphOutcome {
         let verifierSegment = verifierEnvelope.map {
-            "\(Tokens.approvedVerifierInfix)\($0.id.displayTag) (\($0.headline))"
+            " -> Verifier handoff: \($0.id.displayTag) (\($0.headline))"
         } ?? ""
-        let header = "\(Tokens.approvedHeaderPrefix)\(round)\(Tokens.approvedHeaderInfix)"
-            + "\(authorEnvelope.id.displayTag)\(verifierSegment)"
+        let header = "[AUTHOR_VERIFIER_APPROVED in \(round) round(s)] Author handoff: \(authorEnvelope.id.displayTag)\(verifierSegment)"
         let combinedContent = "\(header)\(AgentToolTokens.paragraphSeparator)\(state.currentAuthorStep.toolResult.content)"
         let approvedResult = AgentToolResult(
             toolCallID: state.callID,
@@ -395,13 +380,12 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
         state: SubgraphAccumulator
     ) -> AuthorVerifierSubgraphOutcome {
         let prefix = isMaxRoundsExhausted
-            ? "\(Tokens.blockerMaxRoundsPrefix)\(round)\(Tokens.blockerClosingBracket)"
-            : "\(Tokens.blockerHeaderPrefix)\(round)\(Tokens.blockerClosingBracket)"
+            ? "ARCHITECTURAL_BLOCKER: [Author <-> Verifier exhausted maxVerificationRounds=\(round)] "
+            : "ARCHITECTURAL_BLOCKER: [Author <-> Verifier escalated after round \(round)] "
         let risksSuffix = activeEnvelope.openRisks.isEmpty
             ? ""
-            : "\(Tokens.risksSummaryHeader)\(activeEnvelope.openRisks.joined(separator: HarnessTokens.commaSeparator))"
-        let content = "\(prefix)\(activeEnvelope.id.displayTag)\(Tokens.colonSpace)\(activeEnvelope.headline)"
-            + "\(AgentToolTokens.newlineString)\(activeEnvelope.summary)\(risksSuffix)"
+            : "\nOpen Risks: \(activeEnvelope.openRisks.joined(separator: HarnessTokens.commaSeparator))"
+        let content = "\(prefix)\(activeEnvelope.id.displayTag): \(activeEnvelope.headline)\(AgentToolTokens.newlineString)\(activeEnvelope.summary)\(risksSuffix)"
         let blockerResult = AgentToolResult(
             toolCallID: state.callID,
             toolName: AgentToolTokens.delegateSubagentToolName,

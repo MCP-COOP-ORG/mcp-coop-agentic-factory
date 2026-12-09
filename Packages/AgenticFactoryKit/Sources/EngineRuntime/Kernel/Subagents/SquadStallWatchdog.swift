@@ -95,7 +95,6 @@ package final class SquadStallWatchdog: Sendable {
     private enum MonitoredRaceOutcome<Value: Sendable>: Sendable {
         case completed(Value)
         case stalled(HandoffEnvelope)
-        case watcherExited
     }
 
     private let dependencies: SquadStallWatchdogDependencies
@@ -205,13 +204,6 @@ package final class SquadStallWatchdog: Sendable {
         case let .stalled(envelope):
             let fallback = await onStalledFallback(envelope)
             return (fallback, envelope)
-        case .watcherExited:
-            if let recordedEnvelope {
-                let fallback = await onStalledFallback(recordedEnvelope)
-                return (fallback, recordedEnvelope)
-            }
-            let value = await operation()
-            return (value, nil)
         }
     }
 
@@ -243,31 +235,31 @@ package final class SquadStallWatchdog: Sendable {
         tokenID: UUID,
         operation: @escaping @Sendable () async -> Value
     ) async -> MonitoredRaceOutcome<Value> {
-        await withTaskGroup(of: MonitoredRaceOutcome<Value>.self) { group in
-            group.addTask {
-                let result = await operation()
-                return .completed(result)
-            }
-            group.addTask { [self] in
-                if let stalledEnvelope = await self.watchInactivityLoop(target: target, tokenID: tokenID) {
-                    return .stalled(stalledEnvelope)
+        let operationTask = Task { await operation() }
+        return await withTaskCancellationHandler {
+            await withTaskGroup(of: MonitoredRaceOutcome<Value>?.self) { group in
+                group.addTask {
+                    await .completed(operationTask.value)
                 }
-                return .watcherExited
-            }
+                group.addTask { [self] in
+                    if let stalledEnvelope = await self.watchInactivityLoop(target: target, tokenID: tokenID) {
+                        return .stalled(stalledEnvelope)
+                    }
+                    return nil
+                }
 
-            while let next = await group.next() {
-                switch next {
-                case let .completed(value):
+                while let next = await group.next() {
+                    guard let outcome = next else { continue }
                     group.cancelAll()
-                    return .completed(value)
-                case let .stalled(envelope):
-                    group.cancelAll()
-                    return .stalled(envelope)
-                case .watcherExited:
-                    continue
+                    if case .stalled = outcome {
+                        operationTask.cancel()
+                    }
+                    return outcome
                 }
+                return await .completed(operationTask.value)
             }
-            return .watcherExited
+        } onCancel: {
+            operationTask.cancel()
         }
     }
 

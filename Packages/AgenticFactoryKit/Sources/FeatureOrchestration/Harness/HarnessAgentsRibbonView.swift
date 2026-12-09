@@ -135,8 +135,13 @@ struct HarnessAgentsRibbonView: View {
             Divider()
 
             ForEach(Tokens.minDelegationDepth ... Tokens.maxDelegationDepth, id: \.self) { depth in
+                let basePresetID = if let range = currentPreset.id.range(of: "-depth-", options: .backwards) {
+                    String(currentPreset.id[..<range.lowerBound])
+                } else {
+                    currentPreset.id
+                }
                 let depthPreset = SystemHarnessSessionPreset(
-                    id: "\(currentPreset.id)-depth-\(depth)",
+                    id: "\(basePresetID)-depth-\(depth)",
                     displayName: currentPreset.displayName,
                     rootRoleSlug: currentPreset.rootRoleSlug,
                     availableRoleSlugs: currentPreset.availableRoleSlugs,

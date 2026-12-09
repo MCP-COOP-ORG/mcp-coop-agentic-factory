@@ -34,14 +34,18 @@ extension LiveOrchestrationAndInspectorPorts {
             )
         }
 
+        if !kernel.handoffBlackboard.isSessionLoaded(sessionID) {
+            _ = try? await kernel.handoffBlackboard.replaySession(sessionID)
+        }
         let hiredAgents = turnOrchestrator.agentTreeRegistry.activeAgents(in: sessionID)
+        let sessionPreset = turnOrchestrator.agentTreeRegistry.sessionPreset(in: sessionID) ?? defaultPreset
         let handoffChips = kernel.handoffBlackboard.chipProjections(sessionID: sessionID)
         let roster = turnOrchestrator.agentTreeRegistry.currentSquadRoster(sessionID: sessionID)
         let resolvedRoster: SquadPlanRoster? = roster.members.isEmpty ? nil : roster
 
         return SquadAndHandoffsHydrationPayload(
             hiredAgents: hiredAgents,
-            sessionPreset: defaultPreset,
+            sessionPreset: sessionPreset,
             handoffChips: handoffChips,
             squadPlanRoster: resolvedRoster
         )
@@ -66,7 +70,7 @@ extension LiveOrchestrationAndInspectorPorts {
         turnOrchestrator: RuntimeTurnOrchestrator
     ) async {
         guard let sessionID else { return }
-        _ = turnOrchestrator.agentTreeRegistry.ensureRootInitialized(
+        _ = turnOrchestrator.agentTreeRegistry.updateSessionPreset(
             sessionID: sessionID,
             preset: preset
         )
