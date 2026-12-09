@@ -15,8 +15,6 @@ package final class SubagentOrchestrationService: SubagentOrchestrating, Sendabl
         static let coordinatorRejectedPrefix = "Cannot delegate child task to root coordinator. Available specialist roles: "
         static let unknownSubagentPrefix = "Unknown role blueprint identifier '"
         static let unknownSubagentInfix = "'. Available specialist roles: "
-        static let subagentBusyPrefix = "Agent "
-        static let subagentBusySuffix = " is already executing a turn. Wait for completion or target another agent_id."
         static let rolePairOpen = " ("
         static let rolePairClose = ")"
     }

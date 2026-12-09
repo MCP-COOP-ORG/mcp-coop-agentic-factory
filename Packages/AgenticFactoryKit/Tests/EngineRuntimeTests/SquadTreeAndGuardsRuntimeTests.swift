@@ -21,13 +21,11 @@ struct SquadTreeAndGuardsRuntimeTests {
         static let explorerSlug = "explorer"
         static let architectSlug = "architect"
         static let implementerSlug = "implementer"
-        static let reviewerSlug = "reviewer"
         static let expectedDepthLimit = 2
         static let threeParallelWorkers = 3
         static let twoConcurrentAuthors = 2
         static let singleAuthor = 1
         static let callIDOne = "call_tree_1"
-        static let callIDTwo = "call_tree_2"
         static let buildCommand = "swift build --package-path Packages/AgenticFactoryKit"
         static let echoCommand = "echo ok"
     }

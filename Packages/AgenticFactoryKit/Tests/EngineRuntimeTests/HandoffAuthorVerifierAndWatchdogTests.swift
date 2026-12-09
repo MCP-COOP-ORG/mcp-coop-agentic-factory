@@ -182,7 +182,6 @@ struct HandoffAuthorVerifierAndWatchdogTests {
 
     @Test
     func `Author <-> Verifier: исчерпание maxRounds приводит к architectural_blocker`() async {
-        let sessionID = UUID()
         let authorID = AgentInstanceID(roleSlug: Fixtures.implementerSlug, ordinal: 1)
         let verifierID = AgentInstanceID(roleSlug: Fixtures.reviewerSlug, ordinal: 1)
         let runner = AuthorVerifierSubgraphRunner(maxVerificationRounds: Fixtures.maxRounds)

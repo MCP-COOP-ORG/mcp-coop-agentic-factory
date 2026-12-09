@@ -45,7 +45,7 @@ URLSession SSE streaming clients, non-generative System One Decisions API client
 
 ## 1. Architectural Role
 - Streams OpenAI-compatible and Anthropic Messages SSE tool/text deltas (with fail-fast 30s request timeouts and collision-safe parallel tool-call index accumulation) and executes calibrated 0-output-token Decisions API evaluations.
-- Coordinates per-slot ([THK], [DEC], [EXC]) primary-to-fallback model rotation, 429 Retry-After cooldowns, per-model RPM/TPM/RPD enforcement (active even under global unlimited mode), instant failover or clean daily-quota exhaustion stops at 100% RPD, and canonical KV-cache breakpoint serialization.
+- Coordinates per-slot (Thinking, Decision, Execution) primary-to-fallback model rotation, 429 Retry-After cooldowns, per-model RPM/TPM/RPD enforcement (active even under global unlimited mode), instant failover or clean daily-quota exhaustion stops at 100% RPD, and canonical KV-cache breakpoint serialization.
 
 ## 2. Hard Invariants & Boundaries
 - Wire codecs use deterministic sorted-key JSON serialization to preserve server KV-cache prefixes and remain strictly separated from URLSession I/O.

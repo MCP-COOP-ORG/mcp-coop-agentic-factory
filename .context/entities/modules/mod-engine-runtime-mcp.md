@@ -38,7 +38,7 @@ Encapsulated MCP client subsystem providing Seatbelt Stdio and OAuth 2.1 HTTP tr
 
 ## 1. Architectural Role
 - Manages pooled MCP client sessions over Seatbelt-confined Stdio subprocesses and Streamable HTTP with Keychain-backed OAuth 2.1 tokens.
-- Compiles Progressive Disclosure tool sets (capping eager tools and isolating cognitive [THK]/[DEC] nodes) and quarantines fetched mcp:// resources.
+- Compiles Progressive Disclosure tool sets (capping eager tools and isolating cognitive Thinking/Decision nodes) and quarantines fetched mcp:// resources.
 
 ## 2. Hard Invariants & Boundaries
 - Enforces strict internal import MCP; zero third-party SDK types may cross package boundaries.

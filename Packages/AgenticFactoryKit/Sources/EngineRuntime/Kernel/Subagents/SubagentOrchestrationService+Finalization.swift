@@ -25,12 +25,6 @@ package extension SubagentOrchestrationService {
         )
     }
 
-    /// Рендерит канонический XML-блок `<inbound_handoff id="H-N" from="...">...</inbound_handoff>` для передачи знаний
-    /// по ссылке (`Pass-by-Pointer`).
-    static func formatInboundHandoffXML(_ envelope: HandoffEnvelope) -> String {
-        HandoffPassByPointerService.formatInboundHandoffXML(envelope)
-    }
-
     /// Форматирует диагностику провала дочернего агента, явно помечая инфраструктурные сбои/таймауты провайдера.
     static func formatSubagentFailureDiagnostic(
         roleSpec: SystemHarnessAgentRoleSpec,

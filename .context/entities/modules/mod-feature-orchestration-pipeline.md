@@ -2,7 +2,7 @@
 id: "mod:feature-orchestration.pipeline"
 entityType: "Module"
 title: "FeatureOrchestration — Pipeline"
-summary: "Pipeline Mission Control console for [MA] Management, live hired-agent hierarchy tree with #H-N badges, and Thinking/Decision/Execution cognitive slots."
+summary: "Pipeline Mission Control console for Coordinator, live hired-agent hierarchy tree with #H-N badges, and Thinking/Decision/Execution cognitive slots."
 layer: "Features"
 status: "active"
 updated_at: "2026-12-09"
@@ -31,10 +31,10 @@ relations:
 ---
 # FeatureOrchestration — Pipeline
 
-Mission Control console built on `DesignSystem` presenting `[MA]` Management, the live `parent -> children` hired-agent tree (`PipelineAgentTreeNodeView`), and `Thinking`/`Decision`/`Execution` cognitive model slots.
+Mission Control console built on `DesignSystem` presenting `Coordinator`, the live `parent -> children` hired-agent tree (`PipelineAgentTreeNodeView`), and `Thinking`/`Decision`/`Execution` cognitive model slots.
 
 ## 1. Architectural Role
-- Displays `[MA]` (`XL` locked tile) with live activity, cascade stop action, and clickable harness tags (`Skills`, `Rules`, `Hooks`, `MCP`) opening detail popovers.
+- Displays `Coordinator` (`XL` locked tile) with live activity, cascade stop action, and clickable harness tags (`Skills`, `Rules`, `Hooks`, `MCP`) opening detail popovers.
 - Renders only live hired agents of the active session via `pipelineAgentTree(handoffChips:)` with `#H-N` inbound/outbound badges, department/isolation tags, inspector popovers with `Dismiss`, and an empty squad state when no non-root agents are hired.
 
 ## 2. Hard Invariants & Boundaries

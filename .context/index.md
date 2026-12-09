@@ -39,7 +39,7 @@ Native macOS 26.0+ agentic development environment (`MCP COOP.app`) engineered a
 | System Branch | Layer | Default Execution | Contained Build Targets & Scope |
 | :--- | :--- | :--- | :--- |
 | `sys-foundation` | `Domain` | `nonisolated` | `CommonFoundation`, `Domain` — pure `Sendable` entities, value objects, typed errors, concurrency primitives (`MutexBox`, `CoalescingGate`), and `12` core I/O contract files (`0%` UI). |
-| `sys-engine` | `Infrastructure` | `nonisolated` | `SystemHarness`, `PlatformServices`, `EngineSandbox`, `EngineContext`, `EngineRuntime` — `AgentKernel`, `[THK]⇄[DEC]→[EXC]`, `MCP`, AST/Context, Seatbelt, `MicroVM`, Zero-Trust Egress/Browser (`0%` SwiftUI). |
+| `sys-engine` | `Infrastructure` | `nonisolated` | `SystemHarness`, `PlatformServices`, `EngineSandbox`, `EngineContext`, `EngineRuntime` — `AgentKernel`, `Thinking⇄Decision→Execution`, `MCP`, AST/Context, Seatbelt, `MicroVM`, Zero-Trust Egress/Browser (`0%` SwiftUI). |
 | `sys-presentation` | `Presentation` | `@MainActor` | `PresentationState` (`AppWorkspaceContext` SSOT, `WorkbenchStateContainer`, `WorkbenchEventDispatcher`, `8` `@Observable` stores, `ModalRouter`, `Projections/`) and `DesignSystem` (`24`-slot `ThemePalette`, `DSButtonStyle`, `DSPopoverContainer`, `WorkbenchShell`, EN/RU `Bundle.module`). |
 | `sys-features` | `Features` | `@MainActor` | `7` isolated widgets (`0` horizontal imports): `FeatureProjects`, `FeatureOrchestration`, `FeatureChat`, `FeatureTerminal`, `FeatureSourceControl`, `FeatureDiagnostics`, `FeatureSettings`. |
 | `sys-app` | `Composition` | `@MainActor` + `@concurrent` | `App` (`AgenticFactoryApp`, graceful `⌘Q` teardown), `AppComposition` (sole `public` facade, DI graph, `@concurrent` `Live*Ports`, `RuntimeEventStreamBinder`, `WorkbenchRootView`), `UITests`, and cross-layer workflows. |
@@ -58,7 +58,7 @@ Native macOS 26.0+ agentic development environment (`MCP COOP.app`) engineered a
 | Full architecture handbook, DAG, Swift 6.4 & quality gates | `spec/ARCHITECTURE.md`, `AGENTS.md`, `Makefile` |
 | UI screens, theming, EN/RU copy, `DesignSystem` primitives | `sys-features`, `sys-presentation` (`mod-design-system`, `mod-presentation-state`) |
 | Cross-layer `UI <-> Engine` port wiring, bootstrap & teardown | `sys-foundation` (`mod-domain-contracts`), `sys-app` (`mod-app-composition`) |
-| Agent loop `[THK]⇄[DEC]→[EXC]`, LLM, MCP, KV-cache, telemetry | `sys-engine` (`mod-engine-runtime`, `mod-engine-context`, `mod-system-harness`) |
+| Agent loop `Thinking⇄Decision→Execution`, LLM, MCP, KV-cache, telemetry | `sys-engine` (`mod-engine-runtime`, `mod-engine-context`, `mod-system-harness`) |
 | Model readiness probes, Golden Dataset & headless `make eval` | `sys-engine` (`mod-engine-runtime-evaluation`, `mod-eval-cli`, `con-model-readiness-probe`, `con-eval-golden-dataset-and-cli`), `sys-app` (`flow-model-readiness-probe`) |
 | Sandbox, Seatbelt, `MicroVM`, Egress/Zero-Secret, Browser, Git/CoW | `sys-engine` (`mod-engine-sandbox`, `con-zero-trust-sandbox-and-egress-guard`, `con-hardened-browser-split-horizon`) |
 | Architectural decisions & rationale | `dec-2026-11-17-modular-kit-architecture`, `dec-2026-11-17-runtime-sandbox-security`, `dec-2026-11-17-ui-state-design-system` |

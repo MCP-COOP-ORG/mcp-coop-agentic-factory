@@ -134,7 +134,6 @@ package enum AgentToolTokens: Sendable {
     package static let defaultMaxDelegationDepth: Int = 3
     package static let defaultRoleSearchLimit: Int = 15
     package static let handoffHeadlineMaxLength: Int = 120
-    package static let handoffBlobOffloadThresholdBytes: Int = 32768
     package static let cognitiveStepTargetPreviewMaxLength: Int = 80
     package static let cognitiveStepDetailSeparator = "\n\n---\n"
 

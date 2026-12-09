@@ -36,7 +36,7 @@ relations:
 ---
 # FeatureOrchestration — Telemetry
 
-`@MainActor` 3-zone `Swift Charts` Telemetry Observatory visualizing per-turn agent/model token consumption, Apple Health model rings, Harness/KV-cache analytics, and `[THK]/[DEC]/[EXC]` step traces.
+`@MainActor` 3-zone `Swift Charts` Telemetry Observatory visualizing per-turn agent/model token consumption, Apple Health model rings, Harness/KV-cache analytics, and `Thinking`/`Decision`/`Execution` step traces.
 
 ## 1. Architectural Role
 - Renders the flush-left `14pt` overlapping `N+1` (`Total` + real-Y series) `RectangleMark` turn chart + independent `Summary` column with per-layer cursor hover pills, click-to-filter turn selection (`Summary` click-to-clear), and contextual `.bare` reset buttons in the chart header and model ribbon.

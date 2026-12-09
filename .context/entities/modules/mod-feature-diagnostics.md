@@ -39,7 +39,7 @@ relations:
 ---
 # Feature Diagnostics
 
-Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts with `Handoffs` filter and lazy envelope inspection, and hardened `[SA-4]` browser takeover.
+Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts with `Handoffs` filter and lazy envelope inspection, and hardened `browser` specialist browser takeover.
 
 ## 1. Architectural Role
 - Exports `DiagnosticsLogsWidget` (unified activity + security audit feed with 5-kind `DSIconFilterBar`, `DiagnosticsLogSortOrder` + actor menu, regression flagging to Golden Dataset, and `SecurityAuditEventRowView`), `DiagnosticsArtifactsWidget` (including `AgentArtifactKind.handoff` filtering and lazy `HandoffEnvelope` popover inspection), and `BrowserTakeoverModalWidget`.

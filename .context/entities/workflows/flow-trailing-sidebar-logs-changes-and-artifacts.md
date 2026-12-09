@@ -40,5 +40,5 @@ End-to-end flow for the right sidebar tabs (Logs, Changes, Artifacts): 4-level s
 - **Step 5 (Centralized Error Normalization):** All six `PresentationState` stores format thrown port errors through `PresentationErrorFormatter` wired in `AppEnvironmentContainer` to `AppStrings.domainErrorMessage(_:manager:)`, keeping UI banners human-readable and localized.
 
 ## 2. Behavioral & Failure Guarantees
-- **G1 (Strict 4-Level Signal-to-Noise Discipline):** Only `[MA]` turn completion emits `success`; commands, non-empty external hooks, `[SA-N]` completions, and LLM 429/fallback emit `info`; HITL approvals, policy blocks, and browser takeover emit `warning`; agent/tool/LLM failures emit `error`.
+- **G1 (Strict 4-Level Signal-to-Noise Discipline):** Only `Coordinator` turn completion emits `success`; commands, non-empty external hooks, child specialist completions, and LLM 429/fallback emit `info`; HITL approvals, policy blocks, and browser takeover emit `warning`; agent/tool/LLM failures emit `error`.
 - **G2 (Non-Blocking & Fail-Closed Side Effects):** All manifest writes, log/artifact scans, and Git `add/commit/push/revert` commands execute in `@concurrent` helpers with mandatory `DSDestructiveConfirmIconButton` confirmation on destructive actions.

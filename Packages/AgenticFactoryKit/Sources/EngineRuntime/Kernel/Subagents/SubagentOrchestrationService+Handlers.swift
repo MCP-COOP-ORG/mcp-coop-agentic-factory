@@ -4,7 +4,6 @@
 // CONTEXT: Изолирует фабрики замыканий трансляции шагов, файловых чекпоинтов и телеметрии по уникальному AgentInstanceID.
 
 import Domain
-import EngineSandbox
 import Foundation
 
 extension SubagentOrchestrationService {

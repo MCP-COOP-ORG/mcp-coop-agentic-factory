@@ -25,11 +25,13 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/ModelReadinessProbeCatalog.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/ModelReadinessProbeService+Steps.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/ModelReadinessProbeService.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Evaluation/SquadHandoffEvalCasesCatalog.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EvalGoldenCaseAndGradersTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EvalJudgeAndSafetyTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/EvalLiveReplayRunnerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ModelReadinessProbeTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SquadHandoffEvalCasesTests.swift"
 relations:
   - type: "CONTAINS"
     target: "[[con-model-readiness-probe]]"

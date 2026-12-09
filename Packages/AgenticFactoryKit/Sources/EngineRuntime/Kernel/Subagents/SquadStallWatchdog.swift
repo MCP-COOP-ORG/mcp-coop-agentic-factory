@@ -87,7 +87,6 @@ package final class SquadStallWatchdog: Sendable {
 
     private struct ActiveMonitorEntry: Sendable {
         let tokenID: UUID
-        let target: SquadWatchdogTarget
         var activitySequence: UInt64
         var hasTriggered: Bool
         var publishedEnvelope: HandoffEnvelope?
@@ -123,14 +122,6 @@ package final class SquadStallWatchdog: Sendable {
             guard var entry = map[key], !entry.hasTriggered else { return }
             entry.activitySequence &+= 1
             map[key] = entry
-        }
-    }
-
-    /// Проверяет, отслеживается ли в данный момент активный ход указанного агента.
-    package func isMonitoring(sessionID: UUID, agentID: AgentInstanceID) -> Bool {
-        let key = MonitorKey(sessionID: sessionID, agentID: agentID)
-        return monitors.read { map in
-            map[key] != nil
         }
     }
 
@@ -230,7 +221,6 @@ package final class SquadStallWatchdog: Sendable {
         monitors.withLock { map in
             map[key] = ActiveMonitorEntry(
                 tokenID: tokenID,
-                target: target,
                 activitySequence: WatchdogTokens.initialActivitySequence,
                 hasTriggered: false,
                 publishedEnvelope: nil
