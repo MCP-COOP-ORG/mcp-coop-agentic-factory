@@ -277,28 +277,15 @@ struct SystemHarnessPromptCompilerTests {
     }
 
     @Test
-    func `Инжектирует activeWorkflowPhase в скомпилированный промпт без потери структуры`() throws {
-        let implementerID = AgentInstanceID(roleSlug: "implementer", ordinal: 1)
-        let manifest = AgentManifestDescriptor.defaultManifest(for: implementerID, using: provider)
-        let blueprint = provider.blueprint(for: implementerID)
-        let workflow = try #require(provider.resolvedWorkflow(for: implementerID))
-        let mutatePhase = try #require(workflow.phases.first { $0.id == .mutate })
+    func `Промпты Security и Perf содержат контракт VERDICT, а tool guidelines описывают advance_phase`() {
+        let securityPrompt = provider.defaultSystemPrompt(for: AgentInstanceID(roleSlug: "security", ordinal: 1))
+        let perfPrompt = provider.defaultSystemPrompt(for: AgentInstanceID(roleSlug: "perf", ordinal: 1))
 
-        let output = compiler.compile(
-            manifest: manifest,
-            blueprint: blueprint,
-            harnessProvider: provider,
-            harnessCatalog: .empty,
-            disabledHarnessIDs: [],
-            includeToolGuidelines: false,
-            contextGraphMode: .disabled,
-            moduleKind: .thinking,
-            activeWorkflowPhase: mutatePhase
-        )
-
-        #expect(output.systemPrompt.contains("<active_workflow_phase>"))
-        #expect(output.systemPrompt.contains("phase_id: mutate"))
-        #expect(output.systemPrompt.contains("</active_workflow_phase>"))
+        #expect(securityPrompt.contains("VERDICT: APPROVED"))
+        #expect(securityPrompt.contains("VERDICT: CHANGES_REQUESTED"))
+        #expect(perfPrompt.contains("VERDICT: APPROVED"))
+        #expect(perfPrompt.contains("VERDICT: CHANGES_REQUESTED"))
+        #expect(provider.toolUseGuidelinesText.contains(AgentToolTokens.advancePhaseToolName))
     }
 }
 

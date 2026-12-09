@@ -46,9 +46,6 @@ package enum SystemHarnessTokens: Sendable {
     package static let ruleSourceSuffix = ")"
     package static let contextIndexTOCInstruction = "  <!-- TABLE OF CONTENTS ONLY: This index lists node IDs and titles only. It does NOT contain relations, contracts, source file paths, or AST line numbers (#L). You MUST call the query_context(node_id, depth, include_ast) tool to inspect any node's contracts, source_files, or AST symbol signatures (#L). NEVER guess or hallucinate #L line numbers. -->"
     package static let defaultBuiltInSlashHeader = "Built-in Slash Commands (/):"
-    package static let activeWorkflowPhaseOpenTag = "<active_workflow_phase>"
-    package static let activeWorkflowPhaseCloseTag = "</active_workflow_phase>"
-    package static let commaSeparator = ", "
 
     /// Базовая таблица подстановки системных числовых констант.
     package static var defaultSystemTemplateVariables: [String: String] {

@@ -55,6 +55,7 @@ package struct AgentReActLoopRunner: Sendable {
     let foremanEvaluator: CognitiveLoopForemanEvaluator
     private let toolDispatcher: any AgentToolDispatching
     let systemHarnessProvider: any SystemHarnessProviding
+    let preActionRunner: WorkflowPreActionRunner
     private let maxIterationsOverride: Int?
 
     package init(
@@ -63,6 +64,7 @@ package struct AgentReActLoopRunner: Sendable {
         decisionsClient: any LLMDecisionsClientProtocol = URLSessionLLMDecisionsClient(),
         toolDispatcher: any AgentToolDispatching = AgentToolDispatcher(),
         systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
+        preActionRunner: WorkflowPreActionRunner = WorkflowPreActionRunner(),
         promptCacheCoordinator: BranchPromptCacheCoordinator = BranchPromptCacheCoordinator(),
         readCacheStore: ToolOutputReadCacheStore = ToolOutputReadCacheStore(),
         rateLimitCoordinator: LLMRateLimitThrottleCoordinator = LLMRateLimitThrottleCoordinator(),
@@ -91,6 +93,7 @@ package struct AgentReActLoopRunner: Sendable {
         self.foremanEvaluator = CognitiveLoopForemanEvaluator(decisionsExecutor: sharedDecisionsExecutor)
         self.toolDispatcher = toolDispatcher
         self.systemHarnessProvider = systemHarnessProvider
+        self.preActionRunner = preActionRunner
         self.maxIterationsOverride = maxIterations
     }
 
@@ -187,7 +190,7 @@ package struct AgentReActLoopRunner: Sendable {
                 thinkingChain: chains.thinkingChain, executionChain: chains.executionChain
             )
             await callbacks.onActiveModuleChanged?(activeModule)
-            await runPendingWorkflowPreActionsIfNeeded(
+            await prepareWorkflowPhaseForStep(
                 state: &loopState, toolContext: toolContext, onLogEmitted: callbacks.onLogEmitted
             )
 
@@ -387,12 +390,8 @@ package struct AgentReActLoopRunner: Sendable {
         state: inout LoopToolMutableState,
         context: LoopToolContext
     ) async -> AgentReActLoopOutcome? {
-        let stepText = input.stepText
-        let toolCalls = input.toolCalls
-        let iteration = input.iteration
-        let effectiveMaxIterations = input.effectiveMaxIterations
         state.totalAccumulatedResponse = CognitiveNodeChainExecutor.combineStepTexts(
-            prior: state.totalAccumulatedResponse, addition: stepText
+            prior: state.totalAccumulatedResponse, addition: input.stepText
         )
         let loopTotalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(
             from: context.loopStartTime, using: context.loopClock
@@ -404,7 +403,10 @@ package struct AgentReActLoopRunner: Sendable {
             )
         }
 
-        if toolCalls.isEmpty {
+        if input.toolCalls.isEmpty {
+            if state.phaseMachine != nil {
+                return handlePrematureWorkflowExit(stepText: input.stepText, state: &state)
+            }
             return await DecisionConsultationCoordinator.finalizeTurnOutcome(
                 accumulatedResponse: state.totalAccumulatedResponse,
                 modifiedRelativePaths: state.allModifiedRelativePaths,
@@ -415,7 +417,7 @@ package struct AgentReActLoopRunner: Sendable {
             )
         }
 
-        let hasDecisionCall = toolCalls.contains { $0.toolName == AgentToolTokens.consultDecisionToolName }
+        let hasDecisionCall = input.toolCalls.contains { $0.toolName == AgentToolTokens.consultDecisionToolName }
         if context.toolContext == nil, !hasDecisionCall, !context.blocksMutatingTools {
             return .succeeded(
                 accumulatedResponse: state.totalAccumulatedResponse,
@@ -425,16 +427,18 @@ package struct AgentReActLoopRunner: Sendable {
             )
         }
 
-        state.conversationMessages.append(LLMChatMessage(role: .agent, content: stepText, toolCalls: toolCalls))
+        state.conversationMessages.append(
+            LLMChatMessage(role: .agent, content: input.stepText, toolCalls: input.toolCalls)
+        )
         let (escalation, workspaceResults) = await processLoopToolCalls(
-            toolCalls, state: &state, context: context
+            input.toolCalls, state: &state, context: context
         )
         if let escalation {
             return escalation
         }
         await evaluateLoopForeman(workspaceResults: workspaceResults, state: &state, context: context)
 
-        if iteration == effectiveMaxIterations {
+        if input.iteration == input.effectiveMaxIterations {
             await context.onLogEmitted(
                 AgentRuntimeLogRecord(
                     level: .warning,

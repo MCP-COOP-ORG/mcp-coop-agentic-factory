@@ -1,6 +1,6 @@
 // ABOUTME: EngineSandbox/Seatbelt/SandboxProcessRunner+PipeDrain.swift
-// ROLE: Неблокирующее чтение stdout/stderr с защитой от EOF busy-spin и ограниченным дренированием хвостов вне Mutex.
-// BOUNDARIES: Запрещено вызывать блокирующий readToEnd() под Mutex; все файловые дескрипторы закрываются явно.
+// ROLE: Неблокирующее чтение stdout/stderr через serial DispatchSourceRead с детерминированным дренированием хвостов вне Mutex.
+// BOUNDARIES: Запрещено вызывать блокирующий readToEnd() под Mutex; закрытие FD выполняется строго после отмены DispatchSourceRead.
 // CONTEXT: Выделенное расширение SandboxProcessRunner в модуле EngineSandbox (Seatbelt).
 
 import Darwin
@@ -8,34 +8,74 @@ import Domain
 import Foundation
 
 extension SandboxProcessRunner {
-    // MARK: - Потоковые обработчики pipe без EOF busy-spin
+    // MARK: - Потоковые DispatchSourceRead без гонки с завершением процесса
 
     func installPipeHandlers(
         stdoutHandle: FileHandle,
         stderrHandle: FileHandle,
+        pipeQueue: DispatchQueue,
         maxOutputBytes: Int,
         state: CaptureStateBox
     ) {
-        stdoutHandle.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-                return
-            }
+        let outSource = makeReadSource(
+            for: stdoutHandle,
+            toStdout: true,
+            queue: pipeQueue,
+            maxOutputBytes: maxOutputBytes,
+            state: state
+        )
+        let errSource = makeReadSource(
+            for: stderrHandle,
+            toStdout: false,
+            queue: pipeQueue,
+            maxOutputBytes: maxOutputBytes,
+            state: state
+        )
+        state.mutex.withLock { locked in
+            locked.stdoutReadSource = outSource
+            locked.stderrReadSource = errSource
+        }
+        outSource?.resume()
+        errSource?.resume()
+    }
+
+    private func makeReadSource(
+        for handle: FileHandle,
+        toStdout: Bool,
+        queue: DispatchQueue,
+        maxOutputBytes: Int,
+        state: CaptureStateBox
+    ) -> (any DispatchSourceRead)? {
+        let fileDescriptor = handle.fileDescriptor
+        guard fileDescriptor >= 0 else { return nil }
+        Self.setNonBlocking(fileDescriptor)
+        let source = DispatchSource.makeReadSource(fileDescriptor: fileDescriptor, queue: queue)
+        source.setEventHandler {
+            let (chunk, reachedEOF) = Self.readNonBlocking(
+                fileDescriptor: fileDescriptor,
+                maxBytes: maxOutputBytes,
+                allowShortWait: false
+            )
             state.mutex.withLock { locked in
-                Self.appendChunk(chunk, toStdout: true, maxOutputBytes: maxOutputBytes, state: &locked)
+                if !chunk.isEmpty {
+                    Self.appendChunk(chunk, toStdout: toStdout, maxOutputBytes: maxOutputBytes, state: &locked)
+                }
+                if reachedEOF {
+                    if toStdout {
+                        locked.stdoutReachedEOF = true
+                    } else {
+                        locked.stderrReachedEOF = true
+                    }
+                }
+            }
+            if reachedEOF {
+                source.cancel()
             }
         }
-        stderrHandle.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-                return
-            }
-            state.mutex.withLock { locked in
-                Self.appendChunk(chunk, toStdout: false, maxOutputBytes: maxOutputBytes, state: &locked)
-            }
+        source.setCancelHandler {
+            try? handle.close()
         }
+        return source
     }
 
     static func appendChunk(
@@ -62,23 +102,30 @@ extension SandboxProcessRunner {
         state.totalCapturedBytes += slice.count
     }
 
-    // MARK: - Ограниченный drain хвостов вне Mutex и явное закрытие FD
+    // MARK: - Синхронизированный drain хвостов вне Mutex и безопасное закрытие FD
 
     static func completeProcessAfterExit(exitCode: Int32, context: ProcessLaunchContext) {
-        context.stdoutHandle.readabilityHandler = nil
-        context.stderrHandle.readabilityHandler = nil
-
-        let didTimeout = context.state.mutex.withLock { $0.didTimeout }
-        let outTail = drainTailSafely(
-            from: context.stdoutHandle,
-            maxBytes: context.maxOutputBytes,
-            allowShortWait: !didTimeout
-        )
-        let errTail = drainTailSafely(
-            from: context.stderrHandle,
-            maxBytes: context.maxOutputBytes,
-            allowShortWait: !didTimeout
-        )
+        let (outTail, errTail) = context.pipeQueue.sync { () -> (Data, Data) in
+            let (didTimeout, outEOF, errEOF) = context.state.mutex.withLock {
+                ($0.didTimeout, $0.stdoutReachedEOF, $0.stderrReachedEOF)
+            }
+            let stdoutTail = outEOF
+                ? Data()
+                : readNonBlocking(
+                    fileDescriptor: context.stdoutHandle.fileDescriptor,
+                    maxBytes: context.maxOutputBytes,
+                    allowShortWait: !didTimeout
+                ).data
+            let stderrTail = errEOF
+                ? Data()
+                : readNonBlocking(
+                    fileDescriptor: context.stderrHandle.fileDescriptor,
+                    maxBytes: context.maxOutputBytes,
+                    allowShortWait: !didTimeout
+                ).data
+            cancelPipeReadSources(state: context.state)
+            return (stdoutTail, stderrTail)
+        }
 
         let cont = context.state.mutex.withLock { locked -> CheckedContinuation<
             Result<Int32, SandboxExecutionError>,
@@ -100,10 +147,9 @@ extension SandboxProcessRunner {
     }
 
     static func handleProcessLaunchFailure(_ error: any Error, context: ProcessLaunchContext) {
-        context.stdoutHandle.readabilityHandler = nil
-        context.stderrHandle.readabilityHandler = nil
-        try? context.stdoutHandle.close()
-        try? context.stderrHandle.close()
+        context.pipeQueue.sync {
+            cancelPipeReadSources(state: context.state)
+        }
         let cont = context.state.mutex.withLock { locked -> CheckedContinuation<
             Result<Int32, SandboxExecutionError>,
             Never
@@ -116,20 +162,33 @@ extension SandboxProcessRunner {
         cont?.resume(returning: .failure(.processLaunchFailed(reason: error.localizedDescription)))
     }
 
-    private static func drainTailSafely(
-        from handle: FileHandle,
-        maxBytes: Int,
-        allowShortWait: Bool
-    ) -> Data {
-        defer { try? handle.close() }
-        let fileDescriptor = handle.fileDescriptor
-        guard fileDescriptor >= 0 else { return Data() }
+    private static func cancelPipeReadSources(state: CaptureStateBox) {
+        let (outSource, errSource) = state.mutex.withLock { locked -> (
+            any DispatchSourceRead?,
+            any DispatchSourceRead?
+        ) in
+            let sources = (locked.stdoutReadSource, locked.stderrReadSource)
+            locked.stdoutReadSource = nil
+            locked.stderrReadSource = nil
+            return sources
+        }
+        outSource?.cancel()
+        errSource?.cancel()
+    }
 
+    private static func setNonBlocking(_ fileDescriptor: Int32) {
         let flags = fcntl(fileDescriptor, F_GETFL)
         if flags >= 0 {
             _ = fcntl(fileDescriptor, F_SETFL, flags | O_NONBLOCK)
         }
+    }
 
+    private static func readNonBlocking(
+        fileDescriptor: Int32,
+        maxBytes: Int,
+        allowShortWait: Bool
+    ) -> (data: Data, reachedEOF: Bool) {
+        guard fileDescriptor >= 0 else { return (Data(), true) }
         var collected = Data()
         var buffer = [UInt8](repeating: 0, count: SandboxTokens.pipeDrainChunkBytes)
         let byteCap = max(SandboxTokens.pipeDrainChunkBytes, maxBytes)
@@ -142,7 +201,7 @@ extension SandboxProcessRunner {
                 continue
             }
             if bytesRead == 0 {
-                break
+                return (collected, true)
             }
             if errno == EINTR {
                 continue
@@ -157,6 +216,6 @@ extension SandboxProcessRunner {
             }
             break
         }
-        return collected
+        return (collected, false)
     }
 }

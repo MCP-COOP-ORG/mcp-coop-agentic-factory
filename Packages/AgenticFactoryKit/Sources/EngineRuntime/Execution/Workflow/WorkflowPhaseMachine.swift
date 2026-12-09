@@ -15,6 +15,7 @@ package enum WorkflowViolationOutcome: Sendable, Equatable {
 /// Событие перехода фазы после обработки результатов инструментов шага.
 package enum WorkflowPhaseTransitionEvent: Sendable, Equatable {
     case stayed
+    case correctiveFeedback(message: String)
     case advanced(to: WorkflowPhaseSpec)
     case retried(to: WorkflowPhaseSpec)
     case terminalHandoffCompleted
@@ -34,19 +35,37 @@ package struct WorkflowPhaseMachine: Sendable {
         static let phaseViolationPrefix = "Tool '"
         static let phaseViolationInfix = "' is not allowed in phase '"
         static let phaseViolationAllowedInfix = "'. Allowed tools in this phase: "
+        static let disallowedReasonPrefix = "Disallowed tool '"
+        static let disallowedReasonInfix = "' in phase '"
         static let remainingAttemptsInfix = ". Remaining self-correction attempts: "
         static let maxStepsExceededPrefix = "Maximum steps exceeded in phase '"
         static let maxStepsExceededSuffix = "' without advancing."
+        static let phaseSkipPrefix = "Cannot skip workflow phases: next phase from '"
+        static let phaseSkipIsInfix = "' is '"
+        static let phaseSkipNotInfix = "', not '"
+        static let noNextPhasePrefix = "Cannot advance beyond final workflow phase '"
+        static let unknownTargetPhasePrefix = "Unknown workflow target_phase '"
+        static let prematureExitPrefix = "Cannot finish with plain text during active workflow phase '"
+        static let prematureExitInfix = "'. Continue with allowed tools ("
+        static let prematureExitHandoffSuffix = ") and conclude via complete_handoff in the terminal handoff phase"
+        static let correctivePrefix = "<workflow_phase_correction>"
+        static let correctiveSuffix = "</workflow_phase_correction>"
+        static let quotePeriod = "'."
+        static let period = "."
     }
 
     package let workflow: AgentWorkflowDefinition
     package private(set) var currentPhaseIndex: Int = 0
     package private(set) var phaseStepCount: Int = 0
     package private(set) var selfCorrectionAttempts: Int = 0
+    package private(set) var verificationState: WorkflowVerificationState
     private var completedPreActionsPhaseIndices: Set<Int> = []
+    private var lastEmittedDirectivePhaseIndex: Int?
 
     package init(workflow: AgentWorkflowDefinition) {
         self.workflow = workflow
+        let hasVerificationGate = workflow.phases.contains { $0.transition == .automaticOnVerificationPass }
+        self.verificationState = hasVerificationGate ? .pending : .notApplicable
     }
 
     package var currentPhase: WorkflowPhaseSpec {
@@ -68,6 +87,15 @@ package struct WorkflowPhaseMachine: Sendable {
         }
     }
 
+    /// Возвращает XML-директиву текущей фазы один раз при входе в неё (не меняет `systemPrompt`, сохраняя KV-кэш).
+    package mutating func consumePendingPhaseDirective() -> String? {
+        guard lastEmittedDirectivePhaseIndex != currentPhaseIndex else {
+            return nil
+        }
+        lastEmittedDirectivePhaseIndex = currentPhaseIndex
+        return formatActivePhaseDirective()
+    }
+
     /// Возвращает множество встроенных инструментов, разрешённых в текущей фазе.
     package func allowedToolKindsForCurrentPhase() -> Set<AgentToolKind> {
         var allowed = Set(currentPhase.allowedToolKinds)
@@ -84,13 +112,7 @@ package struct WorkflowPhaseMachine: Sendable {
 
     /// Фильтрует определения инструментов строго по контракту текущей фазы.
     package func filterTools(_ tools: [AgentToolDefinition]) -> [AgentToolDefinition] {
-        let allowed = allowedToolKindsForCurrentPhase()
-        return tools.filter { tool in
-            if let kind = AgentToolKind(rawValue: tool.name) {
-                return allowed.contains(kind)
-            }
-            return !isTerminalHandoffPhase && workflow.id != .browser
-        }
+        tools.filter { isToolCallAllowed($0.name) }
     }
 
     /// Проверяет, разрешён ли вызов инструмента в текущей фазе.
@@ -101,15 +123,50 @@ package struct WorkflowPhaseMachine: Sendable {
         return !isTerminalHandoffPhase && workflow.id != .browser
     }
 
+    /// Валидирует аргументы вызова `advance_phase` до его исполнения, запрещая пропуск фаз.
+    package func validateAdvancePhaseCall(_ call: AgentToolCall) -> String? {
+        let nextIndex = currentPhaseIndex + 1
+        guard nextIndex < workflow.phases.count else {
+            return "\(Tokens.noNextPhasePrefix)\(currentPhase.id.rawValue)\(Tokens.quotePeriod)"
+        }
+        guard let rawTarget = Self.extractRawTargetPhase(from: call.argumentsJSON) else {
+            return nil
+        }
+        guard let targetPhaseID = WorkflowPhaseID(rawValue: rawTarget) else {
+            return "\(Tokens.unknownTargetPhasePrefix)\(rawTarget)\(Tokens.quotePeriod)"
+        }
+        let nextPhase = workflow.phases[nextIndex]
+        guard targetPhaseID == nextPhase.id else {
+            return formatPhaseSkipError(nextPhaseID: nextPhase.id, requestedPhaseID: targetPhaseID)
+        }
+        return nil
+    }
+
+    /// Формирует причину нарушения для запрещённого инструмента в текущей фазе.
+    package func formatDisallowedToolReason(toolName: String) -> String {
+        "\(Tokens.disallowedReasonPrefix)\(toolName)\(Tokens.disallowedReasonInfix)"
+            + "\(currentPhase.id.rawValue)\(Tokens.quotePeriod)"
+    }
+
     /// Формирует структурированное сообщение об ошибке запрещённого в фазе инструмента.
     package func formatDisallowedToolMessage(toolName: String, remainingAttempts: Int) -> String {
-        let allowedList = allowedToolKindsForCurrentPhase()
-            .map(\.rawValue)
-            .sorted()
-            .joined(separator: HarnessTokens.commaSeparator)
+        let allowedList = formattedAllowedToolsList()
         return "\(Tokens.phaseViolationPrefix)\(toolName)\(Tokens.phaseViolationInfix)"
             + "\(currentPhase.id.rawValue)\(Tokens.phaseViolationAllowedInfix)\(allowedList)"
-            + "\(Tokens.remainingAttemptsInfix)\(remainingAttempts)."
+            + "\(Tokens.remainingAttemptsInfix)\(remainingAttempts)\(Tokens.period)"
+    }
+
+    /// Формирует корректирующее сообщение при попытке преждевременного текстового выхода без `complete_handoff`.
+    package func formatPrematureExitMessage(remainingAttempts: Int) -> String {
+        let reason = "\(Tokens.prematureExitPrefix)\(currentPhase.id.rawValue)"
+            + "\(Tokens.prematureExitInfix)\(formattedAllowedToolsList())"
+            + "\(Tokens.prematureExitHandoffSuffix)"
+        return formatCorrectiveDirective(reason: reason, remainingAttempts: remainingAttempts)
+    }
+
+    /// Формирует корректирующую директиву в хвост диалога с указанием оставшихся попыток.
+    package func formatCorrectiveDirective(reason: String, remainingAttempts: Int) -> String {
+        "\(Tokens.correctivePrefix)\(reason)\(Tokens.remainingAttemptsInfix)\(remainingAttempts)\(Tokens.period)\(Tokens.correctiveSuffix)"
     }
 
     /// Регистрирует нарушение фазового/выходного контракта и решает: вернуть ошибку или эскалировать.
@@ -159,9 +216,11 @@ package struct WorkflowPhaseMachine: Sendable {
             let commandResults = results.filter { $0.toolName == AgentToolTokens.runCommandToolName }
             if !commandResults.isEmpty {
                 if commandResults.allSatisfy({ !$0.isError }) {
+                    verificationState = .passed
                     advanceToNextPhase()
                     return .advanced(to: currentPhase)
                 }
+                verificationState = .pending
                 if let retryID = currentPhase.retryTargetPhaseID, jumpToPhase(retryID) {
                     return .retried(to: currentPhase)
                 }
@@ -171,12 +230,9 @@ package struct WorkflowPhaseMachine: Sendable {
         return .stayed
     }
 
-    /// Формирует компактную XML-директиву активной фазы для системного промпта шага.
+    /// Формирует компактную XML-директиву активной фазы для хвоста диалога.
     package func formatActivePhaseDirective() -> String {
-        let allowed = allowedToolKindsForCurrentPhase()
-            .map(\.rawValue)
-            .sorted()
-            .joined(separator: HarnessTokens.commaSeparator)
+        let allowed = formattedAllowedToolsList()
         return "\(Tokens.phaseDirectiveOpenPrefix)\(workflow.id.rawValue)"
             + "\(Tokens.phaseAttr)\(currentPhase.id.rawValue)"
             + "\(Tokens.indexAttr)\(currentPhaseIndex + 1)/\(workflow.phases.count)"
@@ -194,11 +250,15 @@ package struct WorkflowPhaseMachine: Sendable {
         }
         let nextPhase = workflow.phases[nextIndex]
         if let targetPhaseID, targetPhaseID != nextPhase.id {
-            let reason = "Cannot skip workflow phases: next phase from '\(currentPhase.id.rawValue)' is '\(nextPhase.id.rawValue)', not '\(targetPhaseID.rawValue)'."
-            if case let .escalate(escalation) = recordViolation(reason: reason) {
+            let reason = formatPhaseSkipError(nextPhaseID: nextPhase.id, requestedPhaseID: targetPhaseID)
+            switch recordViolation(reason: reason) {
+            case let .correctiveError(remaining, violationReason):
+                return .correctiveFeedback(
+                    message: formatCorrectiveDirective(reason: violationReason, remainingAttempts: remaining)
+                )
+            case let .escalate(escalation):
                 return .escalate(reason: escalation)
             }
-            return .stayed
         }
         currentPhaseIndex = nextIndex
         phaseStepCount = 0
@@ -221,13 +281,33 @@ package struct WorkflowPhaseMachine: Sendable {
         return true
     }
 
-    private static func extractTargetPhaseID(from argumentsJSON: String) -> WorkflowPhaseID? {
+    private func formattedAllowedToolsList() -> String {
+        allowedToolKindsForCurrentPhase()
+            .map(\.rawValue)
+            .sorted()
+            .joined(separator: HarnessTokens.commaSeparator)
+    }
+
+    private func formatPhaseSkipError(
+        nextPhaseID: WorkflowPhaseID,
+        requestedPhaseID: WorkflowPhaseID
+    ) -> String {
+        "\(Tokens.phaseSkipPrefix)\(currentPhase.id.rawValue)"
+            + "\(Tokens.phaseSkipIsInfix)\(nextPhaseID.rawValue)"
+            + "\(Tokens.phaseSkipNotInfix)\(requestedPhaseID.rawValue)\(Tokens.quotePeriod)"
+    }
+
+    private static func extractRawTargetPhase(from argumentsJSON: String) -> String? {
         guard let args = try? AgentToolArgumentDecoder.decodeObject(from: argumentsJSON),
               let rawTarget = AgentToolArgumentDecoder.optionalString(AgentToolTokens.targetPhaseParam, in: args)?
                   .trimmingCharacters(in: .whitespacesAndNewlines),
               !rawTarget.isEmpty else {
             return nil
         }
-        return WorkflowPhaseID(rawValue: rawTarget)
+        return rawTarget
+    }
+
+    private static func extractTargetPhaseID(from argumentsJSON: String) -> WorkflowPhaseID? {
+        extractRawTargetPhase(from: argumentsJSON).flatMap(WorkflowPhaseID.init(rawValue:))
     }
 }

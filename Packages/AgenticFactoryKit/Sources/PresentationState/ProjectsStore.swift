@@ -240,10 +240,7 @@ package final class ProjectsStore {
     }
 
     package func setProjectMaxDelegationDepth(id: UUID, maxDelegationDepth: Int) async {
-        let clamped = min(
-            AgentToolTokens.maxConfigurableDelegationDepth,
-            max(AgentToolTokens.minDelegationDepth, maxDelegationDepth)
-        )
+        let clamped = ProjectResourceConfig.clampedDelegationDepth(maxDelegationDepth)
         let previousProjects = projects
         if let index = projects.firstIndex(where: { $0.id == id }) {
             projects[index].maxDelegationDepth = clamped

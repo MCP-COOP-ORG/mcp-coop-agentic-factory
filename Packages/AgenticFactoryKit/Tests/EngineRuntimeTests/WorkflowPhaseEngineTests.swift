@@ -242,7 +242,13 @@ struct WorkflowPhaseEngineTests {
             toolName: AgentToolTokens.advancePhaseToolName,
             argumentsJSON: #"{"target_phase":"handoff"}"#
         )
-        #expect(machine.processToolResults([skipToHandoff.result], calls: [skipToHandoff.call]) == .stayed)
+        let skipEvent = machine.processToolResults([skipToHandoff.result], calls: [skipToHandoff.call])
+        if case let .correctiveFeedback(message) = skipEvent {
+            #expect(message.contains("mutate"))
+            #expect(message.contains("handoff"))
+        } else {
+            Issue.record("Expected correctiveFeedback when skipping phases")
+        }
         #expect(machine.currentPhase.id == .ground)
         #expect(machine.selfCorrectionAttempts == 1)
     }
@@ -450,8 +456,13 @@ struct WorkflowPhaseEngineTests {
             )
         }
 
+        let initialPreset = try #require(registry.sessionPreset(in: sessionID))
         registry.updateMaxDelegationDepth(sessionID: sessionID, maxDelegationDepth: 2)
-        #expect(registry.sessionPreset(in: sessionID)?.maxDelegationDepth == 2)
+        let updatedPreset = try #require(registry.sessionPreset(in: sessionID))
+        #expect(updatedPreset.maxDelegationDepth == 2)
+        #expect(updatedPreset.id == initialPreset.id)
+        #expect(updatedPreset.displayName == initialPreset.displayName)
+        #expect(updatedPreset.availableRoleSlugs == initialPreset.availableRoleSlugs)
         let nested = try registry.allocateOrWakeChild(
             ChildAgentAllocationRequest(
                 sessionID: sessionID,

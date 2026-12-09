@@ -39,8 +39,7 @@ package struct SystemHarnessPromptCompiler: Sendable {
         contextGraphMode: AgentContextGraphMode = .enabled,
         moduleKind: AgentModelModuleKind = .thinking,
         engineeringMode: AgentEngineeringMode = .graph,
-        mcpLazyToolsXMLSection: String? = nil,
-        activeWorkflowPhase: WorkflowPhaseSpec? = nil
+        mcpLazyToolsXMLSection: String? = nil
     ) -> HarnessSystemPromptOutput {
         var sections: [String] = []
         var allowedSkillDirectories: [String] = []
@@ -95,27 +94,10 @@ package struct SystemHarnessPromptCompiler: Sendable {
             }
         }
 
-        if let activeWorkflowPhase, moduleKind == .thinking {
-            sections.append(buildActiveWorkflowPhaseSection(activeWorkflowPhase))
-        }
-
         return HarnessSystemPromptOutput(
             systemPrompt: sections.joined(separator: SystemHarnessTokens.sectionSeparator),
             allowedReadOnlySkillDirectoryPaths: allowedSkillDirectories
         )
-    }
-
-    private func buildActiveWorkflowPhaseSection(_ phase: WorkflowPhaseSpec) -> String {
-        let allowedTools = phase.allowedToolKinds.map(\.rawValue).joined(separator: SystemHarnessTokens.commaSeparator)
-        return [
-            SystemHarnessTokens.activeWorkflowPhaseOpenTag,
-            "phase_id: \(phase.id.rawValue)",
-            "title: \(phase.title)",
-            "transition: \(phase.transition.rawValue)",
-            "allowed_tools: \(allowedTools)",
-            "max_steps: \(phase.maxSteps)",
-            SystemHarnessTokens.activeWorkflowPhaseCloseTag
-        ].joined(separator: SystemHarnessTokens.lineSeparator)
     }
 
     private func buildAgentIdentitySections(

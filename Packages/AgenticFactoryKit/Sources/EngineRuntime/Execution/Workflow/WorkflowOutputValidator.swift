@@ -6,8 +6,8 @@
 package import Domain
 import Foundation
 
-/// Входные данные хэндоффа для проверки по `WorkflowOutputRequirement`.
-struct HandoffOutputValidationInput: Sendable {
+/// Валидированная полезная нагрузка `complete_handoff` для проверки Output Gate и публикации `#H-N`.
+package struct HandoffOutputPayload: Sendable {
     package let status: HandoffOutcomeStatus
     package let headline: String
     package let summary: String
@@ -29,6 +29,26 @@ struct HandoffOutputValidationInput: Sendable {
     }
 }
 
+/// Контекст проверки выходного контракта воркфлоу с учётом прав роли и статуса верификации.
+package struct WorkflowOutputValidationContext: Sendable {
+    package let workflowID: AgentWorkflowID
+    package let requirement: WorkflowOutputRequirement
+    package let roleSupportsShellVerification: Bool
+    package let verificationState: WorkflowVerificationState
+
+    package init(
+        workflowID: AgentWorkflowID,
+        requirement: WorkflowOutputRequirement,
+        roleSupportsShellVerification: Bool = true,
+        verificationState: WorkflowVerificationState = .notApplicable
+    ) {
+        self.workflowID = workflowID
+        self.requirement = requirement
+        self.roleSupportsShellVerification = roleSupportsShellVerification
+        self.verificationState = verificationState
+    }
+}
+
 /// Детерминированный валидатор выходного контракта воркфлоу (`Output Gate`) для `complete_handoff`.
 enum WorkflowOutputValidator: Sendable {
     private enum Tokens {
@@ -36,6 +56,7 @@ enum WorkflowOutputValidator: Sendable {
         static let changesRequestedVerdict = "VERDICT: CHANGES_REQUESTED"
         static let errorPrefix = "Workflow output validation failed for workflow '"
         static let missingInfix = "': "
+        static let violationSeparator = "; "
         static let retrySuffix = " Fix the complete_handoff payload and retry."
         static let missingAnchorsMessage =
             "missing required non-empty 'exact_anchors' with file paths/line ranges"
@@ -47,31 +68,36 @@ enum WorkflowOutputValidator: Sendable {
             "missing blocking findings ('exact_anchors' or 'open_risks') for 'VERDICT: CHANGES_REQUESTED'"
         static let missingVerificationEvidenceMessage =
             "missing verification evidence (command/test/build/check outcome) in summary or open_risks"
-        static let verificationKeywords: [String] = [
-            "verif", "test", "build", "pass", "exit 0", "exit_code",
-            "lint", "audit", "check", "succeed", "failed",
-            "провер", "тест", "сборк", "аудит"
+        static let positiveVerificationMarkers: [String] = [
+            "exit 0", "exit_code: 0", "passed", "succeeded", "verified",
+            "0 warnings", "0 errors", "build ok", "tests pass", "checks pass",
+            "проверка пройдена", "тесты прошли", "сборка успешна", "аудит пройден"
+        ]
+        static let negationMarkers: [String] = [
+            "did not run", "didn't run", "not run", "skipped verification",
+            "no verification", "failed to verify", "without running",
+            "не запускал", "не проверял", "пропущена проверка"
         ]
     }
 
     /// Проверяет полезную нагрузку `complete_handoff` по `WorkflowOutputRequirement`; возвращает ошибку или `nil`.
     package static func validate(
-        _ input: HandoffOutputValidationInput,
-        requirement: WorkflowOutputRequirement,
-        workflowID: AgentWorkflowID
+        _ payload: HandoffOutputPayload,
+        context: WorkflowOutputValidationContext
     ) -> String? {
-        if input.status == .architecturalBlocker {
+        if payload.status == .architecturalBlocker {
             return nil
         }
 
+        let requirement = context.requirement
         var violations: [String] = []
-        let combinedVerdictText = "\(input.headline)\(AgentToolTokens.newlineString)\(input.summary)".uppercased()
+        let combinedVerdictText = "\(payload.headline)\(AgentToolTokens.newlineString)\(payload.summary)".uppercased()
         let hasApproved = combinedVerdictText.contains(Tokens.approvedVerdict)
         let hasChangesRequested = combinedVerdictText.contains(Tokens.changesRequestedVerdict)
 
         if requirement.requiresExactAnchors,
-           input.status == .completed,
-           input.exactAnchors.isEmpty {
+           payload.status == .completed,
+           payload.exactAnchors.isEmpty {
             violations.append(Tokens.missingAnchorsMessage)
         }
 
@@ -85,28 +111,44 @@ enum WorkflowOutputValidator: Sendable {
 
         if requirement.requiresBlockingFindingsOnReject,
            hasChangesRequested,
-           input.exactAnchors.isEmpty,
-           input.openRisks.isEmpty {
+           payload.exactAnchors.isEmpty,
+           payload.openRisks.isEmpty {
             violations.append(Tokens.missingBlockingFindingsMessage)
         }
 
         if requirement.requiresVerificationEvidence,
-           input.status == .completed,
-           !containsVerificationEvidence(summary: input.summary, openRisks: input.openRisks) {
+           payload.status == .completed,
+           context.roleSupportsShellVerification,
+           !isVerificationSatisfied(payload: payload, state: context.verificationState) {
             violations.append(Tokens.missingVerificationEvidenceMessage)
         }
 
         guard !violations.isEmpty else {
             return nil
         }
-        let details = violations.joined(separator: "; ")
-        return "\(Tokens.errorPrefix)\(workflowID.rawValue)\(Tokens.missingInfix)\(details)\(Tokens.retrySuffix)"
+        let details = violations.joined(separator: Tokens.violationSeparator)
+        return "\(Tokens.errorPrefix)\(context.workflowID.rawValue)\(Tokens.missingInfix)\(details)\(Tokens.retrySuffix)"
     }
 
-    private static func containsVerificationEvidence(summary: String, openRisks: [String]) -> Bool {
-        let corpus = ([summary] + openRisks)
-            .joined(separator: AgentToolTokens.newlineString)
-            .lowercased()
-        return Tokens.verificationKeywords.contains { corpus.contains($0) }
+    private static func isVerificationSatisfied(
+        payload: HandoffOutputPayload,
+        state: WorkflowVerificationState
+    ) -> Bool {
+        switch state {
+        case .passed:
+            true
+        case .pending:
+            hasPositiveVerificationEvidence(in: payload.summary) || !payload.openRisks.isEmpty
+        case .notApplicable:
+            hasPositiveVerificationEvidence(in: payload.summary)
+        }
+    }
+
+    private static func hasPositiveVerificationEvidence(in summary: String) -> Bool {
+        let lowercased = summary.lowercased()
+        if Tokens.negationMarkers.contains(where: { lowercased.contains($0) }) {
+            return false
+        }
+        return Tokens.positiveVerificationMarkers.contains { lowercased.contains($0) }
     }
 }

@@ -79,18 +79,12 @@ package final class SessionAgentTreeRegistry: Sendable {
 
     /// Обновляет `maxDelegationDepth` в пресете сессии (например, из конфигурации проекта).
     package func updateMaxDelegationDepth(sessionID: UUID, maxDelegationDepth: Int) {
-        let clamped = min(
-            AgentToolTokens.maxConfigurableDelegationDepth,
-            max(AgentToolTokens.minDelegationDepth, maxDelegationDepth)
-        )
+        let clamped = ProjectResourceConfig.clampedDelegationDepth(maxDelegationDepth)
         let basePreset = sessionPreset(in: sessionID) ?? resolveEffectivePreset(explicitPreset: nil)
         guard basePreset.maxDelegationDepth != clamped else { return }
         _ = updateSessionPreset(
             sessionID: sessionID,
-            preset: SystemHarnessSessionPreset(
-                rootRoleSlug: basePreset.rootRoleSlug,
-                maxDelegationDepth: clamped
-            )
+            preset: basePreset.withMaxDelegationDepth(clamped)
         )
     }
 

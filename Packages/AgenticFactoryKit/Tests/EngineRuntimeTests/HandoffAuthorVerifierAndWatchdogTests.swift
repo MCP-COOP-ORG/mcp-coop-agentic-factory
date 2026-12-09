@@ -49,10 +49,7 @@ struct HandoffAuthorVerifierAndWatchdogTests {
             )
         )
 
-        env.llmClient.enqueueEvents([
-            .textDelta("Implemented using #H-1."),
-            .usage(LLMTokenUsage(inputTokens: 40, outputTokens: 15))
-        ])
+        enqueueImplementerWorkflowScript(into: env.llmClient)
 
         let parentContext = AgentToolExecutionContext(
             sessionID: authority.sessionID,
@@ -71,11 +68,13 @@ struct HandoffAuthorVerifierAndWatchdogTests {
         )
         #expect(successResult.isError == false)
 
-        let sentPrompt = try #require(env.llmClient.capturedRequests.last?.messages.first?.content)
+        let sentPrompt = try #require(env.llmClient.capturedRequests.first?.messages.first?.content)
         #expect(sentPrompt.contains(#"<inbound_handoff id="H-1""#))
         #expect(sentPrompt.contains("Use package visibility for internal services."))
         #expect(sentPrompt.contains("<skill_parameters>"))
         #expect(sentPrompt.contains("strict_mode=true"))
+        let preActionMessages = env.llmClient.capturedRequests.first?.messages.map(\.content) ?? []
+        #expect(preActionMessages.contains { $0.contains("H-1") && $0.contains("load_inbound_handoffs") })
 
         let missingResult = await service.executeDelegation(
             SubagentDelegationCommand(
@@ -90,12 +89,75 @@ struct HandoffAuthorVerifierAndWatchdogTests {
         #expect(missingResult.content.contains("#H-99"))
     }
 
+    private struct FreeformRoleHarnessProvider: SystemHarnessProviding {
+        let base = DefaultSystemHarnessProvider.shared
+        let extraRole: SystemHarnessAgentRoleSpec
+
+        var declaredSquadSpecs: [SystemHarnessAgentRoleSpec] {
+            base.declaredSquadSpecs + [extraRole]
+        }
+
+        var skillsCatalogIntroInstruction: String {
+            base.skillsCatalogIntroInstruction
+        }
+
+        var toolUseGuidelinesText: String {
+            base.toolUseGuidelinesText
+        }
+
+        var maxReActIterationsReachedNotice: String {
+            base.maxReActIterationsReachedNotice
+        }
+
+        func blueprint(for actorTag: AgentInstanceID) -> any SystemHarnessBlueprintProtocol {
+            base
+                .blueprint(for: actorTag)
+        }
+
+        func defaultRoleDescription(for actorTag: AgentInstanceID) -> String {
+            base
+                .defaultRoleDescription(for: actorTag)
+        }
+
+        func defaultSystemPrompt(for actorTag: AgentInstanceID) -> String {
+            base.defaultSystemPrompt(for: actorTag)
+        }
+
+        func toolDefinition(for kind: AgentToolKind) -> AgentToolDefinition {
+            base.toolDefinition(for: kind)
+        }
+
+        func commandSummary(for kind: AgentHarnessCommandKind) -> String {
+            base.commandSummary(for: kind)
+        }
+
+        func workflowDefinition(for workflowID: AgentWorkflowID) -> AgentWorkflowDefinition? {
+            base.workflowDefinition(for: workflowID)
+        }
+    }
+
     @Test
-    func `Детерминированный фолбэк HandoffEnvelope синтезируется при выходе агента без complete_handoff`() async throws {
+    func `Детерминированный фолбэк HandoffEnvelope синтезируется для роли без детерминированного воркфлоу`(
+    ) async throws {
         let env = try SubagentTestEnvironment.make()
         defer { env.cleanup() }
         let authority = try await env.kernel.bootstrapSession()
-        let service = try makeService(harness: env, maxDelegationDepthOverride: 2)
+        let customRole = SystemHarnessAgentRoleSpec(
+            id: "system.harness.role.custom_helper",
+            roleSlug: "custom_helper",
+            displayName: "Custom Helper",
+            department: .researchAndDiscovery,
+            summary: "Freeform helper without workflow phases",
+            promptTemplateName: "system-harness-explorer-prompt",
+            allowedToolKinds: [.readFile, .completeHandoff],
+            workflowID: nil
+        )
+        let customProvider = FreeformRoleHarnessProvider(extraRole: customRole)
+        let service = try makeService(
+            harness: env,
+            systemHarnessProvider: customProvider,
+            maxDelegationDepthOverride: 2
+        )
 
         env.llmClient.enqueueEvents([
             .textDelta("Refactored service cleanly without calling complete_handoff."),
@@ -109,7 +171,7 @@ struct HandoffAuthorVerifierAndWatchdogTests {
         let result = await service.executeDelegation(
             SubagentDelegationCommand(
                 callID: Fixtures.callIDOne,
-                rawAgentIdentifier: Fixtures.explorerSlug,
+                rawAgentIdentifier: customRole.roleSlug,
                 objective: "Inspect module",
                 parentContext: parentContext
             )
@@ -357,6 +419,7 @@ struct HandoffAuthorVerifierAndWatchdogTests {
 
     private func makeService(
         harness: SubagentTestEnvironment,
+        systemHarnessProvider: any SystemHarnessProviding = DefaultSystemHarnessProvider.shared,
         maxDelegationDepthOverride: Int? = nil
     ) throws -> SubagentOrchestrationService {
         let model = LLMModelDescriptor(
@@ -371,7 +434,7 @@ struct HandoffAuthorVerifierAndWatchdogTests {
             readSessionSnapshot: { targetAgent in
                 let manifest = AgentManifestDescriptor.defaultManifest(
                     for: targetAgent,
-                    using: DefaultSystemHarnessProvider.shared,
+                    using: systemHarnessProvider,
                     updatedAt: Date()
                 )
                 return SubagentRuntimeSessionSnapshot(
@@ -385,11 +448,48 @@ struct HandoffAuthorVerifierAndWatchdogTests {
             kernel: harness.kernel,
             keychainStore: harness.keychain,
             llmClient: harness.llmClient,
+            systemHarnessProvider: systemHarnessProvider,
             mcpSessionPool: StubMCPSessionPool(),
             cancellationRegistry: harness.cancellationRegistry,
             workingContextTracker: harness.tracker,
             uiBridge: bridge,
             maxDelegationDepthOverride: maxDelegationDepthOverride
         )
+    }
+
+    private func enqueueImplementerWorkflowScript(into llmClient: ScriptedTestLLMClient) {
+        llmClient.enqueueEvents([
+            .toolCall(AgentToolCall(
+                id: "imp-adv-1",
+                toolName: AgentToolTokens.advancePhaseToolName,
+                argumentsJSON: #"{"target_phase":"mutate","reason":"Grounded"}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 40, outputTokens: 10))
+        ])
+        llmClient.enqueueEvents([
+            .toolCall(AgentToolCall(
+                id: "imp-adv-2",
+                toolName: AgentToolTokens.advancePhaseToolName,
+                argumentsJSON: #"{"target_phase":"verify","reason":"Mutated"}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 45, outputTokens: 10))
+        ])
+        llmClient.enqueueEvents([
+            .toolCall(AgentToolCall(
+                id: "imp-adv-3",
+                toolName: AgentToolTokens.advancePhaseToolName,
+                argumentsJSON: #"{"target_phase":"handoff","reason":"No command required"}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 50, outputTokens: 10))
+        ])
+        llmClient.enqueueEvents([
+            .textDelta("Implemented using #H-1."),
+            .toolCall(AgentToolCall(
+                id: "imp-hof-1",
+                toolName: AgentToolTokens.completeHandoffToolName,
+                argumentsJSON: #"{"status":"completed","headline":"Implemented using #H-1.","summary":"Implemented using #H-1. Verification passed (exit 0).","exact_anchors":[{"path":"Sources/Kernel.swift","start_line":10,"end_line":24}]}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 60, outputTokens: 20))
+        ])
     }
 }

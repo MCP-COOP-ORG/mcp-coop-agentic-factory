@@ -15,7 +15,6 @@ struct AgentWorkflowGraphModelsTests {
     func `AgentWorkflowDefinition сохраняет инварианты и проходит Codable round-trip`() throws {
         let definition = AgentWorkflowDefinition(
             id: .implement,
-            parentWorkflowID: nil,
             inputRequirement: WorkflowInputRequirement(
                 requiresObjective: true,
                 requiresAllowedPaths: true

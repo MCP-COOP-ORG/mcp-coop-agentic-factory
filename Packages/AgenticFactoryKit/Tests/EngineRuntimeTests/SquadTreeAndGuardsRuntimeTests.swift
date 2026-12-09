@@ -87,7 +87,20 @@ struct SquadTreeAndGuardsRuntimeTests {
         authority: WorkspaceAuthority
     ) async throws {
         env.llmClient.enqueueEvents([
+            .toolCall(AgentToolCall(
+                id: "arch-adv-1",
+                toolName: AgentToolTokens.advancePhaseToolName,
+                argumentsJSON: #"{"target_phase":"handoff","reason":"Design complete"}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 15, outputTokens: 10))
+        ])
+        env.llmClient.enqueueEvents([
             .textDelta("Architect completed depth 1 work."),
+            .toolCall(AgentToolCall(
+                id: "arch-hof-1",
+                toolName: AgentToolTokens.completeHandoffToolName,
+                argumentsJSON: #"{"status":"completed","headline":"Design ready","summary":"Architect completed depth 1 work.","exact_anchors":[{"path":"Sources/Module.swift","start_line":1,"end_line":10}]}"#
+            )),
             .usage(LLMTokenUsage(inputTokens: 20, outputTokens: 10))
         ])
         let delegated = await service.executeDelegation(

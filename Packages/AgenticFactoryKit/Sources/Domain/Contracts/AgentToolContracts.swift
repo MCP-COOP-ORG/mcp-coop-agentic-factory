@@ -33,6 +33,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
     package let blocksMutatingTools: Bool
     /// Короткая сводка исходной цели пользователя в текущем ходе.
     package let userGoalSummary: String
+    /// Статус прохождения фазы верификации активного детерминированного воркфлоу.
+    package let workflowVerificationState: WorkflowVerificationState
 
     package init(
         sessionID: UUID = UUID(),
@@ -49,7 +51,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
         maxScopedContextDepth: Int? = nil,
         localPermissionMode: AgentLocalPermissionMode = .defaultValue,
         blocksMutatingTools: Bool = false,
-        userGoalSummary: String = ""
+        userGoalSummary: String = "",
+        workflowVerificationState: WorkflowVerificationState = .notApplicable
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
@@ -66,6 +69,7 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
         self.localPermissionMode = localPermissionMode
         self.blocksMutatingTools = blocksMutatingTools
         self.userGoalSummary = userGoalSummary
+        self.workflowVerificationState = workflowVerificationState
     }
 
     private func copy(
@@ -78,7 +82,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
         localPermissionMode: AgentLocalPermissionMode? = nil,
         // swiftlint:disable:next discouraged_optional_boolean
         blocksMutatingTools: Bool? = nil,
-        userGoalSummary: String? = nil
+        userGoalSummary: String? = nil,
+        workflowVerificationState: WorkflowVerificationState? = nil
     ) -> AgentToolExecutionContext {
         AgentToolExecutionContext(
             sessionID: sessionID,
@@ -95,7 +100,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
             maxScopedContextDepth: maxScopedContextDepth ?? self.maxScopedContextDepth,
             localPermissionMode: localPermissionMode ?? self.localPermissionMode,
             blocksMutatingTools: blocksMutatingTools ?? self.blocksMutatingTools,
-            userGoalSummary: userGoalSummary ?? self.userGoalSummary
+            userGoalSummary: userGoalSummary ?? self.userGoalSummary,
+            workflowVerificationState: workflowVerificationState ?? self.workflowVerificationState
         )
     }
 
@@ -121,6 +127,13 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
             activeModuleKind: .some(moduleKind),
             isExecutionModuleActive: isExecutionModuleActive
         )
+    }
+
+    /// Создаёт копию контекста с актуальным статусом верификации детерминированного воркфлоу.
+    package func withWorkflowVerificationState(
+        _ state: WorkflowVerificationState
+    ) -> AgentToolExecutionContext {
+        copy(workflowVerificationState: state)
     }
 
     /// Создаёт копию контекста с ограниченной областью видимости узлов `.context/` и глубиной обхода.

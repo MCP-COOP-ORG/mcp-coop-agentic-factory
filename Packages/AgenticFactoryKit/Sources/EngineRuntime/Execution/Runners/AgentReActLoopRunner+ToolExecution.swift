@@ -56,16 +56,14 @@ extension AgentReActLoopRunner {
                 continue
             }
 
-            if let phaseCheck = await interceptDisallowedPhaseToolCall(
-                call,
-                state: &state,
-                context: context
-            ) {
-                if let escalation = phaseCheck.escalation {
-                    return (escalation, iterationWorkspaceToolResults)
-                }
+            switch await interceptWorkflowPhaseToolCall(call, state: &state, context: context) {
+            case .allowed:
+                break
+            case .blocked:
                 callIndex += 1
                 continue
+            case let .escalated(escalation):
+                return (escalation, iterationWorkspaceToolResults)
             }
 
             if call.toolName == AgentToolTokens.consultDecisionToolName {
@@ -94,11 +92,12 @@ extension AgentReActLoopRunner {
             )
         }
 
-        return (
+        return await (
             applyWorkflowPhaseTransitionsIfNeeded(
                 calls: toolCalls,
                 workspaceResults: iterationWorkspaceToolResults,
-                state: &state
+                state: &state,
+                context: context
             ),
             iterationWorkspaceToolResults
         )
@@ -122,6 +121,7 @@ extension AgentReActLoopRunner {
             moduleKind: context.activeModule,
             isExecutionModuleActive: context.hasSeparateExecutionChain
         ).withContextGraph(state.liveContextGraph)
+            .withWorkflowVerificationState(state.phaseMachine?.verificationState ?? .notApplicable)
 
         let chunkOutcome = await chainExecutor.executeNextWorkspaceOrFanOutChunk(
             toolCalls: toolCalls,
@@ -286,24 +286,45 @@ extension AgentReActLoopRunner {
         return true
     }
 
-    private func interceptDisallowedPhaseToolCall(
+    private enum PhaseToolInterception {
+        case allowed
+        case blocked
+        case escalated(AgentReActLoopOutcome)
+    }
+
+    private func interceptWorkflowPhaseToolCall(
         _ call: AgentToolCall,
         state: inout LoopToolMutableState,
         context: LoopToolContext
-    ) async -> (intercepted: Bool, escalation: AgentReActLoopOutcome?)? {
-        guard var machine = state.phaseMachine,
-              !machine.isToolCallAllowed(call.toolName) else {
-            return nil
+    ) async -> PhaseToolInterception {
+        guard var machine = state.phaseMachine else {
+            return .allowed
         }
-        let outcome = machine
-            .recordViolation(
-                reason: "Disallowed tool '\(call.toolName)' in phase '\(machine.currentPhase.id.rawValue)'"
-            )
+
+        let violationReason: String?
+        let isDisallowedTool: Bool
+        if !machine.isToolCallAllowed(call.toolName) {
+            violationReason = machine.formatDisallowedToolReason(toolName: call.toolName)
+            isDisallowedTool = true
+        } else if call.toolName == AgentToolTokens.advancePhaseToolName,
+                  let advanceError = machine.validateAdvancePhaseCall(call) {
+            violationReason = advanceError
+            isDisallowedTool = false
+        } else {
+            return .allowed
+        }
+
+        guard let violationReason else {
+            return .allowed
+        }
+        let outcome = machine.recordViolation(reason: violationReason)
         let remaining = switch outcome {
         case let .correctiveError(rem, _): rem
         case .escalate: 0
         }
-        let message = machine.formatDisallowedToolMessage(toolName: call.toolName, remainingAttempts: remaining)
+        let message = isDisallowedTool
+            ? machine.formatDisallowedToolMessage(toolName: call.toolName, remainingAttempts: remaining)
+            : machine.formatCorrectiveDirective(reason: violationReason, remainingAttempts: remaining)
         state.phaseMachine = machine
 
         let errorToolResult = AgentToolResult(
@@ -323,16 +344,17 @@ extension AgentReActLoopRunner {
         state.conversationMessages.append(LLMChatMessage.toolResult(errorToolResult))
 
         if case let .escalate(reason) = outcome {
-            return (true, .failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)"))
+            return .escalated(.failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)"))
         }
-        return (true, nil)
+        return .blocked
     }
 
     private func applyWorkflowPhaseTransitionsIfNeeded(
         calls: [AgentToolCall],
         workspaceResults: [AgentToolResult],
-        state: inout LoopToolMutableState
-    ) -> AgentReActLoopOutcome? {
+        state: inout LoopToolMutableState,
+        context: LoopToolContext
+    ) async -> AgentReActLoopOutcome? {
         guard var machine = state.phaseMachine else {
             return nil
         }
@@ -344,11 +366,36 @@ extension AgentReActLoopRunner {
         }
         state.phaseMachine = machine
 
-        if case let .escalate(reason) = transition {
+        switch transition {
+        case .terminalHandoffCompleted:
+            let totalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(
+                from: context.loopStartTime,
+                using: context.loopClock
+            )
+            return await DecisionConsultationCoordinator.finalizeTurnOutcome(
+                accumulatedResponse: state.totalAccumulatedResponse,
+                modifiedRelativePaths: state.allModifiedRelativePaths,
+                executedSteps: state.executedSteps,
+                totalDurationMilliseconds: totalDurationMs,
+                onChunkEmitted: context.onChunkEmitted,
+                onTurnCheckpointUpdated: context.onTurnCheckpointUpdated
+            )
+        case let .correctiveFeedback(message):
+            state.conversationMessages.append(LLMChatMessage(role: .user, content: message))
+        case let .escalate(reason):
             return .failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)")
+        case .stayed, .advanced, .retried:
+            break
         }
-        if case let .escalate(reason) = stepViolation {
+
+        switch stepViolation {
+        case let .correctiveError(remaining, reason):
+            let directive = machine.formatCorrectiveDirective(reason: reason, remainingAttempts: remaining)
+            state.conversationMessages.append(LLMChatMessage(role: .user, content: directive))
+        case let .escalate(reason):
             return .failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)")
+        case nil:
+            break
         }
         return nil
     }

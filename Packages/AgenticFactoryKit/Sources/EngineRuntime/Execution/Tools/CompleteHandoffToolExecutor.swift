@@ -88,18 +88,14 @@ struct CompleteHandoffToolExecutor: AgentToolExecuting, Sendable {
         ) { args throws(AgentToolValidationError) in
             let validated = try Self.validatePayload(in: args)
             if let workflow = systemHarnessProvider.resolvedWorkflow(for: context.actorTag) {
-                let outputInput = HandoffOutputValidationInput(
-                    status: validated.status,
-                    headline: validated.headline,
-                    summary: validated.summary,
-                    exactAnchors: validated.exactAnchors,
-                    openRisks: validated.openRisks
-                )
-                if let outputError = WorkflowOutputValidator.validate(
-                    outputInput,
+                let roleSpec = systemHarnessProvider.roleSpec(for: context.actorTag)
+                let validationContext = WorkflowOutputValidationContext(
+                    workflowID: workflow.id,
                     requirement: workflow.outputRequirement,
-                    workflowID: workflow.id
-                ) {
+                    roleSupportsShellVerification: roleSpec.allowedToolKinds.contains(.runCommand),
+                    verificationState: context.workflowVerificationState
+                )
+                if let outputError = WorkflowOutputValidator.validate(validated, context: validationContext) {
                     throw AgentToolValidationError(outputError)
                 }
             }
@@ -108,7 +104,7 @@ struct CompleteHandoffToolExecutor: AgentToolExecuting, Sendable {
     }
 
     private func publishValidatedHandoff(
-        _ validated: ValidatedHandoffPayload,
+        _ validated: HandoffOutputPayload,
         callID: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
@@ -155,17 +151,9 @@ struct CompleteHandoffToolExecutor: AgentToolExecuting, Sendable {
 
     // MARK: - Строгая валидация полей конверта complete_handoff
 
-    private struct ValidatedHandoffPayload {
-        let status: HandoffOutcomeStatus
-        let headline: String
-        let summary: String
-        let exactAnchors: [HandoffExactAnchor]
-        let openRisks: [String]
-    }
-
     private static func validatePayload(
         in args: [String: Any]
-    ) throws(AgentToolValidationError) -> ValidatedHandoffPayload {
+    ) throws(AgentToolValidationError) -> HandoffOutputPayload {
         let rawStatus = try AgentToolArgumentDecoder.requireString(AgentToolTokens.statusParam, in: args)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard let status = HandoffOutcomeStatus(rawValue: rawStatus.lowercased()) else {
@@ -196,7 +184,7 @@ struct CompleteHandoffToolExecutor: AgentToolExecuting, Sendable {
 
         let anchors = try parseExactAnchors(in: args)
         let risks = try parseOpenRisks(in: args)
-        return ValidatedHandoffPayload(
+        return HandoffOutputPayload(
             status: status,
             headline: rawHeadline,
             summary: rawSummary,

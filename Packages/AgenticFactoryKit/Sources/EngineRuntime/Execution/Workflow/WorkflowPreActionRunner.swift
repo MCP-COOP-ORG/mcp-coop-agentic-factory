@@ -32,6 +32,10 @@ package struct WorkflowPreActionRunner: Sendable {
         static let cleanWorkingTreeNotice = "Working tree is clean (no uncommitted git status or diff)."
         static let noContextToolNotice = "No workspace tool context available for pre-action."
         static let noInboundHandoffsNotice = "No inbound #H-N handoffs attached."
+        static let inboundBriefReferencePrefix = "Attached inbound handoffs already present in initial brief: "
+        static let contextIndexCallID = "preaction-context-index"
+        static let contextNodeCallIDPrefix = "preaction-context-"
+        static let quoteCharacter: Character = "\""
         static let gitStatusHeader = "git status --short:\n"
         static let gitDiffHeader = "git diff:\n"
         static let defaultContextDepth = 1
@@ -50,6 +54,31 @@ package struct WorkflowPreActionRunner: Sendable {
     ) {
         self.gitRunner = gitRunner
         self.queryContextExecutor = queryContextExecutor
+    }
+
+    /// Извлекает компактную сводку ID уже прикреплённых в начальном брифе `<inbound_handoff id="...">`.
+    package static func extractInboundHandoffSummary(from messages: [LLMChatMessage]) -> String? {
+        let prefix = SquadOrchestrationTokens.inboundHandoffOpenPrefix
+        var foundIDs: [String] = []
+        var seen: Set<String> = []
+        for message in messages where message.role == .user {
+            var searchStart = message.content.startIndex
+            while let range = message.content.range(of: prefix, range: searchStart ..< message.content.endIndex) {
+                let idStart = range.upperBound
+                guard let idEnd = message.content[idStart...].firstIndex(of: Tokens.quoteCharacter) else {
+                    break
+                }
+                let rawID = String(message.content[idStart ..< idEnd])
+                if !rawID.isEmpty, seen.insert(rawID).inserted {
+                    foundIDs.append(rawID)
+                }
+                searchStart = message.content.index(after: idEnd)
+            }
+        }
+        guard !foundIDs.isEmpty else {
+            return nil
+        }
+        return "\(Tokens.inboundBriefReferencePrefix)\(foundIDs.joined(separator: HarnessTokens.commaSeparator))"
     }
 
     /// Выполняет все `preActions` указанной фазы и возвращает структурированный блок контекста.
@@ -116,7 +145,7 @@ package struct WorkflowPreActionRunner: Sendable {
         let targetNodeIDs = (toolContext.scopedContextNodeIDs ?? []).sorted()
         if targetNodeIDs.isEmpty {
             let result = await queryContextExecutor.execute(
-                callID: "preaction-context-index",
+                callID: Tokens.contextIndexCallID,
                 argumentsJSON: AgentToolTokens.emptyJSONObject,
                 context: toolContext
             )
@@ -133,7 +162,7 @@ package struct WorkflowPreActionRunner: Sendable {
             ]
             let argsJSON = Self.encodeJSON(payload)
             let result = await queryContextExecutor.execute(
-                callID: "preaction-context-\(index)",
+                callID: "\(Tokens.contextNodeCallIDPrefix)\(index)",
                 argumentsJSON: argsJSON,
                 context: toolContext
             )

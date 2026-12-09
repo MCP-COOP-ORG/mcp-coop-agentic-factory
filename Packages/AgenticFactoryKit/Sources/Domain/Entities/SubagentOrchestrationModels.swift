@@ -96,6 +96,30 @@ package struct SystemHarnessAgentRoleSpec: Identifiable, Codable, Sendable, Equa
         self.workflowID = workflowID
     }
 
+    /// Возвращает копию спецификации с разрешённым `workflowID`.
+    package func withWorkflowID(_ resolvedWorkflowID: AgentWorkflowID?) -> SystemHarnessAgentRoleSpec {
+        guard resolvedWorkflowID != workflowID else {
+            return self
+        }
+        return SystemHarnessAgentRoleSpec(
+            id: id,
+            roleSlug: roleSlug,
+            displayName: displayName,
+            department: department,
+            summary: summary,
+            promptTemplateName: promptTemplateName,
+            allowedToolKinds: allowedToolKinds,
+            enabledCommandKinds: enabledCommandKinds,
+            mcpAccessPolicy: mcpAccessPolicy,
+            filesystemWriteAllowed: filesystemWriteAllowed,
+            includesContextGraphIndex: includesContextGraphIndex,
+            maxContextGraphDepth: maxContextGraphDepth,
+            maxReActIterations: maxReActIterations,
+            parentRoleSlug: parentRoleSlug,
+            workflowID: resolvedWorkflowID
+        )
+    }
+
     /// Компактное описание уровня доступа роли для `search_role_blueprints`.
     package var accessSummary: String {
         var parts: [String] = [filesystemWriteAllowed ? "read-write" : "read-only"]

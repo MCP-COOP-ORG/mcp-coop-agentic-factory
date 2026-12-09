@@ -110,19 +110,23 @@ package struct WorkflowInputRequirement: Codable, Sendable, Equatable, Hashable 
     package let requiresObjective: Bool
     package let requiresAllowedPaths: Bool
     package let requiresInboundHandoffOrScope: Bool
-    package let requiresVerificationCommand: Bool
 
     package init(
         requiresObjective: Bool = false,
         requiresAllowedPaths: Bool = false,
-        requiresInboundHandoffOrScope: Bool = false,
-        requiresVerificationCommand: Bool = false
+        requiresInboundHandoffOrScope: Bool = false
     ) {
         self.requiresObjective = requiresObjective
         self.requiresAllowedPaths = requiresAllowedPaths
         self.requiresInboundHandoffOrScope = requiresInboundHandoffOrScope
-        self.requiresVerificationCommand = requiresVerificationCommand
     }
+}
+
+/// Статус детерминированной проверки команд в рамках активного воркфлоу агента.
+package enum WorkflowVerificationState: String, Codable, Sendable, Equatable, Hashable {
+    case notApplicable = "not_applicable"
+    case pending
+    case passed
 }
 
 /// Декларативные требования к итоговому хэндоффу `#H-N` субагента (Output Gate).
@@ -155,7 +159,6 @@ package struct AgentWorkflowDefinition: Identifiable, Codable, Sendable, Equatab
     package static let minSelfCorrectionAttempts: Int = 0
 
     package let id: AgentWorkflowID
-    package let parentWorkflowID: AgentWorkflowID?
     package let inputRequirement: WorkflowInputRequirement
     package let phases: [WorkflowPhaseSpec]
     package let outputRequirement: WorkflowOutputRequirement
@@ -163,14 +166,12 @@ package struct AgentWorkflowDefinition: Identifiable, Codable, Sendable, Equatab
 
     package init(
         id: AgentWorkflowID,
-        parentWorkflowID: AgentWorkflowID? = nil,
         inputRequirement: WorkflowInputRequirement,
         phases: [WorkflowPhaseSpec],
         outputRequirement: WorkflowOutputRequirement,
         maxSelfCorrectionAttempts: Int = defaultMaxSelfCorrectionAttempts
     ) {
         self.id = id
-        self.parentWorkflowID = parentWorkflowID
         self.inputRequirement = inputRequirement
         self.phases = phases
         self.outputRequirement = outputRequirement

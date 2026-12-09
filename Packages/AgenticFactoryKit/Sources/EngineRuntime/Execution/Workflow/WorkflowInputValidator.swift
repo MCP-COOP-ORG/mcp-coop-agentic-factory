@@ -15,8 +15,6 @@ enum WorkflowInputValidator: Sendable {
         static let retrySuffix = ". Provide these fields in delegate_subagent and retry."
         static let inboundScopeLabel =
             "\(AgentToolTokens.inputHandoffIDsParam) (or \(AgentToolTokens.allowedPathsParam)/\(AgentToolTokens.targetContextNodesParam))"
-        static let verificationCommandLabel =
-            "\(AgentToolTokens.skillParametersParam).\(AgentToolTokens.verificationCommandParam)"
     }
 
     /// Проверяет команду делегирования по `WorkflowInputRequirement`; возвращает текст ошибки или `nil`.
@@ -45,13 +43,6 @@ enum WorkflowInputValidator: Sendable {
            command.allowedRelativePaths.isEmpty,
            command.targetContextNodeIDs.isEmpty {
             missingFields.append(Tokens.inboundScopeLabel)
-        }
-        if requirement.requiresVerificationCommand {
-            let rawCommand = command.skillParameters[AgentToolTokens.verificationCommandParam]?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if rawCommand.isEmpty {
-                missingFields.append(Tokens.verificationCommandLabel)
-            }
         }
 
         guard !missingFields.isEmpty else {

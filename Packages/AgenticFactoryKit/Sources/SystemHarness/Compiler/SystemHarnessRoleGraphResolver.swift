@@ -16,26 +16,7 @@ package enum SystemHarnessRoleGraphResolver: Sendable {
             return nil
         }
         let resolvedWorkflowID = resolveWorkflowID(for: direct, in: specs)
-        guard resolvedWorkflowID != direct.workflowID else {
-            return direct
-        }
-        return SystemHarnessAgentRoleSpec(
-            id: direct.id,
-            roleSlug: direct.roleSlug,
-            displayName: direct.displayName,
-            department: direct.department,
-            summary: direct.summary,
-            promptTemplateName: direct.promptTemplateName,
-            allowedToolKinds: direct.allowedToolKinds,
-            enabledCommandKinds: direct.enabledCommandKinds,
-            mcpAccessPolicy: direct.mcpAccessPolicy,
-            filesystemWriteAllowed: direct.filesystemWriteAllowed,
-            includesContextGraphIndex: direct.includesContextGraphIndex,
-            maxContextGraphDepth: direct.maxContextGraphDepth,
-            maxReActIterations: direct.maxReActIterations,
-            parentRoleSlug: direct.parentRoleSlug,
-            workflowID: resolvedWorkflowID
-        )
+        return direct.withWorkflowID(resolvedWorkflowID)
     }
 
     /// Разрешает детерминированный воркфлоу для указанной роли с учётом наследования `parentRoleSlug`.
@@ -58,35 +39,45 @@ package enum SystemHarnessRoleGraphResolver: Sendable {
         if let directWorkflowID = spec.workflowID {
             return directWorkflowID
         }
+        var inheritedWorkflowID: AgentWorkflowID?
+        _ = walkParentChain(startingAt: spec, in: specs) { parentSpec in
+            if let parentWorkflowID = parentSpec.workflowID {
+                inheritedWorkflowID = parentWorkflowID
+                return false
+            }
+            return true
+        }
+        return inheritedWorkflowID
+    }
+
+    /// Проверяет, содержит ли граф `parentRoleSlug` циклические ссылки.
+    package static func hasInheritanceCycle(in specs: [SystemHarnessAgentRoleSpec]) -> Bool {
+        specs.contains { spec in
+            walkParentChain(startingAt: spec, in: specs) { _ in true }
+        }
+    }
+
+    /// Обходит цепочку `parentRoleSlug`; возвращает `true`, если обнаружен цикл.
+    private static func walkParentChain(
+        startingAt spec: SystemHarnessAgentRoleSpec,
+        in specs: [SystemHarnessAgentRoleSpec],
+        onParent: (SystemHarnessAgentRoleSpec) -> Bool
+    ) -> Bool {
         var visitedSlugs: Set<String> = [spec.roleSlug.lowercased()]
         var currentParentSlug = spec.parentRoleSlug
 
         while let parentSlug = currentParentSlug {
             let normalized = parentSlug.lowercased()
-            guard visitedSlugs.insert(normalized).inserted,
-                  let parentSpec = findSpec(forRoleSlug: parentSlug, in: specs) else {
-                return nil
+            guard visitedSlugs.insert(normalized).inserted else {
+                return true
             }
-            if let parentWorkflowID = parentSpec.workflowID {
-                return parentWorkflowID
+            guard let parentSpec = findSpec(forRoleSlug: parentSlug, in: specs) else {
+                return false
+            }
+            if !onParent(parentSpec) {
+                return false
             }
             currentParentSlug = parentSpec.parentRoleSlug
-        }
-        return nil
-    }
-
-    /// Проверяет, содержит ли граф `parentRoleSlug` циклические ссылки.
-    package static func hasInheritanceCycle(in specs: [SystemHarnessAgentRoleSpec]) -> Bool {
-        for spec in specs {
-            var visited: Set<String> = [spec.roleSlug.lowercased()]
-            var currentParent = spec.parentRoleSlug
-            while let parentSlug = currentParent {
-                let normalized = parentSlug.lowercased()
-                if !visited.insert(normalized).inserted {
-                    return true
-                }
-                currentParent = findSpec(forRoleSlug: parentSlug, in: specs)?.parentRoleSlug
-            }
         }
         return false
     }

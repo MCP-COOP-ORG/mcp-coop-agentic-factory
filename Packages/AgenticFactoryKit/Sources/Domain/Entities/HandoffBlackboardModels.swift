@@ -139,10 +139,21 @@ package struct SystemHarnessSessionPreset: Identifiable, Codable, Sendable, Equa
         self.displayName = displayName
         self.rootRoleSlug = rootRoleSlug
         self.availableRoleSlugs = availableRoleSlugs
-        self.maxDelegationDepth = max(0, maxDelegationDepth)
+        self.maxDelegationDepth = ProjectResourceConfig.clampedDelegationDepth(maxDelegationDepth)
     }
 
-    /// Пресет по умолчанию с корневой ролью `coordinator` и глубиной делегирования `3`.
+    /// Возвращает копию пресета с обновлённой глубиной делегирования без потери остальных полей.
+    package func withMaxDelegationDepth(_ depth: Int) -> SystemHarnessSessionPreset {
+        SystemHarnessSessionPreset(
+            id: id,
+            displayName: displayName,
+            rootRoleSlug: rootRoleSlug,
+            availableRoleSlugs: availableRoleSlugs,
+            maxDelegationDepth: depth
+        )
+    }
+
+    /// Пресет по умолчанию с корневой ролью `coordinator` и глубиной делегирования `1`.
     package static let defaultPreset = SystemHarnessSessionPreset(
         id: defaultPresetID,
         displayName: defaultPresetDisplayName,

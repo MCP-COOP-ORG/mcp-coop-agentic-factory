@@ -21,7 +21,11 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         var processID: pid_t = 0
         var processGroupID: pid_t = 0
         var didReap = false
+        var stdoutReachedEOF = false
+        var stderrReachedEOF = false
         var exitSource: any DispatchSourceProcess?
+        var stdoutReadSource: any DispatchSourceRead?
+        var stderrReadSource: any DispatchSourceRead?
         var continuation: CheckedContinuation<Result<Int32, SandboxExecutionError>, Never>?
     }
 
@@ -70,6 +74,7 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
         let stdinPipe: Pipe?
         let stdoutHandle: FileHandle
         let stderrHandle: FileHandle
+        let pipeQueue: DispatchQueue
         let maxOutputBytes: Int
         let state: CaptureStateBox
     }
@@ -269,10 +274,12 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
 
         let stdoutHandle = stdoutPipe.fileHandleForReading
         let stderrHandle = stderrPipe.fileHandleForReading
+        let pipeQueue = DispatchQueue(label: SandboxTokens.pipeDrainQueueLabel, qos: .userInitiated)
         let state = CaptureStateBox()
         installPipeHandlers(
             stdoutHandle: stdoutHandle,
             stderrHandle: stderrHandle,
+            pipeQueue: pipeQueue,
             maxOutputBytes: quota.maxOutputBytes,
             state: state
         )
@@ -289,6 +296,7 @@ package struct SandboxProcessRunner: SandboxExecuting, Sendable {
             stdinPipe: stdinPipe,
             stdoutHandle: stdoutHandle,
             stderrHandle: stderrHandle,
+            pipeQueue: pipeQueue,
             maxOutputBytes: quota.maxOutputBytes,
             state: state
         )

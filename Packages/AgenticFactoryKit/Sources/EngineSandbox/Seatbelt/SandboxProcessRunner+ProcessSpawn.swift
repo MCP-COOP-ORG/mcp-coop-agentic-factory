@@ -323,8 +323,6 @@ extension SandboxProcessRunner {
     private static func cleanupPipesAfterSpawnFailure(stdoutPipe: Pipe, stderrPipe: Pipe, stdinPipe: Pipe?) {
         try? stdoutPipe.fileHandleForWriting.close()
         try? stderrPipe.fileHandleForWriting.close()
-        try? stdoutPipe.fileHandleForReading.close()
-        try? stderrPipe.fileHandleForReading.close()
         if let stdinPipe {
             try? stdinPipe.fileHandleForReading.close()
             try? stdinPipe.fileHandleForWriting.close()

@@ -60,6 +60,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/FileAndSearchToolExecutorsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HookPipelineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ToolSecurityAndShadowMicroVMTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/WorkflowPhaseEngineRegressionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/WorkflowPhaseEngineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ZeroTrustRuntimeIntegrationTests.swift"
 relations:

@@ -401,18 +401,7 @@ struct SubagentOrchestrationRuntimeTests {
             isDefault: true
         )
         try harness.keychain.saveAPIKey(Fixtures.apiKey, forModelID: model.id)
-        harness.llmClient.enqueueEvents([
-            .toolCall(AgentToolCall(
-                id: Fixtures.callIDOne,
-                toolName: AgentToolTokens.readFileToolName,
-                argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
-            )),
-            .usage(LLMTokenUsage(inputTokens: 80, outputTokens: 20))
-        ])
-        harness.llmClient.enqueueEvents([
-            .textDelta("Explorer found SampleFile version 1."),
-            .usage(LLMTokenUsage(inputTokens: 110, outputTokens: 25))
-        ])
+        enqueueExplorerDiscoveryScript(into: harness.llmClient)
 
         let bridge = SubagentRuntimeUIBridge(
             readSessionSnapshot: { targetAgent in
@@ -440,5 +429,33 @@ struct SubagentOrchestrationRuntimeTests {
             workingContextTracker: harness.tracker,
             uiBridge: bridge
         )
+    }
+
+    private func enqueueExplorerDiscoveryScript(into llmClient: ScriptedTestLLMClient) {
+        llmClient.enqueueEvents([
+            .toolCall(AgentToolCall(
+                id: Fixtures.callIDOne,
+                toolName: AgentToolTokens.readFileToolName,
+                argumentsJSON: #"{"path":"Sources/SampleFile.swift"}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 80, outputTokens: 20))
+        ])
+        llmClient.enqueueEvents([
+            .toolCall(AgentToolCall(
+                id: "adv-exp-1",
+                toolName: AgentToolTokens.advancePhaseToolName,
+                argumentsJSON: #"{"target_phase":"handoff","reason":"Scan complete"}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 95, outputTokens: 15))
+        ])
+        llmClient.enqueueEvents([
+            .textDelta("Explorer found SampleFile version 1."),
+            .toolCall(AgentToolCall(
+                id: "hof-exp-1",
+                toolName: AgentToolTokens.completeHandoffToolName,
+                argumentsJSON: #"{"status":"completed","headline":"Explorer found SampleFile version 1.","summary":"Explorer found SampleFile version 1.","exact_anchors":[{"path":"Sources/SampleFile.swift","start_line":1,"end_line":1}]}"#
+            )),
+            .usage(LLMTokenUsage(inputTokens: 110, outputTokens: 25))
+        ])
     }
 }

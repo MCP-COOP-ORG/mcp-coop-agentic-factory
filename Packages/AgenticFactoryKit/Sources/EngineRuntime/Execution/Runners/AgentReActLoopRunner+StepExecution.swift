@@ -76,17 +76,18 @@ extension AgentReActLoopRunner {
         return (fallbackModule, (fallbackModule == .execution) ? executionChain : thinkingChain)
     }
 
-    func runPendingWorkflowPreActionsIfNeeded(
+    func prepareWorkflowPhaseForStep(
         state: inout LoopToolMutableState,
         toolContext: AgentToolExecutionContext?,
         onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void
     ) async {
-        let runner = WorkflowPreActionRunner()
+        let inboundSummary = WorkflowPreActionRunner.extractInboundHandoffSummary(from: state.conversationMessages)
         while var machine = state.phaseMachine, machine.needsPreActionsForCurrentPhase() {
-            let output = await runner.run(
+            let output = await preActionRunner.run(
                 phaseID: machine.currentPhase.id,
                 preActions: machine.currentPhase.preActions,
-                toolContext: toolContext
+                toolContext: toolContext,
+                inboundHandoffSummary: inboundSummary
             )
             for logRecord in output.emittedLogs {
                 await onLogEmitted(logRecord)
@@ -97,20 +98,36 @@ extension AgentReActLoopRunner {
             machine.markPreActionsCompleted()
             state.phaseMachine = machine
         }
+
+        if var machine = state.phaseMachine,
+           let phaseDirective = machine.consumePendingPhaseDirective() {
+            state.conversationMessages.append(LLMChatMessage(role: .user, content: phaseDirective))
+            state.phaseMachine = machine
+        }
     }
 
-    static func systemPromptWithPhaseDirective(
-        _ basePrompt: String?,
-        phaseMachine: WorkflowPhaseMachine?
-    ) -> String? {
-        guard let phaseMachine else {
-            return basePrompt
+    func handlePrematureWorkflowExit(
+        stepText: String,
+        state: inout LoopToolMutableState
+    ) -> AgentReActLoopOutcome? {
+        guard var machine = state.phaseMachine else {
+            return nil
         }
-        let directive = phaseMachine.formatActivePhaseDirective()
-        guard let trimmedBase = basePrompt?.trimmedNonEmpty else {
-            return directive
+        let outcome = machine.recordViolation(
+            reason: machine.formatPrematureExitMessage(remainingAttempts: 0)
+        )
+        state.phaseMachine = machine
+        switch outcome {
+        case let .escalate(reason):
+            return .failed(errorMessage: "\(AgentToolTokens.executionArchitecturalBlockerPrefix) \(reason)")
+        case let .correctiveError(remaining, _):
+            if !stepText.isEmpty {
+                state.conversationMessages.append(LLMChatMessage(role: .agent, content: stepText))
+            }
+            let directive = machine.formatPrematureExitMessage(remainingAttempts: remaining)
+            state.conversationMessages.append(LLMChatMessage(role: .user, content: directive))
+            return nil
         }
-        return "\(trimmedBase)\(AgentToolTokens.paragraphSeparator)\(directive)"
     }
 
     struct StepConfigBuildInput {
@@ -128,15 +145,11 @@ extension AgentReActLoopRunner {
         let rawActiveTools = input.setup.baseWorkspaceTools
             + ((input.toolContext != nil) ? (input.mcpToolsByModule[input.activeModule] ?? []) : [])
         let activeTools = input.phaseMachine?.filterTools(rawActiveTools) ?? rawActiveTools
-        let effectiveSystemPrompt = Self.systemPromptWithPhaseDirective(
-            input.chains.systemPrompt,
-            phaseMachine: input.phaseMachine
-        )
         return LoopIterationStepConfig(
             iteration: input.iteration,
             effectiveMaxIterations: input.setup.effectiveMaxIterations,
             activeChain: input.activeChain,
-            systemPrompt: effectiveSystemPrompt,
+            systemPrompt: input.chains.systemPrompt,
             activeTools: activeTools
         )
     }
