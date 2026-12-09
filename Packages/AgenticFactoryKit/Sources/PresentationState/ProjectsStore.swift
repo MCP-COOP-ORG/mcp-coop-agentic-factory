@@ -239,6 +239,25 @@ package final class ProjectsStore {
         }
     }
 
+    package func setProjectMaxDelegationDepth(id: UUID, maxDelegationDepth: Int) async {
+        let clamped = min(
+            AgentToolTokens.maxConfigurableDelegationDepth,
+            max(AgentToolTokens.minDelegationDepth, maxDelegationDepth)
+        )
+        let previousProjects = projects
+        if let index = projects.firstIndex(where: { $0.id == id }) {
+            projects[index].maxDelegationDepth = clamped
+        }
+        lastErrorMessage = nil
+        do {
+            let updated = try await port.setProjectMaxDelegationDepth(id, clamped)
+            upsertProject(updated)
+        } catch {
+            projects = previousProjects
+            lastErrorMessage = formatError(error)
+        }
+    }
+
     package func addAllowedNetworkDomain(_ domain: String, projectID: UUID) async {
         guard let trimmed = domain.trimmedNonEmpty else { return }
         lastErrorMessage = nil

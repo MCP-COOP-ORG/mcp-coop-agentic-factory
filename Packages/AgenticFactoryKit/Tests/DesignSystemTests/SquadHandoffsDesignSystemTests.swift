@@ -73,12 +73,6 @@ struct SquadHandoffsDesignSystemTests {
         assertBilingualDistinct { AppStrings.SquadHandoffs.pipelineDismissAction(manager: $0) }
         assertBilingualDistinct { AppStrings.SquadHandoffs.pipelineDismissTooltip(manager: $0) }
 
-        assertBilingualDistinct { AppStrings.SquadHandoffs.harnessSessionPresetLabel(manager: $0) }
-        assertBilingualDistinct { AppStrings.SquadHandoffs.harnessRootRoleLabel(manager: $0) }
-        assertBilingualDistinct { AppStrings.SquadHandoffs.harnessMaxDepthLabel(manager: $0) }
-        assertBilingualDistinct { AppStrings.SquadHandoffs.harnessRoleBlueprintsHeader(manager: $0) }
-        assertBilingualDistinct { AppStrings.SquadHandoffs.harnessRoleBlueprintsCount(15, manager: $0) }
-
         assertBilingualDistinct { AppStrings.SquadHandoffs.chatSquadPlanTitle(manager: $0) }
         assertBilingualDistinct { AppStrings.SquadHandoffs.chatSquadPlanStatus(isApproved: true, manager: $0) }
         assertBilingualDistinct { AppStrings.SquadHandoffs.chatSquadPlanStatus(isApproved: false, manager: $0) }
@@ -89,6 +83,8 @@ struct SquadHandoffsDesignSystemTests {
         }
 
         assertBilingualDistinct { AppStrings.SquadHandoffs.diagnosticsHandoffsFilter(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.projectSettingsDelegationDepthSectionTitle(manager: $0) }
+        assertBilingualDistinct { AppStrings.Settings.projectSettingsDelegationDepthSubtitle(manager: $0) }
     }
 
     @Test
@@ -96,8 +92,7 @@ struct SquadHandoffsDesignSystemTests {
         let symbols = [
             AppSymbols.handoffEnvelope,
             AppSymbols.dismissAgent,
-            AppSymbols.departmentTree,
-            AppSymbols.sessionPreset
+            AppSymbols.departmentTree
         ]
         #expect(symbols.allSatisfy { !$0.isEmpty })
         #expect(Set(symbols).count == symbols.count)
@@ -109,7 +104,7 @@ struct SquadHandoffsDesignSystemTests {
             AppAccessibilityIDs.Chat.chatHandoffPopover,
             AppAccessibilityIDs.Chat.chatSquadPlanBar,
             AppAccessibilityIDs.Diagnostics.diagnosticsArtifactsHandoffsFilter,
-            AppAccessibilityIDs.HarnessDeck.harnessSessionPresetPicker
+            AppAccessibilityIDs.Settings.projectMaxDelegationDepthControl
         ]
         #expect(accessibilityIDs.allSatisfy { !$0.isEmpty })
         #expect(Set(accessibilityIDs).count == accessibilityIDs.count)

@@ -6,39 +6,8 @@
 package import Domain
 import Foundation
 
-/// Группа чертежей ролей агентов, сгруппированная по департаменту каталога.
-package struct HarnessRoleBlueprintDepartmentGroup: Identifiable, Sendable, Equatable {
-    package let department: AgentDepartmentKind
-    package let roles: [SystemHarnessAgentRoleSpec]
-
-    package var id: AgentDepartmentKind {
-        department
-    }
-}
-
 package extension OrchestrationStore {
     // MARK: - Проекции пульта Harness Control Deck
-
-    /// Текущий пресет стартовой конфигурации сессии.
-    var sessionPreset: SystemHarnessSessionPreset {
-        get { harnessState.sessionPreset }
-        set { harnessState.sessionPreset = newValue }
-    }
-
-    /// Чертежи ролей из каталога `roleSpecsByTag`, сгруппированные по департаментам.
-    var roleBlueprintsByDepartment: [HarnessRoleBlueprintDepartmentGroup] {
-        var uniqueBySlug: [String: SystemHarnessAgentRoleSpec] = [:]
-        for spec in roleSpecsByTag.values {
-            uniqueBySlug[spec.roleSlug] = spec
-        }
-        return AgentDepartmentKind.allCases.compactMap { department in
-            let roles = uniqueBySlug.values
-                .filter { $0.department == department }
-                .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            guard !roles.isEmpty else { return nil }
-            return HarnessRoleBlueprintDepartmentGroup(department: department, roles: roles)
-        }
-    }
 
     /// Упорядоченный список агентов в верхней ленте: `[MA]` всегда первый, далее субагенты из единого порядка Pipeline.
     var orderedHarnessAgents: [AgentActorTag] {
@@ -325,20 +294,6 @@ package extension OrchestrationStore {
     /// Открывает файл сущности харнесса во внешнем редакторе / Finder.
     func openHarnessFile(canonicalPath: String) {
         port.openHarnessFile(canonicalPath)
-    }
-
-    /// Переключает пресет стартовой конфигурации сессии через порт и синхронизирует локальное состояние.
-    func selectSessionPreset(_ preset: SystemHarnessSessionPreset) async {
-        let capturedSessionID = activeSessionID
-        lastErrorMessage = nil
-        await performIfSessionActive(
-            capturedSessionID,
-            operation: { try await self.port.selectSessionPreset(capturedSessionID, preset) },
-            onSuccess: { _ in
-                self.harnessState.sessionPreset = preset
-            },
-            onError: { self.lastErrorMessage = self.formatError($0) }
-        )
     }
 
     /// Очищает ссылки на удалённый MCP-сервер в ленте и поагентных переопределениях.

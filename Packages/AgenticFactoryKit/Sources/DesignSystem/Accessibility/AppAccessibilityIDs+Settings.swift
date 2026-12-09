@@ -87,6 +87,7 @@ package extension AppAccessibilityIDs {
         package static let mcpSaveButton = scopedID("settings", "mcpSaveButton")
 
         package static let projectTrustToggle = scopedID("settings", "projectTrustToggle")
+        package static let projectMaxDelegationDepthControl = scopedID("settings", "projectMaxDelegationDepthControl")
         package static let projectAllowedDomainField = scopedID("settings", "projectAllowedDomainField")
         package static let projectAddAllowedDomainButton = scopedID("settings", "projectAddAllowedDomainButton")
 

@@ -27,8 +27,6 @@ package extension PresentationPreviewSeeds {
 
     // MARK: - Нанятые агенты, хэндоффы и план отряда
 
-    static let sampleSessionPreset: SystemHarnessSessionPreset = .defaultPreset
-
     static let sampleHiredAgents: [AgentInstanceDescriptor] = [
         AgentInstanceDescriptor(
             id: .defaultRoot,

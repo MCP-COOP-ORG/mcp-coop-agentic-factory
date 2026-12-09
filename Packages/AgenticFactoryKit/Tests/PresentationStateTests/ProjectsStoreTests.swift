@@ -219,6 +219,41 @@ struct ProjectsStoreTests {
         )
     }
 
+    @Test
+    func `setProjectMaxDelegationDepth clamps 0...3 and updates optimistically`() async {
+        let projectID = UUID()
+        let project = ProjectResourceConfig(
+            id: projectID,
+            name: "DepthProject",
+            rootDirectoryURL: URL(fileURLWithPath: "/tmp/depth-project", isDirectory: true)
+        )
+        #expect(project.maxDelegationDepth == AgentToolTokens.defaultMaxDelegationDepth)
+
+        var recordedDepths: [Int] = []
+        let store = ProjectsStore(
+            initialSnapshot: ProjectsCatalogSnapshot(projects: [project], sessions: []),
+            port: ProjectsActionPort(
+                setProjectMaxDelegationDepth: { id, depth in
+                    recordedDepths.append(depth)
+                    return ProjectResourceConfig(
+                        id: id,
+                        name: "DepthProject",
+                        rootDirectoryURL: URL(fileURLWithPath: "/tmp/depth-project", isDirectory: true),
+                        maxDelegationDepth: depth
+                    )
+                }
+            )
+        )
+
+        await store.setProjectMaxDelegationDepth(id: projectID, maxDelegationDepth: 99)
+        #expect(recordedDepths.last == AgentToolTokens.maxConfigurableDelegationDepth)
+        #expect(store.projects.first?.maxDelegationDepth == AgentToolTokens.maxConfigurableDelegationDepth)
+
+        await store.setProjectMaxDelegationDepth(id: projectID, maxDelegationDepth: -5)
+        #expect(recordedDepths.last == AgentToolTokens.minDelegationDepth)
+        #expect(store.projects.first?.maxDelegationDepth == AgentToolTokens.minDelegationDepth)
+    }
+
     private func makeScratchSession(
         id: UUID,
         title: String,

@@ -177,6 +177,14 @@ package enum LiveProjectsAndSettingsPorts {
             setProjectTrusted: {
                 try await updateProjectTrust(services: services, coordinator: coordinator, projectID: $0, isTrusted: $1)
             },
+            setProjectMaxDelegationDepth: {
+                try await updateProjectMaxDelegationDepth(
+                    services: services,
+                    coordinator: coordinator,
+                    projectID: $0,
+                    maxDelegationDepth: $1
+                )
+            },
             createProjectSession: { try await createAndActivateProjectSession(services: services, projectID: $0) },
             createScratchSession: { try await createAndActivateScratchSession(services: services) },
             renameSession: makeRenameSessionHandler(services: services),
@@ -359,6 +367,29 @@ package enum LiveProjectsAndSettingsPorts {
         if let selectedSessionID = coordinator.workbench?.projects.selectedSessionID,
            coordinator.workbench?.projects.selectedSession?.projectID == projectID {
             _ = try? await services.kernel.setWorkspaceTrust(isTrusted, sessionID: selectedSessionID)
+        }
+        return updated
+    }
+
+    private static func updateProjectMaxDelegationDepth(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
+        projectID: UUID,
+        maxDelegationDepth: Int
+    ) async throws -> ProjectResourceConfig {
+        guard let updated = try await setProjectMaxDelegationDepthOffMainActor(
+            store: services.projectConfigStore,
+            projectID: projectID,
+            maxDelegationDepth: maxDelegationDepth
+        ) else {
+            throw LiveCompositionError.projectNotFound(projectID)
+        }
+        if let selectedSessionID = coordinator.workbench?.projects.selectedSessionID,
+           coordinator.workbench?.projects.selectedSession?.projectID == projectID {
+            services.turnOrchestrator.agentTreeRegistry.updateMaxDelegationDepth(
+                sessionID: selectedSessionID,
+                maxDelegationDepth: updated.maxDelegationDepth
+            )
         }
         return updated
     }

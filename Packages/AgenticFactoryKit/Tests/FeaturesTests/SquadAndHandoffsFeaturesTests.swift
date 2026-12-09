@@ -9,6 +9,7 @@ import Domain
 @testable import FeatureChat
 @testable import FeatureDiagnostics
 @testable import FeatureOrchestration
+@testable import FeatureSettings
 import PresentationState
 import SwiftUI
 import Testing
@@ -47,7 +48,7 @@ struct SquadAndHandoffsFeaturesTests {
     }
 
     @Test
-    func `HarnessAgentsRibbonView renders session preset and grouped role blueprints`() {
+    func `HarnessAgentsRibbonView renders clean agent tiles`() {
         let orchestrationStore = OrchestrationStore(initialSnapshot: .previewSample)
         let view = HarnessAgentsRibbonView()
             .environment(orchestrationStore)
@@ -57,7 +58,7 @@ struct SquadAndHandoffsFeaturesTests {
         host.frame = NSRect(x: 0, y: 0, width: 980, height: 420)
         host.layoutSubtreeIfNeeded()
         #expect(host.fittingSize.width >= 0)
-        #expect(orchestrationStore.sessionPreset == .defaultPreset)
+        #expect(!orchestrationStore.orderedHarnessAgents.isEmpty)
     }
 
     @Test
@@ -103,5 +104,20 @@ struct SquadAndHandoffsFeaturesTests {
         host.layoutSubtreeIfNeeded()
         #expect(host.fittingSize.width >= 0)
         #expect(diagnosticsStore.selectedArtifactKindFilter == .handoff)
+    }
+
+    @Test
+    func `ProjectSettingsSectionView renders delegation depth control`() {
+        let projectsStore = ProjectsStore.previewMock()
+        let projectID = ProjectsCatalogSnapshot.previewSample.projects[0].id
+        let view = ProjectSettingsSectionView(projectID: projectID)
+            .environment(projectsStore)
+            .environment(LanguageManager.shared)
+
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(x: 0, y: 0, width: 640, height: 480)
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width >= 0)
+        #expect(projectsStore.projects.first?.maxDelegationDepth == AgentToolTokens.defaultMaxDelegationDepth)
     }
 }

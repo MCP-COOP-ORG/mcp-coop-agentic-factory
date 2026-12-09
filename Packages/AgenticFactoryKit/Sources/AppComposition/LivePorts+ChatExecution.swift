@@ -145,6 +145,7 @@ extension LiveChatAndComposerPorts {
         let modelCatalog: LLMModelCatalogConfiguration
         let contextGraph: ContextGraphSnapshot
         let projectName: String
+        let maxDelegationDepth: Int
         let contextSupplement: String
     }
 
@@ -174,6 +175,7 @@ extension LiveChatAndComposerPorts {
             modelCatalog: modelCatalog,
             contextGraph: contextGraph,
             projectName: project?.name ?? SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
+            maxDelegationDepth: project?.maxDelegationDepth ?? AgentToolTokens.defaultMaxDelegationDepth,
             contextSupplement: contextSupplement
         )
     }

@@ -292,7 +292,8 @@ extension LiveChatAndComposerPorts {
                 : [submission.actorTag.code: uiSnapshot.disabledHarnessIDs],
             projectID: manifest.projectID,
             projectName: prepared.projectName,
-            existingChangedFiles: uiSnapshot.changedFiles
+            existingChangedFiles: uiSnapshot.changedFiles,
+            maxDelegationDepth: prepared.maxDelegationDepth
         )
     }
 

@@ -30,7 +30,6 @@ package struct OrchestrationSnapshot: Equatable {
     package var sessionOverriddenSlots: Set<AgentModelModuleKind>
     package var roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec]
     package var hiredAgents: [AgentInstanceDescriptor]
-    package var sessionPreset: SystemHarnessSessionPreset
     package var handoffChips: [HandoffChipProjection]
     package var squadPlanRoster: SquadPlanRoster?
 
@@ -57,7 +56,6 @@ package struct OrchestrationSnapshot: Equatable {
         sessionOverriddenSlots: Set<AgentModelModuleKind> = [],
         roleSpecsByTag: [AgentActorTag: SystemHarnessAgentRoleSpec] = [:],
         hiredAgents: [AgentInstanceDescriptor] = [],
-        sessionPreset: SystemHarnessSessionPreset = .defaultPreset,
         handoffChips: [HandoffChipProjection] = [],
         squadPlanRoster: SquadPlanRoster? = nil
     ) {
@@ -83,7 +81,6 @@ package struct OrchestrationSnapshot: Equatable {
         self.sessionOverriddenSlots = sessionOverriddenSlots
         self.roleSpecsByTag = roleSpecsByTag
         self.hiredAgents = hiredAgents
-        self.sessionPreset = sessionPreset
         self.handoffChips = handoffChips
         self.squadPlanRoster = squadPlanRoster
     }
@@ -112,7 +109,6 @@ package struct OrchestrationSnapshot: Equatable {
         sessionOverriddenSlots: [],
         roleSpecsByTag: PresentationPreviewSeeds.sampleRoleSpecsByTag,
         hiredAgents: PresentationPreviewSeeds.sampleHiredAgents,
-        sessionPreset: PresentationPreviewSeeds.sampleSessionPreset,
         handoffChips: PresentationPreviewSeeds.sampleHandoffChips,
         squadPlanRoster: PresentationPreviewSeeds.sampleSquadPlanRoster
     )

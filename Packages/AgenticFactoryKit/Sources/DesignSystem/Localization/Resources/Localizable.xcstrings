@@ -12447,6 +12447,42 @@
         }
       }
     },
+    "settings.project.delegationDepthSectionTitle": {
+      "comment": "Section title for agent delegation depth in project settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Delegation Depth"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Глубина делегирования агентов"
+          }
+        }
+      }
+    },
+    "settings.project.delegationDepthSubtitle": {
+      "comment": "Subtitle explaining agent delegation depth in project settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum subagent nesting depth from Coordinator (0 disables delegation, default 1)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимальная глубина вложенности субагентов от Координатора (0 отключает делегирование, по умолчанию 1)."
+          }
+        }
+      }
+    },
     "settings.project.domainPlaceholder": {
       "comment": "Placeholder for domain input field",
       "localizations": {
@@ -15260,96 +15296,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Хэндоффы"
-          }
-        }
-      }
-    },
-    "squadHandoffs.harness.maxDepthLabel": {
-      "comment": "Harness session preset max depth label",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Max Depth"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Макс. глубина"
-          }
-        }
-      }
-    },
-    "squadHandoffs.harness.roleBlueprintsCountFormat": {
-      "comment": "Role blueprints count label in Harness",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Role Blueprints: %d"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чертежи ролей: %d"
-          }
-        }
-      }
-    },
-    "squadHandoffs.harness.roleBlueprintsHeader": {
-      "comment": "Header for 15-role blueprint catalog in Harness",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Role Blueprint Catalog"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Каталог чертежей ролей"
-          }
-        }
-      }
-    },
-    "squadHandoffs.harness.rootRoleLabel": {
-      "comment": "Harness session preset root role label",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Root Role"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Корневая роль"
-          }
-        }
-      }
-    },
-    "squadHandoffs.harness.sessionPresetLabel": {
-      "comment": "Harness session preset selector label",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Session Preset"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пресет сессии"
           }
         }
       }

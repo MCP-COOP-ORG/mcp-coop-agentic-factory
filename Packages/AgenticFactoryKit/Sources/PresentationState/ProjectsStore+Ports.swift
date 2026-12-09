@@ -43,6 +43,8 @@ package struct ProjectsActionPort {
     package var removeProject: @MainActor (UUID) async throws -> Void
     package var setProjectTrusted: @MainActor (_ projectID: UUID, _ isTrusted: Bool) async throws
         -> ProjectResourceConfig
+    package var setProjectMaxDelegationDepth: @MainActor (_ projectID: UUID, _ maxDelegationDepth: Int) async throws
+        -> ProjectResourceConfig
     package var createProjectSession: @MainActor (_ projectID: UUID) async throws -> AgentSessionManifest
     package var createScratchSession: @MainActor () async throws -> AgentSessionManifest
     package var renameSession: @MainActor (_ sessionID: UUID, _ newTitle: String) async throws -> AgentSessionManifest
@@ -70,6 +72,10 @@ package struct ProjectsActionPort {
         setProjectTrusted: @escaping @MainActor (_ projectID: UUID, _ isTrusted: Bool) async throws
             -> ProjectResourceConfig = {
                 Self.makeStubProject(id: $0, isTrusted: $1)
+            },
+        setProjectMaxDelegationDepth: @escaping @MainActor (_ projectID: UUID, _ maxDelegationDepth: Int) async throws
+            -> ProjectResourceConfig = {
+                Self.makeStubProject(id: $0, maxDelegationDepth: $1)
             },
         createProjectSession: @escaping @MainActor (_ projectID: UUID) async throws -> AgentSessionManifest = {
             Self.makeStubProjectSession(sessionID: UUID(), projectID: $0)
@@ -115,6 +121,7 @@ package struct ProjectsActionPort {
         self.addProjectAtURL = addProjectAtURL
         self.removeProject = removeProject
         self.setProjectTrusted = setProjectTrusted
+        self.setProjectMaxDelegationDepth = setProjectMaxDelegationDepth
         self.createProjectSession = createProjectSession
         self.createScratchSession = createScratchSession
         self.renameSession = renameSession
@@ -133,6 +140,7 @@ package struct ProjectsActionPort {
     private static func makeStubProject(
         id: UUID,
         isTrusted: Bool = false,
+        maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth,
         allowedNetworkDomains: [String] = []
     ) -> ProjectResourceConfig {
         ProjectResourceConfig(
@@ -140,7 +148,8 @@ package struct ProjectsActionPort {
             name: ProjectsPortTokens.defaultCustomProjectName,
             rootDirectoryURL: URL(fileURLWithPath: ProjectsPortTokens.defaultCustomProjectPath, isDirectory: true),
             isTrusted: isTrusted,
-            allowedNetworkDomains: allowedNetworkDomains
+            allowedNetworkDomains: allowedNetworkDomains,
+            maxDelegationDepth: maxDelegationDepth
         )
     }
 

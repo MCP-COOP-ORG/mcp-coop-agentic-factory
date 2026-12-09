@@ -46,14 +46,7 @@ enum LiveOrchestrationAndInspectorPorts {
             saveMCPSecret: makeSaveMCPSecretHandler(services: services),
             checkMCPServerHealth: connectOrCheckMCP,
             authenticateMCPServerOAuth: connectOrCheckMCP,
-            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services),
-            selectSessionPreset: { sessionID, preset in
-                await selectSessionPresetOffMainActor(
-                    sessionID: sessionID,
-                    preset: preset,
-                    turnOrchestrator: services.turnOrchestrator
-                )
-            }
+            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services)
         )
         let contextGraph = ContextGraphActionPort(
             refreshContextGraph: makeRefreshContextGraphHandler(services: services, coordinator: coordinator),
@@ -397,7 +390,6 @@ enum LiveOrchestrationAndInspectorPorts {
             sessionOverriddenSlots: payload.sessionOverriddenSlots,
             roleSpecsByTag: payload.roleSpecsByTag,
             hiredAgents: squadPayload.hiredAgents,
-            sessionPreset: squadPayload.sessionPreset,
             handoffChips: squadPayload.handoffChips,
             squadPlanRoster: squadPayload.squadPlanRoster
         )

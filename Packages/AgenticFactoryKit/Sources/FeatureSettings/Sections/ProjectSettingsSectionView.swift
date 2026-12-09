@@ -44,6 +44,7 @@ struct ProjectSettingsSectionView: View {
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
                 trustCard(for: project)
+                delegationDepthCard(for: project)
                 networkDomainsCard(for: project)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,6 +78,39 @@ struct ProjectSettingsSectionView: View {
                     subtitle: AppStrings.Settings.projectSettingsTrustSubtitle(manager: languageManager),
                     isOn: trustBinding,
                     accessibilityID: AppAccessibilityIDs.Settings.projectTrustToggle
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func delegationDepthCard(for project: ProjectResourceConfig) -> some View {
+        let depthRange = AgentToolTokens.minDelegationDepth ... AgentToolTokens.maxConfigurableDelegationDepth
+        let depthItems = depthRange.map { depth in
+            DSSegmentItem(id: depth, title: "\(depth)")
+        }
+        let depthBinding = Binding(
+            get: { project.maxDelegationDepth },
+            set: { newValue in
+                Task { await projectsStore.setProjectMaxDelegationDepth(id: project.id, maxDelegationDepth: newValue) }
+            }
+        )
+
+        return DSSurfaceCard {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                Text(AppStrings.Settings.projectSettingsDelegationDepthSectionTitle(manager: languageManager))
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.textPrimary)
+
+                Text(AppStrings.Settings.projectSettingsDelegationDepthSubtitle(manager: languageManager))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
+
+                DSSegmentedControl(
+                    items: depthItems,
+                    selection: depthBinding,
+                    size: .regular,
+                    accessibilityID: AppAccessibilityIDs.Settings.projectMaxDelegationDepthControl
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)

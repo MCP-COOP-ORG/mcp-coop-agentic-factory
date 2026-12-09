@@ -55,6 +55,8 @@ package extension AppStrings {
             static let connectorFieldArgsPlaceholder = "settings.connectors.field.args.placeholder"
             static let projectSettingsTrustSectionTitle = "settings.project.trustSectionTitle"
             static let projectSettingsTrustSubtitle = "settings.project.trustSubtitle"
+            static let projectSettingsDelegationDepthSectionTitle = "settings.project.delegationDepthSectionTitle"
+            static let projectSettingsDelegationDepthSubtitle = "settings.project.delegationDepthSubtitle"
             static let projectSettingsNetworkSectionTitle = "settings.project.networkSectionTitle"
             static let projectSettingsNetworkSubtitle = "settings.project.networkSubtitle"
             static let projectSettingsDomainPlaceholder = "settings.project.domainPlaceholder"
@@ -328,6 +330,14 @@ package extension AppStrings {
                 Keys.projectSettingsTrustSubtitle,
                 manager: manager
             )
+        }
+
+        package static func projectSettingsDelegationDepthSectionTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsDelegationDepthSectionTitle, manager: manager)
+        }
+
+        package static func projectSettingsDelegationDepthSubtitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsDelegationDepthSubtitle, manager: manager)
         }
 
         package static func projectSettingsNetworkSectionTitle(manager: LanguageManager? = nil) -> String {

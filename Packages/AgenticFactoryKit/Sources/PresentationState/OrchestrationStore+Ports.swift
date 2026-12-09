@@ -109,10 +109,6 @@ package struct HarnessActionPort: Sendable {
         _ serverID: String,
         _ envKey: String
     ) async throws -> Void
-    package typealias SelectSessionPresetHandler = @MainActor @Sendable (
-        _ sessionID: UUID?,
-        _ preset: SystemHarnessSessionPreset
-    ) async throws -> Void
 
     package var setHarnessEntityEnabled: HarnessToggleHandler
     package var saveAgentHarnessRoleDefaults: SaveAgentHarnessDefaultsHandler
@@ -132,7 +128,6 @@ package struct HarnessActionPort: Sendable {
     package var checkMCPServerHealth: MCPServerActionHandler
     package var authenticateMCPServerOAuth: MCPServerActionHandler
     package var deleteMCPSecret: DeleteMCPSecretHandler
-    package var selectSessionPreset: SelectSessionPresetHandler
 
     package init(
         setHarnessEntityEnabled: @escaping HarnessToggleHandler = { _, _, _, _ in },
@@ -161,8 +156,7 @@ package struct HarnessActionPort: Sendable {
         authenticateMCPServerOAuth: @escaping MCPServerActionHandler = { _, _ in
             PresentationPreviewSeeds.sampleMCPServerSnapshot
         },
-        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in },
-        selectSessionPreset: @escaping SelectSessionPresetHandler = { _, _ in }
+        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in }
     ) {
         self.setHarnessEntityEnabled = setHarnessEntityEnabled
         self.saveAgentHarnessRoleDefaults = saveAgentHarnessRoleDefaults
@@ -177,7 +171,6 @@ package struct HarnessActionPort: Sendable {
         self.checkMCPServerHealth = checkMCPServerHealth
         self.authenticateMCPServerOAuth = authenticateMCPServerOAuth
         self.deleteMCPSecret = deleteMCPSecret
-        self.selectSessionPreset = selectSessionPreset
     }
 
     package static let noop = Self()
@@ -336,10 +329,6 @@ package struct OrchestrationActionPort: Sendable {
 
     package var deleteMCPSecret: HarnessActionPort.DeleteMCPSecretHandler {
         harness.deleteMCPSecret
-    }
-
-    package var selectSessionPreset: HarnessActionPort.SelectSessionPresetHandler {
-        harness.selectSessionPreset
     }
 
     package var refreshContextGraph: @MainActor @Sendable (_ sessionID: UUID?) async throws -> ContextGraphSnapshot {

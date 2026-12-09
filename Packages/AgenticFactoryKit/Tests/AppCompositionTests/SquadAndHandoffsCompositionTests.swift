@@ -48,9 +48,6 @@ private final class SquadTestKeychainVault: LLMKeychainStoring, MCPKeychainStori
 @MainActor
 struct SquadAndHandoffsCompositionTests {
     private enum TestTokens {
-        static let customPresetID = "deep-research-squad"
-        static let customPresetTitle = "Deep Research"
-        static let customMaxDepth = 3
         static let handoffHeadline = "Completed composition wiring"
         static let handoffSummary = "Full handoff body for lazy diagnostics inspection."
         static let childObjective = "Implement SquadAndHandoffs live port helpers."
@@ -131,7 +128,7 @@ struct SquadAndHandoffsCompositionTests {
     }
 
     @Test
-    func `selectSessionPreset и loadFullHandoffEnvelope работают через боевые порты`() async throws {
+    func `loadFullHandoffEnvelope работает через боевые порты`() async throws {
         let (container, cleanup) = try makeIsolatedContainer()
         defer { cleanup() }
 
@@ -140,21 +137,7 @@ struct SquadAndHandoffsCompositionTests {
         await container.eventBinder.waitForPendingSessionReload()
 
         let sessionID = try #require(container.workbench.projects.selectedSessionID)
-        let customPreset = SystemHarnessSessionPreset(
-            id: TestTokens.customPresetID,
-            displayName: TestTokens.customPresetTitle,
-            rootRoleSlug: AgentInstanceID.defaultRootRoleSlug,
-            availableRoleSlugs: [AgentInstanceID.defaultRootRoleSlug, "architect", "implementer"],
-            maxDelegationDepth: TestTokens.customMaxDepth
-        )
-
-        await container.workbench.orchestration.selectSessionPreset(customPreset)
-        #expect(container.workbench.orchestration.sessionPreset == customPreset)
         await container.workbench.orchestration.loadOrchestration(for: sessionID)
-        #expect(container.workbench.orchestration.sessionPreset == customPreset)
-        #expect(container.services.turnOrchestrator.agentTreeRegistry.sessionPreset(in: sessionID) == customPreset)
-        let activeAgents = container.services.turnOrchestrator.agentTreeRegistry.activeAgents(in: sessionID)
-        #expect(activeAgents.contains(where: { $0.id == .defaultRoot }))
 
         let envelope = container.services.kernel.handoffBlackboard.publish(
             HandoffPublishRequest(
@@ -326,6 +309,32 @@ struct SquadAndHandoffsCompositionTests {
         await container.workbench.orchestration.loadOrchestration(for: secondSessionID)
         #expect(container.workbench.chatSession.activeHandoffChips.isEmpty)
         #expect(container.workbench.chatSession.activeSquadPlanRoster == nil)
+    }
+
+    @Test
+    func `setProjectMaxDelegationDepth persists to ProjectConfigStore and reloads`() async throws {
+        let (container, cleanup) = try makeIsolatedContainer()
+        defer { cleanup() }
+
+        let projectDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("af-depth-proj-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: projectDir) }
+
+        await container.bootstrap()
+        let added = try container.services.catalogService.registerOrUpdateProject(at: projectDir)
+        await container.workbench.projects.loadCatalog()
+        #expect(container.workbench.projects.projects.first(where: { $0.id == added.id })?.maxDelegationDepth == 1)
+
+        await container.workbench.projects.setProjectMaxDelegationDepth(id: added.id, maxDelegationDepth: 2)
+        #expect(container.workbench.projects.projects.first(where: { $0.id == added.id })?.maxDelegationDepth == 2)
+
+        let persisted = try container.services.projectConfigStore.loadProjectConfig(id: added.id)
+        #expect(persisted?.maxDelegationDepth == 2)
+
+        await container.workbench.projects.setProjectMaxDelegationDepth(id: added.id, maxDelegationDepth: 0)
+        let persistedZero = try container.services.projectConfigStore.loadProjectConfig(id: added.id)
+        #expect(persistedZero?.maxDelegationDepth == 0)
     }
 
     private func seedNonEmptySession(

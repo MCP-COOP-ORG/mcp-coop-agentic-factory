@@ -129,7 +129,6 @@ package final class OrchestrationHarnessDeckState {
     package var selectedHarnessAgentTag: AgentActorTag
     package var checkingHealthMCPServerIDs: Set<String>
     package var authenticatingMCPServerIDs: Set<String>
-    package var sessionPreset: SystemHarnessSessionPreset
 
     package init(snapshot: OrchestrationSnapshot = .empty) {
         let normalizedByAgent = Self.normalizedDisabledByAgent(from: snapshot)
@@ -150,7 +149,6 @@ package final class OrchestrationHarnessDeckState {
         self.selectedHarnessAgentTag = .defaultRoot
         self.checkingHealthMCPServerIDs = []
         self.authenticatingMCPServerIDs = []
-        self.sessionPreset = snapshot.sessionPreset
     }
 
     func apply(snapshot: OrchestrationSnapshot) {
@@ -169,7 +167,6 @@ package final class OrchestrationHarnessDeckState {
         mcpRibbonSnapshot = snapshot.mcpRibbonSnapshot
         mcpConnectorPresets = snapshot.mcpConnectorPresets
         configuredMCPSecretKeysByServerID = snapshot.configuredMCPSecretKeysByServerID
-        sessionPreset = snapshot.sessionPreset
     }
 
     func resetTransientSelections() {

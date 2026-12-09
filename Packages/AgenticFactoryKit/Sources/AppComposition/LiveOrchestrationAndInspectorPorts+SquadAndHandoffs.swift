@@ -6,29 +6,25 @@
 import Domain
 import EngineRuntime
 import Foundation
-import SystemHarness
 
 extension LiveOrchestrationAndInspectorPorts {
-    /// Снимок гидратации живого отряда, пресета сессии и лёгких чипов хэндоффов `#H-N`.
+    /// Снимок гидратации живого отряда и лёгких чипов хэндоффов `#H-N`.
     struct SquadAndHandoffsHydrationPayload: Sendable {
         let hiredAgents: [AgentInstanceDescriptor]
-        let sessionPreset: SystemHarnessSessionPreset
         let handoffChips: [HandoffChipProjection]
         let squadPlanRoster: SquadPlanRoster?
     }
 
-    /// Асинхронно гидратирует активных агентов дерева, пресет, чипы `#H-N` и план отряда вне `@MainActor`.
+    /// Асинхронно гидратирует активных агентов дерева, чипы `#H-N` и план отряда вне `@MainActor`.
     @concurrent
     static func loadSquadAndHandoffsOffMainActor(
         sessionID: UUID?,
         turnOrchestrator: RuntimeTurnOrchestrator,
         kernel: AgentKernel
     ) async -> SquadAndHandoffsHydrationPayload {
-        let defaultPreset = DefaultSystemHarnessProvider.shared.defaultSessionPreset
         guard let sessionID else {
             return SquadAndHandoffsHydrationPayload(
                 hiredAgents: [],
-                sessionPreset: defaultPreset,
                 handoffChips: [],
                 squadPlanRoster: nil
             )
@@ -38,14 +34,12 @@ extension LiveOrchestrationAndInspectorPorts {
             _ = try? await kernel.handoffBlackboard.replaySession(sessionID)
         }
         let hiredAgents = turnOrchestrator.agentTreeRegistry.activeAgents(in: sessionID)
-        let sessionPreset = turnOrchestrator.agentTreeRegistry.sessionPreset(in: sessionID) ?? defaultPreset
         let handoffChips = kernel.handoffBlackboard.chipProjections(sessionID: sessionID)
         let roster = turnOrchestrator.agentTreeRegistry.currentSquadRoster(sessionID: sessionID)
         let resolvedRoster: SquadPlanRoster? = roster.members.isEmpty ? nil : roster
 
         return SquadAndHandoffsHydrationPayload(
             hiredAgents: hiredAgents,
-            sessionPreset: sessionPreset,
             handoffChips: handoffChips,
             squadPlanRoster: resolvedRoster
         )
@@ -60,20 +54,6 @@ extension LiveOrchestrationAndInspectorPorts {
     ) async {
         guard let sessionID else { return }
         _ = await turnOrchestrator.dismissAgent(sessionID: sessionID, actorTag: agentID)
-    }
-
-    /// Инициализирует или обновляет стартовый пресет сессии в реестре дерева агентов вне `@MainActor`.
-    @concurrent
-    static func selectSessionPresetOffMainActor(
-        sessionID: UUID?,
-        preset: SystemHarnessSessionPreset,
-        turnOrchestrator: RuntimeTurnOrchestrator
-    ) async {
-        guard let sessionID else { return }
-        _ = turnOrchestrator.agentTreeRegistry.updateSessionPreset(
-            sessionID: sessionID,
-            preset: preset
-        )
     }
 
     /// Лениво загружает полный конверт `HandoffEnvelope` из `SessionHandoffBlackboard` вне `@MainActor`.

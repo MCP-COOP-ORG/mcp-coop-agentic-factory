@@ -44,12 +44,6 @@ package extension AppStrings {
             static let pipelineDismissAction = "squadHandoffs.pipeline.dismissAction"
             static let pipelineDismissTooltip = "squadHandoffs.pipeline.dismissTooltip"
 
-            static let harnessSessionPresetLabel = "squadHandoffs.harness.sessionPresetLabel"
-            static let harnessRootRoleLabel = "squadHandoffs.harness.rootRoleLabel"
-            static let harnessMaxDepthLabel = "squadHandoffs.harness.maxDepthLabel"
-            static let harnessRoleBlueprintsHeader = "squadHandoffs.harness.roleBlueprintsHeader"
-            static let harnessRoleBlueprintsCountFormat = "squadHandoffs.harness.roleBlueprintsCountFormat"
-
             static let chatSquadPlanTitle = "squadHandoffs.chat.squadPlanTitle"
             static let chatSquadPlanApproved = "squadHandoffs.chat.squadPlanApproved"
             static let chatSquadPlanDraft = "squadHandoffs.chat.squadPlanDraft"
@@ -186,28 +180,6 @@ package extension AppStrings {
 
         package static func pipelineDismissTooltip(manager: LanguageManager? = nil) -> String {
             tr(Keys.pipelineDismissTooltip, manager: manager)
-        }
-
-        // MARK: - Harness: пресет сессии и каталог чертежей ролей
-
-        package static func harnessSessionPresetLabel(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessSessionPresetLabel, manager: manager)
-        }
-
-        package static func harnessRootRoleLabel(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessRootRoleLabel, manager: manager)
-        }
-
-        package static func harnessMaxDepthLabel(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessMaxDepthLabel, manager: manager)
-        }
-
-        package static func harnessRoleBlueprintsHeader(manager: LanguageManager? = nil) -> String {
-            tr(Keys.harnessRoleBlueprintsHeader, manager: manager)
-        }
-
-        package static func harnessRoleBlueprintsCount(_ count: Int, manager: LanguageManager? = nil) -> String {
-            trFormat(Keys.harnessRoleBlueprintsCountFormat, manager: manager, count)
         }
 
         // MARK: - Chat: панель плана отряда и баннер Watchdog

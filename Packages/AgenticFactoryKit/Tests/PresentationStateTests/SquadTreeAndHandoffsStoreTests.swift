@@ -298,36 +298,4 @@ struct SquadTreeAndHandoffsStoreTests {
         #expect(store.loadedHandoffEnvelopesByID.isEmpty)
         #expect(store.loadingHandoffIDs.isEmpty)
     }
-
-    @Test
-    func `OrchestrationStore группирует чертежи ролей по департаментам и переключает sessionPreset`() async {
-        var selectedPresets: [SystemHarnessSessionPreset] = []
-        let store = OrchestrationStore(
-            activeSessionID: TestTokens.sessionOneID,
-            initialSnapshot: .previewSample,
-            port: OrchestrationActionPort(
-                harness: HarnessActionPort(
-                    selectSessionPreset: { _, preset in
-                        selectedPresets.append(preset)
-                    }
-                )
-            )
-        )
-
-        let groups = store.roleBlueprintsByDepartment
-        #expect(groups.contains { $0.department == .coordination })
-        #expect(groups.contains { $0.department == .engineering })
-        #expect(groups.contains { $0.department == .qaAndAudit })
-
-        let customPreset = SystemHarnessSessionPreset(
-            id: "compact-engineering",
-            displayName: "Compact Engineering",
-            rootRoleSlug: "coordinator",
-            availableRoleSlugs: ["coordinator", "implementer"],
-            maxDelegationDepth: 2
-        )
-        await store.selectSessionPreset(customPreset)
-        #expect(selectedPresets == [customPreset])
-        #expect(store.sessionPreset == customPreset)
-    }
 }

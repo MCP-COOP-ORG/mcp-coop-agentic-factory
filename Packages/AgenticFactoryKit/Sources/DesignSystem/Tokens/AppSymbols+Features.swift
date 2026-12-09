@@ -70,7 +70,6 @@ package nonisolated extension AppSymbols {
     static let handoffEnvelope = "envelope.fill"
     static let dismissAgent = "eject.fill"
     static let departmentTree = "list.bullet.indent"
-    static let sessionPreset = "checklist"
 
     // Диагностика и браузер
     static let artifactsAll = "tray"
@@ -131,7 +130,7 @@ package nonisolated extension AppSymbols {
         hook, telemetryChart, telemetryGauge, telemetryAgents, telemetryDollar,
         telemetrySpeed, telemetryCache, telemetryCooldown, telemetryFailover,
         arrowDown, readOnly, memoryChip, resetOverride, lock, save,
-        handoffEnvelope, dismissAgent, departmentTree, sessionPreset,
+        handoffEnvelope, dismissAgent, departmentTree,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactHandoff, artifactImage,
         actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,

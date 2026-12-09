@@ -176,6 +176,21 @@ extension LiveProjectsAndSettingsPorts {
     }
 
     @concurrent
+    nonisolated static func setProjectMaxDelegationDepthOffMainActor(
+        store: ProjectConfigStore,
+        projectID: UUID,
+        maxDelegationDepth: Int
+    ) async throws -> ProjectResourceConfig? {
+        guard var existing = try store.loadProjectConfig(id: projectID) else {
+            return nil
+        }
+        existing.maxDelegationDepth = maxDelegationDepth
+        existing.updatedAt = Date()
+        try store.saveProjectConfig(existing)
+        return existing
+    }
+
+    @concurrent
     nonisolated static func loadProjectConfigOffMainActor(
         store: ProjectConfigStore,
         projectID: UUID
