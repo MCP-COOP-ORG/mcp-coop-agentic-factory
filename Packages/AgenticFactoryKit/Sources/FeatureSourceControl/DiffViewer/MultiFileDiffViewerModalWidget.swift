@@ -107,7 +107,7 @@ package struct MultiFileDiffViewerModalWidget: View {
     private var fileSidebar: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                ForEach(sourceControlStore.changedFiles) { file in
+                ForEach(sourceControlStore.changedFiles, id: \.relativePath) { file in
                     ChangedFileRowView(
                         file: file,
                         languageManager: languageManager,
@@ -126,6 +126,7 @@ package struct MultiFileDiffViewerModalWidget: View {
                             }
                         }
                     )
+                    .equatable()
                 }
             }
             .padding(DSSpacing.sm)

@@ -233,6 +233,30 @@ package extension ChatSessionStore {
         activeVisibleUserMessageID = messageID
     }
 
+    /// Пересчитывает кэш пользовательских промптов для якорной полосы при изменении `messages`.
+    func rebuildAnchorRailPrompts() {
+        let nextPrompts: [ChatAnchorRailInput] = messages.compactMap { message in
+            guard message.role == .user else { return nil }
+            let trimmed = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let preview = trimmed.isEmpty ? message.firstLinePreview : trimmed
+            return ChatAnchorRailInput(id: message.id, preview: preview, timestamp: message.timestamp)
+        }
+        guard cachedAnchorRailPrompts != nextPrompts else { return }
+        cachedAnchorRailPrompts = nextPrompts
+        rebuildAnchorRailSegments()
+    }
+
+    /// Пересчитывает видимые сегменты якорной полосы при изменении промптов или активного сообщения.
+    func rebuildAnchorRailSegments() {
+        let nextSegments = ChatAnchorRailFoldEngine.buildSegments(
+            prompts: cachedAnchorRailPrompts,
+            activeMessageID: activeVisibleUserMessageID
+        )
+        if anchorRailSegments != nextSegments {
+            anchorRailSegments = nextSegments
+        }
+    }
+
     /// Запрашивает плавную прокрутку ленты к указанному пользовательскому промпту.
     func requestScrollToUserMessage(_ messageID: UUID) {
         scrollRequestTargetID = messageID

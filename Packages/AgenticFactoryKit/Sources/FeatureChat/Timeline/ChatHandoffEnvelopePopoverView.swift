@@ -153,17 +153,7 @@ struct ChatHandoffChipStripView: View {
                             inspectedHandoffID = inspectedHandoffID == chip.id ? nil : chip.id
                         }
                     )
-                    .popover(
-                        isPresented: Binding(
-                            get: { inspectedHandoffID == chip.id },
-                            set: { isPresented in
-                                if !isPresented, inspectedHandoffID == chip.id {
-                                    inspectedHandoffID = nil
-                                }
-                            }
-                        ),
-                        arrowEdge: .bottom
-                    ) {
+                    .dsLazyPopover(isPresented: popoverBinding(for: chip.id), arrowEdge: .bottom) {
                         ChatHandoffEnvelopePopoverView(
                             chip: chip,
                             sessionID: sessionID,
@@ -173,5 +163,16 @@ struct ChatHandoffChipStripView: View {
                 }
             }
         }
+    }
+
+    private func popoverBinding(for chipID: HandoffID) -> Binding<Bool> {
+        Binding(
+            get: { inspectedHandoffID == chipID },
+            set: { isPresented in
+                if !isPresented, inspectedHandoffID == chipID {
+                    inspectedHandoffID = nil
+                }
+            }
+        )
     }
 }

@@ -248,7 +248,7 @@ package struct SourceControlChangesWidget: View {
     private func uncommittedFilesScrollList(files: [AgentChangedFileItem]) -> some View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                ForEach(files) { file in
+                ForEach(files, id: \.relativePath) { file in
                     ChangedFileRowView(
                         file: file,
                         languageManager: languageManager,
@@ -265,12 +265,12 @@ package struct SourceControlChangesWidget: View {
                             }
                         }
                     )
+                    .equatable()
                 }
             }
             .padding(.trailing, DSSpacing.xxs)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .compositingGroup()
         .clipShape(Rectangle())
     }
 
@@ -312,7 +312,6 @@ package struct SourceControlChangesWidget: View {
                 .padding(.trailing, DSSpacing.xxs)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .compositingGroup()
             .clipShape(Rectangle())
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)

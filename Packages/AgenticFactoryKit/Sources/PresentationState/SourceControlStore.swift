@@ -17,7 +17,11 @@ package enum SourceControlSortOrder: String, CaseIterable, Sendable, Equatable {
 @Observable
 package final class SourceControlStore: SessionScopedStore {
     package private(set) var activeSessionID: UUID?
-    package private(set) var changedFiles: [AgentChangedFileItem]
+    package private(set) var changedFiles: [AgentChangedFileItem] {
+        didSet { rebuildFilteredChangedFiles() }
+    }
+
+    package private(set) var filteredChangedFiles: [AgentChangedFileItem]
     package private(set) var selectedChangeKindFilter: AgentChangeKind?
     package private(set) var sortOrder: SourceControlSortOrder = .path
     package private(set) var unpushedCommits: [AgentUnpushedCommitItem]
@@ -43,7 +47,9 @@ package final class SourceControlStore: SessionScopedStore {
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.activeSessionID = activeSessionID
-        self.changedFiles = AgentChangedFileItem.sortDeterministically(initialSnapshot.changedFiles)
+        let sortedFiles = AgentChangedFileItem.sortDeterministically(initialSnapshot.changedFiles)
+        self.changedFiles = sortedFiles
+        self.filteredChangedFiles = sortedFiles
         self.unpushedCommits = initialSnapshot.unpushedCommits
         self.branchName = initialSnapshot.branchName
         self.availableBranches = initialSnapshot.availableBranches
@@ -58,28 +64,44 @@ package final class SourceControlStore: SessionScopedStore {
     // MARK: - Намерения фильтрации и сортировки
 
     package func setChangeKindFilter(_ kind: AgentChangeKind?) {
+        guard selectedChangeKindFilter != kind else { return }
         selectedChangeKindFilter = kind
+        rebuildFilteredChangedFiles()
     }
 
     package func setSortOrder(_ order: SourceControlSortOrder) {
+        guard sortOrder != order else { return }
         sortOrder = order
+        rebuildFilteredChangedFiles()
     }
 
     // MARK: - Вычисляемые проекции дерева изменений
 
-    package var filteredChangedFiles: [AgentChangedFileItem] {
+    private func rebuildFilteredChangedFiles() {
         let filtered: [AgentChangedFileItem] = if let filter = selectedChangeKindFilter {
             changedFiles.filter { $0.kind == filter }
         } else {
             changedFiles
         }
 
-        switch sortOrder {
+        let resolved: [AgentChangedFileItem] = switch sortOrder {
         case .path:
-            return filtered
+            filtered
         case .mostChanged:
-            return filtered.sorted(by: Self.isMoreChanged)
+            filtered.sorted(by: Self.isMoreChanged)
         }
+
+        if !Self.hasEquivalentChangedFiles(filteredChangedFiles, resolved) {
+            filteredChangedFiles = resolved
+        }
+    }
+
+    private static func hasEquivalentChangedFiles(
+        _ lhs: [AgentChangedFileItem],
+        _ rhs: [AgentChangedFileItem]
+    ) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        return zip(lhs, rhs).allSatisfy { $0.hasEquivalentContent(to: $1) }
     }
 
     package var directoryTree: [AgentChangeDirectoryTreeNode] {
@@ -138,7 +160,7 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func applySnapshot(_ snapshot: SourceControlSnapshot) {
         let sortedFiles = AgentChangedFileItem.sortDeterministically(snapshot.changedFiles)
-        if changedFiles != sortedFiles {
+        if !Self.hasEquivalentChangedFiles(changedFiles, sortedFiles) {
             changedFiles = sortedFiles
         }
         if unpushedCommits != snapshot.unpushedCommits {

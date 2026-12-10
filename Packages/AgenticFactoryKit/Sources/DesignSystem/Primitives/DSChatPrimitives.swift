@@ -37,7 +37,6 @@ package nonisolated enum DSChatMetrics {
     package static let userBubbleCollapsedLineLimit: Int = 4
     package static let userBubbleCollapsedFadeHeight: CGFloat = 24
     package static let userActionFooterHeight: CGFloat = 24
-    package static let scrollEdgeFadeHeight: CGFloat = 18
     package static let timelineTopPadding: CGFloat = 28
     package static let timelineBottomPadding: CGFloat = 32
     package static let timelineBottomOverlayExtraPadding: CGFloat = 112
@@ -86,40 +85,10 @@ package nonisolated enum DSTaskRatingOption: Equatable, Sendable {
     case negative
 }
 
-/// Модификатор мягкого градиентного затухания верхнего и нижнего краёв прокручиваемой области.
-struct DSScrollEdgeFadeModifier: ViewModifier {
-    private let fadeHeight: CGFloat
-
-    init(fadeHeight: CGFloat = DSChatMetrics.scrollEdgeFadeHeight) {
-        self.fadeHeight = fadeHeight
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .mask {
-                VStack(spacing: .zero) {
-                    LinearGradient(
-                        colors: [.clear, .primary],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: fadeHeight)
-                    Color.primary
-                    LinearGradient(
-                        colors: [.primary, .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: fadeHeight)
-                }
-            }
-    }
-}
-
 package extension View {
-    /// Применяет мягкое затухание верхнего и нижнего краёв прокручиваемой ленты.
-    func dsScrollEdgeFade(height: CGFloat = DSChatMetrics.scrollEdgeFadeHeight) -> some View {
-        modifier(DSScrollEdgeFadeModifier(fadeHeight: height))
+    /// Применяет нативное мягкое затухание верхнего и нижнего краёв прокручиваемой ленты без offscreen-маски.
+    func dsScrollEdgeFade() -> some View {
+        scrollEdgeEffectStyle(.soft, for: .vertical)
     }
 
     /// Оформляет интерактивную строку-плашку на приподнятой поверхности с контуром и курсором руки.

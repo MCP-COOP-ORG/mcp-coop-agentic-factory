@@ -172,7 +172,10 @@ package struct ChatSessionActionPort {
 package final class ChatSessionStore {
     package internal(set) var activeManifest: AgentSessionManifest?
     package var selectedActorTag: AgentActorTag
-    package internal(set) var messages: [ConversationMessage]
+    package internal(set) var messages: [ConversationMessage] {
+        didSet { rebuildAnchorRailPrompts() }
+    }
+
     package internal(set) var events: [AgentSessionEvent]
     package internal(set) var activeStickyMode: SessionStickySlashMode?
     package internal(set) var activeLiveState: SessionLiveStateModel = .init()
@@ -181,7 +184,11 @@ package final class ChatSessionStore {
     package var isInteractiveOverlayMinimized: Bool = false
     package var collapsedStepGroupMessageIDs: Set<UUID> = []
     package var expandedStepIDs: Set<UUID> = []
-    package var activeVisibleUserMessageID: UUID?
+    package var activeVisibleUserMessageID: UUID? {
+        didSet { rebuildAnchorRailSegments() }
+    }
+
+    package internal(set) var anchorRailSegments: [ChatAnchorRailSegment] = []
     package var scrollRequestTargetID: UUID?
     package var scrollRequestNonce: Int = 0
     package var userSubmitScrollNonce: Int = 0
@@ -195,6 +202,7 @@ package final class ChatSessionStore {
     @ObservationIgnored var pendingHydrationEvents: [AgentSessionEvent] = []
     @ObservationIgnored var pendingHydrationEventIDs: Set<UUID> = []
     @ObservationIgnored var knownEventIDs: Set<UUID> = []
+    @ObservationIgnored var cachedAnchorRailPrompts: [ChatAnchorRailInput] = []
     @ObservationIgnored var activeTurnTokenBySessionID: [UUID: UUID] = [:]
     @ObservationIgnored var stickyDismissTaskBySessionID: [UUID: (id: UUID, task: Task<Void, Never>)] = [:]
     /// Хук уведомления каталога проектов об изменении множества сессий с активным ходом.
@@ -217,6 +225,7 @@ package final class ChatSessionStore {
         self.port = port
         self.formatError = formatError
         syncActiveLiveState()
+        rebuildAnchorRailPrompts()
     }
 
     // MARK: - Загрузка и переключение контекста сессии

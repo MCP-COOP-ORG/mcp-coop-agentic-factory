@@ -44,7 +44,6 @@ struct ProjectsFolderTreeView: View {
                 .animation(DSAnimation.panelSpring, value: projectsStore.expandedArchivedProjectIDs)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .compositingGroup()
             .clipShape(Rectangle())
         }
     }

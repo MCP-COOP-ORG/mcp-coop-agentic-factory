@@ -75,7 +75,6 @@ struct ConversationsListView: View {
                 .animation(DSAnimation.panelSpring, value: projectsStore.isStandaloneArchivedExpanded)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .compositingGroup()
             .clipShape(Rectangle())
         }
     }

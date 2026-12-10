@@ -216,56 +216,60 @@ package struct DSDestructiveConfirmIconButton<ExtraContent: View>: View {
             behavior: DSButtonBehavior(isActive: isPresented, tooltip: tooltip)
         )))
         .optionalAccessibilityIdentifier(buttonAccessibilityID)
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            DSPopoverContainer {
-                VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                    HStack(spacing: DSSpacing.xs) {
-                        Image(systemName: AppSymbols.statusError)
-                            .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
-                            .foregroundStyle(theme.statusError)
-                        Text(confirmTitle)
-                            .font(DSTypography.cardTitle)
-                            .foregroundStyle(theme.textPrimary)
-                    }
-
-                    Text(confirmMessage)
-                        .font(DSTypography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    extraContent()
-
-                    HStack(spacing: DSSpacing.md) {
-                        Spacer(minLength: 0)
-
-                        Button {
-                            isPresented = false
-                        } label: {
-                            DSButtonLabel(cancelTitle)
-                        }
-                        .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
-                        .optionalAccessibilityIdentifier(cancelAccessibilityID)
-
-                        Button {
-                            isPresented = false
-                            onConfirm()
-                        } label: {
-                            DSButtonLabel(confirmActionTitle)
-                        }
-                        .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-                        .optionalAccessibilityIdentifier(confirmAccessibilityID)
-                    }
-                }
-                .padding(DSSpacing.xs)
-            }
-            .accessibilityElement(children: .contain)
-            .optionalAccessibilityIdentifier(popoverAccessibilityID)
+        .dsLazyPopover(isPresented: $isPresented, arrowEdge: .bottom) {
+            confirmPopoverContent
         }
+    }
+
+    private var confirmPopoverContent: some View {
+        DSPopoverContainer {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                HStack(spacing: DSSpacing.xs) {
+                    Image(systemName: AppSymbols.statusError)
+                        .font(.system(size: DSControlMetrics.barIconSize, weight: .medium))
+                        .foregroundStyle(theme.statusError)
+                    Text(confirmTitle)
+                        .font(DSTypography.cardTitle)
+                        .foregroundStyle(theme.textPrimary)
+                }
+
+                Text(confirmMessage)
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                extraContent()
+
+                HStack(spacing: DSSpacing.md) {
+                    Spacer(minLength: 0)
+
+                    Button {
+                        isPresented = false
+                    } label: {
+                        DSButtonLabel(cancelTitle)
+                    }
+                    .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+                    .optionalAccessibilityIdentifier(cancelAccessibilityID)
+
+                    Button {
+                        isPresented = false
+                        onConfirm()
+                    } label: {
+                        DSButtonLabel(confirmActionTitle)
+                    }
+                    .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
+                    .optionalAccessibilityIdentifier(confirmAccessibilityID)
+                }
+            }
+            .padding(DSSpacing.xs)
+        }
+        .accessibilityElement(children: .contain)
+        .optionalAccessibilityIdentifier(popoverAccessibilityID)
     }
 }
 
 /// Отображение имени файла с оранжевой подсветкой расширения (`.swift`, `.md`, `.png`) в едином стиле сайдбара.
-package struct DSFileNameLabel: View {
+package struct DSFileNameLabel: View, Equatable {
     private enum Tokens {
         static let extensionDot: Character = "."
         static let pathSeparator: Character = "/"
@@ -273,15 +277,22 @@ package struct DSFileNameLabel: View {
 
     @Environment(\.theme) private var theme
 
-    private let fileName: String
+    private let stem: String
+    private let ext: String
     private let baseColor: Color
 
     package init(fileName: String, baseColor: Color) {
-        self.fileName = fileName
+        let parts = Self.splitFileName(fileName)
+        self.stem = parts.stem
+        self.ext = parts.ext
         self.baseColor = baseColor
     }
 
-    private var splitName: (stem: String, ext: String) {
+    package static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.stem == rhs.stem && lhs.ext == rhs.ext && lhs.baseColor == rhs.baseColor
+    }
+
+    private static func splitFileName(_ fileName: String) -> (stem: String, ext: String) {
         let searchStart = fileName.lastIndex(of: Tokens.pathSeparator)
             .map { fileName.index(after: $0) } ?? fileName.startIndex
         guard let dotIndex = fileName[searchStart...].lastIndex(of: Tokens.extensionDot),
@@ -292,20 +303,19 @@ package struct DSFileNameLabel: View {
     }
 
     package var body: some View {
-        let parts = splitName
-        if parts.ext.isEmpty {
-            Text(verbatim: parts.stem)
+        if ext.isEmpty {
+            Text(verbatim: stem)
                 .foregroundStyle(baseColor)
         } else {
-            Text(attributedFileName(stem: parts.stem, ext: parts.ext))
+            HStack(spacing: .zero) {
+                Text(verbatim: stem)
+                    .foregroundStyle(baseColor)
+                    .truncationMode(.middle)
+                Text(verbatim: ext)
+                    .foregroundStyle(theme.statusWarning)
+                    .fixedSize()
+            }
+            .lineLimit(1)
         }
-    }
-
-    private func attributedFileName(stem: String, ext: String) -> AttributedString {
-        var stemPart = AttributedString(stem)
-        stemPart.foregroundColor = baseColor
-        var extPart = AttributedString(ext)
-        extPart.foregroundColor = theme.statusWarning
-        return stemPart + extPart
     }
 }

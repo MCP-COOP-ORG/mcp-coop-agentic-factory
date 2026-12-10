@@ -104,6 +104,16 @@ package struct AgentChangedFileItem: InspectorRuntimeSyncableItem, Sendable, Equ
         mergingUpdatedState(from: updated)
     }
 
+    /// Проверяет содержательную эквивалентность файла без учёта синтетического `id` и `timestamp`.
+    package func hasEquivalentContent(to other: Self) -> Bool {
+        relativePath == other.relativePath &&
+            kind == other.kind &&
+            addedLines == other.addedLines &&
+            deletedLines == other.deletedLines &&
+            actorTag == other.actorTag &&
+            workspaceRootPath == other.workspaceRootPath
+    }
+
     /// Детерминированно сортирует файлы по алфавиту относительного пути с детерминированным тай-брейком по `id`.
     package static func sortDeterministically(_ files: [AgentChangedFileItem]) -> [AgentChangedFileItem] {
         files.sorted { lhs, rhs in

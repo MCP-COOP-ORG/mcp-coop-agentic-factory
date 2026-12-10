@@ -73,7 +73,7 @@ struct HarnessEntityTileAndPopoverView: View {
                 }
             )
         }
-        .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
+        .dsLazyPopover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
             passportPopoverContent
         }
         .accessibilityIdentifier(AppAccessibilityIDs.HarnessDeck.entityTile(entity.id))

@@ -68,7 +68,7 @@ struct RevertConfirmButton: View {
 
 /// Компактная строка изменённого файла: статус-иконка A/M/D, имя файла с оранжевым расширением, дельта строк и кнопка
 /// отката. Единый компонент для панели изменений и сайдбара Diff Viewer.
-struct ChangedFileRowView: View {
+struct ChangedFileRowView: View, Equatable {
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
@@ -78,6 +78,14 @@ struct ChangedFileRowView: View {
     var accessibilityID: String?
     let onSelect: () -> Void
     let onRevert: () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.file.id == rhs.file.id &&
+            lhs.file.hasEquivalentContent(to: rhs.file) &&
+            lhs.isSelected == rhs.isSelected &&
+            lhs.accessibilityID == rhs.accessibilityID &&
+            lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -118,11 +126,10 @@ struct ChangedFileRowView: View {
         .background(
             RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
                 .fill(isSelected ? theme.surfaceSelected : (isHovered ? theme.surfaceHover : .clear))
+                .animation(DSAnimation.hover, value: isHovered)
         )
         .onHover { hovering in
-            withAnimation(DSAnimation.hover) {
-                isHovered = hovering
-            }
+            isHovered = hovering
         }
         .optionalHelp(file.relativePath)
         .accessibilityIdentifier(accessibilityID ?? AppAccessibilityIDs.SourceControl.fileRow(file.relativePath))

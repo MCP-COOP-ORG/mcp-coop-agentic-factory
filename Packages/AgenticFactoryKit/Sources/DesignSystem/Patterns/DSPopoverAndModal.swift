@@ -362,3 +362,20 @@ package struct DSPopoverOptionRow: View {
         .optionalAccessibilityIdentifier(accessibilityID)
     }
 }
+
+package extension View {
+    /// Монтирует системный `.popover` лениво только при активном `isPresented`, снижая нагрузку на `AttributeGraph`
+    /// списков.
+    func dsLazyPopover(
+        isPresented: Binding<Bool>,
+        arrowEdge: Edge = .bottom,
+        @ViewBuilder content: @escaping () -> some View
+    ) -> some View {
+        background {
+            if isPresented.wrappedValue {
+                Color.clear
+                    .popover(isPresented: isPresented, arrowEdge: arrowEdge, content: content)
+            }
+        }
+    }
+}

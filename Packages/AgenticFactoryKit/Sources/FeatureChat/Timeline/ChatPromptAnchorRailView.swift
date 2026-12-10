@@ -46,27 +46,13 @@ package struct ChatPromptAnchorRailView: View {
         injectedLanguageManager ?? .shared
     }
 
-    private func computeSegments() -> [ChatAnchorRailSegment] {
-        let prompts = chatSession.messages
-            .filter { $0.role == .user }
-            .map { message in
-                let trimmed = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                let preview = trimmed.isEmpty ? message.firstLinePreview : trimmed
-                return ChatAnchorRailInput(id: message.id, preview: preview, timestamp: message.timestamp)
-            }
-        return ChatAnchorRailFoldEngine.buildSegments(
-            prompts: prompts,
-            activeMessageID: chatSession.activeVisibleUserMessageID
-        )
-    }
-
     private func activeHoveredSegment(in segments: [ChatAnchorRailSegment]) -> ChatAnchorRailSegment? {
         guard let hoveredSegmentID else { return nil }
         return segments.first { $0.id == hoveredSegmentID }
     }
 
     package var body: some View {
-        let segments = computeSegments()
+        let segments = chatSession.anchorRailSegments
         if !segments.isEmpty {
             VStack(spacing: DSChatMetrics.anchorRailSpacing) {
                 ForEach(segments) { segment in
