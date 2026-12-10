@@ -513,26 +513,24 @@ def _check_cross_target_package_visibility(issues):
                     if ext_depth <= 0:
                         in_pkg_ext = False
                 i += 1
-        target_texts[t] = "\n".join(chunks)
-        target_api_sig_texts[t] = "\n".join(sig_chunks)
+        target_texts[t] = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", "\n".join(chunks)))
+        target_api_sig_texts[t] = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", "\n".join(sig_chunks)))
 
-    external_chunks = []
+    external_idents = set()
+    ident_re = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
     for f in sorted(
         glob.glob(os.path.join(APP_DIR, "**/*.swift"), recursive=True)
         + glob.glob(os.path.join(TESTS_DIR, "**/*.swift"), recursive=True)
     ):
-        external_chunks.append(
-            "\n".join(re.sub(r"//.*", "", ln) for ln in open(f, encoding="utf-8").read().splitlines())
-        )
-    app_and_tests_text = "\n".join(external_chunks)
+        cleaned = "\n".join(re.sub(r"//.*", "", ln) for ln in open(f, encoding="utf-8").read().splitlines())
+        external_idents.update(ident_re.findall(cleaned))
 
     for decl_target, rel, idx, type_name in decls:
-        pat = re.compile(rf"\b{re.escape(type_name)}\b")
-        if pat.search(app_and_tests_text):
+        if type_name in external_idents:
             continue
-        if any(pat.search(txt) for t, txt in target_texts.items() if t != decl_target):
+        if any(type_name in idents for t, idents in target_texts.items() if t != decl_target):
             continue
-        if pat.search(target_api_sig_texts[decl_target]):
+        if type_name in target_api_sig_texts[decl_target]:
             continue
         _issue(issues, rel, idx, "REDUNDANT_PACKAGE_VISIBILITY", f"{type_name} only used inside {decl_target}")
 

@@ -9,6 +9,8 @@ package import Foundation
 /// Консистентный срез всех пользовательских настроек, каталога моделей и доступных IDE.
 package struct SettingsSnapshot: Equatable {
     package var themeMode: AppThemeMode
+    package var lightThemeVariant: AppLightThemeVariant
+    package var darkThemeVariant: AppDarkThemeVariant
     package var languageCode: AppLanguageCode
     package var engineeringMode: AgentEngineeringMode
     package var contextGraphMode: AgentContextGraphMode
@@ -28,6 +30,8 @@ package struct SettingsSnapshot: Equatable {
 
     package init(
         themeMode: AppThemeMode = .system,
+        lightThemeVariant: AppLightThemeVariant = .defaultValue,
+        darkThemeVariant: AppDarkThemeVariant = .defaultValue,
         languageCode: AppLanguageCode = .system,
         engineeringMode: AgentEngineeringMode = .graph,
         contextGraphMode: AgentContextGraphMode = .enabled,
@@ -46,6 +50,8 @@ package struct SettingsSnapshot: Equatable {
         evalGoldenCases: [EvalGoldenCase] = []
     ) {
         self.themeMode = themeMode
+        self.lightThemeVariant = lightThemeVariant
+        self.darkThemeVariant = darkThemeVariant
         self.languageCode = languageCode
         self.engineeringMode = engineeringMode
         self.contextGraphMode = contextGraphMode
@@ -88,6 +94,8 @@ package struct SettingsSnapshot: Equatable {
 package struct SettingsActionPort {
     package var loadSettings: @MainActor () async throws -> SettingsSnapshot
     package var saveThemeMode: @MainActor (AppThemeMode) async throws -> Void
+    package var saveLightThemeVariant: @MainActor (AppLightThemeVariant) async throws -> Void
+    package var saveDarkThemeVariant: @MainActor (AppDarkThemeVariant) async throws -> Void
     package var saveLanguageCode: @MainActor (AppLanguageCode) async throws -> Void
     package var saveEngineeringMode: @MainActor (AgentEngineeringMode) async throws -> Void
     package var saveContextGraphMode: @MainActor (AgentContextGraphMode) async throws -> Void
@@ -123,6 +131,8 @@ package struct SettingsActionPort {
     package init(
         loadSettings: @escaping @MainActor () async throws -> SettingsSnapshot = { .empty },
         saveThemeMode: @escaping @MainActor (AppThemeMode) async throws -> Void = { _ in },
+        saveLightThemeVariant: @escaping @MainActor (AppLightThemeVariant) async throws -> Void = { _ in },
+        saveDarkThemeVariant: @escaping @MainActor (AppDarkThemeVariant) async throws -> Void = { _ in },
         saveLanguageCode: @escaping @MainActor (AppLanguageCode) async throws -> Void = { _ in },
         saveEngineeringMode: @escaping @MainActor (AgentEngineeringMode) async throws -> Void = { _ in },
         saveContextGraphMode: @escaping @MainActor (AgentContextGraphMode) async throws -> Void = { _ in },
@@ -172,6 +182,8 @@ package struct SettingsActionPort {
     ) {
         self.loadSettings = loadSettings
         self.saveThemeMode = saveThemeMode
+        self.saveLightThemeVariant = saveLightThemeVariant
+        self.saveDarkThemeVariant = saveDarkThemeVariant
         self.saveLanguageCode = saveLanguageCode
         self.saveEngineeringMode = saveEngineeringMode
         self.saveContextGraphMode = saveContextGraphMode

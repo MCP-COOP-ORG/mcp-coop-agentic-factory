@@ -16,6 +16,8 @@ package final class AppProfileStore: AppProfileStoring {
     /// Типизированные ключи профиля настроек с сохранением обратной совместимости схемы `UserDefaults`.
     enum StorageKey: String, CaseIterable, Sendable {
         case themeType = "app.profile.themeType"
+        case lightThemeVariant = "app.profile.lightThemeVariant"
+        case darkThemeVariant = "app.profile.darkThemeVariant"
         case language = "app.profile.language"
         case engineeringMode = "app.profile.engineeringMode"
         case contextGraphMode = "app.profile.contextGraphMode"
@@ -63,6 +65,16 @@ package final class AppProfileStore: AppProfileStoring {
                 handle.defaults.set(newValue.rawValue, forKey: StorageKey.themeType.rawValue)
             }
         }
+    }
+
+    package var lightThemeVariant: AppLightThemeVariant {
+        get { readRawRepresentable(forKey: .lightThemeVariant, default: .defaultValue) }
+        set { writeRawRepresentable(newValue, forKey: .lightThemeVariant) }
+    }
+
+    package var darkThemeVariant: AppDarkThemeVariant {
+        get { readRawRepresentable(forKey: .darkThemeVariant, default: .defaultValue) }
+        set { writeRawRepresentable(newValue, forKey: .darkThemeVariant) }
     }
 
     package var languageCode: AppLanguageCode {

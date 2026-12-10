@@ -385,4 +385,41 @@ struct ModalAndSettingsStoresTests {
         #expect(container.modalRouter.pendingEscalation == nil)
         #expect(container.modalRouter.escalationQueueCount == 0)
     }
+
+    @Test
+    func `SettingsStore persists light and dark theme variants with rollback on failure`() async {
+        final class VariantHarness {
+            var savedLight: [AppLightThemeVariant] = []
+            var savedDark: [AppDarkThemeVariant] = []
+            var shouldFailDarkSave = true
+        }
+        let harness = VariantHarness()
+
+        var port = SettingsActionPort.noop
+        port.saveLightThemeVariant = { harness.savedLight.append($0) }
+        port.saveDarkThemeVariant = { variant in
+            if harness.shouldFailDarkSave {
+                throw SimulatedSettingsFailure(message: ModalAndSettingsTestTokens.persistenceFailureText)
+            }
+            harness.savedDark.append(variant)
+        }
+
+        let store = SettingsStore(port: port)
+        #expect(store.lightThemeVariant == .classic)
+        #expect(store.darkThemeVariant == .warmGraphite)
+
+        await store.setLightThemeVariant(.parchment)
+        #expect(store.lightThemeVariant == .parchment)
+        #expect(harness.savedLight == [.parchment])
+
+        await store.setDarkThemeVariant(.blueprint)
+        #expect(store.darkThemeVariant == .warmGraphite)
+        #expect(store.lastErrorMessage == ModalAndSettingsTestTokens.persistenceFailureText)
+
+        harness.shouldFailDarkSave = false
+        await store.setDarkThemeVariant(.blueprint)
+        #expect(store.darkThemeVariant == .blueprint)
+        #expect(harness.savedDark == [.blueprint])
+        #expect(store.lastErrorMessage == nil)
+    }
 }

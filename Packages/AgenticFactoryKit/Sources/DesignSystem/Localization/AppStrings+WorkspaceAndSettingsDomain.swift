@@ -11,6 +11,10 @@ package extension AppStrings {
         static let themeSystemKey = "domain.theme.system.title"
         static let themeLightKey = "domain.theme.light.title"
         static let themeDarkKey = "domain.theme.dark.title"
+        static let lightVariantClassicKey = "domain.theme.lightVariant.classic.title"
+        static let lightVariantParchmentKey = "domain.theme.lightVariant.parchment.title"
+        static let darkVariantWarmGraphiteKey = "domain.theme.darkVariant.warmGraphite.title"
+        static let darkVariantBlueprintKey = "domain.theme.darkVariant.blueprint.title"
         static let isolationDirectTitleKey = "domain.isolation.directCheckout.title"
         static let isolationSnapshotTitleKey = "domain.isolation.isolatedSnapshot.title"
         static let isolationDirectBadgeKey = "domain.isolation.directCheckout.badge"
@@ -57,6 +61,36 @@ package extension AppStrings {
         case .dark:
             tr(
                 WorkspaceSettingsDomainTokens.themeDarkKey,
+                manager: manager
+            )
+        }
+    }
+
+    static func lightThemeVariantTitle(_ variant: AppLightThemeVariant, manager: LanguageManager? = nil) -> String {
+        switch variant {
+        case .classic:
+            tr(
+                WorkspaceSettingsDomainTokens.lightVariantClassicKey,
+                manager: manager
+            )
+        case .parchment:
+            tr(
+                WorkspaceSettingsDomainTokens.lightVariantParchmentKey,
+                manager: manager
+            )
+        }
+    }
+
+    static func darkThemeVariantTitle(_ variant: AppDarkThemeVariant, manager: LanguageManager? = nil) -> String {
+        switch variant {
+        case .warmGraphite:
+            tr(
+                WorkspaceSettingsDomainTokens.darkVariantWarmGraphiteKey,
+                manager: manager
+            )
+        case .blueprint:
+            tr(
+                WorkspaceSettingsDomainTokens.darkVariantBlueprintKey,
                 manager: manager
             )
         }

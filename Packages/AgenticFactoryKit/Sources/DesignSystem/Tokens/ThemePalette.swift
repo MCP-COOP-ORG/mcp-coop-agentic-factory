@@ -140,6 +140,22 @@ package struct ThemePalette: Sendable, Equatable {
 }
 
 package extension ThemePalette {
+    /// Возвращает светлую палитру для выбранного варианта светлой темы.
+    static func lightPalette(for variant: AppLightThemeVariant) -> ThemePalette {
+        switch variant {
+        case .classic: .light
+        case .parchment: .parchment
+        }
+    }
+
+    /// Возвращает тёмную палитру для выбранного варианта тёмной темы.
+    static func darkPalette(for variant: AppDarkThemeVariant) -> ThemePalette {
+        switch variant {
+        case .warmGraphite: .warmGraphite
+        case .blueprint: .blueprint
+        }
+    }
+
     /// Возвращает основной цвет текста/иконки для переданного семантического тона.
     func toneColor(for tone: DSTone) -> Color {
         switch tone {

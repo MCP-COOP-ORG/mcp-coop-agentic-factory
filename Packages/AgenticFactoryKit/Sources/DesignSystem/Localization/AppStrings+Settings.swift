@@ -13,6 +13,8 @@ package extension AppStrings {
             static let appearanceTitle = "settings.appearance.title"
             static let appearanceSubtitle = "settings.appearance.subtitle"
             static let themeLabel = "settings.appearance.themeLabel"
+            static let lightPaletteLabel = "settings.appearance.lightPaletteLabel"
+            static let darkPaletteLabel = "settings.appearance.darkPaletteLabel"
             static let languageLabel = "settings.appearance.languageLabel"
             static let externalIDELabel = "settings.appearance.externalIDE.label"
             static let externalIDENone = "settings.appearance.externalIDE.none"
@@ -100,6 +102,14 @@ package extension AppStrings {
 
         package static func themeLabel(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(Keys.themeLabel, manager: manager)
+        }
+
+        package static func lightPaletteLabel(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.lightPaletteLabel, manager: manager)
+        }
+
+        package static func darkPaletteLabel(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.darkPaletteLabel, manager: manager)
         }
 
         package static func languageLabel(manager: LanguageManager? = nil) -> String {

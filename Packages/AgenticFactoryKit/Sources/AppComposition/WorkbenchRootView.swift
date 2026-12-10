@@ -30,7 +30,11 @@ public struct WorkbenchRootView: View {
     public var body: some View {
         let manager = container.languageManager
         let workbench = container.workbench
-        let activePalette = appearanceObserver.resolvedPalette(for: workbench.settings.themeMode)
+        let activePalette = appearanceObserver.resolvedPalette(
+            for: workbench.settings.themeMode,
+            lightVariant: workbench.settings.lightThemeVariant,
+            darkVariant: workbench.settings.darkThemeVariant
+        )
 
         let bottomSlotSelection = Binding<WorkbenchCenterBottomTab>(
             get: { workbench.promptComposer.bottomInputMode == .terminal ? .terminal : .prompt },

@@ -21,6 +21,15 @@ package extension AppAccessibilityIDs {
 
         package static let themeControl = scopedID("settings", "themeControl")
         package static let languageControl = scopedID("settings", "languageControl")
+
+        package static func lightThemeVariantButton(_ variant: AppLightThemeVariant) -> String {
+            scopedID("settings", "lightThemeVariant.\(variant.rawValue)")
+        }
+
+        package static func darkThemeVariantButton(_ variant: AppDarkThemeVariant) -> String {
+            scopedID("settings", "darkThemeVariant.\(variant.rawValue)")
+        }
+
         package static let externalIDEPopoverButton = scopedID("settings", "externalIDEPopoverButton")
         package static let externalIDEPopover = scopedID("settings", "externalIDEPopover")
         package static let refreshIDEsButton = scopedID("settings", "refreshIDEsButton")

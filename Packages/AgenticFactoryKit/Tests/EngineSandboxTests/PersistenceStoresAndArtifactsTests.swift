@@ -98,6 +98,28 @@ struct PersistenceStoresAndArtifactsTests {
         #expect(reloaded.externalIDE == nil)
     }
 
+    @Test
+    func `AppProfileStore persists and resets light and dark theme variants`() throws {
+        let suiteName = "\(Fixtures.defaultsSuitePrefix).themeVariants.\(UUID().uuidString)"
+        let isolatedDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let store = AppProfileStore(userDefaults: isolatedDefaults)
+        #expect(store.lightThemeVariant == .classic)
+        #expect(store.darkThemeVariant == .warmGraphite)
+
+        store.lightThemeVariant = .parchment
+        store.darkThemeVariant = .blueprint
+
+        let reloaded = AppProfileStore(userDefaults: isolatedDefaults)
+        #expect(reloaded.lightThemeVariant == .parchment)
+        #expect(reloaded.darkThemeVariant == .blueprint)
+
+        reloaded.resetToDefaults()
+        #expect(reloaded.lightThemeVariant == .classic)
+        #expect(reloaded.darkThemeVariant == .warmGraphite)
+    }
+
     // MARK: - 2. AgentCatalogStore, ModelCatalogStore, ProjectConfigStore
 
     @Test

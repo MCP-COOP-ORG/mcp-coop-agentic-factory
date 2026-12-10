@@ -25,6 +25,32 @@ package enum AppThemeMode: String, Sendable, Equatable, Hashable, CaseIterable, 
     }
 }
 
+/// Вариант светлой цветовой палитры приложения.
+package enum AppLightThemeVariant: String, Sendable, Equatable, Hashable, Codable, CaseIterable, Identifiable {
+    case classic = "light"
+    case parchment
+
+    /// Значение по умолчанию для новых и унаследованных профилей.
+    package static let defaultValue: Self = .classic
+
+    package var id: String {
+        rawValue
+    }
+}
+
+/// Вариант тёмной цветовой палитры приложения.
+package enum AppDarkThemeVariant: String, Sendable, Equatable, Hashable, Codable, CaseIterable, Identifiable {
+    case warmGraphite
+    case blueprint
+
+    /// Значение по умолчанию для новых и унаследованных профилей.
+    package static let defaultValue: Self = .warmGraphite
+
+    package var id: String {
+        rawValue
+    }
+}
+
 extension AppThemeMode: Codable {
     package init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()

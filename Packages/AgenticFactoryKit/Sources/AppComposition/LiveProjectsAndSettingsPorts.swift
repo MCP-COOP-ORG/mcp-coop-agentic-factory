@@ -62,6 +62,12 @@ package enum LiveProjectsAndSettingsPorts {
             saveThemeMode: { mode in
                 services.profileStore.themeMode = mode
             },
+            saveLightThemeVariant: { variant in
+                services.profileStore.lightThemeVariant = variant
+            },
+            saveDarkThemeVariant: { variant in
+                services.profileStore.darkThemeVariant = variant
+            },
             saveLanguageCode: { code in
                 services.profileStore.languageCode = code
                 services.languageManager.currentLanguage = code
@@ -146,6 +152,8 @@ package enum LiveProjectsAndSettingsPorts {
 
         return SettingsSnapshot(
             themeMode: profile.themeMode,
+            lightThemeVariant: profile.lightThemeVariant,
+            darkThemeVariant: profile.darkThemeVariant,
             languageCode: profile.languageCode,
             engineeringMode: profile.engineeringMode,
             contextGraphMode: profile.contextGraphMode,

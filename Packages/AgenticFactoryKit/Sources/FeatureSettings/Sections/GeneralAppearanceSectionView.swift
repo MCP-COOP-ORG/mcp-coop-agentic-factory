@@ -100,6 +100,14 @@ struct GeneralAppearanceSectionView: View {
                         )
                     }
 
+                    if showsLightPalettePicker {
+                        lightPalettePickerRow
+                    }
+
+                    if showsDarkPalettePicker {
+                        darkPalettePickerRow
+                    }
+
                     DSDivider()
 
                     SettingsCompactRow(title: AppStrings.Settings.languageLabel(manager: languageManager)) {
@@ -118,6 +126,52 @@ struct GeneralAppearanceSectionView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var showsLightPalettePicker: Bool {
+        settingsStore.themeMode == .light || settingsStore.themeMode == .system
+    }
+
+    private var showsDarkPalettePicker: Bool {
+        settingsStore.themeMode == .dark || settingsStore.themeMode == .system
+    }
+
+    private var lightPalettePickerRow: some View {
+        SettingsCompactRow(title: AppStrings.Settings.lightPaletteLabel(manager: languageManager)) {
+            HStack(spacing: DSSpacing.xs) {
+                ForEach(AppLightThemeVariant.allCases) { variant in
+                    let palette = ThemePalette.lightPalette(for: variant)
+                    ThemePaletteSwatchChip(
+                        title: AppStrings.lightThemeVariantTitle(variant, manager: languageManager),
+                        surfaceColor: palette.surfaceWindow,
+                        accentColor: palette.accentPrimary,
+                        isSelected: settingsStore.lightThemeVariant == variant,
+                        accessibilityID: AppAccessibilityIDs.Settings.lightThemeVariantButton(variant)
+                    ) {
+                        Task { await settingsStore.setLightThemeVariant(variant) }
+                    }
+                }
+            }
+        }
+    }
+
+    private var darkPalettePickerRow: some View {
+        SettingsCompactRow(title: AppStrings.Settings.darkPaletteLabel(manager: languageManager)) {
+            HStack(spacing: DSSpacing.xs) {
+                ForEach(AppDarkThemeVariant.allCases) { variant in
+                    let palette = ThemePalette.darkPalette(for: variant)
+                    ThemePaletteSwatchChip(
+                        title: AppStrings.darkThemeVariantTitle(variant, manager: languageManager),
+                        surfaceColor: palette.surfaceWindow,
+                        accentColor: palette.accentPrimary,
+                        isSelected: settingsStore.darkThemeVariant == variant,
+                        accessibilityID: AppAccessibilityIDs.Settings.darkThemeVariantButton(variant)
+                    ) {
+                        Task { await settingsStore.setDarkThemeVariant(variant) }
+                    }
+                }
             }
         }
     }
@@ -241,5 +295,88 @@ struct ConversationsSettingsSectionView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+/// Компактный чип выбора подтемы с двухцветным кружком-свотчем (поверхность + акцент) и подписью.
+private struct ThemePaletteSwatchChip: View {
+    private enum SwatchTokens {
+        static let circleDiameter: CGFloat = 15
+        static let horizontalPadding: CGFloat = 10
+        static let verticalPadding: CGFloat = 5
+    }
+
+    @Environment(\.theme) private var theme
+    @State private var isHovered = false
+
+    let title: String
+    let surfaceColor: Color
+    let accentColor: Color
+    let isSelected: Bool
+    let accessibilityID: String
+    let action: () -> Void
+
+    private var backgroundColor: Color {
+        if isSelected {
+            return theme.surfaceSelected
+        }
+        return isHovered ? theme.surfaceHover : theme.surfaceElevated
+    }
+
+    private var borderColor: Color {
+        if isSelected {
+            return theme.accentPrimary
+        }
+        return isHovered ? theme.borderHover : theme.borderSubtle
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DSSpacing.xs) {
+                splitSwatchCircle
+                Text(title)
+                    .font(DSTypography.caption.weight(isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? theme.textPrimary : theme.textSecondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, SwatchTokens.horizontalPadding)
+            .padding(.vertical, SwatchTokens.verticalPadding)
+            .background(Capsule().fill(backgroundColor))
+            .overlay(
+                Capsule()
+                    .strokeBorder(borderColor, lineWidth: isSelected ? DSStroke.focused : DSStroke.subtle)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .pointingHandCursor()
+        .onHover { isHovered = $0 }
+        .accessibilityIdentifier(accessibilityID)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    private var splitSwatchCircle: some View {
+        ZStack {
+            Circle().fill(surfaceColor)
+            DiagonalHalfCircleShape()
+                .fill(accentColor)
+                .clipShape(Circle())
+            Circle()
+                .strokeBorder(theme.borderStrong.opacity(DSOpacity.borderTint), lineWidth: DSStroke.subtle)
+        }
+        .frame(width: SwatchTokens.circleDiameter, height: SwatchTokens.circleDiameter)
+    }
+}
+
+/// Нижняя правая диагональная половина для двухцветного кружка-свотча палитры.
+private nonisolated struct DiagonalHalfCircleShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }

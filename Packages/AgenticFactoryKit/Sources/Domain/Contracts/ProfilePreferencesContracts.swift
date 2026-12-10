@@ -9,6 +9,8 @@ package import Foundation
 /// проверять `isHookDigestTrusted(_:)` напрямую).
 package protocol AppProfileStoring: AnyObject, Sendable {
     var themeMode: AppThemeMode { get set }
+    var lightThemeVariant: AppLightThemeVariant { get set }
+    var darkThemeVariant: AppDarkThemeVariant { get set }
     var languageCode: AppLanguageCode { get set }
     var engineeringMode: AgentEngineeringMode { get set }
     var contextGraphMode: AgentContextGraphMode { get set }
@@ -26,6 +28,16 @@ package extension AppProfileStoring {
     var themeType: AppThemeMode {
         get { themeMode }
         set { themeMode = newValue }
+    }
+
+    var lightThemeVariant: AppLightThemeVariant {
+        get { .defaultValue }
+        set { _ = newValue }
+    }
+
+    var darkThemeVariant: AppDarkThemeVariant {
+        get { .defaultValue }
+        set { _ = newValue }
     }
 
     var language: AppLanguageCode {

@@ -23,15 +23,21 @@ package final class SystemAppearanceObserver {
         startObservingSystemAppearance()
     }
 
-    /// Вычисляет активную палитру `ThemePalette` для переданного `AppThemeMode` из настроек.
-    package func resolvedPalette(for mode: AppThemeMode) -> ThemePalette {
+    /// Вычисляет активную палитру `ThemePalette` для переданного режима и выбранных светлого/тёмного вариантов.
+    package func resolvedPalette(
+        for mode: AppThemeMode,
+        lightVariant: AppLightThemeVariant = .defaultValue,
+        darkVariant: AppDarkThemeVariant = .defaultValue
+    ) -> ThemePalette {
         switch mode {
         case .system:
-            systemColorScheme == .light ? .light : .warmGraphite
+            systemColorScheme == .light
+                ? ThemePalette.lightPalette(for: lightVariant)
+                : ThemePalette.darkPalette(for: darkVariant)
         case .light:
-            .light
+            ThemePalette.lightPalette(for: lightVariant)
         case .dark:
-            .warmGraphite
+            ThemePalette.darkPalette(for: darkVariant)
         }
     }
 

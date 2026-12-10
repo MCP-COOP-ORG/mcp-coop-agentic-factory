@@ -3021,6 +3021,42 @@
         }
       }
     },
+    "domain.theme.darkVariant.blueprint.title": {
+      "comment": "Display title for Blueprint dark theme variant",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blueprint"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чертёж"
+          }
+        }
+      }
+    },
+    "domain.theme.darkVariant.warmGraphite.title": {
+      "comment": "Display title for Warm Graphite dark theme variant",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Графит"
+          }
+        }
+      }
+    },
     "domain.theme.light.title": {
       "comment": "App theme option: light appearance",
       "extractionState": "manual",
@@ -3035,6 +3071,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Светлая"
+          }
+        }
+      }
+    },
+    "domain.theme.lightVariant.classic.title": {
+      "comment": "Display title for Classic light theme variant",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Классическая"
+          }
+        }
+      }
+    },
+    "domain.theme.lightVariant.parchment.title": {
+      "comment": "Display title for Parchment light theme variant",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parchment"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пергамент"
           }
         }
       }
@@ -9427,6 +9499,24 @@
         }
       }
     },
+    "settings.appearance.darkPaletteLabel": {
+      "comment": "Label for the dark theme palette picker row in Appearance settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark Palette"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тёмная палитра"
+          }
+        }
+      }
+    },
     "settings.appearance.externalIDE.chooseApp": {
       "comment": "Menu item to pick custom application from disk in Appearance settings",
       "extractionState": "manual",
@@ -9512,6 +9602,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Язык"
+          }
+        }
+      }
+    },
+    "settings.appearance.lightPaletteLabel": {
+      "comment": "Label for the light theme palette picker row in Appearance settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light Palette"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Светлая палитра"
           }
         }
       }
@@ -15498,24 +15606,6 @@
         }
       }
     },
-    "squadHandoffs.pipeline.inspectorTooltip": {
-      "comment": "Tooltip for specialist agent inspector popover button",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspect agent details and working context"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать детали агента и рабочий контекст"
-          }
-        }
-      }
-    },
     "squadHandoffs.pipeline.emptySquadSubtitle": {
       "comment": "Empty squad state subtitle when only root Coordinator is active",
       "extractionState": "manual",
@@ -15548,6 +15638,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Координатор активен — специалисты не наняты"
+          }
+        }
+      }
+    },
+    "squadHandoffs.pipeline.inspectorTooltip": {
+      "comment": "Tooltip for specialist agent inspector popover button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect agent details and working context"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать детали агента и рабочий контекст"
           }
         }
       }

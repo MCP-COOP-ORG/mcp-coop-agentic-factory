@@ -133,6 +133,21 @@ struct ThemeAndAppearanceTests {
         #expect(darkObserver.resolvedPalette(for: .system) == .warmGraphite)
         #expect(darkObserver.resolvedPalette(for: .light) == .light)
         #expect(darkObserver.resolvedPalette(for: .dark) == .warmGraphite)
+
+        #expect(
+            lightObserver.resolvedPalette(for: .system, lightVariant: .parchment, darkVariant: .blueprint) == .parchment
+        )
+        #expect(
+            darkObserver.resolvedPalette(for: .system, lightVariant: .parchment, darkVariant: .blueprint) == .blueprint
+        )
+        #expect(
+            darkObserver.resolvedPalette(for: .light, lightVariant: .parchment, darkVariant: .blueprint) == .parchment
+        )
+        #expect(
+            lightObserver.resolvedPalette(for: .dark, lightVariant: .parchment, darkVariant: .blueprint) == .blueprint
+        )
+        #expect(ThemePalette.parchment.colorScheme == .light)
+        #expect(ThemePalette.blueprint.colorScheme == .dark)
     }
 }
 

@@ -11,6 +11,8 @@ package import Observation
 @Observable
 package final class SettingsStore {
     package private(set) var themeMode: AppThemeMode
+    package private(set) var lightThemeVariant: AppLightThemeVariant
+    package private(set) var darkThemeVariant: AppDarkThemeVariant
     package private(set) var languageCode: AppLanguageCode
     package private(set) var engineeringMode: AgentEngineeringMode
     package private(set) var contextGraphMode: AgentContextGraphMode
@@ -45,6 +47,8 @@ package final class SettingsStore {
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.themeMode = initialSnapshot.themeMode
+        self.lightThemeVariant = initialSnapshot.lightThemeVariant
+        self.darkThemeVariant = initialSnapshot.darkThemeVariant
         self.languageCode = initialSnapshot.languageCode
         self.engineeringMode = initialSnapshot.engineeringMode
         self.contextGraphMode = initialSnapshot.contextGraphMode
@@ -82,6 +86,8 @@ package final class SettingsStore {
 
     package func applySnapshot(_ snapshot: SettingsSnapshot) {
         themeMode = snapshot.themeMode
+        lightThemeVariant = snapshot.lightThemeVariant
+        darkThemeVariant = snapshot.darkThemeVariant
         languageCode = snapshot.languageCode
         engineeringMode = snapshot.engineeringMode
         contextGraphMode = snapshot.contextGraphMode
@@ -112,6 +118,24 @@ package final class SettingsStore {
         themeMode = mode
         await persistOrRollback(restore: { self.themeMode = previous }) {
             try await self.port.saveThemeMode(mode)
+        }
+    }
+
+    package func setLightThemeVariant(_ variant: AppLightThemeVariant) async {
+        guard lightThemeVariant != variant else { return }
+        let previous = lightThemeVariant
+        lightThemeVariant = variant
+        await persistOrRollback(restore: { self.lightThemeVariant = previous }) {
+            try await self.port.saveLightThemeVariant(variant)
+        }
+    }
+
+    package func setDarkThemeVariant(_ variant: AppDarkThemeVariant) async {
+        guard darkThemeVariant != variant else { return }
+        let previous = darkThemeVariant
+        darkThemeVariant = variant
+        await persistOrRollback(restore: { self.darkThemeVariant = previous }) {
+            try await self.port.saveDarkThemeVariant(variant)
         }
     }
 

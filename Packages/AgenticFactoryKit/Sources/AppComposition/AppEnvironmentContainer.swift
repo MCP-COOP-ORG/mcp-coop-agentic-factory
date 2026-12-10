@@ -204,6 +204,8 @@ public final class AppEnvironmentContainer {
         let profile = services.profileStore
         return SettingsSnapshot(
             themeMode: profile.themeMode,
+            lightThemeVariant: profile.lightThemeVariant,
+            darkThemeVariant: profile.darkThemeVariant,
             languageCode: profile.languageCode,
             engineeringMode: profile.engineeringMode,
             contextGraphMode: profile.contextGraphMode,

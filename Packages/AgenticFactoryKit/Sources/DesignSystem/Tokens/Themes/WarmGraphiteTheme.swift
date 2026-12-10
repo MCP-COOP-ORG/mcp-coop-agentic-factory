@@ -17,8 +17,8 @@ package extension ThemePalette {
         static let surfaceSelectedOpacity: Double = 0.18
 
         static let whiteHex: UInt32 = 0xFFFFFF
-        static let textSecondaryOpacity: Double = 0.62
-        static let textMutedOpacity: Double = 0.40
+        static let textSecondaryOpacity: Double = 0.64
+        static let textMutedOpacity: Double = 0.50
         static let textOnAccentHex: UInt32 = 0x101518
 
         static let borderSubtleOpacity: Double = 0.12
@@ -26,14 +26,14 @@ package extension ThemePalette {
         static let dividerHex: UInt32 = 0x3A3C36
         static let cardShadowHex: UInt32 = 0x000000
 
-        static let accentPrimaryHex: UInt32 = 0x5B93B6
+        static let accentPrimaryHex: UInt32 = 0x6CA4C7
         static let accentVioletHex: UInt32 = 0xA78BFA
         static let accentTealHex: UInt32 = 0x2DD4BF
         static let statusSuccessHex: UInt32 = 0x4AC97E
         static let statusInfoHex: UInt32 = 0x5EA8F8
         static let statusWarningHex: UInt32 = 0xEEB648
-        static let statusErrorHex: UInt32 = 0xF2645C
-        static let tabActiveIconHex: UInt32 = 0x0A84FF
+        static let statusErrorHex: UInt32 = 0xF67870
+        static let tabActiveIconHex: UInt32 = 0x4DA3FF
     }
 
     /// Тёмная графитовая тема по умолчанию (`#272822` + `MathBackgroundPatternDark`).

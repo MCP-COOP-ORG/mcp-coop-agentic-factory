@@ -17,8 +17,8 @@ package extension ThemePalette {
         static let surfaceSelectedOpacity: Double = 0.11
 
         static let textPrimaryHex: UInt32 = 0x18181B
-        static let textSecondaryHex: UInt32 = 0x646872
-        static let textMutedHex: UInt32 = 0x989DA8
+        static let textSecondaryHex: UInt32 = 0x5C606A
+        static let textMutedHex: UInt32 = 0x6C717D
         static let textOnAccentHex: UInt32 = 0xFFFFFF
 
         static let borderStrongHex: UInt32 = 0x18181B
@@ -29,12 +29,12 @@ package extension ThemePalette {
 
         static let accentPrimaryHex: UInt32 = 0x2F5D7C
         static let accentVioletHex: UInt32 = 0x6D4FD6
-        static let accentTealHex: UInt32 = 0x0D9488
-        static let statusSuccessHex: UInt32 = 0x169C52
-        static let statusInfoHex: UInt32 = 0x1C74DA
-        static let statusWarningHex: UInt32 = 0xCC840E
-        static let statusErrorHex: UInt32 = 0xD63630
-        static let tabActiveIconHex: UInt32 = 0x007AFF
+        static let accentTealHex: UInt32 = 0x0B7A70
+        static let statusSuccessHex: UInt32 = 0x137A42
+        static let statusInfoHex: UInt32 = 0x1764BE
+        static let statusWarningHex: UInt32 = 0x9A5D06
+        static let statusErrorHex: UInt32 = 0xC42E28
+        static let tabActiveIconHex: UInt32 = 0x0066D6
     }
 
     /// Светлая тема по умолчанию (`#F5F5F5` + `MathBackgroundPatternLight`).
