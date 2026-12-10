@@ -19,6 +19,7 @@ public struct WorkbenchRootView: View {
     @FocusedValue(\.navigationSearchHandler) private var searchHandler
     @State private var appearanceObserver = SystemAppearanceObserver()
     @State private var layoutState = WorkbenchLayoutState()
+    @State private var centerMainTab: WorkbenchCenterMainTab = .chat
 
     private let container: AppEnvironmentContainer
 
@@ -63,6 +64,7 @@ public struct WorkbenchRootView: View {
             centerMain: {
                 TabbedCardContainer(
                     items: WorkbenchCenterMainTab.cardItems(manager: manager),
+                    selection: $centerMainTab,
                     tabPlacement: .bottomLeading,
                     surfaceConfig: .sepiaRadial,
                     barVisibility: TabbedCardBarVisibility(
@@ -77,6 +79,11 @@ public struct WorkbenchRootView: View {
                         ChatTimelineWidget()
                     } else {
                         OrchestrationDeckWidget(activeTab: activeTab)
+                            .environment(\.openAgentHarness, OpenAgentHarnessAction { actorTag in
+                                let resolved = workbench.orchestration.resolveHarnessAgentTag(for: actorTag)
+                                workbench.orchestration.selectHarnessAgent(resolved)
+                                centerMainTab = .harness
+                            })
                     }
                 }
                 .leadingGutter { activeTab in

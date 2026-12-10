@@ -19,7 +19,7 @@ package extension AppAccessibilityIDs {
 
             static let agentCard = "agent.card"
             static let agentPin = "agent.pin"
-            static let agentSaveDefault = "agent.saveDefault"
+            static let agentSavePreset = "agent.savePreset"
             static let agentResetDefault = "agent.resetDefault"
 
             static let entityTile = "entity.tile"
@@ -74,8 +74,8 @@ package extension AppAccessibilityIDs {
             AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentPin, item: agentCode)
         }
 
-        package static func agentSaveDefault(_ agentCode: String) -> String {
-            AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentSaveDefault, item: agentCode)
+        package static func agentSavePreset(_ agentCode: String) -> String {
+            AppAccessibilityIDs.scopedID(Tokens.scope, Tokens.agentSavePreset, item: agentCode)
         }
 
         package static func agentResetDefault(_ agentCode: String) -> String {

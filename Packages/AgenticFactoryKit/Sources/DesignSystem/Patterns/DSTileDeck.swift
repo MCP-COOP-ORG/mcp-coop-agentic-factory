@@ -51,6 +51,7 @@ package struct DSTileDeckBehavior<Item: Identifiable> {
     package let onTogglePin: ((Item.ID) -> Void)?
     package let onReorder: ((Item.ID, Item.ID) -> Void)?
     package let onAddAction: (() -> Void)?
+    package let centeredItemID: Item.ID?
 
     package init(
         showsPinDragRail: Bool = true,
@@ -62,7 +63,8 @@ package struct DSTileDeckBehavior<Item: Identifiable> {
         pinAccessibilityID: ((Item) -> String?)? = nil,
         onTogglePin: ((Item.ID) -> Void)? = nil,
         onReorder: ((Item.ID, Item.ID) -> Void)? = nil,
-        onAddAction: (() -> Void)? = nil
+        onAddAction: (() -> Void)? = nil,
+        centeredItemID: Item.ID? = nil
     ) {
         self.showsPinDragRail = showsPinDragRail
         self.allowsReorder = allowsReorder
@@ -74,6 +76,7 @@ package struct DSTileDeckBehavior<Item: Identifiable> {
         self.onTogglePin = onTogglePin
         self.onReorder = onReorder
         self.onAddAction = onAddAction
+        self.centeredItemID = centeredItemID
     }
 }
 
@@ -93,6 +96,7 @@ package struct DSTileDeck<
     @State private var isHeaderPopoverPresented = false
     @State private var dropTargetID: Item.ID?
     @State private var deckWidth: CGFloat?
+    @State private var centerScrollTask: Task<Void, Never>?
 
     private let header: DSTileDeckHeader
     private let items: [Item]
@@ -204,15 +208,63 @@ package struct DSTileDeck<
             DSTileDeckEmptyRow(systemImage: emptyState.systemImage, title: emptyState.title)
         } else {
             let itemOrderKey = items.map(\.id)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: DSSpacing.sm) {
-                    ForEach(items) { item in
-                        cellView(for: item)
-                    }
+            ScrollViewReader { scrollProxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    tilesRow(itemOrderKey: itemOrderKey)
                 }
-                .animation(DSAnimation.listReorder, value: itemOrderKey)
+                .fixedSize(horizontal: false, vertical: true)
+                .onAppear {
+                    centerTile(behavior.centeredItemID, using: scrollProxy, animated: false)
+                }
+                .onChange(of: behavior.centeredItemID) { _, newID in
+                    centerTile(newID, using: scrollProxy, animated: true)
+                }
+                .onDisappear {
+                    centerScrollTask?.cancel()
+                    centerScrollTask = nil
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var tilesContent: some View {
+        ForEach(items) { item in
+            cellView(for: item)
+                .id(item.id)
+        }
+    }
+
+    private func tilesRow(itemOrderKey: [Item.ID]) -> some View {
+        // Для лент с автоцентрированием используем HStack, чтобы ScrollView сразу знал точную ширину
+        // всех карточек и не допрыгивал при материализации крайних элементов.
+        Group {
+            if behavior.centeredItemID != nil {
+                HStack(alignment: .top, spacing: DSSpacing.sm) {
+                    tilesContent
+                }
+            } else {
+                LazyHStack(alignment: .top, spacing: DSSpacing.sm) {
+                    tilesContent
+                }
+            }
+        }
+        .animation(DSAnimation.listReorder, value: itemOrderKey)
+    }
+
+    private func centerTile(_ targetID: Item.ID?, using proxy: ScrollViewProxy, animated: Bool) {
+        centerScrollTask?.cancel()
+        guard let targetID else { return }
+        centerScrollTask = Task { @MainActor in
+            // Даём SwiftUI 1 тик на пересчёт геометрии, если выбранная плитка одновременно расширилась до .l.
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            if animated {
+                withAnimation(DSAnimation.tileSelection) {
+                    proxy.scrollTo(targetID, anchor: .center)
+                }
+            } else {
+                proxy.scrollTo(targetID, anchor: .center)
+            }
         }
     }
 

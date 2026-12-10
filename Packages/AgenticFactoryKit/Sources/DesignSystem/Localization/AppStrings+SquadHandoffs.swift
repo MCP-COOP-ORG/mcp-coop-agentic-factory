@@ -43,6 +43,7 @@ package extension AppStrings {
             static let pipelineEmptySquadSubtitle = "squadHandoffs.pipeline.emptySquadSubtitle"
             static let pipelineDismissAction = "squadHandoffs.pipeline.dismissAction"
             static let pipelineDismissTooltip = "squadHandoffs.pipeline.dismissTooltip"
+            static let pipelineInspectorTooltip = "squadHandoffs.pipeline.inspectorTooltip"
 
             static let chatSquadPlanTitle = "squadHandoffs.chat.squadPlanTitle"
             static let chatSquadPlanApproved = "squadHandoffs.chat.squadPlanApproved"
@@ -180,6 +181,10 @@ package extension AppStrings {
 
         package static func pipelineDismissTooltip(manager: LanguageManager? = nil) -> String {
             tr(Keys.pipelineDismissTooltip, manager: manager)
+        }
+
+        package static func pipelineInspectorTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Keys.pipelineInspectorTooltip, manager: manager)
         }
 
         // MARK: - Chat: панель плана отряда и баннер Watchdog

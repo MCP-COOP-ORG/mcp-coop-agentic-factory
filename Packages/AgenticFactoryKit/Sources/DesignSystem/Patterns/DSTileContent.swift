@@ -348,6 +348,7 @@ package struct DSTileContent: View {
 
             if showsBottomControl, let control {
                 controlView(control)
+                    .transition(.opacity)
             }
         }
     }

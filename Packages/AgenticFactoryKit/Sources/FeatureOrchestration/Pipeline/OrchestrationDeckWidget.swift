@@ -4,8 +4,27 @@
 // CONTEXT: Связывает OrchestrationStore с автономными виджетами FeatureOrchestration, сохраняя прозрачный фон для Pipeline.
 
 package import DesignSystem
+package import Domain
 package import SwiftUI
 import PresentationState
+
+/// Типизированное действие быстрого перехода из `Pipeline` в `Harness` с выбором указанного агента.
+package struct OpenAgentHarnessAction {
+    private let handler: (AgentActorTag) -> Void
+
+    package init(handler: @escaping (AgentActorTag) -> Void) {
+        self.handler = handler
+    }
+
+    package func callAsFunction(_ actorTag: AgentActorTag) {
+        handler(actorTag)
+    }
+}
+
+package extension EnvironmentValues {
+    /// Действие быстрого перехода из `Pipeline` в `Harness` с выбором указанного агента.
+    @Entry var openAgentHarness: OpenAgentHarnessAction?
+}
 
 /// Routes the active orchestration tab to its independent widget and surfaces store-level errors.
 package struct OrchestrationDeckWidget: View {

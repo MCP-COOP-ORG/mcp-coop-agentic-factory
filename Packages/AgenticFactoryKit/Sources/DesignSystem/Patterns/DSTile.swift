@@ -198,6 +198,7 @@ package struct DSTile<Content: View>: View {
         .background(
             RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                 .fill(fillColor)
+                .animation(DSAnimation.tileSelection, value: isSelected)
         )
         .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
         .overlay(
@@ -206,13 +207,15 @@ package struct DSTile<Content: View>: View {
                     borderColor,
                     lineWidth: isHighlighted ? DSStroke.focused : DSStroke.subtle
                 )
+                .animation(DSAnimation.hover, value: isHovered)
+                .animation(DSAnimation.tileSelection, value: isSelected)
         )
         .contentShape(.rect(cornerRadius: DSRadius.md))
         .modifier(DSTileTapModifier(onTap: onTap))
         .onHover { hovering in
             isHovered = hovering
         }
-        .animation(DSAnimation.listReorder, value: size)
+        .animation(DSAnimation.tileSelection, value: size)
     }
 }
 

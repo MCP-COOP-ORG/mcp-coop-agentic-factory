@@ -1,7 +1,7 @@
 // ABOUTME: FeatureOrchestration/Harness/HarnessAgentsRibbonView.swift
-// ROLE: Верхняя лента агентов пульта Harness Control Deck на базе DSTileDeck + DSTile (.l для [MA], .m для [SA]).
+// ROLE: Верхняя лента агентов пульта Harness Control Deck на базе DSTileDeck + DSTile (.l для выбранного агента, .m для остальных).
 // BOUNDARIES: Чистый SwiftUI View поверх OrchestrationStore; запрещены прямые вызовы Engine* и магические числа.
-// CONTEXT: Отображает [MA] (locked + Save Default) и [SA-1..N] со сводкой счётчиков R/S/H/M, токенов и прав RO/Write.
+// CONTEXT: Отображает агентов ленты с динамическим увеличением активной плашки, кнопкой сохранения пресета и сводкой R/S/H/M, токенов и прав RO/Write.
 
 import DesignSystem
 import Domain
@@ -59,7 +59,8 @@ struct HarnessAgentsRibbonView: View {
                         return
                     }
                     Task { await orchestrationStore.moveSubagent(sourceTag, before: targetTag) }
-                }
+                },
+                centeredItemID: orchestrationStore.selectedHarnessAgentTag.code
             )
         ) { item in
             agentTile(for: item.actorTag)
@@ -75,11 +76,11 @@ struct HarnessAgentsRibbonView: View {
         let manifest = orchestrationStore.agentCatalog.manifest(for: actorTag)
         let displayName = roleSpec?.displayName ?? manifest?.name ?? actorTag.defaultRoleTitle
         let allowsWrite = roleSpec?.filesystemWriteAllowed ?? actorTag.isDefaultRoot
-        let tileSize: DSTileSize = actorTag.isDefaultRoot ? .l : .m
+        let tileSize: DSTileSize = isSelected ? .l : .m
 
-        let control: DSTileControl? = if actorTag.isDefaultRoot {
+        let control: DSTileControl? = if isSelected {
             .action(
-                title: AppStrings.HarnessDeck.agentSaveDefault(manager: languageManager),
+                title: AppStrings.HarnessDeck.agentSavePreset(manager: languageManager),
                 systemImage: AppSymbols.save,
                 tone: .neutral
             ) {
@@ -90,7 +91,7 @@ struct HarnessAgentsRibbonView: View {
         }
 
         return DSTile(size: tileSize, tone: .accent, isSelected: isSelected) {
-            withAnimation(DSAnimation.panelSpring) {
+            withAnimation(DSAnimation.tileSelection) {
                 orchestrationStore.selectHarnessAgent(actorTag)
             }
         } content: {
@@ -99,7 +100,8 @@ struct HarnessAgentsRibbonView: View {
                     actorTag: actorTag,
                     displayName: displayName,
                     summary: summary,
-                    allowsWrite: allowsWrite
+                    allowsWrite: allowsWrite,
+                    isSelected: isSelected
                 ),
                 control: control
             )
@@ -111,7 +113,8 @@ struct HarnessAgentsRibbonView: View {
         actorTag: AgentActorTag,
         displayName: String,
         summary: HarnessAgentConfigurationSummary,
-        allowsWrite: Bool
+        allowsWrite: Bool,
+        isSelected: Bool
     ) -> DSTileModel {
         let disclosureText = summary.isMCPLazyDisclosureActive
             ? AppStrings.HarnessDeck.agentMCPLazy(toolsCount: summary.activeMCPToolsCount, manager: languageManager)
@@ -126,7 +129,7 @@ struct HarnessAgentsRibbonView: View {
                 : AppStrings.HarnessDeck.agentReadOnly(manager: languageManager),
             tone: allowsWrite ? .accent : .neutral
         )
-        let tags: [DSTileTag] = if actorTag.isDefaultRoot {
+        let tags: [DSTileTag] = if isSelected {
             [
                 DSTileTag(
                     text: disclosureText,

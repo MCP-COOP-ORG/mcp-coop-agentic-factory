@@ -27,7 +27,7 @@ package extension AppStrings {
             static let agentWriteAllowed = "harness.agent.writeAllowed"
             static let agentReadOnly = "harness.agent.readOnly"
             static let agentOverrideBadge = "harness.agent.overrideBadge"
-            static let agentSaveDefault = "harness.agent.saveDefault"
+            static let agentSavePreset = "harness.agent.savePreset"
             static let agentResetDefault = "harness.agent.resetDefault"
             static let agentPinTooltip = "harness.agent.pinTooltip"
             static let agentPinnedLockedTooltip = "harness.agent.pinnedLockedTooltip"
@@ -165,8 +165,8 @@ package extension AppStrings {
             AppStrings.tr(Keys.agentOverrideBadge, manager: manager)
         }
 
-        package static func agentSaveDefault(manager: LanguageManager? = nil) -> String {
-            AppStrings.tr(Keys.agentSaveDefault, manager: manager)
+        package static func agentSavePreset(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.agentSavePreset, manager: manager)
         }
 
         package static func agentResetDefault(manager: LanguageManager? = nil) -> String {

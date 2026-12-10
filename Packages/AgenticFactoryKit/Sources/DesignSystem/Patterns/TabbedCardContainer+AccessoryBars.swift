@@ -78,28 +78,6 @@ package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == Em
 }
 
 package extension TabbedCardContainer where TopBar == EmptyView, LeadingGutter == EmptyView {
-    /// Автономный инициализатор с `initialSelection` и нижней панелью контролов.
-    init(
-        items: [TabbedCardItem<ID>],
-        initialSelection: ID? = nil,
-        tabPlacement: TabbedCardTabPlacement = .topLeading,
-        surfaceConfig: TabbedCardSurfaceConfig = .sepia,
-        barVisibility: TabbedCardBarVisibility<ID> = .automatic,
-        @ViewBuilder bottomBar: @escaping (ID) -> BottomBar,
-        @ViewBuilder content: @escaping (ID) -> Content
-    ) {
-        self.init(
-            items: items,
-            initialSelection: initialSelection,
-            tabPlacement: tabPlacement,
-            surfaceConfig: surfaceConfig,
-            barVisibility: barVisibility,
-            topBar: { _ in EmptyView() },
-            bottomBar: bottomBar,
-            content: content
-        )
-    }
-
     /// Управляемый инициализатор с `Binding<ID>` и нижней панелью контролов.
     init(
         items: [TabbedCardItem<ID>],

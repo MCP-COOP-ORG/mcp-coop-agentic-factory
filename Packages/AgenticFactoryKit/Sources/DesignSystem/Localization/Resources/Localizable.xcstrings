@@ -4384,19 +4384,19 @@
         }
       }
     },
-    "harness.agent.saveDefault": {
+    "harness.agent.savePreset": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save Default"
+            "value": "Save Preset"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Как дефолт"
+            "value": "Сохранить пресет"
           }
         }
       }
@@ -15494,6 +15494,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Распустить агента-специалиста и освободить его воркспейс"
+          }
+        }
+      }
+    },
+    "squadHandoffs.pipeline.inspectorTooltip": {
+      "comment": "Tooltip for specialist agent inspector popover button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect agent details and working context"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать детали агента и рабочий контекст"
           }
         }
       }

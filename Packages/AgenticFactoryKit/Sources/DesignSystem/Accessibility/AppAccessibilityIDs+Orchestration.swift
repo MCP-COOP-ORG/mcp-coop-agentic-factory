@@ -75,6 +75,7 @@ package extension AppAccessibilityIDs {
             static let pipelineModelMoveDownButton = "pipeline.model.moveDown"
             static let pipelineAgentTreeNode = "pipeline.agentTree.node"
             static let pipelineAgentDismissButton = "pipeline.agentTree.dismissButton"
+            static let pipelineAgentInspectorButton = "pipeline.agentTree.inspectorButton"
         }
 
         package static let deckRoot = scopedID(Tokens.scope, Tokens.deckRoot)
@@ -223,6 +224,10 @@ package extension AppAccessibilityIDs {
 
         package static func pipelineAgentDismissButton(_ agentID: String) -> String {
             scopedID(Tokens.scope, Tokens.pipelineAgentDismissButton, item: agentID)
+        }
+
+        package static func pipelineAgentInspectorButton(_ agentID: String) -> String {
+            scopedID(Tokens.scope, Tokens.pipelineAgentInspectorButton, item: agentID)
         }
     }
 }

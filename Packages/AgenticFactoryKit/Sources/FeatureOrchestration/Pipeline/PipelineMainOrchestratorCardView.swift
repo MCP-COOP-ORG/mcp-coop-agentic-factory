@@ -23,6 +23,7 @@ struct PipelineMainOrchestratorCardView: View {
     @Environment(OrchestrationStore.self) private var orchestrationStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
+    @Environment(\.openAgentHarness) private var openAgentHarness
 
     @State private var activeHarnessPopover: PipelineHarnessActivityCategory?
 
@@ -48,7 +49,13 @@ struct PipelineMainOrchestratorCardView: View {
                 isLocked: { _ in true }
             )
         ) { _ in
-            DSTile(size: .xl, tone: .accent) {
+            DSTile(
+                size: .xl,
+                tone: .accent,
+                onTap: openAgentHarness.map { openHarness in
+                    { openHarness(.defaultRoot) }
+                }
+            ) {
                 DSTileContent(
                     model: mainTileModel,
                     control: cascadeStopControl,

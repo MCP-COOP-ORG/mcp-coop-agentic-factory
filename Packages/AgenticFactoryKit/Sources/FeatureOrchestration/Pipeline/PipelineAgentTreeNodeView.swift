@@ -19,6 +19,8 @@ struct PipelineAgentTreeNodeView: View {
     @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
 
+    @Environment(\.openAgentHarness) private var openAgentHarness
+
     let node: PipelineAgentTreeNode
     let depth: Int
     let languageManager: LanguageManager
@@ -45,13 +47,19 @@ struct PipelineAgentTreeNodeView: View {
 
         return HStack(spacing: DSSpacing.sm) {
             Button {
-                inspectedAgentCode = isInspectorPresented ? nil : descriptor.id.code
+                if let openAgentHarness {
+                    openAgentHarness(descriptor.id)
+                } else {
+                    inspectedAgentCode = isInspectorPresented ? nil : descriptor.id.code
+                }
             } label: {
                 nodeSummaryContent(for: descriptor)
             }
             .buttonStyle(.plain)
             .focusEffectDisabled()
             .pointingHandCursor()
+
+            inspectorButton(for: descriptor, isPresented: isInspectorPresented)
 
             if !descriptor.isRoot {
                 dismissButton(for: descriptor)
@@ -155,6 +163,23 @@ struct PipelineAgentTreeNodeView: View {
             Spacer(minLength: .zero)
         }
         .padding(.leading, DSControlMetrics.largeIconSlot)
+    }
+
+    private func inspectorButton(for descriptor: AgentInstanceDescriptor, isPresented: Bool) -> some View {
+        Button {
+            inspectedAgentCode = isPresented ? nil : descriptor.id.code
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.infoOutline)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .neutral,
+            size: .s,
+            behavior: DSButtonBehavior(
+                isActive: isPresented,
+                tooltip: AppStrings.SquadHandoffs.pipelineInspectorTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Orchestration.pipelineAgentInspectorButton(descriptor.id.code))
     }
 
     private func dismissButton(for descriptor: AgentInstanceDescriptor) -> some View {
