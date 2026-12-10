@@ -130,6 +130,14 @@ package final class WorkbenchEventDispatcher {
             submitCurrentPrompt(sessionID: sessionID)
         case let .clearSessionScopedState(sessionID):
             clearSessionScopedState(sessionID)
+        case let .requestProjectTrust(project):
+            guard !project.isTrusted, modalRouter?.hasPendingEscalation(id: project.id) != true else { return }
+            modalRouter?.enqueueEscalation(.projectTrust(project: project)) { [weak projects] resolution in
+                guard resolution == .allowForProject else { return }
+                Task {
+                    await projects?.setProjectTrusted(id: project.id, isTrusted: true)
+                }
+            }
         }
     }
 

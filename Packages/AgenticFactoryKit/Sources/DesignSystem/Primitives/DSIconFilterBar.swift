@@ -303,19 +303,19 @@ package struct DSFileNameLabel: View, Equatable {
     }
 
     package var body: some View {
-        if ext.isEmpty {
-            Text(verbatim: stem)
-                .foregroundStyle(baseColor)
-        } else {
-            HStack(spacing: .zero) {
-                Text(verbatim: stem)
-                    .foregroundStyle(baseColor)
-                    .truncationMode(.middle)
-                Text(verbatim: ext)
-                    .foregroundStyle(theme.statusWarning)
-                    .fixedSize()
-            }
+        Text(attributedFileName)
             .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    private var attributedFileName: AttributedString {
+        var result = AttributedString(stem)
+        result.foregroundColor = baseColor
+        if !ext.isEmpty {
+            var extPart = AttributedString(ext)
+            extPart.foregroundColor = theme.statusWarning
+            result.append(extPart)
         }
+        return result
     }
 }

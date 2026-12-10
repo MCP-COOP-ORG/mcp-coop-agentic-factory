@@ -29,6 +29,10 @@ package extension AppStrings {
         static let escalationAllowSessionKey = "ds.modal.escalation.allowSession"
         static let escalationAllowProjectKey = "workspace.escalation.domain.allowForProject"
         static let escalationDenyKey = "ds.modal.escalation.deny"
+        static let projectTrustTitleKey = "workspace.trustBanner.title"
+        static let projectTrustSubtitleKey = "workspace.trustBanner.subtitle"
+        static let projectTrustApproveKey = "workspace.trustBanner.trustButton"
+        static let projectTrustStayRestrictedKey = "workspace.trustBanner.stayRestricted"
         static let bannerDismissTooltipKey = "ds.banner.dismissTooltip"
     }
 
@@ -138,6 +142,22 @@ package extension AppStrings {
 
         package static func escalationDeny(manager: LanguageManager? = nil) -> String {
             tr(ModalKeys.escalationDenyKey, manager: manager)
+        }
+
+        package static func projectTrustTitle(manager: LanguageManager? = nil) -> String {
+            tr(ModalKeys.projectTrustTitleKey, manager: manager)
+        }
+
+        package static func projectTrustSubtitle(manager: LanguageManager? = nil) -> String {
+            tr(ModalKeys.projectTrustSubtitleKey, manager: manager)
+        }
+
+        package static func projectTrustApprove(manager: LanguageManager? = nil) -> String {
+            tr(ModalKeys.projectTrustApproveKey, manager: manager)
+        }
+
+        package static func projectTrustStayRestricted(manager: LanguageManager? = nil) -> String {
+            tr(ModalKeys.projectTrustStayRestrictedKey, manager: manager)
         }
 
         package static func bannerDismissTooltip(manager: LanguageManager? = nil) -> String {

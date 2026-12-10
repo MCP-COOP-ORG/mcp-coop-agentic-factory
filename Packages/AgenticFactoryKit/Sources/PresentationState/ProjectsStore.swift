@@ -36,6 +36,12 @@ package final class ProjectsStore {
 
     /// Хук уведомления композиционного слоя (`AppComposition`) о смене выбранной сессии.
     @ObservationIgnored package var onSessionSelected: ((UUID?) -> Void)?
+    /// Хук уведомления о добавлении нового недоверенного проекта для показа диалога доверия.
+    @ObservationIgnored package var onProjectAddedUntrusted: ((ProjectResourceConfig) -> Void)?
+    /// Хук уведомления о переводе проекта в доверенный статус (снимает устаревшие ожидания доверия).
+    @ObservationIgnored package var onProjectTrusted: ((UUID) -> Void)?
+    /// Хук уведомления об удалении проекта для очистки связанных ожидающих эскалаций.
+    @ObservationIgnored package var onProjectRemoved: ((UUID) -> Void)?
     @ObservationIgnored private let port: ProjectsActionPort
     @ObservationIgnored private let formatError: PresentationErrorFormatter
 
@@ -184,8 +190,7 @@ package final class ProjectsStore {
         lastErrorMessage = nil
         do {
             guard let added = try await port.pickAndAddProject() else { return }
-            upsertProject(added)
-            expandedProjectID = added.id
+            finishAddingProject(added)
         } catch {
             lastErrorMessage = formatError(error)
         }
@@ -195,10 +200,18 @@ package final class ProjectsStore {
         lastErrorMessage = nil
         do {
             let added = try await port.addProjectAtURL(url)
-            upsertProject(added)
-            expandedProjectID = added.id
+            finishAddingProject(added)
         } catch {
             lastErrorMessage = formatError(error)
+        }
+    }
+
+    private func finishAddingProject(_ added: ProjectResourceConfig) {
+        let isNewlyAdded = !projects.contains(where: { $0.id == added.id })
+        upsertProject(added)
+        expandedProjectID = added.id
+        if isNewlyAdded, !added.isTrusted {
+            onProjectAddedUntrusted?(added)
         }
     }
 
@@ -224,6 +237,7 @@ package final class ProjectsStore {
                     projects: projects
                 )
             }
+            onProjectRemoved?(id)
         } catch {
             lastErrorMessage = formatError(error)
         }
@@ -234,6 +248,9 @@ package final class ProjectsStore {
         do {
             let updated = try await port.setProjectTrusted(id, isTrusted)
             upsertProject(updated)
+            if updated.isTrusted {
+                onProjectTrusted?(updated.id)
+            }
         } catch {
             lastErrorMessage = formatError(error)
         }

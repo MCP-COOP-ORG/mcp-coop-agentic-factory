@@ -134,7 +134,7 @@ Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter 
 
 ## 1. Architectural Role
 - Houses `AppWorkspaceContext` (SSOT for selected project/session/actor, Micro-VM readiness, and `runningSessionIDs`), `WorkbenchEventDispatcher` (single UDF `reduce(RuntimeDomainEvent)` / `dispatch(WorkbenchAction)` hub including `.updateRunningSessions`), `ProjectsStore`, `ChatSessionStore`, `PromptComposerStore`, `OrchestrationStore` (backed by 4 cohesive `OrchestrationSubStates` and 4 ISP sub-ports), `SourceControlStore`, `DiagnosticsStore`, `BrowserSessionStore`, `SettingsStore`, `ModalRouter`, and pure UI-only `Projections/`.
-- Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, coalesces duplicate escalation IDs with targeted `cancelEscalation(id:)` in `ModalRouter`, and supplies instant `.previewMock` factories.
+- Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, coalesces duplicate escalation IDs with `hasPendingEscalation(id:)` and targeted `cancelEscalation(id:)` in `ModalRouter` (including `.projectTrust` lifecycle hooks `onProjectAddedUntrusted`, `onProjectTrusted`, and `onProjectRemoved` wired in `WorkbenchStateContainer`), and supplies instant `.previewMock` factories.
 
 ## 2. Hard Invariants & Boundaries
 - Depends solely on `Domain` and `CommonFoundation`; forbids `SwiftUI`, `AppKit`, `WebKit`, `Engine*`, or `PlatformServices` imports and never performs direct disk, Git, or network I/O.

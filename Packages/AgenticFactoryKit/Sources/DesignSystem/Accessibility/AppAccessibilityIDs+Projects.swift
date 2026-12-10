@@ -40,6 +40,10 @@ package extension AppAccessibilityIDs {
             scopedID("projects", "projectRevealInFinder", item: id.uuidString)
         }
 
+        package static func projectTrustBadgeButton(_ id: UUID) -> String {
+            scopedID("projects", "projectTrustBadge", item: id.uuidString)
+        }
+
         package static func projectArchivedToggle(_ id: UUID) -> String {
             scopedID("projects", "projectArchivedToggle", item: id.uuidString)
         }

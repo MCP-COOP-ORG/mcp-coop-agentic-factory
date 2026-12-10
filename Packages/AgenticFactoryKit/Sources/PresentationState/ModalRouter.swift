@@ -56,6 +56,7 @@ package enum WorkbenchEscalationKind: Equatable {
     case commandPermission(sessionID: UUID, commandLine: String, verdict: CommandSafetyClassifierVerdict)
     case untrustedHook(sessionID: UUID, hook: AgentHookDescriptor, actualSHA256: String)
     case mcp(MCPUserEscalationRequest)
+    case projectTrust(projectName: String, rootDirectoryPath: String)
 }
 
 /// Запрос эскалации безопасности, помещаемый в FIFO-очередь без перезаписи активного диалога.
@@ -70,6 +71,8 @@ package struct WorkbenchEscalationRequest: Identifiable, Equatable {
             sessionID
         case let .mcp(request):
             request.sessionID
+        case .projectTrust:
+            nil
         }
     }
 
@@ -109,6 +112,16 @@ package struct WorkbenchEscalationRequest: Identifiable, Equatable {
         Self(
             id: request.id,
             kind: .mcp(request)
+        )
+    }
+
+    package static func projectTrust(project: ProjectResourceConfig) -> Self {
+        Self(
+            id: project.id,
+            kind: .projectTrust(
+                projectName: project.name,
+                rootDirectoryPath: project.rootDirectoryPath
+            )
         )
     }
 }
@@ -177,6 +190,11 @@ package final class ModalRouter {
     }
 
     // MARK: - FIFO-очередь эскалаций безопасности
+
+    /// Проверяет, находится ли запрос эскалации с указанным идентификатором в активной очереди.
+    package func hasPendingEscalation(id: UUID) -> Bool {
+        escalationQueue.contains(where: { $0.request.id == id })
+    }
 
     /// Добавляет запрос эскалации в конец FIFO-очереди; если диалог свободен, немедленно публикует его.
     package func enqueueEscalation(

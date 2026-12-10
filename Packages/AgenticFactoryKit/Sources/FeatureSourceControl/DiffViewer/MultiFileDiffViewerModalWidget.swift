@@ -181,8 +181,7 @@ package struct MultiFileDiffViewerModalWidget: View {
                 baseColor: theme.textPrimary
             )
             .font(DSTypography.monoBody)
-            .lineLimit(1)
-            .truncationMode(.middle)
+            .textSelection(.enabled)
 
             Spacer(minLength: 0)
 

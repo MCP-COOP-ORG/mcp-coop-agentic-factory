@@ -101,7 +101,7 @@ Hexagonal dependency injection root wiring headless Engine*/PlatformServices bac
 
 ## 1. Architectural Role
 - Instantiates `RuntimeServiceGraph` (injecting a single shared `SessionCatalogService` into `AgentKernel`), binds `RuntimeEventStreamBinder` + `RuntimeDeltaBatcher` (SSE chunk coalescing with mandatory tail-flush before structural events) from `AgentEventBus.subscribeDomainEvents()` to `WorkbenchEventDispatcher`, and delegates egress policy, session teardown, and harness persistence to Engine coordinators (`EgressPolicyCoordinator`, `SessionLifecycleCoordinator`, `HarnessPersistenceCoordinator`).
-- Composes all seven autonomous `Feature*` widgets, `BrowserWebViewHostRepresentable` (`WKWebView` bridge), and `WorkbenchHeaderBreadcrumbsView` into `WorkbenchShell` (`WorkbenchRootView` with `navigationSearchHandler` focus routing), centralized modal/escalation hosting (`WorkbenchModalHostModifier`, `.allowForSession` vs `.allowForProject` separation), and the sole `public` boundary for `App`.
+- Composes all seven autonomous `Feature*` widgets, `BrowserWebViewHostRepresentable` (`WKWebView` bridge), and `WorkbenchHeaderBreadcrumbsView` into `WorkbenchShell` (`WorkbenchRootView` with `navigationSearchHandler` focus routing), centralized modal/escalation hosting (`WorkbenchModalHostModifier` exhaustively routing `WorkbenchEscalationKind` including `.projectTrust` and `.allowForSession` vs `.allowForProject` separation), and the sole `public` boundary for `App`.
 
 ## 2. Hard Invariants & Boundaries
 - Sole target allowed to declare `public` symbols (`AppEnvironmentContainer`, `WorkbenchRootView`, `WorkbenchSidebarCommands`), which must never leak `package`-internal types.

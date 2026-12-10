@@ -23,6 +23,7 @@ package extension AppAccessibilityIDs {
         static let escalationContainer = "escalationContainer"
         static let escalationAllowOnceButton = "escalationAllowOnceButton"
         static let escalationAllowSessionButton = "escalationAllowSessionButton"
+        static let escalationAllowProjectButton = "escalationAllowProjectButton"
         static let escalationDenyButton = "escalationDenyButton"
     }
 
@@ -66,6 +67,10 @@ package extension AppAccessibilityIDs {
         package static let escalationAllowSessionButton = scopedID(
             DesignSystemTokens.modalScope,
             DesignSystemTokens.escalationAllowSessionButton
+        )
+        package static let escalationAllowProjectButton = scopedID(
+            DesignSystemTokens.modalScope,
+            DesignSystemTokens.escalationAllowProjectButton
         )
         package static let escalationDenyButton = scopedID(
             DesignSystemTokens.modalScope,

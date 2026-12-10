@@ -282,4 +282,107 @@ struct ModalAndSettingsStoresTests {
         #expect(savedCatalogs.last?.models.first?.telemetryMetadata?.rateLimitRequestsPerDay == 2500)
         #expect(savedCatalogs.last?.models.first?.telemetryMetadata?.pricingPerMillionTokens?.cacheReadInputUSD == 0.25)
     }
+
+    @Test
+    func `Adding untrusted project enqueues projectTrust escalation, approves once on duplicate dispatch, and does not spam on re-add`(
+    ) async throws {
+        let projectID = UUID()
+        let folderURL = URL(fileURLWithPath: "/tmp/untrusted-demo-repo", isDirectory: true)
+        let untrustedProject = ProjectResourceConfig(
+            id: projectID,
+            name: "untrusted-demo-repo",
+            rootDirectoryURL: folderURL,
+            isTrusted: false
+        )
+        var trustedMutations: [(UUID, Bool)] = []
+        let (mutationStream, mutationContinuation) = AsyncStream<Void>.makeStream()
+        var port = ProjectsActionPort.noop
+        port.addProjectAtURL = { _ in untrustedProject }
+        port.setProjectTrusted = { id, isTrusted in
+            trustedMutations.append((id, isTrusted))
+            var updated = untrustedProject
+            updated.isTrusted = isTrusted
+            mutationContinuation.yield()
+            return updated
+        }
+
+        let container = WorkbenchStateContainer(projects: ProjectsStore(port: port))
+        await container.projects.addProject(at: folderURL)
+
+        let pending = try #require(container.modalRouter.pendingEscalation)
+        #expect(pending.id == projectID)
+        #expect(pending.sessionID == nil)
+        #expect(container.modalRouter.escalationQueueCount == 1)
+
+        // Отклонение оставляет проект недоверенным.
+        container.modalRouter.resolveActiveEscalation(.deny)
+        #expect(container.modalRouter.pendingEscalation == nil)
+        #expect(container.projects.projects.first?.isTrusted == false)
+        #expect(trustedMutations.isEmpty)
+
+        // Повторное добавление уже существующего проекта не спамит модалкой.
+        await container.projects.addProject(at: folderURL)
+        #expect(container.modalRouter.pendingEscalation == nil)
+
+        // Двойной диспатч запроса доверия дедуплицируется и вызывает setProjectTrusted ровно один раз.
+        container.dispatcher.dispatch(.requestProjectTrust(untrustedProject))
+        container.dispatcher.dispatch(.requestProjectTrust(untrustedProject))
+        #expect(container.modalRouter.escalationQueueCount == 1)
+        #expect(container.modalRouter.pendingEscalation?.id == projectID)
+
+        container.modalRouter.resolveActiveEscalation(.allowForProject)
+        var iterator = mutationStream.makeAsyncIterator()
+        _ = await iterator.next()
+        await Task.yield()
+
+        #expect(trustedMutations.count == 1)
+        #expect(trustedMutations.first?.0 == projectID)
+        #expect(trustedMutations.first?.1 == true)
+        #expect(container.projects.projects.first?.isTrusted == true)
+    }
+
+    @Test
+    func `Removing or trusting a project cancels its pending projectTrust escalation`() async {
+        let firstID = UUID()
+        let secondID = UUID()
+        let firstURL = URL(fileURLWithPath: "/tmp/removable-repo", isDirectory: true)
+        let secondURL = URL(fileURLWithPath: "/tmp/trusted-elsewhere-repo", isDirectory: true)
+        let firstProject = ProjectResourceConfig(
+            id: firstID,
+            name: "removable-repo",
+            rootDirectoryURL: firstURL,
+            isTrusted: false
+        )
+        let secondProject = ProjectResourceConfig(
+            id: secondID,
+            name: "trusted-elsewhere-repo",
+            rootDirectoryURL: secondURL,
+            isTrusted: false
+        )
+        var port = ProjectsActionPort.noop
+        port.addProjectAtURL = { url in
+            url.lastPathComponent == "removable-repo" ? firstProject : secondProject
+        }
+        port.setProjectTrusted = { id, isTrusted in
+            var updated = id == firstID ? firstProject : secondProject
+            updated.isTrusted = isTrusted
+            return updated
+        }
+
+        let container = WorkbenchStateContainer(projects: ProjectsStore(port: port))
+        await container.projects.addProject(at: firstURL)
+        await container.projects.addProject(at: secondURL)
+        #expect(container.modalRouter.escalationQueueCount == 2)
+        #expect(container.modalRouter.pendingEscalation?.id == firstID)
+
+        // Включение доверия из меню/настроек снимает ожидающую эскалацию для второго проекта из очереди.
+        await container.projects.setProjectTrusted(id: secondID, isTrusted: true)
+        #expect(container.modalRouter.escalationQueueCount == 1)
+        #expect(!container.modalRouter.hasPendingEscalation(id: secondID))
+
+        // Удаление первого проекта снимает активную эскалацию.
+        await container.projects.removeProject(id: firstID)
+        #expect(container.modalRouter.pendingEscalation == nil)
+        #expect(container.modalRouter.escalationQueueCount == 0)
+    }
 }

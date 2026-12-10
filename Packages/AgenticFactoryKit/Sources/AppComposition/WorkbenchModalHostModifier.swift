@@ -16,6 +16,7 @@ private enum ModalHostTokens {
     static let bannerMaxWidth: CGFloat = 620
     static let bannerTopPadding: CGFloat = 52
     static let detailMaxLines: Int = 4
+    static let projectPathMaxLines: Int = 2
 }
 
 private struct WorkbenchModalHostModifier: ViewModifier {
@@ -87,7 +88,7 @@ private struct WorkbenchModalHostModifier: ViewModifier {
 
     private func escalationModal(_ request: WorkbenchEscalationRequest) -> some View {
         DSModalFrame(
-            title: AppStrings.Modal.escalationTitle(manager: manager),
+            title: escalationTitle(for: request.kind),
             systemImage: AppSymbols.securityShield,
             configuration: DSModalConfiguration(closeButtonTone: .danger),
             onClose: {
@@ -104,57 +105,91 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                 }
 
                 escalationDetails(request.kind)
-                escalationActions
+                escalationActions(for: request.kind)
             }
         }
         .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.Modal.escalationContainer)
     }
 
-    private var escalationActions: some View {
-        HStack(spacing: DSSpacing.md) {
-            Spacer(minLength: 0)
-            Button {
-                router.resolveActiveEscalation(.deny)
-            } label: {
-                DSButtonLabel(AppStrings.Modal.escalationDeny(manager: manager))
-            }
-            .buttonStyle(.ds(.pill(tone: .danger, size: .m)))
-            .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationDenyButton)
-
-            Button {
-                router.resolveActiveEscalation(.allowForSession)
-            } label: {
-                DSButtonLabel(AppStrings.Modal.escalationAllowSession(manager: manager))
-            }
-            .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
-            .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowSessionButton)
-
-            if projectsStore?.selectedSession?.projectID != nil {
-                Button {
-                    router.resolveActiveEscalation(.allowForProject)
-                } label: {
-                    DSButtonLabel(AppStrings.Modal.escalationAllowProject(manager: manager))
-                }
-                .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
-            }
-
-            Button {
-                router.resolveActiveEscalation(.approveOnce)
-            } label: {
-                DSButtonLabel(AppStrings.Modal.escalationAllowOnce(manager: manager))
-            }
-            .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
-            .accessibilityIdentifier(AppAccessibilityIDs.Modal.escalationAllowOnceButton)
+    private func escalationTitle(for kind: WorkbenchEscalationKind) -> String {
+        switch kind {
+        case .projectTrust:
+            AppStrings.Modal.projectTrustTitle(manager: manager)
+        case .commandPermission, .untrustedHook, .mcp:
+            AppStrings.Modal.escalationTitle(manager: manager)
         }
     }
 
-    @ViewBuilder
+    private func escalationActions(for kind: WorkbenchEscalationKind) -> some View {
+        HStack(spacing: DSSpacing.md) {
+            Spacer(minLength: 0)
+            switch kind {
+            case .projectTrust:
+                escalationActionButton(
+                    AppStrings.Modal.projectTrustStayRestricted(manager: manager),
+                    tone: .neutral,
+                    resolution: .deny,
+                    accessibilityID: AppAccessibilityIDs.Modal.escalationDenyButton
+                )
+                escalationActionButton(
+                    AppStrings.Modal.projectTrustApprove(manager: manager),
+                    tone: .accent,
+                    resolution: .allowForProject,
+                    accessibilityID: AppAccessibilityIDs.Modal.escalationAllowProjectButton
+                )
+
+            case .commandPermission, .untrustedHook, .mcp:
+                escalationActionButton(
+                    AppStrings.Modal.escalationDeny(manager: manager),
+                    tone: .danger,
+                    resolution: .deny,
+                    accessibilityID: AppAccessibilityIDs.Modal.escalationDenyButton
+                )
+                escalationActionButton(
+                    AppStrings.Modal.escalationAllowSession(manager: manager),
+                    tone: .neutral,
+                    resolution: .allowForSession,
+                    accessibilityID: AppAccessibilityIDs.Modal.escalationAllowSessionButton
+                )
+                if projectsStore?.selectedSession?.projectID != nil {
+                    escalationActionButton(
+                        AppStrings.Modal.escalationAllowProject(manager: manager),
+                        tone: .neutral,
+                        resolution: .allowForProject,
+                        accessibilityID: AppAccessibilityIDs.Modal.escalationAllowProjectButton
+                    )
+                }
+                escalationActionButton(
+                    AppStrings.Modal.escalationAllowOnce(manager: manager),
+                    tone: .accent,
+                    resolution: .approveOnce,
+                    accessibilityID: AppAccessibilityIDs.Modal.escalationAllowOnceButton
+                )
+            }
+        }
+    }
+
+    private func escalationActionButton(
+        _ title: String,
+        tone: DSTone,
+        resolution: AgentEscalationResolution,
+        accessibilityID: String
+    ) -> some View {
+        Button {
+            router.resolveActiveEscalation(resolution)
+        } label: {
+            DSButtonLabel(title)
+        }
+        .buttonStyle(.ds(.pill(tone: tone, size: .m)))
+        .accessibilityIdentifier(accessibilityID)
+    }
+
     private func escalationDetails(_ kind: WorkbenchEscalationKind) -> some View {
-        switch kind {
-        case let .commandPermission(_, commandLine, verdict):
-            DSSurfaceCard {
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
+        DSSurfaceCard {
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                switch kind {
+                case let .commandPermission(_, commandLine, verdict):
                     Text(commandLine)
                         .font(DSTypography.monoBody)
                         .foregroundStyle(theme.textPrimary)
@@ -162,13 +197,8 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                     Text(verdict.reason)
                         .font(DSTypography.caption)
                         .foregroundStyle(theme.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
 
-        case let .untrustedHook(_, hook, actualSHA256):
-            DSSurfaceCard {
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                case let .untrustedHook(_, hook, actualSHA256):
                     Text(hook.title)
                         .font(DSTypography.cardTitle)
                         .foregroundStyle(theme.textPrimary)
@@ -176,22 +206,30 @@ private struct WorkbenchModalHostModifier: ViewModifier {
                         .font(DSTypography.monoCaption)
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(ModalHostTokens.detailMaxLines)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
 
-        case let .mcp(mcpRequest):
-            DSSurfaceCard {
-                VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                case let .mcp(mcpRequest):
                     Text(mcpRequest.serverTitle)
                         .font(DSTypography.cardTitle)
                         .foregroundStyle(theme.textPrimary)
                     Text(mcpSummary(mcpRequest.kind))
                         .font(DSTypography.caption)
                         .foregroundStyle(theme.textSecondary)
+
+                case let .projectTrust(projectName, rootDirectoryPath):
+                    Text(projectName)
+                        .font(DSTypography.cardTitle)
+                        .foregroundStyle(theme.textPrimary)
+                    Text(rootDirectoryPath)
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(theme.textSecondary)
+                        .lineLimit(ModalHostTokens.projectPathMaxLines)
+                        .truncationMode(.middle)
+                    Text(AppStrings.Modal.projectTrustSubtitle(manager: manager))
+                        .font(DSTypography.caption)
+                        .foregroundStyle(theme.textSecondary)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

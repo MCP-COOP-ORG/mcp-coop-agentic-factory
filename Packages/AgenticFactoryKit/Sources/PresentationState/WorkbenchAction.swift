@@ -16,4 +16,5 @@ package enum WorkbenchAction: Sendable, Equatable {
     case selectActor(AgentActorTag?)
     case submitCurrentPrompt(sessionID: UUID?)
     case clearSessionScopedState(sessionID: UUID)
+    case requestProjectTrust(ProjectResourceConfig)
 }

@@ -44,6 +44,10 @@ struct CompactProjectRowView: View {
         HStack(spacing: DSSpacing.xs) {
             projectDisclosureButton
 
+            if !project.isTrusted {
+                projectUntrustedShieldButton
+            }
+
             if isHovered {
                 projectHoverActions
             }
@@ -88,12 +92,6 @@ struct CompactProjectRowView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
 
-                if !project.isTrusted {
-                    Image(systemName: AppSymbols.securityShield)
-                        .font(DSTypography.microBadge)
-                        .foregroundStyle(theme.statusWarning)
-                }
-
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
@@ -101,6 +99,22 @@ struct CompactProjectRowView: View {
         .buttonStyle(.plain)
         .pointingHandCursor()
         .help(project.rootDirectoryPath)
+    }
+
+    private var projectUntrustedShieldButton: some View {
+        Button {
+            dispatcher?.dispatch(.requestProjectTrust(project))
+        } label: {
+            DSButtonLabel(leadingSymbol: AppSymbols.securityShield)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: .warning,
+            size: .s,
+            behavior: DSButtonBehavior(
+                tooltip: AppStrings.Projects.untrustedBadge(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Projects.projectTrustBadgeButton(project.id))
     }
 
     private var projectHoverActions: some View {

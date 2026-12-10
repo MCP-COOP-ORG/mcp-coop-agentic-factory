@@ -68,6 +68,15 @@ package final class WorkbenchStateContainer {
         self.chatSession.onRunningSessionsChanged = { [weak dispatcher] runningIDs in
             dispatcher?.dispatch(.updateRunningSessions(runningIDs))
         }
+        self.projects.onProjectAddedUntrusted = { [weak dispatcher] project in
+            dispatcher?.dispatch(.requestProjectTrust(project))
+        }
+        self.projects.onProjectTrusted = { [weak modalRouter] projectID in
+            modalRouter?.cancelEscalation(id: projectID)
+        }
+        self.projects.onProjectRemoved = { [weak modalRouter] projectID in
+            modalRouter?.cancelEscalation(id: projectID)
+        }
         dispatcher.dispatch(.updateRunningSessions(self.chatSession.runningSessionIDs))
     }
 
