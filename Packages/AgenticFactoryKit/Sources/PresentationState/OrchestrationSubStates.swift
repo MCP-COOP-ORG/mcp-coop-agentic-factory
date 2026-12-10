@@ -137,7 +137,6 @@ package final class OrchestrationHarnessDeckState {
         self.roleDefaultDisabledHarnessIDsByAgent = snapshot.roleDefaultDisabledHarnessIDsByAgent
         self.disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: .defaultRoot,
-            catalog: snapshot.harnessCatalog,
             sessionDisabledByAgent: normalizedByAgent,
             roleDefaultDisabledByAgent: snapshot.roleDefaultDisabledHarnessIDsByAgent
         )
@@ -158,7 +157,6 @@ package final class OrchestrationHarnessDeckState {
         roleDefaultDisabledHarnessIDsByAgent = snapshot.roleDefaultDisabledHarnessIDsByAgent
         disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: .defaultRoot,
-            catalog: snapshot.harnessCatalog,
             sessionDisabledByAgent: normalizedByAgent,
             roleDefaultDisabledByAgent: snapshot.roleDefaultDisabledHarnessIDsByAgent
         )

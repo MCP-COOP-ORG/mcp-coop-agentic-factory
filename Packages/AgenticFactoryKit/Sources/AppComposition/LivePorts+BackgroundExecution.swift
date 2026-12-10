@@ -322,7 +322,6 @@ extension LiveOrchestrationAndInspectorPorts {
         let roleDefaults = (try? input.agentCatalogStore.roleDefaultDisabledHarnessIDsByAgent()) ?? [:]
         let disabledHarnessIDs = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: .defaultRoot,
-            catalog: harnessCatalog,
             sessionDisabledByAgent: input.disabledHarnessIDsByAgent,
             roleDefaultDisabledByAgent: roleDefaults
         )

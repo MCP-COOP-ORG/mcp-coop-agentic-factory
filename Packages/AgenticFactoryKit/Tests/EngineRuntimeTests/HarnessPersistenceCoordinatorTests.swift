@@ -139,7 +139,6 @@ struct HarnessPersistenceCoordinatorTests {
                 actorTag: .defaultRoot,
                 entityID: "skill.alpha",
                 isEnabled: false,
-                harnessCatalog: nil,
                 agentCatalogStore: agentCatalogStore,
                 sessionEventStore: sessionEventStore
             )

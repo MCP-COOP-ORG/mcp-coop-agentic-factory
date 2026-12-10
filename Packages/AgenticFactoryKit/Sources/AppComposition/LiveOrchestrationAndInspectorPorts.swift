@@ -34,7 +34,7 @@ enum LiveOrchestrationAndInspectorPorts {
             }
         )
         let harness = HarnessActionPort(
-            setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services, coordinator: coordinator),
+            setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services),
             saveAgentHarnessRoleDefaults: makeSaveHarnessDefaultsHandler(services: services),
             resetAgentHarnessToRoleDefaults: makeResetHarnessDefaultsHandler(services: services),
             saveMCPRibbonSnapshot: makeSaveMCPRibbonHandler(services: services),
@@ -226,8 +226,7 @@ enum LiveOrchestrationAndInspectorPorts {
     }
 
     private static func makeSetHarnessEnabledHandler(
-        services: RuntimeServiceGraph,
-        coordinator: WorkbenchCoordinatorBox
+        services: RuntimeServiceGraph
     ) -> @MainActor (UUID?, AgentActorTag, String, Bool) async throws -> Void {
         { sessionID, actorTag, entityID, isEnabled in
             try await HarnessPersistenceCoordinator.setHarnessEntityEnabled(
@@ -236,7 +235,6 @@ enum LiveOrchestrationAndInspectorPorts {
                     actorTag: actorTag,
                     entityID: entityID,
                     isEnabled: isEnabled,
-                    harnessCatalog: coordinator.workbench?.orchestration.harnessCatalog,
                     agentCatalogStore: services.agentCatalogStore,
                     sessionEventStore: services.sessionEventStore
                 )

@@ -62,7 +62,6 @@ package struct HarnessEntityToggleRequest: Sendable {
     package let actorTag: AgentActorTag
     package let entityID: String
     package let isEnabled: Bool
-    package let harnessCatalog: HarnessCatalogSnapshot?
     package let agentCatalogStore: AgentCatalogStore
     package let sessionEventStore: JSONLSessionEventStore
 
@@ -71,7 +70,6 @@ package struct HarnessEntityToggleRequest: Sendable {
         actorTag: AgentActorTag,
         entityID: String,
         isEnabled: Bool,
-        harnessCatalog: HarnessCatalogSnapshot?,
         agentCatalogStore: AgentCatalogStore,
         sessionEventStore: JSONLSessionEventStore
     ) {
@@ -79,7 +77,6 @@ package struct HarnessEntityToggleRequest: Sendable {
         self.actorTag = actorTag
         self.entityID = entityID
         self.isEnabled = isEnabled
-        self.harnessCatalog = harnessCatalog
         self.agentCatalogStore = agentCatalogStore
         self.sessionEventStore = sessionEventStore
     }
@@ -162,7 +159,6 @@ package enum HarnessPersistenceCoordinator {
             let parsedByAgent = parseDisabledHarnessIDsByAgent(rawByAgent)
             var disabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
                 for: request.actorTag,
-                catalog: request.harnessCatalog,
                 sessionDisabledByAgent: parsedByAgent,
                 roleDefaultDisabledByAgent: roleDefaults
             )
@@ -178,7 +174,6 @@ package enum HarnessPersistenceCoordinator {
 
         let current = roleDefaults[request.actorTag] ?? HarnessEffectiveStateResolver.baselineDisabledIDs(
             for: request.actorTag,
-            catalog: request.harnessCatalog,
             roleDefaultDisabledByAgent: roleDefaults
         )
         var updated = current

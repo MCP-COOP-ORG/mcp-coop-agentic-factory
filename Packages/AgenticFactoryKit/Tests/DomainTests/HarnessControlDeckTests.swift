@@ -86,34 +86,39 @@ struct HarnessControlDeckTests {
     }
 
     @Test
-    func `Effective state resolver: root coordinator default-on, child roles default-off, Role Default and Session Override`() {
-        let catalog = Self.makeCatalog()
+    func `Effective state resolver: root coordinator default-on, child roles inherit coordinator default, Role Default and Session Override`() {
         let explorer = AgentInstanceID(roleSlug: "explorer", ordinal: 1)
         let implementer = AgentInstanceID(roleSlug: "implementer", ordinal: 1)
 
         // Root coordinator defaults to all enabled
         let rootDisabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: .defaultRoot,
-            catalog: catalog,
             sessionDisabledByAgent: [:],
             roleDefaultDisabledByAgent: [:]
         )
         #expect(rootDisabled.isEmpty)
 
-        // Explorer without role default starts default-off (all disabled)
+        // Explorer without own role default inherits coordinator default (empty when coordinator has none)
         let explorerDisabled = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: explorer,
-            catalog: catalog,
             sessionDisabledByAgent: [:],
             roleDefaultDisabledByAgent: [:]
         )
-        #expect(explorerDisabled.count == 4)
+        #expect(explorerDisabled.isEmpty)
         #expect(!HarnessEffectiveStateResolver.hasSessionOverride(
             for: explorer,
-            catalog: catalog,
             sessionDisabledByAgent: [:],
             roleDefaultDisabledByAgent: [:]
         ))
+
+        // Explorer without own role default inherits coordinator's saved Role Default
+        let coordinatorDefaults: [AgentInstanceID: Set<String>] = [.defaultRoot: ["local:rule:a"]]
+        let explorerInherited = HarnessEffectiveStateResolver.effectiveDisabledIDs(
+            for: explorer,
+            sessionDisabledByAgent: [:],
+            roleDefaultDisabledByAgent: coordinatorDefaults
+        )
+        #expect(explorerInherited == ["local:rule:a"])
 
         // Implementer with Role Default uses Role Default; Session Override takes precedence and marks
         // hasSessionOverride
@@ -122,14 +127,12 @@ struct HarnessControlDeckTests {
 
         let implementerEffective = HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: implementer,
-            catalog: catalog,
             sessionDisabledByAgent: sessionOverrides,
             roleDefaultDisabledByAgent: roleDefaults
         )
         #expect(implementerEffective == ["local:hook:pre"])
         #expect(HarnessEffectiveStateResolver.hasSessionOverride(
             for: implementer,
-            catalog: catalog,
             sessionDisabledByAgent: sessionOverrides,
             roleDefaultDisabledByAgent: roleDefaults
         ))

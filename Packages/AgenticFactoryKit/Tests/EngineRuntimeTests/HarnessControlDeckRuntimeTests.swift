@@ -50,32 +50,24 @@ struct HarnessControlDeckRuntimeTests {
                 hasCustomHarnessDefaults: false
             )
         ])
-        let harness = HarnessCatalogSnapshot(items: [
-            HarnessEntityDescriptor(
-                id: "local:rule:one",
-                kind: .rule,
-                scope: .local,
-                title: "AGENTS.md",
-                sourceDisplayPath: "AGENTS.md",
-                canonicalFilePath: "/tmp/AGENTS.md",
-                payload: .rule(sectionCount: 1, estimatedTokens: 100, sectionHeadings: [])
-            )
-        ])
-
         let rootDisabled = RuntimeTurnOrchestrator.resolveDisabledHarnessIDs(
             for: .defaultRoot,
             explicitOverrides: [:],
-            in: catalog,
-            harnessCatalog: harness
+            in: catalog
         )
         let explorerDisabled = RuntimeTurnOrchestrator.resolveDisabledHarnessIDs(
             for: explorerID,
             explicitOverrides: [:],
-            in: catalog,
-            harnessCatalog: harness
+            in: catalog
+        )
+        let explorerOverridden = RuntimeTurnOrchestrator.resolveDisabledHarnessIDs(
+            for: explorerID,
+            explicitOverrides: [explorerID.code: ["local:rule:one"]],
+            in: catalog
         )
 
         #expect(rootDisabled.isEmpty)
-        #expect(explorerDisabled == ["local:rule:one"])
+        #expect(explorerDisabled.isEmpty)
+        #expect(explorerOverridden == ["local:rule:one"])
     }
 }

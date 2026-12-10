@@ -93,9 +93,9 @@ struct OrchestrationStoreHarnessTests {
         savedDefaults: () -> AgentActorTag?,
         resetCalledFor: () -> AgentActorTag?
     ) async {
-        #expect(store.isHarnessEntityEnabled(ruleID, for: agent) == false)
-        await store.setHarnessEntityEnabled(ruleID, for: agent, isEnabled: true)
         #expect(store.isHarnessEntityEnabled(ruleID, for: agent) == true)
+        await store.setHarnessEntityEnabled(ruleID, for: agent, isEnabled: false)
+        #expect(store.isHarnessEntityEnabled(ruleID, for: agent) == false)
         #expect(store.harnessSummary(for: agent).hasSessionOverride == true)
 
         await store.saveCurrentHarnessAsRoleDefaults(for: agent)

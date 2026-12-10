@@ -14,6 +14,18 @@ package extension OrchestrationStore {
         [.defaultRoot] + orderedSubagentEntries.map(\.actorTag)
     }
 
+    /// Подбирает соответствующего агента в ленте `Harness` по точному ID или роли (`roleSlug`).
+    func resolveHarnessAgentTag(for actorTag: AgentActorTag) -> AgentActorTag {
+        let agents = orderedHarnessAgents
+        if agents.contains(actorTag) {
+            return actorTag
+        }
+        if let sameRole = agents.first(where: { $0.roleSlug == actorTag.roleSlug }) {
+            return sameRole
+        }
+        return .defaultRoot
+    }
+
     /// Проверяет, закреплён ли агент в ленте (`[MA]` закреплён системно).
     func isHarnessAgentPinned(_ actorTag: AgentActorTag) -> Bool {
         if actorTag == .defaultRoot {
@@ -26,7 +38,6 @@ package extension OrchestrationStore {
     func effectiveDisabledHarnessIDs(for actorTag: AgentActorTag) -> Set<String> {
         HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: actorTag,
-            catalog: harnessCatalog,
             sessionDisabledByAgent: disabledHarnessIDsByAgent,
             roleDefaultDisabledByAgent: roleDefaultDisabledHarnessIDsByAgent
         )

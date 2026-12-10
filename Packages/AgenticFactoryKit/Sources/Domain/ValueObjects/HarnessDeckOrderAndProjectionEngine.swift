@@ -10,7 +10,6 @@ package enum HarnessEffectiveStateResolver {
     /// Возвращает базовый (без сессионных правок) набор отключённых ID для агента.
     package static func baselineDisabledIDs(
         for actorTag: AgentActorTag,
-        catalog: HarnessCatalogSnapshot?,
         roleDefaultDisabledByAgent: [AgentActorTag: Set<String>]
     ) -> Set<String> {
         if let roleDefault = roleDefaultDisabledByAgent[actorTag] {
@@ -19,13 +18,12 @@ package enum HarnessEffectiveStateResolver {
         if actorTag.isDefaultRoot {
             return []
         }
-        return Set((catalog?.items ?? []).map(\.id))
+        return roleDefaultDisabledByAgent[.defaultRoot] ?? []
     }
 
     /// Вычисляет эффективный набор отключённых сущностей харнесса для указанного агента.
     package static func effectiveDisabledIDs(
         for actorTag: AgentActorTag,
-        catalog: HarnessCatalogSnapshot?,
         sessionDisabledByAgent: [AgentActorTag: Set<String>],
         roleDefaultDisabledByAgent: [AgentActorTag: Set<String>]
     ) -> Set<String> {
@@ -34,7 +32,6 @@ package enum HarnessEffectiveStateResolver {
         }
         return baselineDisabledIDs(
             for: actorTag,
-            catalog: catalog,
             roleDefaultDisabledByAgent: roleDefaultDisabledByAgent
         )
     }
@@ -42,7 +39,6 @@ package enum HarnessEffectiveStateResolver {
     /// Проверяет, отличается ли сессионный профиль агента от его базового (`Role Default` / baseline).
     package static func hasSessionOverride(
         for actorTag: AgentActorTag,
-        catalog: HarnessCatalogSnapshot?,
         sessionDisabledByAgent: [AgentActorTag: Set<String>],
         roleDefaultDisabledByAgent: [AgentActorTag: Set<String>]
     ) -> Bool {
@@ -51,7 +47,6 @@ package enum HarnessEffectiveStateResolver {
         }
         let baseline = baselineDisabledIDs(
             for: actorTag,
-            catalog: catalog,
             roleDefaultDisabledByAgent: roleDefaultDisabledByAgent
         )
         return sessionOverride != baseline
@@ -67,13 +62,11 @@ package enum HarnessEffectiveStateResolver {
     ) -> HarnessAgentConfigurationSummary {
         let disabledIDs = effectiveDisabledIDs(
             for: actorTag,
-            catalog: catalog,
             sessionDisabledByAgent: sessionDisabledByAgent,
             roleDefaultDisabledByAgent: roleDefaultDisabledByAgent
         )
         let overrideActive = hasSessionOverride(
             for: actorTag,
-            catalog: catalog,
             sessionDisabledByAgent: sessionDisabledByAgent,
             roleDefaultDisabledByAgent: roleDefaultDisabledByAgent
         )

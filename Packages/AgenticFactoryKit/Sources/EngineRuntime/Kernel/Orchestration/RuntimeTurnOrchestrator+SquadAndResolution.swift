@@ -138,8 +138,7 @@ package extension RuntimeTurnOrchestrator {
     static func resolveDisabledHarnessIDs(
         for actorTag: AgentActorTag,
         explicitOverrides: [String: [String]] = [:],
-        in catalog: AgentCatalogConfiguration,
-        harnessCatalog: HarnessCatalogSnapshot? = nil
+        in catalog: AgentCatalogConfiguration
     ) -> Set<String> {
         var sessionDisabledByAgent: [AgentActorTag: Set<String>] = [:]
         for (code, ids) in explicitOverrides {
@@ -155,7 +154,6 @@ package extension RuntimeTurnOrchestrator {
         }
         return HarnessEffectiveStateResolver.effectiveDisabledIDs(
             for: actorTag,
-            catalog: harnessCatalog,
             sessionDisabledByAgent: sessionDisabledByAgent,
             roleDefaultDisabledByAgent: roleDefaultDisabledByAgent
         )
@@ -294,8 +292,7 @@ extension RuntimeTurnOrchestrator {
                 let disabledIDs = Self.resolveDisabledHarnessIDs(
                     for: targetAgent,
                     explicitOverrides: input.disabledHarnessIDsByAgentCode,
-                    in: input.agentCatalog,
-                    harnessCatalog: input.harnessCatalog
+                    in: input.agentCatalog
                 )
                 let activeMCPServers = input.harnessCatalog.mcpServers
                     .filter { !disabledIDs.contains($0.id) }

@@ -279,8 +279,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
         let disabledIDs = Self.resolveDisabledHarnessIDs(
             for: input.actorTag,
             explicitOverrides: input.disabledHarnessIDsByAgentCode,
-            in: input.agentCatalog,
-            harnessCatalog: input.harnessCatalog
+            in: input.agentCatalog
         )
         return AgentKernelOnlineTurnRequest(
             sessionID: input.sessionID, turnID: turnID,
