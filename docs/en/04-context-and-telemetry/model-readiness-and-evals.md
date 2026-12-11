@@ -51,10 +51,10 @@ flowchart LR
 3. You can also flag any specific incident manually: open the right sidebar's **Logs** tab and click the regression flag icon on an entry.
 4. Open **`⌘,` → Eval Cases** to browse captured cases by source (`Undo`, `Foreman`, `Tool Error`, `Manual`), inspect details, delete noise, or export your curated set.
 
-### 3. Comparing Two Models Safely with `make eval`
-1. Want to know whether a newly released model actually beats your current daily driver on *your* real tasks?
-2. Run a headless benchmark from Terminal using `make eval` (for example, `make eval LIVE=1 MODEL=<model-id>`).
-3. MCP COOP replays your cases in a temporary isolated copy of the workspace — your real working tree is never touched — and reports pass rates (`pass@1`, `pass^k`), prompt-injection defense scores, and a clear **Improved / Neutral / Regression** verdict against your saved baseline.
+### 3. Quick In-App A/B Regression Guard & Headless `make eval`
+1. Inside **Settings → Eval Cases** or the **Telemetry Observatory** (`Telemetry` tab), click **Run Quick A/B Check** to run a fast, 100% offline regression sweep over your latest Golden Cases (up to `5`) plus the built-in adversarial safety suite (`0` LLM network spend).
+2. Click **Set as Baseline** to save the current report under `~/.mcp-coop/evals/<project-hash>/baseline.json` (never writing into your repository). Subsequent quick checks immediately display a compact **Improved / Neutral / Regression** verdict, `pass@1` delta, `tokenDelta`, `fixed`/`regressed` case counts, and `safetyBlockRate`.
+3. For full live model comparisons on isolated workspace clones, run `make eval` from Terminal (for example, `make eval LIVE=1 MODEL=<model-id>`) — your real working tree is never touched.
 
 ---
 

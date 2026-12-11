@@ -35,7 +35,7 @@ flowchart TB
     subgraph Intelligence["Cognitive Orchestration, Context & Quality"]
         WF["Loop & Graph Modes (Thinking ⇄ Decision → Execution) + 11-Role Agent Tree & 7 Phase-Gated Workflows (#H-N Handoffs)"]
         HR["Harness Control Deck (Rules, Skills, Hooks, MCP, Learned Guardrails) + 5-Contour KV Cache"]
-        CG["Context Graph Mission Map (Visual Steering · 12-Contour Validator) · 3-Zone Telemetry · Readiness Probes & Golden Evals"]
+        CG["Context Graph Mission Map (Visual Steering · Opt-In Drift Routine) · 3-Zone Telemetry · Quick A/B Guard & Golden Evals"]
     end
 
     subgraph Security["Zero-Trust Execution & OS Boundary"]

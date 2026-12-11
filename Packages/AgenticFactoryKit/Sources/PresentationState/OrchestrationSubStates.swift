@@ -306,6 +306,10 @@ package final class OrchestrationTelemetryViewState {
         didSet { bumpRevision() }
     }
 
+    package var latestABGuardResult: HarnessABGuardResult?
+    package var isRunningABGuard: Bool = false
+    package var ambientRoutineStatusByProjectID: [UUID: AmbientRoutineStatus] = [:]
+
     private(set) var observatoryRevision: Int = 0
     @ObservationIgnored private var cachedObservatoryKey: ObservatoryCacheKey?
     @ObservationIgnored private var cachedObservatorySnapshot: TelemetryObservatorySnapshot?
@@ -324,6 +328,9 @@ package final class OrchestrationTelemetryViewState {
         self.pinnedTelemetryModelKeys = []
         self.orderedTelemetryModelKeys = []
         self.sessionUndoRollbacksCount = 0
+        self.latestABGuardResult = nil
+        self.isRunningABGuard = false
+        self.ambientRoutineStatusByProjectID = [:]
     }
 
     private func bumpRevision() {

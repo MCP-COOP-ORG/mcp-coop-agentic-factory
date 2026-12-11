@@ -141,7 +141,9 @@ package final class RuntimeServiceGraph {
     package let egressPolicyCoordinator: EgressPolicyCoordinator
     package let modelReadinessProbeService: ModelReadinessProbeService
     package let evalGoldenCaseStore: EvalGoldenCaseStore
+    package let harnessRegressionGuardService: HarnessRegressionGuardService
     package let projectLessonStore: ProjectLessonMemoryStore
+    package let ambientRoutineScheduler: AmbientRoutineScheduler
 
     let escalationBridge = RuntimeEscalationBridge()
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
@@ -205,11 +207,40 @@ package final class RuntimeServiceGraph {
         self.modelReadinessProbeService = Self.makeModelReadinessProbeService(
             eventBus: ws.eventBus, llmKeychain: core.llmKeychain
         )
-        self.evalGoldenCaseStore = Self.makeEvalGoldenCaseStore(
-            homeURL: core.homeURL, autoCaptureEnabled: core.profileStore.autoCaptureEvalCases
-        )
-        self.projectLessonStore = Self.makeProjectLessonStore(homeURL: core.homeURL, dlpScrubber: ws.dlpScrubber)
+        let evalAndAmbient = Self.makeEvalAndAmbientServices(core: core, ws: ws, exec: exec)
+        self.evalGoldenCaseStore = evalAndAmbient.evalGoldenCaseStore
+        self.harnessRegressionGuardService = evalAndAmbient.harnessRegressionGuardService
+        self.projectLessonStore = evalAndAmbient.projectLessonStore
+        self.ambientRoutineScheduler = evalAndAmbient.ambientRoutineScheduler
         self.bindEgressProxyDomainAuthorization()
+    }
+
+    private struct EvalAndAmbientBundle {
+        let evalGoldenCaseStore: EvalGoldenCaseStore
+        let harnessRegressionGuardService: HarnessRegressionGuardService
+        let projectLessonStore: ProjectLessonMemoryStore
+        let ambientRoutineScheduler: AmbientRoutineScheduler
+    }
+
+    private static func makeEvalAndAmbientServices(
+        core: CoreBootstrapBundle,
+        ws: WorkspaceServicesBundle,
+        exec: RuntimeExecutionBundle
+    ) -> EvalAndAmbientBundle {
+        let evalGoldenCaseStore = makeEvalGoldenCaseStore(
+            homeURL: core.homeURL,
+            autoCaptureEnabled: core.profileStore.autoCaptureEvalCases
+        )
+        let evalBaselineStore = EvalBaselinePersistenceStore(homeDirectoryURL: core.homeURL)
+        return EvalAndAmbientBundle(
+            evalGoldenCaseStore: evalGoldenCaseStore,
+            harnessRegressionGuardService: HarnessRegressionGuardService(
+                goldenCaseStore: evalGoldenCaseStore,
+                baselineStore: evalBaselineStore
+            ),
+            projectLessonStore: makeProjectLessonStore(homeURL: core.homeURL, dlpScrubber: ws.dlpScrubber),
+            ambientRoutineScheduler: makeAmbientRoutineScheduler(kernel: exec.kernel, eventBus: ws.eventBus)
+        )
     }
 
     private static func makeEvalGoldenCaseStore(
@@ -229,6 +260,18 @@ package final class RuntimeServiceGraph {
         ProjectLessonMemoryStore(
             memoryRootURL: ProjectLessonMemoryStore.defaultMemoryRootURL(homeDirectoryURL: homeURL),
             dlpScrubber: dlpScrubber
+        )
+    }
+
+    private static func makeAmbientRoutineScheduler(
+        kernel: AgentKernel,
+        eventBus: AgentEventBus
+    ) -> AmbientRoutineScheduler {
+        AmbientRoutineScheduler(
+            isUserTurnActive: { await kernel.hasAnyExecutingTurn },
+            onStatusChanged: { projectID, status in
+                eventBus.publishDomainEvent(.ambientRoutineStatusChanged(projectID: projectID, status: status))
+            }
         )
     }
 

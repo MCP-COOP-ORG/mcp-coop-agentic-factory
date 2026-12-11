@@ -104,6 +104,38 @@ package extension OrchestrationStore {
         pinnedTelemetryModelKeys = updated.pinnedKeys
     }
 
+    var latestABGuardResult: HarnessABGuardResult? {
+        telemetryState.latestABGuardResult
+    }
+
+    var isRunningABGuard: Bool {
+        telemetryState.isRunningABGuard
+    }
+
+    var ambientRoutineStatusByProjectID: [UUID: AmbientRoutineStatus] {
+        telemetryState.ambientRoutineStatusByProjectID
+    }
+
+    /// Сохраняет последний результат локальной A/B-проверки регрессий харнесса.
+    func applyABGuardResult(_ result: HarnessABGuardResult) {
+        telemetryState.latestABGuardResult = result
+    }
+
+    /// Обновляет индикатор выполнения быстрой A/B-проверки харнесса.
+    func setABGuardRunning(_ isRunning: Bool) {
+        telemetryState.isRunningABGuard = isRunning
+    }
+
+    /// Обновляет статус фоновой ambient-рутины проверки дрейфа контекста для указанного проекта.
+    func applyAmbientRoutineStatus(_ status: AmbientRoutineStatus, for projectID: UUID) {
+        telemetryState.ambientRoutineStatusByProjectID[projectID] = status
+    }
+
+    /// Удаляет статус фоновой ambient-рутины при удалении проекта из каталога.
+    func removeAmbientRoutineStatus(for projectID: UUID) {
+        telemetryState.ambientRoutineStatusByProjectID.removeValue(forKey: projectID)
+    }
+
     /// Сбрасывает интерактивные выделения обсерватории (и опционально счётчики сессии при переключении чата).
     func resetTelemetrySelections(resetSessionCounters: Bool = false) {
         selectedTelemetryTurnID = nil

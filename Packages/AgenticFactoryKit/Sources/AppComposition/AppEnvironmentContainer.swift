@@ -137,6 +137,7 @@ public final class AppEnvironmentContainer {
             await services.shadowDryRunService.discardShadowWorkspace(delta)
         }
 
+        await services.ambientRoutineScheduler.shutdown()
         await services.appleContainerRuntime.shutdownAll()
         await services.kernel.shutdown(
             autoCleanEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions

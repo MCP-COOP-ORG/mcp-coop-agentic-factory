@@ -18,7 +18,7 @@ package nonisolated enum ProjectSortOrder: String, CaseIterable, Sendable {
 package final class ProjectsStore {
     package static let minimumSearchQueryLength = 3
 
-    package private(set) var projects: [ProjectResourceConfig]
+    package internal(set) var projects: [ProjectResourceConfig]
     package private(set) var sessions: [AgentSessionManifest]
     package private(set) var selectedSessionID: UUID?
     package private(set) var pendingNewChatProjectID: UUID?
@@ -30,7 +30,7 @@ package final class ProjectsStore {
     package internal(set) var expandedArchivedProjectIDs: Set<UUID> = []
     package internal(set) var isStandaloneArchivedExpanded: Bool = false
     package private(set) var isLoading: Bool = false
-    package private(set) var lastErrorMessage: String?
+    package internal(set) var lastErrorMessage: String?
     /// Множество идентификаторов сессий, в которых прямо сейчас выполняется ход агента.
     package private(set) var runningSessionIDs: Set<UUID> = []
 
@@ -42,8 +42,8 @@ package final class ProjectsStore {
     @ObservationIgnored package var onProjectTrusted: ((UUID) -> Void)?
     /// Хук уведомления об удалении проекта для очистки связанных ожидающих эскалаций.
     @ObservationIgnored package var onProjectRemoved: ((UUID) -> Void)?
-    @ObservationIgnored private let port: ProjectsActionPort
-    @ObservationIgnored private let formatError: PresentationErrorFormatter
+    @ObservationIgnored let port: ProjectsActionPort
+    @ObservationIgnored let formatError: PresentationErrorFormatter
 
     package init(
         initialSnapshot: ProjectsCatalogSnapshot = .empty,
@@ -463,7 +463,7 @@ package final class ProjectsStore {
 
     // MARK: - Внутренние хелперы состояния
 
-    private func upsertProject(_ project: ProjectResourceConfig) {
+    func upsertProject(_ project: ProjectResourceConfig) {
         if let index = projects.firstIndex(where: { $0.id == project.id }) {
             projects[index] = project
         } else {

@@ -21,6 +21,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         }
     }
 
+    package var ambientRoutinePolicy: AmbientRoutinePolicy
     package var updatedAt: Date
 
     /// Единый источник истины — `projectSecurityPolicy.allowedEgressDomains`.
@@ -40,6 +41,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         case allowedNetworkDomains
         case projectSecurityPolicy
         case maxDelegationDepth
+        case ambientRoutinePolicy
         case updatedAt
     }
 
@@ -58,6 +60,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         allowedNetworkDomains: [String] = [],
         projectSecurityPolicy: ProjectSecurityPolicy? = nil,
         maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth,
+        ambientRoutinePolicy: AmbientRoutinePolicy = .disabled,
         updatedAt: Date = Date()
     ) {
         let canonicalURL = rootDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
@@ -81,6 +84,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
             )
         }
         self.maxDelegationDepth = Self.clampedDelegationDepth(maxDelegationDepth)
+        self.ambientRoutinePolicy = ambientRoutinePolicy
         self.updatedAt = updatedAt
     }
 
@@ -113,6 +117,10 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         let decodedDepth = try container.decodeIfPresent(Int.self, forKey: .maxDelegationDepth)
             ?? AgentToolTokens.defaultMaxDelegationDepth
         self.maxDelegationDepth = Self.clampedDelegationDepth(decodedDepth)
+        self.ambientRoutinePolicy = try container.decodeIfPresent(
+            AmbientRoutinePolicy.self,
+            forKey: .ambientRoutinePolicy
+        ) ?? .disabled
         self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 
@@ -127,6 +135,7 @@ package struct ProjectResourceConfig: Identifiable, Sendable, Equatable, Hashabl
         try container.encode(isTrusted, forKey: .isTrusted)
         try container.encode(projectSecurityPolicy, forKey: .projectSecurityPolicy)
         try container.encode(maxDelegationDepth, forKey: .maxDelegationDepth)
+        try container.encode(ambientRoutinePolicy, forKey: .ambientRoutinePolicy)
         try container.encode(updatedAt, forKey: .updatedAt)
     }
 }

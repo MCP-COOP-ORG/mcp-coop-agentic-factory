@@ -86,6 +86,13 @@ package extension AgentKernel {
         return lastCleanedEmptyScratchSessionID
     }
 
+    /// Возвращает `true`, если хотя бы в одной активной сессии ядра прямо сейчас выполняется ход агента.
+    var hasAnyExecutingTurn: Bool {
+        sessions.values.contains {
+            $0.state.isExecutingTurn || !$0.activeExecutingAgents.isEmpty
+        }
+    }
+
     func touchSessionAccess(_ sessionID: UUID) {
         guard sessions[sessionID] != nil else { return }
         nextSessionAccessSequence &+= 1

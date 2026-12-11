@@ -2,10 +2,10 @@
 id: "mod:feature-settings"
 entityType: "Module"
 title: "Feature Settings"
-summary: "Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, inline Models and MCP Connectors catalogs, per-project trust/egress/delegation depth, and scratch Conversations."
+summary: "Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, inline Models and MCP Connectors catalogs, Eval A/B guard, per-project trust/egress/delegation/ambient routines, and scratch Conversations."
 layer: "Features"
 status: "active"
-updated_at: "2026-12-09"
+updated_at: "2026-12-11"
 unit: "FeatureSettings"
 execution: "main-actor"
 visibility: "package"
@@ -53,7 +53,7 @@ Unified two-column application preferences modal covering General runtime/sandbo
 
 ## 1. Architectural Role
 - Provides the unified two-column `SettingsModalWidget` inside `DSModalFrame(.large, scrollsContent: false)` with deep-link `SettingsSection` navigation (`General`, `Appearance`, `Models`, `Connectors`, `Projects`, `Conversations`, and `evalCases` via `EvalCasesSectionView`).
-- Embeds Zero-Trust Sandbox cards (`SettingsMicroVMCardView` 1-click kernel/OCI provisioning, `SettingsQuotasCardView`, `SettingsNetworkAndBrowserCardView`), strict single-open Models accordion (`ModelsCatalogSectionView` with readiness passport badges, top `+ Add Model` card, inline `ModelEditorFormView` + save-gated `ModelReadinessProbePanelView` Soft Gate, and collapsible `ModelMetadataEditorSectionView`), `MCPConnectorFormView`, and `ProjectSettingsSectionView` (trust, `allowedNetworkDomains`, and `maxDelegationDepth` `0...3` stepper, default `1`).
+- Embeds Zero-Trust Sandbox cards (`SettingsMicroVMCardView` 1-click kernel/OCI provisioning, `SettingsQuotasCardView`, `SettingsNetworkAndBrowserCardView`), strict single-open Models accordion (`ModelsCatalogSectionView` with readiness passport badges, top `+ Add Model` card, inline `ModelEditorFormView` + save-gated `ModelReadinessProbePanelView` Soft Gate, and collapsible `ModelMetadataEditorSectionView`), `MCPConnectorFormView`, `EvalCasesSectionView` (Golden Dataset + Quick A/B Guard & Baseline promotion), and `ProjectSettingsSectionView` (trust, `allowedNetworkDomains`, `maxDelegationDepth` `0...3` stepper, and opt-in `AmbientRoutinePolicy` drift check + cooldown).
 
 ## 2. Hard Invariants & Boundaries
 - Consumes `SettingsStore`, `ProjectsStore`, `OrchestrationStore`, and `ModalRouter` via environment; forbids direct `UserDefaults`, Keychain, `NSOpenPanel`, `AppKit`, or `Engine*` imports.

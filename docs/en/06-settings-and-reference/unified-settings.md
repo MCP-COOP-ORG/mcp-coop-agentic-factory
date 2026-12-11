@@ -97,7 +97,7 @@ flowchart LR
 | Control | Options & Behavior |
 | :--- | :--- |
 | **Captured Cases List** | Browse secret-redacted local regression cases captured automatically from `Undo`, `Foreman Loop`, `Tool Schema Error`, or manually flagged in **Diagnostics → Logs**. |
-| **Manage & Export** | Inspect case details, remove unwanted entries, or export your Golden Dataset for headless `make eval` benchmarking. |
+| **Manage & Export** | Inspect case details, remove unwanted entries, export your Golden Dataset for headless `make eval`, or run **Quick A/B Check** and **Set as Baseline** (`~/.mcp-coop/evals/<project-hash>/baseline.json`, synced live with the Telemetry Observatory). |
 
 ### 7. Project Settings (Per Registered Project)
 
@@ -106,6 +106,7 @@ flowchart LR
 | **Trusted Repository** | Default **`Off`** for newly added projects. Enabling unlocks local `.agents/` rules/skills, `.mcp.json`, and local `hooks.json` (still subject to SHA-256 hook verification). |
 | **Max Delegation Depth** | Controls how deeply hired specialists can delegate sub-tasks within this project (default **`1`**). |
 | **Allowed Network Domains** | Per-project domain allowlist for the Anti-SSRF egress proxy (e.g., package registries or internal APIs). |
+| **Context Drift Routine (Opt-In)** | Default **`Off`**. When enabled with a configurable `ContinuousClock` cooldown (`60s` / `300s` / `900s`), runs a `0`-token background `.context/` drift check (`max 1` concurrent routine), automatically pauses while a user turn is active, and surfaces a quiet status badge in the Telemetry Observatory. |
 
 ---
 

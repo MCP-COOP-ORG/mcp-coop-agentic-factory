@@ -45,6 +45,8 @@ package struct ProjectsActionPort {
         -> ProjectResourceConfig
     package var setProjectMaxDelegationDepth: @MainActor (_ projectID: UUID, _ maxDelegationDepth: Int) async throws
         -> ProjectResourceConfig
+    package var setProjectAmbientRoutinePolicy: @MainActor (_ projectID: UUID, _ policy: AmbientRoutinePolicy)
+        async throws -> ProjectResourceConfig
     package var createProjectSession: @MainActor (_ projectID: UUID) async throws -> AgentSessionManifest
     package var createScratchSession: @MainActor () async throws -> AgentSessionManifest
     package var renameSession: @MainActor (_ sessionID: UUID, _ newTitle: String) async throws -> AgentSessionManifest
@@ -77,6 +79,10 @@ package struct ProjectsActionPort {
             -> ProjectResourceConfig = {
                 Self.makeStubProject(id: $0, maxDelegationDepth: $1)
             },
+        setProjectAmbientRoutinePolicy: @escaping @MainActor (_ projectID: UUID, _ policy: AmbientRoutinePolicy)
+        async throws -> ProjectResourceConfig = {
+            Self.makeStubProject(id: $0, ambientRoutinePolicy: $1)
+        },
         createProjectSession: @escaping @MainActor (_ projectID: UUID) async throws -> AgentSessionManifest = {
             Self.makeStubProjectSession(sessionID: UUID(), projectID: $0)
         },
@@ -122,6 +128,7 @@ package struct ProjectsActionPort {
         self.removeProject = removeProject
         self.setProjectTrusted = setProjectTrusted
         self.setProjectMaxDelegationDepth = setProjectMaxDelegationDepth
+        self.setProjectAmbientRoutinePolicy = setProjectAmbientRoutinePolicy
         self.createProjectSession = createProjectSession
         self.createScratchSession = createScratchSession
         self.renameSession = renameSession
@@ -141,6 +148,7 @@ package struct ProjectsActionPort {
         id: UUID,
         isTrusted: Bool = false,
         maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth,
+        ambientRoutinePolicy: AmbientRoutinePolicy = .disabled,
         allowedNetworkDomains: [String] = []
     ) -> ProjectResourceConfig {
         ProjectResourceConfig(
@@ -149,7 +157,8 @@ package struct ProjectsActionPort {
             rootDirectoryURL: URL(fileURLWithPath: ProjectsPortTokens.defaultCustomProjectPath, isDirectory: true),
             isTrusted: isTrusted,
             allowedNetworkDomains: allowedNetworkDomains,
-            maxDelegationDepth: maxDelegationDepth
+            maxDelegationDepth: maxDelegationDepth,
+            ambientRoutinePolicy: ambientRoutinePolicy
         )
     }
 
@@ -191,4 +200,25 @@ package struct ProjectsActionPort {
     package static let previewMock = ProjectsActionPort(
         loadCatalog: { .previewSample }
     )
+}
+
+package extension ProjectsStore {
+    func setProjectAmbientRoutinePolicy(id: UUID, policy: AmbientRoutinePolicy) async {
+        let normalized = AmbientRoutinePolicy(
+            isEnabled: policy.isEnabled,
+            cooldownSeconds: policy.cooldownSeconds
+        )
+        let previousProjects = projects
+        if let index = projects.firstIndex(where: { $0.id == id }) {
+            projects[index].ambientRoutinePolicy = normalized
+        }
+        lastErrorMessage = nil
+        do {
+            let updated = try await port.setProjectAmbientRoutinePolicy(id, normalized)
+            upsertProject(updated)
+        } catch {
+            projects = previousProjects
+            lastErrorMessage = formatError(error)
+        }
+    }
 }

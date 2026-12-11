@@ -62,6 +62,11 @@ package extension AppAccessibilityIDs {
             static let telemetryModelQuotaPopover = "telemetry.modelRing.quotaPopover"
             static let telemetryModelResetDailyQuotaButton = "telemetry.modelRing.resetDailyQuotaButton"
             static let telemetryAnalyticsDeck = "telemetry.zone.analytics"
+            static let telemetryABGuardCard = "telemetry.abGuard.card"
+            static let telemetryABGuardRunButton = "telemetry.abGuard.runButton"
+            static let telemetryABGuardBaselineButton = "telemetry.abGuard.baselineButton"
+            static let telemetryABGuardVerdictBadge = "telemetry.abGuard.verdictBadge"
+            static let telemetryAmbientStatusBadge = "telemetry.ambient.statusBadge"
             static let telemetryTurnTraceSection = "telemetry.zone.turnTrace"
             static let telemetryTurnTraceClearButton = "telemetry.turnTrace.clearButton"
             static let pipelineMainCard = "pipeline.main.card"
@@ -136,6 +141,17 @@ package extension AppAccessibilityIDs {
             Tokens.telemetryModelFilterResetButton
         )
         package static let telemetryAnalyticsDeck = scopedID(Tokens.scope, Tokens.telemetryAnalyticsDeck)
+        package static let telemetryABGuardCard = scopedID(Tokens.scope, Tokens.telemetryABGuardCard)
+        package static let telemetryABGuardRunButton = scopedID(Tokens.scope, Tokens.telemetryABGuardRunButton)
+        package static let telemetryABGuardBaselineButton = scopedID(
+            Tokens.scope,
+            Tokens.telemetryABGuardBaselineButton
+        )
+        package static let telemetryABGuardVerdictBadge = scopedID(
+            Tokens.scope,
+            Tokens.telemetryABGuardVerdictBadge
+        )
+        package static let telemetryAmbientStatusBadge = scopedID(Tokens.scope, Tokens.telemetryAmbientStatusBadge)
         package static let telemetryTurnTraceSection = scopedID(Tokens.scope, Tokens.telemetryTurnTraceSection)
         package static let telemetryTurnTraceClearButton = scopedID(Tokens.scope, Tokens.telemetryTurnTraceClearButton)
 

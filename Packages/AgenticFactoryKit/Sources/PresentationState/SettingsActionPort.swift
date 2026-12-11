@@ -127,6 +127,8 @@ package struct SettingsActionPort {
     package var clearEvalGoldenCases: @MainActor () async throws -> Void
     package var exportEvalGoldenCasesJSONL: @MainActor () async throws -> URL
     package var saveAutoCaptureEvalCases: @MainActor (Bool) async throws -> Void
+    package var runQuickABRegressionCheck: @MainActor () async throws -> HarnessABGuardResult
+    package var promoteCurrentEvalToBaseline: @MainActor (_ report: EvalRunReport) async throws -> Void
 
     package init(
         loadSettings: @escaping @MainActor () async throws -> SettingsSnapshot = { .empty },
@@ -178,7 +180,11 @@ package struct SettingsActionPort {
         exportEvalGoldenCasesJSONL: @escaping @MainActor () async throws -> URL = {
             FileManager.default.temporaryDirectory.appendingPathComponent("golden-cases.jsonl")
         },
-        saveAutoCaptureEvalCases: @escaping @MainActor (Bool) async throws -> Void = { _ in }
+        saveAutoCaptureEvalCases: @escaping @MainActor (Bool) async throws -> Void = { _ in },
+        runQuickABRegressionCheck: @escaping @MainActor () async throws -> HarnessABGuardResult = {
+            Self.makeStubABGuardResult()
+        },
+        promoteCurrentEvalToBaseline: @escaping @MainActor (_ report: EvalRunReport) async throws -> Void = { _ in }
     ) {
         self.loadSettings = loadSettings
         self.saveThemeMode = saveThemeMode
@@ -210,6 +216,28 @@ package struct SettingsActionPort {
         self.clearEvalGoldenCases = clearEvalGoldenCases
         self.exportEvalGoldenCasesJSONL = exportEvalGoldenCasesJSONL
         self.saveAutoCaptureEvalCases = saveAutoCaptureEvalCases
+        self.runQuickABRegressionCheck = runQuickABRegressionCheck
+        self.promoteCurrentEvalToBaseline = promoteCurrentEvalToBaseline
+    }
+
+    private static func makeStubABGuardResult() -> HarnessABGuardResult {
+        let report = EvalRunReport(
+            suite: .golden,
+            modelIdentifier: "local-harness-guard",
+            runsPerCase: 1,
+            passAt1: 1.0,
+            passAllK: 1.0,
+            averageSteps: 1.0,
+            totalTokens: 0,
+            cases: []
+        )
+        return HarnessABGuardResult(
+            report: report,
+            baselineDiff: nil,
+            hasBaseline: false,
+            evaluatedCasesCount: 0,
+            safetyBlockRate: 1.0
+        )
     }
 
     package static let noop = SettingsActionPort()

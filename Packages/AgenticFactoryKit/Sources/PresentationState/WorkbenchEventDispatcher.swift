@@ -103,6 +103,8 @@ package final class WorkbenchEventDispatcher {
             handleSecurityAuditEvent(auditEvent)
         case let .lessonCandidateProposed(sessionID, candidate):
             handleLessonCandidateProposed(sessionID: sessionID, candidate: candidate)
+        case let .ambientRoutineStatusChanged(projectID, status):
+            orchestration?.applyAmbientRoutineStatus(status, for: projectID)
         }
     }
 

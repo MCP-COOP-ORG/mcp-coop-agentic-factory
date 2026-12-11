@@ -2,10 +2,10 @@
 id: "mod:feature-orchestration.telemetry"
 entityType: "Module"
 title: "FeatureOrchestration — Telemetry"
-summary: "3-zone Swift Charts Telemetry Observatory: flush-left turn split bar with Summary, Apple Health model quota rings with Pin/Drag-and-Drop, Harness/cache/execution analytics, and step trace."
+summary: "3-zone Swift Charts Telemetry Observatory: flush-left turn split bar with Summary, Apple Health model quota rings with Pin/Drag-and-Drop, Harness/cache/execution analytics, Quick A/B Guard card, and step trace."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-11"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["telemetry-observatory", "swift-charts", "quota-rings", "harness-metrics"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryABGuardCardView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryChartThemeMapper.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryDashboardWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Telemetry/TelemetryModelQuotaPopoverView.swift"
@@ -40,7 +41,7 @@ relations:
 
 ## 1. Architectural Role
 - Renders the flush-left `14pt` overlapping `N+1` (`Total` + real-Y series) `RectangleMark` turn chart + independent `Summary` column with per-layer cursor hover pills, click-to-filter turn selection (`Summary` click-to-clear), and contextual `.bare` reset buttons in the chart header and model ribbon.
-- Renders the horizontal `Pin`/`Drag & Drop` model ring ribbon (`DSConcentricRingsView`), equal-height bottom analytics cards (`Tokens & Harness`, `Caching & Prefix Health`, `Execution & Reliability`), and conditional turn step trace.
+- Renders the horizontal `Pin`/`Drag & Drop` model ring ribbon (`DSConcentricRingsView`), equal-height bottom analytics cards (`Tokens & Harness`, `Caching & Prefix Health`, `Execution & Reliability`), `TelemetryABGuardCardView` (quick A/B regression delta, baseline promotion, and quiet ambient drift badge), and conditional turn step trace.
 
 ## 2. Hard Invariants & Boundaries
 - Zero `Engine*` imports; isolates `internal import Charts` locally and consumes `100%` `DesignSystem` tokens (`DSTelemetryPalette`, `AppSymbols`, EN/RU `AppStrings`) with honest `—` fallbacks for unconfigured metadata.

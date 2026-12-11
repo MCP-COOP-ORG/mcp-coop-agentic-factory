@@ -33,6 +33,9 @@ package final class SettingsStore {
     package internal(set) var autoCaptureEvalCases: Bool
     package internal(set) var evalGoldenCases: [EvalGoldenCase]
     package internal(set) var lastExportedEvalCasesURL: URL?
+    package internal(set) var latestABGuardResult: HarnessABGuardResult?
+    package internal(set) var isRunningABGuard: Bool = false
+    package internal(set) var baselinePromotedAt: Date?
 
     @ObservationIgnored let port: SettingsActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter

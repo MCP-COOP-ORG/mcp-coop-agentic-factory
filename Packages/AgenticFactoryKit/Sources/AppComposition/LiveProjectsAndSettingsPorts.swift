@@ -181,17 +181,21 @@ package enum LiveProjectsAndSettingsPorts {
             addProjectAtURL: {
                 try await registerOrUpdateProjectOffMainActor(catalogService: services.catalogService, url: $0)
             },
-            removeProject: { try await lifecycle.removeProjectWithSessions(projectID: $0) },
+            removeProject: { projectID in
+                try await lifecycle.removeProjectWithSessions(projectID: projectID)
+                await services.ambientRoutineScheduler.cancel(projectID: projectID)
+                coordinator.workbench?.orchestration.removeAmbientRoutineStatus(for: projectID)
+            },
             setProjectTrusted: {
                 try await updateProjectTrust(services: services, coordinator: coordinator, projectID: $0, isTrusted: $1)
             },
             setProjectMaxDelegationDepth: {
                 try await updateProjectMaxDelegationDepth(
-                    services: services,
-                    coordinator: coordinator,
-                    projectID: $0,
-                    maxDelegationDepth: $1
+                    services: services, coordinator: coordinator, projectID: $0, maxDelegationDepth: $1
                 )
+            },
+            setProjectAmbientRoutinePolicy: {
+                try await updateProjectAmbientRoutinePolicy(services: services, projectID: $0, policy: $1)
             },
             createProjectSession: { try await createAndActivateProjectSession(services: services, projectID: $0) },
             createScratchSession: { try await createAndActivateScratchSession(services: services) },
@@ -205,28 +209,19 @@ package enum LiveProjectsAndSettingsPorts {
             },
             deleteSession: { try await lifecycle.deleteSessionCompletely(sessionID: $0) },
             isSessionEmpty: { await services.kernel.isSessionUnusedAndEmpty(sessionID: $0) },
-            promoteScratchToProject: { try await promoteSessionToProject(
-                services: services,
-                sessionID: $0,
-                projectID: $1
-            ) },
-            revealProjectInFinder: { services.workspaceSystem.revealInFinder(url: URL(
-                fileURLWithPath: $0,
-                isDirectory: true
-            )) },
+            promoteScratchToProject: {
+                try await promoteSessionToProject(services: services, sessionID: $0, projectID: $1)
+            },
+            revealProjectInFinder: {
+                services.workspaceSystem.revealInFinder(url: URL(fileURLWithPath: $0, isDirectory: true))
+            },
             copyToPasteboard: { services.workspaceSystem.copyToPasteboard($0) },
-            addProjectAllowedDomain: { try await updateAllowedDomain(
-                services: services,
-                projectID: $0,
-                domain: $1,
-                add: true
-            ) },
-            removeProjectAllowedDomain: { try await updateAllowedDomain(
-                services: services,
-                projectID: $0,
-                domain: $1,
-                add: false
-            ) }
+            addProjectAllowedDomain: {
+                try await updateAllowedDomain(services: services, projectID: $0, domain: $1, add: true)
+            },
+            removeProjectAllowedDomain: {
+                try await updateAllowedDomain(services: services, projectID: $0, domain: $1, add: false)
+            }
         )
     }
 

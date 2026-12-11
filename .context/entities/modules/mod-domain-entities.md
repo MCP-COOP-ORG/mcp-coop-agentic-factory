@@ -25,6 +25,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentSessionEvent.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentSessionManifest.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AgentWorkflowGraphModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AmbientRoutineModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/AtMentionDomainModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/BrowserSandboxEntities.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ChatConveyorModels.swift"

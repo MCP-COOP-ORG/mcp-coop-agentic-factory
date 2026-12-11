@@ -58,4 +58,35 @@ package extension SettingsStore {
             try await self.port.saveAutoCaptureEvalCases(isEnabled)
         }
     }
+
+    /// Запускает быструю оффлайн A/B-проверку регрессий харнесса через порт и сохраняет результат.
+    func runQuickABRegressionCheck() async {
+        guard !isRunningABGuard else { return }
+        isRunningABGuard = true
+        lastErrorMessage = nil
+        defer { isRunningABGuard = false }
+
+        do {
+            let result = try await port.runQuickABRegressionCheck()
+            latestABGuardResult = result
+            baselinePromotedAt = nil
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
+
+    /// Фиксирует отчёт последней A/B-проверки как эталонный baseline для активного проекта.
+    func promoteCurrentEvalToBaseline() async {
+        guard !isRunningABGuard, let report = latestABGuardResult?.report else { return }
+        isRunningABGuard = true
+        lastErrorMessage = nil
+        defer { isRunningABGuard = false }
+
+        do {
+            try await port.promoteCurrentEvalToBaseline(report)
+            baselinePromotedAt = Date()
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
+    }
 }

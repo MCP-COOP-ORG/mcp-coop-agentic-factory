@@ -28,6 +28,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Catalog/SessionCatalogService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/CheckoutUndoService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/AgentActivityLogger.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/AmbientRoutineScheduler.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeMCPManagementService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeSandboxPolicyService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeSlashAndMentionService.swift"
@@ -59,6 +60,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentActivityLoggerAndClearWatermarkTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentKernelLifecycleAndUndoTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentKernelMultiSessionIsolationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AmbientRoutineSchedulerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ContextSteeringEnforcementTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/GroupChatProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HandoffAuthorVerifierAndWatchdogTests.swift"
@@ -91,12 +93,12 @@ Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecy
 
 ## 1. Architectural Role
 - Manages concurrent per-session state machines (`sessions[UUID: SessionRuntimeState]`), Scratch-to-Project promotion, auto-isolated Git worktree / APFS CoW snapshots, atomic Undo rollbacks, and KV-cache-safe tail injection (`<mission_steering_scope>` and `<project_learned_guardrails>` in `RuntimeTurnOrchestrator.effectiveContextSupplement`).
-- Owns `SessionHandoffBlackboard` (`MutexBox`-backed `#H-N` registry), `SessionHandoffAttributionResolver` (pure path-to-`#H-N` diff attribution over `modifiedRelativePaths` and `exactAnchors`), recursive agent tree orchestration (`SessionAgentTreeRegistry`, `AgentTreeAllocationEvaluator`, `DisjointPathOwnershipGuard`, `HandoffPassByPointerService`, `SubagentTurnEnvironmentBuilder`, `AuthorVerifierSubgraphRunner`, `SquadSubtreeLifecycleController`, `SquadStallWatchdog`), and deterministic `<subagent_memory_footprint>` synthesis.
+- Owns `SessionHandoffBlackboard` (`MutexBox`-backed `#H-N` registry), `SessionHandoffAttributionResolver` (pure path-to-`#H-N` diff attribution over `modifiedRelativePaths` and `exactAnchors`), recursive agent tree orchestration (`SessionAgentTreeRegistry`, `AgentTreeAllocationEvaluator`, `DisjointPathOwnershipGuard`, `HandoffPassByPointerService`, `SubagentTurnEnvironmentBuilder`, `AuthorVerifierSubgraphRunner`, `SquadSubtreeLifecycleController`, `SquadStallWatchdog`), deterministic `<subagent_memory_footprint>` synthesis, and `AmbientRoutineScheduler` (opt-in `0`-token `.context/` drift checks gated by `ContinuousClock` cooldown and active-turn pause).
 
 ## 2. Hard Invariants & Boundaries
 - Strictly nonisolated actor and facade boundary; forbids main-actor isolation, `MainActor.run`, UI frameworks, localized `AppStrings` (emits `RuntimeDiagnosticCode` only), and implicit global active-session reads.
 - Every recording, hook, handoff, checkpoint, path-claim, and cancellation call requires an explicit `sessionID`; `SessionHandoffBlackboard` and `SessionAgentTreeRegistry` never perform disk I/O inside `MutexBox` locks.
-- Enforces project-configured `maxDelegationDepth` (default `1`), disjoint canonical `allowedRelativePaths` across parallel write-capable agents (or `.isolatedCoW`), bounded `<= 2`-round `AuthorVerifierSubgraphRunner` loops, and LRU eviction (`maxIdleLoadedSessions`) across kernel and blackboard RAM.
+- Enforces project-configured `maxDelegationDepth` (default `1`), disjoint canonical `allowedRelativePaths` across parallel write-capable agents (or `.isolatedCoW`), bounded `<= 2`-round `AuthorVerifierSubgraphRunner` loops, `AmbientRoutineScheduler` `maxConcurrentRoutines = 1` with clean `shutdown()` teardown, and LRU eviction (`maxIdleLoadedSessions`) across kernel and blackboard RAM.
 
 ## 3. State & Data Rules
 - Shares `SessionCatalogService` for deterministic JSONL/handoff replay, cascades `stopSubtree`/`sleepSubtree`/`dismissSubtree` down descendant agent trees while preserving `#H-N` envelopes, truncates rolled-back `#H-N` handoffs via `CheckoutUndoService`, and releases tree/path claims in `SessionLifecycleCoordinator.deleteSessionCompletely`.

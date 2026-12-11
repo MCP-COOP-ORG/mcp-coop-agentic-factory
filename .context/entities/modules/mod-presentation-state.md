@@ -79,6 +79,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/HarnessControlDeckFeaturesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/PromptComposerDropAndStripTests.swift"
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/SquadAndHandoffsFeaturesTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ABGuardAndAmbientStateTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/AppWorkspaceContextTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAnchorRailModelTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatAndPromptComposerStoresTests.swift"

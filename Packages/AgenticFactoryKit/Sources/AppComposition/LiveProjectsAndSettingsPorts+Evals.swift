@@ -5,6 +5,7 @@
 
 import Domain
 import EngineRuntime
+import EngineSandbox
 import Foundation
 import PresentationState
 
@@ -52,6 +53,75 @@ extension LiveProjectsAndSettingsPorts {
             services.profileStore.autoCaptureEvalCases = enabled
             await saveAutoCaptureEvalCasesOffMainActor(store: goldenStore, enabled: enabled)
         }
+        port.runQuickABRegressionCheck = makeRunQuickABRegressionCheckHandler(
+            services: services,
+            coordinator: coordinator
+        )
+        port.promoteCurrentEvalToBaseline = makePromoteCurrentEvalToBaselineHandler(
+            services: services,
+            coordinator: coordinator
+        )
+    }
+
+    private struct ABGuardProjectSelection: Sendable {
+        let selectedSessionID: UUID?
+        let fallbackSessions: [AgentSessionManifest]
+        let fallbackProject: ProjectResourceConfig?
+    }
+
+    private static func makeRunQuickABRegressionCheckHandler(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> @MainActor () async throws -> HarnessABGuardResult {
+        let guardService = services.harnessRegressionGuardService
+        let sessionStore = services.sessionEventStore
+        return {
+            coordinator.workbench?.orchestration.setABGuardRunning(true)
+            defer { coordinator.workbench?.orchestration.setABGuardRunning(false) }
+
+            let selection = activeProjectSelectionSnapshot(coordinator: coordinator)
+            let result = try await runQuickABCheckOffMainActor(
+                guardService: guardService,
+                sessionStore: sessionStore,
+                selection: selection
+            )
+            coordinator.workbench?.orchestration.applyABGuardResult(result)
+            return result
+        }
+    }
+
+    private static func makePromoteCurrentEvalToBaselineHandler(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> @MainActor (_ report: EvalRunReport) async throws -> Void {
+        let guardService = services.harnessRegressionGuardService
+        let sessionStore = services.sessionEventStore
+        return { report in
+            coordinator.workbench?.orchestration.setABGuardRunning(true)
+            defer { coordinator.workbench?.orchestration.setABGuardRunning(false) }
+
+            let selection = activeProjectSelectionSnapshot(coordinator: coordinator)
+            try await promoteEvalToBaselineOffMainActor(
+                guardService: guardService,
+                sessionStore: sessionStore,
+                report: report,
+                selection: selection
+            )
+        }
+    }
+
+    private static func activeProjectSelectionSnapshot(
+        coordinator: WorkbenchCoordinatorBox
+    ) -> ABGuardProjectSelection {
+        let projects = coordinator.workbench?.projects
+        let selectedSessionID = projects?.selectedSessionID
+        let fallbackSessions = projects?.sessions ?? []
+        let fallbackProject = projects?.selectedSession.flatMap { projects?.matchingProject(for: $0) }
+        return ABGuardProjectSelection(
+            selectedSessionID: selectedSessionID,
+            fallbackSessions: fallbackSessions,
+            fallbackProject: fallbackProject
+        )
     }
 
     static func makeRunModelReadinessProbeHandler(
@@ -130,5 +200,47 @@ extension LiveProjectsAndSettingsPorts {
         enabled: Bool
     ) async {
         await store.setAutoCaptureEnabled(enabled)
+    }
+
+    @concurrent
+    private nonisolated static func runQuickABCheckOffMainActor(
+        guardService: HarnessRegressionGuardService,
+        sessionStore: JSONLSessionEventStore,
+        selection: ABGuardProjectSelection
+    ) async throws -> HarnessABGuardResult {
+        let projectRootURL = await resolveProjectRootOffMainActor(
+            sessionStore: sessionStore,
+            selection: selection
+        )
+        return try await guardService.runQuickCheck(projectRootURL: projectRootURL)
+    }
+
+    @concurrent
+    private nonisolated static func promoteEvalToBaselineOffMainActor(
+        guardService: HarnessRegressionGuardService,
+        sessionStore: JSONLSessionEventStore,
+        report: EvalRunReport,
+        selection: ABGuardProjectSelection
+    ) async throws {
+        let projectRootURL = await resolveProjectRootOffMainActor(
+            sessionStore: sessionStore,
+            selection: selection
+        )
+        try await guardService.promoteToBaseline(report, for: projectRootURL)
+    }
+
+    private nonisolated static func resolveProjectRootOffMainActor(
+        sessionStore: JSONLSessionEventStore,
+        selection: ABGuardProjectSelection
+    ) async -> URL? {
+        if let selectedSessionID = selection.selectedSessionID {
+            if let cached = selection.fallbackSessions.first(where: { $0.sessionID == selectedSessionID }) {
+                return cached.authority.projectRootDirectoryURL
+            }
+            if let loaded = try? await sessionStore.loadManifest(sessionID: selectedSessionID) {
+                return loaded.authority.projectRootDirectoryURL
+            }
+        }
+        return selection.fallbackProject.map { URL(fileURLWithPath: $0.rootDirectoryPath, isDirectory: true) }
     }
 }

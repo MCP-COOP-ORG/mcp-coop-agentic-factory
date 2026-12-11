@@ -64,6 +64,12 @@ package extension AppStrings {
             static let projectSettingsDomainPlaceholder = "settings.project.domainPlaceholder"
             static let projectSettingsAddDomain = "settings.project.addDomain"
             static let projectSettingsNoDomains = "settings.project.noDomains"
+            static let projectSettingsAmbientTitle = "settings.project.ambientRoutine.title"
+            static let projectSettingsAmbientToggleTitle = "settings.project.ambientRoutine.toggleTitle"
+            static let projectSettingsAmbientToggleSubtitle = "settings.project.ambientRoutine.toggleSubtitle"
+            static let projectSettingsAmbientCooldownLabel = "settings.project.ambientRoutine.cooldownLabel"
+            static let projectSettingsAmbientCooldownOptionFormat =
+                "settings.project.ambientRoutine.cooldownOptionFormat"
         }
 
         package static func modalTitle(manager: LanguageManager? = nil) -> String {
@@ -371,6 +377,29 @@ package extension AppStrings {
 
         package static func projectSettingsNoDomains(manager: LanguageManager? = nil) -> String {
             AppStrings.tr(Keys.projectSettingsNoDomains, manager: manager)
+        }
+
+        package static func projectSettingsAmbientTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsAmbientTitle, manager: manager)
+        }
+
+        package static func projectSettingsAmbientToggleTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsAmbientToggleTitle, manager: manager)
+        }
+
+        package static func projectSettingsAmbientToggleSubtitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsAmbientToggleSubtitle, manager: manager)
+        }
+
+        package static func projectSettingsAmbientCooldownLabel(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.projectSettingsAmbientCooldownLabel, manager: manager)
+        }
+
+        package static func projectSettingsAmbientCooldownOption(
+            seconds: Int,
+            manager: LanguageManager? = nil
+        ) -> String {
+            AppStrings.trFormat(Keys.projectSettingsAmbientCooldownOptionFormat, manager: manager, seconds)
         }
     }
 }

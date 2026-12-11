@@ -45,6 +45,7 @@ struct ProjectSettingsSectionView: View {
 
                 trustCard(for: project)
                 delegationDepthCard(for: project)
+                ambientRoutineCard(for: project)
                 networkDomainsCard(for: project)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,6 +116,74 @@ struct ProjectSettingsSectionView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func ambientRoutineCard(for project: ProjectResourceConfig) -> some View {
+        let cooldownItems = AmbientRoutinePolicy.cooldownPresetsSeconds.map { seconds in
+            DSSegmentItem(
+                id: seconds,
+                title: AppStrings.Settings.projectSettingsAmbientCooldownOption(
+                    seconds: seconds,
+                    manager: languageManager
+                )
+            )
+        }
+        return DSSurfaceCard {
+            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                Text(AppStrings.Settings.projectSettingsAmbientTitle(manager: languageManager))
+                    .font(DSTypography.cardTitle)
+                    .foregroundStyle(theme.textPrimary)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+
+                DSToggle(
+                    title: AppStrings.Settings.projectSettingsAmbientToggleTitle(manager: languageManager),
+                    subtitle: AppStrings.Settings.projectSettingsAmbientToggleSubtitle(manager: languageManager),
+                    isOn: ambientEnabledBinding(for: project),
+                    accessibilityID: AppAccessibilityIDs.Settings.projectAmbientRoutineToggle
+                )
+
+                Text(AppStrings.Settings.projectSettingsAmbientCooldownLabel(manager: languageManager))
+                    .font(DSTypography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+
+                DSSegmentedControl(
+                    items: cooldownItems,
+                    selection: ambientCooldownBinding(for: project),
+                    size: .regular,
+                    accessibilityID: AppAccessibilityIDs.Settings.projectAmbientCooldownControl
+                )
+                .disabled(!project.ambientRoutinePolicy.isEnabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func ambientEnabledBinding(for project: ProjectResourceConfig) -> Binding<Bool> {
+        Binding(
+            get: { project.ambientRoutinePolicy.isEnabled },
+            set: { isEnabled in
+                var updated = project.ambientRoutinePolicy
+                updated.isEnabled = isEnabled
+                Task { await projectsStore.setProjectAmbientRoutinePolicy(id: project.id, policy: updated) }
+            }
+        )
+    }
+
+    private func ambientCooldownBinding(for project: ProjectResourceConfig) -> Binding<Int> {
+        Binding(
+            get: {
+                let current = project.ambientRoutinePolicy.cooldownSeconds
+                return AmbientRoutinePolicy.cooldownPresetsSeconds.contains(current)
+                    ? current
+                    : AmbientRoutinePolicy.defaultCooldownSeconds
+            },
+            set: { newSeconds in
+                var updated = project.ambientRoutinePolicy
+                updated.cooldownSeconds = newSeconds
+                Task { await projectsStore.setProjectAmbientRoutinePolicy(id: project.id, policy: updated) }
+            }
+        )
     }
 
     private func networkDomainsCard(for project: ProjectResourceConfig) -> some View {

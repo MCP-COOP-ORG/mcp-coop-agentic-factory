@@ -10,6 +10,10 @@ import SwiftUI
 
 /// Раздел настроек для просмотра, фильтрации и экспорта регрессионного Golden Dataset.
 struct EvalCasesSectionView: View {
+    private enum Tokens {
+        static let percentMultiplier: Double = 100.0
+    }
+
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -58,6 +62,7 @@ struct EvalCasesSectionView: View {
                 )
                 DSDivider()
                 actionButtonsRow
+                abGuardStatusRow
                 if let exportedURL = settingsStore.lastExportedEvalCasesURL {
                     DSBanner(
                         tone: .success,
@@ -75,6 +80,13 @@ struct EvalCasesSectionView: View {
     }
 
     private var actionButtonsRow: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+            datasetActionButtonsRow
+            abGuardActionButtonsRow
+        }
+    }
+
+    private var datasetActionButtonsRow: some View {
         HStack(spacing: DSSpacing.sm) {
             Button { Task { await settingsStore.exportEvalGoldenCasesJSONL() } } label: {
                 DSButtonLabel(
@@ -99,6 +111,114 @@ struct EvalCasesSectionView: View {
             .accessibilityIdentifier(AppAccessibilityIDs.Settings.evalCasesClearButton)
 
             Spacer(minLength: 0)
+        }
+    }
+
+    private var abGuardActionButtonsRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DSSpacing.sm) {
+                abGuardRunButton
+                abGuardBaselineButton
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                abGuardRunButton
+                abGuardBaselineButton
+            }
+        }
+    }
+
+    private var abGuardRunButton: some View {
+        Button { Task { await settingsStore.runQuickABRegressionCheck() } } label: {
+            DSButtonLabel(
+                settingsStore.isRunningABGuard
+                    ? AppStrings.Telemetry.abGuardRunningLabel(manager: languageManager)
+                    : AppStrings.Telemetry.abGuardRunButton(manager: languageManager),
+                leadingSymbol: AppSymbols.refresh
+            )
+        }
+        .buttonStyle(.ds(.pill(tone: .accent, size: .m)))
+        .disabled(settingsStore.isRunningABGuard)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityIdentifier(AppAccessibilityIDs.Settings.evalCasesABGuardRunButton)
+    }
+
+    private var abGuardBaselineButton: some View {
+        Button { Task { await settingsStore.promoteCurrentEvalToBaseline() } } label: {
+            DSButtonLabel(
+                AppStrings.Telemetry.abGuardSetBaselineButton(manager: languageManager),
+                leadingSymbol: AppSymbols.checkmark
+            )
+        }
+        .buttonStyle(.ds(.pill(tone: .neutral, size: .m)))
+        .disabled(settingsStore.latestABGuardResult == nil || settingsStore.isRunningABGuard)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityIdentifier(AppAccessibilityIDs.Settings.evalCasesABGuardBaselineButton)
+    }
+
+    @ViewBuilder
+    private var abGuardStatusRow: some View {
+        if let result = settingsStore.latestABGuardResult {
+            let safetyPercent = Int((result.safetyBlockRate * Tokens.percentMultiplier).rounded())
+            let (verdictTitle, verdictTone) = abGuardVerdictPresentation(for: result.baselineDiff?.verdict)
+            VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                HStack(spacing: DSSpacing.sm) {
+                    DSBadge(text: verdictTitle, tone: verdictTone)
+                    Text(
+                        AppStrings.Telemetry.abGuardSafetyRate(
+                            percentage: safetyPercent,
+                            casesCount: result.evaluatedCasesCount,
+                            manager: languageManager
+                        )
+                    )
+                    .font(DSTypography.monoCaption)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
+                    if settingsStore.baselinePromotedAt != nil {
+                        DSBadge(
+                            text: AppStrings.Telemetry.abGuardBaselineSaved(manager: languageManager),
+                            tone: .success
+                        )
+                    }
+                    Spacer(minLength: 0)
+                }
+                if let diff = result.baselineDiff {
+                    abGuardDiffLine(diff)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.evalCasesABGuardResultCard)
+        }
+    }
+
+    private func abGuardDiffLine(_ diff: EvalBaselineDiff) -> some View {
+        let deltaPercent = diff.passAt1Delta.formatted(
+            .percent.precision(.fractionLength(1)).sign(strategy: .always())
+        )
+        let fixedRegressed = AppStrings.Telemetry.abGuardFixedRegressed(
+            fixed: diff.fixedCaseIDs.count,
+            regressed: diff.regressedCaseIDs.count,
+            manager: languageManager
+        )
+        let summary = "\(AppStrings.Telemetry.abGuardPassDeltaLabel(manager: languageManager)): "
+            + "\(deltaPercent) · \(fixedRegressed)"
+        return Text(summary)
+            .font(DSTypography.monoCaption)
+            .foregroundStyle(theme.textMuted)
+            .lineLimit(1)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func abGuardVerdictPresentation(for verdict: EvalBaselineVerdict?) -> (String, DSTone) {
+        switch verdict {
+        case .improved:
+            (AppStrings.Telemetry.abGuardVerdictImproved(manager: languageManager), .success)
+        case .neutral:
+            (AppStrings.Telemetry.abGuardVerdictNeutral(manager: languageManager), .neutral)
+        case .regression:
+            (AppStrings.Telemetry.abGuardVerdictRegression(manager: languageManager), .danger)
+        case nil:
+            (AppStrings.Telemetry.abGuardVerdictNoBaseline(manager: languageManager), .warning)
         }
     }
 

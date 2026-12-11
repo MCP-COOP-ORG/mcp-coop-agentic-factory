@@ -87,6 +87,9 @@ package extension AppAccessibilityIDs {
         package static let evalCasesExportButton = scopedID("settings", "evalCasesExportButton")
         package static let evalCasesClearButton = scopedID("settings", "evalCasesClearButton")
         package static let evalCasesExportBanner = scopedID("settings", "evalCasesExportBanner")
+        package static let evalCasesABGuardRunButton = scopedID("settings", "evalCasesABGuardRunButton")
+        package static let evalCasesABGuardBaselineButton = scopedID("settings", "evalCasesABGuardBaselineButton")
+        package static let evalCasesABGuardResultCard = scopedID("settings", "evalCasesABGuardResultCard")
 
         package static let mcpServerKeyField = scopedID("settings", "mcpServerKeyField")
         package static let mcpScopeControl = scopedID("settings", "mcpScopeControl")
@@ -97,6 +100,8 @@ package extension AppAccessibilityIDs {
 
         package static let projectTrustToggle = scopedID("settings", "projectTrustToggle")
         package static let projectMaxDelegationDepthControl = scopedID("settings", "projectMaxDelegationDepthControl")
+        package static let projectAmbientRoutineToggle = scopedID("settings", "projectAmbientRoutineToggle")
+        package static let projectAmbientCooldownControl = scopedID("settings", "projectAmbientCooldownControl")
         package static let projectAllowedDomainField = scopedID("settings", "projectAllowedDomainField")
         package static let projectAddAllowedDomainButton = scopedID("settings", "projectAddAllowedDomainButton")
 

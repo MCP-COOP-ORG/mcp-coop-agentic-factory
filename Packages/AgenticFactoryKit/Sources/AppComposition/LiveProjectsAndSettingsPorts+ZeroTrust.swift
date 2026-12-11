@@ -190,6 +190,42 @@ extension LiveProjectsAndSettingsPorts {
         return existing
     }
 
+    static func updateProjectAmbientRoutinePolicy(
+        services: RuntimeServiceGraph,
+        projectID: UUID,
+        policy: AmbientRoutinePolicy
+    ) async throws -> ProjectResourceConfig {
+        guard let updated = try await setProjectAmbientRoutinePolicyOffMainActor(
+            store: services.projectConfigStore,
+            projectID: projectID,
+            policy: policy
+        ) else {
+            throw LiveCompositionError.projectNotFound(projectID)
+        }
+        let projectRootURL = URL(fileURLWithPath: updated.rootDirectoryPath, isDirectory: true)
+        await services.ambientRoutineScheduler.scheduleCheck(
+            projectID: updated.id,
+            projectRootURL: projectRootURL,
+            policy: updated.ambientRoutinePolicy
+        )
+        return updated
+    }
+
+    @concurrent
+    nonisolated static func setProjectAmbientRoutinePolicyOffMainActor(
+        store: ProjectConfigStore,
+        projectID: UUID,
+        policy: AmbientRoutinePolicy
+    ) async throws -> ProjectResourceConfig? {
+        guard var existing = try store.loadProjectConfig(id: projectID) else {
+            return nil
+        }
+        existing.ambientRoutinePolicy = policy
+        existing.updatedAt = Date()
+        try store.saveProjectConfig(existing)
+        return existing
+    }
+
     @concurrent
     nonisolated static func loadProjectConfigOffMainActor(
         store: ProjectConfigStore,

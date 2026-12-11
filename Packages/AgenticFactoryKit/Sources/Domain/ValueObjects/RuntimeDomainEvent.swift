@@ -23,4 +23,5 @@ package enum RuntimeDomainEvent: Sendable, Equatable {
     case modelRateLimit(LLMProviderRateLimitSnapshot)
     case securityAudit(SecurityAuditEvent)
     case lessonCandidateProposed(sessionID: UUID, candidate: ProjectLessonRecord)
+    case ambientRoutineStatusChanged(projectID: UUID, status: AmbientRoutineStatus)
 }

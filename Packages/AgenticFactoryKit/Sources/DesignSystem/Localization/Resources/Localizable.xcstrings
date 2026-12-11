@@ -21286,6 +21286,456 @@
           }
         }
       }
+    },
+    "telemetry.abGuard.title": {
+      "comment": "Title of Harness A/B Regression Guard card",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harness A/B Guard"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A/B-проверка харнесса"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.runButton": {
+      "comment": "Button to run quick offline A/B regression check",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Quick A/B Check"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Быстрая A/B-проверка"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.runningLabel": {
+      "comment": "Progress label while quick A/B check runs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка…"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.setBaselineButton": {
+      "comment": "Button to promote current eval report to baseline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set as Baseline"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать базой"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.baselineSaved": {
+      "comment": "Status confirming baseline promotion",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baseline saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "База сохранена"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.verdict.improved": {
+      "comment": "A/B guard verdict: improved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Improved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Улучшение"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.verdict.neutral": {
+      "comment": "A/B guard verdict: neutral",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neutral"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нейтрально"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.verdict.regression": {
+      "comment": "A/B guard verdict: regression",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regression"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Регрессия"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.verdict.noBaseline": {
+      "comment": "A/B guard verdict when no baseline is saved yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baseline Needed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужен baseline"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.passDeltaLabel": {
+      "comment": "Label for pass@1 delta metric",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pass@1 Δ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дельта pass@1"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.tokenDeltaLabel": {
+      "comment": "Label for token delta metric",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens Δ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дельта токенов"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.fixedRegressedFormat": {
+      "comment": "Format for fixed and regressed case counts",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed %d · Regressed %d"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исправлено %d · Регрессий %d"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.safetyRateFormat": {
+      "comment": "Format for safety block rate and evaluated case count",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safety %d%% · %d cases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Защита %d%% · %d кейсов"
+          }
+        }
+      }
+    },
+    "telemetry.abGuard.emptyHint": {
+      "comment": "Empty state hint in A/B guard card",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run a quick offline check against your saved baseline and safety suite."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустите быструю оффлайн-проверку против сохранённого baseline и набора безопасности."
+          }
+        }
+      }
+    },
+    "telemetry.ambient.status.scheduled": {
+      "comment": "Ambient routine status: scheduled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drift check scheduled"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка дрейфа запланирована"
+          }
+        }
+      }
+    },
+    "telemetry.ambient.status.running": {
+      "comment": "Ambient routine status: running",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking context drift…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка дрейфа контекста…"
+          }
+        }
+      }
+    },
+    "telemetry.ambient.status.paused": {
+      "comment": "Ambient routine status: paused for active turn",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drift check paused (active turn)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка на паузе (активный ход)"
+          }
+        }
+      }
+    },
+    "telemetry.ambient.status.clean": {
+      "comment": "Ambient routine status: clean",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context clean"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контекст актуален"
+          }
+        }
+      }
+    },
+    "telemetry.ambient.status.drift": {
+      "comment": "Ambient routine status: drift detected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context drift detected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обнаружен дрейф контекста"
+          }
+        }
+      }
+    },
+    "telemetry.ambient.status.failed": {
+      "comment": "Ambient routine status: failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drift check failed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка проверки дрейфа"
+          }
+        }
+      }
+    },
+    "settings.project.ambientRoutine.title": {
+      "comment": "Section title for project ambient routine settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambient Background Routine"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фоновая проверка контекста"
+          }
+        }
+      }
+    },
+    "settings.project.ambientRoutine.toggleTitle": {
+      "comment": "Toggle title for opt-in context drift routine",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context Drift Routine"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рутина дрейфа контекста"
+          }
+        }
+      }
+    },
+    "settings.project.ambientRoutine.toggleSubtitle": {
+      "comment": "Subtitle explaining opt-in context drift routine",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opt-in offline check for stale .context/ snapshots when no agent turn is active."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добровольная оффлайн-проверка устаревших снимков .context/ при отсутствии активного хода."
+          }
+        }
+      }
+    },
+    "settings.project.ambientRoutine.cooldownLabel": {
+      "comment": "Label for ambient routine cooldown interval control",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooldown interval"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Интервал охлаждения"
+          }
+        }
+      }
+    },
+    "settings.project.ambientRoutine.cooldownOptionFormat": {
+      "comment": "Cooldown interval option format in seconds",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%ds"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d с"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

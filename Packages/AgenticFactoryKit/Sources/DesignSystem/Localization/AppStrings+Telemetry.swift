@@ -77,6 +77,28 @@ package extension AppStrings {
             static let traceInputChipFormat = "telemetry.trace.inputChipFormat"
             static let traceCacheHitChipFormat = "telemetry.trace.cacheHitChipFormat"
             static let traceOutputChipFormat = "telemetry.trace.outputChipFormat"
+
+            static let abGuardTitle = "telemetry.abGuard.title"
+            static let abGuardRunButton = "telemetry.abGuard.runButton"
+            static let abGuardRunningLabel = "telemetry.abGuard.runningLabel"
+            static let abGuardSetBaselineButton = "telemetry.abGuard.setBaselineButton"
+            static let abGuardBaselineSaved = "telemetry.abGuard.baselineSaved"
+            static let abGuardVerdictImproved = "telemetry.abGuard.verdict.improved"
+            static let abGuardVerdictNeutral = "telemetry.abGuard.verdict.neutral"
+            static let abGuardVerdictRegression = "telemetry.abGuard.verdict.regression"
+            static let abGuardVerdictNoBaseline = "telemetry.abGuard.verdict.noBaseline"
+            static let abGuardPassDeltaLabel = "telemetry.abGuard.passDeltaLabel"
+            static let abGuardTokenDeltaLabel = "telemetry.abGuard.tokenDeltaLabel"
+            static let abGuardFixedRegressedFormat = "telemetry.abGuard.fixedRegressedFormat"
+            static let abGuardSafetyRateFormat = "telemetry.abGuard.safetyRateFormat"
+            static let abGuardEmptyHint = "telemetry.abGuard.emptyHint"
+
+            static let ambientStatusScheduled = "telemetry.ambient.status.scheduled"
+            static let ambientStatusRunning = "telemetry.ambient.status.running"
+            static let ambientStatusPaused = "telemetry.ambient.status.paused"
+            static let ambientStatusClean = "telemetry.ambient.status.clean"
+            static let ambientStatusDrift = "telemetry.ambient.status.drift"
+            static let ambientStatusFailed = "telemetry.ambient.status.failed"
         }
 
         package static func observatoryTitle(manager: LanguageManager = .shared) -> String {
@@ -337,6 +359,94 @@ package extension AppStrings {
 
         package static func traceOutputChip(value: String, manager: LanguageManager = .shared) -> String {
             AppStrings.trFormat(Keys.traceOutputChipFormat, manager: manager, value)
+        }
+
+        package static func abGuardTitle(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardTitle, manager: manager)
+        }
+
+        package static func abGuardRunButton(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardRunButton, manager: manager)
+        }
+
+        package static func abGuardRunningLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardRunningLabel, manager: manager)
+        }
+
+        package static func abGuardSetBaselineButton(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardSetBaselineButton, manager: manager)
+        }
+
+        package static func abGuardBaselineSaved(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardBaselineSaved, manager: manager)
+        }
+
+        package static func abGuardVerdictImproved(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardVerdictImproved, manager: manager)
+        }
+
+        package static func abGuardVerdictNeutral(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardVerdictNeutral, manager: manager)
+        }
+
+        package static func abGuardVerdictRegression(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardVerdictRegression, manager: manager)
+        }
+
+        package static func abGuardVerdictNoBaseline(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardVerdictNoBaseline, manager: manager)
+        }
+
+        package static func abGuardPassDeltaLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardPassDeltaLabel, manager: manager)
+        }
+
+        package static func abGuardTokenDeltaLabel(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardTokenDeltaLabel, manager: manager)
+        }
+
+        package static func abGuardFixedRegressed(
+            fixed: Int,
+            regressed: Int,
+            manager: LanguageManager = .shared
+        ) -> String {
+            AppStrings.trFormat(Keys.abGuardFixedRegressedFormat, manager: manager, fixed, regressed)
+        }
+
+        package static func abGuardSafetyRate(
+            percentage: Int,
+            casesCount: Int,
+            manager: LanguageManager = .shared
+        ) -> String {
+            AppStrings.trFormat(Keys.abGuardSafetyRateFormat, manager: manager, percentage, casesCount)
+        }
+
+        package static func abGuardEmptyHint(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.abGuardEmptyHint, manager: manager)
+        }
+
+        package static func ambientStatusScheduled(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ambientStatusScheduled, manager: manager)
+        }
+
+        package static func ambientStatusRunning(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ambientStatusRunning, manager: manager)
+        }
+
+        package static func ambientStatusPaused(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ambientStatusPaused, manager: manager)
+        }
+
+        package static func ambientStatusClean(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ambientStatusClean, manager: manager)
+        }
+
+        package static func ambientStatusDrift(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ambientStatusDrift, manager: manager)
+        }
+
+        package static func ambientStatusFailed(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.ambientStatusFailed, manager: manager)
         }
     }
 }

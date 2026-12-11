@@ -29,6 +29,8 @@ package struct TelemetryDashboardWidget: View {
 
                 TelemetrySessionAnalyticsDeckView(snapshot: snapshot)
 
+                TelemetryABGuardCardView()
+
                 if let selectedTurn, !snapshot.selectedTurnSteps.isEmpty {
                     TelemetryTurnStepsTraceView(
                         selectedTurn: selectedTurn,
