@@ -11,7 +11,13 @@ import PresentationState
 
 /// Отображает объединённый поток активности агентов и событий безопасности с 5-видовым фильтром и сортировкой.
 package struct DiagnosticsLogsWidget: View {
+    private enum Tokens {
+        static let lessonRuleSeparator = " — "
+    }
+
     @Environment(DiagnosticsStore.self) private var diagnosticsStore
+    @Environment(OrchestrationStore.self) private var orchestrationStore: OrchestrationStore?
+    @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -55,16 +61,22 @@ package struct DiagnosticsLogsWidget: View {
                 ForEach(feedItems) { item in
                     switch item {
                     case let .activity(entry):
+                        let matchedLesson = matchingLesson(for: entry)
                         DiagnosticsLogRowView(
                             entry: entry,
                             symbolName: Self.symbol(for: entry.level),
                             isFlaggedForEval: diagnosticsStore.flaggedEvalLogIDs.contains(entry.id),
-                            languageManager: languageManager
-                        ) {
-                            Task {
-                                await diagnosticsStore.flagLogAsEvalCase(entry.runtimeRecord)
+                            isSavedAsLesson: matchedLesson != nil,
+                            languageManager: languageManager,
+                            onFlagForEval: {
+                                Task {
+                                    await diagnosticsStore.flagLogAsEvalCase(entry.runtimeRecord)
+                                }
+                            },
+                            onSaveAsLesson: {
+                                toggleLesson(for: entry, existingLesson: matchedLesson)
                             }
-                        }
+                        )
                         .equatable()
                     case let .security(event):
                         SecurityAuditEventRowView(
@@ -76,6 +88,9 @@ package struct DiagnosticsLogsWidget: View {
                 }
             }
         )
+        .task(id: diagnosticsStore.activeSessionID) {
+            await orchestrationStore?.refreshProjectLessons()
+        }
     }
 
     private var filterHeaderRow: some View {
@@ -168,6 +183,54 @@ package struct DiagnosticsLogsWidget: View {
         }
     }
 
+    private func lessonGuardrailRule(for entry: AgentLogEntry) -> (title: String, symptom: String, rule: String) {
+        let resolvedTitle = AppStrings.activityLogTitle(for: entry, manager: languageManager)
+        let trimmedDetails = entry.details?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let rule = trimmedDetails.isEmpty
+            ? resolvedTitle
+            : "\(resolvedTitle)\(Tokens.lessonRuleSeparator)\(trimmedDetails)"
+        let symptom = trimmedDetails.isEmpty ? resolvedTitle : trimmedDetails
+        return (resolvedTitle, symptom, rule)
+    }
+
+    private func matchingLesson(for entry: AgentLogEntry) -> ProjectLessonRecord? {
+        guard let lessons = orchestrationStore?.harnessState.projectLessons, !lessons.isEmpty else {
+            return nil
+        }
+        let rule = lessonGuardrailRule(for: entry).rule
+        let signature = LessonWriteAdmissionPolicy.canonicalSignatureSHA256(
+            guardrailRule: rule,
+            scopedModuleIDs: []
+        )
+        return lessons.first { lesson in
+            (lesson.status == .pendingReview || lesson.status == .active) &&
+                lesson.signatureSHA256 == signature
+        }
+    }
+
+    private func toggleLesson(for entry: AgentLogEntry, existingLesson: ProjectLessonRecord?) {
+        if let existingLesson {
+            dispatcher?.dispatch(.deleteProjectLesson(
+                sessionID: diagnosticsStore.activeSessionID,
+                lessonID: existingLesson.id
+            ))
+            return
+        }
+        let payload = lessonGuardrailRule(for: entry)
+        let candidate = ProjectLessonRecord(
+            title: payload.title,
+            symptom: payload.symptom,
+            guardrailRule: payload.rule,
+            scopedModuleIDs: [],
+            source: .userFlagged,
+            status: .pendingReview
+        )
+        dispatcher?.dispatch(.proposeProjectLesson(
+            sessionID: diagnosticsStore.activeSessionID,
+            candidate: candidate
+        ))
+    }
+
     private func filterTooltip(for kind: DiagnosticsLogFilterKind) -> String {
         if let level = kind.activityLevel {
             return AppStrings.logLevelTitle(level, manager: languageManager)
@@ -212,13 +275,16 @@ private struct DiagnosticsLogRowView: View, Equatable {
     let entry: AgentLogEntry
     let symbolName: String
     let isFlaggedForEval: Bool
+    let isSavedAsLesson: Bool
     let languageManager: LanguageManager
     let onFlagForEval: () -> Void
+    let onSaveAsLesson: () -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.entry == rhs.entry &&
             lhs.symbolName == rhs.symbolName &&
             lhs.isFlaggedForEval == rhs.isFlaggedForEval &&
+            lhs.isSavedAsLesson == rhs.isSavedAsLesson &&
             lhs.languageManager.resolvedLanguageCode == rhs.languageManager.resolvedLanguageCode
     }
 
@@ -285,33 +351,59 @@ private struct DiagnosticsLogRowView: View, Equatable {
                     .foregroundStyle(theme.textMuted)
             }
 
-            Button(action: onFlagForEval) {
-                DSButtonLabel(leadingSymbol: isFlaggedForEval ? AppSymbols.thumbsDownFill : AppSymbols.thumbsDown)
-            }
-            .buttonStyle(.ds(.bare(
-                tone: isFlaggedForEval ? .accent : .neutral,
-                size: .s,
-                behavior: DSButtonBehavior(
-                    isActive: isFlaggedForEval,
-                    tooltip: isFlaggedForEval
-                        ? AppStrings.Settings.evalCasesSavedToRegressionTooltip(manager: languageManager)
-                        : AppStrings.Settings.evalCasesFlagForRegressionTooltip(manager: languageManager)
-                )
-            )))
-            .accessibilityIdentifier(AppAccessibilityIDs.Settings.diagnosticsFlagEvalButton(entry.id))
+            saveAsLessonButton
+            flagForEvalButton
 
             if entry.hasExpandableDetails {
-                Button {
-                    withAnimation(DSAnimation.micro) {
-                        isExpanded.toggle()
-                    }
-                } label: {
-                    DSButtonLabel(leadingSymbol: isExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
-                }
-                .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
-                .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryToggle(entry.id.uuidString))
+                expandDetailsButton
             }
         }
+    }
+
+    private var saveAsLessonButton: some View {
+        Button(action: onSaveAsLesson) {
+            DSButtonLabel(leadingSymbol: AppSymbols.learnedGuardrail)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: isSavedAsLesson ? .accent : .neutral,
+            size: .s,
+            behavior: DSButtonBehavior(
+                isActive: isSavedAsLesson,
+                tooltip: isSavedAsLesson
+                    ? AppStrings.Diagnostics.logsRemoveFromLessonsTooltip(manager: languageManager)
+                    : AppStrings.Diagnostics.logsSaveAsLessonTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsSaveAsLessonButton(entry.id.uuidString))
+    }
+
+    private var flagForEvalButton: some View {
+        Button(action: onFlagForEval) {
+            DSButtonLabel(leadingSymbol: isFlaggedForEval ? AppSymbols.thumbsDownFill : AppSymbols.thumbsDown)
+        }
+        .buttonStyle(.ds(.bare(
+            tone: isFlaggedForEval ? .accent : .neutral,
+            size: .s,
+            behavior: DSButtonBehavior(
+                isActive: isFlaggedForEval,
+                tooltip: isFlaggedForEval
+                    ? AppStrings.Settings.evalCasesSavedToRegressionTooltip(manager: languageManager)
+                    : AppStrings.Settings.evalCasesFlagForRegressionTooltip(manager: languageManager)
+            )
+        )))
+        .accessibilityIdentifier(AppAccessibilityIDs.Settings.diagnosticsFlagEvalButton(entry.id))
+    }
+
+    private var expandDetailsButton: some View {
+        Button {
+            withAnimation(DSAnimation.micro) {
+                isExpanded.toggle()
+            }
+        } label: {
+            DSButtonLabel(leadingSymbol: isExpanded ? AppSymbols.chevronDown : AppSymbols.chevronRight)
+        }
+        .buttonStyle(.ds(.bare(tone: .neutral, size: .s)))
+        .accessibilityIdentifier(AppAccessibilityIDs.Diagnostics.logsEntryToggle(entry.id.uuidString))
     }
 
     private func detailsSection(_ details: String) -> some View {

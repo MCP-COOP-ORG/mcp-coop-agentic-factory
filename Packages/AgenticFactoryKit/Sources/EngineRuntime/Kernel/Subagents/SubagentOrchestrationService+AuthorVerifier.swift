@@ -81,6 +81,12 @@ extension SubagentOrchestrationService {
                     kernel: self.kernel,
                     agentTreeRegistry: self.agentTreeRegistry
                 )
+            },
+            onLessonCandidateProposed: { [
+                eventBus = self.kernel.eventBus,
+                sessionID = command.parentContext.sessionID
+            ] candidate in
+                eventBus.publishDomainEvent(.lessonCandidateProposed(sessionID: sessionID, candidate: candidate))
             }
         )
     }

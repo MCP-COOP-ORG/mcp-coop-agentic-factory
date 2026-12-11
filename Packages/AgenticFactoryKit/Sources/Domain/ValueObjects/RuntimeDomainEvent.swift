@@ -22,4 +22,5 @@ package enum RuntimeDomainEvent: Sendable, Equatable {
     case contextQueryPulse(ContextGraphQueryPulseEvent)
     case modelRateLimit(LLMProviderRateLimitSnapshot)
     case securityAudit(SecurityAuditEvent)
+    case lessonCandidateProposed(sessionID: UUID, candidate: ProjectLessonRecord)
 }

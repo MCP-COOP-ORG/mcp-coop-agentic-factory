@@ -130,6 +130,7 @@ package struct AgentReActLoopRunner: Sendable {
         package let onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
         package let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
         package let onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)?
+        package let onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)?
 
         package init(
             onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
@@ -141,7 +142,8 @@ package struct AgentReActLoopRunner: Sendable {
             onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
             onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
             onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil,
-            onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil
+            onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)? = nil,
+            onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)? = nil
         ) {
             self.onActiveModuleChanged = onActiveModuleChanged
             self.onChunkEmitted = onChunkEmitted
@@ -153,6 +155,7 @@ package struct AgentReActLoopRunner: Sendable {
             self.onTurnCheckpointUpdated = onTurnCheckpointUpdated
             self.onStepTelemetryEmitted = onStepTelemetryEmitted
             self.onWorkspaceToolCompleted = onWorkspaceToolCompleted
+            self.onLessonCandidateProposed = onLessonCandidateProposed
         }
     }
 
@@ -283,7 +286,8 @@ package struct AgentReActLoopRunner: Sendable {
             onCaptureFileCheckpoint: input.callbacks.onCaptureFileCheckpoint,
             onTurnCheckpointUpdated: input.callbacks.onTurnCheckpointUpdated,
             onStepTelemetryEmitted: input.callbacks.onStepTelemetryEmitted,
-            onWorkspaceToolCompleted: input.callbacks.onWorkspaceToolCompleted
+            onWorkspaceToolCompleted: input.callbacks.onWorkspaceToolCompleted,
+            onLessonCandidateProposed: input.callbacks.onLessonCandidateProposed
         )
     }
 

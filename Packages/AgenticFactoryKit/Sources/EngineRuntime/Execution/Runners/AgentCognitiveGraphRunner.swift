@@ -110,6 +110,7 @@ package struct AgentCognitiveGraphRunner: Sendable {
         package let onBranchTurnRecorded: (@Sendable (AgentModelModuleKind, String, String) async -> Void)?
         package let onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
         package let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+        package let onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)?
 
         package init(
             onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
@@ -121,7 +122,8 @@ package struct AgentCognitiveGraphRunner: Sendable {
             onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
             onBranchTurnRecorded: (@Sendable (AgentModelModuleKind, String, String) async -> Void)? = nil,
             onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)? = nil,
-            onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil
+            onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil,
+            onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)? = nil
         ) {
             self.onActiveModuleChanged = onActiveModuleChanged
             self.onChunkEmitted = onChunkEmitted
@@ -133,6 +135,7 @@ package struct AgentCognitiveGraphRunner: Sendable {
             self.onBranchTurnRecorded = onBranchTurnRecorded
             self.onTurnCheckpointUpdated = onTurnCheckpointUpdated
             self.onStepTelemetryEmitted = onStepTelemetryEmitted
+            self.onLessonCandidateProposed = onLessonCandidateProposed
         }
     }
 
@@ -182,26 +185,45 @@ package struct AgentCognitiveGraphRunner: Sendable {
             onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint,
             onBranchTurnRecorded: callbacks.onBranchTurnRecorded,
             onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated,
-            onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
+            onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted,
+            onLessonCandidateProposed: callbacks.onLessonCandidateProposed
         )
+        return await executeGraphTransitions(
+            maxTransitions: effectiveMaxTransitions,
+            thinkingTools: thinkingTools,
+            state: &loopState,
+            context: loopContext,
+            callbacks: callbacks
+        )
+    }
 
-        for transitionIndex in 1 ... effectiveMaxTransitions {
+    private func executeGraphTransitions(
+        maxTransitions: Int,
+        thinkingTools: [AgentToolDefinition],
+        state: inout GraphToolLoopMutableState,
+        context: GraphToolLoopContext,
+        callbacks: TurnCallbacks
+    ) async -> AgentReActLoopOutcome {
+        for transitionIndex in 1 ... maxTransitions {
             if let terminalOutcome = await runGraphTransition(
                 transitionIndex: transitionIndex,
                 thinkingTools: thinkingTools,
-                state: &loopState,
-                context: loopContext,
+                state: &state,
+                context: context,
                 onPartialStepReset: callbacks.onPartialStepReset
             ) {
                 return terminalOutcome
             }
         }
 
-        let totalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(from: startTime, using: graphClock)
+        let totalDurationMs = CognitiveNodeChainExecutor.elapsedMilliseconds(
+            from: context.startTime,
+            using: context.graphClock
+        )
         return await DecisionConsultationCoordinator.finalizeTurnOutcome(
-            accumulatedResponse: loopState.totalAccumulatedResponse,
-            modifiedRelativePaths: loopState.allModifiedRelativePaths,
-            executedSteps: loopState.executedSteps,
+            accumulatedResponse: state.totalAccumulatedResponse,
+            modifiedRelativePaths: state.allModifiedRelativePaths,
+            executedSteps: state.executedSteps,
             totalDurationMilliseconds: totalDurationMs,
             onChunkEmitted: callbacks.onChunkEmitted,
             onTurnCheckpointUpdated: callbacks.onTurnCheckpointUpdated

@@ -33,6 +33,7 @@ package final class WorkbenchEventDispatcher {
 
     @ObservationIgnored private var hookPulseResetTasksBySessionID: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var contextPulseResetTasksByNodeID: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var lessonMutationTasksByID: [UUID: Task<Void, Never>] = [:]
 
     /// Хук композиционного слоя для фонового обновления манифеста неактивной сессии.
     @ObservationIgnored package var onBackgroundSessionEvent: ((AgentSessionEvent) -> Void)?
@@ -42,6 +43,8 @@ package final class WorkbenchEventDispatcher {
     @ObservationIgnored package var onSubagentWorking: ((UUID, AgentActorTag) -> Void)?
     /// Хук композиционного слоя для обновления телеметрии хода агента.
     @ObservationIgnored package var onTelemetryUpdated: ((UUID, AgentTelemetryTurnSummary?) -> Void)?
+    /// Хук композиционного слоя для фонового приёма кандидатов в уроки проекта.
+    @ObservationIgnored package var onLessonCandidateProposed: ((UUID, ProjectLessonRecord) -> Void)?
 
     package init(
         context: AppWorkspaceContext? = nil,
@@ -77,6 +80,10 @@ package final class WorkbenchEventDispatcher {
             task.cancel()
         }
         contextPulseResetTasksByNodeID.removeAll()
+        for task in lessonMutationTasksByID.values {
+            task.cancel()
+        }
+        lessonMutationTasksByID.removeAll()
     }
 
     // MARK: - Редьюсер доменных событий шины
@@ -94,6 +101,8 @@ package final class WorkbenchEventDispatcher {
             orchestration?.applyModelRateLimit(snapshot)
         case let .securityAudit(auditEvent):
             handleSecurityAuditEvent(auditEvent)
+        case let .lessonCandidateProposed(sessionID, candidate):
+            handleLessonCandidateProposed(sessionID: sessionID, candidate: candidate)
         }
     }
 
@@ -144,6 +153,10 @@ package final class WorkbenchEventDispatcher {
             context?.clearContextSteeringScope(sessionID: sessionID)
         case let .submitDiffHunkFeedback(sessionID, feedback):
             handleSubmitDiffHunkFeedback(sessionID: sessionID, feedback: feedback)
+        case let .proposeProjectLesson(sessionID, candidate):
+            handleProposeProjectLesson(sessionID: sessionID, candidate: candidate)
+        case let .deleteProjectLesson(sessionID, lessonID):
+            handleDeleteProjectLesson(sessionID: sessionID, lessonID: lessonID)
         }
     }
 
@@ -332,6 +345,49 @@ package final class WorkbenchEventDispatcher {
             return
         }
         diagnostics?.appendSecurityAuditEvent(auditEvent)
+    }
+
+    private func handleLessonCandidateProposed(sessionID: UUID, candidate: ProjectLessonRecord) {
+        if let onLessonCandidateProposed {
+            onLessonCandidateProposed(sessionID, candidate)
+            return
+        }
+        guard activeSessionID == sessionID else { return }
+        scheduleOrchestrationLessonProposal(candidate)
+    }
+
+    private func handleProposeProjectLesson(sessionID: UUID?, candidate: ProjectLessonRecord) {
+        if let sessionID, activeSessionID != sessionID {
+            onLessonCandidateProposed?(sessionID, candidate)
+            return
+        }
+        scheduleOrchestrationLessonProposal(candidate)
+    }
+
+    private func handleDeleteProjectLesson(sessionID: UUID?, lessonID: UUID) {
+        if let sessionID, activeSessionID != sessionID {
+            return
+        }
+        scheduleOrchestrationLessonMutation { orchestration in
+            await orchestration.deleteProjectLesson(id: lessonID)
+        }
+    }
+
+    private func scheduleOrchestrationLessonProposal(_ candidate: ProjectLessonRecord) {
+        scheduleOrchestrationLessonMutation { orchestration in
+            await orchestration.proposeProjectLesson(candidate)
+        }
+    }
+
+    private func scheduleOrchestrationLessonMutation(
+        _ operation: @escaping @MainActor (OrchestrationStore) async -> Void
+    ) {
+        let taskID = UUID()
+        lessonMutationTasksByID[taskID] = Task { [weak self] in
+            defer { self?.lessonMutationTasksByID.removeValue(forKey: taskID) }
+            guard !Task.isCancelled, let orchestration = self?.orchestration else { return }
+            await operation(orchestration)
+        }
     }
 
     private func scheduleHookPulseReset(for sessionID: UUID) {

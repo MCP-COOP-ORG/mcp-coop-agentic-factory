@@ -3,6 +3,7 @@
 // BOUNDARIES: Чистый слой локализации DesignSystem поверх AppStrings.tr/trFormat без логики расчётов и импортов Engine*.
 // CONTEXT: Обеспечивает 100% EN/RU паритет всех заголовков, статусов, паспортов, тултипов и кнопок пульта Harness.
 
+package import Domain
 import Foundation
 
 package extension AppStrings {
@@ -81,6 +82,23 @@ package extension AppStrings {
             static let skillPolicyStateOff = "harness.skill.policyOff"
             static let skillPolicySummary = "harness.skill.policySummary"
             static let hookTimeoutShort = "harness.hook.timeoutShort"
+
+            static let learnedGuardrailsTitle = "harness.lessons.title"
+            static let learnedGuardrailsDescription = "harness.lessons.description"
+            static let learnedGuardrailsEmpty = "harness.lessons.empty"
+            static let learnedGuardrailsPendingBadgeFormat = "harness.lessons.pendingBadge"
+            static let learnedGuardrailsActiveBadgeFormat = "harness.lessons.activeBadge"
+            static let learnedGuardrailsApprove = "harness.lessons.approve"
+            static let learnedGuardrailsDismiss = "harness.lessons.dismiss"
+            static let learnedGuardrailsDelete = "harness.lessons.delete"
+            static let learnedGuardrailsSourceForeman = "harness.lessons.sourceForeman"
+            static let learnedGuardrailsSourceVerifier = "harness.lessons.sourceVerifier"
+            static let learnedGuardrailsSourceUserFlagged = "harness.lessons.sourceUserFlagged"
+            static let learnedGuardrailsAutoInject = "harness.lessons.autoInject"
+            static let learnedGuardrailsAutoInjectEnabledTooltip = "harness.lessons.autoInjectEnabledTooltip"
+            static let learnedGuardrailsAutoInjectDisabledTooltip = "harness.lessons.autoInjectDisabledTooltip"
+            static let learnedGuardrailsDismissedBadge = "harness.lessons.dismissedBadge"
+            static let learnedGuardrailsRestore = "harness.lessons.restore"
         }
 
         package static func zoneAgentsTitle(manager: LanguageManager? = nil) -> String {
@@ -373,6 +391,76 @@ package extension AppStrings {
 
         package static func hookTimeoutShort(_ seconds: Int, manager: LanguageManager? = nil) -> String {
             AppStrings.trFormat(Keys.hookTimeoutShort, manager: manager, seconds)
+        }
+
+        package static func learnedGuardrailsTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsTitle, manager: manager)
+        }
+
+        package static func learnedGuardrailsDescription(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsDescription, manager: manager)
+        }
+
+        package static func learnedGuardrailsEmpty(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsEmpty, manager: manager)
+        }
+
+        package static func learnedGuardrailsPendingBadge(_ count: Int, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat(Keys.learnedGuardrailsPendingBadgeFormat, manager: manager, count)
+        }
+
+        package static func learnedGuardrailsActiveBadge(_ count: Int, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat(Keys.learnedGuardrailsActiveBadgeFormat, manager: manager, count)
+        }
+
+        package static func learnedGuardrailsApprove(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsApprove, manager: manager)
+        }
+
+        package static func learnedGuardrailsDismiss(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsDismiss, manager: manager)
+        }
+
+        package static func learnedGuardrailsDelete(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsDelete, manager: manager)
+        }
+
+        package static func learnedGuardrailsSourceTitle(
+            _ source: LessonSourceKind,
+            manager: LanguageManager? = nil
+        ) -> String {
+            switch source {
+            case .foremanAbort:
+                AppStrings.tr(Keys.learnedGuardrailsSourceForeman, manager: manager)
+            case .verifierReject:
+                AppStrings.tr(Keys.learnedGuardrailsSourceVerifier, manager: manager)
+            case .userFlagged:
+                AppStrings.tr(Keys.learnedGuardrailsSourceUserFlagged, manager: manager)
+            }
+        }
+
+        package static func learnedGuardrailsAutoInject(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsAutoInject, manager: manager)
+        }
+
+        package static func learnedGuardrailsAutoInjectTooltip(
+            isEnabled: Bool,
+            manager: LanguageManager? = nil
+        ) -> String {
+            AppStrings.tr(
+                isEnabled
+                    ? Keys.learnedGuardrailsAutoInjectEnabledTooltip
+                    : Keys.learnedGuardrailsAutoInjectDisabledTooltip,
+                manager: manager
+            )
+        }
+
+        package static func learnedGuardrailsDismissedBadge(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsDismissedBadge, manager: manager)
+        }
+
+        package static func learnedGuardrailsRestore(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr(Keys.learnedGuardrailsRestore, manager: manager)
         }
     }
 }

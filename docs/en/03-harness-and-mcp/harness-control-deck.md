@@ -53,6 +53,11 @@ flowchart TD
 3. Because agents are strictly blocked from writing directly to `.agents/` or `~/.mcp-coop/config/`, the agent emits a structured **Learn Proposal** in the non-blocking bottom overlay.
 4. Review the exact proposed Rule or Skill content, pick **Local Workspace** (committed with your repo) or **Global Profile** (shared across all your projects), and confirm. MCP COOP writes the file atomically and refreshes your Harness ribbons and `/` slash palette immediately.
 
+### 4. Closing the Learning Loop with Episodic Memory (`Learned Guardrails`)
+1. Whenever `Foreman` aborts a regression loop, `Author ⇄ Verifier` rejects a patch, or you toggle **Save as Lesson** on a row in **Diagnostics → Logs**, MCP COOP proposes a candidate guardrail at zero extra LLM cost.
+2. Every candidate passes through `OutputDLPScrubber` (stripping secrets before disk I/O) and deterministic write admission (`<= 280` chars, `SHA-256` deduplication, `64`-lesson project quota, `0o600` `~/.mcp-coop/memory/<project-hash>/lessons.jsonl` — zero files written into your repository), landing strictly in **Pending Review** — never injected until you approve it.
+3. In **Harness Control Deck → Learned Guardrails**, click **Approve** to activate a guardrail, **Dismiss** / **Restore** / **Delete** to curate rules, or toggle **Auto-inject** (on by default) to pause or resume injection on demand. Active rules (top-6 prioritized by `ContextSteeringScope` and module overlap) are injected into the tail `contextSupplement` (`<project_learned_guardrails>`) without breaking KV-cache prefix invariance.
+
 ---
 
 ## Complete Reference & Under the Hood
@@ -83,6 +88,7 @@ flowchart TD
 | **Untrusted Repository Gate** | Newly added repositories default to **Untrusted (`isTrusted = false`)**. While untrusted, local `.agents/` rules/skills, `.mcp.json`, and local `hooks.json` are suppressed until you explicitly mark the repository trusted in **Settings → Project Settings**. |
 | **SHA-256 Hook Approval** | External hooks execute inside a macOS Seatbelt sandbox **only** after their content `SHA-256` digest is approved. If a hook file changes on disk, it is automatically paused until re-approved. |
 | **Zero-Trust `/learn` Gate** | Agents cannot silently overwrite `.agents/` or `~/.mcp-coop/config/`. All learned rules and skills require explicit human confirmation in the floating Learn Proposal overlay. |
+| **Episodic Learned Guardrails** | Stored per project in `~/.mcp-coop/memory/<project-hash>/lessons.jsonl` (`0o600`, zero files in the project repo) after `OutputDLPScrubber` redaction and `SHA-256` deduplication (`<= 64` lessons). Only human-approved `.active` lessons inject (top-6, KV-cache-safe tail XML) when **Auto-inject** is enabled. |
 
 ---
 

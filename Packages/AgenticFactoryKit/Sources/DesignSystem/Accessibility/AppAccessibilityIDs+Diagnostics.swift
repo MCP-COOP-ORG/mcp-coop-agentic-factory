@@ -24,6 +24,7 @@ package extension AppAccessibilityIDs {
             static let logsEntryRow = "logs.entry"
             static let logsEntryToggle = "logs.entry.toggle"
             static let logsEntryCopy = "logs.entry.copy"
+            static let logsEntrySaveAsLesson = "logs.entry.saveAsLesson"
 
             static let artifactsRoot = "artifacts.root"
             static let artifactsKindFilterAll = "artifacts.kind.all"
@@ -128,6 +129,10 @@ package extension AppAccessibilityIDs {
 
         package static func logsEntryCopy(_ entryID: String) -> String {
             scopedID(Tokens.scope, Tokens.logsEntryCopy, item: entryID)
+        }
+
+        package static func logsSaveAsLessonButton(_ entryID: String) -> String {
+            scopedID(Tokens.scope, Tokens.logsEntrySaveAsLesson, item: entryID)
         }
 
         package static func artifactsKindFilter(_ rawKind: String) -> String {

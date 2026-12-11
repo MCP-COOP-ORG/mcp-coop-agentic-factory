@@ -20,4 +20,6 @@ package enum WorkbenchAction: Sendable, Equatable {
     case setContextSteeringPolicy(sessionID: UUID, nodeID: String, mode: ContextNodeAccessMode?)
     case clearContextSteeringScope(sessionID: UUID)
     case submitDiffHunkFeedback(sessionID: UUID, feedback: DiffHunkRejectionFeedback)
+    case proposeProjectLesson(sessionID: UUID?, candidate: ProjectLessonRecord)
+    case deleteProjectLesson(sessionID: UUID?, lessonID: UUID)
 }

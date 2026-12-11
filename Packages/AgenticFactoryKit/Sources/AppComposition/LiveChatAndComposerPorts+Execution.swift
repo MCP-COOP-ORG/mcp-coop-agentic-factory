@@ -226,7 +226,9 @@ extension LiveChatAndComposerPorts {
                 sessionEventStore: services.sessionEventStore,
                 projectConfigStore: services.projectConfigStore,
                 contextGraphScanner: services.contextGraphScanner,
-                artifactStore: services.artifactStore
+                artifactStore: services.artifactStore,
+                projectLessonStore: services.projectLessonStore,
+                isLearnedGuardrailsInjectionEnabled: uiSnapshot.isLearnedGuardrailsInjectionEnabled
             )
         )
         let mcpSnapshots = if uiSnapshot.mcpSnapshots.isEmpty {
@@ -296,7 +298,8 @@ extension LiveChatAndComposerPorts {
             projectName: prepared.projectName,
             existingChangedFiles: uiSnapshot.changedFiles,
             maxDelegationDepth: prepared.maxDelegationDepth,
-            steeringScope: resolvedSteeringScope
+            steeringScope: resolvedSteeringScope,
+            activeProjectLessons: prepared.activeProjectLessons
         )
     }
 

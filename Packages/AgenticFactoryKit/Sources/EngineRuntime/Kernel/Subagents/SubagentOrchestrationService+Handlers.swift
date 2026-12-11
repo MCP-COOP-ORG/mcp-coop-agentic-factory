@@ -10,13 +10,10 @@ extension SubagentOrchestrationService {
     func makeSubagentLoopCallbacks(
         _ input: SubagentLoopInput
     ) -> AgentReActLoopRunner.LoopCallbacks {
-        let prepared = input.prepared
         let targetAgent = input.targetAgent
         let sessionID = input.sessionID
         let runtimeKernel = kernel
-        let tracker = workingContextTracker
         let bridge = uiBridge
-        let registry = cancellationRegistry
         let watchdog = stallWatchdog
         let watchdogTarget = SquadWatchdogTarget(
             sessionID: sessionID,
@@ -38,6 +35,7 @@ extension SubagentOrchestrationService {
             runtimeKernel: runtimeKernel,
             watchdog: watchdog
         )
+        let onToolCompleted = makeWorkspaceToolCompletedHandler(input)
         return AgentReActLoopRunner.LoopCallbacks(
             onActiveModuleChanged: { module in
                 watchdog.recordActivity(sessionID: sessionID, agentID: targetAgent)
@@ -51,20 +49,36 @@ extension SubagentOrchestrationService {
             onCaptureFileCheckpoint: checkpoints.onCaptureFileCheckpoint,
             onTurnCheckpointUpdated: checkpoints.onTurnCheckpointUpdated,
             onStepTelemetryEmitted: onTelemetry,
-            onWorkspaceToolCompleted: { completedCall, completedResult in
-                watchdog.recordActivity(sessionID: sessionID, agentID: targetAgent)
-                guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
-                _ = tracker.recordToolCallCompleted(
-                    sessionID: sessionID,
-                    actorTag: targetAgent,
-                    call: completedCall,
-                    result: completedResult,
-                    workspaceRootURL: prepared.subagentAuthority.rootDirectoryURL,
-                    contextGraph: prepared.liveGraph
-                )
-                await bridge.onSubagentStateUpdated()
+            onWorkspaceToolCompleted: onToolCompleted,
+            onLessonCandidateProposed: { [eventBus = runtimeKernel.eventBus] candidate in
+                eventBus.publishDomainEvent(.lessonCandidateProposed(sessionID: sessionID, candidate: candidate))
             }
         )
+    }
+
+    private func makeWorkspaceToolCompletedHandler(
+        _ input: SubagentLoopInput
+    ) -> @Sendable (AgentToolCall, AgentToolResult) async -> Void {
+        let sessionID = input.sessionID
+        let targetAgent = input.targetAgent
+        let prepared = input.prepared
+        let tracker = workingContextTracker
+        let registry = cancellationRegistry
+        let watchdog = stallWatchdog
+        let bridge = uiBridge
+        return { completedCall, completedResult in
+            watchdog.recordActivity(sessionID: sessionID, agentID: targetAgent)
+            guard !registry.isTurnCancelled(sessionID: sessionID, actorTag: targetAgent) else { return }
+            _ = tracker.recordToolCallCompleted(
+                sessionID: sessionID,
+                actorTag: targetAgent,
+                call: completedCall,
+                result: completedResult,
+                workspaceRootURL: prepared.subagentAuthority.rootDirectoryURL,
+                contextGraph: prepared.liveGraph
+            )
+            await bridge.onSubagentStateUpdated()
+        }
     }
 
     private func makeSubagentLogHandler(

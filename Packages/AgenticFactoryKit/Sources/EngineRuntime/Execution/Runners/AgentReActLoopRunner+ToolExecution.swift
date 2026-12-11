@@ -40,6 +40,7 @@ extension AgentReActLoopRunner {
         let onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
         let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
         let onWorkspaceToolCompleted: (@Sendable (AgentToolCall, AgentToolResult) async -> Void)?
+        let onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)?
     }
 
     func processLoopToolCalls(
@@ -236,6 +237,12 @@ extension AgentReActLoopRunner {
         guard case let .abortTrajectory(reason, completedForemanStep) = foremanDirective else {
             return
         }
+        let candidate = CognitiveLoopForemanEvaluator.makeLessonCandidate(
+            objectiveSummary: context.userObjectiveSummary,
+            reason: reason,
+            state: state.foremanState
+        )
+        await context.onLessonCandidateProposed?(candidate)
         if let completedForemanStep {
             state.executedSteps.append(completedForemanStep)
             await emitLoopCheckpoint(state: state, context: context)

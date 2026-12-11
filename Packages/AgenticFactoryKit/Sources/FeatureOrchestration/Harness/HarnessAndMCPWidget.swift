@@ -70,6 +70,8 @@ package struct HarnessAndMCPWidget: View {
                 )
 
                 HarnessMCPRibbonView(selectedAgentTag: selectedAgentTag)
+
+                HarnessLearnedGuardrailsSectionView()
             }
             .padding(DSSpacing.md)
             .frame(maxWidth: .infinity, alignment: .topLeading)

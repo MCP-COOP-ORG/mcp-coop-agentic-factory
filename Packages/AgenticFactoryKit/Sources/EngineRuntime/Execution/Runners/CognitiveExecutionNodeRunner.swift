@@ -89,6 +89,25 @@ struct CognitiveExecutionNodeRunner: Sendable {
         let onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?
         let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
         let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+        let onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)?
+
+        init(
+            onActiveModuleChanged: (@Sendable (AgentModelModuleKind) async -> Void)? = nil,
+            onStepStarted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onStepCompleted: (@Sendable (ConversationAgentStepItem) async -> Void)? = nil,
+            onCaptureFileCheckpoint: (@Sendable (String) async -> Void)? = nil,
+            onLogEmitted: @escaping @Sendable (AgentRuntimeLogRecord) async -> Void,
+            onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)? = nil,
+            onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)? = nil
+        ) {
+            self.onActiveModuleChanged = onActiveModuleChanged
+            self.onStepStarted = onStepStarted
+            self.onStepCompleted = onStepCompleted
+            self.onCaptureFileCheckpoint = onCaptureFileCheckpoint
+            self.onLogEmitted = onLogEmitted
+            self.onStepTelemetryEmitted = onStepTelemetryEmitted
+            self.onLessonCandidateProposed = onLessonCandidateProposed
+        }
     }
 
     /// Выполняет делегированное техническое задание в узле `Execute` с публикацией шага `.cognitiveNode(.execution)`,
@@ -130,7 +149,8 @@ struct CognitiveExecutionNodeRunner: Sendable {
             nodeClock: nodeClock, onActiveModuleChanged: callbacks.onActiveModuleChanged,
             onStepStarted: callbacks.onStepStarted, onStepCompleted: callbacks.onStepCompleted,
             onCaptureFileCheckpoint: callbacks.onCaptureFileCheckpoint, onLogEmitted: callbacks.onLogEmitted,
-            onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted
+            onStepTelemetryEmitted: callbacks.onStepTelemetryEmitted,
+            onLessonCandidateProposed: callbacks.onLessonCandidateProposed
         )
 
         for _ in 1 ... maxIterations {
@@ -176,6 +196,7 @@ struct CognitiveExecutionNodeRunner: Sendable {
         let onCaptureFileCheckpoint: (@Sendable (String) async -> Void)?
         let onLogEmitted: @Sendable (AgentRuntimeLogRecord) async -> Void
         let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+        let onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)?
     }
 
     private func runExecutionIteration(
@@ -328,6 +349,12 @@ struct CognitiveExecutionNodeRunner: Sendable {
         guard case let .abortTrajectory(reason, completedForemanStep) = directive else {
             return nil
         }
+        let candidate = CognitiveLoopForemanEvaluator.makeLessonCandidate(
+            objectiveSummary: config.arguments.taskSpecification,
+            reason: reason,
+            state: state.foremanState
+        )
+        await config.onLessonCandidateProposed?(candidate)
         if let completedForemanStep {
             state.nodeExecutedSteps.append(completedForemanStep)
         }

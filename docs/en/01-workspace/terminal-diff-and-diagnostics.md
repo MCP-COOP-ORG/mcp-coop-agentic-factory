@@ -59,7 +59,7 @@ flowchart LR
 
 | Tab | Quick Filters & Sorting | Actions & Safety Guarantees |
 | :--- | :--- | :--- |
-| **Logs** | **5-kind icon bar:** `Success`, `Info`, `Warning`, `Error`, `Security` · **4 sort orders:** `Newest`, `Oldest`, `Severity`, `Actor` · **Actor picker** (`Coordinator` and hired specialists). | Progressive disclosure rows, 1-click copy, 1-click regression flagging into **Eval Cases**, and **Clear Logs** (destructive confirmation popover; hides older entries visually while preserving immutable JSONL history on disk). |
+| **Logs** | **5-kind icon bar:** `Success`, `Info`, `Warning`, `Error`, `Security` · **4 sort orders:** `Newest`, `Oldest`, `Severity`, `Actor` · **Actor picker** (`Coordinator` and hired specialists). | Progressive disclosure rows, 1-click copy, 1-click regression flagging into **Eval Cases**, two-way **Save as Lesson / Remove from lessons** toggle synced with **Harness → Learned Guardrails**, and **Clear Logs** (destructive confirmation popover; hides older entries visually while preserving immutable JSONL history on disk). |
 | **Changes** | **A / M / D** status icon filters + sort menu. Auto-refreshes on tab appear and window focus return. | Flat file list with `+N / -M` deltas, **Multi-File Diff Viewer**, per-file **Revert** & **Revert All** (confirmation popovers), green **Commit** popover (`git add -A && commit`), and bottom-pinned **Unpushed Commits** panel with yellow **Push**. |
 | **Artifacts** | Category filter bar, sort picker, and **Actor picker**. Auto-refreshes on tab appear and window focus return. | Color-coded extensions, safe in-app preview of `0o600` quarantined files (`<= 10 MB`, never written to `~/Downloads`), and **Delete Artifact** confirmation popover. |
 

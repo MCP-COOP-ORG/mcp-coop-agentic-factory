@@ -38,6 +38,7 @@ extension AgentCognitiveGraphRunner {
         let onBranchTurnRecorded: (@Sendable (AgentModelModuleKind, String, String) async -> Void)?
         let onTurnCheckpointUpdated: (@Sendable (String, [ConversationAgentStepItem], Int, Bool) async -> Void)?
         let onStepTelemetryEmitted: (@Sendable (CognitiveStepTelemetryReport) async -> Void)?
+        let onLessonCandidateProposed: (@Sendable (ProjectLessonRecord) async -> Void)?
     }
 
     func processGraphToolCalls(
@@ -179,7 +180,8 @@ extension AgentCognitiveGraphRunner {
             callbacks: CognitiveExecutionNodeRunner.ExecutionNodeCallbacks(
                 onActiveModuleChanged: context.onActiveModuleChanged, onStepStarted: context.onStepStarted,
                 onStepCompleted: context.onStepCompleted, onCaptureFileCheckpoint: context.onCaptureFileCheckpoint,
-                onLogEmitted: context.onLogEmitted, onStepTelemetryEmitted: context.onStepTelemetryEmitted
+                onLogEmitted: context.onLogEmitted, onStepTelemetryEmitted: context.onStepTelemetryEmitted,
+                onLessonCandidateProposed: context.onLessonCandidateProposed
             )
         )
 

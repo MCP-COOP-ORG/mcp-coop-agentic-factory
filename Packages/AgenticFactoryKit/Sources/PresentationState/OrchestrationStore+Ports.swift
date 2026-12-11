@@ -109,6 +109,22 @@ package struct HarnessActionPort: Sendable {
         _ serverID: String,
         _ envKey: String
     ) async throws -> Void
+    package typealias LoadProjectLessonsHandler = @MainActor @Sendable (
+        _ sessionID: UUID?
+    ) async throws -> [ProjectLessonRecord]
+    package typealias ProposeProjectLessonHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ candidate: ProjectLessonRecord
+    ) async throws -> [ProjectLessonRecord]
+    package typealias UpdateProjectLessonStatusHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ lessonID: UUID,
+        _ status: LessonAdmissionStatus
+    ) async throws -> [ProjectLessonRecord]
+    package typealias DeleteProjectLessonHandler = @MainActor @Sendable (
+        _ sessionID: UUID?,
+        _ lessonID: UUID
+    ) async throws -> [ProjectLessonRecord]
 
     package var setHarnessEntityEnabled: HarnessToggleHandler
     package var saveAgentHarnessRoleDefaults: SaveAgentHarnessDefaultsHandler
@@ -128,6 +144,10 @@ package struct HarnessActionPort: Sendable {
     package var checkMCPServerHealth: MCPServerActionHandler
     package var authenticateMCPServerOAuth: MCPServerActionHandler
     package var deleteMCPSecret: DeleteMCPSecretHandler
+    package var loadProjectLessons: LoadProjectLessonsHandler
+    package var proposeProjectLesson: ProposeProjectLessonHandler
+    package var updateProjectLessonStatus: UpdateProjectLessonStatusHandler
+    package var deleteProjectLesson: DeleteProjectLessonHandler
 
     package init(
         setHarnessEntityEnabled: @escaping HarnessToggleHandler = { _, _, _, _ in },
@@ -156,7 +176,11 @@ package struct HarnessActionPort: Sendable {
         authenticateMCPServerOAuth: @escaping MCPServerActionHandler = { _, _ in
             PresentationPreviewSeeds.sampleMCPServerSnapshot
         },
-        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in }
+        deleteMCPSecret: @escaping DeleteMCPSecretHandler = { _, _ in },
+        loadProjectLessons: @escaping LoadProjectLessonsHandler = { _ in [] },
+        proposeProjectLesson: @escaping ProposeProjectLessonHandler = { _, _ in [] },
+        updateProjectLessonStatus: @escaping UpdateProjectLessonStatusHandler = { _, _, _ in [] },
+        deleteProjectLesson: @escaping DeleteProjectLessonHandler = { _, _ in [] }
     ) {
         self.setHarnessEntityEnabled = setHarnessEntityEnabled
         self.saveAgentHarnessRoleDefaults = saveAgentHarnessRoleDefaults
@@ -171,6 +195,10 @@ package struct HarnessActionPort: Sendable {
         self.checkMCPServerHealth = checkMCPServerHealth
         self.authenticateMCPServerOAuth = authenticateMCPServerOAuth
         self.deleteMCPSecret = deleteMCPSecret
+        self.loadProjectLessons = loadProjectLessons
+        self.proposeProjectLesson = proposeProjectLesson
+        self.updateProjectLessonStatus = updateProjectLessonStatus
+        self.deleteProjectLesson = deleteProjectLesson
     }
 
     package static let noop = Self()
@@ -329,6 +357,22 @@ package struct OrchestrationActionPort: Sendable {
 
     package var deleteMCPSecret: HarnessActionPort.DeleteMCPSecretHandler {
         harness.deleteMCPSecret
+    }
+
+    package var loadProjectLessons: HarnessActionPort.LoadProjectLessonsHandler {
+        harness.loadProjectLessons
+    }
+
+    package var proposeProjectLesson: HarnessActionPort.ProposeProjectLessonHandler {
+        harness.proposeProjectLesson
+    }
+
+    package var updateProjectLessonStatus: HarnessActionPort.UpdateProjectLessonStatusHandler {
+        harness.updateProjectLessonStatus
+    }
+
+    package var deleteProjectLesson: HarnessActionPort.DeleteProjectLessonHandler {
+        harness.deleteProjectLesson
     }
 
     package var refreshContextGraph: @MainActor @Sendable (_ sessionID: UUID?) async throws -> ContextGraphSnapshot {

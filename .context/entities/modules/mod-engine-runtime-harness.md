@@ -2,10 +2,10 @@
 id: "mod:engine-runtime.harness"
 entityType: "Module"
 title: "EngineRuntime — Harness"
-summary: "Workspace and global harness scanner resolving rules, AAIF skills, SHA-256 hooks, slash commands, 7-contour @-mentions, and /learn persistence."
+summary: "Workspace and global harness scanner resolving rules, AAIF skills, SHA-256 hooks, slash commands, 7-contour @-mentions, /learn, and DLP-gated episodic project lessons."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-11"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -28,6 +28,8 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/Hooks/BuiltInSessionStartHook.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/Hooks/ExternalScriptHookRunner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/Hooks/HookPipelineDispatcher.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/ProjectLessonMemoryStore.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/ProjectLessonSelector.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/SlashCommands/SessionContextCompactionService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/SlashCommands/SlashCommandCatalogService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Harness/SlashCommands/SlashCommandExecutionGate.swift"
@@ -60,11 +62,12 @@ Workspace and global harness scanner resolving rules, AAIF skills, SHA-256 hooks
 
 ## 1. Architectural Role
 - Parses global (~/.mcp-coop/, ~/.agents/) and workspace (.agents/, .claude/) rules, SKILL.md frontmatter, hooks.json, and MCP server configs with secret placeholder escaping.
-- Builds live 7-contour @-mention catalogs, resolves progressive XML context passports with Read-Cache warming, and atomically writes /learn skills and rules.
+- Builds live 7-contour @-mention catalogs, resolves progressive XML context passports with Read-Cache warming, atomically writes /learn skills and rules, and manages project episodic memory (`ProjectLessonMemoryStore` over `~/.mcp-coop/memory/<project-hash>/lessons.jsonl` + `ProjectLessonSelector` rendering `<project_learned_guardrails>`).
 
 ## 2. Hard Invariants & Boundaries
 - Catalog scanning reads metadata without mutating workspace files; /learn writes enforce slug sanitization and block local writes inside ephemeral Scratch sessions.
 - `HarnessPersistenceCoordinator` persists Pipeline slot model chains strictly inside the active session `manifest.json` (`workspaceSnapshot.moduleChainsByAgent`) and never mutates global `models.json`.
+- `ProjectLessonMemoryStore` scrubs secrets via `OutputDLPScrubber` and enforces `LessonWriteAdmissionPolicy` (forced `.pendingReview`, reviving `.dismissed` entries on re-proposal, `0o700`/`0o600`) before disk persistence; `ProjectLessonSelector` injects only `.active` lessons (max `6`, steering-prioritized) into tail `contextSupplement` without mutating `pinnedSystemPrompt`.
 - Zero UI dependencies, raw secret persistence in JSON configs, or unverified external hook script execution.
 
 ## 3. State & Data Rules

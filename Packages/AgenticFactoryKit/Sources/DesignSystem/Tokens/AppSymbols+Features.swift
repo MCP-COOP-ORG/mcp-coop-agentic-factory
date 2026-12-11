@@ -72,6 +72,7 @@ package nonisolated extension AppSymbols {
     static let departmentTree = "list.bullet.indent"
     static let steeringDefault = "circle.dashed"
     static let steeringFreeze = "snowflake"
+    static let learnedGuardrail = "graduationcap"
 
     // Диагностика и браузер
     static let artifactsAll = "tray"
@@ -134,6 +135,7 @@ package nonisolated extension AppSymbols {
         telemetrySpeed, telemetryCache, telemetryCooldown, telemetryFailover,
         arrowDown, readOnly, memoryChip, resetOverride, lock, save,
         handoffEnvelope, dismissAgent, departmentTree, steeringDefault, steeringFreeze,
+        learnedGuardrail,
         artifactsAll, artifactPlan, artifactWalkthrough, artifactHandoff, artifactImage,
         actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,

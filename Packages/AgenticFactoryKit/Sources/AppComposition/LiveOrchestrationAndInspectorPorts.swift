@@ -16,7 +16,6 @@ enum LiveOrchestrationAndInspectorPorts {
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
     ) -> OrchestrationActionPort {
-        let connectOrCheckMCP = makeMCPConnectHandler(services: services, coordinator: coordinator)
         let pipeline = PipelineActionPort(
             assignModelToSlot: makeAssignSlotModelHandler(services: services, add: true),
             removeModelFromSlot: makeAssignSlotModelHandler(services: services, add: false),
@@ -33,21 +32,7 @@ enum LiveOrchestrationAndInspectorPorts {
                 )
             }
         )
-        let harness = HarnessActionPort(
-            setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services),
-            saveAgentHarnessRoleDefaults: makeSaveHarnessDefaultsHandler(services: services),
-            resetAgentHarnessToRoleDefaults: makeResetHarnessDefaultsHandler(services: services),
-            saveMCPRibbonSnapshot: makeSaveMCPRibbonHandler(services: services),
-            saveHarnessRibbonSnapshot: makeSaveHarnessRibbonHandler(services: services),
-            openHarnessFile: { services.workspaceSystem.openHarnessFile(canonicalFilePath: $0) },
-            syncMCPServers: makeSyncMCPServersHandler(services: services, coordinator: coordinator),
-            saveMCPServer: makeSaveMCPServerHandler(services: services, coordinator: coordinator),
-            deleteMCPServer: makeDeleteMCPServerHandler(services: services, coordinator: coordinator),
-            saveMCPSecret: makeSaveMCPSecretHandler(services: services),
-            checkMCPServerHealth: connectOrCheckMCP,
-            authenticateMCPServerOAuth: connectOrCheckMCP,
-            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services)
-        )
+        let harness = makeHarnessPort(services: services, coordinator: coordinator)
         let contextGraph = ContextGraphActionPort(
             refreshContextGraph: makeRefreshContextGraphHandler(services: services, coordinator: coordinator),
             openContextNodeInObsidian: { services.workspaceSystem.openInObsidianOrFinder(canonicalFilePath: $0) }
@@ -61,6 +46,33 @@ enum LiveOrchestrationAndInspectorPorts {
             harness: harness,
             contextGraph: contextGraph,
             telemetry: telemetry
+        )
+    }
+
+    private static func makeHarnessPort(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> HarnessActionPort {
+        let connectOrCheckMCP = makeMCPConnectHandler(services: services, coordinator: coordinator)
+        let lessonHandlers = makeProjectLessonHandlers(services: services, coordinator: coordinator)
+        return HarnessActionPort(
+            setHarnessEntityEnabled: makeSetHarnessEnabledHandler(services: services),
+            saveAgentHarnessRoleDefaults: makeSaveHarnessDefaultsHandler(services: services),
+            resetAgentHarnessToRoleDefaults: makeResetHarnessDefaultsHandler(services: services),
+            saveMCPRibbonSnapshot: makeSaveMCPRibbonHandler(services: services),
+            saveHarnessRibbonSnapshot: makeSaveHarnessRibbonHandler(services: services),
+            openHarnessFile: { services.workspaceSystem.openHarnessFile(canonicalFilePath: $0) },
+            syncMCPServers: makeSyncMCPServersHandler(services: services, coordinator: coordinator),
+            saveMCPServer: makeSaveMCPServerHandler(services: services, coordinator: coordinator),
+            deleteMCPServer: makeDeleteMCPServerHandler(services: services, coordinator: coordinator),
+            saveMCPSecret: makeSaveMCPSecretHandler(services: services),
+            checkMCPServerHealth: connectOrCheckMCP,
+            authenticateMCPServerOAuth: connectOrCheckMCP,
+            deleteMCPSecret: makeDeleteMCPSecretHandler(services: services),
+            loadProjectLessons: lessonHandlers.load,
+            proposeProjectLesson: lessonHandlers.propose,
+            updateProjectLessonStatus: lessonHandlers.updateStatus,
+            deleteProjectLesson: lessonHandlers.delete
         )
     }
 

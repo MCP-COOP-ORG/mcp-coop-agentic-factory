@@ -53,6 +53,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
     package var existingChangedFiles: [AgentChangedFileItem]
     package var maxDelegationDepth: Int
     package var steeringScope: ContextSteeringScope?
+    package var activeProjectLessons: [ProjectLessonRecord]
 
     package init(
         sessionID: UUID,
@@ -80,7 +81,8 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         projectName: String = SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
         existingChangedFiles: [AgentChangedFileItem] = [],
         maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth,
-        steeringScope: ContextSteeringScope? = nil
+        steeringScope: ContextSteeringScope? = nil,
+        activeProjectLessons: [ProjectLessonRecord] = []
     ) {
         self.sessionID = sessionID
         self.userPromptEventID = userPromptEventID
@@ -108,6 +110,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         self.existingChangedFiles = existingChangedFiles
         self.maxDelegationDepth = maxDelegationDepth
         self.steeringScope = steeringScope
+        self.activeProjectLessons = activeProjectLessons
     }
 }
 
@@ -268,13 +271,27 @@ package final class RuntimeTurnOrchestrator: Sendable {
 
     static func effectiveContextSupplement(for input: RuntimeTurnOrchestrationInput) -> String {
         let effectiveGraph = input.contextGraphMode.isEnabled ? input.contextGraph : .empty
-        guard let steeringXML = input.steeringScope?.renderTailXML(in: effectiveGraph) else {
+        var tailBlocks: [String] = []
+        if let steeringXML = input.steeringScope?.renderTailXML(in: effectiveGraph) {
+            tailBlocks.append(steeringXML)
+        }
+        let lessonSelector = ProjectLessonSelector()
+        let selectedLessons = lessonSelector.selectActiveLessons(
+            from: input.activeProjectLessons,
+            steeringScope: input.steeringScope,
+            contextGraph: effectiveGraph
+        )
+        if let lessonsXML = lessonSelector.renderTailXML(for: selectedLessons) {
+            tailBlocks.append(lessonsXML)
+        }
+        guard !tailBlocks.isEmpty else {
             return input.contextSupplement
         }
+        let tailText = tailBlocks.joined(separator: AgentToolTokens.paragraphSeparator)
         guard !input.contextSupplement.isEmpty else {
-            return "\(AgentToolTokens.paragraphSeparator)\(steeringXML)"
+            return "\(AgentToolTokens.paragraphSeparator)\(tailText)"
         }
-        return "\(input.contextSupplement)\(AgentToolTokens.paragraphSeparator)\(steeringXML)"
+        return "\(input.contextSupplement)\(AgentToolTokens.paragraphSeparator)\(tailText)"
     }
 
     private func makeOnlineTurnRequest(

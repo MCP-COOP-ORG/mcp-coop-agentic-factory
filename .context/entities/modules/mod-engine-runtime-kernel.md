@@ -65,6 +65,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HarnessControlDeckRuntimeTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/KernelRuntimeTestSupport.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/PipelineRuntimeCascadeStopTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ProjectLessonMemoryAndSelectorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/RuntimeOrchestrationFacadesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionCatalogServiceTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionHandoffAttributionResolverTests.swift"
@@ -89,7 +90,7 @@ relations:
 Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecycle orchestrator, turn cancellation registry, and runtime service facades.
 
 ## 1. Architectural Role
-- Manages concurrent per-session state machines (`sessions[UUID: SessionRuntimeState]`), Scratch-to-Project promotion, auto-isolated Git worktree / APFS CoW snapshots, and atomic Undo rollbacks.
+- Manages concurrent per-session state machines (`sessions[UUID: SessionRuntimeState]`), Scratch-to-Project promotion, auto-isolated Git worktree / APFS CoW snapshots, atomic Undo rollbacks, and KV-cache-safe tail injection (`<mission_steering_scope>` and `<project_learned_guardrails>` in `RuntimeTurnOrchestrator.effectiveContextSupplement`).
 - Owns `SessionHandoffBlackboard` (`MutexBox`-backed `#H-N` registry), `SessionHandoffAttributionResolver` (pure path-to-`#H-N` diff attribution over `modifiedRelativePaths` and `exactAnchors`), recursive agent tree orchestration (`SessionAgentTreeRegistry`, `AgentTreeAllocationEvaluator`, `DisjointPathOwnershipGuard`, `HandoffPassByPointerService`, `SubagentTurnEnvironmentBuilder`, `AuthorVerifierSubgraphRunner`, `SquadSubtreeLifecycleController`, `SquadStallWatchdog`), and deterministic `<subagent_memory_footprint>` synthesis.
 
 ## 2. Hard Invariants & Boundaries

@@ -21,6 +21,7 @@ extension LiveChatAndComposerPorts {
         let changedFiles: [AgentChangedFileItem]
         let fallbackProjects: [ProjectResourceConfig]
         let steeringScope: ContextSteeringScope
+        let isLearnedGuardrailsInjectionEnabled: Bool
     }
 
     static func captureTurnUISnapshot(
@@ -31,6 +32,8 @@ extension LiveChatAndComposerPorts {
         let isSelected = workbench?.projects.selectedSessionID == sessionID
         let fallbackProjects = workbench?.projects.projects ?? []
         let steeringScope = workbench?.context.steeringScope(for: sessionID) ?? .empty
+        let isLearnedGuardrailsInjectionEnabled = workbench?.orchestration.harnessState
+            .isLearnedGuardrailsInjectionEnabled ?? true
         guard isSelected, let workbench else {
             return TurnUISnapshot(
                 harnessCatalog: nil,
@@ -41,7 +44,8 @@ extension LiveChatAndComposerPorts {
                 mcpSnapshots: [],
                 changedFiles: [],
                 fallbackProjects: fallbackProjects,
-                steeringScope: steeringScope
+                steeringScope: steeringScope,
+                isLearnedGuardrailsInjectionEnabled: isLearnedGuardrailsInjectionEnabled
             )
         }
         return TurnUISnapshot(
@@ -53,7 +57,8 @@ extension LiveChatAndComposerPorts {
             mcpSnapshots: Array(workbench.orchestration.mcpSnapshotsByServerID.values),
             changedFiles: workbench.sourceControl.changedFiles,
             fallbackProjects: fallbackProjects,
-            steeringScope: steeringScope
+            steeringScope: steeringScope,
+            isLearnedGuardrailsInjectionEnabled: isLearnedGuardrailsInjectionEnabled
         )
     }
 

@@ -141,6 +141,7 @@ package final class RuntimeServiceGraph {
     package let egressPolicyCoordinator: EgressPolicyCoordinator
     package let modelReadinessProbeService: ModelReadinessProbeService
     package let evalGoldenCaseStore: EvalGoldenCaseStore
+    package let projectLessonStore: ProjectLessonMemoryStore
 
     let escalationBridge = RuntimeEscalationBridge()
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
@@ -204,11 +205,31 @@ package final class RuntimeServiceGraph {
         self.modelReadinessProbeService = Self.makeModelReadinessProbeService(
             eventBus: ws.eventBus, llmKeychain: core.llmKeychain
         )
-        self.evalGoldenCaseStore = EvalGoldenCaseStore(
-            storageURL: EvalGoldenCaseStore.defaultStorageURL(homeDirectoryURL: core.homeURL),
-            autoCaptureEnabled: core.profileStore.autoCaptureEvalCases
+        self.evalGoldenCaseStore = Self.makeEvalGoldenCaseStore(
+            homeURL: core.homeURL, autoCaptureEnabled: core.profileStore.autoCaptureEvalCases
         )
+        self.projectLessonStore = Self.makeProjectLessonStore(homeURL: core.homeURL, dlpScrubber: ws.dlpScrubber)
         self.bindEgressProxyDomainAuthorization()
+    }
+
+    private static func makeEvalGoldenCaseStore(
+        homeURL: URL,
+        autoCaptureEnabled: Bool
+    ) -> EvalGoldenCaseStore {
+        EvalGoldenCaseStore(
+            storageURL: EvalGoldenCaseStore.defaultStorageURL(homeDirectoryURL: homeURL),
+            autoCaptureEnabled: autoCaptureEnabled
+        )
+    }
+
+    private static func makeProjectLessonStore(
+        homeURL: URL,
+        dlpScrubber: OutputDLPScrubber
+    ) -> ProjectLessonMemoryStore {
+        ProjectLessonMemoryStore(
+            memoryRootURL: ProjectLessonMemoryStore.defaultMemoryRootURL(homeDirectoryURL: homeURL),
+            dlpScrubber: dlpScrubber
+        )
     }
 
     private static func makeModelReadinessProbeService(
@@ -242,6 +263,20 @@ package final class RuntimeServiceGraph {
     ) async -> WorkspaceAuthority? {
         guard let sessionID else { return nil }
         return await resolveManifest(for: sessionID, fallbackSessions: fallbackSessions)?.authority
+    }
+
+    package func resolveProjectRootURL(
+        for sessionID: UUID?,
+        fallbackSessions: [AgentSessionManifest] = [],
+        fallbackProject: ProjectResourceConfig? = nil
+    ) async -> URL? {
+        if let authority = await resolveAuthority(for: sessionID, fallbackSessions: fallbackSessions) {
+            return authority.projectRootDirectoryURL
+        }
+        if let fallbackProject {
+            return URL(fileURLWithPath: fallbackProject.rootDirectoryPath, isDirectory: true)
+        }
+        return nil
     }
 
     @discardableResult

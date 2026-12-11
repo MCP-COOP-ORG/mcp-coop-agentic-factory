@@ -5,7 +5,7 @@ title: "Feature Diagnostics"
 summary: "Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts with Handoffs filter, and hardened browser takeover."
 layer: "Features"
 status: "active"
-updated_at: "2026-12-09"
+updated_at: "2026-12-11"
 unit: "FeatureDiagnostics"
 execution: "main-actor"
 visibility: "package"
@@ -42,7 +42,7 @@ relations:
 Position-independent runtime observability widgets for unified 5-kind/sortable session & security logs, quarantined artifacts with `Handoffs` filter and lazy envelope inspection, and hardened `browser` specialist browser takeover.
 
 ## 1. Architectural Role
-- Exports `DiagnosticsLogsWidget` (unified activity + security audit feed with 5-kind `DSIconFilterBar`, `DiagnosticsLogSortOrder` + actor menu, regression flagging to Golden Dataset, and `SecurityAuditEventRowView`), `DiagnosticsArtifactsWidget` (including `AgentArtifactKind.handoff` filtering and lazy `HandoffEnvelope` popover inspection), and `BrowserTakeoverModalWidget`.
+- Exports `DiagnosticsLogsWidget` (unified activity + security audit feed with 5-kind `DSIconFilterBar`, `DiagnosticsLogSortOrder` + actor menu, regression flagging to Golden Dataset, two-way `Save as Lesson` / `Remove from lessons` toggle synchronized with `OrchestrationStore` via `signatureSHA256` and `WorkbenchEventDispatcher`, and `SecurityAuditEventRowView`), `DiagnosticsArtifactsWidget` (including `AgentArtifactKind.handoff` filtering and lazy `HandoffEnvelope` popover inspection), and `BrowserTakeoverModalWidget`.
 - Displays live injected browser viewports with Desktop/Tablet/Mobile framing, fixed-width HTTP/ms telemetry, host-verified security audit details, human handoff banners, and Finder/delete actions for quarantined session artifacts.
 
 ## 2. Hard Invariants & Boundaries

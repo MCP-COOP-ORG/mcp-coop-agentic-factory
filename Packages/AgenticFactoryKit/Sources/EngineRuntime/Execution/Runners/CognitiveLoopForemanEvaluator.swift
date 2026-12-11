@@ -41,6 +41,8 @@ package enum ForemanEvaluatorTokens: Sendable {
 
     package static let loopResetPrefix = "\n\n[DEC Foreman — Strategy Reset Required]: "
     package static let loopResetSuffix = " Stop repeating the failing command/edit and reformulate your approach or inspect the root cause first."
+    package static let lessonTitlePrefix = "Foreman loop abort: "
+    package static let lessonRulePrefix = "Avoid repeating failing loop: "
 }
 
 /// Состояние трекера последовательных ошибок и затронутых файлов внутри итеративного контура (`Graph Execute` или
@@ -208,6 +210,31 @@ struct CognitiveLoopForemanEvaluator: Sendable {
     /// сохранением префиксного KV-кэша.
     static func formatLoopStrategyResetDirective(reason: String) -> String {
         "\(ForemanEvaluatorTokens.loopResetPrefix)\(reason)\(ForemanEvaluatorTokens.loopResetSuffix)"
+    }
+
+    /// Формирует кандидата проектного урока из прерванной траектории `Foreman` без выполнения I/O.
+    static func makeLessonCandidate(
+        objectiveSummary: String,
+        reason: String,
+        state: ForemanTrackerState
+    ) -> ProjectLessonRecord {
+        let cleanedObjective = objectiveSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+        let titleSubject = cleanedObjective.isEmpty
+            ? ForemanEvaluatorTokens.unspecifiedObjectivePlaceholder
+            : cleanedObjective
+        let symptomText = state.recentErrorSnippets.isEmpty
+            ? reason
+            : state.recentErrorSnippets.joined(separator: ForemanEvaluatorTokens.toolErrorSeparator)
+        let latestError = state.recentErrorSnippets.last ?? reason
+        let guardrailRule = "\(ForemanEvaluatorTokens.lessonRulePrefix)\(latestError)"
+        return ProjectLessonRecord(
+            title: "\(ForemanEvaluatorTokens.lessonTitlePrefix)\(titleSubject)",
+            symptom: symptomText,
+            guardrailRule: guardrailRule,
+            scopedModuleIDs: state.touchedFilePaths,
+            source: .foremanAbort,
+            status: .pendingReview
+        )
     }
 
     private static func buildForemanInputState(

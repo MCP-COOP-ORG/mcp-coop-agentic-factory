@@ -283,7 +283,16 @@ extension AgentKernel {
                         onStepStarted: dispatch.onStepStarted, onStepCompleted: dispatch.onStepCompleted,
                         onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
                         onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,
-                        onStepTelemetryEmitted: runnerCallbacks.onTelemetry
+                        onStepTelemetryEmitted: runnerCallbacks.onTelemetry,
+                        onLessonCandidateProposed: { [
+                            eventBus = self.eventBus,
+                            sessionID = input.sessionID
+                        ] candidate in
+                            eventBus.publishDomainEvent(.lessonCandidateProposed(
+                                sessionID: sessionID,
+                                candidate: candidate
+                            ))
+                        }
                     )
                 )
             },
@@ -312,37 +321,59 @@ extension AgentKernel {
             promptCacheCoordinator: promptCacheCoordinator, readCacheStore: readCacheStore,
             rateLimitCoordinator: rateLimitCoordinator, rateLimitMode: input.request.rateLimitMode
         )
+        let turnCallbacks = makeCognitiveGraphTurnCallbacks(
+            input: input,
+            dispatch: dispatch,
+            runnerCallbacks: runnerCallbacks
+        )
         let res = await input.cancellationRegistry.runInterruptibleTurn(
             sessionID: input.sessionID,
             actorTag: actorTag,
-            operation: { [self] in
+            operation: {
                 await runner.run(
                     actorTag: actorTag, initialThinkingMessages: input.chatMessages,
                     priorBranchHistories: priorBranches, configuration: config, toolContext: input.toolContext,
                     slashCommandDirectiveXML: directive, blocksMutatingTools: blocksMutating,
                     iterationMultiplier: multiplier, readOnlyMCPToolNames: input.readOnlyMCPNames,
-                    callbacks: AgentCognitiveGraphRunner.TurnCallbacks(
-                        onActiveModuleChanged: dispatch.onActiveModuleChanged, onChunkEmitted: dispatch.onChunkEmitted,
-                        onPartialStepReset: dispatch.onPartialStepReset, onLogEmitted: runnerCallbacks.onLog,
-                        onStepStarted: dispatch.onStepStarted, onStepCompleted: dispatch.onStepCompleted,
-                        onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
-                        onBranchTurnRecorded: { module, req, resp in
-                            try? await self.recordCognitiveBranchTurn(
-                                sessionID: input.sessionID,
-                                module: module,
-                                requestText: req,
-                                responseText: resp,
-                                actorTag: actorTag
-                            )
-                        },
-                        onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,
-                        onStepTelemetryEmitted: runnerCallbacks.onTelemetry
-                    )
+                    callbacks: turnCallbacks
                 )
             },
             onCancelledFallback: { .failed(errorMessage: AgentToolTokens.agentTurnStoppedByUserNotice) }
         )
         return (res.value, res.wasCancelled)
+    }
+
+    private func makeCognitiveGraphTurnCallbacks(
+        input: OnlineTurnRunnerInput,
+        dispatch: RunnerDispatchCallbacks,
+        runnerCallbacks: OnlineRunnerCallbacksBundle
+    ) -> AgentCognitiveGraphRunner.TurnCallbacks {
+        let sessionID = input.sessionID
+        let actorTag = input.request.actorTag
+        let bus = eventBus
+        return AgentCognitiveGraphRunner.TurnCallbacks(
+            onActiveModuleChanged: dispatch.onActiveModuleChanged,
+            onChunkEmitted: dispatch.onChunkEmitted,
+            onPartialStepReset: dispatch.onPartialStepReset,
+            onLogEmitted: runnerCallbacks.onLog,
+            onStepStarted: dispatch.onStepStarted,
+            onStepCompleted: dispatch.onStepCompleted,
+            onCaptureFileCheckpoint: runnerCallbacks.onFileCheckpoint,
+            onBranchTurnRecorded: { [self] module, req, resp in
+                try? await self.recordCognitiveBranchTurn(
+                    sessionID: sessionID,
+                    module: module,
+                    requestText: req,
+                    responseText: resp,
+                    actorTag: actorTag
+                )
+            },
+            onTurnCheckpointUpdated: runnerCallbacks.onTurnCheckpoint,
+            onStepTelemetryEmitted: runnerCallbacks.onTelemetry,
+            onLessonCandidateProposed: { candidate in
+                bus.publishDomainEvent(.lessonCandidateProposed(sessionID: sessionID, candidate: candidate))
+            }
+        )
     }
 
     func bridgingTurnCallbacks(

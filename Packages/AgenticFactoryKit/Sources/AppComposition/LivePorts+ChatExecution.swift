@@ -138,6 +138,8 @@ extension LiveChatAndComposerPorts {
         let projectConfigStore: ProjectConfigStore
         let contextGraphScanner: WorkspaceContextGraphScanner
         let artifactStore: any SessionArtifactStoring
+        let projectLessonStore: ProjectLessonMemoryStore
+        let isLearnedGuardrailsInjectionEnabled: Bool
     }
 
     struct TurnPreparationPayload: Sendable {
@@ -147,6 +149,7 @@ extension LiveChatAndComposerPorts {
         let projectName: String
         let maxDelegationDepth: Int
         let contextSupplement: String
+        let activeProjectLessons: [ProjectLessonRecord]
     }
 
     @concurrent
@@ -170,13 +173,21 @@ extension LiveChatAndComposerPorts {
             nil
         }
         let contextSupplement = input.artifactStore.buildPromptContextSupplement(for: input.ingestedAttachments)
+        let activeProjectLessons: [ProjectLessonRecord] = if input.isLearnedGuardrailsInjectionEnabled {
+            await input.projectLessonStore.loadLessons(
+                projectRootURL: input.authority.projectRootDirectoryURL
+            ).filter { $0.status == .active }
+        } else {
+            []
+        }
         return TurnPreparationPayload(
             agentCatalog: agentCatalog,
             modelCatalog: modelCatalog,
             contextGraph: contextGraph,
             projectName: project?.name ?? SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
             maxDelegationDepth: project?.maxDelegationDepth ?? AgentToolTokens.defaultMaxDelegationDepth,
-            contextSupplement: contextSupplement
+            contextSupplement: contextSupplement,
+            activeProjectLessons: activeProjectLessons
         )
     }
 

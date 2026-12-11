@@ -36,6 +36,7 @@ package final class RuntimeEventStreamBinder {
     private var telemetryRefreshTasksBySessionID: [UUID: Task<Void, Never>] = [:]
     private var backgroundManifestTasksBySessionID: [UUID: Task<Void, Never>] = [:]
     private var evalCaptureTasksByID: [UUID: Task<Void, Never>] = [:]
+    private var lessonAdmissionTasksByID: [UUID: Task<Void, Never>] = [:]
 
     package init(
         services: RuntimeServiceGraph,
@@ -77,6 +78,9 @@ package final class RuntimeEventStreamBinder {
         }
         workbench.dispatcher.onTelemetryUpdated = { [weak self] sessionID, _ in
             self?.scheduleDebouncedTelemetryRefresh(for: sessionID)
+        }
+        workbench.dispatcher.onLessonCandidateProposed = { [weak self] sessionID, candidate in
+            self?.scheduleLessonCandidateAdmission(sessionID: sessionID, candidate: candidate)
         }
 
         bindBrowserAndEscalationCallbacks()
@@ -280,12 +284,17 @@ package final class RuntimeEventStreamBinder {
             task.cancel()
         }
         evalCaptureTasksByID.removeAll()
+        for task in lessonAdmissionTasksByID.values {
+            task.cancel()
+        }
+        lessonAdmissionTasksByID.removeAll()
         workbench?.dispatcher.cancelPendingPulseTasks()
         workbench?.modalRouter.cancelAllEscalations()
         workbench?.dispatcher.onBackgroundSessionEvent = nil
         workbench?.dispatcher.onFileChanged = nil
         workbench?.dispatcher.onSubagentWorking = nil
         workbench?.dispatcher.onTelemetryUpdated = nil
+        workbench?.dispatcher.onLessonCandidateProposed = nil
         workbench?.projects.onSessionSelected = nil
         services.browserSessionRegistry.onHostFactsUpdated = nil
         services.browserSessionRegistry.onTelemetryUpdated = nil
@@ -341,6 +350,8 @@ package final class RuntimeEventStreamBinder {
             guard let workbench = self?.workbench else { return }
             await workbench.orchestration.loadOrchestration(for: nil)
             guard !Task.isCancelled else { return }
+            await workbench.orchestration.refreshProjectLessons()
+            guard !Task.isCancelled else { return }
             await workbench.promptComposer.loadAutocompleteCatalogs(for: nil)
         }
     }
@@ -368,6 +379,8 @@ package final class RuntimeEventStreamBinder {
         async let orchestrationLoad: Void = workbench.orchestration.loadOrchestration(for: sessionID)
 
         _ = await (timelineLoad, diagnosticsLoad, sourceControlLoad, orchestrationLoad)
+        guard !Task.isCancelled else { return }
+        await workbench.orchestration.refreshProjectLessons()
         guard !Task.isCancelled else { return }
         workbench.browserSession.activateSession(
             sessionID,
@@ -415,5 +428,43 @@ package final class RuntimeEventStreamBinder {
             }
             self.workbench?.projects.upsertSessionManifest(refreshed)
         }
+    }
+
+    private func scheduleLessonCandidateAdmission(sessionID: UUID, candidate: ProjectLessonRecord) {
+        let fallbackSessions = workbench?.projects.sessions ?? []
+        let activeProjectID = workbench?.projects.activeProjectID
+        let fallbackProject = activeProjectID.flatMap { id in
+            workbench?.projects.projects.first { $0.id == id }
+        }
+        let taskID = UUID()
+        lessonAdmissionTasksByID[taskID] = Task { [weak self] in
+            guard let self else { return }
+            defer { self.lessonAdmissionTasksByID.removeValue(forKey: taskID) }
+            let rootURL = await self.services.resolveProjectRootURL(
+                for: sessionID,
+                fallbackSessions: fallbackSessions,
+                fallbackProject: fallbackProject
+            )
+            guard let rootURL else { return }
+            let updated = await Self.admitProjectLessonOffMainActor(
+                candidate: candidate,
+                projectRootURL: rootURL,
+                store: self.services.projectLessonStore
+            )
+            guard !Task.isCancelled, let workbench = self.workbench else {
+                return
+            }
+            workbench.orchestration.applyProjectLessonsFromRuntime(updated, for: sessionID)
+        }
+    }
+
+    @concurrent
+    private nonisolated static func admitProjectLessonOffMainActor(
+        candidate: ProjectLessonRecord,
+        projectRootURL: URL,
+        store: ProjectLessonMemoryStore
+    ) async -> [ProjectLessonRecord] {
+        _ = try? await store.proposeLesson(candidate, projectRootURL: projectRootURL)
+        return await store.loadLessons(projectRootURL: projectRootURL)
     }
 }

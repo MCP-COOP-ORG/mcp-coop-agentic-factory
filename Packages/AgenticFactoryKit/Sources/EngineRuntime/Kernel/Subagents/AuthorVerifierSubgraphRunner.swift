@@ -42,6 +42,8 @@ package struct AuthorVerifierRoundBridge: Sendable {
         _ maxRounds: Int
     ) async -> HandoffEnvelope?
 
+    package let onLessonCandidateProposed: @Sendable (_ candidate: ProjectLessonRecord) async -> Void
+
     package init(
         executeAuthorRound: @escaping @Sendable (
             _ objective: String,
@@ -57,11 +59,13 @@ package struct AuthorVerifierRoundBridge: Sendable {
             _ authorEnvelope: HandoffEnvelope,
             _ verifierEnvelope: HandoffEnvelope,
             _ maxRounds: Int
-        ) async -> HandoffEnvelope?
+        ) async -> HandoffEnvelope?,
+        onLessonCandidateProposed: @escaping @Sendable (_ candidate: ProjectLessonRecord) async -> Void = { _ in }
     ) {
         self.executeAuthorRound = executeAuthorRound
         self.executeVerifierRound = executeVerifierRound
         self.publishMaxRoundsBlockerEnvelope = publishMaxRoundsBlockerEnvelope
+        self.onLessonCandidateProposed = onLessonCandidateProposed
     }
 }
 
@@ -100,6 +104,8 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
             ". Call complete_handoff with status='completed' when 100% clean, status='partial' with actionable findings in summary/open_risks when fixes are required, or status='architectural_blocker' on fundamental design conflicts. Original objective: "
         static let remediationBriefInstructions =
             " (injected via <inbound_handoff>) and publish an updated complete_handoff. Original objective: "
+        static let verifierRejectTitleFallback = "Verifier rejected patch"
+        static let verifierRiskSeparator = "; "
     }
 
     private struct SubgraphAccumulator: Sendable {
@@ -251,6 +257,13 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
                 state: state
             )
         case .architecturalBlocker:
+            await bridge.onLessonCandidateProposed(
+                Self.makeVerifierRejectLessonCandidate(
+                    objective: state.initialObjective,
+                    verifierEnvelope: verifierEnvelope,
+                    modifiedRelativePaths: state.accumulatedPaths
+                )
+            )
             return Self.makeBlockerOutcome(
                 round: round,
                 isMaxRoundsExhausted: false,
@@ -258,38 +271,61 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
                 state: state
             )
         case .partial:
-            if round >= maxVerificationRounds {
-                let escalationEnv = await bridge.publishMaxRoundsBlockerEnvelope(
-                    latestAuthorEnvelope,
-                    verifierEnvelope,
-                    maxVerificationRounds
+            await bridge.onLessonCandidateProposed(
+                Self.makeVerifierRejectLessonCandidate(
+                    objective: state.initialObjective,
+                    verifierEnvelope: verifierEnvelope,
+                    modifiedRelativePaths: state.accumulatedPaths
                 )
-                if let escalationEnv {
-                    state.verifierHandoffs.append(escalationEnv.id)
-                }
-                return Self.makeBlockerOutcome(
-                    round: round,
-                    isMaxRoundsExhausted: true,
-                    activeEnvelope: escalationEnv ?? verifierEnvelope,
-                    state: state
-                )
-            }
-            let remediationBrief = Self.makeRemediationBrief(
-                nextRound: round + 1,
-                verifierHandoffID: verifierEnvelope.id,
-                originalObjective: state.initialObjective
             )
-            let updatedAuthorStep = await bridge.executeAuthorRound(
-                remediationBrief,
-                [verifierEnvelope.id],
-                false
+            return await handlePartialVerdict(
+                round: round,
+                verifierEnvelope: verifierEnvelope,
+                latestAuthorEnvelope: &latestAuthorEnvelope,
+                state: &state,
+                bridge: bridge
             )
-            state.recordAuthorStep(updatedAuthorStep)
-            if let updatedEnv = updatedAuthorStep.envelope {
-                latestAuthorEnvelope = updatedEnv
-            }
-            return Self.checkEarlyAuthorExit(state: state, roundsExecuted: round)
         }
+    }
+
+    private func handlePartialVerdict(
+        round: Int,
+        verifierEnvelope: HandoffEnvelope,
+        latestAuthorEnvelope: inout HandoffEnvelope,
+        state: inout SubgraphAccumulator,
+        bridge: AuthorVerifierRoundBridge
+    ) async -> AuthorVerifierSubgraphOutcome? {
+        if round >= maxVerificationRounds {
+            let escalationEnv = await bridge.publishMaxRoundsBlockerEnvelope(
+                latestAuthorEnvelope,
+                verifierEnvelope,
+                maxVerificationRounds
+            )
+            if let escalationEnv {
+                state.verifierHandoffs.append(escalationEnv.id)
+            }
+            return Self.makeBlockerOutcome(
+                round: round,
+                isMaxRoundsExhausted: true,
+                activeEnvelope: escalationEnv ?? verifierEnvelope,
+                state: state
+            )
+        }
+        let remediationBrief = Self.makeRemediationBrief(
+            nextRound: round + 1,
+            verifierHandoffID: verifierEnvelope.id,
+            originalObjective: state.initialObjective
+        )
+        let updatedAuthorStep = await bridge.executeAuthorRound(
+            remediationBrief,
+            [verifierEnvelope.id],
+            false
+        )
+        state.recordAuthorStep(updatedAuthorStep)
+        if let updatedEnv = updatedAuthorStep.envelope {
+            latestAuthorEnvelope = updatedEnv
+        }
+        return Self.checkEarlyAuthorExit(state: state, roundsExecuted: round)
     }
 
     // MARK: - Форматирование брифов и итоговых отчётов приёмки
@@ -327,6 +363,31 @@ package struct AuthorVerifierSubgraphRunner: Sendable {
             )
         }
         return nil
+    }
+
+    private static func makeVerifierRejectLessonCandidate(
+        objective: String,
+        verifierEnvelope: HandoffEnvelope,
+        modifiedRelativePaths: [String]
+    ) -> ProjectLessonRecord {
+        let risksText = verifierEnvelope.openRisks
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: Tokens.verifierRiskSeparator)
+        let summaryText = verifierEnvelope.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        let headlineText = verifierEnvelope.headline.trimmingCharacters(in: .whitespacesAndNewlines)
+        let guardrailRule = !summaryText.isEmpty ? summaryText : (!risksText.isEmpty ? risksText : headlineText)
+        let title = headlineText.isEmpty ? Tokens.verifierRejectTitleFallback : headlineText
+        let symptom = !risksText.isEmpty ? risksText : objective
+        let scoped = modifiedRelativePaths.isEmpty ? verifierEnvelope.modifiedRelativePaths : modifiedRelativePaths
+        return ProjectLessonRecord(
+            title: title,
+            symptom: symptom,
+            guardrailRule: guardrailRule,
+            scopedModuleIDs: scoped,
+            source: .verifierReject,
+            status: .pendingReview
+        )
     }
 
     private static func makeVerificationBrief(

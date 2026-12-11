@@ -2,10 +2,10 @@
 id: "mod:feature-orchestration.harness"
 entityType: "Module"
 title: "FeatureOrchestration — Harness"
-summary: "5-ribbon Harness Control Deck configuring per-agent Rules, Skills, Hooks, and MCP servers with clean agent tiles."
+summary: "Harness Control Deck configuring per-agent Rules, Skills, Hooks, MCP servers, and Learned Guardrails review queue with clean agent tiles."
 layer: "Features"
 status: "active"
-updated_at: "2026-12-09"
+updated_at: "2026-12-11"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -17,6 +17,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessAndMCPWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessEntitiesRibbonSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessEntityTileAndPopoverView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessLearnedGuardrailsSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPRibbonView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Harness/HarnessMCPServerPopoverView.swift"
 test_files: []
@@ -34,7 +35,7 @@ relations:
 
 ## 1. Architectural Role
 - Renders 5 fixed-height horizontal `DSTileDeck` ribbons without vertical scroll (`Agents` `L`/`M`, `Rules`/`Skills`/`Hooks` `S`, and `MCP Servers` `L` with header-popover add action and automatic MCP sync on session/tab load).
-- Renders clean active agent tiles in `HarnessAgentsRibbonView` (with `Session Preset` / `Role Blueprint Catalog` removed from the ribbon).
+- Renders clean active agent tiles in `HarnessAgentsRibbonView` and the `HarnessLearnedGuardrailsSectionView` approval queue (auto-hydrating on session change, default-on `Auto-inject` toggle, Approve/Dismiss pending project lessons, Dismiss/Delete active guardrails, and Restore/Delete dismissed entries).
 
 ## 2. Hard Invariants & Boundaries
 - Zero direct `Engine*` or `PlatformServices` imports; routes per-agent toggles, Role Defaults, MCP Health/OAuth, and file opening through `OrchestrationStore` and `ModalRouter`.

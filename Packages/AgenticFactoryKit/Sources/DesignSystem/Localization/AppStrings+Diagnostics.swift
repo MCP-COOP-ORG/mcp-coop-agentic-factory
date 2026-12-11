@@ -24,6 +24,8 @@ package extension AppStrings {
             static let logsSortOldest = "diagnostics.logs.sortOldest"
             static let logsSortSeverity = "diagnostics.logs.sortSeverity"
             static let logsSortActor = "diagnostics.logs.sortActor"
+            static let logsSaveAsLessonTooltip = "diagnostics.logs.saveAsLessonTooltip"
+            static let logsRemoveFromLessonsTooltip = "diagnostics.logs.removeFromLessonsTooltip"
 
             static let artifactsTitle = "inspector.artifacts.title"
             static let artifactsEmptyTitle = "diagnostics.artifacts.emptyTitle"
@@ -121,6 +123,14 @@ package extension AppStrings {
 
         package static func logsSortActor(manager: LanguageManager? = nil) -> String {
             tr(Keys.logsSortActor, manager: manager)
+        }
+
+        package static func logsSaveAsLessonTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsSaveAsLessonTooltip, manager: manager)
+        }
+
+        package static func logsRemoveFromLessonsTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Keys.logsRemoveFromLessonsTooltip, manager: manager)
         }
 
         package static func artifactsTitle(manager: LanguageManager? = nil) -> String {

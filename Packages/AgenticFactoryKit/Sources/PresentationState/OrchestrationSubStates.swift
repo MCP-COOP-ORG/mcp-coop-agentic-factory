@@ -129,6 +129,21 @@ package final class OrchestrationHarnessDeckState {
     package var selectedHarnessAgentTag: AgentActorTag
     package var checkingHealthMCPServerIDs: Set<String>
     package var authenticatingMCPServerIDs: Set<String>
+    package var projectLessons: [ProjectLessonRecord] = []
+    package var isLearnedGuardrailsInjectionEnabled: Bool = true
+    @ObservationIgnored var lessonsGeneration: UInt64 = 0
+
+    package var pendingProjectLessons: [ProjectLessonRecord] {
+        projectLessons.filter { $0.status == .pendingReview }
+    }
+
+    package var activeProjectLessons: [ProjectLessonRecord] {
+        projectLessons.filter { $0.status == .active }
+    }
+
+    package var dismissedProjectLessons: [ProjectLessonRecord] {
+        projectLessons.filter { $0.status == .dismissed }
+    }
 
     package init(snapshot: OrchestrationSnapshot = .empty) {
         let normalizedByAgent = Self.normalizedDisabledByAgent(from: snapshot)
@@ -171,6 +186,8 @@ package final class OrchestrationHarnessDeckState {
         selectedHarnessAgentTag = .defaultRoot
         checkingHealthMCPServerIDs = []
         authenticatingMCPServerIDs = []
+        projectLessons = []
+        lessonsGeneration &+= 1
     }
 
     func removeDeletedMCPCatalogEntry(serverID: String) -> Bool {

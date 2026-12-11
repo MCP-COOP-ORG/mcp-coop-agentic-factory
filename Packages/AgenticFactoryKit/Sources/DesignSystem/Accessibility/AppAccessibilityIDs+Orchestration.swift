@@ -3,7 +3,7 @@
 // BOUNDARIES: Формирует идентификаторы строго через AppAccessibilityIDs.scopedID без ручной конкатенации строк.
 // CONTEXT: Обеспечивает стабильные UI-якоря для тестирования и доступности всех контролов FeatureOrchestration.
 
-import Foundation
+package import Foundation
 
 package extension AppAccessibilityIDs {
     /// Accessibility identifiers for cognitive pipeline, subagents, harness, MCP, context graph, and telemetry
@@ -78,6 +78,12 @@ package extension AppAccessibilityIDs {
             static let pipelineAgentTreeNode = "pipeline.agentTree.node"
             static let pipelineAgentDismissButton = "pipeline.agentTree.dismissButton"
             static let pipelineAgentInspectorButton = "pipeline.agentTree.inspectorButton"
+            static let learnedGuardrailsZone = "harness.learnedGuardrails.zone"
+            static let learnedGuardrailsAutoInjectToggle = "harness.learnedGuardrails.autoInjectToggle"
+            static let learnedGuardrailRow = "harness.learnedGuardrails.row"
+            static let learnedGuardrailApproveButton = "harness.learnedGuardrails.approveButton"
+            static let learnedGuardrailDismissButton = "harness.learnedGuardrails.dismissButton"
+            static let learnedGuardrailDeleteButton = "harness.learnedGuardrails.deleteButton"
         }
 
         package static let deckRoot = scopedID(Tokens.scope, Tokens.deckRoot)
@@ -236,6 +242,28 @@ package extension AppAccessibilityIDs {
 
         package static func pipelineAgentInspectorButton(_ agentID: String) -> String {
             scopedID(Tokens.scope, Tokens.pipelineAgentInspectorButton, item: agentID)
+        }
+
+        package static let learnedGuardrailsZone = scopedID(Tokens.scope, Tokens.learnedGuardrailsZone)
+        package static let learnedGuardrailsAutoInjectToggle = scopedID(
+            Tokens.scope,
+            Tokens.learnedGuardrailsAutoInjectToggle
+        )
+
+        package static func learnedGuardrailRow(_ lessonID: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.learnedGuardrailRow, item: lessonID.uuidString)
+        }
+
+        package static func learnedGuardrailApproveButton(_ lessonID: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.learnedGuardrailApproveButton, item: lessonID.uuidString)
+        }
+
+        package static func learnedGuardrailDismissButton(_ lessonID: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.learnedGuardrailDismissButton, item: lessonID.uuidString)
+        }
+
+        package static func learnedGuardrailDeleteButton(_ lessonID: UUID) -> String {
+            scopedID(Tokens.scope, Tokens.learnedGuardrailDeleteButton, item: lessonID.uuidString)
         }
     }
 }

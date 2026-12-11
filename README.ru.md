@@ -34,7 +34,7 @@ flowchart TB
 
     subgraph Intelligence["Когнитивная оркестрация, контекст и качество"]
         WF["Режимы Loop и Graph (Thinking ⇄ Decision → Execution) + 11-ролевое дерево агентов и 7 воркфлоу (передачи #H-N)"]
-        HR["5-ленточная панель управления Harness (Rules, Skills, Hooks, MCP) + 5-контурный KV-кэш"]
+        HR["Панель управления Harness (Rules, Skills, Hooks, MCP, Усвоенные правила) + 5-контурный KV-кэш"]
         CG["Карта миссии Context Graph (Visual Steering · 12-контурный валидатор) · 3-зонная телеметрия · Readiness Probes и Golden Evals"]
     end
 

@@ -7,8 +7,74 @@ import Domain
 import EngineRuntime
 import Foundation
 import PlatformServices
+import PresentationState
 
 extension LiveOrchestrationAndInspectorPorts {
+    struct ProjectLessonHandlers {
+        let load: HarnessActionPort.LoadProjectLessonsHandler
+        let propose: HarnessActionPort.ProposeProjectLessonHandler
+        let updateStatus: HarnessActionPort.UpdateProjectLessonStatusHandler
+        let delete: HarnessActionPort.DeleteProjectLessonHandler
+    }
+
+    static func makeProjectLessonHandlers(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> ProjectLessonHandlers {
+        ProjectLessonHandlers(
+            load: { sessionID in
+                let rootURL = await resolveProjectRootURL(
+                    services: services, coordinator: coordinator, sessionID: sessionID
+                )
+                return await loadProjectLessonsOffMainActor(
+                    projectRootURL: rootURL, lessonStore: services.projectLessonStore
+                )
+            },
+            propose: { sessionID, candidate in
+                let rootURL = await resolveProjectRootURL(
+                    services: services, coordinator: coordinator, sessionID: sessionID
+                )
+                return try await proposeProjectLessonOffMainActor(
+                    candidate: candidate, projectRootURL: rootURL, lessonStore: services.projectLessonStore
+                )
+            },
+            updateStatus: { sessionID, lessonID, status in
+                let rootURL = await resolveProjectRootURL(
+                    services: services, coordinator: coordinator, sessionID: sessionID
+                )
+                return try await updateProjectLessonStatusOffMainActor(
+                    lessonID: lessonID, status: status, projectRootURL: rootURL,
+                    lessonStore: services.projectLessonStore
+                )
+            },
+            delete: { sessionID, lessonID in
+                let rootURL = await resolveProjectRootURL(
+                    services: services, coordinator: coordinator, sessionID: sessionID
+                )
+                return try await deleteProjectLessonOffMainActor(
+                    lessonID: lessonID, projectRootURL: rootURL, lessonStore: services.projectLessonStore
+                )
+            }
+        )
+    }
+
+    private static func resolveProjectRootURL(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox,
+        sessionID: UUID?
+    ) async -> URL? {
+        let fallbackSessions = coordinator.workbench?.projects.sessions ?? []
+        let activeProjectID = coordinator.workbench?.projects.activeProjectID
+        let fallbackProject = activeProjectID.flatMap { id in
+            coordinator.workbench?.projects.projects.first { $0.id == id }
+        }
+        return await services.resolveProjectRootURL(
+            for: sessionID,
+            fallbackSessions: fallbackSessions,
+            fallbackProject: fallbackProject
+        )
+    }
+
     @concurrent
     static func saveMCPSecretOffMainActor(
         serverID: String,
@@ -75,5 +141,50 @@ extension LiveOrchestrationAndInspectorPorts {
         } else {
             _ = await mcpManagementService.disconnectServer(serverID: serverID)
         }
+    }
+
+    @concurrent
+    static func loadProjectLessonsOffMainActor(
+        projectRootURL: URL?,
+        lessonStore: ProjectLessonMemoryStore
+    ) async -> [ProjectLessonRecord] {
+        guard let projectRootURL else { return [] }
+        return await lessonStore.loadLessons(projectRootURL: projectRootURL)
+    }
+
+    @concurrent
+    static func proposeProjectLessonOffMainActor(
+        candidate: ProjectLessonRecord,
+        projectRootURL: URL?,
+        lessonStore: ProjectLessonMemoryStore
+    ) async throws -> [ProjectLessonRecord] {
+        guard let projectRootURL else { return [] }
+        _ = try await lessonStore.proposeLesson(candidate, projectRootURL: projectRootURL)
+        return await lessonStore.loadLessons(projectRootURL: projectRootURL)
+    }
+
+    @concurrent
+    static func updateProjectLessonStatusOffMainActor(
+        lessonID: UUID,
+        status: LessonAdmissionStatus,
+        projectRootURL: URL?,
+        lessonStore: ProjectLessonMemoryStore
+    ) async throws -> [ProjectLessonRecord] {
+        guard let projectRootURL else { return [] }
+        return try await lessonStore.updateStatus(
+            lessonID: lessonID,
+            status: status,
+            projectRootURL: projectRootURL
+        )
+    }
+
+    @concurrent
+    static func deleteProjectLessonOffMainActor(
+        lessonID: UUID,
+        projectRootURL: URL?,
+        lessonStore: ProjectLessonMemoryStore
+    ) async throws -> [ProjectLessonRecord] {
+        guard let projectRootURL else { return [] }
+        return try await lessonStore.deleteLesson(lessonID: lessonID, projectRootURL: projectRootURL)
     }
 }

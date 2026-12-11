@@ -34,7 +34,7 @@ flowchart TB
 
     subgraph Intelligence["Cognitive Orchestration, Context & Quality"]
         WF["Loop & Graph Modes (Thinking ⇄ Decision → Execution) + 11-Role Agent Tree & 7 Phase-Gated Workflows (#H-N Handoffs)"]
-        HR["5-Ribbon Harness Control Deck (Rules, Skills, Hooks, MCP) + 5-Contour KV Cache"]
+        HR["Harness Control Deck (Rules, Skills, Hooks, MCP, Learned Guardrails) + 5-Contour KV Cache"]
         CG["Context Graph Mission Map (Visual Steering · 12-Contour Validator) · 3-Zone Telemetry · Readiness Probes & Golden Evals"]
     end
 

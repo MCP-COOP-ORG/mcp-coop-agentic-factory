@@ -4,7 +4,7 @@
 // CONTEXT: Изолирует логику поагентного харнесса и 3-групповой ленты MCP от основного OrchestrationStore.
 
 package import Domain
-import Foundation
+package import Foundation
 
 package extension OrchestrationStore {
     // MARK: - Проекции пульта Harness Control Deck
@@ -323,5 +323,75 @@ package extension OrchestrationStore {
             }
         }
         disabledHarnessIDs.remove(serverID)
+    }
+
+    // MARK: - Эпизодическая память проекта (Learned Guardrails)
+
+    /// Загружает список уроков текущего проекта с защитой от устаревших async-ответов.
+    func refreshProjectLessons() async {
+        await runProjectLessonOperation(resetError: false) { sessionID in
+            try await self.port.loadProjectLessons(sessionID)
+        }
+    }
+
+    /// Передаёт кандидата в урок на Write Admission и обновляет список уроков активной сессии.
+    func proposeProjectLesson(_ candidate: ProjectLessonRecord) async {
+        await runProjectLessonOperation(resetError: true) { sessionID in
+            try await self.port.proposeProjectLesson(sessionID, candidate)
+        }
+    }
+
+    /// Подтверждает кандидата, переводя урок в статус `.active` для инжекции в контекст.
+    func approveProjectLesson(id: UUID) async {
+        await runProjectLessonOperation(resetError: true) { sessionID in
+            try await self.port.updateProjectLessonStatus(sessionID, id, .active)
+        }
+    }
+
+    /// Отклоняет урок, переводя его в статус `.dismissed` (исключается из инъекции).
+    func dismissProjectLesson(id: UUID) async {
+        await runProjectLessonOperation(resetError: true) { sessionID in
+            try await self.port.updateProjectLessonStatus(sessionID, id, .dismissed)
+        }
+    }
+
+    /// Удаляет урок из проектного хранилища `lessons.jsonl`.
+    func deleteProjectLesson(id: UUID) async {
+        await runProjectLessonOperation(resetError: true) { sessionID in
+            try await self.port.deleteProjectLesson(sessionID, id)
+        }
+    }
+
+    /// Включает или приостанавливает автоматическую инжекцию подтверждённых уроков проекта в промпт.
+    func setLearnedGuardrailsInjectionEnabled(_ isEnabled: Bool) {
+        harnessState.isLearnedGuardrailsInjectionEnabled = isEnabled
+    }
+
+    /// Применяет обновлённый снимок уроков, принятый фоновым рантаймом, с синхронизацией монотонного счётчика.
+    func applyProjectLessonsFromRuntime(_ lessons: [ProjectLessonRecord], for sessionID: UUID) {
+        guard activeSessionID == sessionID else { return }
+        harnessState.lessonsGeneration &+= 1
+        harnessState.projectLessons = lessons
+    }
+
+    private func runProjectLessonOperation(
+        resetError: Bool,
+        operation: @MainActor (UUID?) async throws -> [ProjectLessonRecord]
+    ) async {
+        let capturedSessionID = activeSessionID
+        if resetError {
+            lastErrorMessage = nil
+        }
+        harnessState.lessonsGeneration &+= 1
+        let expectedGeneration = harnessState.lessonsGeneration
+        await performIfSessionActive(
+            capturedSessionID,
+            operation: { try await operation(capturedSessionID) },
+            onSuccess: { updated in
+                guard self.harnessState.lessonsGeneration == expectedGeneration else { return }
+                self.harnessState.projectLessons = updated
+            },
+            onError: { self.lastErrorMessage = self.formatError($0) }
+        )
     }
 }
