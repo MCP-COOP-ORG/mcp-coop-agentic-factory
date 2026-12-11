@@ -50,6 +50,7 @@ package struct SessionLifecycleHooks: Sendable {
     package let resolveManifest: (@Sendable (UUID) async -> AgentSessionManifest?)?
     package let cancelEscalations: @Sendable (UUID) async -> Void
     package let clearStagedShadowDeltas: @Sendable (UUID) async -> Void
+    package let cleanupSpeculativeRaces: @Sendable (UUID) async -> Void
     package let evictUIAndTerminalSession: @Sendable (UUID) async -> Void
     package let clearLastActiveSessionIfMatching: @Sendable (UUID) async -> Void
 
@@ -57,12 +58,14 @@ package struct SessionLifecycleHooks: Sendable {
         resolveManifest: (@Sendable (UUID) async -> AgentSessionManifest?)? = nil,
         cancelEscalations: @escaping @Sendable (UUID) async -> Void = { _ in },
         clearStagedShadowDeltas: @escaping @Sendable (UUID) async -> Void = { _ in },
+        cleanupSpeculativeRaces: @escaping @Sendable (UUID) async -> Void = { _ in },
         evictUIAndTerminalSession: @escaping @Sendable (UUID) async -> Void = { _ in },
         clearLastActiveSessionIfMatching: @escaping @Sendable (UUID) async -> Void = { _ in }
     ) {
         self.resolveManifest = resolveManifest
         self.cancelEscalations = cancelEscalations
         self.clearStagedShadowDeltas = clearStagedShadowDeltas
+        self.cleanupSpeculativeRaces = cleanupSpeculativeRaces
         self.evictUIAndTerminalSession = evictUIAndTerminalSession
         self.clearLastActiveSessionIfMatching = clearLastActiveSessionIfMatching
     }
@@ -107,6 +110,7 @@ package final class SessionLifecycleCoordinator: Sendable {
         await disconnectSessionMCPWorkspaces(manifest: manifest)
 
         await hooks.clearStagedShadowDeltas(sessionID)
+        await hooks.cleanupSpeculativeRaces(sessionID)
         await hooks.evictUIAndTerminalSession(sessionID)
 
         try await dependencies.kernel.deleteSession(sessionID: sessionID)

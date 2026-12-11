@@ -83,34 +83,24 @@ extension LiveChatAndComposerPorts {
             }
         #endif
 
-        let turnInput = try await buildTurnOrchestrationInput(
-            services: services,
-            context: TurnInputBuildContext(
-                manifest: effectiveManifest,
-                submission: submission,
-                harnessCatalog: harnessCatalog,
-                parsedSlash: parsedSlash,
-                uiSnapshot: uiSnapshot
-            )
+        let buildContext = TurnInputBuildContext(
+            manifest: effectiveManifest,
+            submission: submission,
+            harnessCatalog: harnessCatalog,
+            parsedSlash: parsedSlash,
+            uiSnapshot: uiSnapshot
         )
+        if submission.isRaceModeEnabled, !effectiveManifest.authority.mode.isScratch {
+            return try await executeSpeculativeRaceTurn(
+                services: services,
+                coordinator: coordinator,
+                context: buildContext
+            )
+        }
+        let turnInput = try await buildTurnOrchestrationInput(services: services, context: buildContext)
         return try await runOrchestratedTurn(
             turnInput: turnInput, services: services, coordinator: coordinator,
             sessionID: sessionID, actorTag: submission.actorTag
-        )
-    }
-
-    private static func resolveHarnessCatalog(
-        cached: HarnessCatalogSnapshot?,
-        services: RuntimeServiceGraph,
-        authority: WorkspaceAuthority
-    ) async -> HarnessCatalogSnapshot {
-        if let cached {
-            return cached
-        }
-        return await scanHarnessOffMainActor(
-            harnessScanner: services.harnessScanner,
-            workspaceAuthority: authority,
-            homeDirectoryURL: services.homeDirectoryURL
         )
     }
 

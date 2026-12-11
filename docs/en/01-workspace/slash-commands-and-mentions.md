@@ -12,7 +12,7 @@ Both palettes open in a snappy, non-activating floating **Liquid Glass** menu an
 
 ```mermaid
 flowchart LR
-    Editor["Prompt Composer Cursor"] -->|"/ trigger"| Slash["Slash Palette\n5 Built-In [SYS] Commands\n+ User-Invocable [SKILL] Playbooks"]
+    Editor["Prompt Composer Cursor"] -->|"/ trigger"| Slash["Slash Palette\n6 Built-In [SYS] Commands\n+ User-Invocable [SKILL] Playbooks"]
     Editor -->|"@ trigger"| Mention["7-Contour @-Mention Palette\nFILE/DIR · SYM · CTX · GIT · AGENT · ART · MCP"]
 
     Slash --> Gate["Runtime Workflow Gate\nSticky Read-Only · 3x Goal Budget · Compaction · Learn Proposal"]
@@ -42,7 +42,7 @@ flowchart LR
 
 ## Complete Reference & Under the Hood
 
-### All 5 Built-In `[SYS]` Slash Commands + Custom `[SKILL]` Commands
+### All 6 Built-In `[SYS]` Slash Commands + Custom `[SKILL]` Commands
 
 | Command | Badge | Lifecycle Mode | Runtime Behavior |
 | :--- | :---: | :--- | :--- |
@@ -51,6 +51,7 @@ flowchart LR
 | **`/goal`** | `[SYS]` | One-Shot (`3×` budget) | Multiplies the turn iteration budget by **`3×`** for thorough autonomous implementation, verification, and cleanup. |
 | **`/compact`** | `[SYS]` | Kernel Action | Summarizes conversation history into a compacted JSONL checkpoint (accepts an optional focus instruction) while preserving visual scrollback above the `Context Compacted` marker. |
 | **`/learn`** | `[SYS]` | One-Shot (Host-Confirmed) | Extracts reusable lessons into a structured proposal card; only the host writes the confirmed Rule or Skill to **Local** or **Global** scope — agents never write to config directories directly. |
+| **`/race`** | `[SYS]` | Kernel Action (`2×` APFS CoW) | Launches **2 isolated APFS Copy-on-Write candidates** in parallel (`~/.mcp-coop/sandbox/shadow/<raceID>/<candidateID>`), runs optional verification & `EvalJudgeGrader`, and opens the **Arena Comparison** modal (`Candidate A | Candidate B`, **Apply Winner** / **Discard Both**). Also toggleable via **Race 2x** in the composer control bar (project sessions only). |
 | **`/<skill-slug>`** | `[SKILL]` | One-Shot | Dynamically generated for every active AAIF `SKILL.md` package marked `user-invocable: true`, complete with `argument-hint` display and `$ARGUMENTS` interpolation. |
 
 > [!TIP]

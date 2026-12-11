@@ -312,6 +312,14 @@ package enum LiveProjectsAndSettingsPorts {
                 await services.mcpSessionPool.disconnectWorkspace(rootPath: rootPath)
             }
         )
+        let hooks = makeSessionLifecycleHooks(services: services, coordinator: coordinator)
+        return SessionLifecycleCoordinator(dependencies: dependencies, hooks: hooks)
+    }
+
+    private static func makeSessionLifecycleHooks(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> SessionLifecycleHooks {
         let cancelEscalationsOnMain: @MainActor @Sendable (UUID) -> Void = { sessionID in
             coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
         }
@@ -334,24 +342,14 @@ package enum LiveProjectsAndSettingsPorts {
                 services.profileStore.lastActiveSessionID = nil
             }
         }
-        let hooks = SessionLifecycleHooks(
-            resolveManifest: { sessionID in
-                await coordinator.resolveManifest(using: services, sessionID: sessionID)
-            },
-            cancelEscalations: { sessionID in
-                await cancelEscalationsOnMain(sessionID)
-            },
-            clearStagedShadowDeltas: { sessionID in
-                await clearStagedDeltasOnMain(sessionID)
-            },
-            evictUIAndTerminalSession: { sessionID in
-                await evictUIOnMain(sessionID)
-            },
-            clearLastActiveSessionIfMatching: { sessionID in
-                await clearLastActiveOnMain(sessionID)
-            }
+        return SessionLifecycleHooks(
+            resolveManifest: { await coordinator.resolveManifest(using: services, sessionID: $0) },
+            cancelEscalations: { await cancelEscalationsOnMain($0) },
+            clearStagedShadowDeltas: { await clearStagedDeltasOnMain($0) },
+            cleanupSpeculativeRaces: { await services.speculativeRaceOrchestrator.cleanupRaces(for: $0) },
+            evictUIAndTerminalSession: { await evictUIOnMain($0) },
+            clearLastActiveSessionIfMatching: { await clearLastActiveOnMain($0) }
         )
-        return SessionLifecycleCoordinator(dependencies: dependencies, hooks: hooks)
     }
 
     private static func updateProjectTrust(

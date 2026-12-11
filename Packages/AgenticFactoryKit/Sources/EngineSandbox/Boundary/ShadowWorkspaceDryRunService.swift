@@ -368,7 +368,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
 
     // MARK: - Приватные помощники APFS-клонирования и SHA-256 сверки
 
-    private func createShadowClone(from sourceRootURL: URL, to destinationURL: URL) throws(SandboxExecutionError) {
+    func createShadowClone(from sourceRootURL: URL, to destinationURL: URL) throws(SandboxExecutionError) {
         let fm = FileManager.default
         do {
             try SandboxTokens.ensureOwnerOnlyDirectory(at: shadowWorkspacesRootURL, using: fm)
@@ -389,7 +389,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         }
     }
 
-    private static func captureFileDigests(in rootURL: URL) throws(SandboxExecutionError) -> [String: String] {
+    static func captureFileDigests(in rootURL: URL) throws(SandboxExecutionError) -> [String: String] {
         let fm = FileManager.default
         let rootPath = rootURL.path
         guard let enumerator = fm.enumerator(
@@ -442,7 +442,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         return digests
     }
 
-    private static func diffDigests(
+    static func diffDigests(
         before: [String: String],
         after: [String: String]
     ) -> (created: [String], modified: [String], deleted: [String]) {
@@ -464,7 +464,7 @@ package actor ShadowWorkspaceDryRunService: ShadowWorkspaceDryRunning {
         return (created.sorted(), modified.sorted(), deleted.sorted())
     }
 
-    private static func pruneEmptyParentDirectories(from startURL: URL, stoppingAt rootURL: URL) {
+    static func pruneEmptyParentDirectories(from startURL: URL, stoppingAt rootURL: URL) {
         let fm = FileManager.default
         var current = startURL.standardizedFileURL
         let rootPath = rootURL.standardizedFileURL.path

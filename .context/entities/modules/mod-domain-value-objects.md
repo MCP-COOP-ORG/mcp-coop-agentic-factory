@@ -51,6 +51,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SandboxSecurityTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SessionBlobReference.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ShadowExecutionModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SpeculativeRaceModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SpeechTranscriptionModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SubagentLifecycleState.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/SwiftASTDomainModels.swift"

@@ -21,13 +21,13 @@ package final class WorkbenchEventDispatcher {
     }
 
     @ObservationIgnored private weak var context: AppWorkspaceContext?
-    @ObservationIgnored private weak var modalRouter: ModalRouter?
+    @ObservationIgnored weak var modalRouter: ModalRouter?
     @ObservationIgnored private weak var settings: SettingsStore?
     @ObservationIgnored private weak var projects: ProjectsStore?
     @ObservationIgnored private weak var chatSession: ChatSessionStore?
     @ObservationIgnored private weak var promptComposer: PromptComposerStore?
     @ObservationIgnored private weak var orchestration: OrchestrationStore?
-    @ObservationIgnored private weak var sourceControl: SourceControlStore?
+    @ObservationIgnored weak var sourceControl: SourceControlStore?
     @ObservationIgnored private weak var diagnostics: DiagnosticsStore?
     @ObservationIgnored private weak var browserSession: BrowserSessionStore?
 
@@ -105,6 +105,8 @@ package final class WorkbenchEventDispatcher {
             handleLessonCandidateProposed(sessionID: sessionID, candidate: candidate)
         case let .ambientRoutineStatusChanged(projectID, status):
             orchestration?.applyAmbientRoutineStatus(status, for: projectID)
+        case let .speculativeRaceUpdated(sessionID, outcome):
+            handleSpeculativeRaceUpdated(sessionID: sessionID, outcome: outcome)
         }
     }
 
@@ -119,6 +121,7 @@ package final class WorkbenchEventDispatcher {
         case let .beginNewChatDraft(projectID):
             projects?.beginNewChatDraft(projectID: projectID)
             context?.selectSession(nil, projectID: projectID)
+            promptComposer?.setProjectWorkspaceActive(projectID != nil)
         case let .deleteSession(sessionID):
             clearSessionScopedState(sessionID)
             Task { [weak projects] in

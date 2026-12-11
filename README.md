@@ -95,7 +95,7 @@ For deep architectural invariants, actor isolation rules, and module dependency 
 4. **Run Your First Structured Workflow:**
    - Type **`/grill-me`** to clarify requirements one question at a time in Read-Only mode, then **`/plan`** to build a structured plan with a 1-click **Proceed** button. Use **`@`** to attach files, Swift symbols, Git diffs, or Context Graph nodes, or paste up to **3 screenshots** via **`⌘V`**.
 5. **Verify Before Shipping or Opening a PR:**
-   - Review Git changes in the right sidebar's **Changes** tab, open the multi-file **Diff Viewer** (with `#H-N` handoff attribution, `.context/` impact popover, and 1-click **Reject & Explain** back to the composer), or test risky commands inside an instant **APFS Shadow Dry-Run** clone.
+   - Review Git changes in the right sidebar's **Changes** tab, open the multi-file **Diff Viewer** (with `#H-N` handoff attribution, `.context/` impact popover, and 1-click **Reject & Explain** back to the composer), or run 2 parallel isolated candidates with **Speculative Arena / Race (`Race 2x` / `/race`)** on instant **APFS Shadow Dry-Run** clones.
    - Contributors: run `make verify` before opening a Pull Request (and optional `make eval` for headless model regression benchmarks).
 
 ---

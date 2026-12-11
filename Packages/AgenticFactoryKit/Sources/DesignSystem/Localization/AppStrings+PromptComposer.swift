@@ -37,6 +37,9 @@ package extension AppStrings {
             static let steeringScopeReadCountKey = "workspace.prompt.steeringScope.readCount"
             static let steeringScopeFreezeCountKey = "workspace.prompt.steeringScope.freezeCount"
             static let steeringScopeClearTooltipKey = "workspace.prompt.steeringScope.clearTooltip"
+            static let raceModeTitleKey = "workspace.prompt.raceMode.title"
+            static let raceModeTooltipActiveKey = "workspace.prompt.raceMode.tooltipActive"
+            static let raceModeTooltipDisabledKey = "workspace.prompt.raceMode.tooltipDisabled"
         }
 
         package static func placeholder(manager: LanguageManager? = nil) -> String {
@@ -175,6 +178,18 @@ package extension AppStrings {
 
         package static func steeringScopeClearTooltip(manager: LanguageManager? = nil) -> String {
             tr(Tokens.steeringScopeClearTooltipKey, manager: manager)
+        }
+
+        package static func raceModeTitle(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.raceModeTitleKey, manager: manager)
+        }
+
+        package static func raceModeTooltipActive(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.raceModeTooltipActiveKey, manager: manager)
+        }
+
+        package static func raceModeTooltipDisabled(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.raceModeTooltipDisabledKey, manager: manager)
         }
     }
 }

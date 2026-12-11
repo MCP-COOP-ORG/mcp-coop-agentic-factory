@@ -29,14 +29,16 @@ package final class SourceControlStore: SessionScopedStore {
     package private(set) var availableBranches: [String]
     package private(set) var isolationMode: WorkspaceIsolationMode
     package private(set) var isGitRepository: Bool
-    package private(set) var activeDiffDocument: AgentFileDiffDocument?
+    package internal(set) var activeDiffDocument: AgentFileDiffDocument?
     package private(set) var shadowDryRunOutcome: ShadowDryRunOutcome?
+    package internal(set) var activeRaceOutcome: SpeculativeRaceOutcome?
+    package internal(set) var selectedRaceCandidateID: UUID?
     package private(set) var diffIntentMetadata: DiffIntentMetadata = .empty
     package private(set) var isBusy: Bool = false
-    package private(set) var lastErrorMessage: String?
+    package internal(set) var lastErrorMessage: String?
 
-    @ObservationIgnored private let port: SourceControlActionPort
-    @ObservationIgnored private let formatError: PresentationErrorFormatter
+    @ObservationIgnored let port: SourceControlActionPort
+    @ObservationIgnored let formatError: PresentationErrorFormatter
     @ObservationIgnored private var activeBusyCount: Int = 0
     @ObservationIgnored private var diffIntentGeneration: UInt64 = 0
 
@@ -201,6 +203,8 @@ package final class SourceControlStore: SessionScopedStore {
         activeSessionID = nil
         activeDiffDocument = nil
         shadowDryRunOutcome = nil
+        activeRaceOutcome = nil
+        selectedRaceCandidateID = nil
         diffIntentGeneration &+= 1
         diffIntentMetadata = .empty
         lastErrorMessage = nil
@@ -218,6 +222,8 @@ package final class SourceControlStore: SessionScopedStore {
         if activeSessionID != targetSessionID {
             activeDiffDocument = nil
             shadowDryRunOutcome = nil
+            activeRaceOutcome = nil
+            selectedRaceCandidateID = nil
             diffIntentGeneration &+= 1
             diffIntentMetadata = .empty
         }
@@ -416,12 +422,12 @@ package final class SourceControlStore: SessionScopedStore {
         )
     }
 
-    private func beginBusy() {
+    func beginBusy() {
         activeBusyCount += 1
         isBusy = activeBusyCount > 0
     }
 
-    private func endBusy() {
+    func endBusy() {
         activeBusyCount = max(0, activeBusyCount - 1)
         isBusy = activeBusyCount > 0
     }

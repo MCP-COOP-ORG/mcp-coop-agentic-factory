@@ -88,6 +88,9 @@ package extension AppAccessibilityIDs {
             "sourceControl",
             "shadowReviewDiscard"
         )
+        package static let arenaHeader = AppAccessibilityIDs.scopedID("sourceControl", "arenaHeader")
+        package static let arenaApplyWinnerButton = AppAccessibilityIDs.scopedID("sourceControl", "arenaApplyWinner")
+        package static let arenaDiscardBothButton = AppAccessibilityIDs.scopedID("sourceControl", "arenaDiscardBoth")
 
         package static func filterKind(_ kind: String) -> String {
             AppAccessibilityIDs.scopedID("sourceControl", "filterKind", item: kind)
@@ -127,6 +130,10 @@ package extension AppAccessibilityIDs {
 
         package static func diffViewerExpandRangeButton(_ id: String) -> String {
             AppAccessibilityIDs.scopedID("sourceControl", "diffViewerExpandRange", item: id)
+        }
+
+        package static func arenaCandidateButton(_ label: String) -> String {
+            AppAccessibilityIDs.scopedID("sourceControl", "arenaCandidate", item: label)
         }
     }
 }

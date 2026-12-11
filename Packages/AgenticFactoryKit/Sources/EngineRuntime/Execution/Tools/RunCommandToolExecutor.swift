@@ -36,28 +36,71 @@ package struct ParallelAuthorBuildGate: Sendable {
     }
 
     private let activeWriteAgentCountProvider: @Sendable (UUID) async -> Int
+    private let activeWriteWorkspaceRootsProvider: (@Sendable (UUID) async -> [String])?
 
     package init(
-        activeWriteAgentCountProvider: @escaping @Sendable (UUID) async -> Int
+        activeWriteAgentCountProvider: @escaping @Sendable (UUID) async -> Int,
+        activeWriteWorkspaceRootsProvider: (@Sendable (UUID) async -> [String])? = nil
     ) {
         self.activeWriteAgentCountProvider = activeWriteAgentCountProvider
+        self.activeWriteWorkspaceRootsProvider = activeWriteWorkspaceRootsProvider
     }
 
-    /// Проверяет допустимость запуска терминальной команды с учётом числа параллельных пишущих агентов в сессии.
-    package func evaluate(commandLine: String, sessionID: UUID) async -> Decision {
+    /// Проверяет допустимость запуска терминальной команды с учётом числа параллельных пишущих агентов и дизъюнктности
+    /// корней.
+    package func evaluate(
+        commandLine: String,
+        sessionID: UUID,
+        workspaceRootPath: String? = nil
+    ) async -> Decision {
         guard Self.isHeavyBuildOrTestCommand(commandLine) else {
             return .allow
+        }
+        if let workspaceRootPath, let rootsProvider = activeWriteWorkspaceRootsProvider {
+            let activeRoots = await rootsProvider(sessionID)
+            if !activeRoots.isEmpty {
+                let overlappingCount = Self.countOverlappingRoots(
+                    targetRootPath: workspaceRootPath,
+                    activeRootPaths: activeRoots
+                )
+                if overlappingCount < Self.minimumBlockedConcurrentAuthors {
+                    return .allow
+                }
+                return makeBlockedDecision(commandLine: commandLine, activeCount: overlappingCount)
+            }
         }
         let activeWriteAuthors = await activeWriteAgentCountProvider(sessionID)
         guard activeWriteAuthors >= Self.minimumBlockedConcurrentAuthors else {
             return .allow
         }
+        return makeBlockedDecision(commandLine: commandLine, activeCount: activeWriteAuthors)
+    }
+
+    private func makeBlockedDecision(commandLine: String, activeCount: Int) -> Decision {
         let trimmedCommand = commandLine
             .replacingOccurrences(of: AgentToolTokens.newlineString, with: AgentToolTokens.singleSpaceString)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let reason = "\(Tokens.blockedPrefix)\(trimmedCommand)\(Tokens.blockedActiveAuthorsInfix)"
-            + "\(activeWriteAuthors)\(Tokens.blockedGuidanceSuffix)"
+            + "\(activeCount)\(Tokens.blockedGuidanceSuffix)"
         return .block(reason: reason)
+    }
+
+    private static func countOverlappingRoots(
+        targetRootPath: String,
+        activeRootPaths: [String]
+    ) -> Int {
+        let canonicalTarget = URL(fileURLWithPath: targetRootPath)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL.path
+        return activeRootPaths.reduce(into: 0) { count, rawRoot in
+            let canonicalRoot = URL(fileURLWithPath: rawRoot)
+                .resolvingSymlinksInPath()
+                .standardizedFileURL.path
+            if SandboxTokens.isSubpath(canonicalTarget, withinRoot: canonicalRoot)
+                || SandboxTokens.isSubpath(canonicalRoot, withinRoot: canonicalTarget) {
+                count += 1
+            }
+        }
     }
 
     /// Определяет, запускает ли командная строка `swift build`, `swift test` или `xcodebuild`.
@@ -257,7 +300,8 @@ package struct RunCommandToolExecutor: AgentToolExecuting, Sendable {
         if let parallelAuthorBuildGate = dependencies.parallelAuthorBuildGate {
             let buildDecision = await parallelAuthorBuildGate.evaluate(
                 commandLine: command,
-                sessionID: context.sessionID
+                sessionID: context.sessionID,
+                workspaceRootPath: context.workspaceAuthority.rootDirectoryURL.path
             )
             if case let .block(reason) = buildDecision {
                 return errorResult(callID: callID, content: reason)

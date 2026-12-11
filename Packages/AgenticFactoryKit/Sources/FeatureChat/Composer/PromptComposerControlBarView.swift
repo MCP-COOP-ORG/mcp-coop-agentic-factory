@@ -85,6 +85,7 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
             }
 
             HStack(spacing: DSSpacing.md) {
+                raceModeButton
                 permissionModeButton
                 voiceButton
                 SubmitAndStopActionClusterView(
@@ -140,6 +141,32 @@ package struct PromptComposerControlBarView<LeadingControlAccessory: View>: View
                 }
             }
         }
+    }
+
+    private var raceModeButton: some View {
+        let isProject = composerStore.isProjectWorkspaceActive
+        let isEnabled = isProject && composerStore.isRaceModeEnabled
+        let tooltip = isProject
+            ? AppStrings.PromptComposer.raceModeTooltipActive(manager: languageManager)
+            : AppStrings.PromptComposer.raceModeTooltipDisabled(manager: languageManager)
+        return Button {
+            composerStore.toggleRaceMode()
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                DSButtonLabel(
+                    AppStrings.PromptComposer.raceModeTitle(manager: languageManager),
+                    leadingSymbol: AppSymbols.flagCheckered
+                )
+                DSButtonLabel(leadingSymbol: AppSymbols.flagCheckered)
+            }
+        }
+        .buttonStyle(.ds(.pill(
+            tone: isEnabled ? .accent : .neutral,
+            size: .s,
+            behavior: DSButtonBehavior(isActive: isEnabled, tooltip: tooltip)
+        )))
+        .disabled(!isProject)
+        .accessibilityIdentifier(AppAccessibilityIDs.PromptComposer.raceModeToggle)
     }
 
     private var permissionModeButton: some View {

@@ -7,35 +7,6 @@ package import Domain
 package import Foundation
 package import Observation
 
-/// Неизменяемый пакет отправки пользовательского хода в `ChatSessionStore`.
-package struct PromptTurnSubmission: Equatable {
-    package let id: UUID
-    package let prompt: String
-    package let actorTag: AgentActorTag
-    package let resolvedMentions: [AtMentionAttachment]
-    package let attachmentURLs: [URL]
-    package let invokedSlashCommand: ParsedSlashCommandInvocation?
-    package var steeringScope: ContextSteeringScope?
-
-    package init(
-        id: UUID = UUID(),
-        prompt: String,
-        actorTag: AgentActorTag = .defaultRoot,
-        resolvedMentions: [AtMentionAttachment] = [],
-        attachmentURLs: [URL] = [],
-        invokedSlashCommand: ParsedSlashCommandInvocation? = nil,
-        steeringScope: ContextSteeringScope? = nil
-    ) {
-        self.id = id
-        self.prompt = prompt
-        self.actorTag = actorTag
-        self.resolvedMentions = resolvedMentions
-        self.attachmentURLs = attachmentURLs
-        self.invokedSlashCommand = invokedSlashCommand
-        self.steeringScope = steeringScope
-    }
-}
-
 /// Полный снимок состояния таймлайна выбранной сессии диалога.
 package struct ChatTimelineSnapshot: Equatable {
     package var manifest: AgentSessionManifest?
@@ -459,11 +430,8 @@ package final class ChatSessionStore {
         }
 
         let effectiveSteps = steps.isEmpty ? timelineSegments.flattenedSteps : steps
-        let hasRenderableContent = responsePreview.trimmedNonEmpty != nil
-            || !effectiveSteps.isEmpty
-            || !timelineSegments.isEmpty
-            || grillQuestion != nil
-            || interactiveOutcome != nil
+        let hasRenderableContent = responsePreview.trimmedNonEmpty != nil || !effectiveSteps.isEmpty
+            || !timelineSegments.isEmpty || grillQuestion != nil || interactiveOutcome != nil
         if hasRenderableContent, !messages.contains(where: { $0.id == event.id }) {
             messages.append(
                 ConversationMessage(

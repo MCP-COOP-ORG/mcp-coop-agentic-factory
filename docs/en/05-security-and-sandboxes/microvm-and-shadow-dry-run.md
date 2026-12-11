@@ -86,6 +86,7 @@ flowchart TD
 | **Instant CoW Clone** | Uses native macOS APFS `clonefile` into `~/.mcp-coop/sandbox/shadow/<UUID>` (`0o700`), cloning large repositories in milliseconds without duplicating disk blocks. |
 | **Delta Verification & Diff** | Computes SHA-256 deltas between the shadow clone and original workspace, enforces protected-path rules, and renders exact `+N / ~M / -K` hunks in the **Shadow Dry-Run Review** modal. |
 | **Atomic Apply / Discard & GC** | **Apply** checks for workspace drift before committing changes atomically; **Discard** deletes the clone immediately. Startup GC automatically removes orphaned shadow clones after crashes. |
+| **Speculative Arena / Race (`Race 2x` / `/race`)** | Project-session mode that forks **2 disjoint APFS CoW clones** (`~/.mcp-coop/sandbox/shadow/<raceID>/<candidateID>`), runs both candidates in parallel (allowing parallel builds strictly across disjoint CoW roots), scores them with optional verification + `EvalJudgeGrader`, and opens **Arena Comparison** (`Candidate A | Candidate B`, **Apply Winner** / **Discard Both**) with guaranteed zero-leak cleanup on Stop, session deletion, and `⌘Q` shutdown. |
 
 ---
 

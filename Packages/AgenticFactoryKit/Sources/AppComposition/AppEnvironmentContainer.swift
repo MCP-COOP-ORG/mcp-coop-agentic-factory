@@ -138,6 +138,7 @@ public final class AppEnvironmentContainer {
         }
 
         await services.ambientRoutineScheduler.shutdown()
+        await services.speculativeRaceOrchestrator.cleanupAllActiveRaces()
         await services.appleContainerRuntime.shutdownAll()
         await services.kernel.shutdown(
             autoCleanEmptyScratch: services.profileStore.autoCleanEmptyScratchSessions

@@ -76,6 +76,7 @@ enum LiveChatAndComposerPorts {
         { sessionID in
             coordinator.workbench?.modalRouter.cancelEscalations(for: sessionID)
             services.turnOrchestrator.cancellationRegistry.cancelSession(sessionID)
+            await services.speculativeRaceOrchestrator.cleanupRaces(for: sessionID)
             await services.kernel.cancelActiveTurnExecutions(sessionID: sessionID)
         }
     }

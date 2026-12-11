@@ -5,7 +5,7 @@ title: "EngineSandbox — Boundary"
 summary: "Filesystem confinement boundary enforcing realpath canonicalization, protected path guards, sterile Git execution, APFS CoW shadow runs, and workspace diffs."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-11"
 unit: "EngineSandbox"
 execution: "nonisolated"
 visibility: "package"
@@ -26,6 +26,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ScratchWorkspaceProvider.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/SeatbeltProfileTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ShadowWorkspaceDryRunService+GC.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ShadowWorkspaceDryRunService+Race.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/ShadowWorkspaceDryRunService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceChangesRevertService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineSandbox/Boundary/WorkspaceChangesScanner+Enumeration.swift"
@@ -52,7 +53,7 @@ Filesystem confinement boundary enforcing realpath canonicalization, protected p
 
 ## 1. Architectural Role
 - Validates canonical paths via PathCanonicalizer, blocks symlink escapes and protected path mutations (.git/hooks, .agents, .env*), and executes shell-free /usr/bin/git commands (including main-first local branch listing and validated branch checkout).
-- Manages ephemeral 0o700 Scratch directories, speculative APFS Copy-on-Write shadow dry runs, unified/Myers file diffs, and granular change reverts.
+- Manages ephemeral 0o700 Scratch directories, speculative APFS Copy-on-Write shadow dry runs and named race candidate clones (`ShadowWorkspaceDryRunService.createRaceClone`, `buildRaceDelta`, `discardShadowDirectory`), unified/Myers file diffs, and granular change reverts.
 
 ## 2. Hard Invariants & Boundaries
 - Forbids shell command interpolation, host user git-config leakage during status scans, and any file access outside WorkspaceAuthority roots.

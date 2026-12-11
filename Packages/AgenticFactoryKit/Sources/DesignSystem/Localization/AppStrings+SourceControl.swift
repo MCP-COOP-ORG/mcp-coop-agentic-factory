@@ -376,5 +376,68 @@ package extension AppStrings {
         package static func diffIntentRejectSubmitButton(manager: LanguageManager? = nil) -> String {
             AppStrings.tr("diffViewer.intent.rejectSubmitButton", manager: manager)
         }
+
+        // MARK: - Сравнение кандидатов спекулятивной гонки (Arena)
+
+        package static func arenaTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("sourceControl.arena.title", manager: manager)
+        }
+
+        package static func arenaCandidateLabel(_ label: String, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat("sourceControl.arena.candidateLabel", manager: manager, label)
+        }
+
+        package static func arenaRecommendedBadge(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("sourceControl.arena.recommendedBadge", manager: manager)
+        }
+
+        package static func arenaVerificationStatusTitle(
+            _ status: SpeculativeRaceVerificationStatus,
+            manager: LanguageManager? = nil
+        ) -> String {
+            switch status {
+            case .passed:
+                AppStrings.tr("sourceControl.arena.verificationPassed", manager: manager)
+            case .failed:
+                AppStrings.tr("sourceControl.arena.verificationFailed", manager: manager)
+            case .skipped:
+                AppStrings.tr("sourceControl.arena.verificationSkipped", manager: manager)
+            }
+        }
+
+        package static func arenaJudgeLabel(_ formattedScore: String, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat("sourceControl.arena.judgeLabel", manager: manager, formattedScore)
+        }
+
+        package static func arenaTokensLabel(_ formattedTokens: String, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat("sourceControl.arena.tokensLabel", manager: manager, formattedTokens)
+        }
+
+        package static func arenaApplyWinnerButton(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("sourceControl.arena.applyWinnerButton", manager: manager)
+        }
+
+        package static func arenaDiscardBothButton(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("sourceControl.arena.discardBothButton", manager: manager)
+        }
+
+        package static func arenaRaceInProgress(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("sourceControl.arena.raceInProgress", manager: manager)
+        }
+
+        package static func arenaDeltaShortSummary(
+            created: Int,
+            modified: Int,
+            deleted: Int,
+            manager: LanguageManager? = nil
+        ) -> String {
+            AppStrings.trFormat(
+                "sourceControl.arena.deltaShortSummary",
+                manager: manager,
+                Int64(created),
+                Int64(modified),
+                Int64(deleted)
+            )
+        }
     }
 }

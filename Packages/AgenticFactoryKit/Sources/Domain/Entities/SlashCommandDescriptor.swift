@@ -247,13 +247,14 @@ package struct AAIFSkillInvocationPolicy: Codable, Sendable, Equatable, Hashable
 
 // MARK: - Типы и жизненный цикл встроенных и пользовательских Slash-команд
 
-/// Канонический перечень 5 встроенных инженерных команд ядра `SystemHarness` (`[SYS]`).
+/// Канонический перечень 6 встроенных инженерных команд ядра `SystemHarness` (`[SYS]`).
 package enum BuiltInSlashCommandKind: String, Codable, CaseIterable, Sendable, Equatable, Hashable, Identifiable {
     case plan
     case grillMe = "grill-me"
     case goal
     case compact
     case learn
+    case race
 
     package var id: String {
         rawValue

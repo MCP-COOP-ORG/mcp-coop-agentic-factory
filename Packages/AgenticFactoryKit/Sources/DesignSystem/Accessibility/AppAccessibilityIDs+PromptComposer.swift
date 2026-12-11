@@ -33,6 +33,7 @@ package extension AppAccessibilityIDs {
             static let stickyReadOnlyDismissButton = "stickyReadOnlyDismissButton"
             static let steeringScopeBar = "steeringScopeBar"
             static let steeringScopeClearButton = "steeringScopeClearButton"
+            static let raceModeToggle = "raceModeToggle"
         }
 
         package static let textEditor = scopedID(Tokens.scope, Tokens.textEditor)
@@ -52,6 +53,7 @@ package extension AppAccessibilityIDs {
         package static let stickyReadOnlyDismissButton = scopedID(Tokens.scope, Tokens.stickyReadOnlyDismissButton)
         package static let steeringScopeBar = scopedID(Tokens.scope, Tokens.steeringScopeBar)
         package static let steeringScopeClearButton = scopedID(Tokens.scope, Tokens.steeringScopeClearButton)
+        package static let raceModeToggle = scopedID(Tokens.scope, Tokens.raceModeToggle)
 
         package static func attachmentChip(_ id: UUID) -> String {
             scopedID(Tokens.scope, Tokens.attachmentChip, item: id.uuidString)

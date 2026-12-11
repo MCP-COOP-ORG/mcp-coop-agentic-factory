@@ -126,14 +126,15 @@ struct SlashCommandDescriptorTests {
     }
 
     @Test
-    func `Содержит все 5 встроенных видов слэш-команд`() {
+    func `Содержит все 6 встроенных видов слэш-команд`() {
         let allKinds = BuiltInSlashCommandKind.allCases
-        #expect(allKinds.count == 5)
+        #expect(allKinds.count == 6)
         #expect(allKinds.contains(.plan))
         #expect(allKinds.contains(.grillMe))
         #expect(allKinds.contains(.goal))
         #expect(allKinds.contains(.compact))
         #expect(allKinds.contains(.learn))
+        #expect(allKinds.contains(.race))
     }
 }
 

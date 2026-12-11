@@ -28,6 +28,8 @@ package extension AppStrings {
         static let builtinCompactSummaryKey = "slash.builtin.compact.summary"
         static let builtinLearnTitleKey = "slash.builtin.learn.title"
         static let builtinLearnSummaryKey = "slash.builtin.learn.summary"
+        static let builtinRaceTitleKey = "slash.builtin.race.title"
+        static let builtinRaceSummaryKey = "slash.builtin.race.summary"
         static let execKernelTitleKey = "slash.executionStyle.kernelAction.title"
         static let execDirectiveTitleKey = "slash.executionStyle.workflowDirective.title"
         static let lifecycleOneShotKey = "slash.lifecycle.oneShot.title"
@@ -129,6 +131,11 @@ package extension AppStrings {
                 SlashAtMentionTokens.builtinLearnTitleKey,
                 manager: manager
             )
+        case .race:
+            tr(
+                SlashAtMentionTokens.builtinRaceTitleKey,
+                manager: manager
+            )
         }
     }
 
@@ -157,6 +164,11 @@ package extension AppStrings {
         case .learn:
             tr(
                 SlashAtMentionTokens.builtinLearnSummaryKey,
+                manager: manager
+            )
+        case .race:
+            tr(
+                SlashAtMentionTokens.builtinRaceSummaryKey,
                 manager: manager
             )
         }

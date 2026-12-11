@@ -70,8 +70,10 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+ZeroTrustSandbox.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore+Ports.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore+SpeculativeRace.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SourceControlStore.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchAction.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchEventDispatcher+SpeculativeRace.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchEventDispatcher.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/WorkbenchStateContainer.swift"
 test_files:
@@ -108,6 +110,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PromptComposerAttachmentsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SpeculativeRaceStateTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SquadTreeAndHandoffsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/TelemetryObservatoryProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/TelemetryQuotaRingsProjectionTests.swift"

@@ -9,6 +9,7 @@ package import Observation
 
 private enum PromptComposerTokens {
     static let trailingInsertionSpace = " "
+    static let racePrefix = "/race "
 }
 
 /// Справочники автодополнения `/` слэш-команд и `@`-упоминаний для инпута промпта.
@@ -136,6 +137,8 @@ package final class PromptComposerStore: SessionScopedStore {
     package internal(set) var voiceState: VoiceRecordingState = .idle
     package var bottomInputMode: WorkspaceBottomInputMode = .prompt
     package internal(set) var localPermissionMode: AgentLocalPermissionMode = .defaultValue
+    package internal(set) var isRaceModeEnabled: Bool = false
+    package internal(set) var isProjectWorkspaceActive: Bool = false
     package internal(set) var lastErrorMessage: String?
     package private(set) var canSubmit: Bool
     package private(set) var isDraftEmpty: Bool
@@ -180,6 +183,25 @@ package final class PromptComposerStore: SessionScopedStore {
         if !isMicroVMReady, localPermissionMode == .turbo {
             localPermissionMode = .defaultMode
         }
+    }
+
+    /// Обновляет признак проектного воркспейса и автоматически сбрасывает режим `Race 2x` в Scratch-сессиях.
+    package func setProjectWorkspaceActive(_ isProject: Bool) {
+        if isProjectWorkspaceActive != isProject {
+            isProjectWorkspaceActive = isProject
+        }
+        if !isProject, isRaceModeEnabled {
+            isRaceModeEnabled = false
+        }
+    }
+
+    /// Переключает спекулятивный режим `Race 2x`, если активен проектный воркспейс.
+    package func toggleRaceMode() {
+        guard isProjectWorkspaceActive else {
+            isRaceModeEnabled = false
+            return
+        }
+        isRaceModeEnabled.toggle()
     }
 
     package init(
@@ -329,12 +351,18 @@ package final class PromptComposerStore: SessionScopedStore {
             return nil
         }
 
+        let (effectivePrompt, hasRacePrefix) = Self.extractRacePrefix(from: trimmedPrompt)
+        guard !effectivePrompt.isEmpty || !attachments.isEmpty else {
+            return nil
+        }
+
         let submission = PromptTurnSubmission(
-            prompt: trimmedPrompt,
+            prompt: effectivePrompt,
             actorTag: actorTag,
             resolvedMentions: selectedMentions,
             attachmentURLs: attachments.map(\.fileURL),
-            invokedSlashCommand: parseLeadingSlashCommand(in: trimmedPrompt)
+            invokedSlashCommand: parseLeadingSlashCommand(in: effectivePrompt),
+            isRaceModeEnabled: isProjectWorkspaceActive && (hasRacePrefix || isRaceModeEnabled)
         )
 
         resetComposerDraft(cleanupTemporaryFiles: false)
@@ -342,6 +370,16 @@ package final class PromptComposerStore: SessionScopedStore {
             newChatDraft = ComposerSessionDraft(localPermissionMode: localPermissionMode)
         }
         return submission
+    }
+
+    private static func extractRacePrefix(from trimmedPrompt: String) -> (prompt: String, hasRacePrefix: Bool) {
+        let prefixCount = PromptComposerTokens.racePrefix.count
+        guard trimmedPrompt.lowercased().hasPrefix(PromptComposerTokens.racePrefix) else {
+            return (trimmedPrompt, false)
+        }
+        let remainder = String(trimmedPrompt.dropFirst(prefixCount))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (remainder, true)
     }
 
     package func resetComposerDraft(cleanupTemporaryFiles: Bool = true) {

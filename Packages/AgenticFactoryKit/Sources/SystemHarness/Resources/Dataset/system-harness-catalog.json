@@ -1040,6 +1040,18 @@
       "blocksMutatingTools": false,
       "iterationMultiplier": 1,
       "templateFileName": "system-harness-cmd-learn"
+    },
+    {
+      "kind": "race",
+      "title": "Race (2x CoW)",
+      "symbolName": "flag.checkered",
+      "summary": "Run 2 isolated APFS Copy-on-Write candidates in parallel and compare diffs before applying the winner.",
+      "argumentHint": "<task description>",
+      "executionStyle": "kernel_action",
+      "lifecycleMode": "one_shot",
+      "blocksMutatingTools": false,
+      "iterationMultiplier": 1,
+      "templateFileName": "system-harness-cmd-race"
     }
   ]
 }

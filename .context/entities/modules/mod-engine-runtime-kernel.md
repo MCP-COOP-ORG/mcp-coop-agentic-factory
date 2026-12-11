@@ -42,7 +42,9 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/AuthorVerifierSubgraphRunner.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/DisjointPathOwnershipGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/HandoffPassByPointerService.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/RuntimeTurnOrchestrator+SpeculativeRace.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SessionAgentTreeRegistry.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SpeculativeRaceOrchestrator.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SquadOrchestrationTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SquadStallWatchdog.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/SquadSubtreeLifecycleController.swift"
@@ -73,6 +75,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionHandoffAttributionResolverTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionHandoffBlackboardTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionLifecycleCoordinatorTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SpeculativeRaceOrchestratorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SquadTreeAndGuardsRuntimeTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SubagentOrchestrationRuntimeTests.swift"
 relations:
@@ -93,7 +96,7 @@ Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecy
 
 ## 1. Architectural Role
 - Manages concurrent per-session state machines (`sessions[UUID: SessionRuntimeState]`), Scratch-to-Project promotion, auto-isolated Git worktree / APFS CoW snapshots, atomic Undo rollbacks, and KV-cache-safe tail injection (`<mission_steering_scope>` and `<project_learned_guardrails>` in `RuntimeTurnOrchestrator.effectiveContextSupplement`).
-- Owns `SessionHandoffBlackboard` (`MutexBox`-backed `#H-N` registry), `SessionHandoffAttributionResolver` (pure path-to-`#H-N` diff attribution over `modifiedRelativePaths` and `exactAnchors`), recursive agent tree orchestration (`SessionAgentTreeRegistry`, `AgentTreeAllocationEvaluator`, `DisjointPathOwnershipGuard`, `HandoffPassByPointerService`, `SubagentTurnEnvironmentBuilder`, `AuthorVerifierSubgraphRunner`, `SquadSubtreeLifecycleController`, `SquadStallWatchdog`), deterministic `<subagent_memory_footprint>` synthesis, and `AmbientRoutineScheduler` (opt-in `0`-token `.context/` drift checks gated by `ContinuousClock` cooldown and active-turn pause).
+- Owns `SessionHandoffBlackboard` (`MutexBox`-backed `#H-N` registry), `SessionHandoffAttributionResolver` (pure path-to-`#H-N` diff attribution over `modifiedRelativePaths` and `exactAnchors`), recursive agent tree orchestration (`SessionAgentTreeRegistry`, `AgentTreeAllocationEvaluator`, `DisjointPathOwnershipGuard`, `HandoffPassByPointerService`, `SubagentTurnEnvironmentBuilder`, `AuthorVerifierSubgraphRunner`, `SquadSubtreeLifecycleController`, `SquadStallWatchdog`), `SpeculativeRaceOrchestrator` (parallel 2-candidate APFS CoW Arena races with zero-leak cleanup), deterministic `<subagent_memory_footprint>` synthesis, and `AmbientRoutineScheduler` (opt-in `0`-token `.context/` drift checks gated by `ContinuousClock` cooldown and active-turn pause).
 
 ## 2. Hard Invariants & Boundaries
 - Strictly nonisolated actor and facade boundary; forbids main-actor isolation, `MainActor.run`, UI frameworks, localized `AppStrings` (emits `RuntimeDiagnosticCode` only), and implicit global active-session reads.

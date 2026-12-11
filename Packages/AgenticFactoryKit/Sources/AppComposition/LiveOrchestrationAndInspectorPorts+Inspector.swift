@@ -70,7 +70,10 @@ extension LiveOrchestrationAndInspectorPorts {
                 deltaID: $1
             ) },
             discardShadowDryRun: makeDiscardDryRunHandler(services: services, coordinator: coordinator),
-            loadDiffIntentMetadata: makeLoadDiffIntentMetadataHandler(services: services, coordinator: coordinator)
+            loadDiffIntentMetadata: makeLoadDiffIntentMetadataHandler(services: services, coordinator: coordinator),
+            applyRaceWinner: makeApplyRaceWinnerHandler(services: services, coordinator: coordinator),
+            discardRace: makeDiscardRaceHandler(services: services),
+            loadRaceCandidateDiff: makeLoadRaceCandidateDiffHandler(services: services)
         )
     }
 
@@ -422,7 +425,7 @@ extension LiveOrchestrationAndInspectorPorts {
         return nil
     }
 
-    private static func buildSourceControlSnapshot(
+    static func buildSourceControlSnapshot(
         services: RuntimeServiceGraph,
         authority: WorkspaceAuthority
     ) async -> SourceControlSnapshot {

@@ -463,4 +463,13 @@ extension RuntimeServiceGraph {
             catalogService: catalogService
         )
     }
+
+    static func makeSpeculativeRaceOrchestrator(
+        shadowDryRunService: ShadowWorkspaceDryRunService,
+        eventBus: AgentEventBus
+    ) -> SpeculativeRaceOrchestrator {
+        SpeculativeRaceOrchestrator(shadowDryRunService: shadowDryRunService) { sessionID, outcome in
+            eventBus.publishDomainEvent(.speculativeRaceUpdated(sessionID: sessionID, outcome: outcome))
+        }
+    }
 }

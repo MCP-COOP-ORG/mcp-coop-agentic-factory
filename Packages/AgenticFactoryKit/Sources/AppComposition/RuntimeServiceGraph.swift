@@ -144,6 +144,7 @@ package final class RuntimeServiceGraph {
     package let harnessRegressionGuardService: HarnessRegressionGuardService
     package let projectLessonStore: ProjectLessonMemoryStore
     package let ambientRoutineScheduler: AmbientRoutineScheduler
+    package let speculativeRaceOrchestrator: SpeculativeRaceOrchestrator
 
     let escalationBridge = RuntimeEscalationBridge()
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
@@ -204,22 +205,23 @@ package final class RuntimeServiceGraph {
         self.slashAndMentionService = exec.slashAndMentionService
         self.turnOrchestrator = exec.turnOrchestrator
         self.egressPolicyCoordinator = Self.makeEgressPolicyCoordinator(ws: ws, exec: exec, bridge: escalationBridge)
-        self.modelReadinessProbeService = Self.makeModelReadinessProbeService(
-            eventBus: ws.eventBus, llmKeychain: core.llmKeychain
-        )
         let evalAndAmbient = Self.makeEvalAndAmbientServices(core: core, ws: ws, exec: exec)
+        self.modelReadinessProbeService = evalAndAmbient.modelReadinessProbeService
         self.evalGoldenCaseStore = evalAndAmbient.evalGoldenCaseStore
         self.harnessRegressionGuardService = evalAndAmbient.harnessRegressionGuardService
         self.projectLessonStore = evalAndAmbient.projectLessonStore
         self.ambientRoutineScheduler = evalAndAmbient.ambientRoutineScheduler
+        self.speculativeRaceOrchestrator = evalAndAmbient.speculativeRaceOrchestrator
         self.bindEgressProxyDomainAuthorization()
     }
 
     private struct EvalAndAmbientBundle {
+        let modelReadinessProbeService: ModelReadinessProbeService
         let evalGoldenCaseStore: EvalGoldenCaseStore
         let harnessRegressionGuardService: HarnessRegressionGuardService
         let projectLessonStore: ProjectLessonMemoryStore
         let ambientRoutineScheduler: AmbientRoutineScheduler
+        let speculativeRaceOrchestrator: SpeculativeRaceOrchestrator
     }
 
     private static func makeEvalAndAmbientServices(
@@ -233,13 +235,21 @@ package final class RuntimeServiceGraph {
         )
         let evalBaselineStore = EvalBaselinePersistenceStore(homeDirectoryURL: core.homeURL)
         return EvalAndAmbientBundle(
+            modelReadinessProbeService: makeModelReadinessProbeService(
+                eventBus: ws.eventBus,
+                llmKeychain: core.llmKeychain
+            ),
             evalGoldenCaseStore: evalGoldenCaseStore,
             harnessRegressionGuardService: HarnessRegressionGuardService(
                 goldenCaseStore: evalGoldenCaseStore,
                 baselineStore: evalBaselineStore
             ),
             projectLessonStore: makeProjectLessonStore(homeURL: core.homeURL, dlpScrubber: ws.dlpScrubber),
-            ambientRoutineScheduler: makeAmbientRoutineScheduler(kernel: exec.kernel, eventBus: ws.eventBus)
+            ambientRoutineScheduler: makeAmbientRoutineScheduler(kernel: exec.kernel, eventBus: ws.eventBus),
+            speculativeRaceOrchestrator: makeSpeculativeRaceOrchestrator(
+                shadowDryRunService: ws.shadowDryRunService,
+                eventBus: ws.eventBus
+            )
         )
     }
 

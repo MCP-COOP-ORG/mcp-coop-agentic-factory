@@ -24,4 +24,5 @@ package enum RuntimeDomainEvent: Sendable, Equatable {
     case securityAudit(SecurityAuditEvent)
     case lessonCandidateProposed(sessionID: UUID, candidate: ProjectLessonRecord)
     case ambientRoutineStatusChanged(projectID: UUID, status: AmbientRoutineStatus)
+    case speculativeRaceUpdated(sessionID: UUID, outcome: SpeculativeRaceOutcome)
 }

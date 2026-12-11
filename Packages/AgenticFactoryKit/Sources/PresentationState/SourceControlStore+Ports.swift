@@ -85,6 +85,17 @@ package struct SourceControlActionPort {
         _ sessionID: UUID,
         _ relativePaths: [String]
     ) async -> DiffIntentMetadata
+    package var applyRaceWinner: @MainActor (
+        _ sessionID: UUID,
+        _ raceID: UUID,
+        _ candidateID: UUID
+    ) async throws -> SourceControlSnapshot
+    package var discardRace: @MainActor (_ sessionID: UUID, _ raceID: UUID) async throws -> Void
+    package var loadRaceCandidateDiff: @MainActor (
+        _ sessionID: UUID,
+        _ raceID: UUID,
+        _ candidateID: UUID
+    ) async -> AgentFileDiffDocument?
 
     package init(
         scanChanges: @escaping @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot = { _ in
@@ -137,7 +148,21 @@ package struct SourceControlActionPort {
         loadDiffIntentMetadata: @escaping @MainActor (
             _ sessionID: UUID,
             _ relativePaths: [String]
-        ) async -> DiffIntentMetadata = { _, _ in .empty }
+        ) async -> DiffIntentMetadata = { _, _ in .empty },
+        applyRaceWinner: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ raceID: UUID,
+            _ candidateID: UUID
+        ) async throws -> SourceControlSnapshot = { _, _, _ in .empty },
+        discardRace: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ raceID: UUID
+        ) async throws -> Void = { _, _ in },
+        loadRaceCandidateDiff: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ raceID: UUID,
+            _ candidateID: UUID
+        ) async -> AgentFileDiffDocument? = { _, _, _ in nil }
     ) {
         self.scanChanges = scanChanges
         self.loadFileDiff = loadFileDiff
@@ -151,6 +176,9 @@ package struct SourceControlActionPort {
         self.applyShadowDryRun = applyShadowDryRun
         self.discardShadowDryRun = discardShadowDryRun
         self.loadDiffIntentMetadata = loadDiffIntentMetadata
+        self.applyRaceWinner = applyRaceWinner
+        self.discardRace = discardRace
+        self.loadRaceCandidateDiff = loadRaceCandidateDiff
     }
 
     package static let noop = Self()

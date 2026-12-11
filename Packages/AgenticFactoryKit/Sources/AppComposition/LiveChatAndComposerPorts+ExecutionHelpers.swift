@@ -79,6 +79,21 @@ extension LiveChatAndComposerPorts {
         )
     }
 
+    static func resolveHarnessCatalog(
+        cached: HarnessCatalogSnapshot?,
+        services: RuntimeServiceGraph,
+        authority: WorkspaceAuthority
+    ) async -> HarnessCatalogSnapshot {
+        if let cached {
+            return cached
+        }
+        return await scanHarnessOffMainActor(
+            harnessScanner: services.harnessScanner,
+            workspaceAuthority: authority,
+            homeDirectoryURL: services.homeDirectoryURL
+        )
+    }
+
     @concurrent
     static func persistTurnFailureOffMainActor(
         sessionEventStore: JSONLSessionEventStore,

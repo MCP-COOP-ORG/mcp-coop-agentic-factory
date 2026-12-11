@@ -19,6 +19,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/DiffIntentHeaderStripView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/MultiFileDiffViewerModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/STUnifiedDiffTextViewBridge.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/ShadowDryRunArenaHeaderView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/ShadowDryRunReviewModalWidget.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/WorkbenchAndFeatureWidgetsSmokeTests.swift"
@@ -41,7 +42,7 @@ Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering,
 ## 1. Architectural Role
 - Provides `SourceControlChangesWidget` (flat chromeless A/M/D icon filter bar, file rows with highlighted extensions and colored `+N / -M` deltas, green `Commit` popover, red `Revert All` confirmation, bottom-pinned `Unpushed Commits` section with yellow `Push`), `WorkspaceCheckoutSelectorWidget`, `MultiFileDiffViewerModalWidget`, `ShadowDryRunReviewModalWidget`, and `DiffIntentHeaderStripView` (`#H-N` handoff attribution chips, affected `.context/` contracts/untracked badges, and 1-click `Reject & Explain` feedback popover).
 - Encapsulates high-performance TextKit 2 unified diff rendering and hunk/file revert actions behind `STUnifiedDiffTextViewBridge`.
-- Renders interactive review of speculative APFS Copy-on-Write shadow dry-runs before applying changes to the active workspace.
+- Renders interactive review of speculative APFS Copy-on-Write shadow dry-runs and 2-candidate Arena comparisons (`ShadowDryRunArenaHeaderView`, `Candidate A | B` selector, verification/judge badges, `Apply Winner` / `Discard Both`) before applying changes to the active workspace.
 
 ## 2. Hard Invariants & Boundaries
 - Sole target permitted to link `STTextView` via `internal import STTextView`; zero `STTextView` or `AppKit` types escape package signatures.

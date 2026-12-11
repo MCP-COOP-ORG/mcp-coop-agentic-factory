@@ -6,6 +6,38 @@
 package import Domain
 package import Foundation
 
+/// Неизменяемый пакет отправки пользовательского хода в `ChatSessionStore`.
+package struct PromptTurnSubmission: Equatable {
+    package let id: UUID
+    package let prompt: String
+    package let actorTag: AgentActorTag
+    package let resolvedMentions: [AtMentionAttachment]
+    package let attachmentURLs: [URL]
+    package let invokedSlashCommand: ParsedSlashCommandInvocation?
+    package var steeringScope: ContextSteeringScope?
+    package let isRaceModeEnabled: Bool
+
+    package init(
+        id: UUID = UUID(),
+        prompt: String,
+        actorTag: AgentActorTag = .defaultRoot,
+        resolvedMentions: [AtMentionAttachment] = [],
+        attachmentURLs: [URL] = [],
+        invokedSlashCommand: ParsedSlashCommandInvocation? = nil,
+        steeringScope: ContextSteeringScope? = nil,
+        isRaceModeEnabled: Bool = false
+    ) {
+        self.id = id
+        self.prompt = prompt
+        self.actorTag = actorTag
+        self.resolvedMentions = resolvedMentions
+        self.attachmentURLs = attachmentURLs
+        self.invokedSlashCommand = invokedSlashCommand
+        self.steeringScope = steeringScope
+        self.isRaceModeEnabled = isRaceModeEnabled
+    }
+}
+
 package extension QueuedPromptItem {
     /// Создаёт элемент очереди из готового пакета отправки пользовательского хода.
     init(

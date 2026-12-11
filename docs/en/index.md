@@ -41,7 +41,7 @@ Follow these five steps to go from first launch to your first verified multi-age
 Master the 4-slot macOS 26 desktop workbench, themes, conversation flow, and built-in developer tools.
 - **[Workbench & Themes](01-workspace/workbench-and-themes.md)** — 4-slot `WorkbenchShell`, active-pinned project accordion, 3-character auto-search, Scratch promotion, 24-slot `Light` & `Warm Graphite` themes, macOS 26 Tahoe Liquid Glass, and live EN/RU localization.
 - **[Conveyor Group Chat](01-workspace/conveyor-chat.md)** — Multi-agent conveyor timeline, non-blocking FIFO prompt queue (`Edit` / `Remove` / `Run now`), 16-bucket anchor rail, drag-and-drop & `⌘V` image attachments (up to 3), safe-default `Undo`, and floating interactive overlays.
-- **[Slash Commands & `@`-Mentions](01-workspace/slash-commands-and-mentions.md)** — Complete reference for all 5 built-in `/` workflows (`/plan`, `/grill-me`, `/goal`, `/compact`, `/learn`), user-invocable AAIF skills, and all 7 `@`-mention contours.
+- **[Slash Commands & `@`-Mentions](01-workspace/slash-commands-and-mentions.md)** — Complete reference for all 6 built-in `/` workflows (`/plan`, `/grill-me`, `/goal`, `/compact`, `/learn`, `/race`), user-invocable AAIF skills, and all 7 `@`-mention contours.
 - **[Terminal, Diff & Diagnostics](01-workspace/terminal-diff-and-diagnostics.md)** — Built-in PTY terminal (`⌘J`), multi-file syntax-highlighted Diff Viewer with **Intent-Linked Review** (`#H-N` handoff attribution, `.context/` impact popover, 1-click **Reject & Explain** to composer), and trailing sidebar (`Logs` 5-kind filter with 1-click Eval flagging, flat `A`/`M`/`D` `Changes` with Commit/Push, and quarantined `Artifacts`).
 
 ### 02 · Agents & Orchestration
@@ -64,7 +64,7 @@ Eliminate blind `grep` loops, maximize server KV-cache hits, verify models befor
 ### 05 · Security & Sandboxes
 Defend against the OWASP Agentic Top 10 with kernel-level sandboxing, hypervisor containers, and speculative dry-runs.
 - **[Zero-Trust Model & Tier-1 Seatbelt](05-security-and-sandboxes/zero-trust-and-seatbelt.md)** — OWASP Agentic threat model, 4-tier Local Permissions, static shell AST + stateless **Decision** safety classifier, Deny-Default Seatbelt SBPL, Anti-SSRF Egress Proxy, Zero-Secret Keychain Gateway, and Output DLP.
-- **[Tier-2 Linux Micro-VM & APFS Shadow Dry-Run](05-security-and-sandboxes/microvm-and-shadow-dry-run.md)** — 1-click SHA-256 Linux Micro-VM setup, warm standby pool, CPU/RAM quotas, fail-closed routing, and speculative APFS Copy-on-Write Shadow Dry-Run diff review.
+- **[Tier-2 Linux Micro-VM & APFS Shadow Dry-Run](05-security-and-sandboxes/microvm-and-shadow-dry-run.md)** — 1-click SHA-256 Linux Micro-VM setup, warm standby pool, CPU/RAM quotas, fail-closed routing, speculative APFS Copy-on-Write Shadow Dry-Run diff review, and 2-candidate **Speculative Arena / Race (`Race 2x` / `/race`)**.
 - **[Audit Logs & Local Storage](05-security-and-sandboxes/audit-and-storage.md)** — Complete `~/.mcp-coop/` directory layout, `0o700`/`0o600` POSIX permissions, append-only JSONL session & security audit ledgers, secret-redacted Golden Dataset storage, `> 64 KB` CAS blobs, and `<= 10 MB` artifact quarantine.
 
 ### 06 · Settings & Quick Reference

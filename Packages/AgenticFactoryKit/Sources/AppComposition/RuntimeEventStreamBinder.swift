@@ -318,8 +318,14 @@ package final class RuntimeEventStreamBinder {
         contextGraphRefreshTask = nil
 
         let previousSessionID = workbench.promptComposer.activeSessionID ?? workbench.chatSession.activeSessionID
-        let defaultPermissionMode = workbench.projects.sessions
-            .first(where: { $0.sessionID == sessionID })?.workspaceSnapshot?.localPermissionMode ?? .defaultValue
+        let selectedSession = workbench.projects.sessions.first(where: { $0.sessionID == sessionID })
+        let defaultPermissionMode = selectedSession?.workspaceSnapshot?.localPermissionMode ?? .defaultValue
+        let isProjectWorkspace: Bool = if let selectedSession {
+            !selectedSession.authority.mode.isScratch
+        } else {
+            (workbench.projects.pendingNewChatProjectID ?? workbench.projects.activeProjectID) != nil
+        }
+        workbench.promptComposer.setProjectWorkspaceActive(isProjectWorkspace)
         workbench.promptComposer.switchSession(
             from: previousSessionID,
             to: sessionID,
@@ -365,11 +371,13 @@ package final class RuntimeEventStreamBinder {
     package func reloadSessionNow(_ sessionID: UUID) async {
         guard let workbench else { return }
         if let manifest = await services.resolveManifest(
-               for: sessionID,
-               fallbackSessions: workbench.projects.sessions
-           ),
-           let cleanedPreviousSessionID = await services.ensureSessionBootstrapped(manifest) {
-            workbench.projects.removeCleanedEmptySession(id: cleanedPreviousSessionID)
+            for: sessionID,
+            fallbackSessions: workbench.projects.sessions
+        ) {
+            workbench.promptComposer.setProjectWorkspaceActive(!manifest.authority.mode.isScratch)
+            if let cleanedPreviousSessionID = await services.ensureSessionBootstrapped(manifest) {
+                workbench.projects.removeCleanedEmptySession(id: cleanedPreviousSessionID)
+            }
         }
         guard !Task.isCancelled else { return }
 
