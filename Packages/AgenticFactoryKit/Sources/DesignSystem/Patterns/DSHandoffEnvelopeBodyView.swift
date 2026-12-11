@@ -15,6 +15,15 @@ package extension HandoffOutcomeStatus {
         case .architecturalBlocker: .danger
         }
     }
+
+    /// Канонический символ `AppSymbols` для статуса завершения хэндоффа.
+    var dsSymbol: String {
+        switch self {
+        case .completed: AppSymbols.statusSuccess
+        case .partial: AppSymbols.statusWarning
+        case .architecturalBlocker: AppSymbols.statusError
+        }
+    }
 }
 
 /// Единое тело поповера `HandoffEnvelope` с отображением сводки, якорей, открытых рисков и изменённых файлов.

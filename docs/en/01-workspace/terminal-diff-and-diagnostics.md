@@ -14,7 +14,7 @@ Supervising autonomous agents requires instant visibility into three things: **w
 flowchart LR
     Bottom["Bottom Dock (⌘J Toggle)\nPrompt Composer ⇄ Pooled PTY Terminal ($SHELL -l)"]
     Changes["Trailing · Changes\nFlat A/M/D List · Commit · Unpushed Push"]
-    Diff["Multi-File Diff Viewer\nSyntax-Highlighted Unified Diffs · External IDE"]
+    Diff["Multi-File Diff Viewer\nSyntax-Highlighted Unified Diffs · Intent Context & Reject → Author"]
     Logs["Trailing · Logs\n5-Kind Filter · 4 Sort Orders · Actor Filter"]
     Art["Trailing · Artifacts\n0o600 Quarantine · Category & Actor Filters"]
 
@@ -33,8 +33,9 @@ flowchart LR
 
 ### 2. Reviewing Changes, Inspecting Diffs & Pushing Commits
 1. Open the right sidebar's **Changes** tab to see every uncommitted file in a flat, scannable list with colored **`A` (Added)**, **`M` (Modified)**, and **`D` (Deleted)** badges, orange-highlighted file extensions, and `+N / -M` line deltas. Hover any row to see its full relative path.
-2. Click any file to open the centered **Multi-File Diff Viewer**. Navigate across all modified files from the left sidebar, inspect syntax-highlighted multi-hunk diffs in the right pane, expand hidden context lines, or click **Open in External IDE** (*Xcode, Cursor, VS Code, Windsurf, Zed,* or *Antigravity* configured in Settings).
-3. Need to undo a bad edit? Click the per-file **Revert** icon (or **Revert All** in the header) and confirm in the safety popover. When everything looks right, click the green **Commit** button in the `Uncommitted (N)` header to stage and commit, then click the yellow **Push** button in the bottom-pinned `Unpushed Commits (N)` panel to push upstream.
+2. Click any file to open the centered **Multi-File Diff Viewer**. Navigate across all modified files from the pinned left sidebar, inspect syntax-highlighted multi-hunk diffs in the right pane, expand hidden context lines, or click **Open in External IDE** (*Xcode, Cursor, VS Code, Windsurf, Zed,* or *Antigravity* configured in Settings).
+3. Need architectural context or a fast correction loop? Click the compact **Context** pill in the file header (or in the **Shadow Dry-Run** review modal) to open an on-demand popover listing which **`#H-N` handoffs** and specialist roles modified the file, affected **`.context/` modules and contracts**, and any **untracked** paths. Click **Reject & Explain** to send structured feedback (file path, `#H-N` tag, affected modules, and your comment) straight into the active session's Prompt Composer without leaving your review flow.
+4. Need to undo a bad edit? Click the per-file **Revert** icon (or **Revert All** in the header) and confirm in the safety popover. When everything looks right, click the green **Commit** button in the `Uncommitted (N)` header to stage and commit, then click the yellow **Push** button in the bottom-pinned `Unpushed Commits (N)` panel to push upstream.
 
 ### 3. Auditing Activity, Security Events & Quarantined Artifacts
 1. Switch the right sidebar to **Logs** to inspect a unified live feed combining agent activity (`info`, `success`, `warning`, `error`) and Zero-Trust **security audit events** (`security`).
@@ -66,7 +67,8 @@ flowchart LR
 
 | Capability | Details |
 | :--- | :--- |
-| **Unified Diff Rendering** | Powered by a native read-only TextKit 2 syntax-highlighted diff engine with multi-hunk navigation and on-demand context expansion. |
+| **Unified Diff Rendering** | Powered by a native read-only TextKit 2 syntax-highlighted diff engine with multi-hunk navigation, pinned file sidebar, and on-demand context expansion. |
+| **Intent-Linked Diff Review** | Compact header controls open an on-demand **Context** popover (`#H-N` handoff attribution from the hot RAM blackboard, affected `.context/` modules & `IMPLEMENTS`/`USES` contracts, untracked file warnings) and a 1-click **Reject & Explain** popover that routes structured revision feedback straight to the active session's Prompt Composer. Also available inside the **Shadow Dry-Run** review modal. |
 | **Workspace Isolation Modes** | Switch per session between **Standard**, **Git Branch / Worktree** (serialized detached worktrees), and **APFS Shadow Copy-on-Write** (instant clone). |
 | **Supported External IDEs** | Auto-detects and launches **Xcode**, **Cursor**, **VS Code**, **Windsurf**, **Zed**, **Antigravity**, or any custom `.app` selected in **Settings → Appearance**. |
 | **Zero-Raw-Error Normalization** | All sidebar and diff errors are normalized into clean, localized user-facing banners rather than raw system codes or stack dumps. |

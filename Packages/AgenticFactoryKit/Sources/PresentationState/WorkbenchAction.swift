@@ -19,4 +19,5 @@ package enum WorkbenchAction: Sendable, Equatable {
     case requestProjectTrust(ProjectResourceConfig)
     case setContextSteeringPolicy(sessionID: UUID, nodeID: String, mode: ContextNodeAccessMode?)
     case clearContextSteeringScope(sessionID: UUID)
+    case submitDiffHunkFeedback(sessionID: UUID, feedback: DiffHunkRejectionFeedback)
 }

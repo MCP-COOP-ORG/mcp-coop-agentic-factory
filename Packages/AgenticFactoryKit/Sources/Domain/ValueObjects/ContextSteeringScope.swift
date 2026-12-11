@@ -193,6 +193,19 @@ package struct ContextSteeringScope: Sendable, Equatable, Hashable, Codable {
         return components.joined(separator: Tokens.slash)
     }
 
+    /// Нормализует, дедуплицирует и сортирует непустые относительные пути рабочей области.
+    package static func canonicalUniquePaths(from rawPaths: [String]) -> [String] {
+        var unique: Set<String> = []
+        unique.reserveCapacity(rawPaths.count)
+        for rawPath in rawPaths {
+            let canonical = canonicalRelativePath(rawPath)
+            if !canonical.isEmpty {
+                unique.insert(canonical)
+            }
+        }
+        return unique.sorted()
+    }
+
     private func resolveNodeSets(in snapshot: ContextGraphSnapshot) -> ResolvedSteeringNodeSets {
         var writable: Set<String> = []
         var readOnly: Set<String> = []

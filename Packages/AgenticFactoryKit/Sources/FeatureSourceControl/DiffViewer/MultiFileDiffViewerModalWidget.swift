@@ -21,6 +21,7 @@ package struct MultiFileDiffViewerModalWidget: View {
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(ProjectsStore.self) private var projectsStore
     @Environment(ModalRouter.self) private var modalRouter
+    @Environment(WorkbenchEventDispatcher.self) private var eventDispatcher: WorkbenchEventDispatcher?
     @Environment(\.theme) private var theme
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
@@ -52,6 +53,14 @@ package struct MultiFileDiffViewerModalWidget: View {
         projectsStore.selectedSession?.authority.rootDirectoryURL
     }
 
+    private var changedRelativePaths: [String] {
+        sourceControlStore.changedFiles.map(\.relativePath)
+    }
+
+    private var intentMetadataTaskKey: String {
+        "\(sessionID.uuidString):\(changedRelativePaths.joined(separator: "\n"))"
+    }
+
     package var body: some View {
         let hasFiles = !sourceControlStore.changedFiles.isEmpty
         DSModalFrame(
@@ -81,6 +90,12 @@ package struct MultiFileDiffViewerModalWidget: View {
         .task(id: sessionID) {
             await loadInitialFileIfNeeded()
         }
+        .task(id: intentMetadataTaskKey) {
+            await sourceControlStore.refreshDiffIntentMetadata(
+                for: sessionID,
+                paths: changedRelativePaths
+            )
+        }
     }
 
     @ViewBuilder
@@ -94,13 +109,15 @@ package struct MultiFileDiffViewerModalWidget: View {
             HStack(spacing: 0) {
                 fileSidebar
                     .frame(width: Metrics.sidebarWidth)
+                    .frame(maxHeight: .infinity)
 
                 DSDivider(axis: .vertical)
 
                 diffDetailPane
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
             }
-            .frame(maxHeight: .infinity)
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -175,15 +192,30 @@ package struct MultiFileDiffViewerModalWidget: View {
     }
 
     private func fileHeaderBar(file: AgentChangedFileItem) -> some View {
-        HStack(spacing: DSSpacing.sm) {
+        HStack(spacing: DSSpacing.xs) {
             DSFileNameLabel(
                 fileName: file.relativePath,
                 baseColor: theme.textPrimary
             )
             .font(DSTypography.monoBody)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(minWidth: 0, alignment: .leading)
             .textSelection(.enabled)
 
-            Spacer(minLength: 0)
+            Spacer(minLength: DSSpacing.xs)
+
+            DiffIntentHeaderStripView(
+                metadata: sourceControlStore.diffIntentMetadata,
+                relativePath: file.relativePath,
+                languageManager: languageManager,
+                onRejectFeedback: eventDispatcher.map { dispatcher in
+                    { feedback in
+                        dispatcher.dispatch(.submitDiffHunkFeedback(sessionID: sessionID, feedback: feedback))
+                    }
+                }
+            )
+            .fixedSize(horizontal: true, vertical: false)
 
             if let ide = settingsStore.externalIDE, let onOpenInExternalIDE,
                let rootURL = projectsStore.selectedSession?.authority.effectiveRootURL(for: file) {
@@ -206,6 +238,9 @@ package struct MultiFileDiffViewerModalWidget: View {
         }
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.xs)
+        .overlay(alignment: .bottom) {
+            DSDivider()
+        }
     }
 
     private var modalFooter: some View {

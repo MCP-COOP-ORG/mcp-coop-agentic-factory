@@ -31,12 +31,14 @@ package final class SourceControlStore: SessionScopedStore {
     package private(set) var isGitRepository: Bool
     package private(set) var activeDiffDocument: AgentFileDiffDocument?
     package private(set) var shadowDryRunOutcome: ShadowDryRunOutcome?
+    package private(set) var diffIntentMetadata: DiffIntentMetadata = .empty
     package private(set) var isBusy: Bool = false
     package private(set) var lastErrorMessage: String?
 
     @ObservationIgnored private let port: SourceControlActionPort
     @ObservationIgnored private let formatError: PresentationErrorFormatter
     @ObservationIgnored private var activeBusyCount: Int = 0
+    @ObservationIgnored private var diffIntentGeneration: UInt64 = 0
 
     package init(
         activeSessionID: UUID? = nil,
@@ -199,6 +201,8 @@ package final class SourceControlStore: SessionScopedStore {
         activeSessionID = nil
         activeDiffDocument = nil
         shadowDryRunOutcome = nil
+        diffIntentGeneration &+= 1
+        diffIntentMetadata = .empty
         lastErrorMessage = nil
         applySnapshot(.empty)
     }
@@ -214,6 +218,8 @@ package final class SourceControlStore: SessionScopedStore {
         if activeSessionID != targetSessionID {
             activeDiffDocument = nil
             shadowDryRunOutcome = nil
+            diffIntentGeneration &+= 1
+            diffIntentMetadata = .empty
         }
         activeSessionID = targetSessionID
         beginBusy()
@@ -386,6 +392,27 @@ package final class SourceControlStore: SessionScopedStore {
             operation: { try await self.port.discardShadowDryRun(targetSessionID, outcome.delta.id) },
             onSuccess: { _ in self.shadowDryRunOutcome = nil },
             onError: { self.lastErrorMessage = self.formatError($0) }
+        )
+    }
+
+    /// Обновляет метаданные намерений (`#H-N` и влияние на `.context/`) с защитой от устаревшего ответа другой сессии.
+    package func refreshDiffIntentMetadata(for sessionID: UUID, paths: [String]) async {
+        guard activeSessionID == sessionID else { return }
+        diffIntentGeneration &+= 1
+        let generation = diffIntentGeneration
+        let normalizedPaths = ContextSteeringScope.canonicalUniquePaths(from: paths)
+        guard !normalizedPaths.isEmpty else {
+            diffIntentMetadata = .empty
+            return
+        }
+
+        await performIfSessionActive(
+            sessionID,
+            operation: { await self.port.loadDiffIntentMetadata(sessionID, normalizedPaths) },
+            onSuccess: {
+                guard self.diffIntentGeneration == generation else { return }
+                self.diffIntentMetadata = $0
+            }
         )
     }
 

@@ -5,7 +5,7 @@ title: "EngineRuntime — Kernel"
 summary: "Reentrancy-safe AgentKernel actor, MutexBox SessionHandoffBlackboard, session catalog replay, agent tree orchestrator, and runtime service facades."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-12-09"
+updated_at: "2026-12-11"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -33,6 +33,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeSlashAndMentionService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeTurnOrchestrator+SquadAndResolution.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeTurnOrchestrator.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/SessionHandoffAttributionResolver.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/SessionHandoffBlackboard.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/SessionLifecycleCoordinator.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Subagents/AgentTreeAllocationPolicy.swift"
@@ -66,6 +67,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/PipelineRuntimeCascadeStopTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/RuntimeOrchestrationFacadesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionCatalogServiceTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionHandoffAttributionResolverTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionHandoffBlackboardTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SessionLifecycleCoordinatorTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/SquadTreeAndGuardsRuntimeTests.swift"
@@ -88,7 +90,7 @@ Reentrancy-safe AgentKernel actor, session catalog replay, subagent squad lifecy
 
 ## 1. Architectural Role
 - Manages concurrent per-session state machines (`sessions[UUID: SessionRuntimeState]`), Scratch-to-Project promotion, auto-isolated Git worktree / APFS CoW snapshots, and atomic Undo rollbacks.
-- Owns `SessionHandoffBlackboard` (`MutexBox`-backed `#H-N` registry), recursive agent tree orchestration (`SessionAgentTreeRegistry`, `AgentTreeAllocationEvaluator`, `DisjointPathOwnershipGuard`, `HandoffPassByPointerService`, `SubagentTurnEnvironmentBuilder`, `AuthorVerifierSubgraphRunner`, `SquadSubtreeLifecycleController`, `SquadStallWatchdog`), and deterministic `<subagent_memory_footprint>` synthesis.
+- Owns `SessionHandoffBlackboard` (`MutexBox`-backed `#H-N` registry), `SessionHandoffAttributionResolver` (pure path-to-`#H-N` diff attribution over `modifiedRelativePaths` and `exactAnchors`), recursive agent tree orchestration (`SessionAgentTreeRegistry`, `AgentTreeAllocationEvaluator`, `DisjointPathOwnershipGuard`, `HandoffPassByPointerService`, `SubagentTurnEnvironmentBuilder`, `AuthorVerifierSubgraphRunner`, `SquadSubtreeLifecycleController`, `SquadStallWatchdog`), and deterministic `<subagent_memory_footprint>` synthesis.
 
 ## 2. Hard Invariants & Boundaries
 - Strictly nonisolated actor and facade boundary; forbids main-actor isolation, `MainActor.run`, UI frameworks, localized `AppStrings` (emits `RuntimeDiagnosticCode` only), and implicit global active-session reads.

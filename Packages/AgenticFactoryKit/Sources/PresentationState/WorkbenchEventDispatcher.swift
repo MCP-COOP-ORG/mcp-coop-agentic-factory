@@ -142,6 +142,8 @@ package final class WorkbenchEventDispatcher {
             context?.setContextSteeringPolicy(mode, for: nodeID, sessionID: sessionID)
         case let .clearContextSteeringScope(sessionID):
             context?.clearContextSteeringScope(sessionID: sessionID)
+        case let .submitDiffHunkFeedback(sessionID, feedback):
+            handleSubmitDiffHunkFeedback(sessionID: sessionID, feedback: feedback)
         }
     }
 
@@ -380,6 +382,42 @@ package final class WorkbenchEventDispatcher {
             }
             await chatSession.enqueueOrSubmit(submission, for: created.sessionID)
         }
+    }
+
+    private func handleSubmitDiffHunkFeedback(
+        sessionID: UUID,
+        feedback: DiffHunkRejectionFeedback
+    ) {
+        guard let promptComposer else { return }
+        let formatted = formatDiffHunkFeedback(feedback)
+        guard !formatted.isEmpty else { return }
+        if promptComposer.activeSessionID == nil, activeSessionID == sessionID {
+            promptComposer.switchSession(from: nil, to: sessionID)
+        }
+        promptComposer.appendFeedbackDraft(formatted, for: sessionID)
+        if promptComposer.activeSessionID == sessionID {
+            promptComposer.bottomInputMode = .prompt
+        }
+        modalRouter?.dismissSheet()
+    }
+
+    private func formatDiffHunkFeedback(_ feedback: DiffHunkRejectionFeedback) -> String {
+        let trimmedComment = feedback.userComment.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRawPath = feedback.relativePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        let canonicalPath = ContextSteeringScope.canonicalRelativePath(trimmedRawPath)
+        let targetPath = canonicalPath.isEmpty ? trimmedRawPath : canonicalPath
+        guard !trimmedComment.isEmpty, !targetPath.isEmpty else { return "" }
+
+        var lines: [String] = ["[Diff Review Feedback]", "File: \(targetPath)"]
+        if let handoffCode = feedback.handoffCode?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !handoffCode.isEmpty {
+            lines.append("Handoff: \(handoffCode)")
+        }
+        if !feedback.affectedModuleIDs.isEmpty {
+            lines.append("Modules: \(feedback.affectedModuleIDs.joined(separator: ", "))")
+        }
+        lines.append("Feedback: \(trimmedComment)")
+        return lines.joined(separator: "\n")
     }
 
     private func clearSessionScopedState(_ sessionID: UUID) {

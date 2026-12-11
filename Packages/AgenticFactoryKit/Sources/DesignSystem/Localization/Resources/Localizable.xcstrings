@@ -2499,6 +2499,227 @@
         }
       }
     },
+    "diffViewer.intent.contextButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контекст"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.contextPopoverTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Architectural Context"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архитектурный контекст"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.contextTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspect linked #H-N handoffs and affected .context/ modules"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать связанные хэндоффы #H-N и затронутые узлы .context/"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.contractsHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affected Contracts (%d)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Затронутые контракты (%d)"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.modulesHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affected Modules (%d)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Затронутые модули (%d)"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.rejectButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject & Explain"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отклонить и пояснить"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.rejectPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain what should be changed..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Опишите, что нужно исправить..."
+          }
+        }
+      }
+    },
+    "diffViewer.intent.rejectPopoverTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject & Explain"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отклонить правку"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.rejectSubmitButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to Author"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить автору"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.rejectTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send structured review feedback for this file back to the author."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить структурированный фидбэк по файлу обратно автору."
+          }
+        }
+      }
+    },
+    "diffViewer.intent.untrackedBadge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untracked in .context"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вне .context"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.untrackedCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d untracked in .context"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d вне .context"
+          }
+        }
+      }
+    },
+    "diffViewer.intent.untrackedTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is not registered in any .context/ module yet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот файл ещё не зарегистрирован ни в одном модуле .context/."
+          }
+        }
+      }
+    },
     "diffViewer.modal.title": {
       "comment": "Header title for the multi-file Diff Viewer modal showing count of changed files",
       "extractionState": "manual",

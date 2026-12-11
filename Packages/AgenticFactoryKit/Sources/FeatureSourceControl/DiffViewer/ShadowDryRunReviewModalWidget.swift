@@ -46,6 +46,14 @@ package struct ShadowDryRunReviewModalWidget: View {
         }
         .accessibilityElement(children: .contain)
         .optionalAccessibilityIdentifier(AppAccessibilityIDs.SourceControl.shadowReviewModal)
+        .task(id: sourceControlStore.shadowDryRunOutcome?.delta.id) {
+            guard let sessionID = sourceControlStore.activeSessionID,
+                  let delta = sourceControlStore.shadowDryRunOutcome?.delta else {
+                return
+            }
+            let deltaPaths = delta.createdRelativePaths + delta.modifiedRelativePaths + delta.deletedRelativePaths
+            await sourceControlStore.refreshDiffIntentMetadata(for: sessionID, paths: deltaPaths)
+        }
     }
 
     @ViewBuilder
@@ -54,6 +62,12 @@ package struct ShadowDryRunReviewModalWidget: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: DSSpacing.md) {
                     summaryCard(outcome: outcome)
+                    DiffIntentHeaderStripView(
+                        metadata: sourceControlStore.diffIntentMetadata,
+                        relativePath: nil,
+                        languageManager: languageManager
+                    )
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     outputCard(executionResult: outcome.executionResult)
                     affectedPathsCard(delta: outcome.delta)
 

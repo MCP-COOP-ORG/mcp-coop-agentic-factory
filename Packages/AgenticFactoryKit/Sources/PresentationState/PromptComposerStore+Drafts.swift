@@ -8,6 +8,7 @@ package import Foundation
 
 private enum ComposerDraftCacheTokens {
     static let maxCachedDrafts = 24
+    static let feedbackSeparator = "\n\n"
 }
 
 package extension PromptComposerStore {
@@ -63,6 +64,31 @@ package extension PromptComposerStore {
         if activeSessionID == sessionID {
             activeSessionID = nil
         }
+    }
+
+    /// Добавляет структурированный текст фидбэка в черновик указанной сессии без потери набранного текста.
+    func appendFeedbackDraft(_ feedbackText: String, for sessionID: UUID) {
+        let trimmed = feedbackText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if activeSessionID == sessionID {
+            let merged = mergeDraftText(existing: draftText, appended: trimmed)
+            updateDraftText(merged, cursorUTF16Offset: merged.utf16.count)
+            return
+        }
+        var stored = draftsBySessionID[sessionID] ?? ComposerSessionDraft()
+        let merged = mergeDraftText(existing: stored.draftText, appended: trimmed)
+        stored.draftText = merged
+        stored.cursorUTF16Offset = merged.utf16.count
+        draftsBySessionID[sessionID] = stored
+        recordDraftAccess(sessionID)
+        trimExcessDraftsIfNeeded(preserving: activeSessionID)
+    }
+
+    private func mergeDraftText(existing: String, appended: String) -> String {
+        guard let nonEmptyExisting = existing.trimmedNonEmpty else {
+            return appended
+        }
+        return nonEmptyExisting + ComposerDraftCacheTokens.feedbackSeparator + appended
     }
 
     private func currentDraftSnapshot() -> ComposerSessionDraft {

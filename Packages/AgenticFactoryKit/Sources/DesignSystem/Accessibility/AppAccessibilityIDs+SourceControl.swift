@@ -52,6 +52,35 @@ package extension AppAccessibilityIDs {
         )
         package static let diffViewerOpenIDEButton = AppAccessibilityIDs.scopedID("sourceControl", "diffViewerOpenIDE")
 
+        package static let diffIntentHeaderStrip = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffIntentHeaderStrip"
+        )
+        package static let diffIntentUntrackedBadge = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffIntentUntrackedBadge"
+        )
+        package static let diffIntentRejectButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffIntentRejectButton"
+        )
+        package static let diffIntentRejectPopover = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffIntentRejectPopover"
+        )
+        package static let diffIntentRejectField = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffIntentRejectField"
+        )
+        package static let diffIntentRejectSubmitButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffIntentRejectSubmitButton"
+        )
+        package static let diffIntentRejectCancelButton = AppAccessibilityIDs.scopedID(
+            "sourceControl",
+            "diffIntentRejectCancelButton"
+        )
+
         package static let shadowReviewModal = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewModal")
         package static let shadowReviewCloseButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewClose")
         package static let shadowReviewApplyButton = AppAccessibilityIDs.scopedID("sourceControl", "shadowReviewApply")

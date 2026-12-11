@@ -5,7 +5,7 @@ title: "Feature Source Control"
 summary: "Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, flat A/M/D changes list with Commit/Push and Revert All confirmation, checkout switching, and shadow dry-run review."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-11"
 unit: "FeatureSourceControl"
 execution: "main-actor"
 visibility: "package"
@@ -16,6 +16,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/SourceControlChangesRowComponents.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/SourceControlChangesWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/Changes/WorkspaceCheckoutSelectorWidget.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/DiffIntentHeaderStripView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/MultiFileDiffViewerModalWidget.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/STUnifiedDiffTextViewBridge.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSourceControl/DiffViewer/ShadowDryRunReviewModalWidget.swift"
@@ -38,7 +39,7 @@ relations:
 Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering, flat A/M/D changes list with Commit/Push and Revert All confirmation, checkout switching, and shadow dry-run review.
 
 ## 1. Architectural Role
-- Provides `SourceControlChangesWidget` (flat chromeless A/M/D icon filter bar, file rows with highlighted extensions and colored `+N / -M` deltas, green `Commit` popover, red `Revert All` confirmation, bottom-pinned `Unpushed Commits` section with yellow `Push`), `WorkspaceCheckoutSelectorWidget`, `MultiFileDiffViewerModalWidget`, and `ShadowDryRunReviewModalWidget`.
+- Provides `SourceControlChangesWidget` (flat chromeless A/M/D icon filter bar, file rows with highlighted extensions and colored `+N / -M` deltas, green `Commit` popover, red `Revert All` confirmation, bottom-pinned `Unpushed Commits` section with yellow `Push`), `WorkspaceCheckoutSelectorWidget`, `MultiFileDiffViewerModalWidget`, `ShadowDryRunReviewModalWidget`, and `DiffIntentHeaderStripView` (`#H-N` handoff attribution chips, affected `.context/` contracts/untracked badges, and 1-click `Reject & Explain` feedback popover).
 - Encapsulates high-performance TextKit 2 unified diff rendering and hunk/file revert actions behind `STUnifiedDiffTextViewBridge`.
 - Renders interactive review of speculative APFS Copy-on-Write shadow dry-runs before applying changes to the active workspace.
 
@@ -47,5 +48,5 @@ Git workflow widget suite isolating STTextView TextKit 2 unified diff rendering,
 - Zero direct `git` process executions; dispatches all Git mutations, commits, pushes, and reverts via `SourceControlActionPort` in `AppComposition`.
 
 ## 3. State & Data Rules
-- Reads working-tree status, unified diffs, and speculative shadow dry-run deltas from `SourceControlStore` and `AppWorkspaceContext`.
+- Reads working-tree status, unified diffs, intent-linked diff metadata (`diffIntentMetadata`), and speculative shadow dry-run deltas from `SourceControlStore` and `AppWorkspaceContext`; routes diff rejection comments through `WorkbenchEventDispatcher` (`.submitDiffHunkFeedback`) without importing `FeatureChat`.
 - Binds Git branch selection and workspace isolation modes (`.standard`, `.gitBranch`, `.apfsShadowCow`) to active session context.

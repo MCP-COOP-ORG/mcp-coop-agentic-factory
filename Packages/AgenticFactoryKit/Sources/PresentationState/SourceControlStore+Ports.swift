@@ -81,6 +81,10 @@ package struct SourceControlActionPort {
         _ deltaID: UUID
     ) async throws -> SourceControlSnapshot
     package var discardShadowDryRun: @MainActor (_ sessionID: UUID, _ deltaID: UUID) async throws -> Void
+    package var loadDiffIntentMetadata: @MainActor (
+        _ sessionID: UUID,
+        _ relativePaths: [String]
+    ) async -> DiffIntentMetadata
 
     package init(
         scanChanges: @escaping @MainActor (_ sessionID: UUID) async throws -> SourceControlSnapshot = { _ in
@@ -129,7 +133,11 @@ package struct SourceControlActionPort {
         discardShadowDryRun: @escaping @MainActor (
             _ sessionID: UUID,
             _ deltaID: UUID
-        ) async throws -> Void = { _, _ in }
+        ) async throws -> Void = { _, _ in },
+        loadDiffIntentMetadata: @escaping @MainActor (
+            _ sessionID: UUID,
+            _ relativePaths: [String]
+        ) async -> DiffIntentMetadata = { _, _ in .empty }
     ) {
         self.scanChanges = scanChanges
         self.loadFileDiff = loadFileDiff
@@ -142,6 +150,7 @@ package struct SourceControlActionPort {
         self.runShadowDryRun = runShadowDryRun
         self.applyShadowDryRun = applyShadowDryRun
         self.discardShadowDryRun = discardShadowDryRun
+        self.loadDiffIntentMetadata = loadDiffIntentMetadata
     }
 
     package static let noop = Self()
@@ -182,6 +191,23 @@ package struct SourceControlActionPort {
             return snapshot
         },
         runShadowDryRun: { _, _ in PresentationPreviewSeeds.sampleShadowDryRunOutcome },
-        applyShadowDryRun: { _, _ in .previewSample }
+        applyShadowDryRun: { _, _ in .previewSample },
+        loadDiffIntentMetadata: { _, relativePaths in
+            let samplePath = relativePaths.first ?? PresentationPreviewSeeds.sampleChangedFiles[0].relativePath
+            return DiffIntentMetadata(
+                impact: DiffArchitecturalImpact(
+                    affectedModuleIDs: ["mod-presentation-state"],
+                    affectedContractIDs: ["con-workbench-udf"]
+                ),
+                attributionsByPath: [
+                    samplePath: DiffFileAttribution(
+                        handoffIDs: [HandoffID(sequenceNumber: 1)],
+                        authorRoleSlugs: ["implementer"],
+                        latestStatus: .completed,
+                        latestHeadline: "Updated diff intent attribution"
+                    )
+                ]
+            )
+        }
     )
 }

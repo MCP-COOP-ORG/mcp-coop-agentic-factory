@@ -322,5 +322,59 @@ package extension AppStrings {
         package static func shadowExitCodeLabel(_ exitCode: Int32, manager: LanguageManager? = nil) -> String {
             AppStrings.trFormat("workspace.shadowRun.exitCode", manager: manager, exitCode)
         }
+
+        // MARK: - Кнопка контекста #H-N / .context/ и возврата фидбэка
+
+        package static func diffIntentContextButton(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.contextButton", manager: manager)
+        }
+
+        package static func diffIntentContextTooltip(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.contextTooltip", manager: manager)
+        }
+
+        package static func diffIntentContextPopoverTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.contextPopoverTitle", manager: manager)
+        }
+
+        package static func diffIntentModulesHeader(_ count: Int, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat("diffViewer.intent.modulesHeader", manager: manager, count)
+        }
+
+        package static func diffIntentContractsHeader(_ count: Int, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat("diffViewer.intent.contractsHeader", manager: manager, count)
+        }
+
+        package static func diffIntentUntrackedBadge(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.untrackedBadge", manager: manager)
+        }
+
+        package static func diffIntentUntrackedCount(_ count: Int, manager: LanguageManager? = nil) -> String {
+            AppStrings.trFormat("diffViewer.intent.untrackedCount", manager: manager, count)
+        }
+
+        package static func diffIntentUntrackedTooltip(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.untrackedTooltip", manager: manager)
+        }
+
+        package static func diffIntentRejectButton(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.rejectButton", manager: manager)
+        }
+
+        package static func diffIntentRejectTooltip(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.rejectTooltip", manager: manager)
+        }
+
+        package static func diffIntentRejectPopoverTitle(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.rejectPopoverTitle", manager: manager)
+        }
+
+        package static func diffIntentRejectPlaceholder(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.rejectPlaceholder", manager: manager)
+        }
+
+        package static func diffIntentRejectSubmitButton(manager: LanguageManager? = nil) -> String {
+            AppStrings.tr("diffViewer.intent.rejectSubmitButton", manager: manager)
+        }
     }
 }

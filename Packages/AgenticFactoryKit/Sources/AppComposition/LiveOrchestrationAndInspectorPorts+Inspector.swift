@@ -4,6 +4,7 @@
 // CONTEXT: Связывает операции инспектора изменений и диагностики с сервисами контроля версий и безопасности.
 
 import Domain
+import EngineContext
 import EngineRuntime
 import EngineSandbox
 import Foundation
@@ -68,7 +69,8 @@ extension LiveOrchestrationAndInspectorPorts {
                 sessionID: $0,
                 deltaID: $1
             ) },
-            discardShadowDryRun: makeDiscardDryRunHandler(services: services, coordinator: coordinator)
+            discardShadowDryRun: makeDiscardDryRunHandler(services: services, coordinator: coordinator),
+            loadDiffIntentMetadata: makeLoadDiffIntentMetadataHandler(services: services, coordinator: coordinator)
         )
     }
 
@@ -111,6 +113,47 @@ extension LiveOrchestrationAndInspectorPorts {
             services.stagedShadowDeltasByID.removeValue(forKey: deltaID)
             await services.sandboxPolicyService.discardShadowDelta(delta, kernel: services.kernel)
         }
+    }
+
+    private static func makeLoadDiffIntentMetadataHandler(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> @MainActor (UUID, [String]) async -> DiffIntentMetadata {
+        { sessionID, relativePaths in
+            guard !relativePaths.isEmpty else { return .empty }
+            let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
+            return await loadDiffIntentMetadataOffMainActor(
+                scanner: services.contextGraphScanner,
+                handoffBlackboard: services.kernel.handoffBlackboard,
+                authority: authority,
+                sessionID: sessionID,
+                relativePaths: relativePaths
+            )
+        }
+    }
+
+    @concurrent
+    private nonisolated static func loadDiffIntentMetadataOffMainActor(
+        scanner: WorkspaceContextGraphScanner,
+        handoffBlackboard: SessionHandoffBlackboard,
+        authority: WorkspaceAuthority?,
+        sessionID: UUID,
+        relativePaths: [String]
+    ) async -> DiffIntentMetadata {
+        if !handoffBlackboard.isSessionLoaded(sessionID) {
+            _ = try? await handoffBlackboard.replaySession(sessionID)
+        }
+        let snapshot = scanner.scanContextGraph(workspaceAuthority: authority)
+        let impact = ContextGraphDiffImpactAnalyzer().analyze(
+            relativePaths: relativePaths,
+            in: snapshot
+        )
+        let envelopes = handoffBlackboard.allEnvelopes(sessionID: sessionID)
+        let attributions = SessionHandoffAttributionResolver().resolve(
+            relativePaths: relativePaths,
+            envelopes: envelopes
+        )
+        return DiffIntentMetadata(impact: impact, attributionsByPath: attributions)
     }
 
     static func makeDiagnosticsPort(

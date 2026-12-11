@@ -108,6 +108,7 @@ package nonisolated extension AppSymbols {
     static let expandLines = "chevron.up.chevron.down"
     static let approveCircle = "checkmark.circle"
     static let discardCircle = "xmark.circle"
+    static let diffRejectFeedback = "exclamationmark.bubble"
 
     /// Полный список всех уникальных зарегистрированных SF Symbols для автоматической проверки в `DesignSystemTests`.
     static let allRegisteredSymbols: [String] = [
@@ -137,6 +138,6 @@ package nonisolated extension AppSymbols {
         actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,
         key, externalAppPlaceholder, sliders, shieldCheck, downloadCircle, network,
-        push, binaryDocument, expandLines, approveCircle, discardCircle
+        push, binaryDocument, expandLines, approveCircle, discardCircle, diffRejectFeedback
     ]
 }
