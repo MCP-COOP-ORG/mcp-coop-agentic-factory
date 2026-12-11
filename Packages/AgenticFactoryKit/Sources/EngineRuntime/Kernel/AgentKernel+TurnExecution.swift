@@ -269,7 +269,8 @@ extension AgentKernel {
             localPermissionMode: request.localPermissionMode,
             blocksMutatingTools: request.parsedInvocation?
                 .blocksMutatingToolsInTurn ?? (request.activeStickyMode != nil),
-            userGoalSummary: request.parsedInvocation?.visibleUserPrompt ?? request.fallbackPromptText
+            userGoalSummary: request.parsedInvocation?.visibleUserPrompt ?? request.fallbackPromptText,
+            steeringScope: request.steeringScope
         )
         let turnIndex = await nextTurnIndex(sessionID: sessionID, actorTag: request.actorTag)
         let runningTurn = AgentTelemetryTurnSummary(

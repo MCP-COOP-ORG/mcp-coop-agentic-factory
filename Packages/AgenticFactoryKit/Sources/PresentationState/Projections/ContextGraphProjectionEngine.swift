@@ -87,6 +87,42 @@ package enum ContextGraphProjectionEngine: Sendable {
         )
     }
 
+    /// Вычисляет карту оверлеев руления, активных агентов и хэндоффов для уже спроецированной сцены.
+    package static func projectOverlays(
+        for scene: ContextGraphProjectedScene,
+        in snapshot: ContextGraphSnapshot,
+        steeringScope: ContextSteeringScope = .empty,
+        activeAgentsByNodeID: [String: [AgentActorTag]] = [:],
+        handoffTouchCountByNodeID: [String: Int] = [:]
+    ) -> [String: ContextGraphNodeSteeringOverlay] {
+        guard !scene.visibleNodes.isEmpty else { return [:] }
+        let steeringModes = steeringScope.resolvedNodePolicies(in: snapshot)
+        var overlays: [String: ContextGraphNodeSteeringOverlay] = [:]
+        overlays.reserveCapacity(scene.visibleNodes.count)
+        for projected in scene.visibleNodes {
+            let mode = steeringModes[projected.id]
+            let actors = deduplicatedActors(activeAgentsByNodeID[projected.id] ?? [])
+            let touchCount = max(0, handoffTouchCountByNodeID[projected.id, default: 0])
+            if mode != nil || !actors.isEmpty || touchCount > 0 {
+                overlays[projected.id] = ContextGraphNodeSteeringOverlay(
+                    steeringMode: mode,
+                    activeAgentActors: actors,
+                    handoffTouchCount: touchCount
+                )
+            }
+        }
+        return overlays
+    }
+
+    private static func deduplicatedActors(_ actors: [AgentActorTag]) -> [AgentActorTag] {
+        var seen: Set<AgentActorTag> = []
+        var ordered: [AgentActorTag] = []
+        for actor in actors where seen.insert(actor).inserted {
+            ordered.append(actor)
+        }
+        return ordered
+    }
+
     private struct NodeProjectionContext {
         let filteredNodes: [ContextGraphNodeDescriptor]
         let snapshot: ContextGraphSnapshot

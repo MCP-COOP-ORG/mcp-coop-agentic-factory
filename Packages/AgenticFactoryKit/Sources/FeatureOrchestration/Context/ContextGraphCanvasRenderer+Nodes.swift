@@ -5,6 +5,7 @@
 
 import DesignSystem
 import Domain
+import PresentationState
 import SwiftUI
 
 extension ContextGraphCanvasRenderer {
@@ -95,6 +96,23 @@ extension ContextGraphCanvasRenderer {
             )
         }
 
+        drawNodeDecorations(
+            item: item,
+            radius: radius,
+            effectiveOpacity: effectiveOpacity,
+            in: &context
+        )
+    }
+
+    private func drawNodeDecorations(
+        item: SingleNodeDrawContext,
+        radius: CGFloat,
+        effectiveOpacity: Double,
+        in context: inout GraphicsContext
+    ) {
+        let projected = item.projected
+        let screenPos = item.screenPos
+
         if pinnedNodeIDs.contains(projected.id) {
             let pinCenter = CGPoint(
                 x: screenPos.x + radius * Metrics.pinBadgeOffsetFactor,
@@ -103,6 +121,19 @@ extension ContextGraphCanvasRenderer {
             context.fill(
                 Path(ellipseIn: centeredRect(at: pinCenter, radius: Metrics.pinBadgeRadius)),
                 with: .color(theme.accentPrimary.opacity(effectiveOpacity))
+            )
+        }
+
+        if lens == .healthAndLive,
+           !projected.isDimmed,
+           let overlay = nodeOverlaysByID[projected.id],
+           !overlay.activeAgentActors.isEmpty || overlay.handoffTouchCount > 0 {
+            drawHealthLiveOverlayBadges(
+                overlay: overlay,
+                screenPos: screenPos,
+                radius: radius,
+                effectiveOpacity: effectiveOpacity,
+                in: &context
             )
         }
 
@@ -248,6 +279,63 @@ extension ContextGraphCanvasRenderer {
                 with: .color(ringColor.opacity(effectiveOpacity)),
                 lineWidth: DSStroke.focused
             )
+        }
+
+        if let steeringMode = nodeOverlaysByID[projected.id]?.steeringMode {
+            context.stroke(
+                Path(ellipseIn: centeredRect(at: screenPos, radius: radius + Metrics.steeringRingOffset)),
+                with: .color(steeringRingColor(for: steeringMode)
+                    .opacity(Metrics.steeringRingOpacity * effectiveOpacity)),
+                lineWidth: DSStroke.focused
+            )
+        }
+    }
+
+    private func steeringRingColor(for mode: ContextNodeAccessMode) -> Color {
+        switch mode {
+        case .writable: theme.statusSuccess
+        case .readOnly: theme.statusInfo
+        case .frozen: theme.statusWarning
+        }
+    }
+
+    private func drawHealthLiveOverlayBadges(
+        overlay: ContextGraphNodeSteeringOverlay,
+        screenPos: CGPoint,
+        radius: CGFloat,
+        effectiveOpacity: Double,
+        in context: inout GraphicsContext
+    ) {
+        var badges: [(text: String, accent: Color)] = []
+        if !overlay.activeAgentActors.isEmpty {
+            badges.append((text: "\(overlay.activeAgentActors.count)", accent: theme.accentTeal))
+        }
+        if overlay.handoffTouchCount > 0 {
+            badges.append((
+                text: "\(OverlayTokens.handoffBadgePrefix)\(overlay.handoffTouchCount)",
+                accent: theme.accentViolet
+            ))
+        }
+        guard !badges.isEmpty else { return }
+
+        var cursorX = screenPos.x - radius * Metrics.overlayBadgeOffsetFactor
+        let badgeY = screenPos.y - radius - Metrics.overlayBadgeVerticalPadding
+        for badge in badges {
+            let label = Text(badge.text)
+                .font(DSTypography.microBadge)
+                .foregroundStyle(theme.textPrimary.opacity(effectiveOpacity))
+            let resolved = context.resolve(label)
+            let textSize = resolved.measure(
+                in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+            )
+            let pillWidth = textSize.width + Metrics.overlayBadgeHorizontalPadding * Metrics.overlayBadgePaddingSides
+            let pillHeight = textSize.height + Metrics.overlayBadgeVerticalPadding * Metrics.overlayBadgePaddingSides
+            let pillRect = CGRect(x: cursorX - pillWidth, y: badgeY - pillHeight, width: pillWidth, height: pillHeight)
+            let pillPath = Path(roundedRect: pillRect, cornerRadius: Metrics.overlayBadgeCornerRadius)
+            context.fill(pillPath, with: .color(theme.surfaceElevated.opacity(effectiveOpacity)))
+            context.stroke(pillPath, with: .color(badge.accent.opacity(effectiveOpacity)), lineWidth: DSStroke.subtle)
+            context.draw(resolved, at: CGPoint(x: pillRect.midX, y: pillRect.midY), anchor: .center)
+            cursorX = pillRect.minX - Metrics.overlayBadgeSpacing
         }
     }
 

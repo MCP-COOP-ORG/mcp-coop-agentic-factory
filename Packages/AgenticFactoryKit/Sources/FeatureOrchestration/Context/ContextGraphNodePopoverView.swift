@@ -16,6 +16,7 @@ struct ContextGraphNodePopoverView: View {
     @Environment(\.theme) private var theme
 
     let projectedNode: ContextGraphProjectedNode
+    let overlay: ContextGraphNodeSteeringOverlay?
     let techStack: [TechStackItemDescriptor]
     let hitCount: Int
     let isPinned: Bool
@@ -29,6 +30,7 @@ struct ContextGraphNodePopoverView: View {
 
     init(
         projectedNode: ContextGraphProjectedNode,
+        overlay: ContextGraphNodeSteeringOverlay? = nil,
         techStack: [TechStackItemDescriptor],
         hitCount: Int,
         isPinned: Bool,
@@ -37,6 +39,7 @@ struct ContextGraphNodePopoverView: View {
         onDismiss: @escaping () -> Void
     ) {
         self.projectedNode = projectedNode
+        self.overlay = overlay
         self.techStack = techStack
         self.hitCount = hitCount
         self.isPinned = isPinned
@@ -62,6 +65,7 @@ struct ContextGraphNodePopoverView: View {
             headerSection
             DSAdaptivePopoverScrollView {
                 metadataRow
+                ContextGraphSteeringSelectorView(nodeID: node.id)
                 summaryAndChipsSection
                 collapsibleSections
             }
@@ -140,6 +144,26 @@ struct ContextGraphNodePopoverView: View {
                     DSBadge(
                         text: AppStrings.ContextGraph.nodeHits(hitCount, manager: languageManager),
                         tone: .teal,
+                        isMonospaced: true
+                    )
+                }
+                if let overlay, !overlay.activeAgentActors.isEmpty {
+                    DSBadge(
+                        text: AppStrings.ContextGraph.nodeActiveAgents(
+                            overlay.activeAgentActors.count,
+                            manager: languageManager
+                        ),
+                        tone: .teal,
+                        isMonospaced: true
+                    )
+                }
+                if let overlay, overlay.handoffTouchCount > 0 {
+                    DSBadge(
+                        text: AppStrings.ContextGraph.nodeHandoffTouches(
+                            overlay.handoffTouchCount,
+                            manager: languageManager
+                        ),
+                        tone: .violet,
                         isMonospaced: true
                     )
                 }

@@ -6,6 +6,7 @@
 internal import AppKit
 import DesignSystem
 import Domain
+import PresentationState
 import SwiftUI
 
 /// Команда программного управления камерой и закреплением узлов канваса.
@@ -69,6 +70,7 @@ struct ContextGraphCanvasView: View {
     @Binding var selectedNodeID: String?
     let overlayState: ContextGraphInteractionOverlayState
     @Binding var pinnedNodeIDs: Set<String>
+    let nodeOverlaysByID: [String: ContextGraphNodeSteeringOverlay]
     let cameraCommand: ContextGraphCameraCommand?
 
     @State private var layout = ContextGraphLayoutEngine()
@@ -92,6 +94,7 @@ struct ContextGraphCanvasView: View {
             theme: theme,
             positions: layout.positions,
             pinnedNodeIDs: layout.pinnedNodeIDs,
+            nodeOverlaysByID: nodeOverlaysByID,
             activeFocusID: activeFocusID,
             activeNeighbors: activeNeighbors,
             zoom: zoom,
@@ -390,6 +393,7 @@ private struct AnimatedContextGraphCanvas: View, Animatable {
     let theme: ThemePalette
     let positions: [String: CGPoint]
     let pinnedNodeIDs: Set<String>
+    let nodeOverlaysByID: [String: ContextGraphNodeSteeringOverlay]
     let activeFocusID: String?
     let activeNeighbors: Set<String>
 
@@ -415,6 +419,7 @@ private struct AnimatedContextGraphCanvas: View, Animatable {
             theme: theme,
             positions: positions,
             pinnedNodeIDs: pinnedNodeIDs,
+            nodeOverlaysByID: nodeOverlaysByID,
             zoom: zoom,
             panOffset: CGSize(width: panWidth, height: panHeight)
         )

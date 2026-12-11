@@ -5,7 +5,7 @@ title: "EngineRuntime — Execution"
 summary: "Cognitive graph and ReAct loop runners, permission safety gates, and native agent tool executors including query_context."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-12-09"
+updated_at: "2026-12-11"
 unit: "EngineRuntime"
 execution: "nonisolated"
 visibility: "package"
@@ -95,7 +95,7 @@ Executes `Think⇄Decide→Execute` cognitive chains, ReAct tool loops, parallel
 
 ## 2. Hard Invariants & Boundaries
 - Zero UI imports; all shell, filesystem, and network operations pass through `mod-engine-sandbox` authority, `CommandPermissionExecutionGate`, and `ParallelAuthorBuildGate` (blocking concurrent `swift build`/`swift test`/`xcodebuild` when `>= 2` write-capable authors are active).
-- Recursive delegation is bounded by `maxDelegationDepth`; child `query_context` calls are confined to `scopedContextNodeIDs` expanded only via Parent-Hub-guarded edges.
+- Recursive delegation is bounded by `maxDelegationDepth`; child `query_context` calls are confined to `scopedContextNodeIDs` expanded only via Parent-Hub-guarded edges, and session `ContextSteeringScope` boundaries (`.frozen` blocking read/write/`query_context`, `.readOnly` blocking write/edit, `.writable` pinning write scope) are enforced deterministically across `ReadFileToolExecutor`, `WriteFileToolExecutor`, `EditFileToolExecutor`, `QueryContextToolExecutor`, and inherited by subagents without widening while preserving the 5m KV-prefix cache via tail XML injection.
 
 ## 3. State & Data Rules
 - Tool executors operate over immutable `AgentToolExecutionContext` snapshots; `CompleteHandoffToolExecutor` publishes validated `#H-N` `HandoffEnvelope` records to `SessionHandoffBlackboard` and emits thin `HandoffChipProjection` events.

@@ -15,6 +15,7 @@ package struct PromptTurnSubmission: Equatable {
     package let resolvedMentions: [AtMentionAttachment]
     package let attachmentURLs: [URL]
     package let invokedSlashCommand: ParsedSlashCommandInvocation?
+    package var steeringScope: ContextSteeringScope?
 
     package init(
         id: UUID = UUID(),
@@ -22,7 +23,8 @@ package struct PromptTurnSubmission: Equatable {
         actorTag: AgentActorTag = .defaultRoot,
         resolvedMentions: [AtMentionAttachment] = [],
         attachmentURLs: [URL] = [],
-        invokedSlashCommand: ParsedSlashCommandInvocation? = nil
+        invokedSlashCommand: ParsedSlashCommandInvocation? = nil,
+        steeringScope: ContextSteeringScope? = nil
     ) {
         self.id = id
         self.prompt = prompt
@@ -30,6 +32,7 @@ package struct PromptTurnSubmission: Equatable {
         self.resolvedMentions = resolvedMentions
         self.attachmentURLs = attachmentURLs
         self.invokedSlashCommand = invokedSlashCommand
+        self.steeringScope = steeringScope
     }
 }
 

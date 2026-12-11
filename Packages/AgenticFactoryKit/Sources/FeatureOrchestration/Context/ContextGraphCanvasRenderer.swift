@@ -5,6 +5,7 @@
 
 import DesignSystem
 import Domain
+import PresentationState
 import SwiftUI
 
 /// Чистый рендерер сцены графа контекста на SwiftUI `GraphicsContext`.
@@ -44,6 +45,18 @@ struct ContextGraphCanvasRenderer {
         static let ambientInnerShadowExpand: CGFloat = 1.5
         static let ambientInnerShadowOpacity: Double = 0.15
         static let rimStrokeOpacity: Double = 0.32
+        static let steeringRingOffset: CGFloat = 5.0
+        static let steeringRingOpacity: Double = 0.88
+        static let overlayBadgeOffsetFactor: CGFloat = 0.78
+        static let overlayBadgeHorizontalPadding: CGFloat = DSSpacing.xs
+        static let overlayBadgeVerticalPadding: CGFloat = 1.5
+        static let overlayBadgeCornerRadius: CGFloat = DSRadius.xs
+        static let overlayBadgeSpacing: CGFloat = 3.0
+        static let overlayBadgePaddingSides: CGFloat = 2.0
+    }
+
+    enum OverlayTokens {
+        static let handoffBadgePrefix = "H"
     }
 
     let scene: ContextGraphProjectedScene
@@ -51,6 +64,7 @@ struct ContextGraphCanvasRenderer {
     let theme: ThemePalette
     let positions: [String: CGPoint]
     let pinnedNodeIDs: Set<String>
+    let nodeOverlaysByID: [String: ContextGraphNodeSteeringOverlay]
     let zoom: CGFloat
     let panOffset: CGSize
 

@@ -34,13 +34,22 @@ flowchart LR
 3. Switch between the **3 informational lenses** in the footer bar to answer different engineering questions:
    - **Architecture:** Sizes nodes strictly by hierarchy depth (`System > Module > Leaf`, independent of connection count) so structural layers and ownership boundaries stand out immediately.
    - **Tokens:** Highlights Turn-0 vs Total token weights (`treeDepth <= 2` rings) so you can spot heavy documentation or oversized modules before they inflate your prompts.
-   - **Health & Live:** Surfaces validation halos, untracked-file warnings, and real-time agent access pulses.
+   - **Health & Live:** Surfaces validation halos, untracked-file warnings, real-time agent access pulses, and live **Blast-Radius badges** (active subagents currently operating on a node and `#H-N` handoff touch counts).
 4. Hover over any node (`~200 ms` debounce) to preview its metrics inside a macOS 26 **Liquid Glass** hover card with a centered Bezier tail.
 5. Click a node to anchor its native **Node Passport** popover. From the Passport you can:
    - Read the full node summary and ownership details.
    - Inspect file-grouped Swift AST symbol anchors (`#L` line numbers).
    - Click any related node to trigger a smooth animated **Fly-to-Node** camera pan across the canvas.
-   - Click **Pin** to lock a node's coordinates, **Local Focus** to isolate its immediate neighborhood, **Open in Obsidian**, or **`@Mention`** to drop the node directly into your prompt composer.
+   - Click **Pin** to lock a node's coordinates, **Local Focus** to isolate its immediate neighborhood, **Open in Obsidian**, **`@Mention`** to drop the node directly into your prompt composer, or set its **Visual Steering** mode (`Default` / `Write` / `Read` / `Freeze`) for the active session.
+
+### 4. Visual Steering & Live Blast-Radius Control (Pre-Action Boundaries)
+1. Before sending a complex task, click any module or system node on the **Context Graph Mission Map** and pick its **Steering** mode inside the **Node Passport**:
+   - **Write (`allowWrite`):** Pins the node's source and test files as the writable boundary for the turn (green semantic ring on canvas).
+   - **Read (`readOnly`):** Allows reading and `query_context` inspection while deterministically blocking file writes/edits (accent ring).
+   - **Freeze (`frozen`):** Strictly blocks reads, writes, edits, and `query_context` lookups for that node (warning/error ring).
+   - **Default:** Clears any explicit steering override on that node.
+2. Whenever at least one node is steered in the current session, a compact **Steering Scope chip bar** appears directly above the **Prompt Composer** with a 1-click **Clear** button. Steering scopes are strictly isolated per session (`S1` vs `S2`) and cleared automatically on session reset/delete.
+3. On turn submission, MCP COOP injects a compact `<mission_steering_scope>` XML block into the **tail context** (preserving your 5-minute server **KV-prefix cache**) and enforces the boundaries deterministically across `read_file`, `write_file`, `edit_file`, `query_context`, and all delegated subagents (children inherit parent restrictions and can never widen them). Priority is always deterministic: `Freeze > Read > Write`.
 
 ### 2. Watching Agents Navigate Live & Catching Architectural Drift
 1. Start a multi-file implementation or refactoring task in Chat while keeping **Orchestration Deck → Context** open (or switch to it while the agent is working).
@@ -70,7 +79,7 @@ flowchart LR
 | :--- | :--- |
 | **Floating Camera Capsule** | Bottom-right mini-bar with **Zoom Out (`-`)**, **Fit**, and **Zoom In (`+`)**. Camera transitions animate smoothly, and trackpad/scroll-wheel pan & zoom stay strictly scoped to the visible canvas bounds. |
 | **Footer Control Bar** | **Lens** picker (`Architecture`, `Tokens`, `Health & Live`), **Filter** popover (with active-filter dot indicator), 1-click **Issues** toggle, **Depth** selector (`All` + `1 2 3 4`; defaults to `1`), and unified **Reset & Refresh** (resets lens, filters, focus, pins, selection, and camera). |
-| **Node Interactions** | Drag any node to reposition and pin it; hover (`~200 ms`) for Liquid Glass preview; click for full **Node Passport** (`Summary`, AST `#L` anchors, `Fly-to-Node` links, `Pin`, `Local Focus`, `Open in Obsidian`, `@Mention`). Titles cleanly truncate at `24` characters on canvas. |
+| **Node Interactions** | Drag any node to reposition and pin it; hover (`~200 ms`) for Liquid Glass preview; click for full **Node Passport** (`Summary`, AST `#L` anchors, `Fly-to-Node` links, **Visual Steering** `Default`/`Write`/`Read`/`Freeze`, `Pin`, `Local Focus`, `Open in Obsidian`, `@Mention`). Steered nodes render semantic rings, and `Health & Live` shows active agent & `#H-N` handoff badges. Titles cleanly truncate at `24` characters on canvas. |
 | **Physics Engine** | Zero-dependency force-directed layout (Barnes-Hut repulsion, Tier A/B edge springs, radius-aware collision, radial depth forces) that halts automatically once settled for **0% idle CPU**. |
 
 ### Graph Discovery, AST Scanner & 12-Contour Validation

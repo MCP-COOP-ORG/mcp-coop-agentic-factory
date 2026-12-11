@@ -266,6 +266,8 @@ extension LiveChatAndComposerPorts {
         let manifest = context.manifest
         let submission = context.submission
         let uiSnapshot = context.uiSnapshot
+        let resolvedSteeringScope = submission.steeringScope
+            ?? (uiSnapshot.steeringScope.isEmpty ? nil : uiSnapshot.steeringScope)
         return RuntimeTurnOrchestrationInput(
             sessionID: manifest.sessionID,
             userPromptEventID: submission.id,
@@ -293,7 +295,8 @@ extension LiveChatAndComposerPorts {
             projectID: manifest.projectID,
             projectName: prepared.projectName,
             existingChangedFiles: uiSnapshot.changedFiles,
-            maxDelegationDepth: prepared.maxDelegationDepth
+            maxDelegationDepth: prepared.maxDelegationDepth,
+            steeringScope: resolvedSteeringScope
         )
     }
 

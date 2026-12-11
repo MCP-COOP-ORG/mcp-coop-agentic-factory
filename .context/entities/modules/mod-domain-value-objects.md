@@ -5,7 +5,7 @@ title: "Domain — Value Objects"
 summary: "Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry."
 layer: "Domain"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-11"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -29,6 +29,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/BrowserViewportAndTelemetryModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ComposerTriggerScanner.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ContextGraphMissionMapModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ContextSteeringScope.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationContentParser+LineDiff.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationContentParser.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ConversationStepModels.swift"
@@ -68,7 +69,7 @@ relations:
 Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry.
 
 ## 1. Architectural Role
-- Defines structural types for `Thinking`/`Decision`/`Execution` routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diffing, Zero-Trust sandbox policies/quotas (`SandboxResourceQuota`, `WorkspaceCapability`, `SessionBlobReference`), browser viewport/telemetry (`BrowserViewportPreset`, `BrowserPageTelemetrySnapshot`), and user profile preferences.
+- Defines structural types for `Thinking`/`Decision`/`Execution` routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diffing, Zero-Trust sandbox policies/quotas (`SandboxResourceQuota`, `WorkspaceCapability`, `SessionBlobReference`), visual steering boundaries (`ContextSteeringScope`, `ContextNodeAccessMode` with deterministic `frozen > readOnly > writable` precedence and tail `<mission_steering_scope>` XML), browser viewport/telemetry (`BrowserViewportPreset`, `BrowserPageTelemetrySnapshot`), and user profile preferences.
 - Supplies deterministic formatting tokens, structured Markdown block parsing (`ConversationContentParser`: headings, paragraphs, lists, blockquotes, thematic breaks, code fences), LCS line-diff statistics (`ConversationContentParser+LineDiff`), and structural comparison primitives shared across runtime and inspector stores.
 
 ## 2. Hard Invariants & Boundaries

@@ -17,4 +17,6 @@ package enum WorkbenchAction: Sendable, Equatable {
     case submitCurrentPrompt(sessionID: UUID?)
     case clearSessionScopedState(sessionID: UUID)
     case requestProjectTrust(ProjectResourceConfig)
+    case setContextSteeringPolicy(sessionID: UUID, nodeID: String, mode: ContextNodeAccessMode?)
+    case clearContextSteeringScope(sessionID: UUID)
 }

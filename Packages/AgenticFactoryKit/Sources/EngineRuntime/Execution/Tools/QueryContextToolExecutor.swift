@@ -26,7 +26,31 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         static let unindexedNodePrefix = "    <node id=\""
         static let depthAttr = "\" tree_depth=\""
         static let categoryAttr = "\" category=\""
+        static let steeringFrozenNodePrefix = "Context node is frozen by mission steering scope and cannot be queried: "
+        static let steeringOutOfScopeNodePrefix = "Context node is outside active mission steering scope: "
         static let minScopedDepth = 0
+    }
+
+    private struct QueryParameters {
+        let rawNodeID: String?
+        let requestedDepth: Int
+        let includeAST: Bool
+    }
+
+    private struct SteeringContextFilter {
+        let scope: ContextSteeringScope?
+        let frozenNodeIDs: Set<String>
+        let allowedNodeIDs: Set<String>?
+
+        init(scope: ContextSteeringScope?, snapshot: ContextGraphSnapshot) {
+            self.scope = scope
+            self.frozenNodeIDs = scope?.resolvedFrozenNodeIDs(in: snapshot) ?? []
+            self.allowedNodeIDs = scope?.resolvedScopedContextNodeIDs(in: snapshot)
+        }
+
+        func isNodeAllowed(_ nodeID: String) -> Bool {
+            !frozenNodeIDs.contains(nodeID) && (allowedNodeIDs?.contains(nodeID) ?? true)
+        }
     }
 
     package let kind: AgentToolKind = .queryContext
@@ -69,28 +93,21 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
             default: true
         )
 
+        let params = QueryParameters(
+            rawNodeID: rawNodeID,
+            requestedDepth: requestedDepth,
+            includeAST: includeAST
+        )
+        let steeringFilter = SteeringContextFilter(scope: context.steeringScope, snapshot: snapshot)
+
         if let scopedSeeds = context.scopedContextNodeIDs {
-            let maxScopedDepth = min(
-                ContextGraphTokens.maxQueryDepth,
-                max(Tokens.minScopedDepth, context.maxScopedContextDepth ?? ContextGraphTokens.defaultQueryDepth)
+            return executeScopedQuery(
+                callID: callID,
+                scopedSeeds: scopedSeeds,
+                params: params,
+                steeringFilter: steeringFilter,
+                context: context
             )
-            let clampedDepth = min(requestedDepth, maxScopedDepth)
-            let boundary = Self.resolveScopedBoundary(
-                seedIdentifiers: scopedSeeds,
-                maxDepth: maxScopedDepth,
-                snapshot: snapshot
-            )
-            if let nodeID = rawNodeID, !nodeID.isEmpty {
-                return executeScopedNodeQuery(
-                    callID: callID,
-                    nodeID: nodeID,
-                    depth: clampedDepth,
-                    includeAST: includeAST,
-                    boundary: boundary,
-                    snapshot: snapshot
-                )
-            }
-            return executeScopedIndexQuery(callID: callID, seedNodes: boundary.seedNodes)
         }
 
         if let nodeID = rawNodeID, !nodeID.isEmpty {
@@ -99,10 +116,43 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
                 nodeID: nodeID,
                 depth: requestedDepth,
                 includeAST: includeAST,
+                steeringFilter: steeringFilter,
                 snapshot: snapshot
             )
         }
-        return executeIndexQuery(callID: callID, snapshot: snapshot)
+        return executeIndexQuery(callID: callID, snapshot: snapshot, steeringFilter: steeringFilter)
+    }
+
+    private func executeScopedQuery(
+        callID: String,
+        scopedSeeds: Set<String>,
+        params: QueryParameters,
+        steeringFilter: SteeringContextFilter,
+        context: AgentToolExecutionContext
+    ) -> AgentToolResult {
+        let snapshot = context.contextGraphSnapshot
+        let maxScopedDepth = min(
+            ContextGraphTokens.maxQueryDepth,
+            max(Tokens.minScopedDepth, context.maxScopedContextDepth ?? ContextGraphTokens.defaultQueryDepth)
+        )
+        let clampedDepth = min(params.requestedDepth, maxScopedDepth)
+        let boundary = Self.resolveScopedBoundary(
+            seedIdentifiers: scopedSeeds,
+            maxDepth: maxScopedDepth,
+            snapshot: snapshot,
+            steeringFilter: steeringFilter
+        )
+        if let nodeID = params.rawNodeID, !nodeID.isEmpty {
+            return executeScopedNodeQuery(
+                callID: callID,
+                nodeID: nodeID,
+                depth: clampedDepth,
+                includeAST: params.includeAST,
+                boundary: boundary,
+                snapshot: snapshot
+            )
+        }
+        return executeScopedIndexQuery(callID: callID, seedNodes: boundary.seedNodes)
     }
 
     private func executeScopedIndexQuery(
@@ -155,7 +205,11 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         return successResult(callID: callID, content: content)
     }
 
-    private func executeIndexQuery(callID: String, snapshot: ContextGraphSnapshot) -> AgentToolResult {
+    private func executeIndexQuery(
+        callID: String,
+        snapshot: ContextGraphSnapshot,
+        steeringFilter: SteeringContextFilter
+    ) -> AgentToolResult {
         var lines = [
             "\(AgentToolTokens.projectContextSliceOpenTagPrefix)\(ContextGraphXMLTokens.rootAttr)\(Tokens.defaultIndexRoot)\(ContextGraphXMLTokens.closeQuote)"
         ]
@@ -168,14 +222,17 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
             }
             lines.append(TechStackTokens.xmlTechStackCloseTag)
         }
-        for node in snapshot.orderedNodes {
+        for node in snapshot.orderedNodes where steeringFilter.isNodeAllowed(node.id) {
             lines.append(
                 "\(ContextGraphXMLTokens.nodePrefix)\(HarnessTokens.escapeXML(node.id))\(ContextGraphXMLTokens.kindAttr)\(node.kind.rawValue)\(ContextGraphXMLTokens.layerAttr)\(node.layer.rawValue)\(Tokens.depthAttr)\(node.treeDepth)\(ContextGraphXMLTokens.titleAttr)\(HarnessTokens.escapeXML(node.title))\(ContextGraphXMLTokens.itemSelfClose)"
             )
         }
-        if !snapshot.untrackedSwiftRelativePaths.isEmpty {
+        let visibleUntracked = snapshot.untrackedSwiftRelativePaths.filter {
+            steeringFilter.scope?.isReadAllowed(relativePath: $0, in: snapshot) ?? true
+        }
+        if !visibleUntracked.isEmpty {
             lines.append(Tokens.untrackedOpen)
-            for path in snapshot.untrackedSwiftRelativePaths {
+            for path in visibleUntracked {
                 lines
                     .append(
                         "\(ContextGraphXMLTokens.fileItemPrefix)\(HarnessTokens.escapeXML(path))\(ContextGraphXMLTokens.itemSelfClose)"
@@ -183,9 +240,10 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
             }
             lines.append(Tokens.untrackedClose)
         }
-        if !snapshot.unindexedNodeIDs.isEmpty {
+        let visibleUnindexed = snapshot.unindexedNodeIDs.filter { steeringFilter.isNodeAllowed($0) }
+        if !visibleUnindexed.isEmpty {
             lines.append(Tokens.unindexedOpen)
-            for id in snapshot.unindexedNodeIDs {
+            for id in visibleUnindexed {
                 lines
                     .append(
                         "\(Tokens.unindexedNodePrefix)\(HarnessTokens.escapeXML(id))\(ContextGraphXMLTokens.itemSelfClose)"
@@ -202,16 +260,24 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
         nodeID: String,
         depth: Int,
         includeAST: Bool,
+        steeringFilter: SteeringContextFilter,
         snapshot: ContextGraphSnapshot
     ) -> AgentToolResult {
         guard let targetNode = snapshot.resolveNode(matching: nodeID) else {
             return errorResult(callID: callID, content: "\(Tokens.nodeNotFoundPrefix)\(nodeID)")
         }
+        if steeringFilter.frozenNodeIDs.contains(targetNode.id) {
+            return errorResult(callID: callID, content: "\(Tokens.steeringFrozenNodePrefix)\(targetNode.id)")
+        }
+        if let allowedNodeIDs = steeringFilter.allowedNodeIDs, !allowedNodeIDs.contains(targetNode.id) {
+            return errorResult(callID: callID, content: "\(Tokens.steeringOutOfScopeNodePrefix)\(targetNode.id)")
+        }
         let content = Self.formatSliceResponse(
             target: targetNode,
             snapshot: snapshot,
             depth: depth,
-            includeAST: includeAST
+            includeAST: includeAST,
+            allowedNeighborIDs: steeringFilter.allowedNodeIDs
         )
         return successResult(callID: callID, content: content)
     }
@@ -236,11 +302,13 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
     private static func resolveScopedBoundary(
         seedIdentifiers: Set<String>,
         maxDepth: Int,
-        snapshot: ContextGraphSnapshot
+        snapshot: ContextGraphSnapshot,
+        steeringFilter: SteeringContextFilter
     ) -> (seedNodes: [ContextGraphNodeDescriptor], allowedNodeIDs: Set<String>) {
         var resolvedSeedIDs = Set<String>()
         for rawSeed in seedIdentifiers {
-            if let resolved = snapshot.resolveNode(matching: rawSeed) {
+            if let resolved = snapshot.resolveNode(matching: rawSeed),
+               steeringFilter.isNodeAllowed(resolved.id) {
                 resolvedSeedIDs.insert(resolved.id)
             }
         }
@@ -267,6 +335,7 @@ package struct QueryContextToolExecutor: AgentToolExecuting, Sendable {
             maxDepth: maxDepth,
             snapshot: snapshot
         )
-        return (seedNodes, Set(reachable.map(\.id)))
+        let allowed = Set(reachable.map(\.id).filter { steeringFilter.isNodeAllowed($0) })
+        return (seedNodes, allowed)
     }
 }

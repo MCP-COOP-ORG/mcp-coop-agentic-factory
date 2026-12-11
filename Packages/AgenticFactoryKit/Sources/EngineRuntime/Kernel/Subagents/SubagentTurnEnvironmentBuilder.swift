@@ -77,11 +77,16 @@ struct SubagentTurnEnvironmentBuilder: Sendable {
             liveGraph: liveGraph,
             contextGraphMode: request.parentContext.contextGraphMode
         )
-        let scopedNodes = workingContextTracker.scopedNodeIDs(
+        let rawScopedNodes = workingContextTracker.scopedNodeIDs(
             sessionID: sessionID,
             actorTag: targetAgent,
             additionalNodeIDs: resolvedSeedNodes,
             resetContext: false
+        )
+        let scopedNodes = Self.effectiveScopedNodeIDs(
+            for: rawScopedNodes,
+            steeringScope: request.parentContext.steeringScope,
+            in: liveGraph
         )
         let subagentToolContext = makeChildToolContext(
             request: request,
@@ -89,9 +94,7 @@ struct SubagentTurnEnvironmentBuilder: Sendable {
             scopedNodes: scopedNodes,
             allowedReadOnlySkillDirectoryPaths: promptOutput.allowedReadOnlySkillDirectoryPaths
         )
-        let loadedMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
-            sessionID: sessionID, actorTag: targetAgent, artifactStore: kernel.artifactStore
-        )) ?? []
+        let chatMessages = await loadInitialChatMessages(request: request, liveGraph: liveGraph)
         return PreparedSubagentExecution(
             sessionSnapshot: sessionSnapshot,
             subagentAuthority: request.effectiveAuthority,
@@ -100,9 +103,28 @@ struct SubagentTurnEnvironmentBuilder: Sendable {
             promptOutput: promptOutput,
             subagentToolContext: subagentToolContext,
             subagentDispatcher: makeChildToolDispatcher(request: request, recursiveOrchestrator: recursiveOrchestrator),
-            chatMessages: loadedMessages.isEmpty
-                ? [LLMChatMessage(role: .user, content: request.formattedBrief)] : loadedMessages
+            chatMessages: chatMessages
         )
+    }
+
+    private func loadInitialChatMessages(
+        request: SubagentTurnPreparationRequest,
+        liveGraph: ContextGraphSnapshot
+    ) async -> [LLMChatMessage] {
+        let loadedMessages = await (try? kernel.catalogService.loadActiveLLMConversationMessages(
+            sessionID: request.parentContext.sessionID,
+            actorTag: request.targetAgent,
+            artifactStore: kernel.artifactStore
+        )) ?? []
+        guard loadedMessages.isEmpty else {
+            return loadedMessages
+        }
+        let initialBrief = Self.effectiveBrief(
+            request.formattedBrief,
+            steeringScope: request.parentContext.steeringScope,
+            in: liveGraph
+        )
+        return [LLMChatMessage(role: .user, content: initialBrief)]
     }
 
     private func compilePromptAndMCP(
@@ -157,8 +179,42 @@ struct SubagentTurnEnvironmentBuilder: Sendable {
             maxScopedContextDepth: request.roleSpec.maxContextGraphDepth,
             localPermissionMode: request.parentContext.localPermissionMode,
             blocksMutatingTools: request.parentContext.blocksMutatingTools,
-            userGoalSummary: request.delegationRequest.objective
+            userGoalSummary: request.delegationRequest.objective,
+            steeringScope: request.parentContext.steeringScope
         )
+    }
+
+    static func effectiveScopedNodeIDs(
+        for childScopedNodes: Set<String>,
+        steeringScope: ContextSteeringScope?,
+        in snapshot: ContextGraphSnapshot
+    ) -> Set<String> {
+        guard let steeringScope, !steeringScope.isEmpty else {
+            return childScopedNodes
+        }
+        let frozenIDs = steeringScope.resolvedFrozenNodeIDs(in: snapshot)
+        let allowedIDs = steeringScope.resolvedScopedContextNodeIDs(in: snapshot)
+        return childScopedNodes.filter { rawNodeID in
+            let canonicalID = snapshot.resolveNode(matching: rawNodeID)?.id ?? rawNodeID
+            guard !frozenIDs.contains(canonicalID) else {
+                return false
+            }
+            if let allowedIDs, !snapshot.isEmpty {
+                return allowedIDs.contains(canonicalID)
+            }
+            return true
+        }
+    }
+
+    private static func effectiveBrief(
+        _ brief: String,
+        steeringScope: ContextSteeringScope?,
+        in snapshot: ContextGraphSnapshot
+    ) -> String {
+        guard let steeringXML = steeringScope?.renderTailXML(in: snapshot) else {
+            return brief
+        }
+        return "\(brief)\(AgentToolTokens.paragraphSeparator)\(steeringXML)"
     }
 
     private func makeChildToolDispatcher(

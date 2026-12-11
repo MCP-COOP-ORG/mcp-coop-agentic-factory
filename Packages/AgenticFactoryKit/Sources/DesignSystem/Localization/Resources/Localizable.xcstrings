@@ -7087,6 +7087,23 @@
         }
       }
     },
+    "orchestration.context.node.activeAgentsFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agents: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Агенты: %lld"
+          }
+        }
+      }
+    },
     "orchestration.context.node.filesAndTests": {
       "extractionState": "manual",
       "localizations": {
@@ -7100,6 +7117,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файлы и тесты (%lld)"
+          }
+        }
+      }
+    },
+    "orchestration.context.node.handoffTouchesFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handoffs: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хэндоффы: %lld"
           }
         }
       }
@@ -7219,6 +7253,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Срез: %lld ток"
+          }
+        }
+      }
+    },
+    "orchestration.context.node.steeringDefault": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию"
+          }
+        }
+      }
+    },
+    "orchestration.context.node.steeringFreeze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заморожен"
+          }
+        }
+      }
+    },
+    "orchestration.context.node.steeringRead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтение"
+          }
+        }
+      }
+    },
+    "orchestration.context.node.steeringTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mission Scope"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим доступа"
+          }
+        }
+      }
+    },
+    "orchestration.context.node.steeringWrite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись"
           }
         }
       }
@@ -19479,6 +19598,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отправить сообщение"
+          }
+        }
+      }
+    },
+    "workspace.prompt.steeringScope.clearTooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear context steering scope"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить скоуп узлов контекста"
+          }
+        }
+      }
+    },
+    "workspace.prompt.steeringScope.freezeCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заморожен %lld"
+          }
+        }
+      }
+    },
+    "workspace.prompt.steeringScope.readCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтение %lld"
+          }
+        }
+      }
+    },
+    "workspace.prompt.steeringScope.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scope: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скоуп: %lld"
+          }
+        }
+      }
+    },
+    "workspace.prompt.steeringScope.writeCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись %lld"
           }
         }
       }

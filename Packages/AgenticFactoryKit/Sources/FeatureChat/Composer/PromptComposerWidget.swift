@@ -15,6 +15,7 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
 
     @Environment(PromptComposerStore.self) private var composerStore
     @Environment(ChatSessionStore.self) private var chatSession
+    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
     @Environment(WorkbenchEventDispatcher.self) private var dispatcher: WorkbenchEventDispatcher?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
@@ -36,6 +37,19 @@ package struct PromptComposerWidget<LeadingControlAccessory: View>: View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
             if let maxImages = composerStore.attachmentLimitExceededCount {
                 attachmentLimitNotice(maxImages: maxImages)
+            }
+
+            if let sessionID = workspaceContext?.selectedSessionID {
+                let steeringScope = workspaceContext?.steeringScope(for: sessionID) ?? .empty
+                if !steeringScope.isEmpty {
+                    PromptComposerSteeringBarView(
+                        steeringScope: steeringScope,
+                        languageManager: languageManager,
+                        onClear: {
+                            dispatcher?.dispatch(.clearContextSteeringScope(sessionID: sessionID))
+                        }
+                    )
+                }
             }
 
             PromptComposerEditorHostView(

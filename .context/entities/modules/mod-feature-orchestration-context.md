@@ -5,7 +5,7 @@ title: "FeatureOrchestration — Context"
 summary: "Interactive Context Graph Mission Map canvas with SIMD2 Barnes-Hut/Collide/Radial physics, 3 lenses, matte ambient-shadow nodes, Animatable camera, trackpad scroll monitor, and two-level controls."
 layer: "Features"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-11"
 unit: "FeatureOrchestration"
 execution: "main-actor"
 visibility: "package"
@@ -24,6 +24,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphLayoutEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphNodePopoverView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphScrollWheelMonitor.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphSteeringSelectorView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureOrchestration/Context/ContextGraphWidget.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/FeaturesTests/ContextGraphLayoutEngineTests.swift"
@@ -42,8 +43,8 @@ relations:
 Interactive `@MainActor` visualization of the `.context/` v3.0 knowledge graph built on a zero-dependency SIMD2 Barnes-Hut + Spring + Collide + Radial layout engine and native SwiftUI Canvas over `theme.surfaceContent`.
 
 ## 1. Architectural Role
-- Renders the interactive graph canvas (`ContextGraphCanvasRenderer` + `ContextGraphCanvasRenderer+Nodes`) with matte ambient-shadow nodes, directed arrowheads, 3 lenses (`Architecture`, `Tokens`, `Health & Live`), LOD label fading (`24`-char truncation), persistent pinning, `Animatable` camera transitions (`AnimatedContextGraphCanvas`), and a bounded `NSViewRepresentable` scroll-wheel monitor (`ContextGraphScrollWheelMonitor`).
-- Implements progressive disclosure via a debounced liquid glass `DSPopoverContainer` hover tooltip, a native `.popover` Node Passport (`Open in Obsidian`, `Local Focus`, `@Mention`), a floating camera mini-bar (`ContextGraphCanvasMiniBarView`: `Zoom Out`, `Fit`, `Zoom In`), and a trailing card-footer bar (`ContextGraphFooterControlBarView`: Lens, Filter, Issues, Depth `1..4`/`All`, `Reset & Refresh`).
+- Renders the interactive graph canvas (`ContextGraphCanvasRenderer` + `ContextGraphCanvasRenderer+Nodes`) with matte ambient-shadow nodes, semantic `ContextNodeAccessMode` steering rings, `Health & Live` active actor and handoff touch badges, directed arrowheads, 3 lenses (`Architecture`, `Tokens`, `Health & Live`), LOD label fading (`24`-char truncation), persistent pinning, `Animatable` camera transitions (`AnimatedContextGraphCanvas`), and a bounded `NSViewRepresentable` scroll-wheel monitor (`ContextGraphScrollWheelMonitor`).
+- Implements progressive disclosure via a debounced liquid glass `DSPopoverContainer` hover tooltip, a native `.popover` Node Passport (`ContextGraphSteeringSelectorView` for `Default`/`Write`/`Read`/`Freeze`, `Open in Obsidian`, `Local Focus`, `@Mention`), a floating camera mini-bar (`ContextGraphCanvasMiniBarView`: `Zoom Out`, `Fit`, `Zoom In`), and a trailing card-footer bar (`ContextGraphFooterControlBarView`: Lens, Filter, Issues, Depth `1..4`/`All`, `Reset & Refresh`).
 
 ## 2. Hard Invariants & Boundaries
 - Zero `Engine*`, `PlatformServices`, or `SettingsStore` imports; delegates Obsidian opening and graph refresh/reset to `OrchestrationStore` and `@Mention` insertion to `PromptComposerStore`.

@@ -58,6 +58,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentActivityLoggerAndClearWatermarkTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentKernelLifecycleAndUndoTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/AgentKernelMultiSessionIsolationTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/ContextSteeringEnforcementTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/GroupChatProjectionTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HandoffAuthorVerifierAndWatchdogTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/HarnessControlDeckRuntimeTests.swift"

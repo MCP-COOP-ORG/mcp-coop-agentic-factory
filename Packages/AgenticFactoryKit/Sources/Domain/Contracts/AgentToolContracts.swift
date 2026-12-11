@@ -35,6 +35,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
     package let userGoalSummary: String
     /// Статус прохождения фазы верификации активного детерминированного воркфлоу.
     package let workflowVerificationState: WorkflowVerificationState
+    /// Контекстный скоуп миссии (`writable` / `readOnly` / `frozen`) для ограничения доступа инструментов.
+    package let steeringScope: ContextSteeringScope?
 
     package init(
         sessionID: UUID = UUID(),
@@ -52,7 +54,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
         localPermissionMode: AgentLocalPermissionMode = .defaultValue,
         blocksMutatingTools: Bool = false,
         userGoalSummary: String = "",
-        workflowVerificationState: WorkflowVerificationState = .notApplicable
+        workflowVerificationState: WorkflowVerificationState = .notApplicable,
+        steeringScope: ContextSteeringScope? = nil
     ) {
         self.sessionID = sessionID
         self.actorTag = actorTag
@@ -70,6 +73,7 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
         self.blocksMutatingTools = blocksMutatingTools
         self.userGoalSummary = userGoalSummary
         self.workflowVerificationState = workflowVerificationState
+        self.steeringScope = steeringScope
     }
 
     private func copy(
@@ -101,7 +105,8 @@ package struct AgentToolExecutionContext: Sendable, Equatable {
             localPermissionMode: localPermissionMode ?? self.localPermissionMode,
             blocksMutatingTools: blocksMutatingTools ?? self.blocksMutatingTools,
             userGoalSummary: userGoalSummary ?? self.userGoalSummary,
-            workflowVerificationState: workflowVerificationState ?? self.workflowVerificationState
+            workflowVerificationState: workflowVerificationState ?? self.workflowVerificationState,
+            steeringScope: steeringScope
         )
     }
 

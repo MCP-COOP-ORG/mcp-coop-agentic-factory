@@ -5,7 +5,7 @@ title: "Presentation State"
 summary: "Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-12-09"
+updated_at: "2026-12-11"
 unit: "PresentationState"
 execution: "main-actor"
 visibility: "package"
@@ -43,6 +43,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/PresentationPreviewSeeds.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ChatAnchorRailModel.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ContextGraphProjectionEngine.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ContextGraphSteeringModels.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ModelMetadataEditorModels.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/ModelReadinessProjection.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/Projections/PipelineAgentTreeProjection.swift"
@@ -84,6 +85,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatConveyorQueueTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ChatTimelineFeaturesStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ContextGraphProjectionEngineTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ContextSteeringStateTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsAndWorkbenchContainerTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsClearAndErrorFormatterTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/DiagnosticsStoreBrowserTests.swift"
@@ -133,7 +135,7 @@ relations:
 Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds.
 
 ## 1. Architectural Role
-- Houses `AppWorkspaceContext` (SSOT for selected project/session/actor, Micro-VM readiness, and `runningSessionIDs`), `WorkbenchEventDispatcher` (single UDF `reduce(RuntimeDomainEvent)` / `dispatch(WorkbenchAction)` hub including `.updateRunningSessions`), `ProjectsStore`, `ChatSessionStore`, `PromptComposerStore`, `OrchestrationStore` (backed by 4 cohesive `OrchestrationSubStates` and 4 ISP sub-ports), `SourceControlStore`, `DiagnosticsStore`, `BrowserSessionStore`, `SettingsStore`, `ModalRouter`, and pure UI-only `Projections/`.
+- Houses `AppWorkspaceContext` (SSOT for selected project/session/actor, Micro-VM readiness, `runningSessionIDs`, and session-scoped `steeringScopeBySessionID`), `WorkbenchEventDispatcher` (single UDF `reduce(RuntimeDomainEvent)` / `dispatch(WorkbenchAction)` hub including `.updateRunningSessions`, `.setContextSteeringPolicy`, and `.clearContextSteeringScope`), `ProjectsStore`, `ChatSessionStore`, `PromptComposerStore`, `OrchestrationStore` (backed by 4 cohesive `OrchestrationSubStates` and 4 ISP sub-ports), `SourceControlStore`, `DiagnosticsStore`, `BrowserSessionStore`, `SettingsStore`, `ModalRouter`, and pure UI-only `Projections/` (including `ContextGraphNodeSteeringOverlay`).
 - Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, coalesces duplicate escalation IDs with `hasPendingEscalation(id:)` and targeted `cancelEscalation(id:)` in `ModalRouter` (including `.projectTrust` lifecycle hooks `onProjectAddedUntrusted`, `onProjectTrusted`, and `onProjectRemoved` wired in `WorkbenchStateContainer`), and supplies instant `.previewMock` factories.
 
 ## 2. Hard Invariants & Boundaries

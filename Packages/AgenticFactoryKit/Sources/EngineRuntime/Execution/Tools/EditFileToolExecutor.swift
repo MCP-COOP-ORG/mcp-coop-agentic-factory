@@ -12,6 +12,7 @@ import SystemHarness
 package struct EditFileToolExecutor: AgentToolExecuting, Sendable {
     private enum Tokens {
         static let fileNotFoundPrefix = "Target file does not exist or cannot be read: "
+        static let steeringWriteBlockedPrefix = "Access denied: path is outside writable mission steering scope: "
         static let targetNotFoundPrefix = "Exact target block was not found in "
         static let targetNotFoundHint = ". Re-read the file with read_file to verify exact whitespace."
         static let editFailedPrefix = "Failed to save edited file: "
@@ -37,52 +38,71 @@ package struct EditFileToolExecutor: AgentToolExecuting, Sendable {
         argumentsJSON: String,
         context: AgentToolExecutionContext
     ) async -> AgentToolResult {
-        await withDecodedArguments(callID: callID,
-                                   argumentsJSON: argumentsJSON) { args throws(AgentToolValidationError) in
-            let target = try AgentToolArgumentDecoder.requireString(AgentToolTokens.targetParam, in: args)
-            let replacement = try AgentToolArgumentDecoder.requireString(
-                AgentToolTokens.replacementParam,
-                in: args,
-                allowEmpty: true
+        await withDecodedArguments(
+            callID: callID,
+            argumentsJSON: argumentsJSON
+        ) { args throws(AgentToolValidationError) in
+            try executeDecodedEdit(callID: callID, args: args, context: context)
+        }
+    }
+
+    private func executeDecodedEdit(
+        callID: String,
+        args: [String: Any],
+        context: AgentToolExecutionContext
+    ) throws(AgentToolValidationError) -> AgentToolResult {
+        let target = try AgentToolArgumentDecoder.requireString(AgentToolTokens.targetParam, in: args)
+        let replacement = try AgentToolArgumentDecoder.requireString(
+            AgentToolTokens.replacementParam,
+            in: args,
+            allowEmpty: true
+        )
+        let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
+            in: args,
+            intent: .write,
+            context: context,
+            boundaryValidator: boundaryValidator
+        )
+
+        if let relativePath = resolved.relativeWorkspacePath,
+           let steeringScope = context.steeringScope,
+           !steeringScope.isWriteAllowed(relativePath: relativePath, in: context.contextGraphSnapshot) {
+            return errorResult(
+                callID: callID,
+                content: "\(Tokens.steeringWriteBlockedPrefix)\(relativePath)"
             )
-            let resolved = try AgentToolArgumentDecoder.resolveValidatedPathParameter(
-                in: args,
-                intent: .write,
-                context: context,
-                boundaryValidator: boundaryValidator
+        }
+
+        guard let existingContent = try? String(contentsOf: resolved.canonicalURL, encoding: .utf8) else {
+            return errorResult(callID: callID, content: "\(Tokens.fileNotFoundPrefix)\(resolved.rawPath)")
+        }
+
+        guard existingContent.contains(target) else {
+            return errorResult(
+                callID: callID,
+                content: "\(Tokens.targetNotFoundPrefix)\(resolved.rawPath)\(Tokens.targetNotFoundHint)"
             )
+        }
 
-            guard let existingContent = try? String(contentsOf: resolved.canonicalURL, encoding: .utf8) else {
-                return errorResult(callID: callID, content: "\(Tokens.fileNotFoundPrefix)\(resolved.rawPath)")
+        let updatedContent = existingContent.replacingOccurrences(of: target, with: replacement)
+        do {
+            try Data(updatedContent.utf8).write(to: resolved.canonicalURL, options: .atomic)
+            if let relativePath = resolved.relativeWorkspacePath {
+                readCacheStore?.invalidateFile(sessionID: context.sessionID, relativePath: relativePath)
             }
+            let displayPath = resolved.relativeWorkspacePath ?? resolved.rawPath
+            let modifiedPaths = resolved.relativeWorkspacePath.map { [$0] } ?? []
 
-            guard existingContent.contains(target) else {
-                return errorResult(
-                    callID: callID,
-                    content: "\(Tokens.targetNotFoundPrefix)\(resolved.rawPath)\(Tokens.targetNotFoundHint)"
-                )
-            }
-
-            let updatedContent = existingContent.replacingOccurrences(of: target, with: replacement)
-            do {
-                try Data(updatedContent.utf8).write(to: resolved.canonicalURL, options: .atomic)
-                if let relativePath = resolved.relativeWorkspacePath {
-                    readCacheStore?.invalidateFile(sessionID: context.sessionID, relativePath: relativePath)
-                }
-                let displayPath = resolved.relativeWorkspacePath ?? resolved.rawPath
-                let modifiedPaths = resolved.relativeWorkspacePath.map { [$0] } ?? []
-
-                return successResult(
-                    callID: callID,
-                    content: "\(Tokens.editSuccessPrefix)\(displayPath)",
-                    modifiedRelativePaths: modifiedPaths
-                )
-            } catch {
-                return errorResult(
-                    callID: callID,
-                    content: "\(Tokens.editFailedPrefix)\(resolved.rawPath)\(Tokens.editFailedReasonOpen)\(error.localizedDescription)\(Tokens.editFailedSuffix)"
-                )
-            }
+            return successResult(
+                callID: callID,
+                content: "\(Tokens.editSuccessPrefix)\(displayPath)",
+                modifiedRelativePaths: modifiedPaths
+            )
+        } catch {
+            return errorResult(
+                callID: callID,
+                content: "\(Tokens.editFailedPrefix)\(resolved.rawPath)\(Tokens.editFailedReasonOpen)\(error.localizedDescription)\(Tokens.editFailedSuffix)"
+            )
         }
     }
 }

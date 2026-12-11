@@ -62,6 +62,7 @@ package struct AgentKernelOnlineTurnRequest: Sendable {
     package var projectID: UUID?
     package var projectName: String
     package var existingChangedFiles: [AgentChangedFileItem]
+    package var steeringScope: ContextSteeringScope?
 
     package init(
         sessionID: UUID,
@@ -88,7 +89,8 @@ package struct AgentKernelOnlineTurnRequest: Sendable {
         rateLimitMode: AgentAPIRateLimitMode = .unlimited,
         projectID: UUID? = nil,
         projectName: String = SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
-        existingChangedFiles: [AgentChangedFileItem] = []
+        existingChangedFiles: [AgentChangedFileItem] = [],
+        steeringScope: ContextSteeringScope? = nil
     ) {
         self.sessionID = sessionID
         self.turnID = turnID
@@ -115,6 +117,7 @@ package struct AgentKernelOnlineTurnRequest: Sendable {
         self.projectID = projectID
         self.projectName = projectName
         self.existingChangedFiles = existingChangedFiles
+        self.steeringScope = steeringScope
     }
 }
 

@@ -45,6 +45,13 @@ package extension AppStrings {
             static let footerIssuesFormat = "orchestration.context.footer.issuesFormat"
             static let footerDepthTooltipFormat = "orchestration.context.footer.depthTooltipFormat"
             static let footerResetAndRefreshTooltip = "orchestration.context.footer.resetAndRefreshTooltip"
+            static let nodeSteeringTitle = "orchestration.context.node.steeringTitle"
+            static let nodeSteeringDefault = "orchestration.context.node.steeringDefault"
+            static let nodeSteeringWrite = "orchestration.context.node.steeringWrite"
+            static let nodeSteeringRead = "orchestration.context.node.steeringRead"
+            static let nodeSteeringFreeze = "orchestration.context.node.steeringFreeze"
+            static let nodeHandoffTouchesFormat = "orchestration.context.node.handoffTouchesFormat"
+            static let nodeActiveAgentsFormat = "orchestration.context.node.activeAgentsFormat"
         }
 
         private enum Defaults {
@@ -229,6 +236,34 @@ package extension AppStrings {
 
         package static func footerResetAndRefreshTooltip(manager: LanguageManager = .shared) -> String {
             AppStrings.tr(Keys.footerResetAndRefreshTooltip, manager: manager)
+        }
+
+        package static func nodeSteeringTitle(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.nodeSteeringTitle, manager: manager)
+        }
+
+        package static func nodeSteeringDefault(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.nodeSteeringDefault, manager: manager)
+        }
+
+        package static func nodeSteeringWrite(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.nodeSteeringWrite, manager: manager)
+        }
+
+        package static func nodeSteeringRead(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.nodeSteeringRead, manager: manager)
+        }
+
+        package static func nodeSteeringFreeze(manager: LanguageManager = .shared) -> String {
+            AppStrings.tr(Keys.nodeSteeringFreeze, manager: manager)
+        }
+
+        package static func nodeHandoffTouches(_ count: Int, manager: LanguageManager = .shared) -> String {
+            AppStrings.trFormat(Keys.nodeHandoffTouchesFormat, manager: manager, count)
+        }
+
+        package static func nodeActiveAgents(_ count: Int, manager: LanguageManager = .shared) -> String {
+            AppStrings.trFormat(Keys.nodeActiveAgentsFormat, manager: manager, count)
         }
     }
 }

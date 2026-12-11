@@ -14,6 +14,7 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
     private enum Tokens {
         static let fileNotFoundPrefix = "File not found or unreadable at path: "
         static let protectedPathBlockedPrefix = "Access denied: protected or secret path cannot be read via read_file: "
+        static let steeringReadBlockedPrefix = "Access denied: path is frozen by active mission steering scope: "
         static let emptyFileNotice = "[Empty file]"
         static let rangeHeaderPrefix = "Showing lines "
         static let rangeHeaderInfix = "-"
@@ -71,6 +72,15 @@ package struct ReadFileToolExecutor: AgentToolExecuting, Sendable {
             return errorResult(
                 callID: callID,
                 content: "\(Tokens.protectedPathBlockedPrefix)\(resolved.rawPath)"
+            )
+        }
+
+        if let relativePath = resolved.relativeWorkspacePath,
+           let steeringScope = context.steeringScope,
+           !steeringScope.isReadAllowed(relativePath: relativePath, in: context.contextGraphSnapshot) {
+            return errorResult(
+                callID: callID,
+                content: "\(Tokens.steeringReadBlockedPrefix)\(relativePath)"
             )
         }
 

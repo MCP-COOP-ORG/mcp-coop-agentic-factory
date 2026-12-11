@@ -20,6 +20,7 @@ extension LiveChatAndComposerPorts {
         let mcpSnapshots: [MCPServerSessionSnapshot]
         let changedFiles: [AgentChangedFileItem]
         let fallbackProjects: [ProjectResourceConfig]
+        let steeringScope: ContextSteeringScope
     }
 
     static func captureTurnUISnapshot(
@@ -29,6 +30,7 @@ extension LiveChatAndComposerPorts {
         let workbench = coordinator.workbench
         let isSelected = workbench?.projects.selectedSessionID == sessionID
         let fallbackProjects = workbench?.projects.projects ?? []
+        let steeringScope = workbench?.context.steeringScope(for: sessionID) ?? .empty
         guard isSelected, let workbench else {
             return TurnUISnapshot(
                 harnessCatalog: nil,
@@ -38,7 +40,8 @@ extension LiveChatAndComposerPorts {
                 contextGraph: nil,
                 mcpSnapshots: [],
                 changedFiles: [],
-                fallbackProjects: fallbackProjects
+                fallbackProjects: fallbackProjects,
+                steeringScope: steeringScope
             )
         }
         return TurnUISnapshot(
@@ -49,7 +52,8 @@ extension LiveChatAndComposerPorts {
             contextGraph: workbench.orchestration.contextGraph,
             mcpSnapshots: Array(workbench.orchestration.mcpSnapshotsByServerID.values),
             changedFiles: workbench.sourceControl.changedFiles,
-            fallbackProjects: fallbackProjects
+            fallbackProjects: fallbackProjects,
+            steeringScope: steeringScope
         )
     }
 

@@ -57,7 +57,7 @@ Configure reusable rules, skills, lifecycle hooks, and live external tool server
 
 ### 04 · Context Graph, Telemetry & Evals
 Eliminate blind `grep` loops, maximize server KV-cache hits, verify models before trusting them, and prevent quality regressions.
-- **[Context Graph Mission Map](04-context-and-telemetry/context-graph-mission-map.md)** — Interactive force-directed canvas with 3 lenses (`Architecture`, `Tokens`, `Health & Live`), 3-stage progressive retrieval, 12-contour self-validation, Live Radar pulses, and Obsidian sync.
+- **[Context Graph Mission Map](04-context-and-telemetry/context-graph-mission-map.md)** — Interactive force-directed canvas with 3 lenses (`Architecture`, `Tokens`, `Health & Live`), **Visual Steering** (`Write` / `Read` / `Freeze` pre-action boundaries with live Blast-Radius badges), 3-stage progressive retrieval, 12-contour self-validation, Live Radar pulses, and Obsidian sync.
 - **[Caching, Quotas & Telemetry Observatory](04-context-and-telemetry/caching-quotas-and-telemetry.md)** — 5-contour KV-cache engine, 3-zone Telemetry Observatory, `N+1` overlapping turn split charts, concentric `RPM`/`TPM`/`RPD` quota rings, UTC daily rollover, and OpenTelemetry JSONL ledgers.
 - **[Model Readiness Probes & Eval Cases](04-context-and-telemetry/model-readiness-and-evals.md)** — Save-gated capability probes (`Thinking` / `Decision` / `Execution`), secret-redacted Golden Dataset capture (`Undo`, Foreman loops, tool errors, manual flags), Settings management, and A/B model benchmarking via `make eval`.
 

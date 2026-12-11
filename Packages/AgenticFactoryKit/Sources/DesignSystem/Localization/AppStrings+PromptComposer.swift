@@ -32,6 +32,11 @@ package extension AppStrings {
             static let queueButtonTitleKey = "workspace.prompt.queueButtonTitle"
             static let queueButtonTooltipKey = "workspace.prompt.queueButtonTooltip"
             static let queueButtonCountTooltipKey = "workspace.prompt.queueButtonCountTooltip"
+            static let steeringScopeTitleKey = "workspace.prompt.steeringScope.title"
+            static let steeringScopeWriteCountKey = "workspace.prompt.steeringScope.writeCount"
+            static let steeringScopeReadCountKey = "workspace.prompt.steeringScope.readCount"
+            static let steeringScopeFreezeCountKey = "workspace.prompt.steeringScope.freezeCount"
+            static let steeringScopeClearTooltipKey = "workspace.prompt.steeringScope.clearTooltip"
         }
 
         package static func placeholder(manager: LanguageManager? = nil) -> String {
@@ -150,6 +155,26 @@ package extension AppStrings {
                 return trFormat(Tokens.queueButtonCountTooltipKey, manager: manager, Int64(queuedCount))
             }
             return tr(Tokens.queueButtonTooltipKey, manager: manager)
+        }
+
+        package static func steeringScopeTitle(nodeCount: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.steeringScopeTitleKey, manager: manager, Int64(nodeCount))
+        }
+
+        package static func steeringScopeWriteCount(_ count: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.steeringScopeWriteCountKey, manager: manager, Int64(count))
+        }
+
+        package static func steeringScopeReadCount(_ count: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.steeringScopeReadCountKey, manager: manager, Int64(count))
+        }
+
+        package static func steeringScopeFreezeCount(_ count: Int, manager: LanguageManager? = nil) -> String {
+            trFormat(Tokens.steeringScopeFreezeCountKey, manager: manager, Int64(count))
+        }
+
+        package static func steeringScopeClearTooltip(manager: LanguageManager? = nil) -> String {
+            tr(Tokens.steeringScopeClearTooltipKey, manager: manager)
         }
     }
 }

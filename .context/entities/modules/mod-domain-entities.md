@@ -61,6 +61,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DomainTests/CatalogsAndRoutingTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ChatConveyorModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ChatTimelineDomainTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/ContextSteeringScopeTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/DiffAndChangeTreeTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/EvalDomainModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/EvalJudgeAndSafetyModelsTests.swift"

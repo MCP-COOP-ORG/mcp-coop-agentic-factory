@@ -15,6 +15,8 @@ package struct ContextGraphWidget: View {
     }
 
     @Environment(OrchestrationStore.self) private var orchestrationStore
+    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
+    @Environment(DiagnosticsStore.self) private var diagnosticsStore: DiagnosticsStore?
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
     @Environment(\.theme) private var theme
 
@@ -57,8 +59,16 @@ package struct ContextGraphWidget: View {
 
     private func graphContent(graph: ContextGraphSnapshot) -> some View {
         let scene = orchestrationStore.projectedContextGraph
+        let steeringScope = workspaceContext?.steeringScope(for: workspaceContext?.selectedSessionID) ?? .empty
+        let nodeOverlaysByID = ContextGraphProjectionEngine.projectOverlays(
+            for: scene,
+            in: graph,
+            steeringScope: steeringScope,
+            activeAgentsByNodeID: buildActiveAgentsByNodeID(),
+            handoffTouchCountByNodeID: buildHandoffTouchCountByNodeID(graph: graph)
+        )
         return ZStack {
-            canvasView(scene: scene)
+            canvasView(scene: scene, nodeOverlaysByID: nodeOverlaysByID)
 
             if scene.visibleNodes.isEmpty {
                 filteredEmptyState
@@ -75,6 +85,7 @@ package struct ContextGraphWidget: View {
             ContextGraphSelectionPopoverHostView(
                 scene: scene,
                 graph: graph,
+                nodeOverlaysByID: nodeOverlaysByID,
                 selectedNodeID: $selectedNodeID,
                 overlayState: overlayState,
                 pinnedNodeIDs: pinnedNodeIDs,
@@ -121,16 +132,81 @@ package struct ContextGraphWidget: View {
 
     // MARK: - Верхний левый статус-оверлей
 
-    private func canvasView(scene: ContextGraphProjectedScene) -> some View {
+    private func canvasView(
+        scene: ContextGraphProjectedScene,
+        nodeOverlaysByID: [String: ContextGraphNodeSteeringOverlay]
+    ) -> some View {
         ContextGraphCanvasView(
             scene: scene,
             lens: orchestrationStore.contextGraphLens,
             selectedNodeID: $selectedNodeID,
             overlayState: overlayState,
             pinnedNodeIDs: $pinnedNodeIDs,
+            nodeOverlaysByID: nodeOverlaysByID,
             cameraCommand: cameraCommand
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func buildActiveAgentsByNodeID() -> [String: [AgentActorTag]] {
+        var result: [String: [AgentActorTag]] = [:]
+        for (actorTag, lifecycle) in orchestrationStore.subagentLifecycleStates where lifecycle == .working {
+            let workingContext = orchestrationStore.subagentWorkingContexts[actorTag] ?? .empty
+            let nodeIDs = workingContext.queriedNodeIDs.isEmpty
+                ? workingContext.recommendedNodeIDs
+                : workingContext.queriedNodeIDs
+            for nodeID in nodeIDs {
+                result[nodeID, default: []].append(actorTag)
+            }
+        }
+        let liveActivity = orchestrationStore.contextGraphLiveActivity
+        for nodeID in liveActivity.activeNodeIDs {
+            if let actorTag = liveActivity.lastAccessedByActor[nodeID] {
+                result[nodeID, default: []].append(actorTag)
+            }
+        }
+        return result
+    }
+
+    private func buildHandoffTouchCountByNodeID(graph: ContextGraphSnapshot) -> [String: Int] {
+        var nodeIDsByPath: [String: [String]] = [:]
+        for node in graph.orderedNodes {
+            for rawPath in node.sourceFiles + node.testFiles {
+                let canonical = ContextSteeringScope.canonicalRelativePath(rawPath)
+                if !canonical.isEmpty {
+                    nodeIDsByPath[canonical, default: []].append(node.id)
+                }
+            }
+        }
+        guard !nodeIDsByPath.isEmpty else { return [:] }
+        var counts: [String: Int] = [:]
+        for workingContext in orchestrationStore.subagentWorkingContexts.values {
+            let paths = workingContext.touchedFiles.map(\.relativePath)
+            accumulateTouchCounts(paths: paths, nodeIDsByPath: nodeIDsByPath, into: &counts)
+        }
+        if let envelopes = diagnosticsStore?.loadedHandoffEnvelopesByID.values {
+            for envelope in envelopes {
+                let paths = Set(
+                    envelope.modifiedRelativePaths
+                        + envelope.exactAnchors.map(\.relativePath)
+                )
+                accumulateTouchCounts(paths: paths, nodeIDsByPath: nodeIDsByPath, into: &counts)
+            }
+        }
+        return counts
+    }
+
+    private func accumulateTouchCounts(
+        paths: some Sequence<String>,
+        nodeIDsByPath: [String: [String]],
+        into counts: inout [String: Int]
+    ) {
+        for rawPath in paths {
+            let canonical = ContextSteeringScope.canonicalRelativePath(rawPath)
+            for nodeID in nodeIDsByPath[canonical, default: []] {
+                counts[nodeID, default: 0] += 1
+            }
+        }
     }
 
     private var filteredEmptyState: some View {
@@ -263,6 +339,7 @@ private struct ContextGraphSelectionPopoverHostView: View {
 
     let scene: ContextGraphProjectedScene
     let graph: ContextGraphSnapshot
+    let nodeOverlaysByID: [String: ContextGraphNodeSteeringOverlay]
     @Binding var selectedNodeID: String?
     let overlayState: ContextGraphInteractionOverlayState
     let pinnedNodeIDs: Set<String>
@@ -301,6 +378,7 @@ private struct ContextGraphSelectionPopoverHostView: View {
                 ) {
                     ContextGraphNodePopoverView(
                         projectedNode: projectedSelected,
+                        overlay: nodeOverlaysByID[projectedSelected.id],
                         techStack: graph.techStack,
                         hitCount: orchestrationStore.contextGraphLiveActivity.visitedNodeHitCounts[
                             projectedSelected.id,

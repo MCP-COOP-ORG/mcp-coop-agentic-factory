@@ -52,6 +52,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
     package var projectName: String
     package var existingChangedFiles: [AgentChangedFileItem]
     package var maxDelegationDepth: Int
+    package var steeringScope: ContextSteeringScope?
 
     package init(
         sessionID: UUID,
@@ -78,7 +79,8 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         projectID: UUID? = nil,
         projectName: String = SubagentRuntimeBridgeTokens.defaultScratchProjectLabel,
         existingChangedFiles: [AgentChangedFileItem] = [],
-        maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth
+        maxDelegationDepth: Int = AgentToolTokens.defaultMaxDelegationDepth,
+        steeringScope: ContextSteeringScope? = nil
     ) {
         self.sessionID = sessionID
         self.userPromptEventID = userPromptEventID
@@ -105,6 +107,7 @@ package struct RuntimeTurnOrchestrationInput: Sendable {
         self.projectName = projectName
         self.existingChangedFiles = existingChangedFiles
         self.maxDelegationDepth = maxDelegationDepth
+        self.steeringScope = steeringScope
     }
 }
 
@@ -243,16 +246,14 @@ package final class RuntimeTurnOrchestrator: Sendable {
         let toolDispatcher = makeToolDispatcher(
             for: input, permissionGate: permissionGate, callbacks: callbacks, subagentBridge: subagentBridge
         )
+        let effectiveSupplement = Self.effectiveContextSupplement(for: input)
         let estimatedPreTurnTokens = CacheAwareContextCompactor.estimateConversationTokens(
             systemPrompt: manifest.systemPrompt,
-            messages: [LLMChatMessage(role: .user, content: input.prompt + input.contextSupplement)]
+            messages: [LLMChatMessage(role: .user, content: input.prompt + effectiveSupplement)]
         )
         let onlineRequest = makeOnlineTurnRequest(
-            input: input,
-            turnID: submission.eventID,
-            thinkingChain: thinkingChain,
-            decisionChain: decisionChain,
-            manifest: manifest
+            input: input, turnID: submission.eventID, thinkingChain: thinkingChain,
+            decisionChain: decisionChain, manifest: manifest, effectiveContextSupplement: effectiveSupplement
         )
         let turnResult = try await kernel.executeOnlineTurn(
             onlineRequest, toolDispatcher: toolDispatcher, keychainStore: keychainStore, llmClient: llmClient,
@@ -265,12 +266,24 @@ package final class RuntimeTurnOrchestrator: Sendable {
         )
     }
 
+    static func effectiveContextSupplement(for input: RuntimeTurnOrchestrationInput) -> String {
+        let effectiveGraph = input.contextGraphMode.isEnabled ? input.contextGraph : .empty
+        guard let steeringXML = input.steeringScope?.renderTailXML(in: effectiveGraph) else {
+            return input.contextSupplement
+        }
+        guard !input.contextSupplement.isEmpty else {
+            return "\(AgentToolTokens.paragraphSeparator)\(steeringXML)"
+        }
+        return "\(input.contextSupplement)\(AgentToolTokens.paragraphSeparator)\(steeringXML)"
+    }
+
     private func makeOnlineTurnRequest(
         input: RuntimeTurnOrchestrationInput,
         turnID: UUID?,
         thinkingChain: [LLMModelDescriptor],
         decisionChain: [LLMModelDescriptor],
-        manifest: AgentManifestDescriptor
+        manifest: AgentManifestDescriptor,
+        effectiveContextSupplement: String
     ) -> AgentKernelOnlineTurnRequest {
         let executionChain = Self.resolveExecutionChain(
             for: input.actorTag, engineeringMode: input.engineeringMode, thinkingChain: thinkingChain,
@@ -285,7 +298,7 @@ package final class RuntimeTurnOrchestrator: Sendable {
             sessionID: input.sessionID, turnID: turnID,
             actorTag: input.actorTag, engineeringMode: input.engineeringMode, thinkingChain: thinkingChain,
             executionChain: executionChain, decisionChain: decisionChain, fallbackPromptText: input.prompt,
-            contextSupplement: input.contextSupplement, currentTurnAttachments: input.attachments,
+            contextSupplement: effectiveContextSupplement, currentTurnAttachments: input.attachments,
             activeHookTileIDs: input.activeHookTileIDs, customHooks: input.customHooks,
             parsedInvocation: input.parsedSlashInvocation,
             activeStickyMode: input.activeStickyModesByAgentCode[input.actorTag.code],
@@ -293,7 +306,9 @@ package final class RuntimeTurnOrchestrator: Sendable {
             mcpSnapshots: input.mcpSnapshots, contextGraph: input.contextGraph,
             contextGraphMode: input.contextGraphMode,
             localPermissionMode: input.localPermissionMode, rateLimitMode: input.rateLimitMode,
-            projectID: input.projectID, projectName: input.projectName, existingChangedFiles: input.existingChangedFiles
+            projectID: input.projectID, projectName: input.projectName,
+            existingChangedFiles: input.existingChangedFiles,
+            steeringScope: input.steeringScope
         )
     }
 }

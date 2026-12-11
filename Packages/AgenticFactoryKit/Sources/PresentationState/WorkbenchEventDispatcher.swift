@@ -138,6 +138,10 @@ package final class WorkbenchEventDispatcher {
                     await projects?.setProjectTrusted(id: project.id, isTrusted: true)
                 }
             }
+        case let .setContextSteeringPolicy(sessionID, nodeID, mode):
+            context?.setContextSteeringPolicy(mode, for: nodeID, sessionID: sessionID)
+        case let .clearContextSteeringScope(sessionID):
+            context?.clearContextSteeringScope(sessionID: sessionID)
         }
     }
 
@@ -344,10 +348,14 @@ package final class WorkbenchEventDispatcher {
         guard let promptComposer, let chatSession else { return }
         let actorTag = context?.activeActorTag ?? chatSession.selectedActorTag
         let shouldStopVoice = promptComposer.voiceState.isActive
-        guard let submission = promptComposer.consumeSubmission(actorTag: actorTag) else {
+        guard var submission = promptComposer.consumeSubmission(actorTag: actorTag) else {
             return
         }
         if let targetSessionID = sessionID ?? activeSessionID {
+            let scope = context?.steeringScope(for: targetSessionID) ?? .empty
+            if !scope.isEmpty {
+                submission.steeringScope = scope
+            }
             if !shouldStopVoice {
                 chatSession.submitOrEnqueue(submission, for: targetSessionID)
                 return
@@ -366,11 +374,16 @@ package final class WorkbenchEventDispatcher {
             guard let created = await self.projects?.materializeNewChatSession() else {
                 return
             }
+            let scope = self.context?.steeringScope(for: created.sessionID) ?? .empty
+            if !scope.isEmpty {
+                submission.steeringScope = scope
+            }
             await chatSession.enqueueOrSubmit(submission, for: created.sessionID)
         }
     }
 
     private func clearSessionScopedState(_ sessionID: UUID) {
+        context?.clearContextSteeringScope(sessionID: sessionID)
         chatSession?.evictSession(sessionID)
         promptComposer?.evictSession(sessionID)
         orchestration?.evictSession(sessionID)

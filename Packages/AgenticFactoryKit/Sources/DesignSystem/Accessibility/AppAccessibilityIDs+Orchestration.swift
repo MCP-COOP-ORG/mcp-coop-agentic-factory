@@ -45,6 +45,8 @@ package extension AppAccessibilityIDs {
             static let contextGraphOpenObsidianButton = "context.graph.openObsidian"
             static let contextGraphLocalFocusButton = "context.graph.localFocus"
             static let contextGraphMentionButton = "context.graph.mention"
+            static let contextGraphSteeringSection = "context.graph.steeringSection"
+            static let contextGraphSteeringModeButton = "context.graph.steeringModeButton"
             static let telemetrySummaryCard = "telemetry.summaryCard"
             static let telemetryAgentTile = "telemetry.agentTile"
             static let telemetryChartZone = "telemetry.zone.chart"
@@ -110,6 +112,12 @@ package extension AppAccessibilityIDs {
         )
         package static let contextGraphLocalFocusButton = scopedID(Tokens.scope, Tokens.contextGraphLocalFocusButton)
         package static let contextGraphMentionButton = scopedID(Tokens.scope, Tokens.contextGraphMentionButton)
+        package static let contextGraphSteeringSection = scopedID(Tokens.scope, Tokens.contextGraphSteeringSection)
+
+        package static func contextGraphSteeringModeButton(_ modeKey: String) -> String {
+            scopedID(Tokens.scope, Tokens.contextGraphSteeringModeButton, item: modeKey)
+        }
+
         package static let telemetrySummaryCard = scopedID(Tokens.scope, Tokens.telemetrySummaryCard)
         package static let telemetryChartZone = scopedID(Tokens.scope, Tokens.telemetryChartZone)
         package static let telemetryTurnResetButton = scopedID(Tokens.scope, Tokens.telemetryTurnResetButton)
