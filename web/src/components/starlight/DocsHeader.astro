@@ -9,6 +9,7 @@ const currentPath = Astro.url.pathname;
 
 const enDocHref = currentPath.startsWith("/ru/") ? currentPath.slice(3) || "/docs/" : currentPath;
 const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPath}`;
+const returnLabel = isRu ? "← НА ГЛАВНУЮ" : "← LANDING";
 ---
 
 <div class="docs-header-bar">
@@ -17,6 +18,8 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
       <img
         src="/icons/welcome-blueprint.png"
         alt={`${SITE_CONFIG.brandName} ${SITE_CONFIG.brandSubtitle}`}
+        width="189"
+        height="66"
         class="docs-brand__blueprint"
       />
       <img
@@ -28,6 +31,12 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
       />
       <span class="docs-brand__compact-name">{SITE_CONFIG.brandName}</span>
     </a>
+
+    <span class="docs-header-sep" aria-hidden="true"></span>
+
+    <a href={homeHref} class="docs-return-link">
+      {returnLabel}
+    </a>
   </div>
 
   <div class="docs-header-search">
@@ -35,7 +44,7 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
   </div>
 
   <div class="docs-header-right">
-    <div class="docs-lang-switch" role="group" aria-label="Language switcher">
+    <div class="docs-lang-switch" role="group" aria-label={isRu ? "Переключатель языка" : "Language switcher"}>
       <a
         href={enDocHref}
         hreflang="en"
@@ -58,7 +67,12 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
       type="button"
       class="docs-icon-btn"
       data-docs-theme-toggle
-      aria-label={isRu ? "Переключить тему" : "Toggle theme"}
+      aria-pressed="false"
+      aria-label={
+        isRu
+          ? "Переключить светлую тему Parchment или тёмную Blueprint"
+          : "Switch between Parchment and Blueprint themes"
+      }
     >
       <svg class="docs-icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="4" />
@@ -73,23 +87,46 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
 
 <script is:inline>
   document.querySelectorAll("[data-docs-theme-toggle]").forEach((btn) => {
+    let stored = null;
+    try {
+      stored = localStorage.getItem("starlight-theme");
+    } catch {}
+    if (stored === "light" || stored === "dark") {
+      document.documentElement.dataset.theme = stored;
+    }
+    const themeMetaTags = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+    const syncPressed = () => {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+      const tint = isDark ? "#16202A" : "#F5EFE2";
+      themeMetaTags.forEach((m) => {
+        m.removeAttribute("media");
+        m.setAttribute("content", tint);
+      });
+    };
+    syncPressed();
     btn.addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       document.documentElement.dataset.theme = next;
-      localStorage.setItem("starlight-theme", next);
+      try {
+        localStorage.setItem("starlight-theme", next);
+      } catch {}
+      syncPressed();
     });
   });
 </script>
 
 <style>
   .docs-header-bar {
+    box-sizing: border-box;
     display: grid;
     grid-template-columns: 1fr minmax(200px, 360px) 1fr;
     align-items: center;
-    gap: 1rem;
+    gap: var(--space-4);
     width: 100%;
-    max-width: var(--header-max);
+    max-width: var(--grid-max);
     margin-inline: auto;
+    padding-inline: var(--grid-pad-x);
     height: 100%;
   }
 
@@ -97,6 +134,9 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     display: flex;
     align-items: center;
     justify-content: flex-start;
+    gap: 0.65rem;
+    min-width: 0;
+    height: 100%;
   }
 
   .docs-brand {
@@ -109,15 +149,17 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     font-weight: 650;
     letter-spacing: -0.02em;
     white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .docs-brand__blueprint {
     display: block;
     height: calc(var(--header-height) - 14px);
     width: auto;
+    margin-left: calc((var(--header-height) - 14px) * -0.364);
     filter: invert(1);
     opacity: 0.9;
-    transition: opacity 150ms ease;
+    transition: opacity var(--duration-fast) var(--ease-apple);
   }
 
   .docs-brand:hover .docs-brand__blueprint {
@@ -134,10 +176,72 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     display: none;
   }
 
+  .docs-header-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--divider);
+    flex-shrink: 0;
+  }
+
+  /* 4-Corner CAD Caliper Return Link (Identical to Landing Header Nav) */
+  .docs-return-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 0.78rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color var(--duration-fast) var(--ease-apple);
+  }
+
+  .docs-return-link::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(1.08, 1.16);
+    background:
+      linear-gradient(var(--accent-primary), var(--accent-primary)) left top / 7px 1.5px no-repeat,
+      linear-gradient(var(--accent-primary), var(--accent-primary)) left top / 1.5px 7px no-repeat,
+      linear-gradient(var(--accent-primary), var(--accent-primary)) right top / 7px 1.5px no-repeat,
+      linear-gradient(var(--accent-primary), var(--accent-primary)) right top / 1.5px 7px no-repeat,
+      linear-gradient(var(--accent-primary), var(--accent-primary)) left bottom / 7px 1.5px no-repeat,
+      linear-gradient(var(--accent-primary), var(--accent-primary)) left bottom / 1.5px 7px no-repeat,
+      linear-gradient(var(--accent-primary), var(--accent-primary)) right bottom / 7px 1.5px no-repeat,
+      linear-gradient(var(--accent-primary), var(--accent-primary)) right bottom / 1.5px 7px no-repeat;
+    transition:
+      opacity var(--duration-fast) var(--ease-apple),
+      transform var(--duration-fast) var(--ease-apple);
+  }
+
+  .docs-return-link:hover,
+  .docs-return-link:focus-visible {
+    color: var(--accent-primary);
+    background: transparent;
+    text-decoration: none;
+    outline: none;
+  }
+
+  .docs-return-link:hover::before,
+  .docs-return-link:focus-visible::before {
+    opacity: 1;
+    transform: scale(1);
+  }
+
   .docs-header-search {
     display: flex;
     justify-content: center;
     width: 100%;
+    min-width: 0;
   }
 
   .docs-header-right {
@@ -152,7 +256,7 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     align-items: center;
     padding: 2px;
     height: var(--control-height);
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     background: var(--surface-elevated);
     border: 1px solid var(--border-subtle);
   }
@@ -163,13 +267,15 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     justify-content: center;
     height: calc(var(--control-height) - 6px);
     padding: 0 0.65rem;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     font-family: var(--font-mono);
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--text-muted);
     text-decoration: none;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition:
+      background-color var(--duration-fast) var(--ease-apple),
+      color var(--duration-fast) var(--ease-apple);
   }
 
   .docs-lang-switch__item:hover {
@@ -189,13 +295,17 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     width: var(--control-height);
     height: var(--control-height);
     padding: 0;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     background: var(--surface-content);
     border: 1px solid var(--border-subtle);
     color: var(--text-secondary);
     cursor: pointer;
     text-decoration: none;
-    transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+    flex-shrink: 0;
+    transition:
+      color var(--duration-fast) var(--ease-apple),
+      border-color var(--duration-fast) var(--ease-apple),
+      background-color var(--duration-fast) var(--ease-apple);
   }
 
   .docs-icon-btn:hover {
@@ -220,11 +330,22 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     .docs-header-bar {
       display: flex;
       justify-content: space-between;
-      padding-right: 44px;
+      padding-inline-start: var(--grid-pad-x);
+      padding-inline-end: calc(var(--grid-pad-x) + 44px);
       gap: 0.5rem;
+    }
+    .docs-header-left {
+      gap: 0.45rem;
     }
     .docs-header-search {
       width: auto;
+      margin-left: auto;
+    }
+    .docs-return-link {
+      height: 32px;
+      padding: 0 0.55rem;
+      font-size: 0.71rem;
+      letter-spacing: 0.06em;
     }
   }
 
@@ -238,6 +359,16 @@ const ruDocHref = currentPath.startsWith("/ru/") ? currentPath : `/ru${currentPa
     .docs-brand__compact-name {
       display: inline;
       font-size: 0.92rem;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .docs-brand__compact-name,
+    .docs-header-sep {
+      display: none;
+    }
+    .docs-lang-switch__item {
+      padding: 0 0.5rem;
     }
   }
 </style>

@@ -10,7 +10,7 @@ export default defineConfig({
     starlight({
       title: SITE_CONFIG.brandName,
       description:
-        "Native macOS 26.0+ agentic development environment and declarative harness orchestrator built in Swift 6.4.",
+        "Native macOS 26.0+ agentic development workbench and declarative harness orchestrator in Swift 6.4. Supports Own API Keys LLM & Local SLM, OAuth 2.1 + Stdio MCP servers, Context Graph steering, and Seatbelt + Linux Micro-VM sandboxes.",
       logo: {
         src: "./public/icons/logo-mark.svg",
         alt: "MCP COOP Logo",
@@ -24,6 +24,13 @@ export default defineConfig({
             type: "image/x-icon",
             href: "/favicon.ico",
             sizes: "any",
+          },
+        },
+        {
+          tag: "link",
+          attrs: {
+            rel: "apple-touch-icon",
+            href: "/apple-touch-icon.png",
           },
         },
       ],
@@ -41,7 +48,7 @@ export default defineConfig({
       social: {
         github: SITE_CONFIG.socials.github,
       },
-      customCss: ["./src/styles/tokens.css"],
+      customCss: ["./src/styles/tokens.css", "./src/styles/starlight-docs.css"],
       components: {
         Header: "./src/components/starlight/DocsHeader.astro",
         Head: "./src/components/starlight/DocsHead.astro",
@@ -91,6 +98,7 @@ export default defineConfig({
       ],
     }),
     sitemap({
+      filter: (page) => !page.endsWith("/404/") && !page.endsWith("/404.html"),
       i18n: {
         defaultLocale: "en",
         locales: {
