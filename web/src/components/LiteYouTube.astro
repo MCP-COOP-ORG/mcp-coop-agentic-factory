@@ -3,95 +3,380 @@ import { SITE_CONFIG, type Locale } from "../config/site";
 
 interface Props {
   locale: Locale;
-  comingSoonBadge: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
   watchOnYoutubeLabel: string;
   playButtonLabel: string;
 }
 
-const { locale, comingSoonBadge, watchOnYoutubeLabel, playButtonLabel } = Astro.props;
+const { locale, eyebrow, title, subtitle, watchOnYoutubeLabel, playButtonLabel } = Astro.props;
 const videoId = SITE_CONFIG.youtube.demoVideoId;
 const videoTitle = SITE_CONFIG.youtube.demoTitle[locale];
-const posterUrl = videoId ? `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg` : null;
+const ytPosterUrl = videoId ? `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg` : null;
 const isRu = locale === "ru";
 ---
 
-<div class="video-window">
-  <div class="video-window__chrome">
-    <div class="video-window__dots" aria-hidden="true">
-      <span class="dot dot--close"></span>
-      <span class="dot dot--min"></span>
-      <span class="dot dot--max"></span>
+<div class="vw-section" data-video-showcase>
+  <div class="vw-head">
+    <div class="vw-head__copy">
+      <span class="plaque-eyebrow">{eyebrow}</span>
+      <h2 class="plaque-title">{title}</h2>
+      <p class="plaque-subtitle">{subtitle}</p>
     </div>
-    <span class="video-window__title">{videoTitle}</span>
-    <span class="video-window__badge">{videoId ? "YouTube" : comingSoonBadge}</span>
+
+    {
+      !videoId && (
+        <div
+          class="vw-preview-switch"
+          role="group"
+          aria-label={isRu ? "Режим сравнения тем интерфейса" : "Interface theme comparison mode"}
+        >
+          <button type="button" class="vw-preview-btn" data-shot-mode="light">
+            Parchment
+          </button>
+          <button type="button" class="vw-preview-btn is-active" data-shot-mode="split">
+            50 / 50
+          </button>
+          <button type="button" class="vw-preview-btn" data-shot-mode="dark">
+            Blueprint
+          </button>
+        </div>
+      )
+    }
   </div>
 
-  {
-    videoId ? (
-      <div class="video-stage" data-lite-youtube={videoId} data-title={videoTitle}>
-        <img
-          src={posterUrl!}
-          alt={videoTitle}
-          loading="lazy"
-          decoding="async"
-          class="video-stage__poster"
-        />
-        <button type="button" class="video-stage__play" aria-label={playButtonLabel}>
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
-            <path d="M8 5.14v14l11-7-11-7z" />
-          </svg>
-        </button>
-        <a
-          class="video-stage__external"
-          href={`https://www.youtube.com/watch?v=${videoId}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {watchOnYoutubeLabel} ↗
-        </a>
-      </div>
-    ) : (
-      <div class="video-stage video-stage--placeholder blueprint-surface">
-        <svg class="video-stage__reticle" viewBox="0 0 640 320" fill="none" aria-hidden="true">
-          <circle cx="320" cy="160" r="145" stroke="currentColor" stroke-dasharray="4 6" stroke-opacity="0.22" />
-          <circle cx="320" cy="160" r="96" stroke="currentColor" stroke-opacity="0.14" />
-          <path d="M110 160H210M430 160H530M320 20V56M320 264V300" stroke="currentColor" stroke-opacity="0.16" />
-        </svg>
-        <div class="video-placeholder">
-          <div class="video-placeholder__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+  <div class="vw-pedestal">
+    {
+      videoId ? (
+        <div class="vw-stage" data-lite-youtube={videoId} data-title={videoTitle}>
+          <img
+            src={ytPosterUrl!}
+            alt={videoTitle}
+            width="1280"
+            height="720"
+            loading="lazy"
+            decoding="async"
+            class="vw-poster"
+          />
+          <button type="button" class="vw-play-btn" aria-label={playButtonLabel}>
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
               <path d="M8 5.14v14l11-7-11-7z" />
             </svg>
-          </div>
-          <p class="video-placeholder__title">
-            {isRu ? "Видеотуториал MCP COOP" : "MCP COOP Video Walkthrough"}
-          </p>
-          <p class="video-placeholder__body">
-            {isRu
-              ? "Полная демонстрация рабочего пространства, мультиагентных пайплайнов и безопасного APFS Shadow Dry-Run скоро появится на YouTube."
-              : "A guided tour of the native macOS workbench, multi-agent pipelines, and APFS Shadow Dry-Run is coming soon to YouTube."}
-          </p>
+          </button>
+          <a
+            class="vw-external"
+            href={`https://www.youtube.com/watch?v=${videoId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {watchOnYoutubeLabel} ↗
+          </a>
         </div>
-      </div>
-    )
-  }
+      ) : (
+        <div class="vw-stage vw-stage--compare" data-shot-view="split" style="--split-pos: 50%;">
+          <!-- Base Full Layer: Native 3420x2214 Lossless Retina Blueprint Dark (off-main-thread async decode) -->
+          <img
+            src="/showcase/app-blueprint.webp?v=3420"
+            alt={
+              isRu
+                ? "Реальное окно MCP COOP на macOS — тёмная чертёжная тема Blueprint"
+                : "Real MCP COOP macOS window — dark Blueprint theme"
+            }
+            width="3420"
+            height="2214"
+            loading="eager"
+            decoding="async"
+            class="vw-shot vw-shot--dark"
+          />
+
+          <!-- Clipped Top Layer: Native 3420x2214 Lossless Retina Parchment Light (off-main-thread async decode) -->
+          <div class="vw-clip-layer">
+            <img
+              src="/showcase/app-parchment.webp?v=3420"
+              alt={
+                isRu
+                  ? "Реальное окно MCP COOP на macOS — светлая тема Parchment"
+                  : "Real MCP COOP macOS window — light Parchment theme"
+              }
+              width="3420"
+              height="2214"
+              loading="eager"
+              decoding="async"
+              class="vw-shot vw-shot--light"
+            />
+          </div>
+
+          <!-- Tactile Vertical CAD Divider + Accessible Range Input -->
+          <div class="vw-divider" aria-hidden="true">
+            <div class="vw-divider__knob">
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 6L3 10l4 4M13 6l4 4-4 4" />
+              </svg>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            min="4"
+            max="96"
+            value="50"
+            class="vw-range"
+            aria-label={
+              isRu
+                ? "Потяните, чтобы сравнить светлую тему Parchment и тёмную Blueprint"
+                : "Drag to compare Parchment light and Blueprint dark themes"
+            }
+          />
+        </div>
+      )
+    }
+  </div>
 </div>
 
 <script>
+  const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
   document.querySelectorAll<HTMLElement>("[data-lite-youtube]").forEach((stage) => {
-    const playBtn = stage.querySelector<HTMLButtonElement>(".video-stage__play");
+    const playBtn = stage.querySelector<HTMLButtonElement>(".vw-play-btn");
     const videoId = stage.dataset.liteYoutube;
     const title = stage.dataset.title || "MCP COOP Video Walkthrough";
-    if (!playBtn || !videoId) return;
+    if (!playBtn || !videoId || !YT_ID_RE.test(videoId)) return;
 
     playBtn.addEventListener("click", () => {
       const iframe = document.createElement("iframe");
       iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
       iframe.title = title;
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
       iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
       iframe.allowFullscreen = true;
-      iframe.className = "video-stage__iframe";
+      iframe.className = "vw-iframe";
       stage.replaceChildren(iframe);
     });
   });
+
+  document.querySelectorAll<HTMLElement>("[data-video-showcase]").forEach((root) => {
+    const stage = root.querySelector<HTMLElement>(".vw-stage--compare");
+    const range = root.querySelector<HTMLInputElement>(".vw-range");
+    const btns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-shot-mode]"));
+    if (!stage || !btns.length) return;
+
+    const setSplit = (pct: number) => {
+      const clamped = Math.min(96, Math.max(4, pct));
+      stage.style.setProperty("--split-pos", `${clamped}%`);
+      if (range) range.value = String(Math.round(clamped));
+    };
+
+    const setMode = (mode: string) => {
+      stage.dataset.shotView = mode;
+      btns.forEach((b) => b.classList.toggle("is-active", b.dataset.shotMode === mode));
+      if (mode === "light") {
+        stage.style.setProperty("--split-pos", "100%");
+      } else if (mode === "dark") {
+        stage.style.setProperty("--split-pos", "0%");
+      } else {
+        setSplit(Number(range?.value || 50));
+      }
+    };
+
+    range?.addEventListener("input", () => {
+      if (stage.dataset.shotView !== "split") {
+        stage.dataset.shotView = "split";
+        btns.forEach((b) => b.classList.toggle("is-active", b.dataset.shotMode === "split"));
+      }
+      setSplit(Number(range.value));
+    });
+
+    btns.forEach((b) => {
+      b.addEventListener("click", () => setMode(b.dataset.shotMode || "split"));
+    });
+  });
 </script>
+
+<style>
+  .vw-section {
+    padding: clamp(1.75rem, 3.4vw, 2.5rem) var(--sheet-pad-x) 0;
+  }
+
+  .vw-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.1rem;
+    margin-bottom: 1.6rem;
+  }
+
+  .vw-head__copy {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .vw-head__copy :global(.plaque-title) {
+    max-width: none;
+  }
+
+  .vw-head__copy :global(.plaque-subtitle) {
+    max-width: 64ch;
+    margin-inline: auto;
+  }
+
+  .vw-preview-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-elevated);
+    border: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .vw-preview-btn {
+    padding: 0.34rem 0.8rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 660;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-apple),
+      color var(--duration-fast) var(--ease-apple);
+  }
+
+  .vw-preview-btn:hover {
+    color: var(--text-primary);
+  }
+
+  .vw-preview-btn.is-active {
+    background: var(--surface-content);
+    color: var(--accent-primary);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  }
+
+  /* Full crisp showcase width — backed by 3420x2214 native Retina lossless WebP */
+  .vw-pedestal {
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+
+  .vw-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3420 / 2214;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-rail);
+    box-shadow: var(--shadow-elevated);
+    background: #101820;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .vw-poster,
+  .vw-iframe,
+  .vw-shot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: 0;
+    display: block;
+  }
+
+  .vw-clip-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    clip-path: inset(0 calc(100% - var(--split-pos, 50%)) 0 0);
+    will-change: clip-path;
+  }
+
+  .vw-stage--compare:not([data-shot-view="split"]) .vw-clip-layer {
+    transition: clip-path 300ms var(--ease-apple);
+  }
+
+  .vw-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--split-pos, 50%);
+    z-index: 4;
+    width: 2px;
+    transform: translateX(-50%);
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(16, 24, 32, 0.45), 0 0 16px rgba(16, 24, 32, 0.5);
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  .vw-stage--compare:not([data-shot-view="split"]) .vw-divider,
+  .vw-stage--compare:not([data-shot-view="split"]) .vw-range {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .vw-divider__knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--surface-content);
+    color: var(--accent-primary);
+    border: 2px solid var(--accent-primary);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vw-range {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+
+  .vw-play-btn {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: 68px;
+    height: 68px;
+    border-radius: 999px;
+    border: 1px solid var(--border-hover);
+    background: var(--surface-glass);
+    color: var(--accent-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .vw-external {
+    position: absolute;
+    bottom: 0.85rem;
+    right: 0.85rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-glass);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-primary);
+  }
+</style>

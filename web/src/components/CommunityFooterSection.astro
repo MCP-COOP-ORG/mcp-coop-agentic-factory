@@ -1,0 +1,932 @@
+---
+import { SITE_CONFIG, getLocalizedPath, type Locale } from "../config/site";
+import Icon, { type IconName } from "./Icon.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+interface CommunityChannel {
+  icon: IconName;
+  title: string;
+  cta: string;
+  description: string;
+  href: string;
+}
+
+interface ManualLink {
+  label: string;
+  path: string;
+}
+
+const COPY: Record<
+  Locale,
+  {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    channelsAria: string;
+    channels: CommunityChannel[];
+    schematic: {
+      loopTop: string;
+      loopSub: string;
+      in1: string;
+      in1Sub: string;
+      in2: string;
+      in2Sub: string;
+      in3: string;
+      in3Sub: string;
+      coreTop: string;
+      coreSub: string;
+      gate: string;
+      out1: string;
+      out1Sub: string;
+      out2: string;
+      out2Sub: string;
+      datum: string;
+    };
+    footer: {
+      tagline: string;
+      manualHeading: string;
+      projectHeading: string;
+      manualLinks: ManualLink[];
+      discussionsLabel: string;
+      issuesLabel: string;
+      licenseLabel: string;
+      authorPrefix: string;
+    };
+  }
+> = {
+  en: {
+    eyebrow: "COMMUNITY & OPEN ENGINEERING",
+    title: "Built in the open. Shaped together by working engineers.",
+    subtitle:
+      "Audit the full codebase, share AAIF SKILL.md playbooks and MCP presets, and steer the roadmap directly with its creators.",
+    channelsAria: "Community engineering channels",
+    channels: [
+      {
+        icon: "github",
+        title: "Source Repository & Audit",
+        cta: "Inspect Source",
+        description:
+          "Review the full 5-layer architecture, build locally from source, and propose upstream improvements under the Source-Available & Free to Use license.",
+        href: SITE_CONFIG.socials.github,
+      },
+      {
+        icon: "message",
+        title: "GitHub Discussions",
+        cta: "Join Discussions",
+        description:
+          "Exchange multi-model LLM & Local SLM chains, custom AAIF SKILL.md playbooks, and OAuth 2.1 MCP server configs.",
+        href: SITE_CONFIG.socials.discussions,
+      },
+      {
+        icon: "bug",
+        title: "Issue Tracker",
+        cta: "File a Report",
+        description:
+          "Report provider edge cases, OS sandbox quirks, or reproducible eval regressions directly to the engineering roadmap.",
+        href: SITE_CONFIG.socials.issues,
+      },
+    ],
+    schematic: {
+      loopTop: "COOPERATIVE ENGINEERING LOOP",
+      loopSub: "UPSTREAM CONTRIBUTIONS ⇄ VERIFIED RELEASES",
+      in1: "SOURCE REPOSITORY",
+      in1Sub: "AUDIT · UPSTREAM PR",
+      in2: "SHARED SKILLS & MCP",
+      in2Sub: "SKILL.MD · PRESETS",
+      in3: "ISSUE & EVAL REPORTS",
+      in3Sub: "REPROS · EDGE CASES",
+      coreTop: "MCP COOP",
+      coreSub: "7-NODE COOPERATIVE MESH",
+      gate: "VERIFY",
+      out1: "VERIFIED BUILD",
+      out1Sub: "LOCAL · SIGNED",
+      out2: "SHARED HARNESS",
+      out2Sub: "PLAYBOOKS · MCP",
+      datum: "SOURCE-AVAILABLE · FREE TO USE",
+    },
+    footer: {
+      tagline:
+        "Native macOS workbench for transparent multi-agent engineering, visual harness control, and OS-isolated MCP execution.",
+      manualHeading: "Manual",
+      projectHeading: "Project",
+      manualLinks: [
+        { label: "Quick Start & Overview", path: "/docs/" },
+        { label: "Workbench & Themes", path: "/docs/01-workspace/workbench-and-themes/" },
+        { label: "Loop vs Graph Engine", path: "/docs/02-agents-and-orchestration/cognitive-engine-loop-vs-graph/" },
+        { label: "MCP Connectors & OAuth 2.1", path: "/docs/03-harness-and-mcp/mcp-connectors/" },
+        { label: "Zero-Trust & Sandboxes", path: "/docs/05-security-and-sandboxes/zero-trust-and-seatbelt/" },
+      ],
+      discussionsLabel: "Discussions",
+      issuesLabel: "Issues",
+      licenseLabel: "Source-Available · Free to Use",
+      authorPrefix: "Lead Engineer:",
+    },
+  },
+  ru: {
+    eyebrow: "СООБЩЕСТВО И ОТКРЫТЫЙ КОД",
+    title: "Строим в открытую. Развиваем фабрику вместе с инженерами.",
+    subtitle:
+      "Изучайте открытую кодовую базу, делитесь плейбуками AAIF SKILL.md и пресетами MCP и формируйте развитие фабрики напрямую с авторами.",
+    channelsAria: "Инженерные каналы сообщества",
+    channels: [
+      {
+        icon: "github",
+        title: "Исходный код и аудит",
+        cta: "Открыть код",
+        description:
+          "Проверяйте 5-слойную архитектуру, собирайте проект локально из исходников и предлагайте улучшения по лицензии Source-Available & Free to Use.",
+        href: SITE_CONFIG.socials.github,
+      },
+      {
+        icon: "message",
+        title: "GitHub Discussions",
+        cta: "Обсуждения",
+        description:
+          "Обменивайтесь мультимодельными связками LLM & Local SLM, плейбуками AAIF SKILL.md и пресетами OAuth 2.1 MCP-серверов.",
+        href: SITE_CONFIG.socials.discussions,
+      },
+      {
+        icon: "bug",
+        title: "Трекер задач",
+        cta: "Создать тикет",
+        description:
+          "Сообщайте о краевых кейсах провайдеров, нюансах песочниц ОС и воспроизводимых регрессиях Evals напрямую в инженерный план.",
+        href: SITE_CONFIG.socials.issues,
+      },
+    ],
+    schematic: {
+      loopTop: "КООПЕРАТИВНЫЙ ИНЖЕНЕРНЫЙ ЦИКЛ",
+      loopSub: "ВКЛАД СООБЩЕСТВА ⇄ ПРОВЕРЕННЫЕ РЕЛИЗЫ",
+      in1: "ИСХОДНЫЙ КОД",
+      in1Sub: "АУДИТ · UPSTREAM PR",
+      in2: "НАВЫКИ И ПРЕСЕТЫ MCP",
+      in2Sub: "SKILL.MD · КОНФИГИ",
+      in3: "ТИКЕТЫ И ОТЧЁТЫ EVAL",
+      in3Sub: "РЕГРЕССИИ · КЕЙСЫ",
+      coreTop: "MCP COOP",
+      coreSub: "КООПЕРАТИВНОЕ ЯДРО",
+      gate: "ШЛЮЗ",
+      out1: "ЧИСТЫЙ РЕЛИЗ",
+      out1Sub: "СБОРКА · АУДИТ",
+      out2: "ОБЩАЯ ОСНАСТКА",
+      out2Sub: "ПЛЕЙБУКИ · MCP",
+      datum: "ОТКРЫТЫЙ КОД · БЕСПЛАТНОЕ ИСПОЛЬЗОВАНИЕ",
+    },
+    footer: {
+      tagline:
+        "Нативная среда macOS для прозрачной мультиагентной разработки, визуального управления оснасткой и изолированного запуска MCP.",
+      manualHeading: "Руководство",
+      projectHeading: "Проект",
+      manualLinks: [
+        { label: "Быстрый старт и обзор", path: "/docs/" },
+        { label: "Рабочая область и темы", path: "/docs/01-workspace/workbench-and-themes/" },
+        { label: "Движок Loop и Graph", path: "/docs/02-agents-and-orchestration/cognitive-engine-loop-vs-graph/" },
+        { label: "MCP-коннекторы и OAuth 2.1", path: "/docs/03-harness-and-mcp/mcp-connectors/" },
+        { label: "Zero-Trust и песочницы", path: "/docs/05-security-and-sandboxes/zero-trust-and-seatbelt/" },
+      ],
+      discussionsLabel: "Обсуждения",
+      issuesLabel: "Трекер задач",
+      licenseLabel: "Исходный код открыт · Бесплатное использование",
+      authorPrefix: "Ведущий инженер:",
+    },
+  },
+};
+
+const t = COPY[locale];
+const S = t.schematic;
+
+const activeSocials = [
+  { label: "GitHub", href: SITE_CONFIG.socials.github },
+  SITE_CONFIG.socials.youtube ? { label: "YouTube", href: SITE_CONFIG.socials.youtube } : null,
+  SITE_CONFIG.socials.telegram ? { label: "Telegram", href: SITE_CONFIG.socials.telegram } : null,
+  SITE_CONFIG.socials.x ? { label: "X", href: SITE_CONFIG.socials.x } : null,
+  SITE_CONFIG.socials.discord ? { label: "Discord", href: SITE_CONFIG.socials.discord } : null,
+].filter((item): item is { label: string; href: string } => item !== null);
+
+// 6 outer vertices of the iconic 7-node MCP COOP hexagonal cooperative mesh (center 292, 185, radius 30)
+const hexPts = [
+  { x: 292, y: 155 },
+  { x: 318, y: 170 },
+  { x: 318, y: 200 },
+  { x: 292, y: 215 },
+  { x: 266, y: 200 },
+  { x: 266, y: 170 },
+];
+---
+
+<footer id="community" class="mcp-frame layer-plate">
+  <div class="mcp-well layer-well cf-plate">
+    <!-- 1. Full-Width Centered Community Header (Blocks 1 & 2 Canon) -->
+    <header class="cf-header">
+      <span class="plaque-eyebrow">{t.eyebrow}</span>
+      <h2 class="plaque-title cf-header__title">{t.title}</h2>
+      <p class="plaque-subtitle cf-header__subtitle">{t.subtitle}</p>
+    </header>
+
+    <!-- 2. Cohesive Community Hub + Frameless Cooperative Loop Blueprint -->
+    <div class="cf-hub">
+      <nav class="cf-channels" aria-label={t.channelsAria}>
+        {
+          t.channels.map((channel) => (
+            <a
+              href={channel.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="cf-channel"
+            >
+              <span class="cf-channel__badge" aria-hidden="true">
+                <Icon name={channel.icon} size={16} />
+              </span>
+              <div class="cf-channel__body">
+                <div class="cf-channel__head">
+                  <h3 class="cf-channel__title">{channel.title}</h3>
+                  <span class="cf-channel__cta">
+                    <span>{channel.cta}</span>
+                    <span class="cf-channel__arrow" aria-hidden="true">↗</span>
+                  </span>
+                </div>
+                <p class="cf-channel__desc">{channel.description}</p>
+              </div>
+            </a>
+          ))
+        }
+      </nav>
+
+      <div class="cf-schematic" aria-hidden="true">
+        <svg viewBox="0 0 540 370" class="cf-svg" fill="none">
+          <!-- Subtle CAD Coordinate Crosshairs & Drafting Datum Lines -->
+          <line x1="292" y1="64" x2="292" y2="310" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+          <line x1="138" y1="185" x2="430" y2="185" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+
+          <!-- 4 CAD Registration Crosses (+) -->
+          <g stroke="var(--border-hover)" stroke-width="1">
+            <path d="M13 22 H23 M18 17 V27" />
+            <path d="M517 22 H527 M522 17 V27" />
+            <path d="M13 348 H23 M18 343 V353" />
+            <path d="M517 348 H527 M522 343 V353" />
+          </g>
+
+          <!-- ─── TOP COOPERATIVE RELEASE RETURN ARC (Verified Outputs -> Engineers) ─── -->
+          <text x="292" y="21" text-anchor="middle" class="cf-label cf-label--accent">{S.loopTop}</text>
+          <text x="292" y="34" text-anchor="middle" class="cf-sub">{S.loopSub}</text>
+
+          <path
+            d="M412 129 C412 52, 356 46, 292 46 C228 46, 154 52, 154 77"
+            stroke="var(--divider)"
+            stroke-width="1.4"
+          />
+          <path
+            d="M412 129 C412 52, 356 46, 292 46 C228 46, 154 52, 154 77"
+            stroke="var(--status-success)"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-dasharray="14 98"
+            class="cf-flow cf-flow--1"
+          />
+
+          <!-- ─── LEFT INBOUND COMMUNITY CHANNELS (Source · Skills & MCP · Issues & Evals) ─── -->
+          <text x="12" y="82" class="cf-label">{S.in1}</text>
+          <text x="12" y="95" class="cf-sub">{S.in1Sub}</text>
+          <line x1="132" y1="86" x2="145" y2="86" stroke="var(--border-hover)" stroke-width="1.1" />
+
+          <text x="12" y="181" class="cf-label">{S.in2}</text>
+          <text x="12" y="194" class="cf-sub">{S.in2Sub}</text>
+          <line x1="132" y1="185" x2="145" y2="185" stroke="var(--border-hover)" stroke-width="1.1" />
+
+          <text x="12" y="280" class="cf-label">{S.in3}</text>
+          <text x="12" y="293" class="cf-sub">{S.in3Sub}</text>
+          <line x1="132" y1="284" x2="145" y2="284" stroke="var(--border-hover)" stroke-width="1.1" />
+
+          <!-- Static Inbound Tracks -->
+          <path d="M161 86 C198 86, 206 150, 222 167" stroke="var(--divider)" stroke-width="1.6" />
+          <path d="M161 185 H216" stroke="var(--divider)" stroke-width="1.6" />
+          <path d="M161 284 C198 284, 206 220, 222 203" stroke="var(--divider)" stroke-width="1.6" />
+
+          <!-- Animated Signal Pulses Into Cooperative Mesh -->
+          <path
+            d="M161 86 C198 86, 206 150, 222 167"
+            stroke="var(--accent-primary)"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-dasharray="14 94"
+            class="cf-flow cf-flow--1"
+          />
+          <path
+            d="M161 185 H216"
+            stroke="var(--accent-violet)"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-dasharray="14 78"
+            class="cf-flow cf-flow--2"
+          />
+          <path
+            d="M161 284 C198 284, 206 220, 222 203"
+            stroke="var(--accent-teal)"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-dasharray="14 94"
+            class="cf-flow cf-flow--3"
+          />
+
+          <!-- Inbound Nodes -->
+          <circle cx="154" cy="86" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+          <circle cx="154" cy="86" r="2.6" fill="var(--accent-primary)" />
+
+          <circle cx="154" cy="185" r="6.5" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+          <circle cx="154" cy="185" r="2.6" fill="var(--accent-violet)" />
+
+          <circle cx="154" cy="284" r="6.5" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+          <circle cx="154" cy="284" r="2.6" fill="var(--accent-teal)" />
+
+          <!-- ─── CENTRAL MCP COOP 7-NODE COOPERATIVE MESH (cx=292, cy=185) ─── -->
+          <circle cx="292" cy="185" r="76" stroke="var(--border-subtle)" stroke-width="1.1" />
+          <g class="cf-orbit-slow">
+            {
+              Array.from({ length: 36 }).map((_, i) => (
+                <line
+                  x1="0"
+                  y1="-76"
+                  x2="0"
+                  y2={i % 3 === 0 ? "-68" : "-72"}
+                  stroke="var(--border-hover)"
+                  stroke-width={i % 9 === 0 ? "1.6" : "1"}
+                  transform={`translate(292 185) rotate(${i * 10})`}
+                />
+              ))
+            }
+          </g>
+
+          <!-- Counter-Rotating Cooperative Orbit -->
+          <g class="cf-orbit-reverse">
+            <circle
+              cx="292"
+              cy="185"
+              r="58"
+              stroke="var(--accent-primary)"
+              stroke-width="1.2"
+              stroke-dasharray="9 7"
+              opacity="0.58"
+            />
+            <circle cx="292" cy="127" r="3.9" fill="var(--accent-primary)" />
+            <circle cx="342.2" cy="214" r="3.9" fill="var(--accent-violet)" />
+            <circle cx="241.8" cy="214" r="3.9" fill="var(--status-success)" />
+          </g>
+
+          <!-- Breathing Radar Halo -->
+          <circle cx="292" cy="185" r="40" stroke="var(--accent-primary)" stroke-width="1.25" class="cf-halo" />
+
+          <!-- 7-Node Hexagonal Cooperative Mesh -->
+          <polygon
+            points={hexPts.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="var(--surface-content)"
+            stroke="var(--accent-primary)"
+            stroke-width="1.8"
+          />
+          {
+            hexPts.map((p) => (
+              <line x1="292" y1="185" x2={p.x} y2={p.y} stroke="var(--border-hover)" stroke-width="1.2" />
+            ))
+          }
+          <line x1={hexPts[0].x} y1={hexPts[0].y} x2={hexPts[2].x} y2={hexPts[2].y} stroke="var(--divider)" stroke-width="1" />
+          <line x1={hexPts[2].x} y1={hexPts[2].y} x2={hexPts[4].x} y2={hexPts[4].y} stroke="var(--divider)" stroke-width="1" />
+          <line x1={hexPts[4].x} y1={hexPts[4].y} x2={hexPts[0].x} y2={hexPts[0].y} stroke="var(--divider)" stroke-width="1" />
+
+          {
+            hexPts.map((p, idx) => (
+              <g class={`cf-vertex cf-vertex--${(idx % 3) + 1}`}>
+                <circle cx={p.x} cy={p.y} r="5.8" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.6" />
+                <circle cx={p.x} cy={p.y} r="2.2" fill="var(--accent-primary)" />
+              </g>
+            ))
+          }
+          <circle cx="292" cy="185" r="8" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="2" />
+          <circle cx="292" cy="185" r="3.4" fill="var(--accent-primary)" />
+
+          <!-- Core Callout Caption -->
+          <text x="292" y="280" text-anchor="middle" class="cf-label cf-label--accent">{S.coreTop}</text>
+          <text x="292" y="292" text-anchor="middle" class="cf-sub">{S.coreSub}</text>
+
+          <!-- ─── RIGHT VERIFICATION GATE & RADIATING RELEASES ─── -->
+          <text x="382" y="114" text-anchor="middle" class="cf-sub cf-sub--accent">{S.gate}</text>
+          <line x1="379" y1="122" x2="379" y2="248" stroke="var(--border-hover)" stroke-width="1.15" stroke-dasharray="4 3" />
+          <line x1="385" y1="122" x2="385" y2="248" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.65" />
+
+          <!-- Outbound Release Tracks -->
+          <path d="M366 174 C382 174, 392 138, 405 138" stroke="var(--divider)" stroke-width="1.6" />
+          <path d="M366 196 C382 196, 392 232, 405 232" stroke="var(--divider)" stroke-width="1.6" />
+
+          <path
+            d="M366 174 C382 174, 392 138, 405 138"
+            stroke="var(--status-success)"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-dasharray="13 84"
+            class="cf-flow cf-flow--2"
+          />
+          <path
+            d="M366 196 C382 196, 392 232, 405 232"
+            stroke="var(--status-success)"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-dasharray="13 84"
+            class="cf-flow cf-flow--3"
+          />
+
+          <!-- Outbound Nodes & Open CAD Callouts -->
+          <circle cx="412" cy="138" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+          <circle cx="412" cy="138" r="2.6" fill="var(--status-success)" />
+          <line x1="420" y1="138" x2="427" y2="138" stroke="var(--border-hover)" stroke-width="1.1" />
+          <text x="431" y="134" class="cf-label">{S.out1}</text>
+          <text x="431" y="147" class="cf-sub">{S.out1Sub}</text>
+
+          <circle cx="412" cy="232" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+          <circle cx="412" cy="232" r="2.6" fill="var(--status-success)" />
+          <line x1="420" y1="232" x2="427" y2="232" stroke="var(--border-hover)" stroke-width="1.1" />
+          <text x="431" y="228" class="cf-label">{S.out2}</text>
+          <text x="431" y="241" class="cf-sub">{S.out2Sub}</text>
+
+          <!-- Bottom Source-Available Datum Shelf -->
+          <line x1="186" y1="330" x2="398" y2="330" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.52" />
+          <line x1="186" y1="326" x2="186" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+          <line x1="398" y1="326" x2="398" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+          <text x="292" y="348" text-anchor="middle" class="cf-sub cf-sub--primary">{S.datum}</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 3. Grounded Site Footer Below Hairline Divider -->
+    <div class="cf-footer">
+      <div class="cf-footer-grid">
+        <div class="cf-brand-col">
+          <a
+            href={getLocalizedPath(locale, "/")}
+            class="brand-link"
+            aria-label={`${SITE_CONFIG.brandName} · ${SITE_CONFIG.brandSubtitle}`}
+          >
+            <img
+              src="/icons/welcome-blueprint.png"
+              alt={`${SITE_CONFIG.brandName} ${SITE_CONFIG.brandSubtitle}`}
+              width="126"
+              height="44"
+              loading="lazy"
+              decoding="async"
+              class="brand-blueprint brand-blueprint--footer"
+            />
+          </a>
+          <p class="cf-tagline">{t.footer.tagline}</p>
+        </div>
+
+        <div class="cf-link-col">
+          <h3 class="cf-col-heading">{t.footer.manualHeading}</h3>
+          <ul>
+            {
+              t.footer.manualLinks.map((item) => (
+                <li>
+                  <a href={getLocalizedPath(locale, item.path)}>{item.label}</a>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="cf-link-col">
+          <h3 class="cf-col-heading">{t.footer.projectHeading}</h3>
+          <ul>
+            {
+              activeSocials.map((social) => (
+                <li>
+                  <a href={social.href} target="_blank" rel="noopener noreferrer">
+                    {social.label}
+                  </a>
+                </li>
+              ))
+            }
+            <li>
+              <a href={SITE_CONFIG.socials.discussions} target="_blank" rel="noopener noreferrer">
+                {t.footer.discussionsLabel}
+              </a>
+            </li>
+            <li>
+              <a href={SITE_CONFIG.socials.issues} target="_blank" rel="noopener noreferrer">
+                {t.footer.issuesLabel}
+              </a>
+            </li>
+            <li>
+              <a href={SITE_CONFIG.license.url} target="_blank" rel="noopener noreferrer">
+                LICENSE.md
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cf-bottom">
+        <div class="cf-bottom__meta">
+          <a
+            href={SITE_CONFIG.license.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="cf-inline-link"
+          >
+            {t.footer.licenseLabel}
+          </a>
+          <span aria-hidden="true">·</span>
+          <span>
+            {t.footer.authorPrefix}{" "}
+            <a
+              href={SITE_CONFIG.founder.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="cf-inline-link"
+            >
+              {SITE_CONFIG.founder.name}
+            </a>
+          </span>
+        </div>
+        <span class="cf-req">{SITE_CONFIG.release.requirements}</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .cf-plate {
+    padding: clamp(2.1rem, 4vw, 2.9rem) var(--sheet-pad-x) var(--space-6);
+  }
+
+  /* ─── 1. Full-Width Centered Header ─── */
+  .cf-header {
+    width: 100%;
+    text-align: center;
+    margin-bottom: clamp(1.5rem, 2.8vw, 2.15rem);
+    padding-bottom: clamp(1.35rem, 2.4vw, 1.8rem);
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .cf-header__title {
+    max-width: none;
+    margin-inline: auto;
+  }
+
+  .cf-header__subtitle {
+    max-width: 64ch;
+    margin-inline: auto;
+  }
+
+  /* ─── 2. Community Hub + Cooperative Blueprint Split ─── */
+  .cf-hub {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    align-items: center;
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+    padding-bottom: clamp(1.75rem, 3.2vw, 2.4rem);
+  }
+
+  @media (max-width: 980px) {
+    .cf-hub {
+      grid-template-columns: 1fr;
+      gap: 1.65rem;
+    }
+  }
+
+  .cf-channels {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cf-channel {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 1rem 0.75rem;
+    margin-inline: -0.75rem;
+    border-radius: var(--radius-md);
+    border-bottom: 1px solid var(--divider);
+    text-decoration: none;
+    color: inherit;
+    transition:
+      background-color var(--duration-fast) var(--ease-apple),
+      border-color var(--duration-fast) var(--ease-apple);
+  }
+
+  .cf-channel:last-child {
+    border-bottom-color: transparent;
+  }
+
+  .cf-channel:hover {
+    background: var(--surface-hover);
+  }
+
+  .cf-channel__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-top: 1px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-selected);
+    color: var(--accent-primary);
+    flex-shrink: 0;
+    transition:
+      background-color var(--duration-fast) var(--ease-apple),
+      color var(--duration-fast) var(--ease-apple);
+  }
+
+  .cf-channel:hover .cf-channel__badge {
+    background: var(--accent-primary);
+    color: var(--text-on-accent);
+  }
+
+  .cf-channel__body {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .cf-channel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .cf-channel__title {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 690;
+    line-height: 1.3;
+    letter-spacing: -0.012em;
+    color: var(--text-primary);
+  }
+
+  .cf-channel__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    font-weight: 660;
+    letter-spacing: 0.02em;
+    color: var(--accent-primary);
+    white-space: nowrap;
+  }
+
+  .cf-channel__arrow {
+    display: inline-block;
+    transition: transform var(--duration-fast) var(--ease-apple);
+  }
+
+  .cf-channel:hover .cf-channel__arrow {
+    transform: translate(2px, -2px);
+  }
+
+  .cf-channel__desc {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.56;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  /* ─── Frameless Cooperative Blueprint Schematic ─── */
+  .cf-schematic {
+    min-width: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cf-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 360px;
+    overflow: visible;
+  }
+
+  .cf-label {
+    font-family: var(--font-mono);
+    font-size: 8.7px;
+    font-weight: 700;
+    letter-spacing: 0.055em;
+    fill: var(--text-primary);
+  }
+
+  .cf-label--accent {
+    fill: var(--accent-primary);
+  }
+
+  .cf-sub {
+    font-family: var(--font-mono);
+    font-size: 7.4px;
+    font-weight: 600;
+    letter-spacing: 0.055em;
+    fill: var(--text-muted);
+  }
+
+  .cf-sub--accent {
+    fill: var(--accent-primary);
+  }
+
+  .cf-sub--primary {
+    fill: var(--text-secondary);
+  }
+
+  .cf-orbit-slow {
+    transform-box: view-box;
+    transform-origin: 292px 185px;
+    animation: cf-spin-cw 48s linear infinite;
+  }
+
+  .cf-orbit-reverse {
+    transform-box: view-box;
+    transform-origin: 292px 185px;
+    animation: cf-spin-ccw 28s linear infinite;
+  }
+
+  .cf-halo {
+    transform-box: view-box;
+    transform-origin: 292px 185px;
+    animation: cf-pulse-ring 3.4s var(--ease-apple) infinite;
+  }
+
+  .cf-flow {
+    animation: cf-stream 2.6s linear infinite;
+  }
+
+  .cf-flow--2 {
+    animation-delay: -0.86s;
+  }
+
+  .cf-flow--3 {
+    animation-delay: -1.72s;
+  }
+
+  .cf-vertex {
+    animation: cf-node-breathe 2.8s ease-in-out infinite;
+  }
+
+  .cf-vertex--2 {
+    animation-delay: -0.93s;
+  }
+
+  .cf-vertex--3 {
+    animation-delay: -1.86s;
+  }
+
+  @keyframes cf-spin-cw {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes cf-spin-ccw {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes cf-pulse-ring {
+    0% {
+      transform: scale(0.84);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(1.48);
+      opacity: 0;
+    }
+  }
+
+  @keyframes cf-stream {
+    from {
+      stroke-dashoffset: 112;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes cf-node-breathe {
+    0%,
+    100% {
+      opacity: 0.82;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  /* ─── 3. Grounded Footer Below Hairline Divider ─── */
+  .cf-footer {
+    padding-top: clamp(1.6rem, 3vw, 2.2rem);
+    border-top: 1px solid var(--divider);
+  }
+
+  .cf-footer-grid {
+    display: grid;
+    grid-template-columns: 1.7fr 1fr 1fr;
+    gap: var(--space-8);
+    padding-bottom: var(--space-6);
+    border-bottom: 1px solid var(--divider);
+  }
+
+  @media (max-width: 780px) {
+    .cf-footer-grid {
+      grid-template-columns: 1fr;
+      gap: var(--space-5);
+    }
+  }
+
+  .cf-tagline {
+    margin: var(--space-3) 0 0;
+    max-width: 44ch;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  .cf-col-heading {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .cf-link-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .cf-link-col a {
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-apple);
+  }
+
+  .cf-link-col a:hover {
+    color: var(--accent-primary);
+  }
+
+  .cf-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-top: var(--space-5);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    color: var(--text-muted);
+  }
+
+  .cf-bottom__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .cf-inline-link {
+    color: var(--text-secondary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 3px;
+    transition:
+      color var(--duration-fast) var(--ease-apple),
+      text-decoration-color var(--duration-fast) var(--ease-apple);
+  }
+
+  .cf-inline-link:hover {
+    color: var(--accent-primary);
+    text-decoration-color: currentColor;
+  }
+
+  .cf-req {
+    color: var(--text-muted);
+  }
+</style>

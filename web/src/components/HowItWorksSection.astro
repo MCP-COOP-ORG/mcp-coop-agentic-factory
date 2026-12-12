@@ -1,0 +1,1189 @@
+---
+import { getLocalizedPath, type Locale } from "../config/site";
+import Icon from "./Icon.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+interface StageBullet {
+  lead: string;
+  detail: string;
+}
+
+interface StageDocLink {
+  label: string;
+  path: string;
+}
+
+interface StageSpec {
+  id: "cognitive" | "sandbox" | "vault";
+  num: string;
+  kicker: string;
+  title: string;
+  description: string;
+  bullets: StageBullet[];
+  links: StageDocLink[];
+}
+
+interface HowItWorksCopy {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  stages: StageSpec[];
+}
+
+const { locale } = Astro.props;
+
+const COPY: Record<Locale, HowItWorksCopy> = {
+  en: {
+    eyebrow: "HOW IT WORKS",
+    title: "From architectural context to sandbox-verified diffs.",
+    subtitle:
+      "Every task routes through isolated cognitive branches, runs inside zero-copy APFS clones and OS sandboxes, and keeps secrets in Keychain.",
+    stages: [
+      {
+        id: "cognitive",
+        num: "01",
+        kicker: "STAGE 01 · THINKING ⇄ DECISION → EXECUTION",
+        title: "Clean planning branches, scoped context, automatic failover.",
+        description:
+          "Run quick localized edits in Loop mode, or switch to Graph mode so noisy compiler logs stay inside Execution while Thinking remains clean and KV-cache warm. A stateless Decision gate checks ambiguity and tool loops with zero generated output tokens.",
+        bullets: [
+          {
+            lead: "12-contour Context Graph",
+            detail:
+              "Progressive AST symbol lookups and deterministic Write, Read, and Freeze module locks replace blind file scans.",
+          },
+          {
+            lead: "Zero-token Decision & Foreman gates",
+            detail:
+              "Stateless command classification, clarifying questions, and 2-error loop guards run isolated from chat history.",
+          },
+          {
+            lead: "LLM & Local SLM failover chains",
+            detail:
+              "Per-slot model chains rotate automatically across cloud and local endpoints when rate limits or daily quotas hit.",
+          },
+        ],
+        links: [
+          {
+            label: "Loop vs Graph Engine",
+            path: "/docs/02-agents-and-orchestration/cognitive-engine-loop-vs-graph/",
+          },
+          {
+            label: "Context Graph Map",
+            path: "/docs/04-context-and-telemetry/context-graph-mission-map/",
+          },
+        ],
+      },
+      {
+        id: "sandbox",
+        num: "02",
+        kicker: "STAGE 02 · SEATBELT · LINUX MICRO-VM · RACE 2X",
+        title: "OS-level sandboxes and parallel APFS clone races.",
+        description:
+          "Every command passes sub-millisecond shell AST inspection and stateless Decision gating before spawning inside deny-default macOS Seatbelt or an Apple Silicon Linux Micro-VM. Instant Copy-on-Write APFS clones power safe dry-runs and parallel candidate races.",
+        bullets: [
+          {
+            lead: "AST lexer & fail-closed tiers",
+            detail:
+              "Unwraps nested shells up to depth 8 and routes native builds to Seatbelt or untrusted scripts to a SHA-256 Linux Micro-VM.",
+          },
+          {
+            lead: "Zero-copy APFS Shadow Dry-Run",
+            detail:
+              "Executes broad file mutations on an instant clonefile snapshot so you inspect exact diffs before atomic commit.",
+          },
+          {
+            lead: "Parallel Race 2x arena",
+            detail:
+              "Forks Clone A and Clone B across disjoint CoW roots, grades verification checks, and applies only the winning diff.",
+          },
+        ],
+        links: [
+          {
+            label: "Zero-Trust & Seatbelt",
+            path: "/docs/05-security-and-sandboxes/zero-trust-and-seatbelt/",
+          },
+          {
+            label: "Micro-VM & APFS Clones",
+            path: "/docs/05-security-and-sandboxes/microvm-and-shadow-dry-run/",
+          },
+        ],
+      },
+      {
+        id: "vault",
+        num: "03",
+        kicker: "STAGE 03 · MACOS KEYCHAIN · SPLIT-HORIZON BROWSER · EVALS",
+        title: "Host-boundary Keychain injection and self-learning evals.",
+        description:
+          "Real API keys and OAuth 2.1 tokens never enter prompts or child environment variables: sandboxes see opaque placeholders while the host gateway injects Keychain credentials behind post-DNS Anti-SSRF and Output DLP. Rewound turns become scrubbed local eval cases.",
+        bullets: [
+          {
+            lead: "Zero-Secret Keychain gateway",
+            detail:
+              "Substitutes placeholders from macOS Keychain strictly at host egress while blocking private CIDRs and DNS rebinding.",
+          },
+          {
+            lead: "Split-Horizon WebKit browser",
+            detail:
+              "Separates public web from localhost previews, strips hidden DOM prompt injections, and pauses cleanly for human 2FA.",
+          },
+          {
+            lead: "Scrubbed Golden Evals loop",
+            detail:
+              "Captures Undo rollbacks and flagged incidents into secret-free regression cases for fast offline and live A/B checks.",
+          },
+        ],
+        links: [
+          {
+            label: "Split-Horizon Browser",
+            path: "/docs/02-agents-and-orchestration/live-browser/",
+          },
+          {
+            label: "Readiness & Eval Cases",
+            path: "/docs/04-context-and-telemetry/model-readiness-and-evals/",
+          },
+        ],
+      },
+    ],
+  },
+  ru: {
+    eyebrow: "КАК РАБОТАЕТ ФАБРИКА",
+    title: "От графа архитектуры через песочницы ОС к проверенному diff.",
+    subtitle:
+      "Каждая задача проходит через раздельные ветки моделей, выполняется в клонах APFS и песочницах ОС, сохраняя ключи строго в macOS Keychain.",
+    stages: [
+      {
+        id: "cognitive",
+        num: "01",
+        kicker: "ЭТАП 01 · THINKING ⇄ DECISION → EXECUTION",
+        title: "Чистые ветки планирования, граф контекста и резерв моделей.",
+        description:
+          "Выполняйте быстрые правки в режиме Loop или переключайтесь в Graph, чтобы шумные логи компилятора оставались внутри Execution, а контекст Thinking и префикс KV-кэша сохраняли чистоту. Stateless-шлюз Decision проверяет неясности и циклы без генерации токенов.",
+        bullets: [
+          {
+            lead: "12-контурный граф контекста",
+            detail:
+              "Точечные срезы символов AST и жёсткие замки модулей Write, Read и Freeze заменяют слепой обход файлов.",
+          },
+          {
+            lead: "Шлюзы Decision и Foreman",
+            detail:
+              "Проверка команд, уточняющие вопросы и перехват повторных сбоев работают изолированно от истории диалога.",
+          },
+          {
+            lead: "Цепочки LLM и локальных SLM",
+            detail:
+              "Слоты моделей автоматически переключаются на резервный облачный или локальный узел при лимитах квот.",
+          },
+        ],
+        links: [
+          {
+            label: "Движок Loop и Graph",
+            path: "/docs/02-agents-and-orchestration/cognitive-engine-loop-vs-graph/",
+          },
+          {
+            label: "Карта графа контекста",
+            path: "/docs/04-context-and-telemetry/context-graph-mission-map/",
+          },
+        ],
+      },
+      {
+        id: "sandbox",
+        num: "02",
+        kicker: "ЭТАП 02 · SEATBELT · LINUX MICRO-VM · RACE 2X",
+        title: "Песочницы уровня ОС и параллельная гонка на клонах APFS.",
+        description:
+          "Каждая команда проходит субмиллисекундный AST-лексер шелла и stateless-шлюз Decision до запуска в macOS Seatbelt или Linux Micro-VM на Apple Silicon. Мгновенные Copy-on-Write клоны APFS обеспечивают безопасный черновой прогон и параллельную гонку решений.",
+        bullets: [
+          {
+            lead: "AST-лексер и fail-closed контуры",
+            detail:
+              "Разворачивает вложенные шеллы до глубины 8 и направляет сборку в Seatbelt, а внешние скрипты в SHA-256 Linux Micro-VM.",
+          },
+          {
+            lead: "Черновой прогон на клонах APFS",
+            detail:
+              "Выполняет массовые правки на мгновенном снимке clonefile с проверкой точного diff до атомарного применения.",
+          },
+          {
+            lead: "Параллельная арена Race 2x",
+            detail:
+              "Разветвляет Clone A и Clone B в изолированных CoW-корнях, оценивает проверки и применяет только лучший патч.",
+          },
+        ],
+        links: [
+          {
+            label: "Zero-Trust и Seatbelt",
+            path: "/docs/05-security-and-sandboxes/zero-trust-and-seatbelt/",
+          },
+          {
+            label: "Micro-VM и клоны APFS",
+            path: "/docs/05-security-and-sandboxes/microvm-and-shadow-dry-run/",
+          },
+        ],
+      },
+      {
+        id: "vault",
+        num: "03",
+        kicker: "ЭТАП 03 · MACOS KEYCHAIN · SPLIT-HORIZON БРАУЗЕР · EVALS",
+        title: "Подстановка ключей на границе хоста и контур самообучения.",
+        description:
+          "Реальные API-ключи и токены OAuth 2.1 никогда не попадают в промпты или окружение песочницы: агент видит только плейсхолдер, а хост-шлюз подставляет секрет из Keychain за защитой Anti-SSRF и Output DLP. Откаты автоматически пополняют локальную базу eval-кейсов.",
+        bullets: [
+          {
+            lead: "Шлюз Zero-Secret и Keychain",
+            detail:
+              "Подставляет секреты из macOS Keychain строго на выходе хоста, блокируя приватные подсети и DNS-rebinding.",
+          },
+          {
+            lead: "Split-Horizon браузер WebKit",
+            detail:
+              "Изолирует внешний веб от localhost, вычищает скрытые DOM-инъекции и передаёт управление человеку для шага 2FA.",
+          },
+          {
+            lead: "Контур очищенных Golden Evals",
+            detail:
+              "Превращает откаты Undo и отмеченные сбои в очищенные от секретов тест-кейсы для быстрых A/B-проверок моделей.",
+          },
+        ],
+        links: [
+          {
+            label: "Защищённый браузер",
+            path: "/docs/02-agents-and-orchestration/live-browser/",
+          },
+          {
+            label: "Проверки и Eval-кейсы",
+            path: "/docs/04-context-and-telemetry/model-readiness-and-evals/",
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const SVG_LABELS =
+  locale === "ru"
+    ? {
+        s1: {
+          topL: "ГРАФ КОНТЕКСТА",
+          topLSub: "12 КОНТУРОВ · FREEZE",
+          topC: "THINKING · ПЛАН",
+          topCSub: "ЧИСТЫЙ KV-ПРЕФИКС",
+          topR: "EXECUTION",
+          topRSub: "ИЗОЛЯЦИЯ ЛОГОВ",
+          botL: "LLM И ЛОКАЛЬНЫЕ SLM",
+          botLSub: "ЦЕПОЧКИ РЕЗЕРВА",
+          botC: "DECISION И FOREMAN",
+          botCSub: "ЗАЩИТА БЕЗ ТОКЕНОВ",
+        },
+        s2: {
+          topL: "AST И DECISION",
+          topLSub: "ПРОВЕРКА ШЕЛЛА",
+          topC: "CLONE A · КЛОН APFS",
+          topCSub: "SEATBELT · MICRO-VM",
+          topR: "ЧИСТЫЙ APPLY",
+          topRSub: "ЛУЧШИЙ КАНДИДАТ",
+          botL: "ПЕСОЧНИЦЫ ОС",
+          botLSub: "FAIL-CLOSED КОНТУР",
+          botC: "CLONE B · RACE 2X",
+          botCSub: "ОЦЕНКА И ОЧИСТКА",
+        },
+        s3: {
+          topL: "[ПЛЕЙСХОЛДЕР]",
+          topLSub: "0 СЕКРЕТОВ В ENV",
+          topC: "MACOS KEYCHAIN",
+          topCSub: "ПОДСТАНОВКА ХОСТА",
+          topR: "ANTI-SSRF И DLP",
+          topRSub: "ЧИСТЫЙ TLS-ВЫХОД",
+          botL: "SPLIT-HORIZON",
+          botLSub: "WEBKIT · ВХОД 2FA",
+          botC: "ОЧИЩЕННЫЕ GOLDEN EVALS",
+          botCSub: "ОТКАТЫ -> A/B ПРОВЕРКИ",
+        },
+      }
+    : {
+        s1: {
+          topL: "CONTEXT GRAPH",
+          topLSub: "12 CONTOURS · FREEZE",
+          topC: "THINKING · PLAN",
+          topCSub: "CLEAN KV PREFIX",
+          topR: "EXECUTION",
+          topRSub: "ISOLATED LOGS",
+          botL: "LLM & LOCAL SLM",
+          botLSub: "FAILOVER CHAINS",
+          botC: "DECISION & FOREMAN",
+          botCSub: "0-TOKEN LOOP GUARD",
+        },
+        s2: {
+          topL: "AST & DECISION",
+          topLSub: "<1MS SHELL GATE",
+          topC: "CLONE A · APFS COW",
+          topCSub: "SEATBELT · MICRO-VM",
+          topR: "ATOMIC APPLY",
+          topRSub: "VERIFIED WINNER",
+          botL: "OS SANDBOXES",
+          botLSub: "FAIL-CLOSED TIERS",
+          botC: "CLONE B · RACE 2X",
+          botCSub: "SCORED & DISCARDED",
+        },
+        s3: {
+          topL: "[PLACEHOLDER]",
+          topLSub: "0 SECRETS IN ENV",
+          topC: "MACOS KEYCHAIN",
+          topCSub: "HOST TLS INJECTION",
+          topR: "ANTI-SSRF & DLP",
+          topRSub: "VERIFIED EGRESS",
+          botL: "SPLIT-HORIZON",
+          botLSub: "WEBKIT · 2FA HANDOFF",
+          botC: "SCRUBBED GOLDEN EVALS",
+          botCSub: "UNDO -> A/B GUARDRAILS",
+        },
+      };
+
+const t = COPY[locale];
+const L = SVG_LABELS;
+
+// 6 vertices for Stage 01's Context Graph module mesh (center 96, 122, radius 24)
+const ctxHex = [
+  { x: 96, y: 98 },
+  { x: 116.8, y: 110 },
+  { x: 116.8, y: 134 },
+  { x: 96, y: 146 },
+  { x: 75.2, y: 134 },
+  { x: 75.2, y: 110 },
+];
+---
+
+<section id="architecture" class="mcp-frame layer-plate">
+  <div class="mcp-well layer-well hiw-plate">
+    <header class="hiw-header">
+      <span class="plaque-eyebrow">{t.eyebrow}</span>
+      <h2 class="plaque-title hiw-header__title">{t.title}</h2>
+      <p class="plaque-subtitle hiw-header__subtitle">{t.subtitle}</p>
+    </header>
+
+    <div class="hiw-stages">
+      {
+        t.stages.map((stage) => (
+          <article class="hiw-stage">
+            <div class="hiw-stage__copy">
+              <div class="hiw-stage__kicker">
+                <span class="hiw-stage__num">{stage.num}</span>
+                <span>{stage.kicker}</span>
+              </div>
+
+              <h3 class="hiw-stage__title">{stage.title}</h3>
+              <p class="hiw-stage__desc">{stage.description}</p>
+
+              <ul class="hiw-list">
+                {stage.bullets.map((b) => (
+                  <li class="hiw-list__item">
+                    <span class="ds-check-bullet" aria-hidden="true">
+                      <Icon name="check" size={13} />
+                    </span>
+                    <span class="hiw-list__body">
+                      <strong>{b.lead}:</strong> {b.detail}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div class="hiw-links">
+                {stage.links.map((lnk) => (
+                  <a href={getLocalizedPath(locale, lnk.path)} class="hiw-link">
+                    <span>{lnk.label}</span>
+                    <Icon name="arrow-right" size={13} />
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <div class="hiw-stage__art" aria-hidden="true">
+              {stage.id === "cognitive" && (
+                <svg viewBox="0 0 520 268" class="hiw-svg" fill="none">
+                  <!-- CAD Registration Crosses & Datum Hairlines -->
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 52 H24 M20 48 V56" />
+                    <path d="M496 52 H504 M500 48 V56" />
+                    <path d="M16 216 H24 M20 212 V220" />
+                    <path d="M496 216 H504 M500 212 V220" />
+                  </g>
+                  <line x1="56" y1="122" x2="478" y2="122" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <line x1="276" y1="54" x2="276" y2="214" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+
+                  <!-- Open Top CAD Leader Shelves -->
+                  <text x="16" y="21" class="hiw-lbl hiw-lbl--accent">{L.s1.topL}</text>
+                  <text x="16" y="34" class="hiw-sub">{L.s1.topLSub}</text>
+                  <line x1="96" y1="40" x2="96" y2="68" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <text x="276" y="21" text-anchor="middle" class="hiw-lbl">{L.s1.topC}</text>
+                  <text x="276" y="34" text-anchor="middle" class="hiw-sub">{L.s1.topCSub}</text>
+                  <line x1="276" y1="40" x2="276" y2="54" stroke="var(--border-hover)" stroke-width="1" />
+
+                  <text x="504" y="21" text-anchor="end" class="hiw-lbl hiw-lbl--success">{L.s1.topR}</text>
+                  <text x="504" y="34" text-anchor="end" class="hiw-sub">{L.s1.topRSub}</text>
+                  <line x1="454" y1="40" x2="412" y2="108" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <!-- Open Bottom CAD Leader Shelves -->
+                  <text x="16" y="245" class="hiw-lbl">{L.s1.botL}</text>
+                  <text x="16" y="258" class="hiw-sub">{L.s1.botLSub}</text>
+                  <line x1="96" y1="229" x2="96" y2="202" stroke="var(--border-hover)" stroke-width="1" />
+
+                  <text x="326" y="245" text-anchor="middle" class="hiw-lbl hiw-lbl--accent">{L.s1.botC}</text>
+                  <text x="326" y="258" text-anchor="middle" class="hiw-sub">{L.s1.botCSub}</text>
+                  <line x1="276" y1="150" x2="276" y2="228" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <!-- 12-Contour Context Graph Rotating Lock Ring (cx=96, cy=122) -->
+                  <circle cx="96" cy="122" r="46" stroke="var(--border-subtle)" stroke-width="1.1" />
+                  <g class="hiw-spin-s1">
+                    {Array.from({ length: 12 }).map((_, i) => (
+                      <line
+                        x1="96"
+                        y1="76"
+                        x2="96"
+                        y2={i % 3 === 0 ? "84" : "81"}
+                        stroke={i % 4 === 0 ? "var(--accent-primary)" : "var(--border-hover)"}
+                        stroke-width={i % 4 === 0 ? "1.7" : "1.1"}
+                        transform={`rotate(${i * 30} 96 122)`}
+                      />
+                    ))}
+                  </g>
+                  <circle cx="96" cy="122" r="32" stroke="var(--accent-primary)" stroke-width="1.2" class="hiw-pulse-s1" />
+
+                  <polygon
+                    points={ctxHex.map((p) => `${p.x},${p.y}`).join(" ")}
+                    fill="var(--surface-content)"
+                    stroke="var(--accent-primary)"
+                    stroke-width="1.6"
+                  />
+                  {ctxHex.map((p) => (
+                    <line x1="96" y1="122" x2={p.x} y2={p.y} stroke="var(--divider)" stroke-width="1.1" />
+                  ))}
+                  <!-- Semantic Write / Read / Freeze Boundary Vertices -->
+                  <circle cx={ctxHex[0].x} cy={ctxHex[0].y} r="4.2" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.6" />
+                  <circle cx={ctxHex[1].x} cy={ctxHex[1].y} r="4.2" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.6" />
+                  <circle cx={ctxHex[2].x} cy={ctxHex[2].y} r="4.2" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.6" />
+                  <circle cx={ctxHex[3].x} cy={ctxHex[3].y} r="4.2" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.6" />
+                  <circle cx={ctxHex[4].x} cy={ctxHex[4].y} r="4.2" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.6" />
+                  <circle cx={ctxHex[5].x} cy={ctxHex[5].y} r="4.2" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.6" />
+                  <circle cx="96" cy="122" r="6" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="96" cy="122" r="2.5" fill="var(--accent-primary)" />
+
+                  <!-- Failover Model Chain Bus (Primary + Fallback LLM & Local SLM -> Router) -->
+                  <path d="M74 194 H146 C168 194, 176 146, 184 122" stroke="var(--divider)" stroke-width="1.5" />
+                  <path
+                    d="M74 194 H146 C168 194, 176 146, 184 122"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow hiw-flow--2"
+                  />
+                  <circle cx="74" cy="194" r="6" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.7" />
+                  <circle cx="74" cy="194" r="2.4" fill="var(--accent-teal)" />
+                  <circle cx="106" cy="194" r="6" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.7" />
+                  <circle cx="106" cy="194" r="2.4" fill="var(--accent-violet)" />
+                  <circle cx="138" cy="194" r="5.5" fill="var(--surface-content)" stroke="var(--border-hover)" stroke-width="1.5" />
+
+                  <!-- Context -> Mode Bifurcation Junction (x=184, cy=122) -->
+                  <path d="M142 122 H184" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M142 122 H184"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="10 50"
+                    class="hiw-flow"
+                  />
+                  <circle cx="184" cy="122" r="5.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+
+                  <!-- Upper Graph Branch: Isolated Thinking (Read-Only Clean Context, cx=276, cy=68) -->
+                  <path d="M184 122 C208 122, 218 68, 260 68" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M184 122 C208 122, 218 68, 260 68"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow"
+                  />
+
+                  <!-- Approved Plan -> Execution Branch (cx=402, cy=122) -->
+                  <path d="M292 68 C342 68, 356 122, 384 122" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M292 68 C342 68, 356 122, 384 122"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow hiw-flow--2"
+                  />
+
+                  <!-- Direct Loop Fast Track + Thinking ⇄ Decision Bidirectional Link -->
+                  <path d="M184 122 H254 M298 122 H384" stroke="var(--divider)" stroke-width="1.5" stroke-dasharray="4 4" />
+                  <path
+                    d="M184 122 H254"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-dasharray="10 50"
+                    class="hiw-flow hiw-flow--3"
+                  />
+                  <path
+                    d="M298 122 H384"
+                    stroke="var(--status-success)"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="hiw-flow"
+                  />
+                  <line x1="276" y1="84" x2="276" y2="100" stroke="var(--accent-primary)" stroke-width="1.6" />
+
+                  <!-- Foreman Loop-Guard Return Arc (Execution -> Decision Replan on 2+ Errors) -->
+                  <path d="M402 140 C402 184, 304 184, 276 146" stroke="var(--divider)" stroke-width="1.5" stroke-dasharray="4 4" />
+                  <path
+                    d="M402 140 C402 184, 304 184, 276 146"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow hiw-flow--3"
+                  />
+
+                  <!-- Thinking Node (cx=276, cy=68) -->
+                  <circle cx="276" cy="68" r="15" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.9" />
+                  <circle cx="276" cy="68" r="9" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="3 2" />
+                  <circle cx="276" cy="68" r="3.8" fill="var(--accent-violet)" />
+
+                  <!-- Stateless Decision Diamond Gate (cx=276, cy=122) -->
+                  <polygon
+                    points="276,96 302,122 276,148 250,122"
+                    stroke="var(--accent-primary)"
+                    stroke-width="1.1"
+                    class="hiw-gate-s1"
+                  />
+                  <polygon
+                    points="276,100 298,122 276,144 254,122"
+                    fill="var(--surface-content)"
+                    stroke="var(--accent-primary)"
+                    stroke-width="1.9"
+                  />
+                  <circle cx="276" cy="122" r="4" fill="var(--accent-primary)" />
+
+                  <!-- Execution Branch Node + Verified Stream Out (cx=402, cy=122 -> 486) -->
+                  <path d="M420 122 H482" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M420 122 H482"
+                    stroke="var(--status-success)"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="hiw-flow hiw-flow--2"
+                  />
+                  <circle cx="402" cy="122" r="18" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.9" />
+                  <circle cx="402" cy="122" r="11" stroke="var(--accent-teal)" stroke-width="1.2" stroke-dasharray="5 3" />
+                  <circle cx="402" cy="122" r="4.2" fill="var(--status-success)" />
+
+                  <circle cx="486" cy="122" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+                  <circle cx="486" cy="122" r="2.6" fill="var(--status-success)" />
+                </svg>
+              )}
+
+              {stage.id === "sandbox" && (
+                <svg viewBox="0 0 520 268" class="hiw-svg" fill="none">
+                  <!-- CAD Registration Crosses & Datum Hairlines -->
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 52 H24 M20 48 V56" />
+                    <path d="M496 52 H504 M500 48 V56" />
+                    <path d="M16 216 H24 M20 212 V220" />
+                    <path d="M496 216 H504 M500 212 V220" />
+                  </g>
+                  <line x1="36" y1="134" x2="434" y2="134" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+
+                  <!-- Open Top CAD Leader Shelves -->
+                  <text x="16" y="21" class="hiw-lbl hiw-lbl--accent">{L.s2.topL}</text>
+                  <text x="16" y="34" class="hiw-sub">{L.s2.topLSub}</text>
+                  <line x1="108" y1="40" x2="108" y2="112" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <text x="278" y="21" text-anchor="middle" class="hiw-lbl hiw-lbl--success">{L.s2.topC}</text>
+                  <text x="278" y="34" text-anchor="middle" class="hiw-sub">{L.s2.topCSub}</text>
+                  <line x1="278" y1="40" x2="278" y2="66" stroke="var(--border-hover)" stroke-width="1" />
+
+                  <text x="504" y="21" text-anchor="end" class="hiw-lbl hiw-lbl--success">{L.s2.topR}</text>
+                  <text x="504" y="34" text-anchor="end" class="hiw-sub">{L.s2.topRSub}</text>
+                  <line x1="458" y1="40" x2="458" y2="110" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <!-- Open Bottom CAD Leader Shelves -->
+                  <text x="16" y="245" class="hiw-lbl">{L.s2.botL}</text>
+                  <text x="16" y="258" class="hiw-sub">{L.s2.botLSub}</text>
+                  <line x1="154" y1="212" x2="154" y2="232" stroke="var(--border-hover)" stroke-width="1" />
+
+                  <text x="278" y="245" text-anchor="middle" class="hiw-lbl">{L.s2.botC}</text>
+                  <text x="278" y="258" text-anchor="middle" class="hiw-sub">{L.s2.botCSub}</text>
+                  <line x1="278" y1="200" x2="278" y2="228" stroke="var(--border-hover)" stroke-width="1" />
+
+                  <!-- OS Sandbox Chamber Perimeter Brackets (Seatbelt / Linux Micro-VM: x=154..394, y=56..212) -->
+                  <path d="M168 56 H154 V212 H168" stroke="var(--accent-primary)" stroke-width="1.5" opacity="0.75" />
+                  <path d="M380 56 H394 V212 H380" stroke="var(--accent-primary)" stroke-width="1.5" opacity="0.75" />
+                  <line x1="160" y1="60" x2="160" y2="208" stroke="var(--border-hover)" stroke-width="1.1" stroke-dasharray="4 3" />
+                  <line x1="388" y1="60" x2="388" y2="208" stroke="var(--border-hover)" stroke-width="1.1" stroke-dasharray="4 3" />
+
+                  <!-- Command Origin -> AST & Stateless Decision Caliper Gate (x=46 -> x=108 -> x=174) -->
+                  <path d="M54 134 H174" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M54 134 H174"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="hiw-flow"
+                  />
+                  <circle cx="46" cy="134" r="7.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="46" cy="134" r="3" fill="var(--accent-primary)" />
+
+                  <polygon
+                    points="108,112 128,134 108,156 88,134"
+                    stroke="var(--accent-primary)"
+                    stroke-width="1.1"
+                    class="hiw-gate-s2"
+                  />
+                  <polygon
+                    points="108,116 124,134 108,152 92,134"
+                    fill="var(--surface-content)"
+                    stroke="var(--accent-primary)"
+                    stroke-width="1.8"
+                  />
+                  <circle cx="108" cy="134" r="3.5" fill="var(--accent-primary)" />
+
+                  <!-- APFS CoW Fork Junction (cx=174, cy=134) -->
+                  <circle cx="174" cy="134" r="5.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+
+                  <!-- Upper Parallel Track: Clone A (Verified Winner -> Atomic Apply at cx=458, cy=134) -->
+                  <path
+                    d="M174 134 C202 134, 210 84, 244 84 H316 C356 84, 376 134, 438 134"
+                    stroke="var(--divider)"
+                    stroke-width="1.7"
+                  />
+                  <path
+                    d="M174 134 C202 134, 210 84, 244 84 H316 C356 84, 376 134, 438 134"
+                    stroke="var(--status-success)"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-dasharray="16 104"
+                    class="hiw-flow"
+                  />
+
+                  <!-- Lower Parallel Track: Clone B (Evaluated in Disjoint APFS CoW Root & Cleanly Halted at Comparator x=346) -->
+                  <path
+                    d="M174 134 C202 134, 210 184, 244 184 H346"
+                    stroke="var(--divider)"
+                    stroke-width="1.6"
+                    stroke-dasharray="4 4"
+                  />
+                  <path
+                    d="M174 134 C202 134, 210 184, 244 184 H346"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow hiw-flow--2"
+                  />
+
+                  <!-- Arena Verification & Score Comparator Datum (x=346 connecting Clone A & Clone B) -->
+                  <line x1="346" y1="88" x2="346" y2="184" stroke="var(--accent-teal)" stroke-width="1.3" stroke-dasharray="3 3" />
+                  <circle cx="346" cy="91" r="3.6" fill="var(--status-success)" />
+                  <circle cx="346" cy="184" r="5.5" fill="var(--surface-content)" stroke="var(--border-hover)" stroke-width="1.6" />
+                  <path d="M343.5 181.5 L348.5 186.5 M348.5 181.5 L343.5 186.5" stroke="var(--text-muted)" stroke-width="1.3" stroke-linecap="round" />
+
+                  <!-- Clone A & Clone B Isolated Sandbox Nodes -->
+                  <circle cx="278" cy="84" r="15" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.9" />
+                  <circle cx="278" cy="84" r="9" stroke="var(--status-success)" stroke-width="1" stroke-dasharray="3 2" />
+                  <circle cx="278" cy="84" r="4" fill="var(--status-success)" />
+
+                  <circle cx="278" cy="184" r="14" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+                  <circle cx="278" cy="184" r="3.8" fill="var(--accent-violet)" />
+
+                  <!-- Right Winner Node: Atomic Workspace Commit (cx=458, cy=134) -->
+                  <circle cx="458" cy="134" r="22" stroke="var(--status-success)" stroke-width="1.2" class="hiw-pulse-s2" />
+                  <circle cx="458" cy="134" r="18" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="2" />
+                  <path
+                    d="M451 134.5 L456 139.5 L466 128.5"
+                    stroke="var(--status-success)"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              )}
+
+              {stage.id === "vault" && (
+                <svg viewBox="0 0 520 268" class="hiw-svg" fill="none">
+                  <!-- CAD Registration Crosses & Host Boundary Datum -->
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 52 H24 M20 48 V56" />
+                    <path d="M496 52 H504 M500 48 V56" />
+                    <path d="M16 216 H24 M20 212 V220" />
+                    <path d="M496 216 H504 M500 212 V220" />
+                  </g>
+                  <line x1="258" y1="54" x2="258" y2="176" stroke="var(--accent-primary)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.6" />
+
+                  <!-- Open Top CAD Leader Shelves -->
+                  <text x="16" y="21" class="hiw-lbl">{L.s3.topL}</text>
+                  <text x="16" y="34" class="hiw-sub">{L.s3.topLSub}</text>
+                  <line x1="68" y1="40" x2="68" y2="78" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <text x="258" y="21" text-anchor="middle" class="hiw-lbl hiw-lbl--accent">{L.s3.topC}</text>
+                  <text x="258" y="34" text-anchor="middle" class="hiw-sub">{L.s3.topCSub}</text>
+                  <line x1="258" y1="40" x2="258" y2="52" stroke="var(--border-hover)" stroke-width="1" />
+
+                  <text x="504" y="21" text-anchor="end" class="hiw-lbl hiw-lbl--success">{L.s3.topR}</text>
+                  <text x="504" y="34" text-anchor="end" class="hiw-sub">{L.s3.topRSub}</text>
+                  <line x1="458" y1="40" x2="390" y2="96" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <!-- Open Bottom CAD Leader Shelves -->
+                  <text x="16" y="245" class="hiw-lbl">{L.s3.botL}</text>
+                  <text x="16" y="258" class="hiw-sub">{L.s3.botLSub}</text>
+                  <line x1="68" y1="168" x2="68" y2="230" stroke="var(--border-hover)" stroke-width="1" stroke-dasharray="2 3" />
+
+                  <text x="312" y="245" text-anchor="middle" class="hiw-lbl hiw-lbl--accent">{L.s3.botC}</text>
+                  <text x="312" y="258" text-anchor="middle" class="hiw-sub">{L.s3.botCSub}</text>
+                  <line x1="312" y1="216" x2="312" y2="230" stroke="var(--border-hover)" stroke-width="1" />
+
+                  <!-- Left Input 1: Opaque Placeholder Token Stream (cx=68, cy=92 -> Host Shield) -->
+                  <path d="M80 92 C142 92, 166 114, 224 114" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M80 92 C142 92, 166 114, 224 114"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow"
+                  />
+                  <circle cx="68" cy="92" r="11" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+                  <circle cx="68" cy="92" r="3.8" fill="var(--accent-violet)" />
+
+                  <!-- Left Input 2: Split-Horizon WebKit Isolator (cx=68, cy=152 -> Host Boundary) -->
+                  <path d="M80 152 C142 152, 166 122, 224 122" stroke="var(--divider)" stroke-width="1.5" stroke-dasharray="4 4" />
+                  <path
+                    d="M80 152 C142 152, 166 122, 224 122"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow hiw-flow--2"
+                  />
+                  <circle cx="68" cy="152" r="11" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+                  <line x1="61" y1="152" x2="75" y2="152" stroke="var(--accent-teal)" stroke-width="1.5" />
+
+                  <!-- Top Keychain Vault Node Injecting Strictly at Host Shield (cx=258, cy=60 -> 82) -->
+                  <line x1="258" y1="68" x2="258" y2="86" stroke="var(--divider)" stroke-width="1.8" />
+                  <line
+                    x1="258"
+                    y1="68"
+                    x2="258"
+                    y2="86"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-dasharray="6 18"
+                    class="hiw-flow"
+                  />
+                  <circle cx="258" cy="60" r="8" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="258" cy="60" r="3" fill="var(--accent-primary)" />
+
+                  <!-- Center Geometric Host Zero-Secret Shield & Keyhole Core (cx=258, cy=118) -->
+                  <circle cx="258" cy="118" r="34" stroke="var(--accent-primary)" stroke-width="1.1" class="hiw-pulse-s3" />
+                  <path
+                    d="M258 80 L290 92 V118 C290 140 275 154 258 162 C241 154 226 140 226 118 V92 Z"
+                    fill="var(--surface-content)"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2"
+                  />
+                  <rect x="249" y="116" width="18" height="14" rx="2.5" stroke="var(--accent-primary)" stroke-width="1.6" />
+                  <path d="M252.5 116 V110 A5.5 5.5 0 0 1 263.5 110 V116" stroke="var(--accent-primary)" stroke-width="1.6" />
+                  <circle cx="258" cy="123" r="2.1" fill="var(--accent-primary)" />
+
+                  <!-- Verified Host TLS Egress -> Anti-SSRF & Output DLP Filter (x=290 -> x=380 -> x=462) -->
+                  <path d="M290 118 H442" stroke="var(--divider)" stroke-width="1.7" />
+                  <path
+                    d="M290 118 H442"
+                    stroke="var(--status-success)"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 46"
+                    class="hiw-flow"
+                  />
+
+                  <!-- Post-DNS Anti-SSRF & Output DLP Caliper Gate (cx=380, cy=118) -->
+                  <rect
+                    x="370"
+                    y="98"
+                    width="20"
+                    height="40"
+                    rx="4"
+                    fill="var(--surface-content)"
+                    stroke="var(--status-success)"
+                    stroke-width="1.7"
+                  />
+                  <line x1="375" y1="110" x2="385" y2="110" stroke="var(--status-success)" stroke-width="1.5" />
+                  <line x1="375" y1="118" x2="385" y2="118" stroke="var(--accent-primary)" stroke-width="1.5" />
+                  <line x1="375" y1="126" x2="385" y2="126" stroke="var(--status-success)" stroke-width="1.5" />
+
+                  <!-- Verified External TLS Destination Hexagon (cx=462, cy=118) -->
+                  <polygon
+                    points="462,96 481,107 481,129 462,140 443,129 443,107"
+                    fill="var(--surface-content)"
+                    stroke="var(--status-success)"
+                    stroke-width="1.9"
+                  />
+                  <circle cx="462" cy="118" r="5" fill="var(--status-success)" />
+
+                  <!-- Closed-Loop Self-Learning Golden Evals Feedback Arc (x=380 -> cx=312,cy=194 -> x=156 -> Guardrails) -->
+                  <path
+                    d="M380 138 C380 194, 356 194, 332 194 M292 194 H196 C158 194, 148 152, 148 122"
+                    stroke="var(--divider)"
+                    stroke-width="1.5"
+                  />
+                  <path
+                    d="M380 138 C380 194, 356 194, 332 194"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-dasharray="10 50"
+                    class="hiw-flow"
+                  />
+                  <path
+                    d="M292 194 H196 C158 194, 148 152, 148 122"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="hiw-flow hiw-flow--2"
+                  />
+                  <circle cx="148" cy="118" r="4.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.7" />
+
+                  <!-- Golden Evals Calibration Gauge (cx=312, cy=194) -->
+                  <circle cx="312" cy="194" r="20" fill="var(--surface-content)" stroke="var(--border-hover)" stroke-width="1.4" />
+                  <circle
+                    cx="312"
+                    cy="194"
+                    r="14"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.2"
+                    stroke-dasharray="18 8"
+                    class="hiw-spin-s3"
+                  />
+                  <circle cx="312" cy="194" r="4.2" fill="var(--status-success)" />
+                </svg>
+              )}
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .hiw-plate {
+    padding: clamp(2rem, 4vw, 2.85rem) var(--sheet-pad-x) clamp(1.9rem, 3.6vw, 2.65rem);
+  }
+
+  /* Full-Width Centered Header Matching Blocks 1 & 2 Canon */
+  .hiw-header {
+    width: 100%;
+    text-align: center;
+    padding-bottom: clamp(1.45rem, 2.7vw, 2rem);
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .hiw-header__title {
+    max-width: none;
+    margin-inline: auto;
+    margin-bottom: 0.55rem;
+  }
+
+  .hiw-header__subtitle {
+    max-width: 66ch;
+    margin-inline: auto;
+  }
+
+  /* 3 Frameless Blueprint Bands Separated Only by Crisp Hairlines */
+  .hiw-stages {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hiw-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    align-items: center;
+    gap: clamp(1.5rem, 3.2vw, 2.75rem);
+    padding-block: clamp(1.75rem, 3.4vw, 2.45rem);
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .hiw-stage:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  @media (max-width: 980px) {
+    .hiw-stage {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+  }
+
+  .hiw-stage__copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hiw-stage__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.55rem;
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+    flex-wrap: wrap;
+  }
+
+  .hiw-stage__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    min-width: 26px;
+    padding: 0 0.38rem;
+    border-radius: 5px;
+    background: var(--surface-selected);
+    color: var(--accent-primary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .hiw-stage__title {
+    margin: 0 0 0.55rem;
+    font-size: clamp(1.2rem, 1.8vw, 1.44rem);
+    font-weight: 740;
+    line-height: 1.2;
+    letter-spacing: -0.022em;
+    color: var(--text-primary);
+    text-wrap: balance;
+  }
+
+  .hiw-stage__desc {
+    margin: 0 0 1rem;
+    font-size: 0.93rem;
+    line-height: 1.62;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  /* Unified 20x20 Check-Badge List Matching Hero Block 1 */
+  .hiw-list {
+    list-style: none;
+    margin: 0 0 1.05rem;
+    padding: 0;
+    display: grid;
+    gap: 0.68rem;
+  }
+
+  .hiw-list__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-size: 0.89rem;
+    line-height: 1.54;
+    color: var(--text-secondary);
+  }
+
+  .hiw-list__body strong {
+    color: var(--text-primary);
+    font-weight: 680;
+  }
+
+  .hiw-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.15rem;
+  }
+
+  .hiw-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 660;
+    color: var(--accent-primary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent-primary) 38%, transparent);
+    text-underline-offset: 4px;
+    transition:
+      color var(--duration-fast) var(--ease-apple),
+      text-decoration-color var(--duration-fast) var(--ease-apple);
+  }
+
+  .hiw-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Frameless CAD Blueprint Canvas */
+  .hiw-stage__art {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hiw-svg {
+    display: block;
+    width: 100%;
+    max-width: 540px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .hiw-lbl {
+    font-family: var(--font-mono);
+    font-size: 8.8px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    fill: var(--text-primary);
+  }
+
+  .hiw-lbl--accent {
+    fill: var(--accent-primary);
+  }
+
+  .hiw-lbl--success {
+    fill: var(--status-success);
+  }
+
+  .hiw-sub {
+    font-family: var(--font-mono);
+    font-size: 7.4px;
+    font-weight: 600;
+    letter-spacing: 0.055em;
+    fill: var(--text-muted);
+  }
+
+  /* Safari/WebKit-Safe Vector Motions (transform-box: view-box) */
+  .hiw-flow {
+    animation: hiw-stream 2.5s linear infinite;
+  }
+
+  .hiw-flow--2 {
+    animation-delay: -0.85s;
+  }
+
+  .hiw-flow--3 {
+    animation-delay: -1.7s;
+  }
+
+  .hiw-spin-s1 {
+    transform-box: view-box;
+    transform-origin: 96px 122px;
+    animation: hiw-rotate-cw 38s linear infinite;
+  }
+
+  .hiw-spin-s3 {
+    transform-box: view-box;
+    transform-origin: 312px 194px;
+    animation: hiw-rotate-ccw 22s linear infinite;
+  }
+
+  .hiw-pulse-s1 {
+    transform-box: view-box;
+    transform-origin: 96px 122px;
+    animation: hiw-halo 3.1s var(--ease-apple) infinite;
+  }
+
+  .hiw-pulse-s2 {
+    transform-box: view-box;
+    transform-origin: 458px 134px;
+    animation: hiw-halo 2.7s var(--ease-apple) infinite;
+  }
+
+  .hiw-pulse-s3 {
+    transform-box: view-box;
+    transform-origin: 258px 118px;
+    animation: hiw-halo 3.3s var(--ease-apple) infinite;
+  }
+
+  .hiw-gate-s1 {
+    transform-box: view-box;
+    transform-origin: 276px 122px;
+    animation: hiw-gate-breathe 2.6s var(--ease-apple) infinite;
+  }
+
+  .hiw-gate-s2 {
+    transform-box: view-box;
+    transform-origin: 108px 134px;
+    animation: hiw-gate-breathe 2.6s var(--ease-apple) infinite;
+  }
+
+  @keyframes hiw-stream {
+    from {
+      stroke-dashoffset: 120;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes hiw-rotate-cw {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes hiw-rotate-ccw {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes hiw-halo {
+    0% {
+      transform: scale(0.82);
+      opacity: 0.72;
+    }
+    100% {
+      transform: scale(1.42);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hiw-gate-breathe {
+    0%,
+    100% {
+      transform: scale(0.96);
+      opacity: 0.35;
+    }
+    50% {
+      transform: scale(1.14);
+      opacity: 0.8;
+    }
+  }
+</style>

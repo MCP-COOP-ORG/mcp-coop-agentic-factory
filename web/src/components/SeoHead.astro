@@ -1,74 +1,161 @@
 ---
 import { SITE_CONFIG, type Locale } from "../config/site";
+import type { FaqItem } from "../i18n/landing";
 
 interface Props {
   locale: Locale;
   title: string;
   description: string;
-  keywords: string;
+  faqItems?: FaqItem[];
 }
 
-const { locale, title, description, keywords } = Astro.props;
-const canonicalUrl = new URL(Astro.url.pathname, SITE_CONFIG.siteUrl).toString();
+const { locale, title, description, faqItems } = Astro.props;
+
+const rawPath = Astro.url.pathname || "/";
+const normalizedPath = rawPath.endsWith("/") ? rawPath : `${rawPath}/`;
+const canonicalUrl = new URL(normalizedPath, SITE_CONFIG.siteUrl).toString();
 const enUrl = new URL("/", SITE_CONFIG.siteUrl).toString();
 const ruUrl = new URL("/ru/", SITE_CONFIG.siteUrl).toString();
-const ogImageUrl = new URL(SITE_CONFIG.logos.ogImage, SITE_CONFIG.siteUrl).toString();
 
-const softwareAppJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: `${SITE_CONFIG.brandName} · ${SITE_CONFIG.brandSubtitle}`,
-  applicationCategory: "DeveloperApplication",
-  operatingSystem: "macOS 26.0+",
-  softwareRequirements: SITE_CONFIG.release.requirements,
-  programmingLanguage: "Swift",
-  description,
-  url: canonicalUrl,
-  downloadUrl: SITE_CONFIG.release.dmgUrl ?? SITE_CONFIG.socials.github,
-  codeRepository: SITE_CONFIG.socials.github,
-  inLanguage: ["en", "ru"],
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
-  publisher: {
+const ogImageUrl = new URL(SITE_CONFIG.logos.ogLanding[locale], SITE_CONFIG.siteUrl).toString();
+const logoPngUrl = new URL(SITE_CONFIG.logos.pngFallback, SITE_CONFIG.siteUrl).toString();
+
+const orgId = `${SITE_CONFIG.siteUrl}/#organization`;
+const founderId = `${SITE_CONFIG.siteUrl}/#founder`;
+const websiteId = `${SITE_CONFIG.siteUrl}/#website`;
+const softwareId = `${SITE_CONFIG.siteUrl}/#software`;
+const sourceCodeId = `${SITE_CONFIG.siteUrl}/#sourcecode`;
+
+const graph: Record<string, unknown>[] = [
+  {
     "@type": "Organization",
+    "@id": orgId,
     name: SITE_CONFIG.brandName,
     url: SITE_CONFIG.siteUrl,
+    logo: {
+      "@type": "ImageObject",
+      url: logoPngUrl,
+    },
+    sameAs: [SITE_CONFIG.socials.github],
+    founder: { "@id": founderId },
   },
-};
+  {
+    "@type": "Person",
+    "@id": founderId,
+    name: SITE_CONFIG.founder.name,
+    url: SITE_CONFIG.founder.url,
+  },
+  {
+    "@type": "WebSite",
+    "@id": websiteId,
+    url: SITE_CONFIG.siteUrl,
+    name: SITE_CONFIG.fullTitle,
+    inLanguage: ["en", "ru"],
+    publisher: { "@id": orgId },
+  },
+  {
+    "@type": "SoftwareApplication",
+    "@id": softwareId,
+    name: `${SITE_CONFIG.brandName} · ${SITE_CONFIG.brandSubtitle}`,
+    applicationCategory: "DeveloperApplication",
+    applicationSubCategory: "Agentic IDE & MCP Client",
+    operatingSystem: "macOS 26.0+",
+    processorRequirements: "Apple Silicon recommended for optional Linux Micro-VM isolation",
+    softwareRequirements: SITE_CONFIG.release.requirements,
+    description,
+    url: canonicalUrl,
+    downloadUrl: SITE_CONFIG.release.dmgUrl ?? SITE_CONFIG.socials.github,
+    screenshot: ogImageUrl,
+    inLanguage: ["en", "ru"],
+    isBasedOn: { "@id": sourceCodeId },
+    publisher: { "@id": orgId },
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+    },
+    featureList: [
+      "Native macOS 26.0+ Swift 6.4 agentic workbench with SE-0458 strict memory safety",
+      "Own API Keys LLM & Local SLM multi-model Loop & Graph orchestration",
+      "OAuth 2.1 + sandboxed Stdio MCP client",
+      "Context Graph with visual Write/Read/Freeze steering",
+      "macOS Seatbelt, Apple Silicon Linux Micro-VM, and APFS Race 2x sandboxes",
+    ],
+  },
+  {
+    "@type": "SoftwareSourceCode",
+    "@id": sourceCodeId,
+    name: SITE_CONFIG.githubRepo,
+    codeRepository: SITE_CONFIG.socials.github,
+    programmingLanguage: "Swift",
+    runtimePlatform: "macOS 26.0+",
+    license: SITE_CONFIG.license.url,
+    author: { "@id": orgId },
+  },
+];
 
-const videoJsonLd = SITE_CONFIG.youtube.demoVideoId
-  ? {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: SITE_CONFIG.youtube.demoTitle[locale],
-      description,
-      thumbnailUrl: `https://i.ytimg.com/vi/${SITE_CONFIG.youtube.demoVideoId}/maxresdefault.jpg`,
-      embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_CONFIG.youtube.demoVideoId}`,
-      contentUrl: `https://www.youtube.com/watch?v=${SITE_CONFIG.youtube.demoVideoId}`,
-      duration: SITE_CONFIG.youtube.demoDurationIso,
-    }
-  : null;
+if (faqItems && faqItems.length > 0) {
+  graph.push({
+    "@type": "FAQPage",
+    "@id": `${canonicalUrl}#faq`,
+    url: canonicalUrl,
+    inLanguage: locale,
+    mainEntity: faqItems.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  });
+}
+
+if (SITE_CONFIG.youtube.demoVideoId) {
+  graph.push({
+    "@type": "VideoObject",
+    "@id": `${canonicalUrl}#video`,
+    name: SITE_CONFIG.youtube.demoTitle[locale],
+    description,
+    thumbnailUrl: `https://i.ytimg.com/vi/${SITE_CONFIG.youtube.demoVideoId}/maxresdefault.jpg`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_CONFIG.youtube.demoVideoId}`,
+    contentUrl: `https://www.youtube.com/watch?v=${SITE_CONFIG.youtube.demoVideoId}`,
+    duration: SITE_CONFIG.youtube.demoDurationIso,
+    publisher: { "@id": orgId },
+  });
+}
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": graph,
+};
+const safeJsonLd = JSON.stringify(structuredData).replace(/</g, "\\u003c");
 ---
 
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>{title}</title>
 <meta name="description" content={description} />
-<meta name="keywords" content={keywords} />
-<meta name="theme-color" content="#272822" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F5F5F5" media="(prefers-color-scheme: light)" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#16202A" media="(prefers-color-scheme: dark)" data-theme-color />
+<meta name="theme-color" content="#F5EFE2" media="(prefers-color-scheme: light)" data-theme-color />
 
-<link rel="icon" type="image/x-icon" href={SITE_CONFIG.logos.favicon} sizes="any" />
-<link rel="shortcut icon" href={SITE_CONFIG.logos.favicon} />
+<link rel="icon" type="image/x-icon" href={SITE_CONFIG.logos.faviconIco} sizes="any" />
+<link rel="shortcut icon" href={SITE_CONFIG.logos.faviconIco} />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
 <link rel="canonical" href={canonicalUrl} />
 <link rel="alternate" hreflang="en" href={enUrl} />
 <link rel="alternate" hreflang="ru" href={ruUrl} />
 <link rel="alternate" hreflang="x-default" href={enUrl} />
-<link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs.txt — AI Documentation Index" />
+<link
+  rel="alternate"
+  type="text/plain"
+  href={locale === "ru" ? "/ru/llms.txt" : "/llms.txt"}
+  title="LLMs.txt — AI Documentation Index"
+/>
 
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content={SITE_CONFIG.brandName} />
@@ -76,6 +163,10 @@ const videoJsonLd = SITE_CONFIG.youtube.demoVideoId
 <meta property="og:description" content={description} />
 <meta property="og:url" content={canonicalUrl} />
 <meta property="og:image" content={ogImageUrl} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:alt" content={title} />
 <meta property="og:locale" content={locale === "ru" ? "ru_RU" : "en_US"} />
 <meta property="og:locale:alternate" content={locale === "ru" ? "en_US" : "ru_RU"} />
 
@@ -83,6 +174,6 @@ const videoJsonLd = SITE_CONFIG.youtube.demoVideoId
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={ogImageUrl} />
+<meta name="twitter:image:alt" content={title} />
 
-<script is:inline type="application/ld+json" set:html={JSON.stringify(softwareAppJsonLd)} />
-{videoJsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(videoJsonLd)} />}
+<script is:inline type="application/ld+json" set:html={safeJsonLd} />

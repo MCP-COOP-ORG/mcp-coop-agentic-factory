@@ -1,0 +1,1981 @@
+---
+import { getLocalizedPath, type Locale } from "../config/site";
+import type { LandingCopy } from "../i18n/landing";
+import Icon from "./Icon.astro";
+
+interface Props {
+  copy: LandingCopy["workbench"];
+  locale: Locale;
+}
+
+const { copy, locale } = Astro.props;
+const isRu = locale === "ru";
+
+const S = isRu
+  ? {
+      chat: {
+        top: "ОТКАТ ШАГА АГЕНТА · КОД В IDE ЦЕЛ",
+        topSub: "ТОЧЕЧНАЯ ОТМЕНА БЕЗ ПОТЕРЬ",
+        in1: "ЖИВОЙ ПРОМПТ",
+        in1Sub: "БЕЗ БЛОКИРОВКИ",
+        in2: "ОЧЕРЕДЬ ЗАДАЧ",
+        in2Sub: "ПОРЯДОК · ПРАВКА",
+        in3: "@СИМВОЛЫ",
+        in3Sub: "ТОЧНЫЙ AST",
+        gate: "ШЛЮЗ ПЛАНА",
+        gateSub: "ТОЛЬКО ЧТЕНИЕ",
+        core: "ЖИВОЙ СТРИМ",
+        coreSub: "СЛИЯНИЕ ОЧЕРЕДИ",
+        out1: "СНИМОК ШАГА",
+        out1Sub: "ТОЧКА ОТКАТА",
+        out2: "ГОТОВЫЙ DIFF",
+        out2Sub: "В РАБОЧЕМ ДЕРЕВЕ",
+        bot: "НЕБЛОКИРУЮЩИЙ КОНВЕЙЕР · ОЧЕРЕДЬ ВО ВРЕМЯ СТРИМА",
+      },
+      pipeline: {
+        top: "ВЕТКА THINKING · ЧИСТЫЙ КОНТЕКСТ АРХИТЕКТОРА",
+        topSub: "ТЁПЛЫЙ KV-КЭШ · БЕЗ ШУМА СБОРКИ",
+        in1: "ПЛАНИРОВЩИК",
+        in1Sub: "ОБЛАЧНАЯ LLM",
+        in2: "ШЛЮЗ DECISION",
+        in2Sub: "0 ТОКЕНОВ · SLM",
+        in3: "КОДЕР И РЕЗЕРВ",
+        in3Sub: "АВТО-РОТАЦИЯ",
+        mid: "LOOP ⇄ GRAPH",
+        midSub: "ЗАЩИТА ОТ ЦИКЛОВ",
+        out1: "ЧИСТЫЙ ПАТЧ",
+        out1Sub: "СБОРКА ПРОЙДЕНА",
+        out2: "РЕЗЕРВ МОДЕЛЕЙ",
+        out2Sub: "БЕЗ ОБРЫВА ХОДА",
+        bot: "ВЕТКА EXECUTION · ЛОГИ КОМПИЛЯТОРА И ТЕСТОВ ИЗОЛИРОВАНЫ",
+      },
+      harness: {
+        top: "ЛЕНИВАЯ ЗАГРУЗКА СХЕМ MCP · ЧИСТЫЙ КОНТЕКСТ",
+        topSub: "ОПИСАНИЯ ИНСТРУМЕНТОВ ПОДГРУЖАЮТСЯ ПО ЗАПРОСУ",
+        in1: "ПРАВИЛА И ХУКИ",
+        in1Sub: "AGENTS.MD",
+        in2: "НАВЫКИ AAIF",
+        in2Sub: "БАЗА SKILL.MD",
+        in3: "OAUTH 2.1 MCP",
+        in3Sub: "ТОКЕНЫ KEYCHAIN",
+        core: "ПУЛЬТ ОСНАСТКИ",
+        coreSub: "ФИЛЬТР ПО РОЛЯМ",
+        out1: "ПРОФИЛЬ ПЛАНА",
+        out1Sub: "ЧТЕНИЕ И ГРАФ",
+        out2: "ПРОФИЛЬ КОДЕРА",
+        out2Sub: "СБОРКА И MCP",
+        bot: "УРОКИ С ПОДТВЕРЖДЕНИЕМ · ПРАВИЛА ОДОБРЯЕТ ИНЖЕНЕР",
+      },
+      context: {
+        top: "ЖИВОЙ РАДАР ОБРАЩЕНИЙ · 12-КОНТУРНЫЙ ГРАФ АРХИТЕКТУРЫ",
+        topSub: "ВИДНО КАЖДЫЙ МОДУЛЬ И КОНТРАКТ В РАБОТЕ",
+        in1: "ЗОНА ЗАПИСИ",
+        in1Sub: "ЦЕЛЕВЫЕ МОДУЛИ",
+        in2: "ТОЛЬКО ЧТЕНИЕ",
+        in2Sub: "КОНТРАКТЫ · DAG",
+        in3: "СРЕЗЫ AST",
+        in3Sub: "ТОЧНЫЕ СИМВОЛЫ",
+        wall: "FREEZE",
+        out1: "ЗАМОРОЖЕНО",
+        out1Sub: "0 ПРАВОК КОДА",
+        out2: "РАДИУС ПРАВОК",
+        out2Sub: "ЖЁСТКИЙ КОНТУР",
+        bot: "ВИЗУАЛЬНЫЕ ГРАНИЦЫ МОДУЛЕЙ · WRITE · READ-ONLY · FROZEN",
+      },
+      telemetry: {
+        top: "УДЕРЖАНИЕ ПРЕФИКСА KV-КЭША · ЗАГОЛОВКИ API ВЖИВУЮ",
+        topSub: "ТОЧНАЯ ЭКОНОМИЯ КЭША, ЗАДЕРЖКА И РАСХОД ПО РОЛЯМ",
+        in1: "ПОПАДАНИЕ КЭША",
+        in1Sub: "ГОРЯЧИЙ ПРЕФИКС",
+        in2: "ЛИМИТЫ КВОТ",
+        in2Sub: "ЗАПРОСЫ · ТОКЕНЫ",
+        in3: "МЕТРИКИ РОЛЕЙ",
+        in3Sub: "TTFT · РАСХОД",
+        core: "ТЕЛЕМЕТРИЯ",
+        coreSub: "KV · КВОТЫ · TTFT",
+        out1: "ОСТАТОК КВОТЫ",
+        out1Sub: "ЖИВОЙ ИНДИКАТОР",
+        out2: "ЛОКАЛЬНЫЕ EVALS",
+        out2Sub: "ТЕСТ МОДЕЛЕЙ",
+        bot: "ЛОКАЛЬНАЯ БАЗА ТЕЛЕМЕТРИИ · БЕЗ ВНЕШНИХ ТРЕКЕРОВ",
+      },
+    }
+  : {
+      chat: {
+        top: "SAFE TURN UNDO · IDE EDITS INTACT",
+        topSub: "SELECTIVE AGENT ROLLBACK",
+        in1: "LIVE PROMPT",
+        in1Sub: "NEVER LOCKED",
+        in2: "TASK QUEUE",
+        in2Sub: "REORDER · EDIT",
+        in3: "@SYMBOLS",
+        in3Sub: "EXACT AST REF",
+        gate: "PLAN GATE",
+        gateSub: "READ-ONLY",
+        core: "ACTIVE STREAM",
+        coreSub: "QUEUE MERGE",
+        out1: "TURN SNAPSHOT",
+        out1Sub: "UNDO READY",
+        out2: "STREAMED DIFF",
+        out2Sub: "APPLIED LIVE",
+        bot: "NON-BLOCKING CONVEYOR · WRITE WHILE CODE STREAMS",
+      },
+      pipeline: {
+        top: "THINKING BRANCH · CLEAN ARCHITECTURE CONTEXT",
+        topSub: "KV-CACHE WARM · 0 COMPILER NOISE",
+        in1: "PLANNER SLOT",
+        in1Sub: "FRONTIER LLM",
+        in2: "DECISION GATE",
+        in2Sub: "0-TOKEN · SLM",
+        in3: "CODER & BACKUP",
+        in3Sub: "AUTO FAILOVER",
+        mid: "LOOP ⇄ GRAPH",
+        midSub: "AUTO-REPLAN GUARD",
+        out1: "VERIFIED PATCH",
+        out1Sub: "CLEAN SYNTHESIS",
+        out2: "QUOTA FAILOVER",
+        out2Sub: "0 DROPPED RUNS",
+        bot: "EXECUTION BRANCH · COMPILER & TEST LOGS QUARANTINED",
+      },
+      harness: {
+        top: "LAZY MCP SCHEMA LOADER · ON-DEMAND CONTEXT",
+        topSub: "LOADS HEAVY TOOL DEFINITIONS ONLY WHEN NEEDED",
+        in1: "PROJECT RULES",
+        in1Sub: "AGENTS.MD · HOOKS",
+        in2: "AAIF SKILLS",
+        in2Sub: "SKILL.MD DECK",
+        in3: "OAUTH 2.1 MCP",
+        in3Sub: "KEYCHAIN AUTH",
+        core: "HARNESS DECK",
+        coreSub: "ROLE-SCOPED FILTER",
+        out1: "PLANNER SCOPE",
+        out1Sub: "READ & GRAPH",
+        out2: "CODER SCOPE",
+        out2Sub: "BUILD & MCP",
+        bot: "HUMAN-APPROVED LESSONS · CONFIRMED RULES ONLY",
+      },
+      context: {
+        top: "LIVE LOOKUP RADAR · 12-CONTOUR ARCHITECTURE GRAPH",
+        topSub: "REAL-TIME MODULE & CONTRACT TRAVERSAL",
+        in1: "WRITE MODULES",
+        in1Sub: "ACTIVE TARGETS",
+        in2: "READ-ONLY API",
+        in2Sub: "CONTRACTS · DAG",
+        in3: "SWIFT AST",
+        in3Sub: "SYMBOL SLICES",
+        wall: "FREEZE",
+        out1: "FROZEN ZONE",
+        out1Sub: "0 WRITES PASS",
+        out2: "BLAST RADIUS",
+        out2Sub: "HARD ENFORCED",
+        bot: "VISUAL BLAST-RADIUS LOCKS · WRITE · READ-ONLY · FROZEN",
+      },
+      telemetry: {
+        top: "PINNED KV-CACHE PREFIX · LIVE PROVIDER HEADERS",
+        topSub: "EXACT CACHE SAVINGS, LATENCY & TOKEN LEDGER",
+        in1: "KV-CACHE HIT",
+        in1Sub: "WARM PREFIX",
+        in2: "QUOTA HEADERS",
+        in2Sub: "REQ & TOKENS",
+        in3: "ROLE LATENCY",
+        in3Sub: "TTFT · COST",
+        core: "LIVE GAUGES",
+        coreSub: "KV · QUOTA · TTFT",
+        out1: "QUOTA HEADROOM",
+        out1Sub: "LIVE RING GAUGE",
+        out2: "GOLDEN EVALS",
+        out2Sub: "LOCAL BENCHMARK",
+        bot: "LOCAL SQLITE TELEMETRY · 0 THIRD-PARTY ANALYTICS",
+      },
+    };
+
+// 6 outer vertices of central Harness hexagonal aperture (cx=274, cy=185, r=30)
+const harnessHex = [
+  { x: 274, y: 155 },
+  { x: 300, y: 170 },
+  { x: 300, y: 200 },
+  { x: 274, y: 215 },
+  { x: 248, y: 200 },
+  { x: 248, y: 170 },
+];
+---
+
+<section id="workbench" class="wx-section" data-wx-root>
+  <!-- Unified Liquid Glass Folder-Tab Card Shell (1:1 Port of SwiftUI TabbedCardContainer + TabbedCardShapes) -->
+  <div class="wx-card-shell" data-wx-shell>
+    <!-- Layer A: Seamless Unified Outer Card + Active Tab SVG Contour (z-index: 20) -->
+    <svg class="wx-unified-svg" data-wx-unified-svg aria-hidden="true">
+      <defs>
+        <clipPath id={`wx-unified-clip-${locale}`}>
+          <path data-wx-unified-clip d="" />
+        </clipPath>
+        <linearGradient id={`wx-active-sheen-${locale}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--wx-rim-top)" />
+          <stop offset="88%" stop-color="transparent" />
+          <stop offset="100%" stop-color="var(--wx-glass-cushion)" />
+        </linearGradient>
+      </defs>
+      <path class="wx-unified-fill" data-wx-unified-fill d="" />
+      <path
+        class="wx-unified-cushion"
+        data-wx-unified-cushion
+        clip-path={`url(#wx-unified-clip-${locale})`}
+        stroke={`url(#wx-active-sheen-${locale})`}
+        d=""
+      />
+      <path class="wx-unified-stroke" data-wx-unified-stroke d="" />
+    </svg>
+
+    <!-- Layer B: Upper Card Body With Recessed Inner Well (z-index: 25) -->
+    <div class="wx-card-body" data-wx-body>
+      <div class="mcp-well wx-well">
+        <!-- 1. Static Full-Width Centered Header (Never Mutates on Tab Switch) -->
+        <header class="wx-header">
+          <span class="plaque-eyebrow">{copy.eyebrow}</span>
+          <h2 class="plaque-title wx-header__title">{copy.title}</h2>
+          <p class="plaque-subtitle wx-header__subtitle">{copy.subtitle}</p>
+        </header>
+
+        <!-- 2. Switchable Workspace Panels (Left Narrative + Right Frameless CAD Schematic) -->
+        {
+          copy.modes.map((mode, idx) => (
+            <article
+              role="tabpanel"
+              id={`wx-panel-${mode.id}`}
+              aria-labelledby={`wx-tab-${mode.id}`}
+              data-wx-panel={mode.id}
+              class="wx-grid"
+              hidden={idx !== 0}
+            >
+              <!-- Left: Concise Engineering Narrative + Unified Check Bullet List -->
+              <div class="wx-narrative">
+                <div class="wx-kicker">{mode.kicker}</div>
+                <h3 class="wx-headline">{mode.headline}</h3>
+                <p class="wx-desc">{mode.description}</p>
+
+                <ul class="wx-list">
+                  {mode.highlights.map((item) => (
+                    <li>
+                      <span class="ds-check-bullet" aria-hidden="true">
+                        <Icon name="check" size={13} />
+                      </span>
+                      <span>
+                        <strong>{item.lead}:</strong> {item.text.charAt(0).toUpperCase() + item.text.slice(1)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <a href={getLocalizedPath(locale, `/docs/${mode.docsSlug}/`)} class="wx-guide-link">
+                  <span>{mode.docsCta}</span>
+                </a>
+              </div>
+
+              <!-- Right: Frameless CAD Blueprint Schematic Drawn Directly on Well Surface -->
+              <div class="wx-art" aria-hidden="true">
+              {mode.id === "chat" && (
+                /* ─── TAB 1: CONVEYOR CHAT & NON-BLOCKING QUEUE SCHEMATIC ─── */
+                <svg viewBox="0 0 540 370" class="wx-svg" fill="none">
+                  <line x1="274" y1="62" x2="274" y2="308" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <line x1="134" y1="185" x2="408" y2="185" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 24 H26 M21 19 V29" />
+                    <path d="M514 24 H524 M519 19 V29" />
+                    <path d="M16 346 H26 M21 341 V351" />
+                    <path d="M514 346 H524 M519 341 V351" />
+                  </g>
+
+                  <!-- Top Safe Turn Undo Return Arc (Snapshot -> Checkpoint Without Touching IDE) -->
+                  <text x="274" y="21" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.chat.top}</text>
+                  <text x="274" y="34" text-anchor="middle" class="wx-sub">{S.chat.topSub}</text>
+                  <path
+                    d="M408 128 C408 54, 348 48, 298 48 C248 48, 212 62, 212 152"
+                    stroke="var(--divider)"
+                    stroke-width="1.4"
+                    stroke-dasharray="4 4"
+                  />
+                  <path
+                    d="M408 128 C408 54, 348 48, 298 48 C248 48, 212 62, 212 152"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow wx-flow--2"
+                  />
+
+                  <!-- Left Open CAD Leader Shelves -->
+                  <text x="12" y="98" class="wx-lbl">{S.chat.in1}</text>
+                  <text x="12" y="111" class="wx-sub">{S.chat.in1Sub}</text>
+                  <line x1="112" y1="102" x2="125" y2="102" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="181" class="wx-lbl">{S.chat.in2}</text>
+                  <text x="12" y="194" class="wx-sub">{S.chat.in2Sub}</text>
+                  <line x1="112" y1="185" x2="125" y2="185" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="264" class="wx-lbl">{S.chat.in3}</text>
+                  <text x="12" y="277" class="wx-sub">{S.chat.in3Sub}</text>
+                  <line x1="112" y1="268" x2="125" y2="268" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <!-- Non-Blocking Conveyor Tracks Merging Through Plan Gate Into Active Stream -->
+                  <path d="M141 102 C174 102, 180 162, 196 176" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 185 H192" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 268 C210 268, 246 185, 294 185" stroke="var(--divider)" stroke-width="1.6" stroke-dasharray="4 4" />
+                  <path d="M232 185 H294" stroke="var(--divider)" stroke-width="1.8" />
+
+                  <!-- Flowing Queued & Streaming Packets -->
+                  <path
+                    d="M141 102 C174 102, 180 162, 196 176"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M141 185 H192"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow wx-flow--2"
+                  />
+                  <path
+                    d="M141 268 C210 268, 246 185, 294 185"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="15 105"
+                    class="wx-flow wx-flow--3"
+                  />
+                  <path
+                    d="M232 185 H294"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.6"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 46"
+                    class="wx-flow"
+                  />
+
+                  <!-- Input Nodes -->
+                  <circle cx="134" cy="102" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="134" cy="102" r="2.6" fill="var(--accent-primary)" />
+                  <circle cx="134" cy="185" r="6.5" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+                  <circle cx="134" cy="185" r="2.6" fill="var(--accent-violet)" />
+                  <circle cx="134" cy="268" r="6.5" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+                  <circle cx="134" cy="268" r="2.6" fill="var(--accent-teal)" />
+
+                  <!-- Read-Only Plan Gate (cx=212, cy=185) -->
+                  <circle cx="212" cy="185" r="26" stroke="var(--border-hover)" stroke-width="1.1" stroke-dasharray="5 4" class="wx-spin-212" />
+                  <polygon
+                    points="212,165 232,185 212,205 192,185"
+                    fill="var(--surface-content)"
+                    stroke="var(--accent-primary)"
+                    stroke-width="1.9"
+                  />
+                  <circle cx="212" cy="185" r="4" fill="var(--accent-primary)" />
+                  <text x="212" y="232" text-anchor="middle" class="wx-lbl">{S.chat.gate}</text>
+                  <text x="212" y="244" text-anchor="middle" class="wx-sub">{S.chat.gateSub}</text>
+
+                  <!-- Active Stream Conveyor Reactor (cx=326, cy=185) -->
+                  <circle cx="326" cy="185" r="46" stroke="var(--border-subtle)" stroke-width="1.1" />
+                  <g class="wx-spin-326">
+                    {Array.from({ length: 24 }).map((_, i) => (
+                      <line
+                        x1="0"
+                        y1="-46"
+                        x2="0"
+                        y2={i % 3 === 0 ? "-39" : "-42"}
+                        stroke="var(--border-hover)"
+                        stroke-width="1.1"
+                        transform={`translate(326 185) rotate(${i * 15})`}
+                      />
+                    ))}
+                  </g>
+                  <circle cx="326" cy="185" r="32" stroke="var(--accent-primary)" stroke-width="1.2" class="wx-halo-326" />
+                  <circle cx="326" cy="185" r="22" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="2" />
+                  <path d="M316 185 H336 M330 179 L336 185 L330 191" stroke="var(--accent-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  <text x="326" y="252" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.chat.core}</text>
+                  <text x="326" y="264" text-anchor="middle" class="wx-sub">{S.chat.coreSub}</text>
+
+                  <!-- Outbound Snapshot & Live Diff Streams -->
+                  <path d="M368 174 C382 174, 390 136, 401 136" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M368 196 C382 196, 390 234, 401 234" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M368 174 C382 174, 390 136, 401 136"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow wx-flow--2"
+                  />
+                  <path
+                    d="M368 196 C382 196, 390 234, 401 234"
+                    stroke="var(--status-success)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow"
+                  />
+
+                  <circle cx="408" cy="136" r="6.5" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+                  <circle cx="408" cy="136" r="2.6" fill="var(--accent-teal)" />
+                  <line x1="416" y1="136" x2="424" y2="136" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="132" class="wx-lbl">{S.chat.out1}</text>
+                  <text x="428" y="145" class="wx-sub">{S.chat.out1Sub}</text>
+
+                  <circle cx="408" cy="234" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+                  <circle cx="408" cy="234" r="2.6" fill="var(--status-success)" />
+                  <line x1="416" y1="234" x2="424" y2="234" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="230" class="wx-lbl">{S.chat.out2}</text>
+                  <text x="428" y="243" class="wx-sub">{S.chat.out2Sub}</text>
+
+                  <!-- Bottom Conveyor Datum Shelf -->
+                  <line x1="158" y1="330" x2="390" y2="330" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.55" />
+                  <line x1="158" y1="326" x2="158" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <line x1="390" y1="326" x2="390" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <text x="274" y="348" text-anchor="middle" class="wx-sub wx-sub--primary">{S.chat.bot}</text>
+                </svg>
+              )}
+
+              {mode.id === "pipeline" && (
+                /* ─── TAB 2: MULTI-MODEL LOOP ⇄ GRAPH ORCHESTRATION SCHEMATIC ─── */
+                <svg viewBox="0 0 540 370" class="wx-svg" fill="none">
+                  <line x1="274" y1="62" x2="274" y2="308" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <line x1="134" y1="185" x2="408" y2="185" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 24 H26 M21 19 V29" />
+                    <path d="M514 24 H524 M519 19 V29" />
+                    <path d="M16 346 H26 M21 341 V351" />
+                    <path d="M514 346 H524 M519 341 V351" />
+                  </g>
+
+                  <!-- Top Clean Thinking Branch Header -->
+                  <text x="274" y="21" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.pipeline.top}</text>
+                  <text x="274" y="34" text-anchor="middle" class="wx-sub">{S.pipeline.topSub}</text>
+                  <line x1="176" y1="46" x2="372" y2="46" stroke="var(--accent-violet)" stroke-width="1.15" opacity="0.55" />
+
+                  <!-- Left Independent Model Slots -->
+                  <text x="12" y="98" class="wx-lbl">{S.pipeline.in1}</text>
+                  <text x="12" y="111" class="wx-sub">{S.pipeline.in1Sub}</text>
+                  <line x1="112" y1="102" x2="125" y2="102" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="181" class="wx-lbl">{S.pipeline.in2}</text>
+                  <text x="12" y="194" class="wx-sub">{S.pipeline.in2Sub}</text>
+                  <line x1="112" y1="185" x2="125" y2="185" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="264" class="wx-lbl">{S.pipeline.in3}</text>
+                  <text x="12" y="277" class="wx-sub">{S.pipeline.in3Sub}</text>
+                  <line x1="112" y1="268" x2="125" y2="268" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <!-- Bifurcated Thinking (Top y=96) vs Isolated Execution (Bottom y=274) Graph -->
+                  <path d="M141 102 C176 102, 182 165, 194 176" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 185 H188" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 268 C176 268, 182 205, 194 194" stroke="var(--divider)" stroke-width="1.6" />
+
+                  <path d="M206 168 C214 114, 232 96, 274 96 C316 96, 334 114, 342 168" stroke="var(--divider)" stroke-width="1.7" />
+                  <path d="M206 202 C214 256, 232 274, 274 274 C316 274, 334 256, 342 202" stroke="var(--divider)" stroke-width="1.7" />
+                  <!-- Loop Guard Replan Feedback Arc -->
+                  <path d="M326 185 H224" stroke="var(--divider)" stroke-width="1.4" stroke-dasharray="4 4" />
+
+                  <!-- Animated Orchestration Streams -->
+                  <path
+                    d="M141 102 C176 102, 182 165, 194 176"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M206 168 C214 114, 232 96, 274 96 C316 96, 334 114, 342 168"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-dasharray="18 102"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M206 202 C214 256, 232 274, 274 274 C316 274, 334 256, 342 202"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-dasharray="18 102"
+                    class="wx-flow wx-flow--2"
+                  />
+                  <path
+                    d="M141 268 C176 268, 182 205, 194 194"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow wx-flow--3"
+                  />
+                  <path
+                    d="M326 185 H224"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-dasharray="10 50"
+                    class="wx-flow wx-flow--2"
+                  />
+
+                  <!-- Input Model Nodes -->
+                  <circle cx="134" cy="102" r="6.5" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+                  <circle cx="134" cy="102" r="2.6" fill="var(--accent-violet)" />
+                  <circle cx="134" cy="185" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="134" cy="185" r="2.6" fill="var(--accent-primary)" />
+                  <circle cx="134" cy="268" r="6.5" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+                  <circle cx="134" cy="268" r="2.6" fill="var(--accent-teal)" />
+
+                  <!-- Stateless 0-Token Decision Diamond (cx=206, cy=185) & Synthesis Gate (cx=342, cy=185) -->
+                  <polygon points="206,167 224,185 206,203 188,185" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="2" />
+                  <circle cx="206" cy="185" r="3.8" fill="var(--accent-primary)" />
+
+                  <polygon points="342,167 360,185 342,203 324,185" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="2" />
+                  <circle cx="342" cy="185" r="3.8" fill="var(--status-success)" />
+
+                  <!-- Top Thinking Planner Node (cx=274, cy=96) -->
+                  <circle cx="274" cy="96" r="24" stroke="var(--accent-violet)" stroke-width="1.2" class="wx-halo-274-96" />
+                  <polygon
+                    points="274,77 290.5,86.5 290.5,105.5 274,115 257.5,105.5 257.5,86.5"
+                    fill="var(--surface-content)"
+                    stroke="var(--accent-violet)"
+                    stroke-width="1.9"
+                  />
+                  <circle cx="274" cy="96" r="4.2" fill="var(--accent-violet)" />
+
+                  <!-- Center Loop ⇄ Graph Label -->
+                  <text x="274" y="176" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.pipeline.mid}</text>
+                  <text x="274" y="203" text-anchor="middle" class="wx-sub">{S.pipeline.midSub}</text>
+
+                  <!-- Bottom Isolated Execution Chamber (cx=274, cy=274 — Quarantined Compiler Logs) -->
+                  <path d="M242 252 H234 V296 H242 M306 252 H314 V296 H306" stroke="var(--accent-teal)" stroke-width="1.5" />
+                  <circle cx="274" cy="274" r="17" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.9" />
+                  <circle cx="274" cy="274" r="10" stroke="var(--accent-teal)" stroke-width="1.1" stroke-dasharray="3 3" class="wx-spin-274-274" />
+                  <circle cx="274" cy="274" r="3.8" fill="var(--accent-teal)" />
+
+                  <!-- Right Verified Synthesis & Quota Failover Outputs -->
+                  <path d="M360 180 C378 180, 388 136, 401 136" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M360 190 C378 190, 388 234, 401 234" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M360 180 C378 180, 388 136, 401 136"
+                    stroke="var(--status-success)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M360 190 C378 190, 388 234, 401 234"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow wx-flow--2"
+                  />
+
+                  <circle cx="408" cy="136" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+                  <circle cx="408" cy="136" r="2.6" fill="var(--status-success)" />
+                  <line x1="416" y1="136" x2="424" y2="136" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="132" class="wx-lbl">{S.pipeline.out1}</text>
+                  <text x="428" y="145" class="wx-sub">{S.pipeline.out1Sub}</text>
+
+                  <circle cx="408" cy="234" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="408" cy="234" r="2.6" fill="var(--accent-primary)" />
+                  <line x1="416" y1="234" x2="424" y2="234" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="230" class="wx-lbl">{S.pipeline.out2}</text>
+                  <text x="428" y="243" class="wx-sub">{S.pipeline.out2Sub}</text>
+
+                  <!-- Bottom Execution Quarantine Datum -->
+                  <line x1="158" y1="330" x2="390" y2="330" stroke="var(--accent-teal)" stroke-width="1.15" opacity="0.55" />
+                  <line x1="158" y1="326" x2="158" y2="334" stroke="var(--accent-teal)" stroke-width="1.15" />
+                  <line x1="390" y1="326" x2="390" y2="334" stroke="var(--accent-teal)" stroke-width="1.15" />
+                  <text x="274" y="348" text-anchor="middle" class="wx-sub wx-sub--primary">{S.pipeline.bot}</text>
+                </svg>
+              )}
+
+              {mode.id === "harness" && (
+                /* ─── TAB 3: VISUAL HARNESS DECK, SKILLS & OAUTH 2.1 MCP SCHEMATIC ─── */
+                <svg viewBox="0 0 540 370" class="wx-svg" fill="none">
+                  <line x1="274" y1="62" x2="274" y2="308" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <line x1="134" y1="185" x2="408" y2="185" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 24 H26 M21 19 V29" />
+                    <path d="M514 24 H524 M519 19 V29" />
+                    <path d="M16 346 H26 M21 341 V351" />
+                    <path d="M514 346 H524 M519 341 V351" />
+                  </g>
+
+                  <!-- Top Lazy MCP Schema Datum -->
+                  <text x="274" y="21" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.harness.top}</text>
+                  <text x="274" y="34" text-anchor="middle" class="wx-sub">{S.harness.topSub}</text>
+                  <line x1="168" y1="46" x2="380" y2="46" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.55" />
+
+                  <!-- Left Rules, AAIF Skills & OAuth 2.1 MCP Inputs -->
+                  <text x="12" y="98" class="wx-lbl">{S.harness.in1}</text>
+                  <text x="12" y="111" class="wx-sub">{S.harness.in1Sub}</text>
+                  <line x1="114" y1="102" x2="125" y2="102" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="181" class="wx-lbl">{S.harness.in2}</text>
+                  <text x="12" y="194" class="wx-sub">{S.harness.in2Sub}</text>
+                  <line x1="114" y1="185" x2="125" y2="185" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="264" class="wx-lbl">{S.harness.in3}</text>
+                  <text x="12" y="277" class="wx-sub">{S.harness.in3Sub}</text>
+                  <line x1="114" y1="268" x2="125" y2="268" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <!-- Inbound Connector Tracks Into Central Role-Filter Turret -->
+                  <path d="M141 102 C178 102, 190 152, 206 168" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 185 H200" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 268 C178 268, 190 218, 206 202" stroke="var(--divider)" stroke-width="1.6" />
+
+                  <path
+                    d="M141 102 C178 102, 190 152, 206 168"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M141 185 H200"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow wx-flow--2"
+                  />
+                  <path
+                    d="M141 268 C178 268, 190 218, 206 202"
+                    stroke="var(--accent-teal)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow wx-flow--3"
+                  />
+
+                  <circle cx="134" cy="102" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="134" cy="102" r="2.6" fill="var(--accent-primary)" />
+                  <circle cx="134" cy="185" r="6.5" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+                  <circle cx="134" cy="185" r="2.6" fill="var(--accent-violet)" />
+                  <circle cx="134" cy="268" r="6.5" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+                  <circle cx="134" cy="268" r="2.6" fill="var(--accent-teal)" />
+
+                  <!-- Central Role-Scoped Harness Turret (cx=274, cy=185) -->
+                  <circle cx="274" cy="185" r="74" stroke="var(--border-subtle)" stroke-width="1.1" />
+                  <g class="wx-spin-274">
+                    {Array.from({ length: 36 }).map((_, i) => (
+                      <line
+                        x1="0"
+                        y1="-74"
+                        x2="0"
+                        y2={i % 3 === 0 ? "-66" : "-70"}
+                        stroke="var(--border-hover)"
+                        stroke-width={i % 9 === 0 ? "1.6" : "1"}
+                        transform={`translate(274 185) rotate(${i * 10})`}
+                      />
+                    ))}
+                  </g>
+                  <g class="wx-spin-274-rev">
+                    <circle cx="274" cy="185" r="54" stroke="var(--accent-primary)" stroke-width="1.2" stroke-dasharray="9 7" opacity="0.6" />
+                    <circle cx="274" cy="131" r="3.8" fill="var(--accent-primary)" />
+                    <circle cx="320.8" cy="212" r="3.8" fill="var(--accent-violet)" />
+                    <circle cx="227.2" cy="212" r="3.8" fill="var(--accent-teal)" />
+                  </g>
+                  <circle cx="274" cy="185" r="38" stroke="var(--accent-primary)" stroke-width="1.2" class="wx-halo-274" />
+
+                  <polygon
+                    points={harnessHex.map((p) => `${p.x},${p.y}`).join(" ")}
+                    fill="var(--surface-content)"
+                    stroke="var(--accent-primary)"
+                    stroke-width="1.9"
+                  />
+                  {harnessHex.map((p) => (
+                    <g>
+                      <line x1="274" y1="185" x2={p.x} y2={p.y} stroke="var(--border-hover)" stroke-width="1.15" />
+                      <circle cx={p.x} cy={p.y} r="5.2" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.5" />
+                      <circle cx={p.x} cy={p.y} r="2" fill="var(--accent-primary)" />
+                    </g>
+                  ))}
+                  <circle cx="274" cy="185" r="7.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="2" />
+                  <circle cx="274" cy="185" r="3" fill="var(--status-success)" />
+
+                  <text x="274" y="280" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.harness.core}</text>
+                  <text x="274" y="292" text-anchor="middle" class="wx-sub">{S.harness.coreSub}</text>
+
+                  <!-- Right Role-Scoped Toolset Outputs -->
+                  <path d="M348 173 C368 173, 384 136, 401 136" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M348 197 C368 197, 384 234, 401 234" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M348 173 C368 173, 384 136, 401 136"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M348 197 C368 197, 384 234, 401 234"
+                    stroke="var(--status-success)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow wx-flow--2"
+                  />
+
+                  <circle cx="408" cy="136" r="6.5" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+                  <circle cx="408" cy="136" r="2.6" fill="var(--accent-violet)" />
+                  <line x1="416" y1="136" x2="424" y2="136" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="132" class="wx-lbl">{S.harness.out1}</text>
+                  <text x="428" y="145" class="wx-sub">{S.harness.out1Sub}</text>
+
+                  <circle cx="408" cy="234" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+                  <circle cx="408" cy="234" r="2.6" fill="var(--status-success)" />
+                  <line x1="416" y1="234" x2="424" y2="234" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="230" class="wx-lbl">{S.harness.out2}</text>
+                  <text x="428" y="243" class="wx-sub">{S.harness.out2Sub}</text>
+
+                  <!-- Bottom Human-Approved Lessons Datum -->
+                  <line x1="158" y1="330" x2="390" y2="330" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.55" />
+                  <line x1="158" y1="326" x2="158" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <line x1="390" y1="326" x2="390" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <text x="274" y="348" text-anchor="middle" class="wx-sub wx-sub--primary">{S.harness.bot}</text>
+                </svg>
+              )}
+
+              {mode.id === "context" && (
+                /* ─── TAB 4: 12-CONTOUR CONTEXT GRAPH & VISUAL FREEZE PERIMETER SCHEMATIC ─── */
+                <svg viewBox="0 0 540 370" class="wx-svg" fill="none">
+                  <line x1="258" y1="62" x2="258" y2="308" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <line x1="134" y1="185" x2="404" y2="185" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 24 H26 M21 19 V29" />
+                    <path d="M514 24 H524 M519 19 V29" />
+                    <path d="M16 346 H26 M21 341 V351" />
+                    <path d="M514 346 H524 M519 341 V351" />
+                  </g>
+
+                  <!-- Top Live Lookup Radar Header -->
+                  <text x="274" y="21" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.context.top}</text>
+                  <text x="274" y="34" text-anchor="middle" class="wx-sub">{S.context.topSub}</text>
+                  <line x1="168" y1="46" x2="380" y2="46" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.55" />
+
+                  <!-- Left Module Lock Tiers & Swift AST Slicer -->
+                  <text x="12" y="98" class="wx-lbl">{S.context.in1}</text>
+                  <text x="12" y="111" class="wx-sub">{S.context.in1Sub}</text>
+                  <line x1="112" y1="102" x2="125" y2="102" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="181" class="wx-lbl">{S.context.in2}</text>
+                  <text x="12" y="194" class="wx-sub">{S.context.in2Sub}</text>
+                  <line x1="112" y1="185" x2="125" y2="185" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="264" class="wx-lbl">{S.context.in3}</text>
+                  <text x="12" y="277" class="wx-sub">{S.context.in3Sub}</text>
+                  <line x1="112" y1="268" x2="125" y2="268" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <!-- Constellation DAG Mesh (Write + Read-Only Vertices) -->
+                  <g stroke="var(--divider)" stroke-width="1.6">
+                    <line x1="141" y1="102" x2="206" y2="106" />
+                    <line x1="141" y1="185" x2="196" y2="185" />
+                    <line x1="141" y1="268" x2="212" y2="256" />
+                    <line x1="206" y1="106" x2="196" y2="185" />
+                    <line x1="196" y1="185" x2="212" y2="256" />
+                    <line x1="206" y1="106" x2="278" y2="142" />
+                    <line x1="196" y1="185" x2="278" y2="142" />
+                    <line x1="196" y1="185" x2="274" y2="228" />
+                    <line x1="212" y1="256" x2="274" y2="228" />
+                    <line x1="278" y1="142" x2="274" y2="228" />
+                  </g>
+
+                  <!-- Active AST Lookup & Editable Traversal Pulse -->
+                  <path
+                    d="M206 106 L278 142 L274 228 L212 256 L196 185 Z"
+                    stroke="var(--status-success)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="20 100"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M141 185 H196 L278 142"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow wx-flow--2"
+                  />
+
+                  <!-- Input Tier Nodes -->
+                  <circle cx="134" cy="102" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+                  <circle cx="134" cy="102" r="2.6" fill="var(--status-success)" />
+                  <circle cx="134" cy="185" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="134" cy="185" r="2.6" fill="var(--accent-primary)" />
+                  <circle cx="134" cy="268" r="6.5" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+                  <circle cx="134" cy="268" r="2.6" fill="var(--accent-teal)" />
+
+                  <!-- Editable & Read-Only Module Vertices + Sweeping Lookup Radar -->
+                  <circle cx="206" cy="106" r="10" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="2" />
+                  <circle cx="206" cy="106" r="3.6" fill="var(--status-success)" />
+
+                  <circle cx="196" cy="185" r="11" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="2" />
+                  <circle cx="196" cy="185" r="3.8" fill="var(--accent-primary)" />
+
+                  <circle cx="212" cy="256" r="9.5" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="2" />
+                  <circle cx="212" cy="256" r="3.4" fill="var(--accent-teal)" />
+
+                  <circle cx="278" cy="142" r="24" stroke="var(--status-success)" stroke-width="1.25" class="wx-halo-278-142" />
+                  <circle cx="278" cy="142" r="12" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="2.1" />
+                  <circle cx="278" cy="142" r="4.5" fill="var(--status-success)" />
+
+                  <circle cx="274" cy="228" r="11" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="2" />
+                  <circle cx="274" cy="228" r="3.8" fill="var(--accent-primary)" />
+
+                  <!-- Blocked Mutation Attempt Halted at Hard Freeze Blast-Radius Barrier (x=344) -->
+                  <line x1="290" y1="142" x2="340" y2="168" stroke="var(--status-error)" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.8" />
+                  <line x1="286" y1="228" x2="340" y2="202" stroke="var(--status-error)" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.8" />
+
+                  <text x="345" y="96" text-anchor="middle" class="wx-sub wx-sub--error">{S.context.wall}</text>
+                  <line x1="342" y1="104" x2="342" y2="266" stroke="var(--status-error)" stroke-width="1.8" />
+                  <line x1="348" y1="104" x2="348" y2="266" stroke="var(--status-error)" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.75" />
+
+                  <!-- Shielded Frozen Core Hexagon & Padlock (cx=388, cy=185) -->
+                  <circle cx="388" cy="185" r="31" stroke="var(--status-error)" stroke-width="1.3" stroke-dasharray="6 4" class="wx-spin-388" />
+                  <polygon
+                    points="388,162 408,173.5 408,196.5 388,208 368,196.5 368,173.5"
+                    fill="var(--surface-content)"
+                    stroke="var(--status-error)"
+                    stroke-width="1.9"
+                  />
+                  <rect x="381.5" y="184" width="13" height="10" rx="2" fill="var(--status-error)" />
+                  <path d="M384 184 V179.5 A4 4 0 0 1 392 179.5 V184" stroke="var(--status-error)" stroke-width="1.7" />
+
+                  <!-- Right Frozen Guarantee Callouts -->
+                  <line x1="414" y1="166" x2="424" y2="136" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="132" class="wx-lbl">{S.context.out1}</text>
+                  <text x="428" y="145" class="wx-sub">{S.context.out1Sub}</text>
+
+                  <line x1="414" y1="204" x2="424" y2="234" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="230" class="wx-lbl">{S.context.out2}</text>
+                  <text x="428" y="243" class="wx-sub">{S.context.out2Sub}</text>
+
+                  <!-- Bottom Blast-Radius Locks Datum -->
+                  <line x1="158" y1="330" x2="390" y2="330" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.55" />
+                  <line x1="158" y1="326" x2="158" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <line x1="390" y1="326" x2="390" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <text x="274" y="348" text-anchor="middle" class="wx-sub wx-sub--primary">{S.context.bot}</text>
+                </svg>
+              )}
+
+              {mode.id === "telemetry" && (
+                /* ─── TAB 5: PINNED KV-CACHE, LIVE QUOTA RINGS & GOLDEN EVALS SCHEMATIC ─── */
+                <svg viewBox="0 0 540 370" class="wx-svg" fill="none">
+                  <line x1="266" y1="62" x2="266" y2="308" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <line x1="134" y1="185" x2="408" y2="185" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+                  <g stroke="var(--border-hover)" stroke-width="1">
+                    <path d="M16 24 H26 M21 19 V29" />
+                    <path d="M514 24 H524 M519 19 V29" />
+                    <path d="M16 346 H26 M21 341 V351" />
+                    <path d="M514 346 H524 M519 341 V351" />
+                  </g>
+
+                  <!-- Top Pinned KV-Cache Header -->
+                  <text x="274" y="21" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.telemetry.top}</text>
+                  <text x="274" y="34" text-anchor="middle" class="wx-sub">{S.telemetry.topSub}</text>
+                  <line x1="168" y1="46" x2="380" y2="46" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.55" />
+
+                  <!-- Left Live Header & Cache Telemetry Feeds -->
+                  <text x="12" y="98" class="wx-lbl">{S.telemetry.in1}</text>
+                  <text x="12" y="111" class="wx-sub">{S.telemetry.in1Sub}</text>
+                  <line x1="114" y1="102" x2="125" y2="102" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="181" class="wx-lbl">{S.telemetry.in2}</text>
+                  <text x="12" y="194" class="wx-sub">{S.telemetry.in2Sub}</text>
+                  <line x1="114" y1="185" x2="125" y2="185" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <text x="12" y="264" class="wx-lbl">{S.telemetry.in3}</text>
+                  <text x="12" y="277" class="wx-sub">{S.telemetry.in3Sub}</text>
+                  <line x1="114" y1="268" x2="125" y2="268" stroke="var(--border-hover)" stroke-width="1.1" />
+
+                  <!-- Feed Streams Into Concentric Quota Instrument -->
+                  <path d="M141 102 C176 102, 186 144, 198 160" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 185 H190" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M141 268 C176 268, 186 226, 198 210" stroke="var(--divider)" stroke-width="1.6" />
+
+                  <path
+                    d="M141 102 C176 102, 186 144, 198 160"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M141 185 H190"
+                    stroke="var(--accent-violet)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow wx-flow--2"
+                  />
+                  <path
+                    d="M141 268 C176 268, 186 226, 198 210"
+                    stroke="var(--status-success)"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                    stroke-dasharray="14 106"
+                    class="wx-flow wx-flow--3"
+                  />
+
+                  <circle cx="134" cy="102" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="134" cy="102" r="2.6" fill="var(--accent-primary)" />
+                  <circle cx="134" cy="185" r="6.5" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+                  <circle cx="134" cy="185" r="2.6" fill="var(--accent-violet)" />
+                  <circle cx="134" cy="268" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+                  <circle cx="134" cy="268" r="2.6" fill="var(--status-success)" />
+
+                  <!-- Central Calibrated 3-Ring Telemetry Gauge (cx=266, cy=185) -->
+                  <g class="wx-spin-266">
+                    {Array.from({ length: 36 }).map((_, i) => (
+                      <line
+                        x1="0"
+                        y1="-78"
+                        x2="0"
+                        y2={i % 3 === 0 ? "-70" : "-74"}
+                        stroke="var(--border-hover)"
+                        stroke-width={i % 9 === 0 ? "1.6" : "1"}
+                        transform={`translate(266 185) rotate(${i * 10})`}
+                      />
+                    ))}
+                  </g>
+
+                  <g transform="translate(266 185) rotate(-90)">
+                    <circle r="62" stroke="var(--divider)" stroke-width="6.5" />
+                    <circle r="62" stroke="var(--accent-primary)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="312 390" />
+                    <circle r="46" stroke="var(--divider)" stroke-width="6.5" />
+                    <circle r="46" stroke="var(--accent-violet)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="224 290" />
+                    <circle r="30" stroke="var(--divider)" stroke-width="6.5" />
+                    <circle r="30" stroke="var(--status-success)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="162 189" class="wx-breathe-arc" />
+                  </g>
+
+                  <circle cx="266" cy="185" r="14" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.9" />
+                  <circle cx="266" cy="185" r="4.8" fill="var(--status-success)" />
+
+                  <text x="266" y="282" text-anchor="middle" class="wx-lbl wx-lbl--accent">{S.telemetry.core}</text>
+                  <text x="266" y="294" text-anchor="middle" class="wx-sub">{S.telemetry.coreSub}</text>
+
+                  <!-- Right Harmonic Cache Plateau & Golden Evals Output -->
+                  <path d="M342 174 C366 174, 380 136, 401 136" stroke="var(--divider)" stroke-width="1.6" />
+                  <path d="M342 196 C366 196, 380 234, 401 234" stroke="var(--divider)" stroke-width="1.6" />
+                  <path
+                    d="M342 174 C366 174, 380 136, 401 136"
+                    stroke="var(--accent-primary)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow"
+                  />
+                  <path
+                    d="M342 196 C366 196, 380 234, 401 234"
+                    stroke="var(--status-success)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-dasharray="12 48"
+                    class="wx-flow wx-flow--2"
+                  />
+
+                  <circle cx="408" cy="136" r="6.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+                  <circle cx="408" cy="136" r="2.6" fill="var(--accent-primary)" />
+                  <line x1="416" y1="136" x2="424" y2="136" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="132" class="wx-lbl">{S.telemetry.out1}</text>
+                  <text x="428" y="145" class="wx-sub">{S.telemetry.out1Sub}</text>
+
+                  <circle cx="408" cy="234" r="6.5" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+                  <circle cx="408" cy="234" r="2.6" fill="var(--status-success)" />
+                  <line x1="416" y1="234" x2="424" y2="234" stroke="var(--border-hover)" stroke-width="1.1" />
+                  <text x="428" y="230" class="wx-lbl">{S.telemetry.out2}</text>
+                  <text x="428" y="243" class="wx-sub">{S.telemetry.out2Sub}</text>
+
+                  <!-- Bottom Local SQLite Telemetry Datum -->
+                  <line x1="158" y1="330" x2="390" y2="330" stroke="var(--accent-primary)" stroke-width="1.15" opacity="0.55" />
+                  <line x1="158" y1="326" x2="158" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <line x1="390" y1="326" x2="390" y2="334" stroke="var(--accent-primary)" stroke-width="1.15" />
+                  <text x="274" y="348" text-anchor="middle" class="wx-sub wx-sub--primary">{S.telemetry.bot}</text>
+                </svg>
+              )}
+            </div>
+          </article>
+        ))
+      }
+      </div>
+    </div>
+
+    <!-- Layer 0 (z-index: 1..5, behind UnifiedFolderCardShape z=20): Inactive Translucent Liquid Glass Trapezoids -->
+    <div class="wx-inactive-bg-layer" data-wx-bg-layer aria-hidden="true">
+      {
+        copy.modes.map((mode, idx) => (
+          <div
+            class:list={["wx-inactive-tab-bg", { "is-hidden": idx === 0 }]}
+            data-wx-inactive-bg={mode.id}
+            style={`z-index: ${copy.modes.length - idx};`}
+          >
+            <div class="wx-inactive-frosted" data-wx-frosted />
+            <svg class="wx-inactive-rim" data-wx-rim-svg>
+              <defs>
+                <clipPath id={`wx-ic-${locale}-${mode.id}`}>
+                  <path data-wx-ic-path d="" />
+                </clipPath>
+                <linearGradient id={`wx-ig-${locale}-${mode.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="var(--wx-overhang-shadow)" />
+                  <stop offset="46%" stop-color="transparent" />
+                  <stop offset="100%" stop-color="var(--wx-inactive-cushion)" />
+                </linearGradient>
+              </defs>
+              <path
+                class="wx-inactive-inner-glow"
+                data-wx-ig-path
+                clip-path={`url(#wx-ic-${locale}-${mode.id})`}
+                fill={`url(#wx-ig-${locale}-${mode.id})`}
+                stroke="var(--wx-inactive-inner-rim)"
+                d=""
+              />
+              <path class="wx-inactive-stroke" data-wx-is-path d="" />
+            </svg>
+          </div>
+        ))
+      }
+    </div>
+
+    <!-- Layer C (z-index: 30): Interactive Folder Tab Buttons With Exact SF-Symbol Icons -->
+    <div class="wx-tabbar" role="tablist" aria-label={copy.tablistAria} data-wx-tabbar>
+      {
+        copy.modes.map((mode, idx) => (
+          <button
+            type="button"
+            role="tab"
+            id={`wx-tab-${mode.id}`}
+            aria-controls={`wx-panel-${mode.id}`}
+            aria-selected={idx === 0 ? "true" : "false"}
+            tabindex={idx === 0 ? "0" : "-1"}
+            data-wx-tab={mode.id}
+            class:list={["wx-folder-tab", { "is-active": idx === 0 }]}
+            style={`z-index: ${idx === 0 ? 100 : copy.modes.length - idx};`}
+          >
+            <span class="wx-tab-icon" aria-hidden="true">
+              {mode.id === "chat" && (
+                /* SF Symbol: bubble.left.and.bubble.right */
+                <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6.1 10.5 H5.1 L2.5 12.7 V10.5 H2.4 A1.7 1.7 0 0 1 0.8 8.8 V4.0 A1.7 1.7 0 0 1 2.4 2.3 H10.1 A1.7 1.7 0 0 1 11.8 4.0 V5.8" />
+                  <path d="M7.8 5.8 H15.5 A1.7 1.7 0 0 1 17.2 7.5 V12.0 A1.7 1.7 0 0 1 15.5 13.7 H14.9 V15.9 L12.4 13.7 H7.8 A1.7 1.7 0 0 1 6.1 12.0 V7.5 A1.7 1.7 0 0 1 7.8 5.8 Z" />
+                </svg>
+              )}
+              {mode.id === "pipeline" && (
+                /* SF Symbol: point.3.connected.trianglepath.dotted */
+                <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
+                  <circle cx="3.7" cy="4.7" r="2.0" />
+                  <circle cx="14.3" cy="4.7" r="2.0" />
+                  <circle cx="9.0" cy="13.8" r="2.0" />
+                  <line x1="6.4" y1="4.7" x2="11.6" y2="4.7" stroke-dasharray="0.55 2.15" />
+                  <line x1="5.0" y1="6.9" x2="7.7" y2="11.6" stroke-dasharray="0.55 2.15" />
+                  <line x1="13.0" y1="6.9" x2="10.3" y2="11.6" stroke-dasharray="0.55 2.15" />
+                </svg>
+              )}
+              {mode.id === "harness" && (
+                /* Exact macOS 26 SF Symbol vector contour: wrench.and.screwdriver */
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    fill-rule="evenodd"
+                    d="M16.8 1.37L17.79 1.36L18.45 1.46L19.37 1.75L20.15 2.17L17.7 4.62L17.55 4.86L17.55 5.13L17.74 5.43L18.74 6.43L18.92 6.55L19.12 6.6L19.43 6.48L21.98 3.96L22.44 4.88L22.72 5.9L22.8 6.54L22.8 7.08L22.67 8.0L22.4 8.81L22.13 9.36L21.74 9.94L21.44 10.28L21.04 10.65L20.19 11.24L19.66 11.49L19.12 11.67L18.48 11.81L17.97 11.86L17.48 11.86L16.84 11.78L16.18 11.62L15.57 11.4L14.48 12.51L18.3 16.34L19.32 16.53L19.67 16.72L19.9 16.95L21.94 19.98L22.03 20.23L22.0 20.58L21.88 20.76L20.15 22.49L19.83 22.64L19.56 22.61L19.37 22.53L16.37 20.51L16.13 20.26L15.96 19.99L15.74 18.88L12.14 15.31L12.1 15.31L11.67 15.88L10.75 17.25L9.19 19.91L8.57 20.83L7.82 21.62L7.25 22.04L6.86 22.25L6.36 22.44L5.62 22.57L5.01 22.54L4.5 22.44L3.96 22.23L3.33 21.86L2.92 21.53L2.34 20.9L1.97 20.32L1.77 19.86L1.64 19.42L1.56 18.87L1.59 18.28L1.69 17.77L1.88 17.27L2.09 16.88L2.48 16.33L3.01 15.81L3.51 15.41L4.65 14.68L6.59 13.57L7.24 13.13L2.24 8.12L1.75 7.55L1.39 6.91L1.23 6.34L1.23 5.72L1.38 5.16L1.62 4.71L2.07 4.13L3.54 2.66L3.97 2.32L4.56 1.98L4.99 1.85L5.21 1.81L5.9 1.85L6.31 1.97L6.67 2.15L7.23 2.56L12.43 7.75L12.27 6.54L12.3 5.88L12.37 5.37L12.69 4.35L12.94 3.86L13.23 3.4L13.52 3.03L13.97 2.58L14.75 2.02L15.29 1.75L15.8 1.56ZM17.05 2.74L16.13 2.92L15.36 3.28L14.99 3.55L14.64 3.86L14.17 4.5L13.81 5.32L13.71 5.78L13.65 6.31L13.74 7.15L14.0 7.99L14.32 8.59L14.54 8.89L15.24 9.59L16.09 10.1L16.98 10.39L17.82 10.48L18.73 10.34L19.5 10.04L19.93 9.77L20.3 9.45L20.63 9.09L20.86 8.76L21.18 8.1L21.31 7.66L21.39 7.16L21.36 6.35L21.29 6.36L20.1 7.58L19.85 7.77L19.58 7.91L19.3 7.99L18.85 7.98L18.33 7.78L18.0 7.53L16.52 6.06L16.32 5.77L16.14 5.31L16.11 4.93L16.31 4.35L16.5 4.08L17.77 2.8L17.51 2.74ZM5.29 3.28L4.88 3.43L4.54 3.69L3.03 5.22L2.87 5.44L2.72 5.78L2.69 6.13L2.75 6.4L3.03 6.86L8.44 12.27L8.5 12.28L8.98 11.91L10.46 10.71L11.95 9.31L6.34 3.69L6.09 3.49L5.77 3.33L5.54 3.28ZM5.56 4.75L5.77 4.74L5.93 4.81L9.23 8.09L9.34 8.29L9.34 8.51L9.25 8.69L9.07 8.8L8.85 8.8L8.67 8.71L5.38 5.39L5.28 5.18L5.28 5.06L5.35 4.9ZM4.45 5.88L4.69 5.89L4.8 5.97L8.12 9.28L8.22 9.52L8.19 9.69L8.03 9.89L7.9 9.94L7.7 9.93L7.49 9.81L4.22 6.54L4.12 6.31L4.15 6.14L4.26 5.97ZM13.44 9.77L11.44 11.63L9.45 13.28L7.63 14.56L4.71 16.31L4.08 16.8L3.58 17.3L3.33 17.67L3.13 18.16L3.05 18.59L3.08 19.07L3.24 19.57L3.47 19.98L3.9 20.47L4.3 20.76L4.75 20.98L5.24 21.08L5.59 21.08L6.0 21.0L6.51 20.77L6.78 20.58L7.5 19.84L8.19 18.86L9.67 16.34L10.87 14.65L12.53 12.67L14.36 10.7L14.34 10.64L14.13 10.48ZM13.49 13.61L13.05 14.14L17.16 18.25L17.39 19.3L19.57 20.96L19.75 20.81L20.34 20.22L20.36 20.15L18.72 17.98L17.69 17.78ZM5.25 17.71L5.46 17.7L5.72 17.76L6.11 17.98L6.36 18.37L6.45 18.71L6.37 19.17L6.14 19.53L5.79 19.76L5.5 19.83L5.14 19.82L4.74 19.63L4.48 19.37L4.36 19.12L4.3 18.87L4.36 18.44L4.57 18.06L4.89 17.82Z"
+                  />
+                </svg>
+              )}
+              {mode.id === "context" && (
+                /* SF Symbol: square.stack.3d.up */
+                <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 2.3 L15.8 6.0 L9 9.7 L2.2 6.0 Z" />
+                  <path d="M2.2 9.4 L9 13.1 L15.8 9.4" />
+                  <path d="M2.2 12.7 L9 16.4 L15.8 12.7" />
+                </svg>
+              )}
+              {mode.id === "telemetry" && (
+                /* SF Symbol: waveform.path.ecg */
+                <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1.6 9.4 H5.0 L7.0 3.8 L9.6 14.6 L11.8 7.2 L13.1 9.4 H16.4" />
+                </svg>
+              )}
+            </span>
+            <span class="wx-tab-label">{mode.tabLabel}</span>
+          </button>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const SEAM_BLEED = 12;
+    const BODY_R = 14;
+    const EDGE_R = 2;
+    const TAB_R = 9.5;
+    const NECK_R = 2.5;
+    const SLANT_BASE = 7.2;
+
+    const round2 = (n) => Math.round(n * 100) / 100;
+
+    // Exact CoreGraphics arcTo(tangent1End:tangent2End:radius:) polygon fillet generator
+    const roundedPolygonPath = (pts) => {
+      const n = pts.length;
+      if (!n) return "";
+      const parts = [];
+      for (let i = 0; i < n; i++) {
+        const prev = pts[(i - 1 + n) % n];
+        const curr = pts[i];
+        const next = pts[(i + 1) % n];
+
+        const inX = prev.x - curr.x;
+        const inY = prev.y - curr.y;
+        const outX = next.x - curr.x;
+        const outY = next.y - curr.y;
+        const lenIn = Math.hypot(inX, inY);
+        const lenOut = Math.hypot(outX, outY);
+
+        if (!curr.r || curr.r <= 0 || lenIn < 0.01 || lenOut < 0.01) {
+          parts.push(`${i === 0 ? "M" : "L"}${round2(curr.x)} ${round2(curr.y)}`);
+          continue;
+        }
+
+        const ux = inX / lenIn;
+        const uy = inY / lenIn;
+        const vx = outX / lenOut;
+        const vy = outY / lenOut;
+        const cosT = Math.max(-1, Math.min(1, ux * vx + uy * vy));
+        const halfA = Math.acos(cosT) / 2;
+        const tanH = Math.tan(halfA);
+
+        if (tanH < 1e-4 || !Number.isFinite(tanH)) {
+          parts.push(`${i === 0 ? "M" : "L"}${round2(curr.x)} ${round2(curr.y)}`);
+          continue;
+        }
+
+        let d = curr.r / tanH;
+        const maxD = Math.min(lenIn * 0.48, lenOut * 0.48);
+        let effR = curr.r;
+        if (d > maxD) {
+          d = maxD;
+          effR = d * tanH;
+        }
+
+        const t1x = curr.x + ux * d;
+        const t1y = curr.y + uy * d;
+        const t2x = curr.x + vx * d;
+        const t2y = curr.y + vy * d;
+        const sweep = -ux * vy + uy * vx >= 0 ? 1 : 0;
+
+        parts.push(
+          `${i === 0 ? "M" : "L"}${round2(t1x)} ${round2(t1y)} A${round2(effR)} ${round2(effR)} 0 0 ${sweep} ${round2(t2x)} ${round2(t2y)}`
+        );
+      }
+      parts.push("Z");
+      return parts.join(" ");
+    };
+
+    // Port of UnifiedFolderCardShape (.bottomLeading) from TabbedCardShapes.swift
+    const buildUnifiedCardPath = (W, B, T, rawLeft, rawWidth) => {
+      const left = 0.5;
+      const top = 0.5;
+      const right = Math.max(left + 40, W - 0.5);
+      const bodyBottom = Math.max(top + 40, B - 0.5);
+      const tabBottom = B + T - 0.5;
+
+      const tabLeft = Math.abs(rawLeft - left) <= 2.5 ? left : Math.max(left, rawLeft);
+      const rawRight = rawLeft + rawWidth;
+      const tabRight = Math.abs(rawRight - right) <= 2.5 ? right : Math.min(right, rawRight);
+      const activeW = Math.max(0, tabRight - tabLeft);
+
+      if (activeW <= 2) {
+        return roundedPolygonPath([
+          { x: left, y: top, r: BODY_R },
+          { x: right, y: top, r: BODY_R },
+          { x: right, y: bodyBottom, r: BODY_R },
+          { x: left, y: bodyBottom, r: BODY_R },
+        ]);
+      }
+
+      const slant = Math.min(SLANT_BASE, activeW * 0.26);
+      const isFlushLeading = tabLeft <= left + 2;
+      const isFlushTrailing = tabRight >= right - 2;
+
+      if (isFlushLeading && isFlushTrailing) {
+        return roundedPolygonPath([
+          { x: left, y: top, r: BODY_R },
+          { x: right, y: top, r: BODY_R },
+          { x: right, y: tabBottom, r: BODY_R },
+          { x: left, y: tabBottom, r: BODY_R },
+        ]);
+      }
+
+      if (isFlushLeading) {
+        return roundedPolygonPath([
+          { x: left, y: top, r: BODY_R },
+          { x: right, y: top, r: BODY_R },
+          { x: right, y: bodyBottom, r: BODY_R },
+          { x: tabRight, y: bodyBottom, r: NECK_R },
+          { x: tabRight - slant, y: tabBottom, r: TAB_R },
+          { x: left, y: tabBottom, r: BODY_R },
+        ]);
+      }
+
+      if (isFlushTrailing) {
+        return roundedPolygonPath([
+          { x: left, y: top, r: BODY_R },
+          { x: right, y: top, r: BODY_R },
+          { x: right, y: tabBottom, r: BODY_R },
+          { x: tabLeft + slant, y: tabBottom, r: TAB_R },
+          { x: tabLeft, y: bodyBottom, r: NECK_R },
+          { x: left, y: bodyBottom, r: EDGE_R },
+        ]);
+      }
+
+      return roundedPolygonPath([
+        { x: left, y: top, r: BODY_R },
+        { x: right, y: top, r: BODY_R },
+        { x: right, y: bodyBottom, r: BODY_R },
+        { x: tabRight, y: bodyBottom, r: NECK_R },
+        { x: tabRight - slant, y: tabBottom, r: TAB_R },
+        { x: tabLeft + slant, y: tabBottom, r: TAB_R },
+        { x: tabLeft, y: bodyBottom, r: NECK_R },
+        { x: left, y: bodyBottom, r: EDGE_R },
+      ]);
+    };
+
+    // Port of InactiveFolderTabShape (isBottom: true, seamBleed: 12) from TabbedCardShapes.swift
+    const buildInactiveTabPath = (w, T, flatLeading) => {
+      const TH = T + SEAM_BLEED;
+      const botY = TH - 0.5;
+      const rightX = Math.max(12, w - 0.5);
+      const slant = Math.min(SLANT_BASE, w * 0.26);
+      const leftSlant = flatLeading ? 0 : slant;
+      const leftR = flatLeading ? BODY_R - 0.5 : TAB_R;
+
+      if (flatLeading) {
+        return roundedPolygonPath([
+          { x: 0.5, y: 0, r: 0 },
+          { x: rightX, y: 0, r: 0 },
+          { x: rightX, y: SEAM_BLEED, r: 0 },
+          { x: rightX - slant, y: botY, r: TAB_R },
+          { x: 0.5, y: botY, r: leftR },
+        ]);
+      }
+
+      return roundedPolygonPath([
+        { x: 0.5, y: 0, r: 0 },
+        { x: rightX, y: 0, r: 0 },
+        { x: rightX, y: SEAM_BLEED, r: 0 },
+        { x: rightX - slant, y: botY, r: TAB_R },
+        { x: 0.5 + leftSlant, y: botY, r: leftR },
+        { x: 0.5, y: SEAM_BLEED, r: 0 },
+      ]);
+    };
+
+    document.querySelectorAll("[data-wx-root]").forEach((root) => {
+      if (root.dataset.wxBound === "true") return;
+      root.dataset.wxBound = "true";
+
+      const shell = root.querySelector("[data-wx-shell]");
+      const body = root.querySelector("[data-wx-body]");
+      const tabbar = root.querySelector("[data-wx-tabbar]");
+      const unifiedSvg = root.querySelector("[data-wx-unified-svg]");
+      const unifiedClip = root.querySelector("[data-wx-unified-clip]");
+      const unifiedFill = root.querySelector("[data-wx-unified-fill]");
+      const unifiedCushion = root.querySelector("[data-wx-unified-cushion]");
+      const unifiedStroke = root.querySelector("[data-wx-unified-stroke]");
+      const tabs = Array.from(root.querySelectorAll("[data-wx-tab]"));
+      const panels = Array.from(root.querySelectorAll("[data-wx-panel]"));
+      const inactiveBgs = Array.from(root.querySelectorAll("[data-wx-inactive-bg]"));
+
+      const inactiveNodes = inactiveBgs.map((bg) => ({
+        bg,
+        frosted: bg.querySelector("[data-wx-frosted]"),
+        rimSvg: bg.querySelector("[data-wx-rim-svg]"),
+        icPath: bg.querySelector("[data-wx-ic-path]"),
+        igPath: bg.querySelector("[data-wx-ig-path]"),
+        isPath: bg.querySelector("[data-wx-is-path]"),
+      }));
+
+      if (!shell || !body || !tabbar || !unifiedSvg || !tabs.length) return;
+
+      let activeId = tabs[0].dataset.wxTab || "chat";
+      let lastGeomKey = "";
+      let geomRaf = 0;
+
+      // Strict two-phase read -> write layout pass (0 interleaved layout thrashing)
+      const syncGeometry = (force = false) => {
+        geomRaf = 0;
+        const W = shell.clientWidth;
+        const B = body.offsetHeight;
+        const T = tabbar.offsetHeight || 34;
+        if (W <= 0 || B <= 0) return;
+
+        const shellRect = shell.getBoundingClientRect();
+        const tabMetrics = tabs.map((tab) => {
+          const r = tab.getBoundingClientRect();
+          return {
+            id: tab.dataset.wxTab,
+            relLeft: round2(r.left - shellRect.left),
+            w: round2(r.width),
+          };
+        });
+
+        const geomKey = `${W}|${B}|${T}|${activeId}|${tabMetrics.map((m) => `${m.relLeft}:${m.w}`).join(",")}`;
+        if (!force && geomKey === lastGeomKey) return;
+        lastGeomKey = geomKey;
+
+        const H = B + T;
+        unifiedSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        unifiedSvg.setAttribute("width", String(W));
+        unifiedSvg.setAttribute("height", String(H));
+
+        let activeLeft = 0;
+        let activeWidth = 0;
+
+        tabMetrics.forEach((m, idx) => {
+          if (m.id === activeId) {
+            activeLeft = m.relLeft;
+            activeWidth = m.w;
+          }
+
+          const node = inactiveNodes[idx];
+          if (!node) return;
+
+          node.bg.style.left = `${m.relLeft}px`;
+          node.bg.style.width = `${m.w}px`;
+          node.bg.style.height = `${T}px`;
+          node.bg.classList.toggle("is-hidden", m.id === activeId);
+
+          const tabPath = buildInactiveTabPath(m.w, T, idx === 0);
+          if (node.frosted) node.frosted.style.clipPath = `path('${tabPath}')`;
+          if (node.rimSvg) {
+            node.rimSvg.setAttribute("viewBox", `0 0 ${m.w} ${T + SEAM_BLEED}`);
+            node.rimSvg.setAttribute("width", String(m.w));
+            node.rimSvg.setAttribute("height", String(T + SEAM_BLEED));
+          }
+          if (node.icPath) node.icPath.setAttribute("d", tabPath);
+          if (node.igPath) node.igPath.setAttribute("d", tabPath);
+          if (node.isPath) node.isPath.setAttribute("d", tabPath);
+        });
+
+        const uPath = buildUnifiedCardPath(W, B, T, activeLeft, activeWidth);
+        if (unifiedClip) unifiedClip.setAttribute("d", uPath);
+        if (unifiedFill) unifiedFill.setAttribute("d", uPath);
+        if (unifiedCushion) unifiedCushion.setAttribute("d", uPath);
+        if (unifiedStroke) unifiedStroke.setAttribute("d", uPath);
+      };
+
+      const scheduleGeometry = () => {
+        if (geomRaf !== 0) return;
+        geomRaf = window.requestAnimationFrame(() => syncGeometry(false));
+      };
+
+      const activate = (id, focusTab = false) => {
+        if (id === activeId && !focusTab) return;
+        activeId = id;
+        tabs.forEach((tab, idx) => {
+          const active = tab.dataset.wxTab === id;
+          tab.classList.toggle("is-active", active);
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+          tab.tabIndex = active ? 0 : -1;
+          tab.style.zIndex = String(active ? 100 : tabs.length - idx);
+          if (active && focusTab) tab.focus();
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.dataset.wxPanel !== id;
+        });
+        syncGeometry(true);
+      };
+
+      tabs.forEach((tab, idx) => {
+        const bg = inactiveBgs[idx];
+        tab.addEventListener("click", () => {
+          if (tab.dataset.wxTab) activate(tab.dataset.wxTab);
+        });
+        tab.addEventListener("mouseenter", () => {
+          if (bg) bg.classList.add("is-hovered");
+        });
+        tab.addEventListener("mouseleave", () => {
+          if (bg) bg.classList.remove("is-hovered");
+        });
+        tab.addEventListener("keydown", (e) => {
+          let nextIdx = -1;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+          if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+          if (e.key === "Home") nextIdx = 0;
+          if (e.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx !== -1) {
+            e.preventDefault();
+            const target = tabs[nextIdx] && tabs[nextIdx].dataset.wxTab;
+            if (target) activate(target, true);
+          }
+        });
+      });
+
+      // Synchronous initial layout before first paint (0 FOUC), rAF-coalesced observer thereafter
+      syncGeometry(true);
+      if ("ResizeObserver" in window) {
+        const ro = new ResizeObserver(scheduleGeometry);
+        ro.observe(shell);
+        ro.observe(body);
+        ro.observe(tabbar);
+      } else {
+        window.addEventListener("resize", scheduleGeometry, { passive: true });
+      }
+      tabbar.addEventListener("scroll", scheduleGeometry, { passive: true });
+    });
+  })();
+</script>
+
+<style>
+  .wx-section {
+    /* Parchment Light Liquid Glass Folder-Tab Tokens */
+    --wx-tab-height: 34px;
+    --wx-tab-overlap: -10px;
+    --wx-rim-top: rgba(255, 255, 255, 0.75);
+    --wx-glass-cushion: rgba(255, 255, 255, 0.55);
+    --wx-inactive-glass-bg: rgba(239, 233, 218, 0.64);
+    --wx-inactive-glass-bg-hover: rgba(244, 239, 227, 0.84);
+    --wx-inactive-stroke: rgba(28, 38, 56, 0.19);
+    --wx-inactive-inner-rim: rgba(255, 255, 255, 0.46);
+    --wx-inactive-cushion: rgba(255, 255, 255, 0.34);
+    --wx-overhang-shadow: rgba(28, 34, 48, 0.13);
+    --wx-unified-drop-shadow: drop-shadow(0 8px 22px rgba(32, 27, 18, 0.13))
+      drop-shadow(0 2px 5px rgba(32, 27, 18, 0.08));
+    --wx-inactive-drop-shadow: drop-shadow(2px 4px 8px rgba(32, 27, 18, 0.1));
+
+    display: flex;
+    flex-direction: column;
+    scroll-margin-top: calc(var(--header-height) + 20px);
+  }
+
+  :global(:root[data-theme="dark"]) .wx-section {
+    /* Blueprint Dark Liquid Glass Folder-Tab Tokens (Matched 1:1 to macOS 26 Screenshot) */
+    --wx-rim-top: rgba(206, 230, 248, 0.16);
+    --wx-glass-cushion: rgba(188, 220, 244, 0.14);
+    --wx-inactive-glass-bg: rgba(29, 43, 56, 0.56);
+    --wx-inactive-glass-bg-hover: rgba(35, 51, 66, 0.76);
+    --wx-inactive-stroke: rgba(168, 196, 220, 0.23);
+    --wx-inactive-inner-rim: rgba(196, 224, 246, 0.13);
+    --wx-inactive-cushion: rgba(168, 204, 232, 0.11);
+    --wx-overhang-shadow: rgba(4, 9, 15, 0.42);
+    --wx-unified-drop-shadow: drop-shadow(0 12px 28px rgba(4, 9, 14, 0.44))
+      drop-shadow(0 2px 6px rgba(4, 9, 14, 0.34));
+    --wx-inactive-drop-shadow: drop-shadow(3px 5px 10px rgba(4, 9, 14, 0.36));
+  }
+
+  .wx-card-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ─── Layer A (z-index: 20): Unified Seamless Card + Active Tab SVG Contour ─── */
+  .wx-unified-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 20;
+    pointer-events: none;
+    overflow: visible;
+    filter: var(--wx-unified-drop-shadow);
+  }
+
+  .wx-unified-fill {
+    fill: var(--surface-frame);
+  }
+
+  .wx-unified-cushion {
+    fill: none;
+    stroke-width: 3.5;
+  }
+
+  .wx-unified-stroke {
+    fill: none;
+    stroke: var(--border-rail);
+    stroke-width: 1;
+  }
+
+  /* ─── Layer B (z-index: 25): Upper Card Body & Recessed Inner Well ─── */
+  .wx-card-body {
+    position: relative;
+    z-index: 25;
+    padding: 11px;
+  }
+
+  .wx-well {
+    border-radius: 9px;
+    background: var(--surface-content);
+    box-shadow: var(--shadow-well);
+    padding: clamp(2.05rem, 3.8vw, 2.75rem) var(--sheet-pad-x) clamp(1.7rem, 3vw, 2.25rem);
+  }
+
+  /* ─── 1. Static Full-Width Centered Section Header ─── */
+  .wx-header {
+    width: 100%;
+    text-align: center;
+    padding-bottom: clamp(1.35rem, 2.5vw, 1.85rem);
+    margin-bottom: clamp(1.45rem, 2.8vw, 2.1rem);
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .wx-header__title {
+    max-width: none;
+    margin-inline: auto;
+  }
+
+  .wx-header__subtitle {
+    max-width: 66ch;
+    margin-inline: auto;
+  }
+
+  /* ─── 2. Switchable 2-Column Content (Narrative + Frameless CAD Schematic) ─── */
+  .wx-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+    align-items: center;
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .wx-grid[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 960px) {
+    .wx-grid {
+      grid-template-columns: 1fr;
+      gap: 1.6rem;
+    }
+  }
+
+  .wx-narrative {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding-right: clamp(0.5rem, 1.8vw, 1.35rem);
+    border-right: 1px solid var(--divider);
+  }
+
+  @media (max-width: 960px) {
+    .wx-narrative {
+      padding-right: 0;
+      padding-bottom: 1.4rem;
+      border-right: 0;
+      border-bottom: 1px solid var(--divider);
+    }
+  }
+
+  .wx-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+    margin-bottom: 0.55rem;
+  }
+
+  .wx-headline {
+    margin: 0 0 0.75rem;
+    font-size: clamp(1.35rem, 2.2vw, 1.72rem);
+    font-weight: 740;
+    line-height: 1.18;
+    letter-spacing: -0.024em;
+    color: var(--text-primary);
+    text-wrap: balance;
+  }
+
+  .wx-desc {
+    margin: 0 0 1.2rem;
+    font-size: 0.94rem;
+    line-height: 1.62;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  .wx-list {
+    list-style: none;
+    margin: 0 0 1.3rem;
+    padding: 0;
+    display: grid;
+    gap: 0.68rem;
+  }
+
+  .wx-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.62rem;
+    font-size: 0.89rem;
+    line-height: 1.52;
+    color: var(--text-secondary);
+  }
+
+  .wx-list strong {
+    color: var(--text-primary);
+    font-weight: 680;
+  }
+
+  .wx-guide-link {
+    display: inline-flex;
+    align-self: flex-start;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 660;
+    color: var(--accent-primary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent-primary) 42%, transparent);
+    text-underline-offset: 4px;
+    transition: text-decoration-color var(--duration-fast) var(--ease-apple);
+  }
+
+  .wx-guide-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* ─── Frameless CAD Blueprint Canvas ─── */
+  .wx-art {
+    min-width: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wx-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 360px;
+    overflow: visible;
+  }
+
+  .wx-lbl {
+    font-family: var(--font-mono);
+    font-size: 8.7px;
+    font-weight: 700;
+    letter-spacing: 0.055em;
+    fill: var(--text-primary);
+  }
+
+  .wx-lbl--accent {
+    fill: var(--accent-primary);
+  }
+
+  .wx-sub {
+    font-family: var(--font-mono);
+    font-size: 7.4px;
+    font-weight: 600;
+    letter-spacing: 0.055em;
+    fill: var(--text-muted);
+  }
+
+  .wx-sub--primary {
+    fill: var(--text-secondary);
+  }
+
+  .wx-sub--error {
+    fill: var(--status-error);
+  }
+
+  /* ─── Layer 0 (z-index: 1..5): Translucent Liquid Glass Inactive Trapezoids ─── */
+  .wx-inactive-bg-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--wx-tab-height);
+    z-index: 10;
+    pointer-events: none;
+    /* Clip strictly above seam y=0 so 12px bleed never escapes top corners while preserving bottom/right shadows */
+    clip-path: inset(0 -18px -24px -18px);
+  }
+
+  .wx-inactive-tab-bg {
+    position: absolute;
+    bottom: 0;
+    height: var(--wx-tab-height);
+    filter: var(--wx-inactive-drop-shadow);
+    transition: opacity 140ms var(--ease-apple);
+  }
+
+  .wx-inactive-tab-bg.is-hidden {
+    opacity: 0;
+  }
+
+  .wx-inactive-frosted {
+    position: absolute;
+    top: -12px;
+    left: 0;
+    right: 0;
+    height: calc(var(--wx-tab-height) + 12px);
+    background: var(--wx-inactive-glass-bg);
+    backdrop-filter: blur(10px) saturate(145%);
+    -webkit-backdrop-filter: blur(10px) saturate(145%);
+    transition: background-color 150ms var(--ease-apple);
+  }
+
+  .wx-inactive-tab-bg.is-hovered .wx-inactive-frosted {
+    background: var(--wx-inactive-glass-bg-hover);
+  }
+
+  .wx-inactive-rim {
+    position: absolute;
+    top: -12px;
+    left: 0;
+    display: block;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .wx-inactive-inner-glow {
+    stroke-width: 3.2;
+  }
+
+  .wx-inactive-stroke {
+    fill: none;
+    stroke: var(--wx-inactive-stroke);
+    stroke-width: 1;
+  }
+
+  /* ─── Layer C (z-index: 30): Interactive Folder-Tab Buttons (Flush Leading, -10px Overlap) ─── */
+  .wx-tabbar {
+    position: relative;
+    z-index: 30;
+    display: flex;
+    align-items: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0;
+    margin: 0;
+    height: var(--wx-tab-height);
+  }
+
+  .wx-tabbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wx-folder-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.44rem;
+    height: var(--wx-tab-height);
+    padding: 0 1.32rem;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.855rem;
+    font-weight: 540;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 140ms var(--ease-apple);
+  }
+
+  .wx-folder-tab + .wx-folder-tab {
+    margin-left: var(--wx-tab-overlap);
+  }
+
+  .wx-tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    transition: color 140ms var(--ease-apple);
+  }
+
+  .wx-tab-label {
+    color: var(--text-secondary);
+    transition: color 140ms var(--ease-apple);
+  }
+
+  /* Exact FolderTabLabelView highlight rule from TabbedCardContainer.swift:
+     Active or hovered -> Icon = theme.tabActiveIcon (accent), Text = theme.textPrimary */
+  .wx-folder-tab:hover .wx-tab-icon,
+  .wx-folder-tab.is-active .wx-tab-icon {
+    color: var(--accent-primary);
+  }
+
+  .wx-folder-tab:hover .wx-tab-label,
+  .wx-folder-tab.is-active .wx-tab-label {
+    color: var(--text-primary);
+  }
+
+  .wx-folder-tab.is-active .wx-tab-label {
+    font-weight: 610;
+  }
+
+  @media (max-width: 620px) {
+    .wx-section {
+      --wx-tab-overlap: -7px;
+    }
+
+    .wx-folder-tab {
+      padding: 0 0.88rem;
+      font-size: 0.78rem;
+      gap: 0.34rem;
+    }
+  }
+
+  /* ─── Blueprint Motion Keyframes (Safari/Chrome Safe view-box Origins) ─── */
+  .wx-flow {
+    animation: wx-stream 2.6s linear infinite;
+  }
+
+  .wx-flow--2 {
+    animation-delay: -0.86s;
+  }
+
+  .wx-flow--3 {
+    animation-delay: -1.72s;
+  }
+
+  .wx-spin-212 {
+    transform-box: view-box;
+    transform-origin: 212px 185px;
+    animation: wx-cw 28s linear infinite;
+  }
+
+  .wx-spin-326 {
+    transform-box: view-box;
+    transform-origin: 326px 185px;
+    animation: wx-cw 38s linear infinite;
+  }
+
+  .wx-spin-274 {
+    transform-box: view-box;
+    transform-origin: 274px 185px;
+    animation: wx-cw 44s linear infinite;
+  }
+
+  .wx-spin-274-rev {
+    transform-box: view-box;
+    transform-origin: 274px 185px;
+    animation: wx-ccw 26s linear infinite;
+  }
+
+  .wx-spin-274-274 {
+    transform-box: view-box;
+    transform-origin: 274px 274px;
+    animation: wx-cw 18s linear infinite;
+  }
+
+  .wx-spin-388 {
+    transform-box: view-box;
+    transform-origin: 388px 185px;
+    animation: wx-cw 32s linear infinite;
+  }
+
+  .wx-spin-266 {
+    transform-box: view-box;
+    transform-origin: 266px 185px;
+    animation: wx-cw 44s linear infinite;
+  }
+
+  .wx-halo-326 {
+    transform-box: view-box;
+    transform-origin: 326px 185px;
+    animation: wx-pulse 3s var(--ease-apple) infinite;
+  }
+
+  .wx-halo-274 {
+    transform-box: view-box;
+    transform-origin: 274px 185px;
+    animation: wx-pulse 3.2s var(--ease-apple) infinite;
+  }
+
+  .wx-halo-274-96 {
+    transform-box: view-box;
+    transform-origin: 274px 96px;
+    animation: wx-pulse 3s var(--ease-apple) infinite;
+  }
+
+  .wx-halo-278-142 {
+    transform-box: view-box;
+    transform-origin: 278px 142px;
+    animation: wx-pulse 2.8s var(--ease-apple) infinite;
+  }
+
+  .wx-breathe-arc {
+    animation: wx-arc 3.2s ease-in-out infinite;
+  }
+
+  @keyframes wx-stream {
+    from {
+      stroke-dashoffset: 120;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes wx-cw {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes wx-ccw {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes wx-pulse {
+    0% {
+      transform: scale(0.84);
+      opacity: 0.72;
+    }
+    100% {
+      transform: scale(1.45);
+      opacity: 0;
+    }
+  }
+
+  @keyframes wx-arc {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.62;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wx-flow,
+    .wx-spin-212,
+    .wx-spin-326,
+    .wx-spin-274,
+    .wx-spin-274-rev,
+    .wx-spin-274-274,
+    .wx-spin-388,
+    .wx-spin-266,
+    .wx-halo-326,
+    .wx-halo-274,
+    .wx-halo-274-96,
+    .wx-halo-278-142,
+    .wx-breathe-arc {
+      animation: none !important;
+    }
+  }
+</style>

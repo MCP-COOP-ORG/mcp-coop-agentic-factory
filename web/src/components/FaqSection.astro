@@ -1,0 +1,488 @@
+---
+import { SITE_CONFIG, type Locale } from "../config/site";
+import type { FaqItem } from "../i18n/landing";
+import Icon from "./Icon.astro";
+
+export interface Props {
+  locale: Locale;
+}
+
+export interface BuildStepItem {
+  lead: string;
+  detail: string;
+}
+
+export interface FaqSectionLocaleCopy {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  build: {
+    question: string;
+    intro: string;
+    copyLabel: string;
+    copiedLabel: string;
+    steps: BuildStepItem[];
+    seoAnswer: string;
+  };
+  items: FaqItem[];
+}
+
+export const FAQ_SECTION_COPY: Record<Locale, FaqSectionLocaleCopy> = {
+  en: {
+    eyebrow: "FAQ · BUILD & SETUP",
+    title: "Straight answers before you clone and build.",
+    subtitle:
+      "Everything you need to compile MCP COOP locally, connect Own API Keys LLM & Local SLM, and pair it with your editor.",
+    build: {
+      question: "How do I build and install MCP COOP on my Mac?",
+      intro:
+        "Clone the repository and run one release target to compile and install /Applications/MCP COOP.app natively with Xcode.",
+      copyLabel: "Copy",
+      copiedLabel: "Copied ✓",
+      steps: [
+        {
+          lead: "Build locally",
+          detail:
+            "Runs verification gates, compiles the release bundle, and installs /Applications/MCP COOP.app.",
+        },
+        {
+          lead: "Connect Own API Keys LLM & Local SLM",
+          detail:
+            "Store cloud API keys in macOS Keychain or point directly to local Ollama and LM Studio servers.",
+        },
+        {
+          lead: "Open a repository",
+          detail:
+            "Attach any project folder, freeze sensitive modules on the Context Graph, and inspect attributed Git diffs.",
+        },
+      ],
+      seoAnswer: `Clone the repository and run "${SITE_CONFIG.release.quickBuildCommand}" to compile and install /Applications/MCP COOP.app natively with Xcode, then connect Own API Keys LLM & Local SLM in macOS Keychain and open your project folder.`,
+    },
+    items: [
+      {
+        question: "Can I use Own API Keys LLM & Local SLM across different agent roles?",
+        answer:
+          "Yes. Connect Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter, or any local OpenAI-compatible SLM server such as Ollama or LM Studio in Settings. Assign distinct models to Thinking, Decision, and Execution slots, with a fast readiness probe checking tool-calling support on save.",
+      },
+      {
+        question: "Where are my API keys, source code, and session logs stored?",
+        answer:
+          "Strictly on your Mac, connecting directly to the model and MCP endpoints you configure. Credentials live exclusively in macOS Keychain behind a host egress proxy so secrets never enter prompts or child environments, while transcripts and audit logs stay locally in ~/.mcp-coop/.",
+      },
+      {
+        question: "How does MCP COOP work alongside Xcode, Cursor, VS Code, or Zed?",
+        answer:
+          "It runs side by side with your primary editor on the same repository. Edit files freely in Xcode, Cursor, VS Code, or Zed: focusing MCP COOP refreshes Git diffs automatically, turn undo preserves your manual edits, and one click jumps straight back to your IDE.",
+      },
+      {
+        question: "How does it keep token spend predictable and survive provider rate limits?",
+        answer:
+          "System prompts and tool schemas stay pinned to maximize server KV-cache hits, large MCP servers load schemas lazily on demand, compiler logs stay isolated inside Execution branches, and per-slot failover chains rotate models automatically on HTTP 429 cooldowns or quota limits.",
+      },
+      {
+        question: "What macOS version and hardware are required?",
+        answer:
+          "macOS 26.0+ compiled natively in Swift 6.4. Apple Silicon enables optional hardware-isolated Linux Micro-VM containers downloaded on demand in Settings with zero Docker daemon required, while macOS Seatbelt sandboxing and zero-copy APFS clones work out of the box.",
+      },
+      {
+        question: "Is MCP COOP free, and what does the Source-Available license allow?",
+        answer:
+          "MCP COOP is free to download, build from source, use for commercial and personal engineering, and audit line by line under the MCP Coop Source-Available & Free Use License. Upstream pull requests are welcome, while redistributing standalone forks is restricted.",
+      },
+    ],
+  },
+  ru: {
+    eyebrow: "FAQ · СБОРКА И НАСТРОЙКА",
+    title: "Прямые ответы о сборке, моделях, приватности и лицензии.",
+    subtitle:
+      "Всё необходимое для локальной сборки MCP COOP, подключения своих API-ключей LLM и локальных SLM и работы рядом с вашей IDE.",
+    build: {
+      question: "Как собрать и установить MCP COOP на Mac?",
+      intro:
+        "Склонируйте репозиторий и выполните одну релизную команду, чтобы нативно собрать и установить /Applications/MCP COOP.app через Xcode.",
+      copyLabel: "Скопировать",
+      copiedLabel: "Скопировано ✓",
+      steps: [
+        {
+          lead: "Соберите локально",
+          detail:
+            "Выполняет проверочные шлюзы, компилирует Release-приложение и устанавливает /Applications/MCP COOP.app.",
+        },
+        {
+          lead: "Подключите свои API-ключи LLM и локальные SLM",
+          detail:
+            "Сохраните ключи облачных провайдеров в macOS Keychain или укажите локальный сервер Ollama и LM Studio.",
+        },
+        {
+          lead: "Откройте репозиторий",
+          detail:
+            "Привяжите папку проекта, заморозьте критичные модули на графе контекста и проверяйте размеченные Git-диффы.",
+        },
+      ],
+      seoAnswer: `Склонируйте репозиторий и выполните "${SITE_CONFIG.release.quickBuildCommand}" для нативной сборки и установки /Applications/MCP COOP.app через Xcode, затем подключите свои API-ключи LLM и локальные SLM в macOS Keychain и откройте папку проекта.`,
+    },
+    items: [
+      {
+        question: "Можно ли использовать свои API-ключи LLM и локальные SLM на разных ролях агентов?",
+        answer:
+          "Да. В Настройках подключаются Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter и любые локальные OpenAI-совместимые SLM-серверы, включая Ollama и LM Studio. Назначайте отдельные модели на слоты Thinking, Decision и Execution с быстрой проверкой вызова инструментов при сохранении.",
+      },
+      {
+        question: "Где хранятся мои API-ключи, исходный код и логи сессий?",
+        answer:
+          "Строго на вашем Mac с прямым подключением только к выбранным вами моделям и MCP-серверам. Ключи и токены хранятся исключительно в системном macOS Keychain за хост-шлюзом и не попадают в промпты, а истории диалогов и логи остаются локально в ~/.mcp-coop/.",
+      },
+      {
+        question: "Как MCP COOP работает вместе с Xcode, Cursor, VS Code или Zed?",
+        answer:
+          "Среда работает бок о бок с вашим основным редактором над одним репозиторием. Свободно правьте код в Xcode, Cursor, VS Code или Zed: при фокусе окна MCP COOP автоматически обновляет Git-диффы, откат шагов бережёт ручные правки, а один клик возвращает вас в IDE.",
+      },
+      {
+        question: "Как контролируется расход токенов и обходятся лимиты API?",
+        answer:
+          "Системный префикс и схемы инструментов фиксируются для высокого попадания в серверный KV-кэш, крупные MCP-серверы подгружают схемы по запросу, логи сборки изолируются в ветке Execution, а при лимите HTTP 429 цепочка резерва автоматически переключает модель.",
+      },
+      {
+        question: "Какие требования к версии macOS и оборудованию?",
+        answer:
+          "macOS 26.0+ и нативная сборка на Swift 6.4. На Apple Silicon доступна опциональная аппаратная изоляция в Linux Micro-VM без установки Docker (образ скачивается по запросу в Настройках), а песочница macOS Seatbelt и мгновенные клоны APFS работают сразу.",
+      },
+      {
+        question: "Бесплатен ли MCP COOP и что разрешает лицензия Source-Available?",
+        answer:
+          "MCP COOP бесплатен для загрузки, локальной сборки, ежедневной коммерческой или личной разработки и построчного аудита кода по лицензии MCP Coop Source-Available & Free Use License. Pull Request в основной репозиторий приветствуются, а распространение отдельных форков ограничено.",
+      },
+    ],
+  },
+};
+
+export function getFaqSeoItems(locale: Locale): FaqItem[] {
+  const section = FAQ_SECTION_COPY[locale];
+  return [
+    {
+      question: section.build.question,
+      answer: section.build.seoAnswer,
+    },
+    ...section.items,
+  ];
+}
+
+const { locale } = Astro.props;
+const t = FAQ_SECTION_COPY[locale];
+const quickBuildCommand = SITE_CONFIG.release.quickBuildCommand;
+---
+
+<section id="faq" class="mcp-frame layer-plate">
+  <div class="mcp-well layer-well faq-plate">
+    <header class="faq-header">
+      <span class="plaque-eyebrow">{t.eyebrow}</span>
+      <h2 class="plaque-title faq-header__title">{t.title}</h2>
+      <p class="plaque-subtitle faq-header__subtitle">{t.subtitle}</p>
+    </header>
+
+    <div class="faq-ledger-wrap">
+      <!-- Q01: Open by Default · Build & Install Command + 3-Step Checklist -->
+      <details class="faq-entry" open>
+        <summary class="faq-entry__summary">
+          <span class="faq-entry__num">01</span>
+          <span class="faq-entry__question">{t.build.question}</span>
+          <span class="faq-entry__toggle" aria-hidden="true">
+            <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+              <path d="M6 1.75v8.5M1.75 6h8.5" />
+            </svg>
+          </span>
+        </summary>
+
+        <div class="faq-entry__panel faq-entry__panel--build">
+          <p class="faq-entry__text">{t.build.intro}</p>
+
+          <div class="faq-cmd-bar">
+            <span class="faq-cmd-bar__prompt" aria-hidden="true">$</span>
+            <code class="faq-cmd-bar__code" id="qs-command-text">{quickBuildCommand}</code>
+            <button
+              type="button"
+              class="faq-cmd-bar__btn"
+              data-copy-cmd={quickBuildCommand}
+              data-label-default={t.build.copyLabel}
+              data-label-copied={t.build.copiedLabel}
+            >
+              <span data-copy-text>{t.build.copyLabel}</span>
+            </button>
+          </div>
+
+          <ul class="faq-checklist">
+            {
+              t.build.steps.map((step) => (
+                <li class="faq-checklist__item">
+                  <span class="ds-check-bullet" aria-hidden="true">
+                    <Icon name="check" size={13} />
+                  </span>
+                  <span class="faq-checklist__body">
+                    <strong>{step.lead}:</strong> {step.detail}
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </details>
+
+      <!-- Q02..Q07: Core Engineering Ledger -->
+      {
+        t.items.map((item, idx) => (
+          <details class="faq-entry">
+            <summary class="faq-entry__summary">
+              <span class="faq-entry__num">{String(idx + 2).padStart(2, "0")}</span>
+              <span class="faq-entry__question">{item.question}</span>
+              <span class="faq-entry__toggle" aria-hidden="true">
+                <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+                  <path d="M6 1.75v8.5M1.75 6h8.5" />
+                </svg>
+              </span>
+            </summary>
+
+            <div class="faq-entry__panel">
+              <p class="faq-entry__text">{item.answer}</p>
+            </div>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq-plate {
+    padding: clamp(2rem, 4vw, 2.85rem) var(--sheet-pad-x) clamp(1.5rem, 3vw, 2.2rem);
+  }
+
+  /* Full-Width Centered Header Matching Unified Page Canon */
+  .faq-header {
+    width: 100%;
+    text-align: center;
+    padding-bottom: clamp(1.1rem, 2.2vw, 1.55rem);
+  }
+
+  .faq-header__title {
+    max-width: none;
+    margin-inline: auto;
+    margin-bottom: 0.55rem;
+  }
+
+  .faq-header__subtitle {
+    max-width: 66ch;
+    margin-inline: auto;
+  }
+
+  /* Centered Frameless Blueprint Ledger */
+  .faq-ledger-wrap {
+    max-width: 940px;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .faq-entry {
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .faq-entry:last-child {
+    border-bottom: 0;
+  }
+
+  .faq-entry__summary {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 1.18rem 0.5rem;
+    margin-inline: -0.5rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--duration-fast) var(--ease-apple);
+  }
+
+  .faq-entry__summary:hover {
+    background: var(--surface-hover);
+  }
+
+  .faq-entry__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-entry__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    min-width: 28px;
+    padding: 0 0.35rem;
+    border-radius: 5px;
+    background: var(--surface-selected);
+    color: var(--accent-primary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .faq-entry__question {
+    font-size: 1rem;
+    font-weight: 680;
+    line-height: 1.36;
+    letter-spacing: -0.012em;
+    color: var(--text-primary);
+    text-wrap: pretty;
+  }
+
+  .faq-entry__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+    background: var(--surface-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--accent-primary);
+    flex-shrink: 0;
+    transition:
+      transform var(--duration-fast) var(--ease-apple),
+      background-color var(--duration-fast) var(--ease-apple),
+      border-color var(--duration-fast) var(--ease-apple);
+  }
+
+  .faq-entry[open] .faq-entry__toggle {
+    transform: rotate(45deg);
+    background: var(--surface-selected);
+    border-color: var(--border-hover);
+  }
+
+  .faq-entry__panel {
+    padding: 0 0 1.35rem calc(30px + 0.85rem);
+  }
+
+  .faq-entry__panel--build {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  @media (max-width: 640px) {
+    .faq-entry__panel {
+      padding: 0 0 1.25rem 0;
+    }
+  }
+
+  .faq-entry__text {
+    margin: 0;
+    max-width: 74ch;
+    font-size: 0.92rem;
+    line-height: 1.66;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  /* Sculpted Frameless Blueprint Command Bar (Zero Fake Window Dots) */
+  .faq-cmd-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.68rem 0.75rem 0.68rem 1rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-input);
+    border: 1px solid var(--border-rail);
+  }
+
+  .faq-cmd-bar__prompt {
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--accent-primary);
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .faq-cmd-bar__code {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 550;
+    color: var(--text-primary);
+  }
+
+  .faq-cmd-bar__code::-webkit-scrollbar {
+    display: none;
+  }
+
+  .faq-cmd-bar__btn {
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 0 0.88rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-content);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    font-weight: 660;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-apple),
+      border-color var(--duration-fast) var(--ease-apple),
+      color var(--duration-fast) var(--ease-apple);
+  }
+
+  .faq-cmd-bar__btn:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+
+  .faq-cmd-bar__btn[data-copied="true"] {
+    background: var(--status-success);
+    border-color: var(--status-success);
+    color: var(--text-on-accent);
+  }
+
+  @media (max-width: 560px) {
+    .faq-cmd-bar {
+      flex-wrap: wrap;
+      padding: 0.75rem 0.85rem;
+    }
+
+    .faq-cmd-bar__btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  /* Unified 20x20 Rounded-Square Check-Badge Setup List */
+  .faq-checklist {
+    list-style: none;
+    margin: 0.1rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .faq-checklist__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-size: 0.89rem;
+    line-height: 1.54;
+    color: var(--text-secondary);
+  }
+
+  .faq-checklist__body strong {
+    color: var(--text-primary);
+    font-weight: 680;
+  }
+</style>

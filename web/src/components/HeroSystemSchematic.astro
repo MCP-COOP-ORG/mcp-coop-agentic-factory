@@ -1,0 +1,431 @@
+---
+import type { Locale } from "../config/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isRu = locale === "ru";
+
+const L = isRu
+  ? {
+      telemetry: "ТЕЛЕМЕТРИЯ · ЛОГИ · КВОТЫ",
+      telemetrySub: "ПОЛНАЯ ПРОЗРАЧНОСТЬ ВЖИВУЮ",
+      in1: "LLM И SLM",
+      in1Sub: "КЛЮЧИ · ЛОКАЛ",
+      in2: "КОНТЕКСТ",
+      in2Sub: "ГРАФ И AST",
+      in3: "HARNESS",
+      in3Sub: "MCP · ПРАВИЛА",
+      coreTop: "AGENTIC FACTORY",
+      coreSub: "LOOP ⇄ GRAPH · RACE 2X",
+      sandbox: "SANDBOX",
+      out1: "ЧИСТЫЙ КОД",
+      out1Sub: "DIFF И ТЕСТЫ",
+      out2: "АРТЕФАКТЫ",
+      out2Sub: "АУДИТ СЕССИИ",
+      control: "КОНТРОЛЬ ИНЖЕНЕРА · ОЧЕРЕДЬ · FREEZE",
+      controlSub: "УПРАВЛЕНИЕ КАЖДЫМ ЭТАПОМ",
+    }
+  : {
+      telemetry: "LIVE TELEMETRY · LOGS · QUOTAS",
+      telemetrySub: "REAL-TIME FACTORY OBSERVABILITY",
+      in1: "LLM & SLM",
+      in1Sub: "BYOK · LOCAL",
+      in2: "CONTEXT",
+      in2Sub: "GRAPH & AST",
+      in3: "HARNESS",
+      in3Sub: "MCP · RULES",
+      coreTop: "AGENTIC FACTORY",
+      coreSub: "LOOP ⇄ GRAPH · RACE 2X",
+      sandbox: "SANDBOX",
+      out1: "VERIFIED CODE",
+      out1Sub: "DIFFS & TESTS",
+      out2: "ARTIFACTS",
+      out2Sub: "AUDIT TRAIL",
+      control: "ENGINEER CONTROL · QUEUE · FREEZE",
+      controlSub: "DIRECT STEERING AT EVERY STAGE",
+    };
+
+// 6 outer vertices of the iconic MCP COOP hexagonal network mesh (center 274, 215, radius 34)
+const hexPts = [
+  { x: 274, y: 181 },
+  { x: 303.4, y: 198 },
+  { x: 303.4, y: 232 },
+  { x: 274, y: 249 },
+  { x: 244.6, y: 232 },
+  { x: 244.6, y: 198 },
+];
+---
+
+<div class="hs-canvas" aria-hidden="true">
+  <svg viewBox="0 0 540 432" class="hs-svg" fill="none">
+    <!-- Subtle CAD Coordinate Crosshairs & Drafting Datum Lines (Frameless on Hero Canvas) -->
+    <line x1="274" y1="68" x2="274" y2="364" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+    <line x1="112" y1="215" x2="436" y2="215" stroke="var(--divider)" stroke-width="1" stroke-dasharray="3 5" />
+
+    <!-- 4 Subtle CAD Registration Crosses (+) -->
+    <g stroke="var(--border-hover)" stroke-width="1">
+      <path d="M20 26 H30 M25 21 V31" />
+      <path d="M510 26 H520 M515 21 V31" />
+      <path d="M20 406 H30 M25 401 V411" />
+      <path d="M510 406 H520 M515 401 V411" />
+    </g>
+
+    <!-- ─── TOP ARC: LIVE TELEMETRY & OBSERVABILITY UPLINK (Factory -> Engineer) ─── -->
+    <line x1="168" y1="48" x2="380" y2="48" stroke="var(--accent-primary)" stroke-width="1.2" opacity="0.55" />
+    <line x1="168" y1="44" x2="168" y2="52" stroke="var(--accent-primary)" stroke-width="1.2" />
+    <line x1="380" y1="44" x2="380" y2="52" stroke="var(--accent-primary)" stroke-width="1.2" />
+
+    <text x="274" y="25" text-anchor="middle" class="hs-label hs-label--accent">{L.telemetry}</text>
+    <text x="274" y="39" text-anchor="middle" class="hs-sub">{L.telemetrySub}</text>
+
+    <!-- Twin Telemetry Uplink Streams (Core -> Top Datum) -->
+    <path d="M242 132 C242 96, 224 76, 214 50" stroke="var(--divider)" stroke-width="1.4" />
+    <path d="M306 132 C306 96, 324 76, 334 50" stroke="var(--divider)" stroke-width="1.4" />
+    <path
+      d="M242 132 C242 96, 224 76, 214 50"
+      stroke="var(--accent-teal)"
+      stroke-width="2.1"
+      stroke-linecap="round"
+      stroke-dasharray="12 84"
+      class="hs-flow hs-flow--1"
+    />
+    <path
+      d="M306 132 C306 96, 324 76, 334 50"
+      stroke="var(--accent-teal)"
+      stroke-width="2.1"
+      stroke-linecap="round"
+      stroke-dasharray="12 84"
+      class="hs-flow hs-flow--2"
+    />
+
+    <!-- ─── BOTTOM ARC: DIRECT ENGINEER CONTROL DOWNLINK (Engineer -> Factory) ─── -->
+    <line x1="168" y1="384" x2="380" y2="384" stroke="var(--accent-primary)" stroke-width="1.2" opacity="0.55" />
+    <line x1="168" y1="380" x2="168" y2="388" stroke="var(--accent-primary)" stroke-width="1.2" />
+    <line x1="380" y1="380" x2="380" y2="388" stroke="var(--accent-primary)" stroke-width="1.2" />
+
+    <text x="274" y="403" text-anchor="middle" class="hs-label hs-label--primary">{L.control}</text>
+    <text x="274" y="417" text-anchor="middle" class="hs-sub">{L.controlSub}</text>
+
+    <!-- Twin Control Downlink Streams (Bottom Datum -> Core) -->
+    <path d="M214 382 C224 356, 242 336, 242 298" stroke="var(--divider)" stroke-width="1.4" />
+    <path d="M334 382 C324 356, 306 336, 306 298" stroke="var(--divider)" stroke-width="1.4" />
+    <path
+      d="M214 382 C224 356, 242 336, 242 298"
+      stroke="var(--accent-primary)"
+      stroke-width="2.1"
+      stroke-linecap="round"
+      stroke-dasharray="12 84"
+      class="hs-flow hs-flow--2"
+    />
+    <path
+      d="M334 382 C324 356, 306 336, 306 298"
+      stroke="var(--accent-primary)"
+      stroke-width="2.1"
+      stroke-linecap="round"
+      stroke-dasharray="12 84"
+      class="hs-flow hs-flow--3"
+    />
+
+    <!-- ─── LEFT INPUT BUSES (LLM & SLM · Context Graph · Harness & MCP) ─── -->
+    <!-- CAD Leader Shelves -->
+    <text x="12" y="103" class="hs-label">{L.in1}</text>
+    <text x="12" y="116" class="hs-sub">{L.in1Sub}</text>
+    <line x1="92" y1="108" x2="113" y2="108" stroke="var(--border-hover)" stroke-width="1.1" />
+
+    <text x="12" y="210" class="hs-label">{L.in2}</text>
+    <text x="12" y="223" class="hs-sub">{L.in2Sub}</text>
+    <line x1="88" y1="215" x2="113" y2="215" stroke="var(--border-hover)" stroke-width="1.1" />
+
+    <text x="12" y="317" class="hs-label">{L.in3}</text>
+    <text x="12" y="330" class="hs-sub">{L.in3Sub}</text>
+    <line x1="92" y1="322" x2="113" y2="322" stroke="var(--border-hover)" stroke-width="1.1" />
+
+    <!-- Static Blueprint Tracks -->
+    <path d="M122 108 C168 108, 178 176, 194 194" stroke="var(--divider)" stroke-width="1.6" />
+    <path d="M122 215 H186" stroke="var(--divider)" stroke-width="1.6" />
+    <path d="M122 322 C168 322, 178 254, 194 236" stroke="var(--divider)" stroke-width="1.6" />
+
+    <!-- Animated Signal Packets Into Core -->
+    <path
+      d="M122 108 C168 108, 178 176, 194 194"
+      stroke="var(--accent-violet)"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-dasharray="15 96"
+      class="hs-flow hs-flow--1"
+    />
+    <path
+      d="M122 215 H186"
+      stroke="var(--accent-primary)"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-dasharray="15 80"
+      class="hs-flow hs-flow--2"
+    />
+    <path
+      d="M122 322 C168 322, 178 254, 194 236"
+      stroke="var(--accent-teal)"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-dasharray="15 96"
+      class="hs-flow hs-flow--3"
+    />
+
+    <!-- Input Nodes -->
+    <circle cx="122" cy="108" r="7" fill="var(--surface-content)" stroke="var(--accent-violet)" stroke-width="1.8" />
+    <circle cx="122" cy="108" r="2.8" fill="var(--accent-violet)" />
+
+    <circle cx="122" cy="215" r="7" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.8" />
+    <circle cx="122" cy="215" r="2.8" fill="var(--accent-primary)" />
+
+    <circle cx="122" cy="322" r="7" fill="var(--surface-content)" stroke="var(--accent-teal)" stroke-width="1.8" />
+    <circle cx="122" cy="322" r="2.8" fill="var(--accent-teal)" />
+
+    <!-- ─── CENTRAL AGENTIC FACTORY REACTOR (cx=274, cy=215) ─── -->
+    <!-- Outer Blueprint Compass & 36 Vernier Degree Ticks -->
+    <circle cx="274" cy="215" r="88" stroke="var(--border-subtle)" stroke-width="1.1" />
+    <g transform="translate(274,215)" class="hs-orbit-slow">
+      {
+        Array.from({ length: 36 }).map((_, i) => (
+          <line
+            x1="0"
+            y1="-88"
+            x2="0"
+            y2={i % 3 === 0 ? "-79" : "-83"}
+            stroke="var(--border-hover)"
+            stroke-width={i % 9 === 0 ? "1.6" : "1"}
+            transform={`rotate(${i * 10})`}
+          />
+        ))
+      }
+    </g>
+
+    <!-- Counter-Rotating Orchestration Orbit (Thinking ⇄ Decision → Execution) -->
+    <g class="hs-orbit-reverse">
+      <circle
+        cx="274"
+        cy="215"
+        r="68"
+        stroke="var(--accent-primary)"
+        stroke-width="1.25"
+        stroke-dasharray="10 8"
+        opacity="0.58"
+      />
+      <circle cx="274" cy="147" r="4.2" fill="var(--accent-violet)" />
+      <circle cx="332.9" cy="249" r="4.2" fill="var(--accent-primary)" />
+      <circle cx="215.1" cy="249" r="4.2" fill="var(--status-success)" />
+    </g>
+
+    <!-- Breathing Radar Wave -->
+    <circle cx="274" cy="215" r="46" stroke="var(--accent-primary)" stroke-width="1.3" class="hs-halo" />
+
+    <!-- Authentic 7-Node MCP COOP Hexagonal Network Mesh (Matching welcome-blueprint.png) -->
+    <polygon
+      points={hexPts.map((p) => `${p.x},${p.y}`).join(" ")}
+      fill="var(--surface-content)"
+      stroke="var(--accent-primary)"
+      stroke-width="1.8"
+    />
+    {
+      hexPts.map((p) => (
+        <line x1="274" y1="215" x2={p.x} y2={p.y} stroke="var(--border-hover)" stroke-width="1.2" />
+      ))
+    }
+    <line x1={hexPts[0].x} y1={hexPts[0].y} x2={hexPts[2].x} y2={hexPts[2].y} stroke="var(--divider)" stroke-width="1" />
+    <line x1={hexPts[2].x} y1={hexPts[2].y} x2={hexPts[4].x} y2={hexPts[4].y} stroke="var(--divider)" stroke-width="1" />
+    <line x1={hexPts[4].x} y1={hexPts[4].y} x2={hexPts[0].x} y2={hexPts[0].y} stroke="var(--divider)" stroke-width="1" />
+
+    {
+      hexPts.map((p, idx) => (
+        <g class={`hs-vertex hs-vertex--${(idx % 3) + 1}`}>
+          <circle cx={p.x} cy={p.y} r="6.2" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="1.6" />
+          <circle cx={p.x} cy={p.y} r="2.3" fill="var(--accent-primary)" />
+        </g>
+      ))
+    }
+    <circle cx="274" cy="215" r="8.5" fill="var(--surface-content)" stroke="var(--accent-primary)" stroke-width="2" />
+    <circle cx="274" cy="215" r="3.6" fill="var(--accent-primary)" />
+
+    <!-- Core Blueprint Callout Caption -->
+    <text x="274" y="319" text-anchor="middle" class="hs-label hs-label--accent">{L.coreTop}</text>
+    <text x="274" y="331" text-anchor="middle" class="hs-sub">{L.coreSub}</text>
+
+    <!-- ─── RIGHT ZERO-TRUST SANDBOX GATE & VERIFIED OUTPUTS ─── -->
+    <!-- Sandbox Perimeter Barrier (Seatbelt / Micro-VM) -->
+    <text x="394" y="131" text-anchor="middle" class="hs-sub hs-sub--accent">{L.sandbox}</text>
+    <line x1="391" y1="140" x2="391" y2="290" stroke="var(--border-hover)" stroke-width="1.2" stroke-dasharray="4 3" />
+    <line x1="397" y1="140" x2="397" y2="290" stroke="var(--accent-primary)" stroke-width="1.2" opacity="0.65" />
+
+    <!-- Outbound Execution Tracks -->
+    <path d="M358 202 C382 202, 396 164, 424 164" stroke="var(--divider)" stroke-width="1.6" />
+    <path d="M358 228 C382 228, 396 266, 424 266" stroke="var(--divider)" stroke-width="1.6" />
+
+    <path
+      d="M358 202 C382 202, 396 164, 424 164"
+      stroke="var(--status-success)"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-dasharray="15 92"
+      class="hs-flow hs-flow--2"
+    />
+    <path
+      d="M358 228 C382 228, 396 266, 424 266"
+      stroke="var(--status-success)"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-dasharray="15 92"
+      class="hs-flow hs-flow--1"
+    />
+
+    <!-- Output Nodes + Open Right CAD Callouts -->
+    <circle cx="426" cy="164" r="7" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+    <circle cx="426" cy="164" r="2.8" fill="var(--status-success)" />
+    <line x1="435" y1="164" x2="446" y2="164" stroke="var(--border-hover)" stroke-width="1.1" />
+    <text x="450" y="160" class="hs-label">{L.out1}</text>
+    <text x="450" y="173" class="hs-sub">{L.out1Sub}</text>
+
+    <circle cx="426" cy="266" r="7" fill="var(--surface-content)" stroke="var(--status-success)" stroke-width="1.8" />
+    <circle cx="426" cy="266" r="2.8" fill="var(--status-success)" />
+    <line x1="435" y1="266" x2="446" y2="266" stroke="var(--border-hover)" stroke-width="1.1" />
+    <text x="450" y="262" class="hs-label">{L.out2}</text>
+    <text x="450" y="275" class="hs-sub">{L.out2Sub}</text>
+  </svg>
+</div>
+
+<style>
+  .hs-canvas {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hs-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 410px;
+    overflow: visible;
+  }
+
+  .hs-label {
+    font-family: var(--font-mono);
+    font-size: 9.4px;
+    font-weight: 700;
+    letter-spacing: 0.065em;
+    fill: var(--text-primary);
+  }
+
+  .hs-label--accent {
+    fill: var(--accent-primary);
+  }
+
+  .hs-label--primary {
+    fill: var(--text-primary);
+  }
+
+  .hs-sub {
+    font-family: var(--font-mono);
+    font-size: 7.7px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    fill: var(--text-muted);
+  }
+
+  .hs-sub--accent {
+    fill: var(--accent-primary);
+  }
+
+  .hs-orbit-slow {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    animation: hs-spin-cw 44s linear infinite;
+  }
+
+  .hs-orbit-reverse {
+    transform-box: view-box;
+    transform-origin: 274px 215px;
+    animation: hs-spin-ccw 26s linear infinite;
+  }
+
+  .hs-halo {
+    transform-box: view-box;
+    transform-origin: 274px 215px;
+    animation: hs-pulse-ring 3.2s var(--ease-apple) infinite;
+  }
+
+  .hs-flow {
+    animation: hs-stream 2.4s linear infinite;
+  }
+
+  .hs-flow--2 {
+    animation-delay: -0.8s;
+  }
+
+  .hs-flow--3 {
+    animation-delay: -1.6s;
+  }
+
+  .hs-vertex {
+    animation: hs-node-breathe 2.7s ease-in-out infinite;
+  }
+
+  .hs-vertex--2 {
+    animation-delay: -0.9s;
+  }
+
+  .hs-vertex--3 {
+    animation-delay: -1.8s;
+  }
+
+  @keyframes hs-spin-cw {
+    from {
+      transform: translate(274px, 215px) rotate(0deg);
+    }
+    to {
+      transform: translate(274px, 215px) rotate(360deg);
+    }
+  }
+
+  @keyframes hs-spin-ccw {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes hs-pulse-ring {
+    0% {
+      transform: scale(0.84);
+      opacity: 0.72;
+    }
+    100% {
+      transform: scale(1.48);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hs-stream {
+    from {
+      stroke-dashoffset: 112;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes hs-node-breathe {
+    0%,
+    100% {
+      opacity: 0.82;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+</style>
