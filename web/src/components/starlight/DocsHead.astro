@@ -6,6 +6,7 @@ const { entry, locale } = Astro.locals.starlightRoute;
 const lang = locale === "ru" ? "ru" : "en";
 const rawPath = Astro.url.pathname || (lang === "ru" ? "/ru/docs/" : "/docs/");
 const normalizedPath = rawPath.endsWith("/") ? rawPath : `${rawPath}/`;
+const isNotFoundPage = normalizedPath === "/404/" || normalizedPath === "/ru/404/";
 const canonicalUrl = new URL(normalizedPath, SITE_CONFIG.siteUrl).toString();
 const enDocPath = normalizedPath.startsWith("/ru/") ? normalizedPath.slice(3) || "/" : normalizedPath;
 const enDocUrl = new URL(enDocPath, SITE_CONFIG.siteUrl).toString();
@@ -13,6 +14,15 @@ const docsOgImageUrl = new URL(SITE_CONFIG.logos.ogDocs[lang], SITE_CONFIG.siteU
 
 const title = entry.data.title;
 const description = entry.data.description ?? "";
+const rawMarkdownHref = (() => {
+  if (isNotFoundPage || !normalizedPath.startsWith(lang === "ru" ? "/ru/docs/" : "/docs/")) {
+    return null;
+  }
+  const base = lang === "ru" ? "/ru/docs/" : "/docs/";
+  const relSlug = normalizedPath.slice(base.length).replace(/\/$/, "");
+  const mdFile = relSlug ? `${relSlug}.md` : "index.md";
+  return `/docs-raw/${lang}/${mdFile}`;
+})();
 
 const orgId = `${SITE_CONFIG.siteUrl}/#organization`;
 const websiteId = `${SITE_CONFIG.siteUrl}/#website`;
@@ -134,6 +144,7 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, "\\u003c");
 ---
 
 <Default><slot /></Default>
+{isNotFoundPage && <meta name="robots" content="noindex, nofollow" />}
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="theme-color" content="#16202A" media="(prefers-color-scheme: dark)" data-theme-color />
@@ -155,25 +166,50 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, "\\u003c");
     });
   })();
 </script>
-<link rel="alternate" hreflang="x-default" href={enDocUrl} />
+{!isNotFoundPage && <link rel="alternate" hreflang="x-default" href={enDocUrl} />}
 <link
   rel="alternate"
   type="text/plain"
-  href={lang === "ru" ? "/ru/llms.txt" : "/llms.txt"}
-  title="LLM Documentation Index"
+  href="/llms.txt"
+  hreflang="en"
+  title="LLMs.txt — Primary English AI & Agent Index"
 />
+{
+  lang === "ru" && (
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="/ru/llms.txt"
+      hreflang="ru"
+      title="RU LLMs.txt — Русский индекс документации для AI-агентов"
+    />
+  )
+}
+{
+  rawMarkdownHref && (
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href={rawMarkdownHref}
+      hreflang={lang}
+      title={`${title} — Raw Markdown`}
+    />
+  )
+}
 
+<meta property="og:locale:alternate" content={lang === "ru" ? "en_US" : "ru_RU"} />
 <meta property="og:image" content={docsOgImageUrl} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:alt" content={title} />
 
-<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={`${title} | ${SITE_CONFIG.brandName}`} />
+{description && <meta name="twitter:description" content={description} />}
 <meta name="twitter:image" content={docsOgImageUrl} />
 <meta name="twitter:image:alt" content={title} />
 
-<script is:inline type="application/ld+json" set:html={safeJsonLd} />
+{!isNotFoundPage && <script is:inline type="application/ld+json" set:html={safeJsonLd} />}
 
 <script is:inline>
   // 1. GPU-composited reading progress bar + 2. Viewport-deferred Mermaid v11 SVG renderer with zoomable lightbox

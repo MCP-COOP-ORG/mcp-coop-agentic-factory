@@ -26,12 +26,39 @@ const websiteId = `${SITE_CONFIG.siteUrl}/#website`;
 const softwareId = `${SITE_CONFIG.siteUrl}/#software`;
 const sourceCodeId = `${SITE_CONFIG.siteUrl}/#sourcecode`;
 
+const localizedWebsiteName =
+  locale === "ru"
+    ? "MCP COOP · Agentic Factory — Агентная фабрика разработки для macOS"
+    : SITE_CONFIG.fullTitle;
+
+const localizedProcessorRequirements =
+  locale === "ru"
+    ? "Apple Silicon рекомендуется для опциональной изоляции Linux Micro-VM"
+    : "Apple Silicon recommended for optional Linux Micro-VM isolation";
+
+const localizedFeatureList =
+  locale === "ru"
+    ? [
+        "Нативная агентная фабрика разработки на Swift 6.4 для macOS 26.0+ со строгой безопасностью памяти SE-0458",
+        "Свои API-ключи LLM и локальные SLM с мультиагентной оркестрацией Loop и Graph",
+        "Изолированный MCP-клиент OAuth 2.1 + Stdio с отложенной загрузкой схем",
+        "Граф контекста с визуальными блокировками модулей Write / Read / Freeze",
+        "Песочницы macOS Seatbelt, Linux Micro-VM на Apple Silicon и мгновенные клоны APFS Race 2x",
+      ]
+    : [
+        "Native macOS 26.0+ Swift 6.4 agentic engineering factory with SE-0458 strict memory safety",
+        "Own API Keys LLM & Local SLM multi-model Loop & Graph orchestration",
+        "OAuth 2.1 + sandboxed Stdio MCP client with lazy schema loading",
+        "Context Graph with visual Write / Read / Freeze module steering",
+        "macOS Seatbelt, Apple Silicon Linux Micro-VM, and APFS Race 2x sandboxes",
+      ];
+
 const graph: Record<string, unknown>[] = [
   {
     "@type": "Organization",
     "@id": orgId,
     name: SITE_CONFIG.brandName,
-    url: SITE_CONFIG.siteUrl,
+    url: `${SITE_CONFIG.siteUrl}/`,
     logo: {
       "@type": "ImageObject",
       url: logoPngUrl,
@@ -48,25 +75,42 @@ const graph: Record<string, unknown>[] = [
   {
     "@type": "WebSite",
     "@id": websiteId,
-    url: SITE_CONFIG.siteUrl,
-    name: SITE_CONFIG.fullTitle,
+    url: `${SITE_CONFIG.siteUrl}/`,
+    name: localizedWebsiteName,
     inLanguage: ["en", "ru"],
     publisher: { "@id": orgId },
+  },
+  {
+    "@type": "WebPage",
+    "@id": `${canonicalUrl}#webpage`,
+    url: canonicalUrl,
+    name: title,
+    description,
+    inLanguage: locale,
+    isPartOf: { "@id": websiteId },
+    about: { "@id": softwareId },
+    primaryImageOfPage: {
+      "@type": "ImageObject",
+      url: ogImageUrl,
+      width: 1200,
+      height: 630,
+    },
   },
   {
     "@type": "SoftwareApplication",
     "@id": softwareId,
     name: `${SITE_CONFIG.brandName} · ${SITE_CONFIG.brandSubtitle}`,
     applicationCategory: "DeveloperApplication",
-    applicationSubCategory: "Agentic IDE & MCP Client",
+    applicationSubCategory: "Agentic Engineering Factory & MCP Client",
     operatingSystem: "macOS 26.0+",
-    processorRequirements: "Apple Silicon recommended for optional Linux Micro-VM isolation",
+    processorRequirements: localizedProcessorRequirements,
     softwareRequirements: SITE_CONFIG.release.requirements,
     description,
     url: canonicalUrl,
     downloadUrl: SITE_CONFIG.release.dmgUrl ?? SITE_CONFIG.socials.github,
     screenshot: ogImageUrl,
-    inLanguage: ["en", "ru"],
+    inLanguage: locale,
+    availableLanguage: ["en", "ru"],
     isBasedOn: { "@id": sourceCodeId },
     publisher: { "@id": orgId },
     offers: {
@@ -75,13 +119,7 @@ const graph: Record<string, unknown>[] = [
       priceCurrency: "USD",
       availability: "https://schema.org/InStock",
     },
-    featureList: [
-      "Native macOS 26.0+ Swift 6.4 agentic workbench with SE-0458 strict memory safety",
-      "Own API Keys LLM & Local SLM multi-model Loop & Graph orchestration",
-      "OAuth 2.1 + sandboxed Stdio MCP client",
-      "Context Graph with visual Write/Read/Freeze steering",
-      "macOS Seatbelt, Apple Silicon Linux Micro-VM, and APFS Race 2x sandboxes",
-    ],
+    featureList: localizedFeatureList,
   },
   {
     "@type": "SoftwareSourceCode",
@@ -147,15 +185,44 @@ const safeJsonLd = JSON.stringify(structuredData).replace(/</g, "\\u003c");
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
 <link rel="canonical" href={canonicalUrl} />
+<link rel="sitemap" href="/sitemap-index.xml" />
 <link rel="alternate" hreflang="en" href={enUrl} />
 <link rel="alternate" hreflang="ru" href={ruUrl} />
 <link rel="alternate" hreflang="x-default" href={enUrl} />
 <link
   rel="alternate"
   type="text/plain"
-  href={locale === "ru" ? "/ru/llms.txt" : "/llms.txt"}
-  title="LLMs.txt — AI Documentation Index"
+  href="/llms.txt"
+  hreflang="en"
+  title="LLMs.txt — Primary English AI & Agent Index"
 />
+<link
+  rel="alternate"
+  type="text/plain"
+  href="/llms-full.txt"
+  hreflang="en"
+  title="LLMs-Full.txt — Complete English Documentation Bundle"
+/>
+{
+  locale === "ru" && (
+    <>
+      <link
+        rel="alternate"
+        type="text/plain"
+        href="/ru/llms.txt"
+        hreflang="ru"
+        title="RU LLMs.txt — Русский индекс для AI-агентов"
+      />
+      <link
+        rel="alternate"
+        type="text/plain"
+        href="/ru/llms-full.txt"
+        hreflang="ru"
+        title="RU LLMs-Full.txt — Полная документация на русском"
+      />
+    </>
+  )
+}
 
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content={SITE_CONFIG.brandName} />

@@ -36,7 +36,7 @@ export interface YouTubeConfig {
 export const SITE_CONFIG = {
   brandName: "MCP COOP",
   brandSubtitle: "Agentic Factory",
-  fullTitle: "MCP COOP — Native macOS Agentic Workbench & MCP Client",
+  fullTitle: "MCP COOP · Agentic Factory — Native macOS Agentic Engineering Factory",
   siteUrl: "https://mcpcoop.org",
   defaultLocale: "en" as Locale,
   locales: ["en", "ru"] as const,

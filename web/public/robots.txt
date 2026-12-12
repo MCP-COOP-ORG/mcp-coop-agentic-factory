@@ -1,4 +1,4 @@
-# Allow classic search engines and AI/LLM search crawlers
+# Allow classic search engines and AI/LLM search & agent crawlers
 User-agent: *
 Allow: /
 
@@ -14,7 +14,16 @@ Allow: /
 User-agent: ClaudeBot
 Allow: /
 
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
 User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
 Allow: /
 
 User-agent: Google-Extended
@@ -23,6 +32,9 @@ Allow: /
 User-agent: Applebot-Extended
 Allow: /
 
-# Sitemaps & Machine-Readable LLM Guides
+# Sitemaps & Machine-Readable LLM Guides (English Primary, Russian Secondary)
 Sitemap: https://mcpcoop.org/sitemap-index.xml
-# LLM Index: https://mcpcoop.org/llms.txt
+# Primary English LLM Index: https://mcpcoop.org/llms.txt
+# Primary English Full Docs: https://mcpcoop.org/llms-full.txt
+# Russian LLM Index: https://mcpcoop.org/ru/llms.txt
+# Russian Full Docs: https://mcpcoop.org/ru/llms-full.txt

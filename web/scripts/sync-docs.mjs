@@ -55,6 +55,94 @@ const PREFERRED_DOC_ORDER = [
   "07-developers/architecture-and-building.md",
 ];
 
+/**
+ * Complete, non-truncated SEO & LLM/GEO page descriptions (120–158 chars) for all 19 canonical docs.
+ * Guarantees crisp Google SERP snippets, OpenGraph/Twitter descriptions, TechArticle JSON-LD, and llms.txt summaries
+ * withoutmodifying ../docs/{en,ru} source Markdown.
+ */
+const DOC_SEO_DESCRIPTIONS = {
+  en: {
+    "index.md":
+      "Official MCP COOP manual: 4-panel native macOS workbench, Own API Keys LLM & Local SLM Loop/Graph engine, OAuth 2.1 MCP, Context Graph, and sandboxes.",
+    "01-workspace/workbench-and-themes.md":
+      "Explore the 4-panel macOS workbench, pinned project workspaces, scratch chats, five folder tabs, and native Parchment light and Blueprint dark themes.",
+    "01-workspace/conveyor-chat.md":
+      "Non-blocking multi-agent chat composer with live FIFO task queuing, read-only planning gates, image attachments, and safe per-turn undo.",
+    "01-workspace/slash-commands-and-mentions.md":
+      "Trigger built-in slash workflows (/plan, /grill-me, /goal, /compact, /learn) and 7-contour @-mentions for files, AST symbols, Git diffs, and MCP.",
+    "01-workspace/terminal-diff-and-diagnostics.md":
+      "Integrated login PTY terminal (⌘J), attributed multi-file Git diff viewer, external IDE handoff, live operation logs, and quarantined artifacts.",
+    "02-agents-and-orchestration/cognitive-engine-loop-vs-graph.md":
+      "Compare single-stream Loop Mode and isolated Graph Mode across Thinking, Decision, and Execution model slots with automatic quota failover.",
+    "02-agents-and-orchestration/pipeline-and-subagents.md":
+      "Configure specialist agent roles, parallel multi-agent pipelines, delegation budgets, and loop-protection gates in Pipeline Mission Control.",
+    "02-agents-and-orchestration/live-browser.md":
+      "Split-horizon live browser automation for local verification and web inspection with domain allowlists, credential isolation, and anti-injection guards.",
+    "03-harness-and-mcp/harness-control-deck.md":
+      "Manage project rules, AAIF skills, lifecycle hooks, and role-scoped toolsets visually with transparent per-agent token budget weights.",
+    "03-harness-and-mcp/mcp-connectors.md":
+      "Connect sandboxed Stdio and Streamable HTTP MCP servers with native OAuth 2.1 + PKCE, Keychain secret storage, SHA-256 schema pinning, and lazy loading.",
+    "04-context-and-telemetry/context-graph-mission-map.md":
+      "Navigate living repository architecture on the Context Graph, inspect Swift AST symbol slices, and enforce visual Write, Read-Only, and Frozen locks.",
+    "04-context-and-telemetry/caching-quotas-and-telemetry.md":
+      "Track prefix KV-cache hit rates, live provider rate-limit quota rings, response latency, and per-role token costs in the Telemetry Observatory.",
+    "04-context-and-telemetry/model-readiness-and-evals.md":
+      "Verify cloud LLMs and local Ollama or LM Studio SLMs with tool-calling readiness probes and reproducible local regression eval suites.",
+    "05-security-and-sandboxes/zero-trust-and-seatbelt.md":
+      "Defend against prompt injection and secret exfiltration with deny-default macOS Seatbelt profiles, Keychain egress proxying, and approval gates.",
+    "05-security-and-sandboxes/microvm-and-shadow-dry-run.md":
+      "Run untrusted polyglot scripts inside Apple Silicon Linux Micro-VMs without Docker, or race parallel agents safely on zero-copy APFS clones.",
+    "05-security-and-sandboxes/audit-and-storage.md":
+      "Inspect local-first session transcripts, tamper-evident tool audit ledgers, quarantined build artifacts, and ~/.mcp-coop/ storage layout.",
+    "06-settings-and-reference/unified-settings.md":
+      "Complete reference for Unified Settings (⌘,): model providers, role slots, Context Graph policies, sandbox tiers, network rules, and IDE handoff.",
+    "06-settings-and-reference/keyboard-shortcuts-and-faq.md":
+      "Master 40 customizable macOS keyboard shortcuts, multi-chord bindings, conflict detection, and troubleshooting answers for daily engineering.",
+    "07-developers/architecture-and-building.md":
+      "5-layer Swift 6.4 modular DAG, SE-0458 strict memory safety, zero-IO Frame 0 startup, 6-contour verification gates, and local Xcode build guide.",
+  },
+  ru: {
+    "index.md":
+      "Официальное руководство MCP COOP: 4-панельная среда macOS, свои API-ключи LLM и локальные SLM, движок Loop/Graph, OAuth 2.1 MCP, граф контекста и песочницы.",
+    "01-workspace/workbench-and-themes.md":
+      "Устройство 4-панельного окна macOS, проекты и быстрые чаты, пять рабочих вкладок и нативные темы: светлая Parchment и тёмная Blueprint.",
+    "01-workspace/conveyor-chat.md":
+      "Неблокирующий мультиагентный чат с живой очередью задач, режимом согласования плана без записи файлов, вложениями и безопасным откатом шагов.",
+    "01-workspace/slash-commands-and-mentions.md":
+      "Встроенные slash-команды (/plan, /grill-me, /goal, /compact, /learn) и 7 контуров @-упоминаний для файлов, AST-символов, Git-диффов и MCP.",
+    "01-workspace/terminal-diff-and-diagnostics.md":
+      "Встроенный PTY-терминал (⌘J), просмотр размеченных Git-диффов по файлам, переход во внешнюю IDE, живые логи операций и карантин артефактов.",
+    "02-agents-and-orchestration/cognitive-engine-loop-vs-graph.md":
+      "Сравнение быстрого режима Loop и изолированного Graph со слотами Thinking, Decision и Execution и автоматическим резервом моделей по квотам.",
+    "02-agents-and-orchestration/pipeline-and-subagents.md":
+      "Настройка ролей агентов-специалистов, параллельных пайплайнов, бюджетов делегирования и защиты от зацикливания в пункте управления пайплайном.",
+    "02-agents-and-orchestration/live-browser.md":
+      "Защищённый встроенный браузер для локальной проверки UI и веб-документации с белыми списками доменов, изоляцией сессий и защитой от инъекций.",
+    "03-harness-and-mcp/harness-control-deck.md":
+      "Визуальное управление правилами проекта, навыками AAIF, хуками жизненного цикла и наборами инструментов по ролям с контролем веса токенов.",
+    "03-harness-and-mcp/mcp-connectors.md":
+      "Подключение изолированных Stdio и Streamable HTTP MCP-серверов с OAuth 2.1 + PKCE в Keychain, SHA-256 фиксацией схем и ленивой подгрузкой.",
+    "04-context-and-telemetry/context-graph-mission-map.md":
+      "Интерактивная карта архитектуры репозитория, точечное чтение AST-символов Swift и визуальные блокировки модулей Write, Read-Only и Frozen.",
+    "04-context-and-telemetry/caching-quotas-and-telemetry.md":
+      "Мониторинг попаданий в серверный KV-кэш, живых индикаторов лимитов API, задержки ответов и расхода токенов по ролям агентов в реальном времени.",
+    "04-context-and-telemetry/model-readiness-and-evals.md":
+      "Проверка облачных LLM и локальных SLM (Ollama, LM Studio) тестами готовности tool-calling и воспроизводимыми локальными наборами оценок Evals.",
+    "05-security-and-sandboxes/zero-trust-and-seatbelt.md":
+      "Защита от prompt-инъекций и утечки секретов: профили macOS Seatbelt по принципу запрета по умолчанию, прокси секретов Keychain и шлюзы подтверждения.",
+    "05-security-and-sandboxes/microvm-and-shadow-dry-run.md":
+      "Запуск недоверенных скриптов в аппаратной Linux Micro-VM на Apple Silicon без Docker и параллельное сравнение агентов Race 2x на клонах APFS.",
+    "05-security-and-sandboxes/audit-and-storage.md":
+      "Локальное хранение диалогов, неизменяемых журналов аудита инструментов, карантина артефактов сборки и структура каталога ~/.mcp-coop/ на Mac.",
+    "06-settings-and-reference/unified-settings.md":
+      "Полный справочник Единых настроек (⌘,): провайдеры моделей, слоты ролей, политики Context Graph, уровни песочниц, сеть и интеграция с IDE.",
+    "06-settings-and-reference/keyboard-shortcuts-and-faq.md":
+      "Справочник по 40 настраиваемым горячим клавишам macOS, составным сочетаниям, проверке конфликтов и ответам на частые инженерные вопросы.",
+    "07-developers/architecture-and-building.md":
+      "5-уровневый модульный DAG на Swift 6.4, строгая безопасность памяти SE-0458, запуск без I/O на Кадре 0, 6 контуров верификации и сборка в Xcode.",
+  },
+};
+
 const DOC_ORDER_INDEX = new Map(PREFERRED_DOC_ORDER.map((relPath, idx) => [relPath, idx]));
 
 /** Recursively list all .md files relative to a directory in canonical reading order. */
@@ -134,7 +222,10 @@ function extractDescription(body) {
     .trim();
 
   if (!plain) return "Official documentation for MCP COOP Agentic Factory.";
-  return plain.length > 160 ? `${plain.slice(0, 157).trimEnd()}...` : plain;
+  if (plain.length <= 160) return plain;
+  const sliced = plain.slice(0, 157);
+  const wordBoundary = sliced.lastIndexOf(" ");
+  return `${(wordBoundary > 96 ? sliced.slice(0, wordBoundary) : sliced).trimEnd()}...`;
 }
 
 /** Resolve a relative .md href to a clean Starlight route or GitHub URL. */
@@ -369,7 +460,7 @@ function transformDoc(rawContent, relPath, locale, orderIndex) {
     .replace(/\n+---\n+(?:\*\*)?←\s*\[[^\n]*\s*$/i, "")
     .trimEnd();
 
-  const description = extractDescription(content);
+  const description = DOC_SEO_DESCRIPTIONS[locale]?.[relPath] || extractDescription(content);
   const withAsides = convertGitHubAlertsToAsides(content);
   const rewrittenBody = rewriteRelativeMarkdownLinks(withAsides, relPath, locale);
 
@@ -402,25 +493,27 @@ function transformDoc(rawContent, relPath, locale, orderIndex) {
   };
 }
 
-/** Generate llmstxt.org compliant /llms.txt (English primary index + Optional RU/full bundles). */
+/** Generate llmstxt.org compliant /llms.txt (English primary canonical index + Optional RU/full bundles). */
 function buildLlmsTxt(docsByLocale) {
   const lines = [
     "# MCP COOP · Agentic Factory",
     "",
-    "> Native macOS 26.0+ agentic development workbench & declarative harness orchestrator built in Swift 6.4. Features BYOK multi-model Loop/Graph orchestration, OAuth 2.1 + sandboxed Stdio MCP client, Context Graph visual Write/Read/Freeze steering, Model Readiness Evals, and Zero-Trust Seatbelt + Apple Silicon Linux Micro-VM sandboxes.",
+    "> Native macOS 26.0+ agentic engineering factory and declarative harness orchestrator built in Swift 6.4. Provides full live factory visibility and direct pipeline control across Own API Keys LLM & Local SLM (Loop & Graph modes), OAuth 2.1 + sandboxed Stdio MCP connectors, visual Context Graph module locks (Write / Read-Only / Frozen), live KV-cache & quota telemetry, and OS-level macOS Seatbelt + Apple Silicon Linux Micro-VM + APFS Race 2x sandboxes.",
     "",
     "## Key Facts",
     "",
-    "- **Platform:** macOS 26.0+",
-    "- **Implementation:** Native Swift 6.4 for macOS 26.0+ (SE-0458 strict memory safety)",
-    "- **AI Providers:** BYOK via macOS Keychain (Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter, Ollama / local OpenAI-compatible)",
-    "- **MCP Client:** Sandboxed Stdio & Streamable HTTP with native OAuth 2.1 + PKCE and SHA-256 schema pinning",
-    "- **Sandboxing:** Deny-default macOS Seatbelt, Apple Silicon Linux Micro-VM, APFS Copy-on-Write Shadow Dry-Run & Race 2x",
-    "- **License:** Free to use & open-code under MCP Coop Source-Available & Free Use License",
-    `- **Website:** ${SITE_URL}/`,
+    "- **Primary Language:** English (`https://mcpcoop.org/` and `https://mcpcoop.org/docs/`); Russian mirror at `https://mcpcoop.org/ru/` and `https://mcpcoop.org/ru/docs/`",
+    "- **Platform & Implementation:** Native macOS 26.0+ · Apple Silicon · Swift 6.4 (`.strictMemorySafety()` SE-0458)",
+    "- **Models:** Own API Keys LLM & Local SLM — cloud keys in macOS Keychain (Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter) + local OpenAI-compatible SLM servers (Ollama, LM Studio) across independent Thinking, Decision, and Execution slots",
+    "- **Workspaces:** 4-panel native macOS window with 5 dedicated workspaces (`Chat`, `Pipeline`, `Harness`, `Context`, `Telemetry`) in light `Parchment` and dark `Blueprint` themes",
+    "- **MCP & Harness:** Visual Rules, AAIF Skills, Lifecycle Hooks, and sandboxed Stdio & Streamable HTTP MCP client with native OAuth 2.1 + PKCE, SHA-256 schema pinning, and lazy schema loading",
+    "- **Sandboxing & Local Privacy:** Deny-default macOS Seatbelt, Apple Silicon Linux Micro-VM (no Docker daemon), APFS Copy-on-Write Shadow Dry-Run & Race 2x; transcripts and audit ledgers stay locally in `~/.mcp-coop/`",
+    "- **Quick Local Build:** `git clone https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory.git && cd mcp-coop-agentic-factory && make ship-open`",
+    "- **License:** Free to use & open-code under MCP Coop Source-Available & Free Use License (`https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/blob/main/LICENSE.md`)",
+    `- **Canonical Website (EN):** ${SITE_URL}/`,
     "- **Repository:** https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory",
     "",
-    "## English Documentation",
+    "## English Documentation (Primary Canonical Source)",
     "",
   ];
 
@@ -432,8 +525,8 @@ function buildLlmsTxt(docsByLocale) {
     "",
     "## Optional",
     "",
-    `- [Complete English Documentation Bundle (llms-full.txt)](${SITE_URL}/llms-full.txt): Single-file concatenated English Markdown manual for full-context ingestion.`,
-    `- [Russian Documentation Index (ru/llms.txt)](${SITE_URL}/ru/llms.txt): Russian-language documentation index and key facts.`,
+    `- [Complete English Documentation Bundle (llms-full.txt)](${SITE_URL}/llms-full.txt): Single-file concatenated English Markdown manual for full-context LLM ingestion.`,
+    `- [Russian Documentation Index (ru/llms.txt)](${SITE_URL}/ru/llms.txt): Secondary Russian-language documentation index and key facts.`,
     `- [Complete Russian Documentation Bundle (ru/llms-full.txt)](${SITE_URL}/ru/llms-full.txt): Single-file concatenated Russian Markdown manual.`,
     `- [Russian Website](${SITE_URL}/ru/): Russian landing page.`,
   );
@@ -446,22 +539,25 @@ function buildLlmsTxt(docsByLocale) {
   return lines.join("\n");
 }
 
-/** Generate llmstxt.org compliant /ru/llms.txt in Russian. */
+/** Generate llmstxt.org compliant /ru/llms.txt in Russian (explicitly referencing English as canonical primary). */
 function buildRuLlmsTxt(docsByLocale) {
   const lines = [
     "# MCP COOP · Agentic Factory (Русская документация)",
     "",
-    "> Нативная среда агентной разработки и декларативный оркестратор оснастки для macOS 26.0+ на Swift 6.4. Поддерживает собственные API-ключи (BYOK) и локальные LLM, когнитивный движок Loop/Graph, OAuth 2.1 + Stdio MCP-клиент, Context Graph с визуальной блокировкой Write/Read/Freeze и песочницы Seatbelt + Linux Micro-VM.",
+    "> Нативная агентная фабрика разработки и декларативный оркестратор оснастки для macOS 26.0+ на Swift 6.4. Обеспечивает живую прозрачность фабрики и прямой контроль пайплайна: свои API-ключи LLM и локальные SLM (режимы Loop и Graph), изолированный OAuth 2.1 + Stdio MCP-клиент, граф контекста с визуальными блокировками модулей (Write / Read-Only / Frozen), телеметрию KV-кэша и квот и песочницы macOS Seatbelt + Linux Micro-VM + APFS Race 2x. Основной канонический язык сайта и документации — английский (`https://mcpcoop.org/llms.txt`).",
     "",
     "## Ключевые факты",
     "",
-    "- **Платформа:** macOS 26.0+",
-    "- **Реализация:** Нативный Swift 6.4 для macOS 26.0+ (строгая безопасность памяти SE-0458)",
-    "- **AI-провайдеры:** BYOK через macOS Keychain (Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter, Ollama / локальные OpenAI-совместимые серверы)",
-    "- **MCP-клиент:** Изолированный Stdio и Streamable HTTP с нативным OAuth 2.1 + PKCE и SHA-256 пиннингом схем",
-    "- **Песочницы:** Deny-default macOS Seatbelt, Linux Micro-VM на Apple Silicon, APFS Copy-on-Write Shadow Dry-Run и Race 2x",
-    "- **Лицензия:** Бесплатное использование и открытый код по лицензии MCP Coop Source-Available & Free Use License",
-    `- **Сайт:** ${SITE_URL}/ru/`,
+    "- **Языки сайта:** Основной канонический язык — английский (`https://mcpcoop.org/`, `https://mcpcoop.org/docs/`); русская локализация — `https://mcpcoop.org/ru/` и `https://mcpcoop.org/ru/docs/`",
+    "- **Платформа и реализация:** Нативно для macOS 26.0+ · Apple Silicon · Swift 6.4 (строгая безопасность памяти SE-0458)",
+    "- **Модели:** Свои API-ключи LLM и локальные SLM — облачные ключи в системном macOS Keychain (Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter) + локальные OpenAI-совместимые SLM-серверы (Ollama, LM Studio) на независимых слотах Thinking, Decision и Execution",
+    "- **Рабочие области:** 4-панельное нативное окно macOS и 5 вкладок (`Chat`, `Pipeline`, `Harness`, `Context`, `Telemetry`) в светлой теме `Parchment` и тёмной `Blueprint`",
+    "- **MCP и Harness:** Визуальные правила, навыки AAIF, хуки жизненного цикла и изолированный Stdio и Streamable HTTP MCP-клиент с OAuth 2.1 + PKCE, SHA-256 фиксацией схем и ленивой подгрузкой",
+    "- **Песочницы и локальное хранение:** Deny-default macOS Seatbelt, аппаратная Linux Micro-VM на Apple Silicon без Docker, мгновенные клоны APFS Shadow Dry-Run и Race 2x; истории диалогов и аудит хранятся локально в `~/.mcp-coop/`",
+    "- **Быстрая локальная сборка:** `git clone https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory.git && cd mcp-coop-agentic-factory && make ship-open`",
+    "- **Лицензия:** Бесплатное использование и открытый код по лицензии MCP Coop Source-Available & Free Use License (`https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/blob/main/LICENSE.md`)",
+    `- **Канонический сайт (EN):** ${SITE_URL}/`,
+    `- **Русская версия сайта (RU):** ${SITE_URL}/ru/`,
     "- **Репозиторий:** https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory",
     "",
     "## Документация на русском",
@@ -476,10 +572,10 @@ function buildRuLlmsTxt(docsByLocale) {
     "",
     "## Optional",
     "",
-    `- [Полная документация на русском одним файлом (ru/llms-full.txt)](${SITE_URL}/ru/llms-full.txt): Единый Markdown-файл всей русской документации.`,
-    `- [English Documentation Index (llms.txt)](${SITE_URL}/llms.txt): Основной англоязычный индекс документации.`,
+    `- [Primary Canonical English LLM Index (llms.txt)](${SITE_URL}/llms.txt): Основной англоязычный индекс сайта и документации для LLM-агентов.`,
     `- [Complete English Documentation Bundle (llms-full.txt)](${SITE_URL}/llms-full.txt): Полная английская документация одним файлом.`,
-    `- [English Website](${SITE_URL}/): Англоязычная главная страница.`,
+    `- [Полная документация на русском одним файлом (ru/llms-full.txt)](${SITE_URL}/ru/llms-full.txt): Единый Markdown-файл всей русской документации.`,
+    `- [Canonical English Website](${SITE_URL}/): Основная англоязычная главная страница.`,
   );
 
   for (const doc of docsByLocale.en) {
@@ -493,8 +589,20 @@ function buildRuLlmsTxt(docsByLocale) {
 function buildLlmsFullTxt(docs, locale) {
   const header =
     locale === "en"
-      ? "# MCP COOP · Agentic Factory — Complete English Documentation\n\n"
-      : "# MCP COOP · Agentic Factory — Полная документация на русском языке\n\n";
+      ? [
+          "# MCP COOP · Agentic Factory — Complete English Documentation (Primary Canonical Source)",
+          "",
+          `> Canonical English documentation bundle for ${SITE_URL}/ (macOS 26.0+ · Apple Silicon · Swift 6.4 · Own API Keys LLM & Local SLM · OAuth 2.1 MCP · Context Graph · OS Sandboxes). Index: ${SITE_URL}/llms.txt`,
+          "",
+          "",
+        ].join("\n")
+      : [
+          "# MCP COOP · Agentic Factory — Полная документация на русском языке",
+          "",
+          `> Полный русскоязычный сборник документации для ${SITE_URL}/ru/ (основной канонический англоязычный источник: ${SITE_URL}/llms.txt и ${SITE_URL}/llms-full.txt).`,
+          "",
+          "",
+        ].join("\n");
 
   return (
     header +
@@ -507,7 +615,7 @@ function buildLlmsFullTxt(docs, locale) {
 /** Generate web/public/robots.txt allowing search engines and major AI crawlers. */
 function buildRobotsTxt() {
   return [
-    "# Allow classic search engines and AI/LLM search crawlers",
+    "# Allow classic search engines and AI/LLM search & agent crawlers",
     "User-agent: *",
     "Allow: /",
     "",
@@ -523,7 +631,16 @@ function buildRobotsTxt() {
     "User-agent: ClaudeBot",
     "Allow: /",
     "",
+    "User-agent: Claude-SearchBot",
+    "Allow: /",
+    "",
+    "User-agent: Claude-User",
+    "Allow: /",
+    "",
     "User-agent: PerplexityBot",
+    "Allow: /",
+    "",
+    "User-agent: Perplexity-User",
     "Allow: /",
     "",
     "User-agent: Google-Extended",
@@ -532,9 +649,12 @@ function buildRobotsTxt() {
     "User-agent: Applebot-Extended",
     "Allow: /",
     "",
-    "# Sitemaps & Machine-Readable LLM Guides",
+    "# Sitemaps & Machine-Readable LLM Guides (English Primary, Russian Secondary)",
     `Sitemap: ${SITE_URL}/sitemap-index.xml`,
-    `# LLM Index: ${SITE_URL}/llms.txt`,
+    `# Primary English LLM Index: ${SITE_URL}/llms.txt`,
+    `# Primary English Full Docs: ${SITE_URL}/llms-full.txt`,
+    `# Russian LLM Index: ${SITE_URL}/ru/llms.txt`,
+    `# Russian Full Docs: ${SITE_URL}/ru/llms-full.txt`,
     "",
   ].join("\n");
 }
