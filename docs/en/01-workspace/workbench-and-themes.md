@@ -50,10 +50,10 @@ flowchart LR
 | Slot | Default Content | Ergonomics & Behavior |
 | :--- | :--- | :--- |
 | **Header Bar** | Breadcrumbs (Active Project, Session, Branch, Search, Settings) | Shows active workspace context at a glance; quick access to Unified Settings (`⌘,`) and sidebar toggles. |
-| **Leading Sidebar** | **Projects** tree & **Conversations** (`Scratch`) catalog | Collapses smoothly to a compact **`52pt` Mini-Rail** (`⌘S`); supports `Recent` and `Name` sorting plus `Show / Hide Archived`. |
+| **Leading Sidebar** | **Projects** tree & **Conversations** (`Scratch`) catalog | Toggles smoothly with **`⌘B`** (and swaps sides with **`⌥⌘S`**); supports `Recent` and `Name` sorting plus `Show / Hide Archived` (`⌥⇧⌘A`). |
 | **Center Main** | **Conveyor Chat** or **Orchestration Deck** (`Pipeline`, `Harness`, `Context`, `Telemetry`) | Tabbed card container with transparent headers and zero layout jumps when switching views. |
 | **Center Bottom** | **Prompt Composer** or **Built-In PTY Terminal** | Flip instantly between composing prompts and running shell commands with **`⌘J`**. |
-| **Trailing Sidebar** | **Logs**, **Changes**, and **Artifacts** | Chromeless icon filter bar, automatic refresh on tab switch and window focus return, mandatory confirmation popovers for destructive actions. |
+| **Trailing Sidebar** | **Changes**, **Artifacts**, and **Logs** | Toggles with **`⌥⌘B`** (tabs `⌥⌘1..3`); chromeless icon filter bar, automatic refresh on tab switch and window focus return, mandatory confirmation popovers for destructive actions. |
 
 ### Sidebar Catalog & Session Lifecycle Rules
 
@@ -79,21 +79,25 @@ flowchart LR
 
 | Shortcut | Action |
 | :--- | :--- |
-| **`⌘S`** | Collapse or expand the left sidebar (`52pt` Mini-Rail) |
+| **`⌘B` / `⌥⌘B`** | Toggle left sidebar / toggle right inspector |
+| **`⌘1` … `⌘5`** | Switch main tabs (`Chat`, `Pipeline`, `Harness`, `Context`, `Telemetry`) |
+| **`⌥⌘1` … `⌥⌘3`** | Open right inspector tabs (`Changes`, `Artifacts`, `Logs`) |
 | **`⌘F`** | Focus sidebar catalog search |
-| **`⌘N`** | Create a new session in the active project or Scratch catalog |
-| **`⌘⇧N`** | Add a new project folder |
-| **`⌥⌘P`** | Pin or unpin the active session |
-| **`⌥⌘A`** | Archive the active session |
-| **`⌘J`** | Toggle bottom dock between Prompt Composer and PTY Terminal |
-| **`⌘,`** | Open Unified Settings |
+| **`⌘N` / `⇧⌘N`** | Start a new conversation / add a new project folder |
+| **`⌥⌘↑` / `⌥⌘↓`** | Switch to previous / next conversation |
+| **`⌥⌘P` / `⌥⌘A`** | Pin or unpin / archive the active conversation |
+| **`⌘L` / `⌘J`** | Focus Prompt Composer / toggle Prompt ↔ PTY Terminal |
+| **`⌘.`** | Stop active agent generation |
+| **`⌘,`** | Open Unified Settings (customize all 40 shortcuts under **Shortcuts**) |
+
+> See the complete 40-command catalog in **[Keyboard Shortcuts & FAQ](../06-settings-and-reference/keyboard-shortcuts-and-faq.md)**.
 
 ---
 
 ## Practical Tips & Common Patterns
 
 > [!TIP]
-> **Focus Mode on Smaller Screens:** Press **`⌘S`** to fold the leading sidebar into its `52pt` Mini-Rail when working on a 13" or 14" MacBook display. You keep full access to the center stage, bottom dock, and trailing inspector while still being able to switch projects or trigger search with `⌘F`.
+> **Focus Mode on Smaller Screens:** Press **`⌘B`** and **`⌥⌘B`** to collapse the sidebars on a 13" or 14" MacBook display. You keep full access to the center stage (`⌘1..5`), bottom dock (`⌘J` / `⌘L`), and instant search (`⌘F`, which auto-opens the left sidebar).
 
 > [!NOTE]
 > **Automatic Empty-Chat Cleanup:** You never need to manually tidy up accidental clicks on **New Chat**. If you create a fresh Scratch or project session and switch away before sending a message, MCP COOP automatically reuses or clears it (controllable for Scratch sessions under **Settings → Conversations**).

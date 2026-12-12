@@ -6,7 +6,7 @@
 
 ## What It Does & Why It Matters
 
-In many AI tools, preferences are scattered across environment variables, hidden dotfiles, per-project JSON configs, and modal popups. **MCP COOP's Unified Settings** (`⌘,`) gathers every global and per-project control into one clean, two-column macOS window — organized into seven clear sections: **General**, **Appearance**, **Models**, **Connectors**, **Conversations**, **Eval Cases**, and **Project Settings** (one entry per registered project).
+In many AI tools, preferences are scattered across environment variables, hidden dotfiles, per-project JSON configs, and modal popups. **MCP COOP's Unified Settings** (`⌘,`) gathers every global and per-project control into one spacious, two-column macOS window — organized into eight clear sections: **General**, **Appearance**, **Shortcuts**, **Models**, **Connectors**, **Conversations**, **Eval Cases**, and **Project Settings** (one entry per registered project).
 
 Every change saves atomically off the main UI thread so the workbench never freezes, and sensitive credentials (LLM API keys, MCP OAuth 2.1 tokens, and Zero-Secret service keys) are stored exclusively in **macOS Keychain** — never written to plaintext JSON or rendered back in plain text in the interface.
 
@@ -15,11 +15,12 @@ flowchart LR
     Modal["Unified Settings (⌘,)"]
     Modal --> S1["General\nEngineering Mode · Context Graph · Rate Limits · Sandbox & Micro-VM · Quotas · Network & Browser"]
     Modal --> S2["Appearance\nTheme (System/Light/Warm Graphite) · Language (EN/RU) · External IDE"]
-    Modal --> S3["Models\nProviders · Keychain Keys · Readiness Probes · RPM/TPM/RPD Quotas · $/1M Rates"]
-    Modal --> S4["Connectors\nCurated Presets · Custom Stdio / Streamable HTTP · OAuth 2.1 & Multi-Key Env"]
-    Modal --> S5["Conversations\nAuto-Clean Empty Scratch Sessions"]
-    Modal --> S6["Eval Cases\nLocal Golden Dataset · Filter, Inspect, Delete & Export"]
-    Modal --> S7["Project Settings (per Project)\nTrusted Repository · Max Delegation Depth · Allowed Outbound Domains"]
+    Modal --> S3["Shortcuts\n40 Global Commands · ANSI Key Recorder · Up to 3 Chords · Conflict Detection"]
+    Modal --> S4["Models\nProviders · Keychain Keys · Readiness Probes · RPM/TPM/RPD Quotas · $/1M Rates"]
+    Modal --> S5["Connectors\nCurated Presets · Custom Stdio / Streamable HTTP · OAuth 2.1 & Multi-Key Env"]
+    Modal --> S6["Conversations\nAuto-Clean Empty Scratch Sessions"]
+    Modal --> S7["Eval Cases\nLocal Golden Dataset · Filter, Inspect, Delete & Export"]
+    Modal --> S8["Project Settings (per Project)\nTrusted Repository · Max Delegation Depth · Allowed Outbound Domains"]
 ```
 
 ---
@@ -69,7 +70,15 @@ flowchart LR
 | **Language** | **`English`** or **`Russian`** — switches the entire app interface immediately without restarting. |
 | **External IDE** | Popover listing auto-detected macOS editors (*Xcode, Cursor, VS Code, Windsurf, Zed, Antigravity*), **Refresh Installed IDEs**, **Choose Custom App…**, or **None**. Used by one-click "Open in IDE" actions in the Changes inspector. |
 
-### 3. Models
+### 3. Shortcuts
+
+| Control | Options & Behavior |
+| :--- | :--- |
+| **Search & Categories** | Instant filter by command title or keycap across 5 categories (`Navigation`, `Window & Tabs`, `Agent & Prompt`, `Code & Terminal`, `Tools` — 40 global commands). |
+| **ANSI Keycap Recorder** | Click any pill to replace a shortcut or **`+`** to bind up to **3 chords** per command; captures physical ANSI key codes so shortcuts work identically across EN/RU keyboard layouts. |
+| **Safety & Reset** | Live warning badge on duplicate bindings, automatic protection against reserved macOS system shortcuts, plus per-command **Reset** and global **Reset All**. See the [Keyboard Shortcuts Reference](keyboard-shortcuts-and-faq.md) for the full table. |
+
+### 4. Models
 
 | Control | Options & Behavior |
 | :--- | :--- |
@@ -78,7 +87,7 @@ flowchart LR
 | **Model Readiness Probes** | Automatically runs role-specific capability checks (`Thinking` / `Decision` / `Execution`) when saving a new or significantly modified model, with soft-gate approval (`Apply Model`, `Apply Anyway`, `Retry`, `Cancel`) and persisted passport badges. |
 | **Model Metadata** | Optional per-model **Context Window**, **`RPM`**, **`TPM`**, **`RPD`** (with automatic `00:00 UTC` reset), and **`$/1M`** pricing. Unconfigured fields display an honest `—` in Telemetry. |
 
-### 4. Connectors (MCP Servers)
+### 5. Connectors (MCP Servers)
 
 | Control | Options & Behavior |
 | :--- | :--- |
@@ -86,20 +95,20 @@ flowchart LR
 | **Custom Servers** | Add `Stdio` (sandboxed subprocess with multi-key Keychain env vars) or `Streamable HTTP` (remote URL with optional `OAuth 2.1 + PKCE`) servers. |
 | **Health & Reset** | Live status indicator, **Connect / Reconnect**, **Reset OAuth Session**, and **Remove** actions. |
 
-### 5. Conversations
+### 6. Conversations
 
 | Control | Options & Behavior |
 | :--- | :--- |
 | **Auto-Clean Empty Scratch Sessions** | Automatically removes unused empty Scratch chats on cleanup so your Conversations list stays clutter-free. |
 
-### 6. Eval Cases (Golden Dataset)
+### 7. Eval Cases (Golden Dataset)
 
 | Control | Options & Behavior |
 | :--- | :--- |
 | **Captured Cases List** | Browse secret-redacted local regression cases captured automatically from `Undo`, `Foreman Loop`, `Tool Schema Error`, or manually flagged in **Diagnostics → Logs**. |
 | **Manage & Export** | Inspect case details, remove unwanted entries, export your Golden Dataset for headless `make eval`, or run **Quick A/B Check** and **Set as Baseline** (`~/.mcp-coop/evals/<project-hash>/baseline.json`, synced live with the Telemetry Observatory). |
 
-### 7. Project Settings (Per Registered Project)
+### 8. Project Settings (Per Registered Project)
 
 | Control | Options & Behavior |
 | :--- | :--- |

@@ -69,8 +69,8 @@ Defend against the OWASP Agentic Top 10 with kernel-level sandboxing, hypervisor
 
 ### 06 · Settings & Quick Reference
 Look up every preference, keyboard shortcut, and troubleshooting tip in one place.
-- **[Unified Settings Reference](06-settings-and-reference/unified-settings.md)** — Every tab, card, toggle, and stepper inside Unified Settings (`General`, `Appearance`, `Models`, `Connectors`, `Conversations`, `Eval Cases`, and per-Project Settings including `Max Delegation Depth`).
-- **[Keyboard Shortcuts & FAQ](06-settings-and-reference/keyboard-shortcuts-and-faq.md)** — Complete macOS shortcut table, daily workflow cheat-sheet, and common troubleshooting answers.
+- **[Unified Settings Reference](06-settings-and-reference/unified-settings.md)** — Every tab, card, toggle, and stepper inside Unified Settings (`General`, `Appearance`, `Shortcuts`, `Models`, `Connectors`, `Conversations`, `Eval Cases`, and per-Project Settings including `Max Delegation Depth`).
+- **[Keyboard Shortcuts & FAQ](06-settings-and-reference/keyboard-shortcuts-and-faq.md)** — Complete 40-command customizable macOS shortcut reference, customization guide, daily workflow cheat-sheet, and common troubleshooting answers.
 
 ### 07 · Developers & Contributors
 Explore the native Swift 6.4 architecture and run the automated verification pipeline locally.
