@@ -18,8 +18,6 @@ import PresentationState
 public struct WorkbenchRootView: View {
     @FocusedValue(\.navigationSearchHandler) private var searchHandler
     @State private var appearanceObserver = SystemAppearanceObserver()
-    @State private var layoutState = WorkbenchLayoutState()
-    @State private var centerMainTab: WorkbenchCenterMainTab = .chat
 
     private let container: AppEnvironmentContainer
 
@@ -28,6 +26,7 @@ public struct WorkbenchRootView: View {
     }
 
     public var body: some View {
+        @Bindable var navigation = container.shellNavigation
         let manager = container.languageManager
         let workbench = container.workbench
         let activePalette = appearanceObserver.resolvedPalette(
@@ -44,10 +43,9 @@ public struct WorkbenchRootView: View {
         )
 
         WorkbenchShell(
-            layout: layoutState,
+            layout: navigation.layout,
             onSearch: {
-                layoutState.isLeftSidebarOpen = true
-                searchHandler?.focusSearch()
+                navigation.requestSearchFocus(handler: searchHandler)
             },
             onSettings: {
                 workbench.modalRouter.present(.settings())
@@ -58,6 +56,7 @@ public struct WorkbenchRootView: View {
             leadingSidebar: {
                 TabbedCardContainer(
                     items: WorkbenchLeadingSidebarTab.cardItems(manager: manager),
+                    selection: $navigation.leadingSidebarTab,
                     tabPlacement: .topLeading,
                     innerHorizontalPadding: TabbedCardMetrics.sidebarInnerPadding,
                     innerVerticalPadding: TabbedCardMetrics.sidebarInnerPadding
@@ -68,7 +67,7 @@ public struct WorkbenchRootView: View {
             centerMain: {
                 TabbedCardContainer(
                     items: WorkbenchCenterMainTab.cardItems(manager: manager),
-                    selection: $centerMainTab,
+                    selection: $navigation.centerMainTab,
                     tabPlacement: .bottomLeading,
                     surfaceConfig: .sepiaRadial,
                     barVisibility: TabbedCardBarVisibility(
@@ -86,7 +85,7 @@ public struct WorkbenchRootView: View {
                             .environment(\.openAgentHarness, OpenAgentHarnessAction { actorTag in
                                 let resolved = workbench.orchestration.resolveHarnessAgentTag(for: actorTag)
                                 workbench.orchestration.selectHarnessAgent(resolved)
-                                centerMainTab = .harness
+                                navigation.centerMainTab = .harness
                             })
                     }
                 }
@@ -161,70 +160,21 @@ public struct WorkbenchRootView: View {
         .appAppearanceEnvironment(palette: activePalette, locale: manager.activeLocale)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.Shell.workbenchRoot)
+        .background {
+            WorkbenchSecondaryShortcutTriggersView(
+                container: container,
+                searchHandler: searchHandler
+            )
+        }
+        .onChange(of: searchHandler != nil) { _, _ in
+            navigation.consumePendingSearchFocusIfNeeded(handler: searchHandler)
+        }
         .task {
             await workbench.settings.refreshOCIImageStatus()
             workbench.dispatcher.dispatch(.updateMicroVMImageReady(workbench.settings.ociImageStatus.isReady))
         }
         .onChange(of: workbench.settings.ociImageStatus.isReady) { _, isReady in
             workbench.dispatcher.dispatch(.updateMicroVMImageReady(isReady))
-        }
-    }
-}
-
-/// Команды меню приложения для создания диалогов/проектов, поиска (`⌘F`) и быстрых действий с активной сессией.
-public struct WorkbenchSidebarCommands: Commands {
-    @FocusedValue(\.navigationSearchHandler) private var searchHandler
-    private let container: AppEnvironmentContainer
-
-    public init(container: AppEnvironmentContainer) {
-        self.container = container
-    }
-
-    public var body: some Commands {
-        let manager = container.languageManager
-        CommandGroup(after: .newItem) {
-            Button(AppStrings.Projects.newConversationTitle(manager: manager)) {
-                container.workbench.dispatcher.dispatch(.beginNewChatDraft(projectID: nil))
-            }
-            .keyboardShortcut(AppShortcuts.newSessionKey, modifiers: .command)
-
-            Button(AppStrings.Projects.newProjectAction(manager: manager)) {
-                Task { await container.workbench.projects.pickAndAddProject() }
-            }
-            .keyboardShortcut(AppShortcuts.newSessionKey, modifiers: [.command, .shift])
-        }
-
-        CommandGroup(after: .textEditing) {
-            Button(AppStrings.Projects.searchPlaceholder(manager: manager)) {
-                searchHandler?.focusSearch()
-            }
-            .keyboardShortcut(AppShortcuts.searchKey, modifiers: .command)
-
-            Divider()
-
-            Button(AppStrings.Projects.conversationPin(manager: manager)) {
-                guard let session = container.workbench.projects.selectedSession else { return }
-                Task {
-                    await container.workbench.projects.setSessionPinned(
-                        id: session.sessionID,
-                        isPinned: !session.isPinned
-                    )
-                }
-            }
-            .keyboardShortcut(AppShortcuts.pinSessionKey, modifiers: [.command, .option])
-            .disabled(container.workbench.projects.selectedSession == nil)
-
-            Button(AppStrings.Projects.conversationArchive(manager: manager)) {
-                guard let session = container.workbench.projects.selectedSession else { return }
-                Task {
-                    await container.workbench.projects.setSessionArchived(
-                        id: session.sessionID,
-                        isArchived: !session.isArchived
-                    )
-                }
-            }
-            .keyboardShortcut(AppShortcuts.archiveSessionKey, modifiers: [.command, .option])
-            .disabled(container.workbench.projects.selectedSession == nil)
         }
     }
 }

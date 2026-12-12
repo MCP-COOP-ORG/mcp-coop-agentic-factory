@@ -107,13 +107,10 @@ package extension FocusedValues {
     @Entry var bottomDockHandler: any BottomDockCommandHandling?
 }
 
-/// Единый реестр клавиш глобальных команд и навигационных сочетаний приложения.
+/// Базовые клавиши глобальных команд и навигационных сочетаний приложения.
 package enum AppShortcuts: Sendable {
-    package static let toggleNavigationKey: KeyEquivalent = "s"
     package static let newSessionKey: KeyEquivalent = "n"
     package static let searchKey: KeyEquivalent = "f"
     package static let settingsKey: KeyEquivalent = ","
-    package static let pinSessionKey: KeyEquivalent = "p"
-    package static let archiveSessionKey: KeyEquivalent = "a"
     package static let toggleBottomDockKey: KeyEquivalent = "j"
 }

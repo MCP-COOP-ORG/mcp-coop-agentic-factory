@@ -2,38 +2,29 @@
 id: "mod:feature-settings"
 entityType: "Module"
 title: "Feature Settings"
-summary: "Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, inline Models and MCP Connectors catalogs, Eval A/B guard, per-project trust/egress/delegation/ambient routines, and scratch Conversations."
+summary: "Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, customizable Shortcuts, inline Models and MCP Connectors catalogs, Eval A/B guard, per-project trust/egress/delegation/ambient routines, and scratch Conversations."
 layer: "Features"
 status: "active"
-updated_at: "2026-12-11"
+updated_at: "2026-12-12"
 unit: "FeatureSettings"
 execution: "main-actor"
 visibility: "package"
 constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["preferences-ui", "model-catalog", "mcp-configuration"]
-source_files:
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/MCPConnectorFormView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelEditorFormView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelMetadataEditorSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Editors/ModelReadinessProbePanelView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Models/ModelsCatalogSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sandbox/SettingsMicroVMCardView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sandbox/SettingsNetworkAndBrowserCardView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sandbox/SettingsQuotasCardView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ConnectorsSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/EvalCasesSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/GeneralAppearanceSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectSettingsSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/RuntimeSandboxSectionView.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/SettingsModalWidget.swift"
-  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Shared/SettingsSharedComponents.swift"
+source_files: []
 test_files: []
 relations:
-  - type: "USES"
-    target: "[[mod-design-system]]"
-  - type: "USES"
-    target: "[[mod-presentation-state]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-settings-editors]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-settings-models]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-settings-sandbox]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-settings-sections]]"
+  - type: "CONTAINS"
+    target: "[[mod-feature-settings-shared]]"
   - type: "USES"
     target: "[[con-llm-streaming-and-decisions-wire]]"
   - type: "USES"
@@ -52,7 +43,7 @@ relations:
 Unified two-column application preferences modal covering General runtime/sandbox, compact Appearance/IDE, inline Models and MCP Connectors catalogs, per-project trust/egress, and scratch Conversations.
 
 ## 1. Architectural Role
-- Provides the unified two-column `SettingsModalWidget` inside `DSModalFrame(.large, scrollsContent: false)` with deep-link `SettingsSection` navigation (`General`, `Appearance`, `Models`, `Connectors`, `Projects`, `Conversations`, and `evalCases` via `EvalCasesSectionView`).
+- Provides the unified two-column `SettingsModalWidget` inside `DSModalFrame(.extraLarge, scrollsContent: false)` with deep-link `SettingsSection` navigation (`General`, `Appearance`, `Shortcuts`, `Models`, `Connectors`, `Projects`, `Conversations`, and `evalCases` via `EvalCasesSectionView`).
 - Embeds Zero-Trust Sandbox cards (`SettingsMicroVMCardView` 1-click kernel/OCI provisioning, `SettingsQuotasCardView`, `SettingsNetworkAndBrowserCardView`), strict single-open Models accordion (`ModelsCatalogSectionView` with readiness passport badges, top `+ Add Model` card, inline `ModelEditorFormView` + save-gated `ModelReadinessProbePanelView` Soft Gate, and collapsible `ModelMetadataEditorSectionView`), `MCPConnectorFormView`, `EvalCasesSectionView` (Golden Dataset + Quick A/B Guard & Baseline promotion), and `ProjectSettingsSectionView` (trust, `allowedNetworkDomains`, `maxDelegationDepth` `0...3` stepper, and opt-in `AmbientRoutinePolicy` drift check + cooldown).
 
 ## 2. Hard Invariants & Boundaries

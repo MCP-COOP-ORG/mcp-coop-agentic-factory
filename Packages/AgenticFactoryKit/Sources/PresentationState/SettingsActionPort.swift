@@ -27,6 +27,7 @@ package struct SettingsSnapshot: Equatable {
     package var configuredAPIKeyModelIDs: Set<UUID>
     package var autoCaptureEvalCases: Bool
     package var evalGoldenCases: [EvalGoldenCase]
+    package var keyboardShortcuts: KeyboardShortcutConfiguration
 
     package init(
         themeMode: AppThemeMode = .system,
@@ -47,7 +48,8 @@ package struct SettingsSnapshot: Equatable {
         modelCatalog: LLMModelCatalogConfiguration = LLMModelCatalogConfiguration(),
         configuredAPIKeyModelIDs: Set<UUID> = [],
         autoCaptureEvalCases: Bool = true,
-        evalGoldenCases: [EvalGoldenCase] = []
+        evalGoldenCases: [EvalGoldenCase] = [],
+        keyboardShortcuts: KeyboardShortcutConfiguration = .defaultValue
     ) {
         self.themeMode = themeMode
         self.lightThemeVariant = lightThemeVariant
@@ -68,6 +70,7 @@ package struct SettingsSnapshot: Equatable {
         self.configuredAPIKeyModelIDs = configuredAPIKeyModelIDs
         self.autoCaptureEvalCases = autoCaptureEvalCases
         self.evalGoldenCases = evalGoldenCases
+        self.keyboardShortcuts = keyboardShortcuts
     }
 
     package static let empty = SettingsSnapshot()
@@ -129,6 +132,7 @@ package struct SettingsActionPort {
     package var saveAutoCaptureEvalCases: @MainActor (Bool) async throws -> Void
     package var runQuickABRegressionCheck: @MainActor () async throws -> HarnessABGuardResult
     package var promoteCurrentEvalToBaseline: @MainActor (_ report: EvalRunReport) async throws -> Void
+    package var saveKeyboardShortcuts: @MainActor (KeyboardShortcutConfiguration) async throws -> Void
 
     package init(
         loadSettings: @escaping @MainActor () async throws -> SettingsSnapshot = { .empty },
@@ -184,7 +188,8 @@ package struct SettingsActionPort {
         runQuickABRegressionCheck: @escaping @MainActor () async throws -> HarnessABGuardResult = {
             Self.makeStubABGuardResult()
         },
-        promoteCurrentEvalToBaseline: @escaping @MainActor (_ report: EvalRunReport) async throws -> Void = { _ in }
+        promoteCurrentEvalToBaseline: @escaping @MainActor (_ report: EvalRunReport) async throws -> Void = { _ in },
+        saveKeyboardShortcuts: @escaping @MainActor (KeyboardShortcutConfiguration) async throws -> Void = { _ in }
     ) {
         self.loadSettings = loadSettings
         self.saveThemeMode = saveThemeMode
@@ -218,6 +223,7 @@ package struct SettingsActionPort {
         self.saveAutoCaptureEvalCases = saveAutoCaptureEvalCases
         self.runQuickABRegressionCheck = runQuickABRegressionCheck
         self.promoteCurrentEvalToBaseline = promoteCurrentEvalToBaseline
+        self.saveKeyboardShortcuts = saveKeyboardShortcuts
     }
 
     private static func makeStubABGuardResult() -> HarnessABGuardResult {

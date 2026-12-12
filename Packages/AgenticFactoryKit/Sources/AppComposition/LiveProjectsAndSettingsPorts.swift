@@ -90,12 +90,8 @@ package enum LiveProjectsAndSettingsPorts {
             saveExternalIDE: { selection in
                 services.profileStore.externalIDE = selection
             },
-            detectInstalledIDEs: {
-                services.workspaceSystem.detectInstalledIDEs()
-            },
-            pickCustomIDE: {
-                services.workspaceSystem.pickExternalIDEApplication()
-            },
+            detectInstalledIDEs: { services.workspaceSystem.detectInstalledIDEs() },
+            pickCustomIDE: { services.workspaceSystem.pickExternalIDEApplication() },
             saveModelCatalog: makeSaveModelCatalogHandler(services: services, coordinator: coordinator),
             saveAPIKey: { modelID, apiKey in
                 try await saveAPIKeyOffMainActor(store: services.llmKeychainStore, modelID: modelID, apiKey: apiKey)
@@ -107,6 +103,7 @@ package enum LiveProjectsAndSettingsPorts {
                 await hasAPIKeyOffMainActor(store: services.llmKeychainStore, modelID: modelID)
             }
         )
+        port.saveKeyboardShortcuts = { services.profileStore.keyboardShortcuts = $0 }
         attachZeroTrustSettingsHandlers(to: &port, services: services, coordinator: coordinator)
         attachEvalSettingsHandlers(to: &port, services: services, coordinator: coordinator)
         return port
@@ -166,7 +163,8 @@ package enum LiveProjectsAndSettingsPorts {
             externalIDE: profile.externalIDE,
             installedIDEs: installedIDEs,
             modelCatalog: payload.modelCatalog,
-            configuredAPIKeyModelIDs: payload.configuredIDs
+            configuredAPIKeyModelIDs: payload.configuredIDs,
+            keyboardShortcuts: profile.keyboardShortcuts
         )
     }
 

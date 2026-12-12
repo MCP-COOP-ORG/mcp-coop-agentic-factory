@@ -22,6 +22,7 @@ package protocol AppProfileStoring: AnyObject, Sendable {
     var autoCleanEmptyScratchSessions: Bool { get set }
     var autoCaptureEvalCases: Bool { get set }
     var externalIDE: ExternalIDESelection? { get set }
+    var keyboardShortcuts: KeyboardShortcutConfiguration { get set }
 }
 
 package extension AppProfileStoring {
@@ -82,6 +83,11 @@ package extension AppProfileStoring {
 
     var autoCaptureEvalCases: Bool {
         get { true }
+        set { _ = newValue }
+    }
+
+    var keyboardShortcuts: KeyboardShortcutConfiguration {
+        get { .defaultValue }
         set { _ = newValue }
     }
 }

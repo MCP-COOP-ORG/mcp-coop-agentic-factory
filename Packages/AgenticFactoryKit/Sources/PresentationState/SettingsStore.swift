@@ -36,6 +36,7 @@ package final class SettingsStore {
     package internal(set) var latestABGuardResult: HarnessABGuardResult?
     package internal(set) var isRunningABGuard: Bool = false
     package internal(set) var baselinePromotedAt: Date?
+    package internal(set) var keyboardShortcuts: KeyboardShortcutConfiguration
 
     @ObservationIgnored let port: SettingsActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
@@ -68,6 +69,7 @@ package final class SettingsStore {
         self.configuredAPIKeyModelIDs = initialSnapshot.configuredAPIKeyModelIDs
         self.autoCaptureEvalCases = initialSnapshot.autoCaptureEvalCases
         self.evalGoldenCases = initialSnapshot.evalGoldenCases
+        self.keyboardShortcuts = initialSnapshot.keyboardShortcuts
         self.port = port
         self.formatError = formatError
     }
@@ -107,6 +109,7 @@ package final class SettingsStore {
         configuredAPIKeyModelIDs = snapshot.configuredAPIKeyModelIDs
         autoCaptureEvalCases = snapshot.autoCaptureEvalCases
         evalGoldenCases = snapshot.evalGoldenCases
+        keyboardShortcuts = snapshot.keyboardShortcuts
     }
 
     package func dismissError() {

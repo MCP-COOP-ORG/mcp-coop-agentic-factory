@@ -22,6 +22,7 @@ private enum ModalRouterTokens {
 package enum SettingsSection: Hashable, Sendable {
     case general
     case appearance
+    case shortcuts
     case models(editingModelID: UUID? = nil)
     case connectors(editingServerKey: String? = nil)
     case evalCases

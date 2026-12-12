@@ -5,7 +5,7 @@ title: "Domain — Value Objects"
 summary: "Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry."
 layer: "Domain"
 status: "active"
-updated_at: "2026-12-11"
+updated_at: "2026-12-12"
 unit: "Domain"
 execution: "nonisolated"
 visibility: "package"
@@ -38,6 +38,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/HarnessDeckOrderAndProjectionEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/InfoTileAccessories.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/InfoTileTokens.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/KeyboardShortcutConfiguration.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/LLMDecisionModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/LLMModelTelemetryMetadata.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/LLMProviderRateLimitSnapshot.swift"
@@ -59,6 +60,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceBottomInputMode.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceCapability.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/KeyboardShortcutConfigurationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ModelTelemetryAndQuotaTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SystemHarnessTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ZeroTrustSandboxPoliciesTests.swift"
@@ -71,7 +73,7 @@ relations:
 Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry.
 
 ## 1. Architectural Role
-- Defines structural types for `Thinking`/`Decision`/`Execution` routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diffing, Zero-Trust sandbox policies/quotas (`SandboxResourceQuota`, `WorkspaceCapability`, `SessionBlobReference`), visual steering boundaries (`ContextSteeringScope`, `ContextNodeAccessMode` with deterministic `frozen > readOnly > writable` precedence, canonical path deduplication, and tail `<mission_steering_scope>` XML), intent-linked diff review (`DiffArchitecturalImpact`, `DiffFileAttribution`, `DiffIntentMetadata`, `DiffHunkRejectionFeedback`), browser viewport/telemetry (`BrowserViewportPreset`, `BrowserPageTelemetrySnapshot`), and user profile preferences.
+- Defines structural types for `Thinking`/`Decision`/`Execution` routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diffing, Zero-Trust sandbox policies/quotas (`SandboxResourceQuota`, `WorkspaceCapability`, `SessionBlobReference`), visual steering boundaries (`ContextSteeringScope`, `ContextNodeAccessMode` with deterministic `frozen > readOnly > writable` precedence, canonical path deduplication, and tail `<mission_steering_scope>` XML), intent-linked diff review (`DiffArchitecturalImpact`, `DiffFileAttribution`, `DiffIntentMetadata`, `DiffHunkRejectionFeedback`), browser viewport/telemetry (`BrowserViewportPreset`, `BrowserPageTelemetrySnapshot`), customizable keyboard shortcuts (`KeyboardShortcutConfiguration`, `KeyboardShortcutChord`, `AppShortcutCommandID`, `KeyboardShortcutValidationIssue` with macOS reserved-key protection and conflict detection), and user profile preferences.
 - Supplies deterministic formatting tokens, structured Markdown block parsing (`ConversationContentParser`: headings, paragraphs, lists, blockquotes, thematic breaks, code fences), LCS line-diff statistics (`ConversationContentParser+LineDiff`), and structural comparison primitives shared across runtime and inspector stores.
 
 ## 2. Hard Invariants & Boundaries

@@ -30,6 +30,7 @@ package final class AppProfileStore: AppProfileStoring {
         case autoCleanEmptyScratchSessions = "app.profile.autoCleanEmptyScratchSessions"
         case autoCaptureEvalCases = "app.profile.autoCaptureEvalCases"
         case externalIDE = "app.profile.externalIDE"
+        case keyboardShortcuts = "app.profile.keyboardShortcuts"
     }
 
     /// Доказательство безопасности: системный класс Foundation.UserDefaults потокобезопасен на уровне ОС,
@@ -110,6 +111,11 @@ package final class AppProfileStore: AppProfileStoring {
     package var projectSecurityPolicy: ProjectSecurityPolicy {
         get { readCodable(forKey: .projectSecurityPolicy, default: ProjectSecurityPolicy.defaultValue) }
         set { writeCodable(newValue, forKey: .projectSecurityPolicy) }
+    }
+
+    package var keyboardShortcuts: KeyboardShortcutConfiguration {
+        get { readCodable(forKey: .keyboardShortcuts, default: .defaultValue) }
+        set { writeCodable(newValue, forKey: .keyboardShortcuts) }
     }
 
     package var trustedHookDigests: Set<String> {

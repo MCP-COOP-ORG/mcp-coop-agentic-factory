@@ -31,6 +31,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+PromptComposer.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+RuntimeDiagnostics.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Settings.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SettingsShortcuts.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SettingsUnified.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Shell.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SlashAndAtMentions.swift"

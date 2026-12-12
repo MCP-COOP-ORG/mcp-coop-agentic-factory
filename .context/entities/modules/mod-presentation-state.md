@@ -5,7 +5,7 @@ title: "Presentation State"
 summary: "Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter FIFO escalation queue, and deterministic .previewMock seeds."
 layer: "Presentation"
 status: "active"
-updated_at: "2026-12-11"
+updated_at: "2026-12-12"
 unit: "PresentationState"
 execution: "main-actor"
 visibility: "package"
@@ -66,6 +66,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SessionScopedStoreGuard.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsActionPort.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+EvalCases.swift"
+  - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+KeyboardShortcuts.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+ModelReadiness.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore+ZeroTrustSandbox.swift"
   - "Packages/AgenticFactoryKit/Sources/PresentationState/SettingsStore.swift"
@@ -109,6 +110,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreSearchAndArchiveTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PromptComposerAttachmentsTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SettingsStoreKeyboardShortcutsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SpeculativeRaceStateTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SquadTreeAndHandoffsStoreTests.swift"
@@ -142,7 +144,7 @@ Observable main-actor stores, struct-witness *ActionPort contracts, ModalRouter 
 
 ## 1. Architectural Role
 - Houses `AppWorkspaceContext` (SSOT for selected project/session/actor, Micro-VM readiness, `runningSessionIDs`, and session-scoped `steeringScopeBySessionID`), `WorkbenchEventDispatcher` (single UDF `reduce(RuntimeDomainEvent)` / `dispatch(WorkbenchAction)` hub including `.updateRunningSessions`, `.setContextSteeringPolicy`, `.clearContextSteeringScope`, `.submitDiffHunkFeedback`, `.proposeProjectLesson`, and `.deleteProjectLesson`), `ProjectsStore`, `ChatSessionStore`, `PromptComposerStore`, `OrchestrationStore` (backed by 4 cohesive `OrchestrationSubStates` and 4 ISP sub-ports including `HarnessActionPort` project lessons and default-on `isLearnedGuardrailsInjectionEnabled`), `SourceControlStore`, `DiagnosticsStore`, `BrowserSessionStore`, `SettingsStore`, `ModalRouter`, and pure UI-only `Projections/` (including `ContextGraphNodeSteeringOverlay`).
-- Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, coalesces duplicate escalation IDs with `hasPendingEscalation(id:)` and targeted `cancelEscalation(id:)` in `ModalRouter` (including `.projectTrust` lifecycle hooks `onProjectAddedUntrusted`, `onProjectTrusted`, and `onProjectRemoved` wired in `WorkbenchStateContainer`), and supplies instant `.previewMock` factories.
+- Isolates high-frequency typing, caret tracking, and autocomplete navigation in `PromptComposerStore` away from `ChatSessionStore`, manages customizable shortcut overrides (`SettingsStore.keyboardShortcuts` with `persistOrRollback` and `SettingsSection.shortcuts`), coalesces duplicate escalation IDs with `hasPendingEscalation(id:)` and targeted `cancelEscalation(id:)` in `ModalRouter` (including `.projectTrust` lifecycle hooks `onProjectAddedUntrusted`, `onProjectTrusted`, and `onProjectRemoved` wired in `WorkbenchStateContainer`), and supplies instant `.previewMock` factories.
 
 ## 2. Hard Invariants & Boundaries
 - Depends solely on `Domain` and `CommonFoundation`; forbids `SwiftUI`, `AppKit`, `WebKit`, `Engine*`, or `PlatformServices` imports and never performs direct disk, Git, or network I/O.

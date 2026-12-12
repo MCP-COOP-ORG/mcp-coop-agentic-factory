@@ -117,53 +117,67 @@ struct SettingsSidebarView: View {
         .accessibilityIdentifier(AppAccessibilityIDs.Settings.sidebar)
     }
 
+    private struct SidebarNavItem: Identifiable {
+        let section: SettingsSection
+        let title: String
+        let symbol: String
+        let id: String
+    }
+
+    private var settingsGroupItems: [SidebarNavItem] {
+        [
+            SidebarNavItem(
+                section: .general,
+                title: AppStrings.Settings.generalTitle(manager: languageManager),
+                symbol: AppSymbols.sliders,
+                id: AppAccessibilityIDs.Settings.generalTab
+            ),
+            SidebarNavItem(
+                section: .appearance,
+                title: AppStrings.Settings.appearanceTitle(manager: languageManager),
+                symbol: AppSymbols.themeSystem,
+                id: AppAccessibilityIDs.Settings.appearanceTab
+            ),
+            SidebarNavItem(
+                section: .shortcuts,
+                title: AppStrings.Settings.shortcutsTabTitle(manager: languageManager),
+                symbol: AppSymbols.keyboard,
+                id: AppAccessibilityIDs.Settings.shortcutsTab
+            ),
+            SidebarNavItem(
+                section: .models(),
+                title: AppStrings.Settings.modelsTabTitle(manager: languageManager),
+                symbol: AppSymbols.cpu,
+                id: AppAccessibilityIDs.Settings.modelsTab
+            ),
+            SidebarNavItem(
+                section: .connectors(),
+                title: AppStrings.Settings.connectorsTabTitle(manager: languageManager),
+                symbol: AppSymbols.link,
+                id: AppAccessibilityIDs.Settings.connectorsTab
+            ),
+            SidebarNavItem(
+                section: .evalCases,
+                title: AppStrings.Settings.evalCasesTabTitle(manager: languageManager),
+                symbol: AppSymbols.artifactWalkthrough,
+                id: AppAccessibilityIDs.Settings.evalCasesTab
+            )
+        ]
+    }
+
     private var settingsGroup: some View {
         VStack(alignment: .leading, spacing: DSSpacing.xxs) {
             groupHeader(AppStrings.Settings.sidebarSettingsGroup(manager: languageManager))
 
-            SidebarNavRow(
-                title: AppStrings.Settings.generalTitle(manager: languageManager),
-                systemImage: AppSymbols.sliders,
-                isSelected: isSelected(.general),
-                accessibilityID: AppAccessibilityIDs.Settings.generalTab
-            ) {
-                selection = .general
-            }
-
-            SidebarNavRow(
-                title: AppStrings.Settings.appearanceTitle(manager: languageManager),
-                systemImage: AppSymbols.themeSystem,
-                isSelected: isSelected(.appearance),
-                accessibilityID: AppAccessibilityIDs.Settings.appearanceTab
-            ) {
-                selection = .appearance
-            }
-
-            SidebarNavRow(
-                title: AppStrings.Settings.modelsTabTitle(manager: languageManager),
-                systemImage: AppSymbols.cpu,
-                isSelected: isSelected(.models()),
-                accessibilityID: AppAccessibilityIDs.Settings.modelsTab
-            ) {
-                selection = .models()
-            }
-
-            SidebarNavRow(
-                title: AppStrings.Settings.connectorsTabTitle(manager: languageManager),
-                systemImage: AppSymbols.link,
-                isSelected: isSelected(.connectors()),
-                accessibilityID: AppAccessibilityIDs.Settings.connectorsTab
-            ) {
-                selection = .connectors()
-            }
-
-            SidebarNavRow(
-                title: AppStrings.Settings.evalCasesTabTitle(manager: languageManager),
-                systemImage: AppSymbols.artifactWalkthrough,
-                isSelected: isSelected(.evalCases),
-                accessibilityID: AppAccessibilityIDs.Settings.evalCasesTab
-            ) {
-                selection = .evalCases
+            ForEach(settingsGroupItems, id: \.id) { item in
+                SidebarNavRow(
+                    title: item.title,
+                    systemImage: item.symbol,
+                    isSelected: isSelected(item.section),
+                    accessibilityID: item.id
+                ) {
+                    selection = item.section
+                }
             }
         }
     }
@@ -224,6 +238,7 @@ struct SettingsSidebarView: View {
         switch (selection, target) {
         case (.general, .general),
              (.appearance, .appearance),
+             (.shortcuts, .shortcuts),
              (.models, .models),
              (.connectors, .connectors),
              (.evalCases, .evalCases),

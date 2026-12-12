@@ -5,7 +5,7 @@ title: "App Composition"
 summary: "Hexagonal dependency injection root wiring headless Engine*/PlatformServices backends to PresentationState ports off the main thread and assembling WorkbenchRootView."
 layer: "Composition"
 status: "active"
-updated_at: "2026-12-11"
+updated_at: "2026-12-12"
 unit: "AppComposition"
 execution: "main-actor"
 visibility: "public"
@@ -43,6 +43,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchHeaderBreadcrumbsView.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchModalHostModifier.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchRootView.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/WorkbenchShortcutsAndNavigation.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/AppCompositionIntegrationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/AppCompositionTests/ContextGraphMissionMapIntegrationTests.swift"
@@ -103,7 +104,7 @@ Hexagonal dependency injection root wiring headless Engine*/PlatformServices bac
 
 ## 1. Architectural Role
 - Instantiates `RuntimeServiceGraph` (injecting a single shared `SessionCatalogService` into `AgentKernel` and `ProjectLessonMemoryStore` for episodic project lessons), binds `RuntimeEventStreamBinder` + `RuntimeDeltaBatcher` (SSE chunk coalescing with mandatory tail-flush before structural events, plus `.lessonCandidateProposed` background persistence) from `AgentEventBus.subscribeDomainEvents()` to `WorkbenchEventDispatcher`, gates turn-time lesson loading on `isLearnedGuardrailsInjectionEnabled`, and delegates egress policy, session teardown, and harness persistence to Engine coordinators (`EgressPolicyCoordinator`, `SessionLifecycleCoordinator`, `HarnessPersistenceCoordinator`).
-- Composes all seven autonomous `Feature*` widgets, `BrowserWebViewHostRepresentable` (`WKWebView` bridge), and `WorkbenchHeaderBreadcrumbsView` into `WorkbenchShell` (`WorkbenchRootView` with `navigationSearchHandler` focus routing), centralized modal/escalation hosting (`WorkbenchModalHostModifier` exhaustively routing `WorkbenchEscalationKind` including `.projectTrust` and `.allowForSession` vs `.allowForProject` separation), and the sole `public` boundary for `App`.
+- Composes all seven autonomous `Feature*` widgets, `BrowserWebViewHostRepresentable` (`WKWebView` bridge), and `WorkbenchHeaderBreadcrumbsView` into `WorkbenchShell` (`WorkbenchRootView` with `navigationSearchHandler` focus routing and reactive `WorkbenchSidebarCommands` binding primary/secondary chords from `SettingsStore.keyboardShortcuts` persisted via `AppProfileStore`), centralized modal/escalation hosting (`WorkbenchModalHostModifier` exhaustively routing `WorkbenchEscalationKind` including `.projectTrust` and `.allowForSession` vs `.allowForProject` separation), and the sole `public` boundary for `App`.
 
 ## 2. Hard Invariants & Boundaries
 - Sole target allowed to declare `public` symbols (`AppEnvironmentContainer`, `WorkbenchRootView`, `WorkbenchSidebarCommands`), which must never leak `package`-internal types.

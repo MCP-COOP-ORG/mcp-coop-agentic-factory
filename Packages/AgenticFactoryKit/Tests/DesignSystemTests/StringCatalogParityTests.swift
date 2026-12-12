@@ -125,6 +125,11 @@ struct StringCatalogParityTests {
         #expect(AppShortcuts.settingsKey == KeyEquivalent(","))
         #expect(AppShortcuts.toggleBottomDockKey == KeyEquivalent("j"))
 
+        #expect(DSKeyboardShortcutMapper.canonicalKey(forKeyCode: 45) == "n")
+        #expect(DSKeyboardShortcutMapper.isEscapeKeyCode(53))
+        let chord = KeyboardShortcutChord(key: "n", modifiers: [.shift, .command])
+        #expect(chord.swiftUIKeyboardShortcut == KeyboardShortcut("n", modifiers: [.shift, .command]))
+
         AppWindowFocus.resignKeyWindowFirstResponder()
 
         final class ResponderSpy: NavigationSearchCommandHandling, BottomDockCommandHandling {

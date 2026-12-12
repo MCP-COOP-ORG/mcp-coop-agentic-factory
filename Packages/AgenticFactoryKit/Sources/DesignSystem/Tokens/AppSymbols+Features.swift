@@ -98,6 +98,7 @@ package nonisolated extension AppSymbols {
     static let shieldCheck = "checkmark.shield.fill"
     static let downloadCircle = "arrow.down.circle"
     static let network = "network"
+    static let keyboard = "keyboard"
 
     // Контроль версий и диффы
     static let changeAdded = "a.square.fill"
@@ -140,7 +141,7 @@ package nonisolated extension AppSymbols {
         artifactsAll, artifactPlan, artifactWalkthrough, artifactHandoff, artifactImage,
         actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,
-        key, externalAppPlaceholder, sliders, shieldCheck, downloadCircle, network,
+        key, externalAppPlaceholder, sliders, shieldCheck, downloadCircle, network, keyboard,
         push, binaryDocument, expandLines, approveCircle, discardCircle, diffRejectFeedback, flagCheckered
     ]
 }

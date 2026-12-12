@@ -13,6 +13,7 @@ package extension AppAccessibilityIDs {
         package static let sidebar = scopedID("settings", "sidebar")
         package static let generalTab = scopedID("settings", "tabGeneral")
         package static let appearanceTab = scopedID("settings", "tabAppearance")
+        package static let shortcutsTab = scopedID("settings", "tabShortcuts")
         package static let modelsTab = scopedID("settings", "tabModels")
         package static let connectorsTab = scopedID("settings", "tabConnectors")
         package static let evalCasesTab = scopedID("settings", "tabEvalCases")
@@ -37,6 +38,29 @@ package extension AppAccessibilityIDs {
         package static let chooseCustomIDEButton = scopedID("settings", "chooseCustomIDEButton")
         package static let clearIDEButton = scopedID("settings", "clearIDEButton")
         package static let autoCleanScratchToggle = scopedID("settings", "autoCleanScratchToggle")
+
+        package static let shortcutsSearchField = scopedID("settings", "shortcuts.searchField")
+        package static let shortcutsResetAllButton = scopedID("settings", "shortcuts.resetAllButton")
+
+        package static func shortcutRow(_ command: AppShortcutCommandID) -> String {
+            scopedID("settings", "shortcuts.row.\(command.rawValue)")
+        }
+
+        package static func shortcutRecorder(_ command: AppShortcutCommandID, index: Int) -> String {
+            scopedID("settings", "shortcuts.recorder.\(command.rawValue).\(index)")
+        }
+
+        package static func shortcutAddButton(_ command: AppShortcutCommandID) -> String {
+            scopedID("settings", "shortcuts.add.\(command.rawValue)")
+        }
+
+        package static func shortcutDeleteButton(_ command: AppShortcutCommandID, index: Int) -> String {
+            scopedID("settings", "shortcuts.delete.\(command.rawValue).\(index)")
+        }
+
+        package static func shortcutResetButton(_ command: AppShortcutCommandID) -> String {
+            scopedID("settings", "shortcuts.reset.\(command.rawValue)")
+        }
 
         package static let engineeringModeControl = scopedID("settings", "engineeringModeControl")
         package static let contextGraphModeControl = scopedID("settings", "contextGraphModeControl")

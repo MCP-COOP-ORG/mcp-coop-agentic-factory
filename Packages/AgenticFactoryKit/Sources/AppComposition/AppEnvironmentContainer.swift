@@ -22,6 +22,7 @@ public final class AppEnvironmentContainer {
     @ObservationIgnored package let services: RuntimeServiceGraph
     package let languageManager: LanguageManager
     package let workbench: WorkbenchStateContainer
+    let shellNavigation = WorkbenchShellNavigationState()
     @ObservationIgnored package let eventBinder: RuntimeEventStreamBinder
 
     public convenience init(profileRootURL: URL? = nil) {

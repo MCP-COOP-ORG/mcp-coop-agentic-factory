@@ -122,6 +122,7 @@ package final class WorkbenchEventDispatcher {
             projects?.beginNewChatDraft(projectID: projectID)
             context?.selectSession(nil, projectID: projectID)
             promptComposer?.setProjectWorkspaceActive(projectID != nil)
+            promptComposer?.bottomInputMode = .prompt
         case let .deleteSession(sessionID):
             clearSessionScopedState(sessionID)
             Task { [weak projects] in

@@ -30,6 +30,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AgentCatalogStorePruningTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AgentEventBusDomainEventsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AgentEventBusRateLimitTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/AppProfileStoreShortcutsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/JSONLHandoffLedgerStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/ModelDailyQuotaStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineSandboxTests/PersistenceStoresAndArtifactsTests.swift"

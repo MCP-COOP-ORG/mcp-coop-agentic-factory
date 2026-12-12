@@ -1,4 +1,4 @@
-// ABOUTME: FeatureSettings/SettingsModalWidget.swift
+// ABOUTME: FeatureSettings/Shared/SettingsModalWidget.swift
 // ROLE: Корневой двухколоночный виджет единого окна настроек (сайдбар + правая панель с 6 разделами).
 // BOUNDARIES: Pure SwiftUI поверх DesignSystem и @Observable сторов PresentationState; без AppKit и Engine*.
 // CONTEXT: Корневой виджет настроек, презентуемый через ModalRouter для глобальной конфигурации всех подсистем приложения.
@@ -30,7 +30,7 @@ package struct SettingsModalWidget: View {
         DSModalFrame(
             title: AppStrings.Settings.modalTitle(manager: languageManager),
             systemImage: AppSymbols.settings,
-            configuration: DSModalConfiguration(size: .large, placement: .center, scrollsContent: false),
+            configuration: DSModalConfiguration(size: .extraLarge, placement: .center, scrollsContent: false),
             onClose: {
                 modalRouter.dismissSheet()
             }
@@ -93,6 +93,8 @@ package struct SettingsModalWidget: View {
             RuntimeSandboxSectionView()
         case .appearance:
             GeneralAppearanceSectionView()
+        case .shortcuts:
+            ShortcutsSectionView()
         case let .models(editingModelID):
             ModelsCatalogSectionView(
                 initialEditingModelID: editingModelID,
