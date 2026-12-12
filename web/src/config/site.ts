@@ -73,7 +73,7 @@ export const SITE_CONFIG = {
     mark: "/icons/logo-mark.svg",
     light: "/icons/logo-mark.svg",
     dark: "/icons/logo-mark.svg",
-    favicon: "/icons/logo-mark.svg",
+    favicon: "/favicon.ico",
     ogImage: "/icons/logo-dark.png",
   },
 } as const;

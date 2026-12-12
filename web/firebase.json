@@ -4,7 +4,7 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "headers": [
       {
-        "source": "**/*.@(js|css|webp|png|svg|woff2)",
+        "source": "**/*.@(js|css|webp|png|svg|ico|woff2)",
         "headers": [
           {
             "key": "Cache-Control",

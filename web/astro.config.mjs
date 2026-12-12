@@ -15,7 +15,18 @@ export default defineConfig({
         src: "./public/icons/logo-mark.svg",
         alt: "MCP COOP Logo",
       },
-      favicon: "/icons/logo-mark.svg",
+      favicon: "/favicon.ico",
+      head: [
+        {
+          tag: "link",
+          attrs: {
+            rel: "icon",
+            type: "image/x-icon",
+            href: "/favicon.ico",
+            sizes: "any",
+          },
+        },
+      ],
       defaultLocale: "root",
       locales: {
         root: {
