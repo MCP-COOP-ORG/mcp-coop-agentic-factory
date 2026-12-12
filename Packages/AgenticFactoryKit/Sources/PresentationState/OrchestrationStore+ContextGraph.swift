@@ -80,6 +80,15 @@ package extension OrchestrationStore {
         recomputeProjectedContextGraph()
     }
 
+    /// Публикует команду масштабирования или подгонки камеры графа контекста с клавиатуры.
+    func requestContextGraphCamera(_ kind: ContextGraphCameraShortcutKind) {
+        let nextNonce = (contextGraphState.cameraShortcutCommand?.nonce ?? 0) &+ 1
+        contextGraphState.cameraShortcutCommand = ContextGraphCameraShortcutCommand(
+            nonce: nextNonce,
+            kind: kind
+        )
+    }
+
     /// Атомарно сбрасывает линзу, фильтры, локальный фокус, состояние холста и запускает пересканирование графа.
     func resetAndRefreshContextGraph() async {
         contextGraphLens = .architecture

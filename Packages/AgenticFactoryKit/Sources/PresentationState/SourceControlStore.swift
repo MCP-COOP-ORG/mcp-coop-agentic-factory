@@ -34,6 +34,8 @@ package final class SourceControlStore: SessionScopedStore {
     package internal(set) var activeRaceOutcome: SpeculativeRaceOutcome?
     package internal(set) var selectedRaceCandidateID: UUID?
     package private(set) var diffIntentMetadata: DiffIntentMetadata = .empty
+    package internal(set) var commitPopoverNonce: Int = 0
+    package private(set) var hasPendingCommitPopoverRequest: Bool = false
     package private(set) var isBusy: Bool = false
     package internal(set) var lastErrorMessage: String?
 
@@ -199,6 +201,23 @@ package final class SourceControlStore: SessionScopedStore {
         activeDiffDocument = nil
     }
 
+    /// Увеличивает монотонный токен открытия поповера быстрого коммита Git и снимает скрывающий фильтр.
+    package func requestOpenCommitPopover() {
+        if filteredChangedFiles.isEmpty, !changedFiles.isEmpty {
+            selectedChangeKindFilter = nil
+            rebuildFilteredChangedFiles()
+        }
+        hasPendingCommitPopoverRequest = true
+        commitPopoverNonce &+= 1
+    }
+
+    /// Однократно потребляет отложенный запрос открытия поповера коммита при наличии изменений.
+    package func consumePendingCommitPopoverRequest() -> Bool {
+        guard hasPendingCommitPopoverRequest else { return false }
+        hasPendingCommitPopoverRequest = false
+        return !changedFiles.isEmpty
+    }
+
     package func clearActiveSession() {
         activeSessionID = nil
         activeDiffDocument = nil
@@ -207,6 +226,7 @@ package final class SourceControlStore: SessionScopedStore {
         selectedRaceCandidateID = nil
         diffIntentGeneration &+= 1
         diffIntentMetadata = .empty
+        hasPendingCommitPopoverRequest = false
         lastErrorMessage = nil
         applySnapshot(.empty)
     }

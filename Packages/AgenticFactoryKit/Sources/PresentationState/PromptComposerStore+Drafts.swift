@@ -12,6 +12,26 @@ private enum ComposerDraftCacheTokens {
 }
 
 package extension PromptComposerStore {
+    /// Увеличивает монотонный токен запроса фокуса клавиатуры в текстовом редакторе промпта.
+    func requestEditorFocus() {
+        editorFocusNonce &+= 1
+    }
+
+    /// Циклически переключает локальный режим разрешений композера с пропуском `.turbo`, если образ Micro-VM не готов.
+    func cycleLocalPermissionMode(isMicroVMReady: Bool) {
+        let availableModes = AgentLocalPermissionMode.allCases.filter { mode in
+            isMicroVMReady || mode != .turbo
+        }
+        guard !availableModes.isEmpty else { return }
+        let nextMode: AgentLocalPermissionMode = if let currentIndex = availableModes
+            .firstIndex(of: localPermissionMode) {
+            availableModes[(currentIndex + 1) % availableModes.count]
+        } else {
+            availableModes[0]
+        }
+        syncLocalPermissionMode(nextMode)
+    }
+
     /// Сохраняет черновик уходящей сессии (или драфта нового чата), останавливает диктовку и загружает новый черновик.
     func switchSession(
         from previousSessionID: UUID?,

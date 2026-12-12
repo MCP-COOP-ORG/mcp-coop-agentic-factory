@@ -263,6 +263,7 @@ package final class TerminalSessionPool {
     @ObservationIgnored private var controllersBySessionID: [UUID: TerminalSessionController] = [:]
     @ObservationIgnored private var accessSequenceBySessionID: [UUID: UInt64] = [:]
     @ObservationIgnored private var nextAccessSequence: UInt64 = 0
+    @ObservationIgnored private var pendingFocusSessionID: UUID?
 
     init(
         autoStartProcesses: Bool = !TerminalRuntimeTokens.isNonInteractiveHostProcess,
@@ -276,13 +277,39 @@ package final class TerminalSessionPool {
     package func evictSession(_ sessionID: UUID) {
         activeSessionIDs.remove(sessionID)
         accessSequenceBySessionID.removeValue(forKey: sessionID)
+        if pendingFocusSessionID == sessionID {
+            pendingFocusSessionID = nil
+        }
         if let controller = controllersBySessionID.removeValue(forKey: sessionID) {
             controller.terminateProcess()
         }
     }
 
+    /// Очищает экранный буфер терминала активной сессии, если контроллер уже создан.
+    package func clearBuffer(for sessionID: UUID) {
+        controllersBySessionID[sessionID]?.clearBuffer()
+    }
+
+    /// Переводит фокус клавиатуры на активный терминал или откладывает запрос до монтирования в окно.
+    package func focusTerminal(for sessionID: UUID) {
+        // Безопасно: NSView.window помечено unowned(unsafe) в AppKit SDK (SE-0458).
+        if let controller = controllersBySessionID[sessionID], unsafe controller.terminalView.window != nil {
+            pendingFocusSessionID = nil
+            controller.focus()
+        } else {
+            pendingFocusSessionID = sessionID
+        }
+    }
+
+    func consumePendingFocus(for sessionID: UUID) -> Bool {
+        guard pendingFocusSessionID == sessionID else { return false }
+        pendingFocusSessionID = nil
+        return true
+    }
+
     /// Завершает PTY-процессы всех активных терминальных сессий и полностью очищает пул.
     package func evictAll() {
+        pendingFocusSessionID = nil
         for controller in controllersBySessionID.values {
             controller.terminateProcess()
         }
@@ -404,6 +431,7 @@ struct TerminalSurfaceRepresentable: NSViewRepresentable {
 
 final class TerminalHostNSView: NSView {
     private weak var hostedTerminalView: LocalProcessTerminalView?
+    private weak var hostedController: TerminalSessionController?
     private var lastAppliedThemeID: String?
 
     override init(frame frameRect: NSRect) {
@@ -417,6 +445,7 @@ final class TerminalHostNSView: NSView {
     }
 
     func attachIfNeeded(controller: TerminalSessionController, theme: ThemePalette) {
+        hostedController = controller
         let terminalView = controller.terminalView
         if terminalView.accessibilityIdentifier() != AppAccessibilityIDs.Terminal.surface {
             terminalView.setAccessibilityIdentifier(AppAccessibilityIDs.Terminal.surface)
@@ -437,6 +466,12 @@ final class TerminalHostNSView: NSView {
             addSubview(terminalView)
             hostedTerminalView = terminalView
         }
+        applyPendingFocusIfNeeded()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyPendingFocusIfNeeded()
     }
 
     override func layout() {
@@ -444,5 +479,15 @@ final class TerminalHostNSView: NSView {
         if let hostedTerminalView, hostedTerminalView.frame != bounds {
             hostedTerminalView.frame = bounds
         }
+    }
+
+    private func applyPendingFocusIfNeeded() {
+        // Безопасно: NSView.window помечено unowned(unsafe) в AppKit SDK (SE-0458).
+        guard unsafe window != nil,
+              let controller = hostedController,
+              TerminalSessionPool.shared.consumePendingFocus(for: controller.sessionID) else {
+            return
+        }
+        controller.focus()
     }
 }

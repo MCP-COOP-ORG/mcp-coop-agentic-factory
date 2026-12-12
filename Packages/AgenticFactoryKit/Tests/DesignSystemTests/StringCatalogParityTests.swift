@@ -168,4 +168,32 @@ struct StringCatalogParityTests {
         #expect(spy.didUnfocus)
         #expect(spy.didToggleDock)
     }
+
+    @Test
+    func `All shortcut categories and commands resolve distinct EN and Cyrillic RU titles`() {
+        let en = LanguageManager(defaultLanguage: .english)
+        let ru = LanguageManager(defaultLanguage: .russian)
+
+        for category in AppShortcutCategory.allCases {
+            let enTitle = AppStrings.Settings.shortcutCategoryTitle(category, manager: en)
+            let ruTitle = AppStrings.Settings.shortcutCategoryTitle(category, manager: ru)
+            #expect(!enTitle.isEmpty)
+            #expect(!ruTitle.isEmpty)
+            #expect(!enTitle.hasPrefix("settings.shortcuts."))
+            #expect(!ruTitle.hasPrefix("settings.shortcuts."))
+            #expect(enTitle != ruTitle)
+            #expect(ruTitle.range(of: Tokens.cyrillicPattern, options: .regularExpression) != nil)
+        }
+
+        for command in AppShortcutCommandID.allCases {
+            let enTitle = AppStrings.Settings.shortcutCommandTitle(command, manager: en)
+            let ruTitle = AppStrings.Settings.shortcutCommandTitle(command, manager: ru)
+            #expect(!enTitle.isEmpty)
+            #expect(!ruTitle.isEmpty)
+            #expect(!enTitle.hasPrefix("settings.shortcuts."))
+            #expect(!ruTitle.hasPrefix("settings.shortcuts."))
+            #expect(enTitle != ruTitle)
+            #expect(ruTitle.range(of: Tokens.cyrillicPattern, options: .regularExpression) != nil)
+        }
+    }
 }

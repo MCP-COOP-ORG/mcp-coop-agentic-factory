@@ -59,8 +59,8 @@ package struct TabbedCardItem<ID: Hashable & Sendable>: Identifiable, Sendable {
     }
 }
 
-/// Универсальный составной паттерн с папочными Liquid Glass вкладками (сверху или снизу), управляемый как через внешний
-/// `Binding`, так и автономно.
+/// Универсальный составной паттерн с папочными Liquid Glass вкладками (сверху или снизу), управляемый через внешний
+/// `Binding`.
 package struct TabbedCardContainer<
     ID: Hashable & Sendable,
     Content: View,
@@ -68,11 +68,9 @@ package struct TabbedCardContainer<
     BottomBar: View,
     LeadingGutter: View
 >: View {
-    @State private var internalSelectedTab: ID?
     @State private var tabWidths: [ID: CGFloat] = [:]
 
-    private let externalSelection: Binding<ID>?
-    private let initialSelection: ID?
+    private let selection: Binding<ID>
     private let items: [TabbedCardItem<ID>]
     private let tabPlacement: TabbedCardTabPlacement
     private let surfaceConfig: TabbedCardSurfaceConfig
@@ -84,23 +82,9 @@ package struct TabbedCardContainer<
     private let leadingGutter: (ID) -> LeadingGutter
     private let content: (ID) -> Content
 
-    private var activeSelection: ID? {
-        externalSelection?.wrappedValue
-            ?? internalSelectedTab
-            ?? Self.defaultEdgeTabID(in: items, placement: tabPlacement)
-    }
-
-    package static func defaultEdgeTabID(
-        in items: [TabbedCardItem<ID>],
-        placement: TabbedCardTabPlacement
-    ) -> ID? {
-        placement.isLeading ? items.first?.id : items.last?.id
-    }
-
     private init(
         items: [TabbedCardItem<ID>],
-        initialSelection: ID?,
-        externalSelection: Binding<ID>?,
+        selection: Binding<ID>,
         tabPlacement: TabbedCardTabPlacement,
         surfaceConfig: TabbedCardSurfaceConfig,
         barVisibility: TabbedCardBarVisibility<ID>,
@@ -112,10 +96,7 @@ package struct TabbedCardContainer<
         content: @escaping (ID) -> Content
     ) {
         self.items = items
-        self.initialSelection = initialSelection
-        self.externalSelection = externalSelection
-        let resolvedInitial = initialSelection ?? Self.defaultEdgeTabID(in: items, placement: tabPlacement)
-        self._internalSelectedTab = State(initialValue: resolvedInitial)
+        self.selection = selection
         self.tabPlacement = tabPlacement
         self.surfaceConfig = surfaceConfig
         self.barVisibility = barVisibility
@@ -127,36 +108,7 @@ package struct TabbedCardContainer<
         self.content = content
     }
 
-    /// Автономный инициализатор без левого гаттера (обратная совместимость).
-    package init(
-        items: [TabbedCardItem<ID>],
-        initialSelection: ID? = nil,
-        tabPlacement: TabbedCardTabPlacement = .topLeading,
-        surfaceConfig: TabbedCardSurfaceConfig = .sepia,
-        barVisibility: TabbedCardBarVisibility<ID> = .automatic,
-        innerHorizontalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
-        innerVerticalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
-        @ViewBuilder topBar: @escaping (ID) -> TopBar,
-        @ViewBuilder bottomBar: @escaping (ID) -> BottomBar,
-        @ViewBuilder content: @escaping (ID) -> Content
-    ) where LeadingGutter == EmptyView {
-        self.init(
-            items: items,
-            initialSelection: initialSelection,
-            externalSelection: nil,
-            tabPlacement: tabPlacement,
-            surfaceConfig: surfaceConfig,
-            barVisibility: barVisibility,
-            innerHorizontalPadding: innerHorizontalPadding,
-            innerVerticalPadding: innerVerticalPadding,
-            topBar: topBar,
-            bottomBar: bottomBar,
-            leadingGutter: { _ in EmptyView() },
-            content: content
-        )
-    }
-
-    /// Управляемый инициализатор без левого гаттера (обратная совместимость).
+    /// Управляемый инициализатор без левого гаттера.
     package init(
         items: [TabbedCardItem<ID>],
         selection: Binding<ID>,
@@ -171,8 +123,7 @@ package struct TabbedCardContainer<
     ) where LeadingGutter == EmptyView {
         self.init(
             items: items,
-            initialSelection: selection.wrappedValue,
-            externalSelection: selection,
+            selection: selection,
             tabPlacement: tabPlacement,
             surfaceConfig: surfaceConfig,
             barVisibility: barVisibility,
@@ -191,8 +142,7 @@ package struct TabbedCardContainer<
     ) -> TabbedCardContainer<ID, Content, TopBar, BottomBar, G> {
         TabbedCardContainer<ID, Content, TopBar, BottomBar, G>(
             items: items,
-            initialSelection: initialSelection,
-            externalSelection: externalSelection,
+            selection: selection,
             tabPlacement: tabPlacement,
             surfaceConfig: surfaceConfig,
             barVisibility: barVisibility,
@@ -206,9 +156,7 @@ package struct TabbedCardContainer<
     }
 
     package var body: some View {
-        if let currentTab = activeSelection {
-            bodyContent(for: currentTab)
-        }
+        bodyContent(for: selection.wrappedValue)
     }
 
     private func bodyContent(for currentTab: ID) -> some View {
@@ -347,11 +295,7 @@ package struct TabbedCardContainer<
     }
 
     private func selectTab(_ id: ID) {
-        if let externalSelection {
-            externalSelection.wrappedValue = id
-        } else {
-            internalSelectedTab = id
-        }
+        selection.wrappedValue = id
     }
 
     private func interactiveTabRow(currentTab: ID) -> some View {

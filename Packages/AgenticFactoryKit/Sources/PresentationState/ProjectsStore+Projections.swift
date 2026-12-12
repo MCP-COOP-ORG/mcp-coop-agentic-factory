@@ -248,6 +248,36 @@ package extension ProjectsStore {
         nextActiveSessionID(preferringProjectID: nil, excluding: nil)
     }
 
+    /// Возвращает упорядоченный список идентификаторов всех активных (неархивных) сессий в каноническом порядке
+    /// каталога.
+    func orderedActiveSessionIDs() -> [UUID] {
+        var ordered: [UUID] = []
+        var seen: Set<UUID> = []
+        let appendUnique: ([AgentSessionManifest]) -> Void = { items in
+            for item in items where seen.insert(item.sessionID).inserted {
+                ordered.append(item.sessionID)
+            }
+        }
+        appendUnique(standalonePinnedSessions(matching: ""))
+        appendUnique(standaloneActiveSessions(matching: ""))
+        for project in sortedProjects(matching: "") {
+            appendUnique(sortedProjectSessions(for: project.id, isArchived: false, matching: ""))
+        }
+        return ordered
+    }
+
+    /// Возвращает идентификатор соседней активной сессии для навигации вперёд/назад с клампингом границ списка.
+    func adjacentActiveSessionID(step: Int) -> UUID? {
+        let ordered = orderedActiveSessionIDs()
+        guard !ordered.isEmpty else { return nil }
+        guard let selectedSessionID,
+              let currentIndex = ordered.firstIndex(of: selectedSessionID) else {
+            return step >= 0 ? ordered.first : ordered.last
+        }
+        let targetIndex = min(ordered.count - 1, max(0, currentIndex + step))
+        return ordered[targetIndex]
+    }
+
     func nextActiveSessionID(preferringProjectID preferredProjectID: UUID?, excluding excludedID: UUID?) -> UUID? {
         let candidates = sessions.filter { !$0.isArchived && $0.sessionID != excludedID }
         if let preferredProjectID {

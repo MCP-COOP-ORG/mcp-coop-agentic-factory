@@ -5,61 +5,6 @@
 
 import Foundation
 
-// MARK: - Категории и идентификаторы команд
-
-/// Логическая группа команд в разделе настроек горячих клавиш.
-package enum AppShortcutCategory: String, Codable, CaseIterable, Sendable, Equatable, Hashable, Identifiable {
-    case navigation
-
-    package var id: String {
-        rawValue
-    }
-}
-
-/// Канонический реестр глобальных команд приложения, поддерживающих переназначение клавиш.
-package enum AppShortcutCommandID: String, Codable, CaseIterable, Sendable, Equatable, Hashable, Identifiable {
-    case newConversation
-    case newProject
-    case focusSearch
-    case togglePinSession
-    case toggleArchiveSession
-
-    package var id: String {
-        rawValue
-    }
-
-    package var category: AppShortcutCategory {
-        switch self {
-        case .newConversation, .newProject, .focusSearch, .togglePinSession, .toggleArchiveSession:
-            .navigation
-        }
-    }
-
-    package var requiresSelectedSession: Bool {
-        switch self {
-        case .togglePinSession, .toggleArchiveSession:
-            true
-        case .newConversation, .newProject, .focusSearch:
-            false
-        }
-    }
-
-    package var defaultChords: [KeyboardShortcutChord] {
-        switch self {
-        case .newConversation:
-            [KeyboardShortcutChord(key: "n", modifiers: [.command])]
-        case .newProject:
-            [KeyboardShortcutChord(key: "n", modifiers: [.shift, .command])]
-        case .focusSearch:
-            [KeyboardShortcutChord(key: "f", modifiers: [.command])]
-        case .togglePinSession:
-            [KeyboardShortcutChord(key: "p", modifiers: [.option, .command])]
-        case .toggleArchiveSession:
-            [KeyboardShortcutChord(key: "a", modifiers: [.option, .command])]
-        }
-    }
-}
-
 // MARK: - Модификаторы и валидация сочетаний
 
 /// Независимое от фреймворка представление клавиши-модификатора в каноническом порядке macOS.
@@ -126,6 +71,16 @@ package struct KeyboardShortcutChord: Codable, Sendable, Equatable, Hashable {
         static let displaySeparator = " + "
         static let reservedCommandOnlyKeys: Set<String> = ["q", "h", "m", "c", "v", "x", "a", "z"]
         static let reservedShiftCommandKeys: Set<String> = ["z"]
+        static let reservedSystemChords: Set<KeyboardShortcutChord> = [
+            KeyboardShortcutChord(key: KeyboardShortcutSpecialKey.space.rawValue, modifiers: [.command]),
+            KeyboardShortcutChord(key: "f", modifiers: [.control, .command]),
+            KeyboardShortcutChord(key: "q", modifiers: [.control, .command]),
+            KeyboardShortcutChord(key: "d", modifiers: [.option, .command]),
+            KeyboardShortcutChord(key: "m", modifiers: [.option, .command]),
+            KeyboardShortcutChord(key: "3", modifiers: [.shift, .command]),
+            KeyboardShortcutChord(key: "4", modifiers: [.shift, .command]),
+            KeyboardShortcutChord(key: "5", modifiers: [.shift, .command])
+        ]
     }
 
     package let key: String
@@ -153,6 +108,10 @@ package struct KeyboardShortcutChord: Codable, Sendable, Equatable, Hashable {
             return .reservedSystemShortcut
         }
         if modifierSet == [.shift, .command], Tokens.reservedShiftCommandKeys.contains(key) {
+            return .reservedSystemShortcut
+        }
+        let normalizedChord = KeyboardShortcutChord(key: key, modifiers: modifiers)
+        if Tokens.reservedSystemChords.contains(normalizedChord) {
             return .reservedSystemShortcut
         }
         return nil

@@ -120,6 +120,7 @@ public struct WorkbenchRootView: View {
             trailingSidebar: {
                 TabbedCardContainer(
                     items: WorkbenchTrailingSidebarTab.cardItems(manager: manager),
+                    selection: $navigation.trailingSidebarTab,
                     tabPlacement: .topLeading,
                     innerHorizontalPadding: TabbedCardMetrics.sidebarInnerPadding,
                     innerVerticalPadding: TabbedCardMetrics.sidebarInnerPadding

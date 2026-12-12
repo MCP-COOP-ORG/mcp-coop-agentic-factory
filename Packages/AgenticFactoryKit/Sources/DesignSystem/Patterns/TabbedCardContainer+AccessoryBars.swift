@@ -28,30 +28,6 @@ package nonisolated struct TabbedCardBarVisibility<ID: Hashable & Sendable>: Sen
 }
 
 package extension TabbedCardContainer where TopBar == EmptyView, BottomBar == EmptyView, LeadingGutter == EmptyView {
-    /// Автономный инициализатор без дополнительных панелей контролов.
-    init(
-        items: [TabbedCardItem<ID>],
-        initialSelection: ID? = nil,
-        tabPlacement: TabbedCardTabPlacement = .topLeading,
-        surfaceConfig: TabbedCardSurfaceConfig = .sepia,
-        innerHorizontalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
-        innerVerticalPadding: CGFloat = TabbedCardMetrics.innerContentPadding,
-        @ViewBuilder content: @escaping (ID) -> Content
-    ) {
-        self.init(
-            items: items,
-            initialSelection: initialSelection,
-            tabPlacement: tabPlacement,
-            surfaceConfig: surfaceConfig,
-            barVisibility: .automatic,
-            innerHorizontalPadding: innerHorizontalPadding,
-            innerVerticalPadding: innerVerticalPadding,
-            topBar: { _ in EmptyView() },
-            bottomBar: { _ in EmptyView() },
-            content: content
-        )
-    }
-
     /// Управляемый инициализатор с `Binding<ID>` без дополнительных панелей контролов.
     init(
         items: [TabbedCardItem<ID>],

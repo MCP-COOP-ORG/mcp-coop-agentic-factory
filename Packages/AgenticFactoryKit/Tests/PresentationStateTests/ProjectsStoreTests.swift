@@ -254,6 +254,70 @@ struct ProjectsStoreTests {
         #expect(store.projects.first?.maxDelegationDepth == AgentToolTokens.minDelegationDepth)
     }
 
+    @Test
+    func `adjacentActiveSessionID navigates canonical active list with boundary clamping and skips archived`() {
+        let emptyStore = ProjectsStore()
+        #expect(emptyStore.adjacentActiveSessionID(step: 1) == nil)
+        #expect(emptyStore.adjacentActiveSessionID(step: -1) == nil)
+
+        let projectID = UUID()
+        let project = ProjectResourceConfig(
+            id: projectID,
+            name: "NavProject",
+            rootDirectoryURL: URL(fileURLWithPath: "/tmp/nav-project", isDirectory: true)
+        )
+        let pinnedScratch = AgentSessionManifest(
+            sessionID: UUID(),
+            title: "Pinned Scratch",
+            updatedAt: Date(timeIntervalSince1970: 100),
+            authority: PresentationPreviewSeeds.makeScratchAuthority(sessionID: UUID()),
+            isPinned: true
+        )
+        let regularScratch = AgentSessionManifest(
+            sessionID: UUID(),
+            title: "Regular Scratch",
+            updatedAt: Date(timeIntervalSince1970: 200),
+            authority: PresentationPreviewSeeds.makeScratchAuthority(sessionID: UUID())
+        )
+        let projectSession = AgentSessionManifest(
+            sessionID: UUID(),
+            title: "Project Chat",
+            updatedAt: Date(timeIntervalSince1970: 300),
+            authority: PresentationPreviewSeeds.makeProjectAuthority(sessionID: UUID(), project: project),
+            projectID: projectID
+        )
+        let archivedSession = AgentSessionManifest(
+            sessionID: UUID(),
+            title: "Archived Chat",
+            updatedAt: Date(timeIntervalSince1970: 400),
+            authority: PresentationPreviewSeeds.makeScratchAuthority(sessionID: UUID()),
+            isArchived: true
+        )
+
+        let store = ProjectsStore(
+            initialSnapshot: ProjectsCatalogSnapshot(
+                projects: [project],
+                sessions: [archivedSession, regularScratch, projectSession, pinnedScratch]
+            )
+        )
+
+        // При отсутствии выбора: шаг вперёд выбирает первую активную (pinned), шаг назад — последнюю (project).
+        #expect(store.adjacentActiveSessionID(step: 1) == pinnedScratch.sessionID)
+        #expect(store.adjacentActiveSessionID(step: -1) == projectSession.sessionID)
+
+        store.selectSession(pinnedScratch.sessionID)
+        #expect(store.adjacentActiveSessionID(step: -1) == pinnedScratch.sessionID)
+        #expect(store.adjacentActiveSessionID(step: 1) == regularScratch.sessionID)
+
+        store.selectSession(regularScratch.sessionID)
+        #expect(store.adjacentActiveSessionID(step: 1) == projectSession.sessionID)
+        #expect(store.adjacentActiveSessionID(step: -1) == pinnedScratch.sessionID)
+
+        store.selectSession(projectSession.sessionID)
+        #expect(store.adjacentActiveSessionID(step: 1) == projectSession.sessionID)
+        #expect(store.adjacentActiveSessionID(step: -1) == regularScratch.sessionID)
+    }
+
     private func makeScratchSession(
         id: UUID,
         title: String,

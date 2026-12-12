@@ -55,6 +55,17 @@ package struct ContextGraphWidget: View {
             isUntrackedPopoverPresented = false
             cameraCommand = ContextGraphCameraCommand(action: .fitToScreen)
         }
+        .onChange(of: orchestrationStore.contextGraphState.cameraShortcutCommand) { _, command in
+            guard let command else { return }
+            switch command.kind {
+            case .zoomIn:
+                cameraCommand = ContextGraphCameraCommand(action: .zoomIn)
+            case .zoomOut:
+                cameraCommand = ContextGraphCameraCommand(action: .zoomOut)
+            case .fitToScreen:
+                cameraCommand = ContextGraphCameraCommand(action: .fitToScreen)
+            }
+        }
     }
 
     private func graphContent(graph: ContextGraphSnapshot) -> some View {

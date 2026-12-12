@@ -1,12 +1,16 @@
 // ABOUTME: AppComposition/WorkbenchShortcutsAndNavigation.swift
-// ROLE: Навигационное состояние слотов WorkbenchShell, команды системного меню и единый исполнитель глобальных шорткатов.
-// BOUNDARIES: Узкая public-граница только для WorkbenchSidebarCommands; все мутации состояния идут через сторы и WorkbenchEventDispatcher.
-// CONTEXT: Изолирует маршрутизацию вкладок и обработку глобальных горячих клавиш от композиции UI в WorkbenchRootView по принципу SRP.
+// ROLE: Навигационное состояние слотов WorkbenchShell, команды системного меню, доступность и вторичные хоткеи.
+// BOUNDARIES: Узкая public-граница только для WorkbenchSidebarCommands; все мутации делегируются в WorkbenchShortcutCommandExecutor.
+// CONTEXT: Изолирует маршрутизацию вкладок, меню macOS и хост дополнительных сочетаний клавиш от композиции UI.
 
 public import SwiftUI
 import DesignSystem
 import Domain
 import PresentationState
+
+private enum NavigationAvailabilityTokens {
+    static let probeStep = 1
+}
 
 /// Реактивное состояние слотов и активных вкладок оболочки `WorkbenchShell` (SSOT для UI и глобальных команд).
 @Observable
@@ -14,6 +18,7 @@ final class WorkbenchShellNavigationState {
     var layout = WorkbenchLayoutState()
     var leadingSidebarTab: WorkbenchLeadingSidebarTab = .projects
     var centerMainTab: WorkbenchCenterMainTab = .chat
+    var trailingSidebarTab: WorkbenchTrailingSidebarTab = .changes
     var pendingSearchFocus = false
 
     init() {}
@@ -22,6 +27,20 @@ final class WorkbenchShellNavigationState {
         layout.isLeftSidebarOpen = true
         leadingSidebarTab = .conversations
         centerMainTab = .chat
+    }
+
+    func toggleLeadingSidebarTab() {
+        layout.isLeftSidebarOpen = true
+        leadingSidebarTab = (leadingSidebarTab == .projects) ? .conversations : .projects
+    }
+
+    func selectCenterTab(_ tab: WorkbenchCenterMainTab) {
+        centerMainTab = tab
+    }
+
+    func selectInspectorTab(_ tab: WorkbenchTrailingSidebarTab) {
+        layout.isRightSidebarOpen = true
+        trailingSidebarTab = tab
     }
 
     func requestSearchFocus(handler: any NavigationSearchCommandHandling?) {
@@ -41,8 +60,126 @@ final class WorkbenchShellNavigationState {
     }
 }
 
-/// Команды меню приложения для создания диалогов/проектов, поиска (`⌘F`) и быстрых действий с активной сессией.
+/// Единые правила доступности команд горячих клавиш для системного меню и дополнительных сочетаний.
+@MainActor
+enum WorkbenchShortcutCommandAvailability {
+    static func isDisabled(_ command: AppShortcutCommandID, container: AppEnvironmentContainer) -> Bool {
+        if command.requiresSelectedSession, container.workbench.projects.selectedSession == nil {
+            return true
+        }
+        switch command.category {
+        case .navigation:
+            return isNavigationDisabled(command, container: container)
+        case .workspace:
+            return isWorkspaceDisabled(command, container: container)
+        case .agent:
+            return isAgentDisabled(command, container: container)
+        case .codeAndTerminal:
+            return isCodeAndTerminalDisabled(command, container: container)
+        case .tools:
+            return isToolsDisabled(command, container: container)
+        }
+    }
+
+    private static func isNavigationDisabled(
+        _ command: AppShortcutCommandID,
+        container: AppEnvironmentContainer
+    ) -> Bool {
+        let projects = container.workbench.projects
+        switch command {
+        case .selectPreviousConversation:
+            let target = projects.adjacentActiveSessionID(step: -NavigationAvailabilityTokens.probeStep)
+            return target == nil || target == projects.selectedSessionID
+        case .selectNextConversation:
+            let target = projects.adjacentActiveSessionID(step: NavigationAvailabilityTokens.probeStep)
+            return target == nil || target == projects.selectedSessionID
+        default:
+            return false
+        }
+    }
+
+    private static func isWorkspaceDisabled(
+        _ command: AppShortcutCommandID,
+        container: AppEnvironmentContainer
+    ) -> Bool {
+        switch command {
+        case .openActiveProjectSettings:
+            container.workbench.projects.activeProjectID == nil
+        default:
+            false
+        }
+    }
+
+    private static func isAgentDisabled(
+        _ command: AppShortcutCommandID,
+        container: AppEnvironmentContainer
+    ) -> Bool {
+        let workbench = container.workbench
+        switch command {
+        case .cancelActiveTurn:
+            return !workbench.chatSession.isTurnInFlight
+        case .cascadeStopAgents:
+            return !workbench.chatSession.isTurnInFlight && !workbench.orchestration.isPipelineActive
+        case .toggleRaceMode:
+            return !workbench.promptComposer.isProjectWorkspaceActive
+        default:
+            return false
+        }
+    }
+
+    private static func isCodeAndTerminalDisabled(
+        _ command: AppShortcutCommandID,
+        container: AppEnvironmentContainer
+    ) -> Bool {
+        let workbench = container.workbench
+        switch command {
+        case .openDiffViewer, .openCommitDialog:
+            return workbench.sourceControl.changedFiles.isEmpty
+        case .clearTerminalBuffer:
+            return workbench.promptComposer.bottomInputMode != .terminal
+        case .openInExternalIDE:
+            return workbench.settings.externalIDE == nil
+                || workbench.projects.selectedSession?.authority.rootDirectoryURL == nil
+        default:
+            return false
+        }
+    }
+
+    private static func isToolsDisabled(
+        _ command: AppShortcutCommandID,
+        container: AppEnvironmentContainer
+    ) -> Bool {
+        switch command {
+        case .contextGraphZoomIn, .contextGraphZoomOut, .contextGraphFitToScreen:
+            container.shellNavigation.centerMainTab != .context
+        default:
+            false
+        }
+    }
+}
+
+/// Системное меню приложения macOS с динамической привязкой всех 40 команд из `SettingsStore.keyboardShortcuts`.
 public struct WorkbenchSidebarCommands: Commands {
+    private static let settingsCommands: [AppShortcutCommandID] = [
+        .openSettings,
+        .openActiveProjectSettings
+    ]
+    private static let newItemCommands: [AppShortcutCommandID] = [
+        .newConversation,
+        .newProject
+    ]
+    private static let sidebarNavigationCommands: [AppShortcutCommandID] = [
+        .selectPreviousConversation,
+        .selectNextConversation,
+        .togglePinSession,
+        .toggleArchiveSession,
+        .toggleShowArchived,
+        .toggleLeadingSidebarTab
+    ]
+    private static let workspaceMenuCommands: [AppShortcutCommandID] = AppShortcutCommandID
+        .commands(in: .workspace)
+        .filter { $0 != .openSettings && $0 != .openActiveProjectSettings }
+
     @FocusedValue(\.navigationSearchHandler) private var searchHandler
     private let container: AppEnvironmentContainer
 
@@ -53,55 +190,70 @@ public struct WorkbenchSidebarCommands: Commands {
     public var body: some Commands {
         let manager = container.languageManager
         let shortcuts = container.workbench.settings.keyboardShortcuts
-        let hasSelectedSession = container.workbench.projects.selectedSession != nil
+
+        CommandGroup(replacing: .appSettings) {
+            ForEach(Self.settingsCommands) { command in
+                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
+            }
+        }
 
         CommandGroup(replacing: .newItem) {
-            shortcutMenuButton(
-                for: .newConversation,
-                manager: manager,
-                shortcuts: shortcuts,
-                hasSelectedSession: hasSelectedSession
-            )
-
-            shortcutMenuButton(
-                for: .newProject,
-                manager: manager,
-                shortcuts: shortcuts,
-                hasSelectedSession: hasSelectedSession
-            )
+            ForEach(Self.newItemCommands) { command in
+                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
+            }
         }
 
         CommandGroup(after: .textEditing) {
-            shortcutMenuButton(
-                for: .focusSearch,
-                manager: manager,
-                shortcuts: shortcuts,
-                hasSelectedSession: hasSelectedSession
-            )
-
+            shortcutMenuButton(for: .focusSearch, manager: manager, shortcuts: shortcuts)
             Divider()
+            ForEach(Self.sidebarNavigationCommands) { command in
+                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
+            }
+        }
 
-            shortcutMenuButton(
-                for: .togglePinSession,
-                manager: manager,
-                shortcuts: shortcuts,
-                hasSelectedSession: hasSelectedSession
-            )
+        categoryCommandMenu(
+            .workspace,
+            commands: Self.workspaceMenuCommands,
+            manager: manager,
+            shortcuts: shortcuts
+        )
+        categoryCommandMenu(
+            .agent,
+            commands: AppShortcutCommandID.commands(in: .agent),
+            manager: manager,
+            shortcuts: shortcuts
+        )
+        categoryCommandMenu(
+            .codeAndTerminal,
+            commands: AppShortcutCommandID.commands(in: .codeAndTerminal),
+            manager: manager,
+            shortcuts: shortcuts
+        )
+        categoryCommandMenu(
+            .tools,
+            commands: AppShortcutCommandID.commands(in: .tools),
+            manager: manager,
+            shortcuts: shortcuts
+        )
+    }
 
-            shortcutMenuButton(
-                for: .toggleArchiveSession,
-                manager: manager,
-                shortcuts: shortcuts,
-                hasSelectedSession: hasSelectedSession
-            )
+    private func categoryCommandMenu(
+        _ category: AppShortcutCategory,
+        commands: [AppShortcutCommandID],
+        manager: LanguageManager,
+        shortcuts: KeyboardShortcutConfiguration
+    ) -> some Commands {
+        CommandMenu(AppStrings.Settings.shortcutCategoryTitle(category, manager: manager)) {
+            ForEach(commands) { command in
+                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
+            }
         }
     }
 
     private func shortcutMenuButton(
         for command: AppShortcutCommandID,
         manager: LanguageManager,
-        shortcuts: KeyboardShortcutConfiguration,
-        hasSelectedSession: Bool
+        shortcuts: KeyboardShortcutConfiguration
     ) -> some View {
         Button(AppStrings.Settings.shortcutCommandTitle(command, manager: manager)) {
             WorkbenchShortcutCommandExecutor.execute(
@@ -111,42 +263,7 @@ public struct WorkbenchSidebarCommands: Commands {
             )
         }
         .keyboardShortcut(shortcuts.primaryChord(for: command)?.swiftUIKeyboardShortcut)
-        .disabled(command.requiresSelectedSession && !hasSelectedSession)
-    }
-}
-
-/// Единый исполнитель глобальных команд шорткатов (SSOT для системного меню и дополнительных сочетаний окна).
-enum WorkbenchShortcutCommandExecutor {
-    static func execute(
-        _ command: AppShortcutCommandID,
-        container: AppEnvironmentContainer,
-        searchHandler: any NavigationSearchCommandHandling?
-    ) {
-        switch command {
-        case .newConversation:
-            container.shellNavigation.focusNewConversation()
-            container.workbench.dispatcher.dispatch(.beginNewChatDraft(projectID: nil))
-        case .newProject:
-            Task { await container.workbench.projects.pickAndAddProject() }
-        case .focusSearch:
-            container.shellNavigation.requestSearchFocus(handler: searchHandler)
-        case .togglePinSession:
-            guard let session = container.workbench.projects.selectedSession else { return }
-            Task {
-                await container.workbench.projects.setSessionPinned(
-                    id: session.sessionID,
-                    isPinned: !session.isPinned
-                )
-            }
-        case .toggleArchiveSession:
-            guard let session = container.workbench.projects.selectedSession else { return }
-            Task {
-                await container.workbench.projects.setSessionArchived(
-                    id: session.sessionID,
-                    isArchived: !session.isArchived
-                )
-            }
-        }
+        .disabled(WorkbenchShortcutCommandAvailability.isDisabled(command, container: container))
     }
 }
 
@@ -157,10 +274,9 @@ struct WorkbenchSecondaryShortcutTriggersView: View {
 
     var body: some View {
         let shortcuts = container.workbench.settings.keyboardShortcuts
-        let hasSelectedSession = container.workbench.projects.selectedSession != nil
         ZStack {
             ForEach(AppShortcutCommandID.allCases) { command in
-                let isDisabled = command.requiresSelectedSession && !hasSelectedSession
+                let isDisabled = WorkbenchShortcutCommandAvailability.isDisabled(command, container: container)
                 ForEach(Array(shortcuts.secondaryChords(for: command).enumerated()), id: \.offset) { _, chord in
                     if let nativeShortcut = chord.swiftUIKeyboardShortcut {
                         Button(String()) {

@@ -224,6 +224,24 @@ package final class OrchestrationHarnessDeckState {
     }
 }
 
+/// Тип команды управления камерой графа контекста с клавиатуры.
+package enum ContextGraphCameraShortcutKind: Sendable, Equatable {
+    case zoomIn
+    case zoomOut
+    case fitToScreen
+}
+
+/// Монотонная команда управления камерой графа контекста для реакции через `.onChange`.
+package struct ContextGraphCameraShortcutCommand: Equatable, Sendable {
+    package let nonce: Int
+    package let kind: ContextGraphCameraShortcutKind
+
+    package init(nonce: Int, kind: ContextGraphCameraShortcutKind) {
+        self.nonce = nonce
+        self.kind = kind
+    }
+}
+
 /// Под-состояние графа контекста, линз фильтрации, фокуса и проецируемой сцены.
 @Observable
 package final class OrchestrationContextGraphViewState {
@@ -234,6 +252,7 @@ package final class OrchestrationContextGraphViewState {
     package var contextGraphLiveActivity: ContextGraphLiveActivityState
     package var projectedContextGraph: ContextGraphProjectedScene
     package var contextGraphViewportResetToken: Int
+    package var cameraShortcutCommand: ContextGraphCameraShortcutCommand?
 
     package init(
         contextGraph: ContextGraphSnapshot? = nil,
@@ -242,7 +261,8 @@ package final class OrchestrationContextGraphViewState {
         contextGraphLocalFocus: ContextGraphLocalFocus? = nil,
         contextGraphLiveActivity: ContextGraphLiveActivityState = .idle,
         projectedContextGraph: ContextGraphProjectedScene = .empty,
-        contextGraphViewportResetToken: Int = 0
+        contextGraphViewportResetToken: Int = 0,
+        cameraShortcutCommand: ContextGraphCameraShortcutCommand? = nil
     ) {
         self.contextGraph = contextGraph
         self.contextGraphLens = contextGraphLens
@@ -251,6 +271,7 @@ package final class OrchestrationContextGraphViewState {
         self.contextGraphLiveActivity = contextGraphLiveActivity
         self.projectedContextGraph = projectedContextGraph
         self.contextGraphViewportResetToken = contextGraphViewportResetToken
+        self.cameraShortcutCommand = cameraShortcutCommand
     }
 
     func resetTransientFocus() {

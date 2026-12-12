@@ -72,11 +72,23 @@ package struct SourceControlChangesWidget: View {
                 await sourceControlStore.scanChanges()
             }
         }
+        .onAppear {
+            consumePendingCommitPopoverIfNeeded()
+        }
         .onChange(of: projectsStore.selectedSessionID) { _, _ in
             isCommitPopoverPresented = false
         }
+        .onChange(of: sourceControlStore.commitPopoverNonce) { _, _ in
+            consumePendingCommitPopoverIfNeeded()
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AppAccessibilityIDs.SourceControl.changesRoot)
+    }
+
+    private func consumePendingCommitPopoverIfNeeded() {
+        if sourceControlStore.consumePendingCommitPopoverRequest() {
+            isCommitPopoverPresented = true
+        }
     }
 
     // MARK: - Верхняя строка фильтров и действий

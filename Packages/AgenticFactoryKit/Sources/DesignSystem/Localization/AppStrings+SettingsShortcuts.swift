@@ -23,12 +23,8 @@ package extension AppStrings.Settings {
         static let conflictBadgeFormat = "settings.shortcuts.conflictBadgeFormat"
         static let validationMissingModifier = "settings.shortcuts.validation.missingModifier"
         static let validationReservedSystem = "settings.shortcuts.validation.reservedSystem"
-        static let categoryNavigation = "settings.shortcuts.category.navigation"
-        static let commandNewConversation = "settings.shortcuts.command.newConversation"
-        static let commandNewProject = "settings.shortcuts.command.newProject"
-        static let commandFocusSearch = "settings.shortcuts.command.focusSearch"
-        static let commandTogglePinSession = "settings.shortcuts.command.togglePinSession"
-        static let commandToggleArchiveSession = "settings.shortcuts.command.toggleArchiveSession"
+        static let categoryPrefix = "settings.shortcuts.category."
+        static let commandPrefix = "settings.shortcuts.command."
     }
 
     static func shortcutsTabTitle(manager: LanguageManager? = nil) -> String {
@@ -102,27 +98,13 @@ package extension AppStrings.Settings {
         _ category: AppShortcutCategory,
         manager: LanguageManager? = nil
     ) -> String {
-        switch category {
-        case .navigation:
-            AppStrings.tr(ShortcutKeys.categoryNavigation, manager: manager)
-        }
+        AppStrings.tr("\(ShortcutKeys.categoryPrefix)\(category.rawValue)", manager: manager)
     }
 
     static func shortcutCommandTitle(
         _ command: AppShortcutCommandID,
         manager: LanguageManager? = nil
     ) -> String {
-        switch command {
-        case .newConversation:
-            AppStrings.tr(ShortcutKeys.commandNewConversation, manager: manager)
-        case .newProject:
-            AppStrings.tr(ShortcutKeys.commandNewProject, manager: manager)
-        case .focusSearch:
-            AppStrings.tr(ShortcutKeys.commandFocusSearch, manager: manager)
-        case .togglePinSession:
-            AppStrings.tr(ShortcutKeys.commandTogglePinSession, manager: manager)
-        case .toggleArchiveSession:
-            AppStrings.tr(ShortcutKeys.commandToggleArchiveSession, manager: manager)
-        }
+        AppStrings.tr("\(ShortcutKeys.commandPrefix)\(command.rawValue)", manager: manager)
     }
 }

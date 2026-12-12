@@ -132,4 +132,32 @@ struct OrchestrationStoreContextGraphTests {
         #expect(store.contextGraphViewportResetToken == initialToken + 1)
         #expect(refreshCallCount == 1)
     }
+
+    @Test
+    func `requestContextGraphCamera publishes monotonic zoom and fit commands`() {
+        let store = OrchestrationStore(
+            activeSessionID: UUID(),
+            initialSnapshot: .previewSample
+        )
+
+        #expect(store.contextGraphState.cameraShortcutCommand == nil)
+
+        store.requestContextGraphCamera(.zoomIn)
+        #expect(store.contextGraphState.cameraShortcutCommand == ContextGraphCameraShortcutCommand(
+            nonce: 1,
+            kind: .zoomIn
+        ))
+
+        store.requestContextGraphCamera(.zoomOut)
+        #expect(store.contextGraphState.cameraShortcutCommand == ContextGraphCameraShortcutCommand(
+            nonce: 2,
+            kind: .zoomOut
+        ))
+
+        store.requestContextGraphCamera(.fitToScreen)
+        #expect(store.contextGraphState.cameraShortcutCommand == ContextGraphCameraShortcutCommand(
+            nonce: 3,
+            kind: .fitToScreen
+        ))
+    }
 }

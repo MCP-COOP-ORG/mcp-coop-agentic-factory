@@ -251,4 +251,36 @@ struct SourceControlStoreTests {
             }
         )
     }
+
+    @Test
+    func `requestOpenCommitPopover sets pending flag, resets blocking filter, and consumes once`() {
+        let emptyStore = SourceControlStore()
+        emptyStore.requestOpenCommitPopover()
+        #expect(emptyStore.hasPendingCommitPopoverRequest)
+        #expect(!emptyStore.consumePendingCommitPopoverRequest())
+        #expect(!emptyStore.hasPendingCommitPopoverRequest)
+
+        let modifiedFile = AgentChangedFileItem(
+            directoryPath: "Sources",
+            fileName: "App.swift",
+            kind: .modified,
+            addedLines: 4,
+            deletedLines: 1
+        )
+        let store = SourceControlStore(
+            initialSnapshot: SourceControlSnapshot(changedFiles: [modifiedFile], isGitRepository: true)
+        )
+        store.setChangeKindFilter(.deleted)
+        #expect(store.filteredChangedFiles.isEmpty)
+
+        store.requestOpenCommitPopover()
+        #expect(store.commitPopoverNonce == 1)
+        #expect(store.hasPendingCommitPopoverRequest)
+        #expect(store.selectedChangeKindFilter == nil)
+        #expect(store.filteredChangedFiles.count == 1)
+
+        #expect(store.consumePendingCommitPopoverRequest())
+        #expect(!store.hasPendingCommitPopoverRequest)
+        #expect(!store.consumePendingCommitPopoverRequest())
+    }
 }

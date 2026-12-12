@@ -179,45 +179,50 @@ private struct PromptComposerEditorHostView: View {
                     .allowsHitTesting(false)
             }
 
-            PromptNativeTextEditor(
-                text: composerStore.draftText,
-                cursorUTF16Offset: composerStore.cursorUTF16Offset,
-                isAutocompleteVisible: composerStore.isAutocompletePaletteVisible,
-                accessibilityID: AppAccessibilityIDs.PromptComposer.textEditor,
-                onTextAndCursorChange: { newText, caretOffset in
-                    composerStore.updateDraftText(newText, cursorUTF16Offset: caretOffset)
-                },
-                onCursorChange: { caretOffset in
-                    composerStore.updateCursorUTF16Offset(caretOffset)
-                },
-                onMoveUp: {
-                    composerStore.moveAutocompleteSelectionUp()
-                },
-                onMoveDown: {
-                    composerStore.moveAutocompleteSelectionDown()
-                },
-                onOpenSubmenu: {
-                    composerStore.openAutocompleteSubmenu()
-                },
-                onCloseSubmenu: {
-                    composerStore.closeAutocompleteSubmenu()
-                },
-                onConfirmAutocomplete: {
-                    composerStore.confirmAutocompleteSelection()
-                },
-                onDismissAutocomplete: {
-                    composerStore.dismissAutocompletePalette()
-                },
-                onSubmit: {
-                    guard composerStore.canSubmit else { return }
-                    dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
-                },
-                onDropTargetedChange: onDropTargetedChange,
-                onAttachPayloads: onAttachPayloads
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            nativeEditor
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var nativeEditor: some View {
+        PromptNativeTextEditor(
+            text: composerStore.draftText,
+            cursorUTF16Offset: composerStore.cursorUTF16Offset,
+            focusNonce: composerStore.editorFocusNonce,
+            isAutocompleteVisible: composerStore.isAutocompletePaletteVisible,
+            accessibilityID: AppAccessibilityIDs.PromptComposer.textEditor,
+            onTextAndCursorChange: { newText, caretOffset in
+                composerStore.updateDraftText(newText, cursorUTF16Offset: caretOffset)
+            },
+            onCursorChange: { caretOffset in
+                composerStore.updateCursorUTF16Offset(caretOffset)
+            },
+            onMoveUp: {
+                composerStore.moveAutocompleteSelectionUp()
+            },
+            onMoveDown: {
+                composerStore.moveAutocompleteSelectionDown()
+            },
+            onOpenSubmenu: {
+                composerStore.openAutocompleteSubmenu()
+            },
+            onCloseSubmenu: {
+                composerStore.closeAutocompleteSubmenu()
+            },
+            onConfirmAutocomplete: {
+                composerStore.confirmAutocompleteSelection()
+            },
+            onDismissAutocomplete: {
+                composerStore.dismissAutocompletePalette()
+            },
+            onSubmit: {
+                guard composerStore.canSubmit else { return }
+                dispatcher?.dispatch(.submitCurrentPrompt(sessionID: chatSession.activeSessionID))
+            },
+            onDropTargetedChange: onDropTargetedChange,
+            onAttachPayloads: onAttachPayloads
+        )
     }
 }
 

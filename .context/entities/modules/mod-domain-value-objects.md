@@ -25,6 +25,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AgentToolTokens.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AnchoredMyersDiff.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AppProfilePreferences.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AppShortcutCommandRegistry.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/BrowserHandoffModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/BrowserViewportAndTelemetryModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ComposerTriggerScanner.swift"
@@ -73,7 +74,7 @@ relations:
 Immutable Sendable value types modeling cognitive graph transitions, tool JSON schemas, unified diffs, Anchored Myers diffing, and token telemetry.
 
 ## 1. Architectural Role
-- Defines structural types for `Thinking`/`Decision`/`Execution` routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diffing, Zero-Trust sandbox policies/quotas (`SandboxResourceQuota`, `WorkspaceCapability`, `SessionBlobReference`), visual steering boundaries (`ContextSteeringScope`, `ContextNodeAccessMode` with deterministic `frozen > readOnly > writable` precedence, canonical path deduplication, and tail `<mission_steering_scope>` XML), intent-linked diff review (`DiffArchitecturalImpact`, `DiffFileAttribution`, `DiffIntentMetadata`, `DiffHunkRejectionFeedback`), browser viewport/telemetry (`BrowserViewportPreset`, `BrowserPageTelemetrySnapshot`), customizable keyboard shortcuts (`KeyboardShortcutConfiguration`, `KeyboardShortcutChord`, `AppShortcutCommandID`, `KeyboardShortcutValidationIssue` with macOS reserved-key protection and conflict detection), and user profile preferences.
+- Defines structural types for `Thinking`/`Decision`/`Execution` routing, 5-contour KV-cache analytics, ReAct tool schemas, lifecycle hook events, Patience-anchored Myers diffing, Zero-Trust sandbox policies/quotas (`SandboxResourceQuota`, `WorkspaceCapability`, `SessionBlobReference`), visual steering boundaries (`ContextSteeringScope`, `ContextNodeAccessMode` with deterministic `frozen > readOnly > writable` precedence, canonical path deduplication, and tail `<mission_steering_scope>` XML), intent-linked diff review (`DiffArchitecturalImpact`, `DiffFileAttribution`, `DiffIntentMetadata`, `DiffHunkRejectionFeedback`), browser viewport/telemetry (`BrowserViewportPreset`, `BrowserPageTelemetrySnapshot`), customizable keyboard shortcuts (`AppShortcutCategory`, `AppShortcutCommandID` 40-command registry across 5 categories, `KeyboardShortcutConfiguration`, `KeyboardShortcutChord`, `KeyboardShortcutValidationIssue` with extended macOS reserved-key protection and conflict detection), and user profile preferences.
 - Supplies deterministic formatting tokens, structured Markdown block parsing (`ConversationContentParser`: headings, paragraphs, lists, blockquotes, thematic breaks, code fences), LCS line-diff statistics (`ConversationContentParser+LineDiff`), and structural comparison primitives shared across runtime and inspector stores.
 
 ## 2. Hard Invariants & Boundaries

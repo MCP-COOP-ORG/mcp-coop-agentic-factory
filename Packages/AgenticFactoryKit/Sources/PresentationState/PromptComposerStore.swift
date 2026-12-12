@@ -128,6 +128,7 @@ package final class PromptComposerStore: SessionScopedStore {
     package internal(set) var openSubmenuCategory: AtMentionCategoryKind?
     package internal(set) var highlightedSubmenuIndex: Int = 0
     package internal(set) var keyboardScrollNonce: Int = 0
+    package internal(set) var editorFocusNonce: Int = 0
     package internal(set) var selectedMentions: [AtMentionAttachment]
     package internal(set) var attachments: [ComposerAttachmentDraft] {
         didSet { updateSubmissionState() }

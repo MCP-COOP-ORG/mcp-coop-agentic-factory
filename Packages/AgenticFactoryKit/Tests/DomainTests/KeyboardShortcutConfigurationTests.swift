@@ -10,27 +10,42 @@ import Testing
 @Suite("Keyboard Shortcut Configuration")
 struct KeyboardShortcutConfigurationTests {
     @Test
-    func `Дефолтные сочетания для всех 5 команд валидны и не конфликтуют между собой`() {
+    func `Дефолтные сочетания для всех 40 команд валидны и не конфликтуют между собой`() {
         let config = KeyboardShortcutConfiguration.defaultValue
         #expect(!config.hasAnyOverrides)
+        #expect(AppShortcutCategory.allCases.count == 5)
+        #expect(AppShortcutCommandID.allCases.count == 40)
         #expect(config.primaryChord(for: .newConversation) == KeyboardShortcutChord(key: "n", modifiers: [.command]))
         #expect(config.primaryChord(for: .newProject) == KeyboardShortcutChord(key: "n", modifiers: [.shift, .command]))
         #expect(config.primaryChord(for: .focusSearch) == KeyboardShortcutChord(key: "f", modifiers: [.command]))
-        #expect(config.primaryChord(for: .togglePinSession) == KeyboardShortcutChord(
-            key: "p",
+        #expect(config.primaryChord(for: .openSettings) == KeyboardShortcutChord(key: ",", modifiers: [.command]))
+        #expect(config.primaryChord(for: .toggleLeftSidebar) == KeyboardShortcutChord(key: "b", modifiers: [.command]))
+        #expect(config.primaryChord(for: .toggleRightSidebar) == KeyboardShortcutChord(
+            key: "b",
             modifiers: [.option, .command]
         ))
-        #expect(config.primaryChord(for: .toggleArchiveSession) == KeyboardShortcutChord(
-            key: "a",
-            modifiers: [.option, .command]
+        #expect(config.primaryChord(for: .contextGraphFitToScreen) == KeyboardShortcutChord(
+            key: "0",
+            modifiers: [.command]
         ))
 
+        var allDefaultChords: Set<KeyboardShortcutChord> = []
+        var categorizedCommandsCount = 0
+        for category in AppShortcutCategory.allCases {
+            categorizedCommandsCount += AppShortcutCommandID.commands(in: category).count
+        }
+        #expect(categorizedCommandsCount == AppShortcutCommandID.allCases.count)
+
         for command in AppShortcutCommandID.allCases {
-            for chord in config.chords(for: command) {
+            let chords = config.chords(for: command)
+            #expect(!chords.isEmpty)
+            for chord in chords {
                 #expect(chord.validate() == nil)
                 #expect(config.conflictingCommands(for: chord, excluding: command).isEmpty)
+                allDefaultChords.insert(chord)
             }
         }
+        #expect(allDefaultChords.count == AppShortcutCommandID.allCases.count)
     }
 
     @Test
@@ -50,6 +65,20 @@ struct KeyboardShortcutConfigurationTests {
         let redoShortcut = KeyboardShortcutChord(key: "z", modifiers: [.shift, .command])
         #expect(redoShortcut.validate() == .reservedSystemShortcut)
 
+        let protectedSystemChords: [KeyboardShortcutChord] = [
+            KeyboardShortcutChord(key: KeyboardShortcutSpecialKey.space.rawValue, modifiers: [.command]),
+            KeyboardShortcutChord(key: "f", modifiers: [.control, .command]),
+            KeyboardShortcutChord(key: "q", modifiers: [.control, .command]),
+            KeyboardShortcutChord(key: "d", modifiers: [.option, .command]),
+            KeyboardShortcutChord(key: "m", modifiers: [.option, .command]),
+            KeyboardShortcutChord(key: "3", modifiers: [.shift, .command]),
+            KeyboardShortcutChord(key: "4", modifiers: [.shift, .command]),
+            KeyboardShortcutChord(key: "5", modifiers: [.shift, .command])
+        ]
+        for protectedChord in protectedSystemChords {
+            #expect(protectedChord.validate() == .reservedSystemShortcut)
+        }
+
         let customValid = KeyboardShortcutChord(key: "k", modifiers: [.option, .command])
         #expect(customValid.validate() == nil)
         #expect(customValid.formattedDisplay == "⌥ + ⌘ + K")
@@ -58,7 +87,11 @@ struct KeyboardShortcutConfigurationTests {
         #expect(spaceChord.displayKeySymbol == "␣")
         #expect(AppShortcutCommandID.togglePinSession.requiresSelectedSession)
         #expect(AppShortcutCommandID.toggleArchiveSession.requiresSelectedSession)
+        #expect(AppShortcutCommandID.openDiffViewer.requiresSelectedSession)
+        #expect(AppShortcutCommandID.openLiveBrowser.requiresSelectedSession)
         #expect(!AppShortcutCommandID.newConversation.requiresSelectedSession)
+        #expect(!AppShortcutCommandID.openSettings.requiresSelectedSession)
+        #expect(!AppShortcutCommandID.toggleAppearanceTheme.requiresSelectedSession)
     }
 
     @Test

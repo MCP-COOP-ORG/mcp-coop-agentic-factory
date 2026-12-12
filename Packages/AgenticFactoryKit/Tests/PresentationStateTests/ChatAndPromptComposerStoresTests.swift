@@ -454,4 +454,26 @@ struct ChatAndPromptComposerStoresTests {
         await store.loadTimeline(sessionID: sessionA)
         #expect(store.activeStickyMode?.commandKind == .grillMe)
     }
+
+    @Test
+    func `PromptComposerStore cycles permission modes with MicroVM gating and increments editorFocusNonce`() {
+        let store = PromptComposerStore()
+        #expect(store.editorFocusNonce == 0)
+        store.requestEditorFocus()
+        store.requestEditorFocus()
+        #expect(store.editorFocusNonce == 2)
+
+        // Без готового Micro-VM .turbo пропускается: defaultMode -> requestReview -> defaultMode.
+        #expect(store.localPermissionMode == .defaultMode)
+        store.cycleLocalPermissionMode(isMicroVMReady: false)
+        #expect(store.localPermissionMode == .requestReview)
+        store.cycleLocalPermissionMode(isMicroVMReady: false)
+        #expect(store.localPermissionMode == .defaultMode)
+
+        // При готовом Micro-VM в цикл включается .turbo.
+        store.cycleLocalPermissionMode(isMicroVMReady: true)
+        #expect(store.localPermissionMode == .turbo)
+        store.cycleLocalPermissionMode(isMicroVMReady: true)
+        #expect(store.localPermissionMode == .requestReview)
+    }
 }

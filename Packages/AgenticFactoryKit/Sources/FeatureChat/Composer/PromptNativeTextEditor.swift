@@ -18,6 +18,7 @@ struct PromptNativeTextEditor: NSViewRepresentable {
 
     let text: String
     let cursorUTF16Offset: Int?
+    let focusNonce: Int
     let isAutocompleteVisible: Bool
     let accessibilityID: String
     let onTextAndCursorChange: (String, Int) -> Void
@@ -93,6 +94,7 @@ struct PromptNativeTextEditor: NSViewRepresentable {
             context.coordinator.lastAccessibilityID = accessibilityID
             textView.setAccessibilityIdentifier(accessibilityID)
         }
+        applyFocusIfNeeded(to: textView, coordinator: context.coordinator)
 
         guard !textView.hasMarkedText() else { return }
 
@@ -112,6 +114,22 @@ struct PromptNativeTextEditor: NSViewRepresentable {
             if currentRange.length == 0, currentRange.location != clamped {
                 textView.setSelectedRange(NSRange(location: clamped, length: 0))
             }
+        }
+    }
+
+    private func applyFocusIfNeeded(to textView: PromptComposerTextView, coordinator: Coordinator) {
+        guard focusNonce > 0, coordinator.lastFocusNonce != focusNonce else { return }
+        coordinator.lastFocusNonce = focusNonce
+        // Безопасно: NSView.window помечено unowned(unsafe) в AppKit SDK (SE-0458).
+        if let window = unsafe textView.window {
+            window.makeFirstResponder(textView)
+            return
+        }
+        let targetNonce = focusNonce
+        Task { @MainActor [weak textView, weak coordinator] in
+            guard let textView, let coordinator, coordinator.lastFocusNonce == targetNonce else { return }
+            // Безопасно: NSView.window помечено unowned(unsafe) в AppKit SDK (SE-0458).
+            unsafe textView.window?.makeFirstResponder(textView)
         }
     }
 
@@ -159,6 +177,7 @@ struct PromptNativeTextEditor: NSViewRepresentable {
         var lastThemeID: String?
         var lastSyncedText = ""
         var lastAccessibilityID: String?
+        var lastFocusNonce = 0
 
         init(parent: PromptNativeTextEditor) {
             self.parent = parent

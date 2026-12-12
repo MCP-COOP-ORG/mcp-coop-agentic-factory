@@ -14283,6 +14283,40 @@
         }
       }
     },
+    "settings.shortcuts.category.agent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent & Prompt"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Агент и промпт"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.category.codeAndTerminal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code & Terminal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код и терминал"
+          }
+        }
+      }
+    },
     "settings.shortcuts.category.navigation": {
       "extractionState": "manual",
       "localizations": {
@@ -14296,6 +14330,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "Навигация"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.category.tools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tools & Context"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инструменты и граф"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.category.workspace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workspace & Panels"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Окно и вкладки"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.attachComposerFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach Files to Prompt"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прикрепить файлы к промпту"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.cancelActiveTurn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Agent Generation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить генерацию агента"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.cascadeStopAgents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cascade Stop All Agents"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каскадная остановка всех агентов"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.clearTerminalBuffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Terminal Buffer"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить буфер терминала"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.contextGraphFitToScreen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context Graph: Fit to Screen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Граф контекста: вместить в экран"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.contextGraphZoomIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context Graph: Zoom In"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Граф контекста: приблизить"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.contextGraphZoomOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context Graph: Zoom Out"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Граф контекста: отдалить"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.cyclePermissionMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycle Permission Mode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить режим разрешений"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.focusPromptComposer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus Prompt Input"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фокус на поле промпта"
           }
         }
       }
@@ -14351,6 +14572,329 @@
         }
       }
     },
+    "settings.shortcuts.command.openActiveProjectSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active Project Settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки текущего проекта"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.openCommitDialog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Git Commit Dialog"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть диалог коммита Git"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.openDiffViewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Changes Diff"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть просмотр изменений (Diff)"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.openInExternalIDE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in External IDE"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть проект во внешнем IDE"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.openLiveBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Live Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть встроенный браузер"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.openSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть настройки"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.refreshActivePanel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh Active Panel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить активную панель"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectCenterTabChat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat Tab"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладка «Чат»"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectCenterTabContext": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context Graph Tab"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладка «Граф контекста»"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectCenterTabHarness": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harness Tab"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладка «Оснастка»"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectCenterTabPipeline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pipeline Tab"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладка «Конвейер»"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectCenterTabTelemetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telemetry Tab"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладка «Телеметрия»"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectInspectorTabArtifacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspector: Artifacts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инспектор: Артефакты"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectInspectorTabChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspector: Changes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инспектор: Изменения"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectInspectorTabLogs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inspector: Logs"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инспектор: Логи"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectNextConversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Conversation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующий диалог"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.selectPreviousConversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Conversation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущий диалог"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.swapSidebars": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap Sidebars"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поменять сайдбары местами"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.toggleAppearanceTheme": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Light / Dark Theme"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переключить светлую и тёмную тему"
+          }
+        }
+      }
+    },
     "settings.shortcuts.command.toggleArchiveSession": {
       "extractionState": "manual",
       "localizations": {
@@ -14368,6 +14912,57 @@
         }
       }
     },
+    "settings.shortcuts.command.toggleBottomTerminal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Prompt / Terminal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переключить промпт и терминал"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.toggleLeadingSidebarTab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Projects / Conversations"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переключить Проекты / Диалоги"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.toggleLeftSidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Left Sidebar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать / скрыть левый сайдбар"
+          }
+        }
+      }
+    },
     "settings.shortcuts.command.togglePinSession": {
       "extractionState": "manual",
       "localizations": {
@@ -14381,6 +14976,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Закрепить / открепить диалог"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.toggleRaceMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Race Mode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переключить режим гонки (Race Mode)"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.toggleRightSidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Right Inspector"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать / скрыть правый инспектор"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.toggleShowArchived": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show / Hide Archived"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать / скрыть архив"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.command.toggleVoiceInput": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice Input (Dictation)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голосовой ввод (диктовка)"
           }
         }
       }
