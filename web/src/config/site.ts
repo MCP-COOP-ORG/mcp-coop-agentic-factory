@@ -1,7 +1,8 @@
 /**
  * SSOT Site Configuration — MCP COOP · Agentic Factory
- * Update `siteUrl`, `release.dmgUrl`, `youtube.demoVideoId`, or `socials` here
- * and the entire site (CTA buttons, SEO canonical/hreflang, JSON-LD, llms.txt) updates automatically.
+ * Single source of truth for production domain (`https://mcpcoop.org`), release links,
+ * OpenGraph social cards, founder metadata, and license URLs across Astro, Starlight,
+ * JSON-LD `@graph`, `robots.txt`, and `llms.txt`.
  */
 
 export type Locale = "en" | "ru";
@@ -22,10 +23,11 @@ export interface ReleaseConfig {
   /** Set the direct .dmg URL to automatically switch the primary hero CTA from GitHub to Download. */
   dmgUrl: string | null;
   requirements: string;
+  quickBuildCommand: string;
 }
 
 export interface YouTubeConfig {
-  /** Paste the 11-character YouTube video ID (e.g. "dQw4w9WgXcQ") once uploaded. */
+  /** Paste the 11-character YouTube video ID once uploaded to auto-enable the walkthrough player. */
   demoVideoId: string | null;
   demoTitle: Record<Locale, string>;
   demoDurationIso: string;
@@ -34,15 +36,23 @@ export interface YouTubeConfig {
 export const SITE_CONFIG = {
   brandName: "MCP COOP",
   brandSubtitle: "Agentic Factory",
-  fullTitle: "MCP COOP — Agentic Factory for macOS",
-  /** Switch to "https://mcp-coop.org" when custom domain is connected. */
-  siteUrl: "https://mcp-coop-87866.web.app",
-  futureDomain: "https://mcp-coop.org",
+  fullTitle: "MCP COOP — Native macOS Agentic Workbench & MCP Client",
+  siteUrl: "https://mcpcoop.org",
   defaultLocale: "en" as Locale,
   locales: ["en", "ru"] as const,
 
   githubRepo: "MCP-COOP-ORG/mcp-coop-agentic-factory",
   githubBranch: "main",
+
+  founder: {
+    name: "Vitali Shpakowski",
+    url: "https://shpakowski.github.io/",
+  },
+
+  license: {
+    name: "MCP Coop Source-Available & Free Use License",
+    url: "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/blob/main/LICENSE.md",
+  },
 
   socials: {
     github: "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory",
@@ -58,28 +68,37 @@ export const SITE_CONFIG = {
     version: null,
     dmgUrl: null,
     requirements: "macOS 26.0+ · Apple Silicon · Swift 6.4",
+    quickBuildCommand:
+      "git clone https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory.git && cd mcp-coop-agentic-factory && make ship-open",
   } satisfies ReleaseConfig,
 
   youtube: {
     demoVideoId: null,
     demoTitle: {
       en: "MCP COOP — Product Walkthrough & Multi-Agent Tutorial",
-      ru: "MCP COOP — Обзор продукта и туториал по работе с агентами",
+      ru: "MCP COOP — Обзор продукта и работа с мультиагентной средой",
     },
     demoDurationIso: "PT6M",
   } satisfies YouTubeConfig,
 
   logos: {
+    faviconIco: "/favicon.ico",
     mark: "/icons/logo-mark.svg",
-    light: "/icons/logo-mark.svg",
-    dark: "/icons/logo-mark.svg",
-    favicon: "/favicon.ico",
-    ogImage: "/icons/logo-dark.png",
+    pngFallback: "/icons/logo-dark.png",
+    ogLanding: {
+      en: "/og/og-en.png",
+      ru: "/og/og-ru.png",
+    },
+    ogDocs: {
+      en: "/og/og-docs-en.png",
+      ru: "/og/og-docs-ru.png",
+    },
   },
 } as const;
 
 export function getLocalizedPath(locale: Locale, path = "/"): string {
-  const clean = path.startsWith("/") ? path : `/${path}`;
+  const withLead = path.startsWith("/") ? path : `/${path}`;
+  const clean = withLead.endsWith("/") ? withLead : `${withLead}/`;
   if (locale === SITE_CONFIG.defaultLocale) {
     return clean;
   }

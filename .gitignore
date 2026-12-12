@@ -56,6 +56,7 @@ web/.astro/
 web/src/content/docs/
 web/public/llms.txt
 web/public/llms-full.txt
+web/public/ru/llms.txt
 web/public/ru/llms-full.txt
 web/public/docs-raw/
 web/public/search-index-*.json
