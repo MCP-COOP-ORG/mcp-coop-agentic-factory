@@ -54,6 +54,8 @@ export interface LandingCopy {
     advantages: HeroAdvantageItem[];
     primaryCtaGithub: string;
     primaryCtaDmg: string;
+    dmgChip: string;
+    dmgFootnote: string;
     secondaryCtaDocs: string;
   };
   walkthrough: {
@@ -119,7 +121,9 @@ export const LANDING_COPY: Record<Locale, LandingCopy> = {
         },
       ],
       primaryCtaGithub: "View on GitHub",
-      primaryCtaDmg: "Download for macOS (.dmg)",
+      primaryCtaDmg: "Download",
+      dmgChip: "Apple Silicon",
+      dmgFootnote: "Beta release · Signed & notarized by Apple · macOS 26.0+",
       secondaryCtaDocs: "Read the Docs",
     },
     walkthrough: {
@@ -324,7 +328,9 @@ export const LANDING_COPY: Record<Locale, LandingCopy> = {
         },
       ],
       primaryCtaGithub: "Открыть на GitHub",
-      primaryCtaDmg: "Скачать для macOS (.dmg)",
+      primaryCtaDmg: "Скачать",
+      dmgChip: "Apple Silicon",
+      dmgFootnote: "Бета-версия · Подписано и нотаризовано Apple · macOS 26.0+",
       secondaryCtaDocs: "Документация",
     },
     walkthrough: {

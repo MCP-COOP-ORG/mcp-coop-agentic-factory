@@ -65,8 +65,9 @@ export const SITE_CONFIG = {
   } satisfies SocialLinks,
 
   release: {
-    version: null,
-    dmgUrl: null,
+    version: "0.9.0-beta",
+    dmgUrl:
+      "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.0-beta/MCP-COOP-0.9.0-beta.dmg",
     requirements: "macOS 26.0+ · Apple Silicon · Swift 6.4",
     quickBuildCommand:
       "git clone https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory.git && cd mcp-coop-agentic-factory && make ship-open",

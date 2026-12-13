@@ -22,10 +22,7 @@ const enHref = getLocalizedPath("en", "/");
 const ruHref = getLocalizedPath("ru", "/");
 const docsHomeHref = getLocalizedPath(locale, "/docs/");
 const hasDmg = Boolean(SITE_CONFIG.release.dmgUrl);
-const primaryCtaHref = SITE_CONFIG.release.dmgUrl ?? SITE_CONFIG.socials.github;
-const primaryCtaLabel = hasDmg
-  ? `${copy.hero.primaryCtaDmg}${SITE_CONFIG.release.version ? ` v${SITE_CONFIG.release.version}` : ""}`
-  : copy.hero.primaryCtaGithub;
+const releaseVersion = SITE_CONFIG.release.version;
 
 const panelIcons: IconName[] = ["layout", "layers", "terminal", "code"];
 const faqSeoItems = getFaqSeoItems(locale);
@@ -192,21 +189,48 @@ const faqSeoItems = getFaqSeoItems(locale);
                   }
                 </ul>
 
-                <div class="hero__actions">
-                  <a
-                    href={primaryCtaHref}
-                    class="btn btn--primary"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Icon name="github" size={16} />
-                    <span>{primaryCtaLabel}</span>
-                  </a>
+                <div class="hero__cta-stack">
+                  {
+                    hasDmg && SITE_CONFIG.release.dmgUrl && (
+                      <div class="hero__download-block">
+                        <p class="hero__download-note">
+                          <span class="hero__download-star" aria-hidden="true">*</span>
+                          {releaseVersion
+                            ? copy.hero.dmgFootnote.replace(
+                                locale === "ru" ? "Бета-версия" : "Beta release",
+                                locale === "ru" ? `Бета-версия v${releaseVersion}` : `Beta v${releaseVersion}`,
+                              )
+                            : copy.hero.dmgFootnote}
+                        </p>
+                        <a
+                          href={SITE_CONFIG.release.dmgUrl}
+                          class="btn btn--apple"
+                          download
+                        >
+                          <Icon name="apple" size={19} class="btn--apple__icon" />
+                          <span class="btn--apple__label">{copy.hero.primaryCtaDmg}</span>
+                          <span class="btn--apple__chip">{copy.hero.dmgChip}</span>
+                        </a>
+                      </div>
+                    )
+                  }
 
-                  <a href={docsHomeHref} class="btn btn--secondary">
-                    <Icon name="book" size={16} />
-                    <span>{copy.hero.secondaryCtaDocs}</span>
-                  </a>
+                  <div class="hero__actions">
+                    <a
+                      href={SITE_CONFIG.socials.github}
+                      class:list={["btn", hasDmg ? "btn--secondary" : "btn--primary"]}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="github" size={16} />
+                      <span>{copy.hero.primaryCtaGithub}</span>
+                    </a>
+
+                    <a href={docsHomeHref} class="btn btn--secondary">
+                      <Icon name="book" size={16} />
+                      <span>{copy.hero.secondaryCtaDocs}</span>
+                    </a>
+                  </div>
                 </div>
               </div>
 

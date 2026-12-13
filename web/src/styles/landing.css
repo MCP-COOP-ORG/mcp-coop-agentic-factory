@@ -461,6 +461,78 @@ a {
   border-color: var(--border-hover);
 }
 
+/* Industry-standard Apple Silicon primary download button (high-contrast monochrome Apple HIG) */
+.btn--apple {
+  min-height: 48px;
+  padding: 0 1.25rem;
+  gap: 0.65rem;
+  border-radius: 10px;
+  font-size: 0.96rem;
+  font-weight: 660;
+  letter-spacing: -0.01em;
+  background: #141920;
+  color: #f7f8fa;
+  border: 1px solid rgba(20, 25, 32, 0.9);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 4px 12px rgba(20, 25, 32, 0.16);
+  transition:
+    background-color var(--duration-fast) var(--ease-apple),
+    border-color var(--duration-fast) var(--ease-apple),
+    box-shadow var(--duration-fast) var(--ease-apple);
+}
+
+.btn--apple:hover {
+  background: #1e2631;
+  border-color: rgba(11, 114, 106, 0.55);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.22) inset,
+    0 0 0 3px rgba(11, 114, 106, 0.16),
+    0 10px 24px rgba(20, 25, 32, 0.26);
+}
+
+.btn--apple__icon {
+  flex-shrink: 0;
+  margin-top: -2px;
+}
+
+.btn--apple__chip {
+  position: relative;
+  margin-left: 0.2rem;
+  padding-left: 0.68rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 560;
+  letter-spacing: 0.005em;
+  color: rgba(247, 248, 250, 0.9);
+  border-left: 1px solid rgba(247, 248, 250, 0.34);
+  line-height: 1.1;
+}
+
+:root[data-theme="dark"] .btn--apple {
+  background: #edf3f8;
+  color: #0e161e;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 1px 0 #ffffff inset,
+    0 6px 18px rgba(0, 0, 0, 0.32),
+    0 0 0 1px rgba(100, 176, 214, 0.16);
+}
+
+:root[data-theme="dark"] .btn--apple:hover {
+  background: #ffffff;
+  border-color: rgba(100, 176, 214, 0.85);
+  box-shadow:
+    0 1px 0 #ffffff inset,
+    0 0 0 3px rgba(100, 176, 214, 0.24),
+    0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .btn--apple__chip {
+  color: rgba(14, 22, 30, 0.86);
+  border-left-color: rgba(14, 22, 30, 0.28);
+}
+
 /* ─── LAYER 1: HERO (Full-Width Centered Header + Balanced Advantages/Blueprint Split Below) ─── */
 .hero-plate {
   padding: clamp(2.2rem, 4.2vw, 3.1rem) var(--sheet-pad-x) clamp(1.9rem, 3.6vw, 2.75rem);
@@ -559,6 +631,36 @@ a {
 .hero-advantages__body strong {
   color: var(--text-primary);
   font-weight: 680;
+}
+
+.hero__cta-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.hero__download-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.hero__download-note {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+  opacity: 0.9;
+}
+
+.hero__download-star {
+  color: var(--status-error);
+  font-weight: 700;
+  margin-right: 0.25rem;
 }
 
 .hero__actions {
