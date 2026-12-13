@@ -1,0 +1,247 @@
+#!/usr/bin/env zsh
+#
+#  release-dmg.sh
+#  MCP COOP (AgenticFactoryApp)
+#  Сборка Release-версии, подпись Developer ID Application, стилизация Blueprint .dmg,
+#  нотаризация через Apple Notary Service, стэйплинг тикета и проверка Gatekeeper.
+#
+
+set -euo pipefail
+
+readonly SCRIPT_DIR="${0:A:h}"
+readonly PROJECT_ROOT="${SCRIPT_DIR:h}"
+readonly PROJECT_PATH="${PROJECT_ROOT}/agentic-factory.xcodeproj"
+readonly SCHEME_NAME="AgenticFactoryApp-Release"
+readonly BUILD_CONFIGURATION="Release"
+readonly APP_BUNDLE_NAME="MCP COOP.app"
+readonly VOLUME_NAME="MCP COOP"
+
+readonly TEAM_ID="${MCP_COOP_TEAM_ID:-JWFD5NR436}"
+readonly SIGN_IDENTITY="${MCP_COOP_SIGN_IDENTITY:-Developer ID Application: Aliaksandr Khramtsou (JWFD5NR436)}"
+readonly NOTARY_PROFILE="${MCP_COOP_NOTARY_PROFILE:-mcp-coop-notary}"
+
+VERSION="0.9.0-beta"
+OUTPUT_DIR="${PROJECT_ROOT}/dist"
+APP_PATH_OVERRIDE=""
+SKIP_NOTARIZE=false
+OPEN_DMG=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --version)
+      VERSION="${2:?--version requires a value}"
+      shift 2
+      ;;
+    --output-dir)
+      OUTPUT_DIR="${2:?--output-dir requires a value}"
+      shift 2
+      ;;
+    --app-path)
+      APP_PATH_OVERRIDE="${2:?--app-path requires a value}"
+      shift 2
+      ;;
+    --skip-notarize)
+      SKIP_NOTARIZE=true
+      shift
+      ;;
+    --open)
+      OPEN_DMG=true
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: $0 [--version 0.9.0-beta] [--output-dir dist] [--app-path /path/to/MCP COOP.app] [--skip-notarize] [--open]"
+      exit 0
+      ;;
+    *)
+      echo "✖ Unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+readonly WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mcp-coop-dmg.XXXXXX")"
+readonly DERIVED_DATA_PATH="${MCP_COOP_DMG_DERIVED_DATA:-${PROJECT_ROOT}/.build/dmg-derived-data}"
+readonly STAGE_DIR="${WORK_DIR}/stage"
+readonly RW_DMG_PATH="${WORK_DIR}/MCP-COOP-rw.dmg"
+readonly BG_TIFF_PATH="${WORK_DIR}/background.tiff"
+readonly FINAL_DMG_PATH="${OUTPUT_DIR}/MCP-COOP-${VERSION}.dmg"
+
+MOUNT_DEV=""
+MOUNT_DIR=""
+
+cleanup() {
+  if [[ -n "${MOUNT_DEV}" ]]; then
+    hdiutil detach "${MOUNT_DEV}" -quiet 2>/dev/null || hdiutil detach "${MOUNT_DEV}" -force -quiet 2>/dev/null || true
+  fi
+  rm -rf "${WORK_DIR}"
+}
+trap cleanup EXIT INT TERM
+
+mkdir -p "${OUTPUT_DIR}" "${STAGE_DIR}"
+
+if [[ -n "${APP_PATH_OVERRIDE}" ]]; then
+  BUILT_APP_PATH="${APP_PATH_OVERRIDE}"
+  echo "▸ [1/7] Используем готовый бандл: ${BUILT_APP_PATH}"
+  echo "▸ [2/7] Проверка подписи готового бандла..."
+  codesign --verify --deep --strict --verbose=2 "${BUILT_APP_PATH}"
+else
+  BUILT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/${BUILD_CONFIGURATION}/${APP_BUNDLE_NAME}"
+  echo "▸ [1/7] Сборка ${APP_BUNDLE_NAME} (v${VERSION}, arm64 Release, кэш DerivedData)..."
+  xcodebuild \
+    -project "${PROJECT_PATH}" \
+    -scheme "${SCHEME_NAME}" \
+    -configuration "${BUILD_CONFIGURATION}" \
+    -destination "platform=macOS,arch=arm64" \
+    -derivedDataPath "${DERIVED_DATA_PATH}" \
+    -skipPackagePluginValidation \
+    CODE_SIGNING_ALLOWED=NO \
+    MARKETING_VERSION="${VERSION}" \
+    build \
+    -quiet
+
+  if [[ ! -d "${BUILT_APP_PATH}" ]]; then
+    echo "✖ Собранный бандл не найден: ${BUILT_APP_PATH}" >&2
+    exit 1
+  fi
+
+  echo "▸ [2/7] Подпись бандла (Developer ID + Hardened Runtime + Timestamp)..."
+  readonly ENTITLEMENTS_PATH="${PROJECT_ROOT}/App/Resources/AgenticFactoryApp.entitlements"
+
+  # Подписываем вложенные бинарники/библиотеки, если они есть
+  find "${BUILT_APP_PATH}/Contents" -type f \( -name "*.dylib" -o -perm -111 \) ! -path "${BUILT_APP_PATH}/Contents/MacOS/*" | while read -r bin; do
+    if file "${bin}" | grep -q "Mach-O"; then
+      codesign --force --options runtime --timestamp --sign "${SIGN_IDENTITY}" "${bin}"
+    fi
+  done
+
+  # Подписываем сам .app с entitlements (Hardened Runtime + Virtualization + Audio Input)
+  codesign --force --options runtime --timestamp \
+    --entitlements "${ENTITLEMENTS_PATH}" \
+    --sign "${SIGN_IDENTITY}" \
+    "${BUILT_APP_PATH}"
+
+  codesign --verify --deep --strict --verbose=2 "${BUILT_APP_PATH}"
+  codesign -dv --verbose=2 "${BUILT_APP_PATH}" 2>&1 | grep -E "Authority|TeamIdentifier|Timestamp|flags=" || true
+fi
+
+echo "▸ [3/7] Генерация Retina-фона Blueprint (${VERSION})..."
+python3 "${SCRIPT_DIR}/render-dmg-background.py" \
+  --version "${VERSION}" \
+  --logo "${PROJECT_ROOT}/web/public/icons/welcome-blueprint.png" \
+  --output-tiff "${BG_TIFF_PATH}"
+
+echo "▸ [4/7] Подготовка стилизованного DMG-образа..."
+cp -R "${BUILT_APP_PATH}" "${STAGE_DIR}/"
+ln -s /Applications "${STAGE_DIR}/Applications"
+mkdir -p "${STAGE_DIR}/.background"
+cp "${BG_TIFF_PATH}" "${STAGE_DIR}/.background/background.tiff"
+
+readonly APP_ICNS_PATH="${BUILT_APP_PATH}/Contents/Resources/AppIcon.icns"
+if [[ -f "${APP_ICNS_PATH}" ]]; then
+  cp "${APP_ICNS_PATH}" "${STAGE_DIR}/.VolumeIcon.icns"
+fi
+
+# Вычисляем размер с запасом (+80 MB) для HFS+ и .DS_Store
+readonly STAGE_KB="$(du -sk "${STAGE_DIR}" | awk '{print $1}')"
+readonly DMG_MB="$(( (STAGE_KB / 1024) + 80 ))"
+
+hdiutil create \
+  -srcfolder "${STAGE_DIR}" \
+  -volname "${VOLUME_NAME}" \
+  -fs HFS+ \
+  -fsargs "-c c=64,a=16,e=16" \
+  -format UDRW \
+  -size "${DMG_MB}m" \
+  "${RW_DMG_PATH}" \
+  -quiet
+
+# Размонтируем любые уже открытые копии тома MCP COOP, чтобы не было коллизии имён (/Volumes/MCP COOP 1)
+for existing_vol in /Volumes/"${VOLUME_NAME}"*(N); do
+  hdiutil detach "${existing_vol}" -quiet 2>/dev/null || hdiutil detach "${existing_vol}" -force -quiet 2>/dev/null || true
+done
+
+readonly ATTACH_OUT="$(hdiutil attach -readwrite -noverify -noautoopen "${RW_DMG_PATH}")"
+MOUNT_DEV="$(echo "${ATTACH_OUT}" | awk '/^\/dev\// {print $1; exit}')"
+MOUNT_DIR="$(echo "${ATTACH_OUT}" | awk -F'\t' '/\/Volumes\// {print $NF; exit}')"
+readonly MOUNT_VOL_NAME="${MOUNT_DIR:t}"
+
+if [[ -z "${MOUNT_DIR}" || ! -d "${MOUNT_DIR}" ]]; then
+  echo "✖ Не удалось примонтировать временный образ DMG" >&2
+  exit 1
+fi
+
+# Активируем кастомную иконку тома (иконка приложения MCP COOP)
+if [[ -f "${MOUNT_DIR}/.VolumeIcon.icns" ]]; then
+  SetFile -c icnC "${MOUNT_DIR}/.VolumeIcon.icns"
+  SetFile -a V "${MOUNT_DIR}/.VolumeIcon.icns"
+  SetFile -a C "${MOUNT_DIR}"
+fi
+SetFile -a V "${MOUNT_DIR}/.background"
+
+echo "▸ [5/7] Настройка окна Finder (Blueprint 660×420, координаты иконок)..."
+osascript <<EOF
+tell application "Finder"
+  tell disk "${MOUNT_VOL_NAME}"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set the bounds of container window to {200, 140, 860, 588}
+    set viewOptions to the icon view options of container window
+    set arrangement of viewOptions to not arranged
+    set icon size of viewOptions to 108
+    set text size of viewOptions to 13
+    set background picture of viewOptions to file ".background:background.tiff"
+    set position of item "${APP_BUNDLE_NAME}" of container window to {185, 224}
+    set position of item "Applications" of container window to {475, 224}
+    close
+    open
+    update without registering applications
+    delay 2
+    close
+  end tell
+end tell
+EOF
+
+sync
+sleep 1
+hdiutil detach "${MOUNT_DEV}" -quiet
+MOUNT_DEV=""
+MOUNT_DIR=""
+
+rm -f "${FINAL_DMG_PATH}"
+hdiutil convert "${RW_DMG_PATH}" \
+  -format UDZO \
+  -imagekey zlib-level=9 \
+  -o "${FINAL_DMG_PATH}" \
+  -quiet
+
+echo "▸ [6/7] Подпись DMG (Developer ID Application + Timestamp)..."
+codesign --force --timestamp --sign "${SIGN_IDENTITY}" "${FINAL_DMG_PATH}"
+codesign --verify --verbose=2 "${FINAL_DMG_PATH}"
+
+if [[ "${SKIP_NOTARIZE}" == "false" ]]; then
+  echo "▸ [7/7] Нотаризация Apple Notary Service (профиль: ${NOTARY_PROFILE})..."
+  xcrun notarytool submit "${FINAL_DMG_PATH}" \
+    --keychain-profile "${NOTARY_PROFILE}" \
+    --wait
+
+  echo "▸ Стэйплинг тикета нотаризации и проверка Gatekeeper..."
+  xcrun stapler staple "${FINAL_DMG_PATH}"
+  xcrun stapler validate "${FINAL_DMG_PATH}"
+  spctl -a -vvv -t open --context context:primary-signature "${FINAL_DMG_PATH}"
+else
+  echo "▸ [7/7] Нотаризация пропущена (--skip-notarize)."
+fi
+
+readonly DMG_SIZE="$(du -h "${FINAL_DMG_PATH}" | awk '{print $1}')"
+readonly DMG_SHA256="$(shasum -a 256 "${FINAL_DMG_PATH}" | awk '{print $1}')"
+
+echo ""
+echo "✓ Готово: ${FINAL_DMG_PATH}"
+echo "  Размер:  ${DMG_SIZE}"
+echo "  SHA-256: ${DMG_SHA256}"
+
+if [[ "${OPEN_DMG}" == "true" ]]; then
+  open "${FINAL_DMG_PATH}"
+fi

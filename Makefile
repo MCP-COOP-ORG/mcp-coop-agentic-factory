@@ -4,7 +4,7 @@
 #  Единые команды разработки (Debug), автоформатирования, 6-контурной верификации (Verify) и поставки (Release / Ship)
 #
 
-.PHONY: prep format audit deadcode verify eval install run install-new run-new ship ship-open ui-test
+.PHONY: prep format audit deadcode verify eval install run install-new run-new ship ship-open dmg ui-test
 
 ## Подготовить компактный бриф, TOC и API-шапку модуля (пример: make prep MODULE=FeatureChat)
 prep:
@@ -47,6 +47,10 @@ ship: verify install
 
 ## Финальная сдача задачи с автозапуском: полный 6-контурный verify -> установка и старт /Applications/MCP COOP.app
 ship-open: verify run
+
+## Собрать подписанный и нотаризованный стилизованный .dmg (пример: make dmg VERSION=0.9.0-beta)
+dmg:
+	@./scripts/release-dmg.sh $(if $(VERSION),--version $(VERSION),) $(if $(OPEN),--open,)
 
 ## Запуск нативных macOS UI-тестов таргета UITests
 ui-test:

@@ -62,3 +62,11 @@ web/public/docs-raw/
 web/public/search-index-*.json
 .firebase/
 web/.firebase/
+
+## Release artifacts & signing secrets
+dist/
+*.dmg
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
