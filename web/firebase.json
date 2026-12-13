@@ -4,6 +4,23 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "trailingSlash": true,
     "cleanUrls": false,
+    "redirects": [
+      {
+        "source": "/en",
+        "destination": "/",
+        "type": 301
+      },
+      {
+        "source": "/en/",
+        "destination": "/",
+        "type": 301
+      },
+      {
+        "source": "/en/:rest*",
+        "destination": "/:rest*",
+        "type": 301
+      }
+    ],
     "headers": [
       {
         "source": "**",

@@ -3,9 +3,39 @@ import starlight from "@astrojs/starlight";
 import sitemap from "@astrojs/sitemap";
 import { SITE_CONFIG } from "./src/config/site";
 
+const EN_DOC_SLUGS = [
+  "01-workspace/workbench-and-themes",
+  "01-workspace/conveyor-chat",
+  "01-workspace/slash-commands-and-mentions",
+  "01-workspace/terminal-diff-and-diagnostics",
+  "02-agents-and-orchestration/cognitive-engine-loop-vs-graph",
+  "02-agents-and-orchestration/pipeline-and-subagents",
+  "02-agents-and-orchestration/live-browser",
+  "03-harness-and-mcp/harness-control-deck",
+  "03-harness-and-mcp/mcp-connectors",
+  "04-context-and-telemetry/context-graph-mission-map",
+  "04-context-and-telemetry/caching-quotas-and-telemetry",
+  "04-context-and-telemetry/model-readiness-and-evals",
+  "05-security-and-sandboxes/zero-trust-and-seatbelt",
+  "05-security-and-sandboxes/microvm-and-shadow-dry-run",
+  "05-security-and-sandboxes/audit-and-storage",
+  "06-settings-and-reference/unified-settings",
+  "06-settings-and-reference/keyboard-shortcuts-and-faq",
+  "07-developers/architecture-and-building",
+];
+
+const enDocRedirects = Object.fromEntries(
+  EN_DOC_SLUGS.map((slug) => [`/en/docs/${slug}/`, `/docs/${slug}/`]),
+);
+
 export default defineConfig({
   site: SITE_CONFIG.siteUrl,
   trailingSlash: "always",
+  redirects: {
+    "/en/": "/",
+    "/en/docs/": "/docs/",
+    ...enDocRedirects,
+  },
   integrations: [
     starlight({
       title: SITE_CONFIG.brandName,
@@ -98,7 +128,8 @@ export default defineConfig({
       ],
     }),
     sitemap({
-      filter: (page) => !page.endsWith("/404/") && !page.endsWith("/404.html"),
+      filter: (page) =>
+        !page.endsWith("/404/") && !page.endsWith("/404.html") && !new URL(page).pathname.startsWith("/en/"),
       i18n: {
         defaultLocale: "en",
         locales: {
