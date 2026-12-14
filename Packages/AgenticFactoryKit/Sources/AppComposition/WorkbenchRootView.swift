@@ -55,7 +55,10 @@ public struct WorkbenchRootView: View {
                 WorkbenchHeaderBreadcrumbsView()
             },
             headerTrailingAccessory: {
-                ToolbarUpdatePillView()
+                HStack(spacing: DSSpacing.xs) {
+                    ToolbarUpdatePillView()
+                    ToolbarFeedbackButtonView()
+                }
             },
             leadingSidebar: {
                 TabbedCardContainer(

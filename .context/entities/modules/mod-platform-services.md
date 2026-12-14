@@ -13,6 +13,8 @@ constraints: ["zero-swiftui-imports", "package-visibility-only"]
 allowed_deps: ["Sparkle"]
 tags: ["keychain-store", "speech-dictation", "desktop-integration"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/PlatformServices/Feedback/FeedbackScreenshotPicker.swift"
+  - "Packages/AgenticFactoryKit/Sources/PlatformServices/Feedback/FeedbackService.swift"
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/Keychain/KeychainSecItemBackend.swift"
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/Keychain/MacOSKeychainService+Async.swift"
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/Keychain/MacOSKeychainService.swift"
@@ -22,6 +24,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/WorkspaceSystem/WorkspaceSystemService.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/PlatformServicesTests/DomainBridgeAndKeychainTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PlatformServicesTests/FeedbackServiceTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PlatformServicesTests/WorkspaceAndSpeechServicesTests.swift"
 relations:
   - type: "USES"

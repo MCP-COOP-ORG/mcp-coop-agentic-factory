@@ -18,6 +18,8 @@ relations:
   - type: "CONTAINS"
     target: "[[mod-feature-settings-editors]]"
   - type: "CONTAINS"
+    target: "[[mod-feature-settings-feedback]]"
+  - type: "CONTAINS"
     target: "[[mod-feature-settings-models]]"
   - type: "CONTAINS"
     target: "[[mod-feature-settings-sandbox]]"

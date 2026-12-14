@@ -3,6 +3,7 @@
  *
  * Routes:
  *   POST /api/e            -> Records client events to Cloudflare Workers Analytics Engine
+ *   POST /api/feedback     -> In-app feedback proxy (Resend + Analytics Engine)
  *   GET  /download/latest  -> Records direct DMG download and 302-redirects to GitHub Release
  *   GET  /download/dmg     -> Alias for /download/latest
  *
@@ -22,21 +23,16 @@
  *   index1: event         (sampling key)
  */
 
-interface AnalyticsEngineDataPoint {
-  blobs?: string[];
-  doubles?: number[];
-  indexes?: string[];
-}
-
-interface AnalyticsEngineDataset {
-  writeDataPoint(event?: AnalyticsEngineDataPoint): void;
-}
+import { type AnalyticsEngineDataset, clampStr, handleFeedbackRequest } from "./feedback";
 
 interface Env {
   ANALYTICS: AnalyticsEngineDataset;
   ALLOWED_ORIGIN: string;
   RELEASE_VERSION: string;
   RELEASE_DMG_URL: string;
+  RESEND_API_KEY?: string;
+  FEEDBACK_TO_EMAIL?: string;
+  FEEDBACK_FROM_EMAIL?: string;
 }
 
 interface ClientEventPayload {
@@ -60,12 +56,6 @@ const ALLOWED_EVENTS = new Set([
   "doc_code_copy",
   "doc_mermaid_zoom",
 ]);
-
-function clampStr(value: unknown, maxLen: number, fallback = ""): string {
-  if (typeof value !== "string") return fallback;
-  const trimmed = value.trim();
-  return trimmed.length > maxLen ? trimmed.slice(0, maxLen) : trimmed;
-}
 
 function clampNum(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return 0;
@@ -111,7 +101,12 @@ export default {
     const os = detectOS(ua);
     const country = getCountry(request);
 
-    // 1. Direct DMG download redirect + server-side counting
+    // 1. In-app feedback proxy (Resend + Analytics Engine)
+    if (url.pathname === "/api/feedback") {
+      return handleFeedbackRequest(request, env, country, os);
+    }
+
+    // 2. Direct DMG download redirect + server-side counting
     if (request.method === "GET" && (url.pathname === "/download/latest" || url.pathname === "/download/dmg")) {
       const refHost = extractHost(request.headers.get("referer"));
       const utmSource = clampStr(url.searchParams.get("utm_source"), 48);
@@ -141,7 +136,7 @@ export default {
       });
     }
 
-    // 2. Client event ingestion endpoint
+    // 3. Client event ingestion endpoint
     if (url.pathname === "/api/e") {
       if (request.method === "OPTIONS") {
         return new Response(null, {

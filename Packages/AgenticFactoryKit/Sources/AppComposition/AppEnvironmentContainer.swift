@@ -10,6 +10,7 @@ package import Domain
 package import PresentationState
 internal import AppKit
 import FeatureTerminal
+import PlatformServices
 
 /// Корневой контейнер окружения приложения, связывающий фоновые сервисы и реактивные сторы.
 @Observable
@@ -164,6 +165,7 @@ public final class AppEnvironmentContainer {
                 initialSnapshot: makeInitialSettingsSnapshot(from: services),
                 port: LiveProjectsAndSettingsPorts.makeSettingsPort(services: services, coordinator: coordinator),
                 updatePort: makeAppUpdatePort(services: services),
+                feedbackPort: makeFeedbackPort(services: services),
                 initialUpdatePreferences: services.updateEngine.currentPreferences,
                 formatError: errorFormatter
             ),
@@ -246,6 +248,26 @@ public final class AppEnvironmentContainer {
             skipUpdate: { engine.skipUpdate() },
             applyPreferences: { engine.applyPreferences($0) },
             openChangelog: { _ = NSWorkspace.shared.open($0) }
+        )
+    }
+
+    private static func makeFeedbackPort(services: RuntimeServiceGraph) -> FeedbackActionPort {
+        let feedbackService = services.feedbackService
+        let profileStore = services.profileStore
+        return FeedbackActionPort(
+            submit: { draft throws(FeedbackSubmissionError) in
+                try await feedbackService.submit(draft)
+            },
+            collectDiagnostics: {
+                feedbackService.collectDiagnostics(
+                    localeCode: profileStore.languageCode.rawValue,
+                    themeLabel: profileStore.themeMode.rawValue
+                )
+            },
+            pickScreenshot: { FeedbackScreenshotPicker.pickFromDisk() },
+            pasteScreenshot: { FeedbackScreenshotPicker.readFromClipboard() },
+            loadSavedContact: { feedbackService.loadSavedContact() },
+            saveContact: { feedbackService.saveContact($0) }
         )
     }
 }

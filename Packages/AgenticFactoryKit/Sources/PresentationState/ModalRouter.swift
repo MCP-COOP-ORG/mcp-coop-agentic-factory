@@ -12,6 +12,7 @@ package typealias HarnessMCPServerDescriptor = MCPServerConfigurationDraft
 
 private enum ModalRouterTokens {
     static let settingsID = "modal.settings"
+    static let feedbackID = "modal.feedback"
     static let diffPrefix = "modal.diff."
     static let browserTakeoverPrefix = "modal.browser-takeover."
     static let shadowDryRunPrefix = "modal.shadow-dry-run."
@@ -33,6 +34,7 @@ package enum SettingsSection: Hashable, Sendable {
 /// Декларативный маршрут модального листа верхнего уровня рабочей среды.
 package enum WorkbenchModalDestination: Identifiable, Equatable {
     case settings(SettingsSection = .general)
+    case feedback
     case diffViewer(sessionID: UUID, initialFilePath: String?)
     case browserTakeover(sessionID: UUID)
     case shadowDryRunReview(sessionID: UUID)
@@ -41,6 +43,8 @@ package enum WorkbenchModalDestination: Identifiable, Equatable {
         switch self {
         case .settings:
             return ModalRouterTokens.settingsID
+        case .feedback:
+            return ModalRouterTokens.feedbackID
         case let .diffViewer(sessionID, initialFilePath):
             let suffix = initialFilePath ?? ""
             return ModalRouterTokens.diffPrefix + sessionID.uuidString + ModalRouterTokens.separator + suffix

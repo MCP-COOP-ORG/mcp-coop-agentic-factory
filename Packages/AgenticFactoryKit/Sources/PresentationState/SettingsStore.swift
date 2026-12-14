@@ -43,6 +43,7 @@ package final class SettingsStore {
 
     @ObservationIgnored let port: SettingsActionPort
     @ObservationIgnored let updatePort: AppUpdateActionPort
+    @ObservationIgnored package let feedbackPort: FeedbackActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
 
     package var models: [LLMModelDescriptor] {
@@ -53,6 +54,7 @@ package final class SettingsStore {
         initialSnapshot: SettingsSnapshot = .empty,
         port: SettingsActionPort = .noop,
         updatePort: AppUpdateActionPort = .noop,
+        feedbackPort: FeedbackActionPort = .noop,
         initialUpdatePreferences: AppUpdatePreferences = .defaultValue,
         currentAppVersion: AppUpdateCurrentVersion = .current(),
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
@@ -82,6 +84,7 @@ package final class SettingsStore {
         self.currentAppVersion = currentAppVersion
         self.port = port
         self.updatePort = updatePort
+        self.feedbackPort = feedbackPort
         self.formatError = formatError
     }
 

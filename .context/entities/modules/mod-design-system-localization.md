@@ -22,6 +22,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DomainErrors.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+DomainErrorsSystemFallbacks.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+EvalCases.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Feedback.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Harness.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ModelReadiness.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ModelsAndMCP.swift"

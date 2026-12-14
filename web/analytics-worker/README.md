@@ -1,14 +1,17 @@
 # MCP COOP Analytics Worker (Cloudflare Workers Analytics Engine)
 
 Минимальный cookieless Worker внутри Cloudflare:
-- `POST https://mcpcoop.org/api/e` — приём клиентских событий сайта (`pageview`, `download_dmg`, `copy_build_cmd`, `outbound_click`, `doc_read`, `doc_search`, `doc_search_empty`, `doc_code_copy`, `doc_mermaid_zoom`).
-- `GET https://mcpcoop.org/download/latest` — серверный подсчёт прямых скачиваний DMG (`download_dmg_direct`) + `302` редирект на GitHub Release.
+- `POST https://mcp-coop-analytics.mcpcoop-vitali.workers.dev/api/e` — приём клиентских событий сайта (`pageview`, `download_dmg`, `copy_build_cmd`, `outbound_click`, `doc_read`, `doc_search`, `doc_search_empty`, `doc_code_copy`, `doc_mermaid_zoom`).
+- `POST https://mcp-coop-analytics.mcpcoop-vitali.workers.dev/api/feedback` — приём обратной связи из `MCP COOP.app` (валидация, rate-limit, отправка письма через Resend с `reply_to` и вложением скриншота + запись события `app_feedback` в Analytics Engine).
+- `GET https://mcp-coop-analytics.mcpcoop-vitali.workers.dev/download/latest` — серверный подсчёт прямых скачиваний DMG (`download_dmg_direct`) + `302` редирект на GitHub Release.
 
 ## Деплой (2 команды)
 
 ```bash
 cd web/analytics-worker
 npx wrangler login
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put FEEDBACK_TO_EMAIL
 npx wrangler deploy
 ```
 
@@ -89,4 +92,21 @@ WHERE blob1 IN ('doc_search', 'doc_search_empty')
 GROUP BY event, query, locale
 ORDER BY searches DESC
 LIMIT 30
+```
+
+### 6. Отзывы из приложения по версиям и категориям
+```sql
+SELECT
+  blob8 AS app_version,
+  blob2 AS category,
+  blob3 AS locale,
+  blob4 AS country,
+  SUM(_sample_interval * double1) AS total,
+  SUM(_sample_interval * double2) AS with_screenshot
+FROM mcp_coop_events
+WHERE blob1 = 'app_feedback'
+  AND timestamp >= NOW() - INTERVAL '90' DAY
+GROUP BY app_version, category, locale, country
+ORDER BY app_version DESC, total DESC
+LIMIT 50
 ```

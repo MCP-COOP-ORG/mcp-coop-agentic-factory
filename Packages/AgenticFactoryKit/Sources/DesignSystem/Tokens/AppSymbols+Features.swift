@@ -99,6 +99,9 @@ package nonisolated extension AppSymbols {
     static let downloadCircle = "arrow.down.circle"
     static let network = "network"
     static let keyboard = "keyboard"
+    static let feedback = "bubble.left.and.text.bubble.right"
+    static let feedbackBug = "ladybug"
+    static let pasteClipboard = "doc.on.clipboard"
 
     // Контроль версий и диффы
     static let changeAdded = "a.square.fill"
@@ -142,6 +145,7 @@ package nonisolated extension AppSymbols {
         actorFilter, logsEmpty,
         chevronLeft, handRaised, desktopComputer, ipad, iphone, camera, playFill,
         key, externalAppPlaceholder, sliders, shieldCheck, downloadCircle, network, keyboard,
+        feedback, feedbackBug, pasteClipboard,
         push, binaryDocument, expandLines, approveCircle, discardCircle, diffRejectFeedback, flagCheckered
     ]
 }

@@ -37,6 +37,8 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>MDItemKeywords</key>
 	<string>MCP, COOP, AI, Agent, Agentic, Factory, Developer, IDE, Coding, Orchestrator</string>
+	<key>MCPCoopFeedbackEndpointURL</key>
+	<string>https://mcp-coop-analytics.mcpcoop-vitali.workers.dev/api/feedback</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>MCP COOP uses the microphone to transcribe your voice into agent prompts on-device.</string>
 	<key>SUAllowsAutomaticUpdates</key>

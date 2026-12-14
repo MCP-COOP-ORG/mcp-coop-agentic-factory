@@ -283,6 +283,12 @@ public struct WorkbenchSidebarCommands: Commands {
         CommandMenu(AppStrings.Settings.menuAgentTitle(manager: manager)) {
             agentMenuItems(manager: manager, shortcuts: shortcuts)
         }
+
+        CommandGroup(replacing: .help) {
+            Button(AppStrings.Feedback.menuSendFeedback(manager: manager)) {
+                container.workbench.modalRouter.present(.feedback)
+            }
+        }
     }
 
     @ViewBuilder

@@ -32,6 +32,7 @@ package extension AppAccessibilityIDs {
             static let headerNewProjectButton = "header.newProjectButton"
             static let headerUpdatePillButton = "header.updatePillButton"
             static let headerUpdatePopover = "header.updatePopover"
+            static let headerFeedbackButton = "header.feedbackButton"
         }
 
         package static let workbenchRoot = scopedID(Tokens.scope, Tokens.workbenchRoot)
@@ -51,6 +52,7 @@ package extension AppAccessibilityIDs {
         package static let headerNewProjectButton = scopedID(Tokens.scope, Tokens.headerNewProjectButton)
         package static let headerUpdatePillButton = scopedID(Tokens.scope, Tokens.headerUpdatePillButton)
         package static let headerUpdatePopover = scopedID(Tokens.scope, Tokens.headerUpdatePopover)
+        package static let headerFeedbackButton = scopedID(Tokens.scope, Tokens.headerFeedbackButton)
 
         static func leadingSidebarTab(_ rawSlug: String) -> String {
             scopedID(Tokens.scope, Tokens.leadingSidebarTab, item: rawSlug)
@@ -67,5 +69,31 @@ package extension AppAccessibilityIDs {
         static func centerBottomTab(_ rawSlug: String) -> String {
             scopedID(Tokens.scope, Tokens.centerBottomTab, item: rawSlug)
         }
+    }
+
+    /// Идентификаторы модальной формы отправки обратной связи.
+    enum Feedback {
+        private enum Tokens {
+            static let scope = "feedback"
+            static let modal = "modal"
+            static let categoryPicker = "categoryPicker"
+            static let messageEditor = "messageEditor"
+            static let contactField = "contactField"
+            static let attachScreenshotButton = "attachScreenshotButton"
+            static let pasteScreenshotButton = "pasteScreenshotButton"
+            static let removeScreenshotButton = "removeScreenshotButton"
+            static let diagnosticsToggle = "diagnosticsToggle"
+            static let submitButton = "submitButton"
+        }
+
+        package static let modal = scopedID(Tokens.scope, Tokens.modal)
+        package static let categoryPicker = scopedID(Tokens.scope, Tokens.categoryPicker)
+        package static let messageEditor = scopedID(Tokens.scope, Tokens.messageEditor)
+        package static let contactField = scopedID(Tokens.scope, Tokens.contactField)
+        package static let attachScreenshotButton = scopedID(Tokens.scope, Tokens.attachScreenshotButton)
+        package static let pasteScreenshotButton = scopedID(Tokens.scope, Tokens.pasteScreenshotButton)
+        package static let removeScreenshotButton = scopedID(Tokens.scope, Tokens.removeScreenshotButton)
+        package static let diagnosticsToggle = scopedID(Tokens.scope, Tokens.diagnosticsToggle)
+        package static let submitButton = scopedID(Tokens.scope, Tokens.submitButton)
     }
 }

@@ -289,3 +289,48 @@ package struct AppUpdateActionPort: Sendable {
     /// Безопасный заглушечный порт для превью и модульных тестов без Sparkle.
     package static let noop = Self()
 }
+
+/// Гексагональный порт отправки обратной связи, сбора диагностики и выбора скриншотов.
+package struct FeedbackActionPort: Sendable {
+    package var submit: @MainActor @Sendable (FeedbackDraft) async throws(FeedbackSubmissionError) -> Void
+    package var collectDiagnostics: @MainActor @Sendable () -> FeedbackDiagnostics
+    package var pickScreenshot: @MainActor @Sendable () -> Result<FeedbackScreenshot, FeedbackSubmissionError>?
+    package var pasteScreenshot: @MainActor @Sendable () -> Result<FeedbackScreenshot, FeedbackSubmissionError>
+    package var loadSavedContact: @MainActor @Sendable () -> String
+    package var saveContact: @MainActor @Sendable (String) -> Void
+
+    package init(
+        submit: @escaping @MainActor @Sendable (FeedbackDraft) async throws(FeedbackSubmissionError)
+            -> Void = { _ in },
+        collectDiagnostics: @escaping @MainActor @Sendable () -> FeedbackDiagnostics = {
+            FeedbackDiagnostics(
+                appVersion: "0.0.0",
+                buildNumber: "0",
+                osVersion: "macOS",
+                architecture: "arm64"
+            )
+        },
+        pickScreenshot: @escaping @MainActor @Sendable () -> Result<
+            FeedbackScreenshot,
+            FeedbackSubmissionError
+        >? = { nil },
+        pasteScreenshot: @escaping @MainActor @Sendable () -> Result<
+            FeedbackScreenshot,
+            FeedbackSubmissionError
+        > = {
+            .failure(.clipboardHasNoImage)
+        },
+        loadSavedContact: @escaping @MainActor @Sendable () -> String = { "" },
+        saveContact: @escaping @MainActor @Sendable (String) -> Void = { _ in }
+    ) {
+        self.submit = submit
+        self.collectDiagnostics = collectDiagnostics
+        self.pickScreenshot = pickScreenshot
+        self.pasteScreenshot = pasteScreenshot
+        self.loadSavedContact = loadSavedContact
+        self.saveContact = saveContact
+    }
+
+    /// Безопасный заглушечный порт для превью и модульных тестов без сети и AppKit.
+    package static let noop = Self()
+}

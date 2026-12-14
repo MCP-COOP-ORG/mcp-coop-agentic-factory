@@ -36,6 +36,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/EvalJudgeAndSafetyModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/EvalReportModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/ExternalIDEModels.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/Entities/FeedbackModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HandoffBlackboardModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessCatalogSnapshot.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/Entities/HarnessEntityDescriptor.swift"

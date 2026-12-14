@@ -146,6 +146,7 @@ package final class RuntimeServiceGraph {
     package let ambientRoutineScheduler: AmbientRoutineScheduler
     package let speculativeRaceOrchestrator: SpeculativeRaceOrchestrator
     package let updateEngine: SparkleUpdateEngine
+    package let feedbackService: FeedbackService
 
     let escalationBridge = RuntimeEscalationBridge()
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
@@ -160,9 +161,8 @@ package final class RuntimeServiceGraph {
         environmentOverride: [String: String]? = nil
     ) {
         let core = Self.bootstrapCore(
-            profileRootURL: profileRootURL, userDefaults: userDefaults,
-            llmKeychainStore: llmKeychainStore, mcpKeychainStore: mcpKeychainStore,
-            environmentOverride: environmentOverride
+            profileRootURL: profileRootURL, userDefaults: userDefaults, llmKeychainStore: llmKeychainStore,
+            mcpKeychainStore: mcpKeychainStore, environmentOverride: environmentOverride
         )
         self.homeDirectoryURL = core.homeURL
         self.profileStore = core.profileStore
@@ -171,9 +171,8 @@ package final class RuntimeServiceGraph {
         self.mcpKeychainStore = core.mcpKeychain
 
         let ws = Self.makeWorkspaceServices(
-            homeURL: core.homeURL, mcpKeychain: core.mcpKeychain,
-            profileStore: core.profileStore, environmentOverride: environmentOverride,
-            escalationBridge: escalationBridge
+            homeURL: core.homeURL, mcpKeychain: core.mcpKeychain, profileStore: core.profileStore,
+            environmentOverride: environmentOverride, escalationBridge: escalationBridge
         )
         self.speechService = ws.speechService
         self.workspaceSystem = ws.workspaceSystem
@@ -215,6 +214,7 @@ package final class RuntimeServiceGraph {
         self.ambientRoutineScheduler = evalAndAmbient.ambientRoutineScheduler
         self.speculativeRaceOrchestrator = evalAndAmbient.speculativeRaceOrchestrator
         self.updateEngine = SparkleUpdateEngine(userDefaults: userDefaults)
+        self.feedbackService = FeedbackService(userDefaults: userDefaults)
         self.bindEgressProxyDomainAuthorization()
     }
 

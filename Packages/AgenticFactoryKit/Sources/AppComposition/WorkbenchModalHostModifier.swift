@@ -238,6 +238,8 @@ private struct WorkbenchModalHostModifier: ViewModifier {
         switch destination {
         case let .settings(section):
             SettingsModalWidget(initialSection: section)
+        case .feedback:
+            FeedbackModalSheetView()
         case let .diffViewer(sessionID, initialFilePath):
             MultiFileDiffViewerModalWidget(
                 sessionID: sessionID,
