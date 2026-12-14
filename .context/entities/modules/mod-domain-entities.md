@@ -68,6 +68,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/DomainTests/DiffAndChangeTreeTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/EvalDomainModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/EvalJudgeAndSafetyModelsTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/HarnessCatalogMCPOverrideTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/HarnessControlDeckTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/LessonWriteAdmissionPolicyTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ModelReadinessModelsTests.swift"

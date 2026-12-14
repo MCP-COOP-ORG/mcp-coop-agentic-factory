@@ -77,10 +77,11 @@ package struct RuntimeMCPManagementService: Sendable {
             workspaceAuthority: workspaceAuthority,
             homeDirectoryURL: homeDirectoryURL
         )
-        let snapshots = await sessionPool.synchronizeCatalog(
-            servers: catalog.mcpServers,
+        let rawSnapshots = await sessionPool.synchronizeCatalog(
+            servers: catalog.effectiveMCPServers,
             workspaceAuthority: workspaceAuthority
         )
+        let snapshots = Self.annotateOverrideFlags(in: rawSnapshots, using: catalog)
         return RuntimeMCPSyncOutcome(
             snapshotsByServerID: snapshots
         )
@@ -132,22 +133,22 @@ package struct RuntimeMCPManagementService: Sendable {
             return RuntimeMCPConfigMutationOutcome(
                 updatedHarnessCatalog: updatedCatalog,
                 reconnectedSnapshot: nil,
-                snapshotsByServerID: current
+                snapshotsByServerID: Self.annotateOverrideFlags(in: current, using: updatedCatalog)
             )
         }
 
         persistSecrets(secrets, for: savedDescriptor.id)
-        let reconnected = await sessionPool.connectOrCheckServer(
-            server: savedDescriptor,
+        let syncedRaw = await sessionPool.synchronizeCatalog(
+            servers: updatedCatalog.effectiveMCPServers,
             workspaceAuthority: workspaceAuthority
         )
-        var allSnapshots = await sessionPool.currentSnapshots()
-        allSnapshots[savedDescriptor.id] = reconnected
+        let annotatedSnapshots = Self.annotateOverrideFlags(in: syncedRaw, using: updatedCatalog)
+        let reconnected = annotatedSnapshots[savedDescriptor.id]
 
         return RuntimeMCPConfigMutationOutcome(
             updatedHarnessCatalog: updatedCatalog,
             reconnectedSnapshot: reconnected,
-            snapshotsByServerID: allSnapshots
+            snapshotsByServerID: annotatedSnapshots
         )
     }
 
@@ -158,15 +159,12 @@ package struct RuntimeMCPManagementService: Sendable {
         workspaceAuthority: WorkspaceAuthority?
     ) async throws -> RuntimeMCPConfigMutationOutcome {
         await sessionPool.disconnectServer(serverID: server.id)
-        if case let .mcpServer(_, envKeys) = server.payload {
-            for key in envKeys {
-                try? keychainStore.deleteServerSecret(serverID: server.id, keyName: key)
-            }
+        let envKeys: [String] = if case let .mcpServer(_, keys) = server.payload {
+            keys
+        } else {
+            []
         }
-        try? keychainStore.deleteServerSecret(
-            serverID: server.id,
-            keyName: SandboxTokens.oauthAccessTokenSecretKey
-        )
+        deleteServerSecrets(serverID: server.id, envKeys: envKeys)
         try configWriter.removeServer(
             serverKey: server.title,
             scope: server.scope,
@@ -178,11 +176,14 @@ package struct RuntimeMCPManagementService: Sendable {
             workspaceAuthority: workspaceAuthority,
             homeDirectoryURL: homeDirectoryURL
         )
-        var snapshots = await sessionPool.currentSnapshots()
-        _ = snapshots.removeValue(forKey: server.id)
+        let syncedRaw = await sessionPool.synchronizeCatalog(
+            servers: updatedCatalog.effectiveMCPServers,
+            workspaceAuthority: workspaceAuthority
+        )
+        let annotatedSnapshots = Self.annotateOverrideFlags(in: syncedRaw, using: updatedCatalog)
         return RuntimeMCPConfigMutationOutcome(
             updatedHarnessCatalog: updatedCatalog,
-            snapshotsByServerID: snapshots
+            snapshotsByServerID: annotatedSnapshots
         )
     }
 
@@ -239,12 +240,45 @@ package struct RuntimeMCPManagementService: Sendable {
         )
     }
 
-    private func persistSecrets(_ secrets: [String: String], for serverID: String) {
+    /// Сканирует исключительно глобальный каталог MCP-серверов (`~/.mcp-coop/config/mcp_config.json`).
+    package func scanGlobalMCPServers() -> [HarnessEntityDescriptor] {
+        harnessScanner.scanHarness(
+            workspaceAuthority: nil,
+            homeDirectoryURL: homeDirectoryURL
+        ).mergedMCPServers(for: .global)
+    }
+
+    func persistSecrets(_ secrets: [String: String], for serverID: String) {
         for (keyName, rawValue) in secrets {
             let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 try? keychainStore.saveServerSecret(trimmed, serverID: serverID, keyName: keyName)
             }
         }
+    }
+
+    func deleteServerSecrets(serverID: String, envKeys: [String]) {
+        for key in envKeys {
+            try? keychainStore.deleteServerSecret(serverID: serverID, keyName: key)
+        }
+        try? keychainStore.deleteServerSecret(
+            serverID: serverID,
+            keyName: SandboxTokens.oauthAccessTokenSecretKey
+        )
+    }
+
+    static func annotateOverrideFlags(
+        in snapshots: [String: MCPServerSessionSnapshot],
+        using catalog: HarnessCatalogSnapshot
+    ) -> [String: MCPServerSessionSnapshot] {
+        let overriddenKeys = catalog.overriddenGlobalMCPKeys
+        var result: [String: MCPServerSessionSnapshot] = [:]
+        result.reserveCapacity(snapshots.count)
+        for (serverID, snapshot) in snapshots {
+            let key = HarnessCatalogSnapshot.normalizedMCPServerKey(snapshot.serverTitle)
+            let isOverriding = snapshot.scope == .local && overriddenKeys.contains(key)
+            result[serverID] = snapshot.withOverridesGlobalServer(isOverriding)
+        }
+        return result
     }
 }

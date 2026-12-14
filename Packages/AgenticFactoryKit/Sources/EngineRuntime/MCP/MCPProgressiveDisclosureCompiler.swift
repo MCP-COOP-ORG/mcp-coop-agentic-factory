@@ -74,10 +74,15 @@ package struct MCPProgressiveDisclosureCompiler: Sendable {
         }
 
         let boundSet = Set(boundServerNames.map { $0.lowercased() })
-        let activeSnapshots = snapshots.filter { snapshot in
+        let matchedSnapshots = snapshots.filter { snapshot in
             boundSet.contains(snapshot.serverID.lowercased())
                 || boundSet.contains(snapshot.serverTitle.lowercased())
         }
+        let activeSnapshots = HarnessCatalogSnapshot.resolveLocalOverridesGlobal(
+            matchedSnapshots,
+            scope: \.scope,
+            title: \.serverTitle
+        )
 
         let allDiscoveredTools = activeSnapshots.flatMap(\.discoveredTools)
         guard !allDiscoveredTools.isEmpty else {

@@ -17,6 +17,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ConnectorsSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/EvalCasesSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/GeneralAppearanceSectionView.swift"
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectMCPSettingsCardView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ProjectSettingsSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/RuntimeSandboxSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ShortcutsSectionView.swift"

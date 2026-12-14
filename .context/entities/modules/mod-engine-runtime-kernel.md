@@ -29,6 +29,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/CheckoutUndoService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/AgentActivityLogger.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/AmbientRoutineScheduler.swift"
+  - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeMCPManagementService+Settings.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeMCPManagementService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeSandboxPolicyService.swift"
   - "Packages/AgenticFactoryKit/Sources/EngineRuntime/Kernel/Orchestration/RuntimeSlashAndMentionService.swift"

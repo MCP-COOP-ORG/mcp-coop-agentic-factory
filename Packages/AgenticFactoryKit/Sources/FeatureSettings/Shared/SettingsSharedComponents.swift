@@ -244,7 +244,7 @@ struct SettingsSidebarView: View {
              (.evalCases, .evalCases),
              (.conversations, .conversations):
             true
-        case let (.project(lhsID), .project(rhsID)):
+        case let (.project(lhsID, _), .project(rhsID, _)):
             lhsID == rhsID
         default:
             false
@@ -331,5 +331,71 @@ private struct SettingsSelectableCardModifier: ViewModifier {
 extension View {
     func settingsSelectableCard(isSelected: Bool) -> some View {
         modifier(SettingsSelectableCardModifier(isSelected: isSelected))
+    }
+}
+
+/// Единая строка MCP-сервера для разделов Connectors и Project Settings с индикатором статуса, бейджами и действиями.
+struct SettingsMCPServerRowView<Badges: View, Actions: View>: View {
+    @Environment(\.theme) private var theme
+
+    let title: String
+    let scope: HarnessScope
+    let transport: HarnessMCPTransportKind?
+    let statusTone: DSTone?
+    let isDimmed: Bool
+    @ViewBuilder let badges: () -> Badges
+    @ViewBuilder let actions: () -> Actions
+
+    init(
+        title: String,
+        scope: HarnessScope,
+        transport: HarnessMCPTransportKind?,
+        statusTone: DSTone? = nil,
+        isDimmed: Bool = false,
+        @ViewBuilder badges: @escaping () -> Badges = { EmptyView() },
+        @ViewBuilder actions: @escaping () -> Actions = { EmptyView() }
+    ) {
+        self.title = title
+        self.scope = scope
+        self.transport = transport
+        self.statusTone = statusTone
+        self.isDimmed = isDimmed
+        self.badges = badges
+        self.actions = actions
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: DSSpacing.sm) {
+            if let statusTone {
+                Circle()
+                    .fill(theme.toneColor(for: statusTone))
+                    .frame(width: DSControlMetrics.statusDotSize, height: DSControlMetrics.statusDotSize)
+            }
+
+            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                HStack(spacing: DSSpacing.xs) {
+                    Text(title)
+                        .font(statusTone != nil ? DSTypography.callout.weight(.medium) : DSTypography.callout)
+                        .foregroundStyle(isDimmed ? theme.textMuted : theme.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+
+                    DSBadge(text: scope.displayBadgeText, tone: scope == .local ? .accent : .neutral)
+                    badges()
+                }
+
+                if let transport {
+                    Text(transport.endpointDescription)
+                        .font(DSTypography.monoCaption)
+                        .foregroundStyle(isDimmed ? theme.textMuted : theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .opacity(isDimmed ? DSOpacity.inactiveIcon : 1)
+
+            actions()
+        }
     }
 }

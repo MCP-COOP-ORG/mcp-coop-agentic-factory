@@ -10987,6 +10987,24 @@
         }
       }
     },
+    "settings.connectors.addButton": {
+      "comment": "Header button to reveal the inline form to add a new MCP server",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        }
+      }
+    },
     "settings.connectors.add.title": {
       "comment": "Section header for the form to add a custom MCP server or preset",
       "extractionState": "manual",
@@ -13968,6 +13986,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "например, api.example.com"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.addTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Local MCP Server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить локальный MCP-сервер"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.editTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Local MCP Server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редактировать локальный MCP-сервер"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No project-local MCP servers configured."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные MCP-серверы для этого проекта не настроены."
+          }
+        }
+      }
+    },
+    "settings.project.mcp.inheritedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inherited Global Servers"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Унаследованные глобальные"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.overriddenByProjectBadge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overridden by project"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переопределён проектом"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.overrideButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Override locally"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переопределить локально"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.overridesGlobalBadge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overrides global"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переопределяет глобальный"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.sectionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local MCP Servers"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные MCP-серверы"
+          }
+        }
+      }
+    },
+    "settings.project.mcp.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stored in this project's .mcp.json. Local servers override global ones with the same key."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранятся в .mcp.json этого проекта. Локальные серверы переопределяют глобальные с тем же ключом."
+          }
+        }
+      }
+    },
+    "settings.project.mcp.untrustedWarningBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can edit .mcp.json now, but local MCP servers will not connect until Trusted Repository is enabled."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы можете редактировать .mcp.json, но локальные MCP-серверы не подключатся, пока не включён «Доверенный репозиторий»."
+          }
+        }
+      }
+    },
+    "settings.project.mcp.untrustedWarningTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project is untrusted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект не доверен"
           }
         }
       }

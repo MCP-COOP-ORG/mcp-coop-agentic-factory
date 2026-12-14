@@ -72,7 +72,17 @@ enum LiveOrchestrationAndInspectorPorts {
             loadProjectLessons: lessonHandlers.load,
             proposeProjectLesson: lessonHandlers.propose,
             updateProjectLessonStatus: lessonHandlers.updateStatus,
-            deleteProjectLesson: lessonHandlers.delete
+            deleteProjectLesson: lessonHandlers.delete,
+            loadGlobalMCPSettings: makeLoadGlobalMCPSettingsHandler(services: services),
+            saveGlobalMCPServer: makeSaveGlobalMCPServerHandler(services: services, coordinator: coordinator),
+            deleteGlobalMCPServer: makeDeleteGlobalMCPServerHandler(services: services, coordinator: coordinator),
+            loadProjectMCPSettings: makeLoadProjectMCPSettingsHandler(services: services, coordinator: coordinator),
+            saveProjectMCPServer: makeSaveProjectMCPServerHandler(services: services, coordinator: coordinator),
+            deleteProjectMCPServer: makeDeleteProjectMCPServerHandler(services: services, coordinator: coordinator),
+            checkProjectMCPServerHealth: makeCheckProjectMCPServerHealthHandler(
+                services: services,
+                coordinator: coordinator
+            )
         )
     }
 

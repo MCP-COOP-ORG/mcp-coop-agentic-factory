@@ -102,6 +102,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationAndSourceControlStoresTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreContextGraphTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreHarnessTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreMCPSettingsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStorePipelineTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/OrchestrationStoreTelemetryTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PipelineMissionControlModelsTests.swift"

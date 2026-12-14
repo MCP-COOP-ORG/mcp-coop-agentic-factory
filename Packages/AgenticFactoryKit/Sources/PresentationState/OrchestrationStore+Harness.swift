@@ -85,7 +85,7 @@ package extension OrchestrationStore {
         case .rule: harnessCatalog?.rules ?? []
         case .skill: harnessCatalog?.skills ?? []
         case .hookEvent: harnessCatalog?.hooks ?? []
-        case .mcpServer: harnessCatalog?.mcpServers ?? []
+        case .mcpServer: harnessCatalog?.effectiveMCPServers ?? []
         }
         return HarnessEntityOrderEngine.orderedEntities(
             from: catalogItems,
@@ -262,7 +262,7 @@ package extension OrchestrationStore {
         await performIfSessionActive(
             capturedSessionID,
             operation: { try await self.port.checkMCPServerHealth(capturedSessionID, serverID) },
-            onSuccess: { self.mcpSnapshotsByServerID[$0.serverID] = $0 },
+            onSuccess: { self.harnessState.upsertMCPSnapshot($0) },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
     }
@@ -277,7 +277,7 @@ package extension OrchestrationStore {
         await performIfSessionActive(
             capturedSessionID,
             operation: { try await self.port.authenticateMCPServerOAuth(capturedSessionID, serverID) },
-            onSuccess: { self.mcpSnapshotsByServerID[$0.serverID] = $0 },
+            onSuccess: { self.harnessState.upsertMCPSnapshot($0) },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
     }
@@ -323,6 +323,7 @@ package extension OrchestrationStore {
             }
         }
         disabledHarnessIDs.remove(serverID)
+        harnessState.configuredMCPSecretKeysByServerID.removeValue(forKey: serverID)
     }
 
     // MARK: - Эпизодическая память проекта (Learned Guardrails)
@@ -393,5 +394,95 @@ package extension OrchestrationStore {
             },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
+    }
+
+    // MARK: - Разделённые настройки Global и Project MCP
+
+    var globalMCPSnapshots: [MCPServerSessionSnapshot] {
+        harnessState.globalMCPSnapshots
+    }
+
+    func projectMCPSettings(for projectID: UUID) -> ProjectMCPSettingsSnapshot? {
+        harnessState.projectMCPSettingsByProjectID[projectID]
+    }
+
+    func loadGlobalMCPSettings() async {
+        await runMCPSettingsOperation {
+            self.harnessState.globalMCPSnapshots = try await self.port.harness.loadGlobalMCPSettings()
+        }
+    }
+
+    func saveGlobalMCPServer(_ draft: HarnessMCPServerDescriptor) async {
+        await runMCPSettingsOperation {
+            self.harnessState.globalMCPSnapshots = try await self.port.harness.saveGlobalMCPServer(
+                draft.withScope(.global)
+            )
+            self.harnessState.projectMCPSettingsByProjectID.removeAll()
+        }
+    }
+
+    func deleteGlobalMCPServer(serverID: String) async {
+        await runMCPSettingsOperation {
+            self.harnessState.globalMCPSnapshots = try await self.port.harness.deleteGlobalMCPServer(serverID)
+            self.harnessState.projectMCPSettingsByProjectID.removeAll()
+            self.cleanupDeletedMCPServerState(serverID)
+        }
+    }
+
+    func loadProjectMCPSettings(projectID: UUID) async {
+        await runMCPSettingsOperation {
+            let snapshot = try await self.port.harness.loadProjectMCPSettings(projectID)
+            self.harnessState.projectMCPSettingsByProjectID[projectID] = snapshot
+        }
+    }
+
+    func saveProjectMCPServer(_ draft: HarnessMCPServerDescriptor, projectID: UUID) async {
+        await runMCPSettingsOperation {
+            let snapshot = try await self.port.harness.saveProjectMCPServer(
+                projectID,
+                draft.withScope(.local)
+            )
+            self.harnessState.projectMCPSettingsByProjectID[projectID] = snapshot
+        }
+    }
+
+    func deleteProjectMCPServer(serverKey: String, serverID: String, projectID: UUID) async {
+        await runMCPSettingsOperation {
+            let snapshot = try await self.port.harness.deleteProjectMCPServer(projectID, serverKey, serverID)
+            self.harnessState.projectMCPSettingsByProjectID[projectID] = snapshot
+            self.cleanupDeletedMCPServerState(serverID)
+        }
+    }
+
+    func checkProjectMCPServerHealth(projectID: UUID, serverID: String) async {
+        checkingHealthMCPServerIDs.insert(serverID)
+        defer { checkingHealthMCPServerIDs.remove(serverID) }
+        await runMCPSettingsOperation {
+            guard let snapshot = try await self.port.harness.checkProjectMCPServerHealth(projectID, serverID),
+                  let existing = self.harnessState.projectMCPSettingsByProjectID[projectID] else {
+                return
+            }
+            self.harnessState.projectMCPSettingsByProjectID[projectID] = existing.withUpdatedSnapshot(snapshot)
+        }
+    }
+
+    func applyActiveSessionMCPUpdate(
+        catalog: HarnessCatalogSnapshot?,
+        snapshotsByServerID: [String: MCPServerSessionSnapshot]
+    ) {
+        if let catalog {
+            harnessState.harnessCatalog = catalog
+        }
+        harnessState.mcpSnapshotsByServerID = snapshotsByServerID
+        synchronizeHarnessBindingsIfAvailable()
+    }
+
+    private func runMCPSettingsOperation(_ operation: @MainActor () async throws -> Void) async {
+        lastErrorMessage = nil
+        do {
+            try await operation()
+        } catch {
+            lastErrorMessage = formatError(error)
+        }
     }
 }

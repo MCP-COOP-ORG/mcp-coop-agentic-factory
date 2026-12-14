@@ -33,6 +33,8 @@ struct MCPConnectorFormView: View {
 
     private let existingServer: HarnessMCPServerDescriptor?
     private let appliedPreset: MCPConnectorPresetDescriptor?
+    private let fixedScope: HarnessScope
+    private let onSubmit: (@MainActor (HarnessMCPServerDescriptor) async -> Void)?
     private let onCancel: () -> Void
     private let onSaved: () -> Void
 
@@ -41,7 +43,6 @@ struct MCPConnectorFormView: View {
     @Environment(\.theme) private var theme
 
     @State private var serverKey: String
-    @State private var scope: HarnessScope
     @State private var transportMode: TransportMode
     @State private var endpoint: String
     @State private var argsText: String
@@ -50,15 +51,18 @@ struct MCPConnectorFormView: View {
     init(
         existingServer: HarnessMCPServerDescriptor?,
         appliedPreset: MCPConnectorPresetDescriptor? = nil,
+        fixedScope: HarnessScope = .global,
+        onSubmit: (@MainActor (HarnessMCPServerDescriptor) async -> Void)? = nil,
         onCancel: @escaping () -> Void,
         onSaved: @escaping () -> Void
     ) {
         self.existingServer = existingServer
         self.appliedPreset = appliedPreset
+        self.fixedScope = fixedScope
+        self.onSubmit = onSubmit
         self.onCancel = onCancel
         self.onSaved = onSaved
         _serverKey = State(initialValue: existingServer?.serverKey ?? "")
-        _scope = State(initialValue: existingServer?.scope ?? .local)
 
         switch existingServer?.transport {
         case let .streamableHTTP(url):
@@ -90,12 +94,6 @@ struct MCPConnectorFormView: View {
     private var canSave: Bool {
         !serverKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !endpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var scopeItems: [DSSegmentItem<HarnessScope>] {
-        HarnessScope.allCases.map { item in
-            DSSegmentItem(id: item, title: item.displayBadgeText)
-        }
     }
 
     private var transportItems: [DSSegmentItem<TransportMode>] {
@@ -150,7 +148,7 @@ struct MCPConnectorFormView: View {
                 )
             }
 
-            scopeAndTransportRow
+            transportRow
 
             EditorFieldRow(label: AppStrings.Settings.connectorFieldEndpoint(manager: languageManager)) {
                 DSTextField(
@@ -176,25 +174,14 @@ struct MCPConnectorFormView: View {
         }
     }
 
-    private var scopeAndTransportRow: some View {
-        HStack(spacing: DSSpacing.md) {
-            EditorFieldRow(label: AppStrings.Settings.connectorFieldScope(manager: languageManager)) {
-                DSSegmentedControl(
-                    items: scopeItems,
-                    selection: $scope,
-                    size: .regular,
-                    accessibilityID: AppAccessibilityIDs.Settings.mcpScopeControl
-                )
-            }
-
-            EditorFieldRow(label: AppStrings.Settings.connectorFieldTransport(manager: languageManager)) {
-                DSSegmentedControl(
-                    items: transportItems,
-                    selection: $transportMode,
-                    size: .regular,
-                    accessibilityID: AppAccessibilityIDs.Settings.mcpTransportControl
-                )
-            }
+    private var transportRow: some View {
+        EditorFieldRow(label: AppStrings.Settings.connectorFieldTransport(manager: languageManager)) {
+            DSSegmentedControl(
+                items: transportItems,
+                selection: $transportMode,
+                size: .regular,
+                accessibilityID: AppAccessibilityIDs.Settings.mcpTransportControl
+            )
         }
     }
 
@@ -295,7 +282,6 @@ struct MCPConnectorFormView: View {
 
     private func resetFields() {
         serverKey = ""
-        scope = .local
         transportMode = .stdio
         endpoint = ""
         argsText = ""
@@ -304,7 +290,6 @@ struct MCPConnectorFormView: View {
 
     private func syncFields(from server: HarnessMCPServerDescriptor) {
         serverKey = server.serverKey
-        scope = server.scope
         switch server.transport {
         case let .streamableHTTP(url):
             transportMode = .streamableHTTP
@@ -359,13 +344,17 @@ struct MCPConnectorFormView: View {
 
         let draft = HarnessMCPServerDescriptor(
             serverKey: trimmedKey,
-            scope: scope,
+            scope: fixedScope,
             transport: transport,
             envKeyNames: cleanedRows.map(\.key)
         )
 
         Task {
-            await orchestrationStore.saveMCPServer(draft)
+            if let onSubmit {
+                await onSubmit(draft)
+            } else {
+                await orchestrationStore.saveMCPServer(draft)
+            }
             for row in cleanedRows where !row.value.isEmpty {
                 await orchestrationStore.saveMCPSecret(
                     serverID: trimmedKey,

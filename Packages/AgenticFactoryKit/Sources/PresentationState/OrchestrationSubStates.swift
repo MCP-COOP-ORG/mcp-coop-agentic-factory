@@ -122,6 +122,8 @@ package final class OrchestrationHarnessDeckState {
     package var disabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
     package var roleDefaultDisabledHarnessIDsByAgent: [AgentActorTag: Set<String>]
     package var mcpSnapshotsByServerID: [String: MCPServerSessionSnapshot]
+    package var globalMCPSnapshots: [MCPServerSessionSnapshot] = []
+    package var projectMCPSettingsByProjectID: [UUID: ProjectMCPSettingsSnapshot] = [:]
     package var harnessRibbonSnapshotsByKind: [HarnessEntityKind: SessionTileListSnapshot]
     package var mcpRibbonSnapshot: SessionTileListSnapshot?
     package var mcpConnectorPresets: [MCPConnectorPresetDescriptor]
@@ -205,6 +207,18 @@ package final class OrchestrationHarnessDeckState {
         var keys = configuredMCPSecretKeysByServerID[serverID] ?? []
         keys.insert(envKey)
         configuredMCPSecretKeysByServerID[serverID] = keys
+    }
+
+    /// Синхронно обновляет снимок MCP-сервера во всех проекциях состояния (активная сессия, Global, Project).
+    func upsertMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
+        mcpSnapshotsByServerID[snapshot.serverID] = snapshot
+        if let index = globalMCPSnapshots.firstIndex(where: { $0.serverID == snapshot.serverID }) {
+            globalMCPSnapshots[index] = snapshot
+        }
+        for (projectID, settings) in projectMCPSettingsByProjectID where
+            settings.snapshotsByServerID[snapshot.serverID] != nil {
+            projectMCPSettingsByProjectID[projectID] = settings.withUpdatedSnapshot(snapshot)
+        }
     }
 
     var sortedMCPSnapshots: [MCPServerSessionSnapshot] {

@@ -120,6 +120,8 @@ package extension AppAccessibilityIDs {
         package static let evalCasesABGuardBaselineButton = scopedID("settings", "evalCasesABGuardBaselineButton")
         package static let evalCasesABGuardResultCard = scopedID("settings", "evalCasesABGuardResultCard")
 
+        package static let addConnectorButton = scopedID("settings", "addConnectorButton")
+        package static let addProjectMCPButton = scopedID("settings", "addProjectMCPButton")
         package static let mcpServerKeyField = scopedID("settings", "mcpServerKeyField")
         package static let mcpScopeControl = scopedID("settings", "mcpScopeControl")
         package static let mcpTransportControl = scopedID("settings", "mcpTransportControl")

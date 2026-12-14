@@ -294,7 +294,7 @@ extension RuntimeTurnOrchestrator {
                     explicitOverrides: input.disabledHarnessIDsByAgentCode,
                     in: input.agentCatalog
                 )
-                let activeMCPServers = input.harnessCatalog.mcpServers
+                let activeMCPServers = input.harnessCatalog.effectiveMCPServers
                     .filter { !disabledIDs.contains($0.id) }
                     .map(\.id)
                 let fallbackBoundMCP = activeMCPServers.isEmpty

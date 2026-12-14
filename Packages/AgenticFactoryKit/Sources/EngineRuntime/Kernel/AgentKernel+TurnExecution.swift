@@ -355,7 +355,7 @@ extension AgentKernel {
         promptBuilder: HarnessSystemPromptBuilder?,
         mcpDisclosureCompiler: MCPProgressiveDisclosureCompiler
     ) -> CompiledPromptsAndMCPTools {
-        let activeCatalogMCPIDs = request.harnessCatalog.mcpServers
+        let activeCatalogMCPIDs = request.harnessCatalog.effectiveMCPServers
             .filter { !request.disabledHarnessIDs.contains($0.id) }
             .map(\.id)
         let boundMCPNames = activeCatalogMCPIDs.isEmpty

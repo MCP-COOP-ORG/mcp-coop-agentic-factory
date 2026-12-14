@@ -19,8 +19,20 @@ struct ProjectSettingsSectionView: View {
     @Environment(\.theme) private var theme
 
     let projectID: UUID
+    let initialEditingServerKey: String?
+    let onScrollToAnchor: (String) -> Void
 
     @State private var newDomainText: String = ""
+
+    init(
+        projectID: UUID,
+        initialEditingServerKey: String? = nil,
+        onScrollToAnchor: @escaping (String) -> Void = { _ in }
+    ) {
+        self.projectID = projectID
+        self.initialEditingServerKey = initialEditingServerKey
+        self.onScrollToAnchor = onScrollToAnchor
+    }
 
     private var languageManager: LanguageManager {
         injectedLanguageManager ?? .shared
@@ -47,6 +59,11 @@ struct ProjectSettingsSectionView: View {
                 delegationDepthCard(for: project)
                 ambientRoutineCard(for: project)
                 networkDomainsCard(for: project)
+                ProjectMCPSettingsCardView(
+                    project: project,
+                    initialEditingServerKey: initialEditingServerKey,
+                    onScrollToAnchor: onScrollToAnchor
+                )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .onChange(of: projectID) { _, _ in

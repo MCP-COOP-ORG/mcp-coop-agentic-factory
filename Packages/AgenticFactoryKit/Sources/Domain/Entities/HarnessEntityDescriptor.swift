@@ -93,6 +93,15 @@ package struct HarnessEntityDescriptor: Identifiable, Codable, Sendable, Equatab
             .joined(separator: HarnessTokens.idComponentSeparator)
     }
 
+    /// Формирует логический детерминированный идентификатор MCP-сервера (`<scope>:mcpServer:<normalizedKey>`).
+    package static func makeMCPServerID(
+        scope: HarnessScope,
+        serverKey: String
+    ) -> String {
+        let normalizedKey = HarnessCatalogSnapshot.normalizedMCPServerKey(serverKey)
+        return makeDeterministicID(scope: scope, kind: .mcpServer, uniqueKey: normalizedKey)
+    }
+
     /// Человекочитаемое имя для списка включённых сущностей в тултипе бейджей агента.
     package var agentBadgeDisplayName: String {
         if let pluginName, !pluginName.isEmpty, !title.contains(pluginName) {

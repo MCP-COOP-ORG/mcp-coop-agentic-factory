@@ -26,6 +26,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveChatAndComposerPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+Browser.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+Inspector.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+MCPSettings.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+SpeculativeRace.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts+SquadAndHandoffs.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveOrchestrationAndInspectorPorts.swift"

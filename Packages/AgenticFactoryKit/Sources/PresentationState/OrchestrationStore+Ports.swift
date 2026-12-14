@@ -126,6 +126,30 @@ package struct HarnessActionPort: Sendable {
         _ lessonID: UUID
     ) async throws -> [ProjectLessonRecord]
 
+    package typealias LoadGlobalMCPSettingsHandler = @MainActor @Sendable () async throws -> [MCPServerSessionSnapshot]
+    package typealias SaveGlobalMCPServerHandler = @MainActor @Sendable (
+        _ draft: HarnessMCPServerDescriptor
+    ) async throws -> [MCPServerSessionSnapshot]
+    package typealias DeleteGlobalMCPServerHandler = @MainActor @Sendable (
+        _ serverID: String
+    ) async throws -> [MCPServerSessionSnapshot]
+    package typealias LoadProjectMCPSettingsHandler = @MainActor @Sendable (
+        _ projectID: UUID
+    ) async throws -> ProjectMCPSettingsSnapshot
+    package typealias SaveProjectMCPServerHandler = @MainActor @Sendable (
+        _ projectID: UUID,
+        _ draft: HarnessMCPServerDescriptor
+    ) async throws -> ProjectMCPSettingsSnapshot
+    package typealias DeleteProjectMCPServerHandler = @MainActor @Sendable (
+        _ projectID: UUID,
+        _ serverKey: String,
+        _ serverID: String
+    ) async throws -> ProjectMCPSettingsSnapshot
+    package typealias CheckProjectMCPServerHealthHandler = @MainActor @Sendable (
+        _ projectID: UUID,
+        _ serverID: String
+    ) async throws -> MCPServerSessionSnapshot?
+
     package var setHarnessEntityEnabled: HarnessToggleHandler
     package var saveAgentHarnessRoleDefaults: SaveAgentHarnessDefaultsHandler
     package var resetAgentHarnessToRoleDefaults: ResetAgentHarnessDefaultsHandler
@@ -148,6 +172,13 @@ package struct HarnessActionPort: Sendable {
     package var proposeProjectLesson: ProposeProjectLessonHandler
     package var updateProjectLessonStatus: UpdateProjectLessonStatusHandler
     package var deleteProjectLesson: DeleteProjectLessonHandler
+    package var loadGlobalMCPSettings: LoadGlobalMCPSettingsHandler
+    package var saveGlobalMCPServer: SaveGlobalMCPServerHandler
+    package var deleteGlobalMCPServer: DeleteGlobalMCPServerHandler
+    package var loadProjectMCPSettings: LoadProjectMCPSettingsHandler
+    package var saveProjectMCPServer: SaveProjectMCPServerHandler
+    package var deleteProjectMCPServer: DeleteProjectMCPServerHandler
+    package var checkProjectMCPServerHealth: CheckProjectMCPServerHealthHandler
 
     package init(
         setHarnessEntityEnabled: @escaping HarnessToggleHandler = { _, _, _, _ in },
@@ -180,7 +211,18 @@ package struct HarnessActionPort: Sendable {
         loadProjectLessons: @escaping LoadProjectLessonsHandler = { _ in [] },
         proposeProjectLesson: @escaping ProposeProjectLessonHandler = { _, _ in [] },
         updateProjectLessonStatus: @escaping UpdateProjectLessonStatusHandler = { _, _, _ in [] },
-        deleteProjectLesson: @escaping DeleteProjectLessonHandler = { _, _ in [] }
+        deleteProjectLesson: @escaping DeleteProjectLessonHandler = { _, _ in [] },
+        loadGlobalMCPSettings: @escaping LoadGlobalMCPSettingsHandler = { [] },
+        saveGlobalMCPServer: @escaping SaveGlobalMCPServerHandler = { _ in [] },
+        deleteGlobalMCPServer: @escaping DeleteGlobalMCPServerHandler = { _ in [] },
+        loadProjectMCPSettings: @escaping LoadProjectMCPSettingsHandler = { ProjectMCPSettingsSnapshot(projectID: $0) },
+        saveProjectMCPServer: @escaping SaveProjectMCPServerHandler = { projectID, _ in
+            ProjectMCPSettingsSnapshot(projectID: projectID)
+        },
+        deleteProjectMCPServer: @escaping DeleteProjectMCPServerHandler = { projectID, _, _ in
+            ProjectMCPSettingsSnapshot(projectID: projectID)
+        },
+        checkProjectMCPServerHealth: @escaping CheckProjectMCPServerHealthHandler = { _, _ in nil }
     ) {
         self.setHarnessEntityEnabled = setHarnessEntityEnabled
         self.saveAgentHarnessRoleDefaults = saveAgentHarnessRoleDefaults
@@ -199,6 +241,13 @@ package struct HarnessActionPort: Sendable {
         self.proposeProjectLesson = proposeProjectLesson
         self.updateProjectLessonStatus = updateProjectLessonStatus
         self.deleteProjectLesson = deleteProjectLesson
+        self.loadGlobalMCPSettings = loadGlobalMCPSettings
+        self.saveGlobalMCPServer = saveGlobalMCPServer
+        self.deleteGlobalMCPServer = deleteGlobalMCPServer
+        self.loadProjectMCPSettings = loadProjectMCPSettings
+        self.saveProjectMCPServer = saveProjectMCPServer
+        self.deleteProjectMCPServer = deleteProjectMCPServer
+        self.checkProjectMCPServerHealth = checkProjectMCPServerHealth
     }
 
     package static let noop = Self()

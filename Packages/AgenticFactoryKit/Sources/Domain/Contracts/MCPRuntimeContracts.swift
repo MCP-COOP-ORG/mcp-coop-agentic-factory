@@ -70,6 +70,35 @@ package struct MCPServerConfigurationDraft: Sendable, Equatable, Hashable {
         self.transport = transport
         self.envKeyNames = envKeyNames
     }
+
+    /// Создаёт черновик конфигурации из снимка сессии MCP-сервера.
+    package init(snapshot: MCPServerSessionSnapshot, scope: HarnessScope? = nil) {
+        self.serverKey = snapshot.serverTitle
+        self.scope = scope ?? snapshot.scope
+        self.transport = snapshot.transport
+        self.envKeyNames = snapshot.requiredEnvKeys
+    }
+
+    /// Создаёт черновик конфигурации из дескриптора каталога харнеса, если он описывает MCP-сервер.
+    package init?(descriptor: HarnessEntityDescriptor, scope: HarnessScope? = nil) {
+        guard case let .mcpServer(transport, envKeys) = descriptor.payload else {
+            return nil
+        }
+        self.serverKey = descriptor.title
+        self.scope = scope ?? descriptor.scope
+        self.transport = transport
+        self.envKeyNames = envKeys
+    }
+
+    /// Возвращает копию черновика с принудительно заданным скоупом (`Global` или `Local`).
+    package func withScope(_ newScope: HarnessScope) -> MCPServerConfigurationDraft {
+        MCPServerConfigurationDraft(
+            serverKey: serverKey,
+            scope: newScope,
+            transport: transport,
+            envKeyNames: envKeyNames
+        )
+    }
 }
 
 // MARK: - Контракт пула живых клиентских сессий MCP
@@ -94,6 +123,9 @@ package protocol MCPSessionPooling: Sendable {
     /// Возвращает актуальные снимки всех зарегистрированных MCP-серверов.
     func currentSnapshots() async -> [String: MCPServerSessionSnapshot]
 
+    /// Возвращает снимки MCP-серверов, изолированные по корню указанной рабочей области (`nil` — только глобальные).
+    func currentSnapshots(forWorkspaceRootPath workspaceRootPath: String?) async -> [String: MCPServerSessionSnapshot]
+
     /// Вызывает инструмент `toolName` на сервере `serverID` с JSON-аргументами (`tools/call`) в контексте
     /// `workspaceRootPath`.
     func callTool(
@@ -112,4 +144,12 @@ package protocol MCPSessionPooling: Sendable {
 
     /// Обновляет `MCP Roots` при смене папки проекта, Scratch или git worktree.
     func updateActiveRoots(_ roots: [URL]) async
+}
+
+package extension MCPSessionPooling {
+    func currentSnapshots(
+        forWorkspaceRootPath _: String?
+    ) async -> [String: MCPServerSessionSnapshot] {
+        await currentSnapshots()
+    }
 }

@@ -144,7 +144,7 @@ package extension RuntimeTurnOrchestrator {
         disabledIDs: Set<String>
     ) -> SpeculativeCompiledPrompts {
         let effectiveGraph = input.contextGraphMode.isEnabled ? input.contextGraph : .empty
-        let boundMCPNames = input.harnessCatalog.mcpServers
+        let boundMCPNames = input.harnessCatalog.effectiveMCPServers
             .filter { !disabledIDs.contains($0.id) }
             .map(\.id)
         let thinkingMCP = mcpDisclosureCompiler.compileTools(

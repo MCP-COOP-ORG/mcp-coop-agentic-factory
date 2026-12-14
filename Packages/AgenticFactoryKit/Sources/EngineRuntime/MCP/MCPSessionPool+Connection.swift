@@ -3,8 +3,8 @@
 // BOUNDARIES: Строгий internal import MCP; без прямых UI-зависимостей и утечки типов SDK MCP наружу.
 // CONTEXT: Расширение жизненного цикла подключения для MCPSessionPool в модуле EngineRuntime (MCP).
 
+package import Domain
 internal import MCP
-import Domain
 import Foundation
 import Synchronization
 
@@ -355,6 +355,37 @@ extension MCPSessionPool {
             kind: .urlElicitation(url: urlString, purpose: message)
         )
         return await escalationHandler(request)
+    }
+
+    /// Возвращает снимки MCP-серверов, изолированные по корню рабочей области:
+    /// для `nil` — только глобальные; для указанного пути — локальные этого проекта плюс глобальные без утечки других
+    /// проектов.
+    package func currentSnapshots(
+        forWorkspaceRootPath workspaceRootPath: String?
+    ) -> [String: MCPServerSessionSnapshot] {
+        var result: [String: MCPServerSessionSnapshot] = [:]
+        guard let workspaceRootPath, !workspaceRootPath.isEmpty else {
+            for (key, snap) in snapshotsByKey
+                where snap.scope == .global && key.workspaceRootPath != latestWorkspaceRootPath {
+                result[key.serverID] = snap
+            }
+            for (key, snap) in snapshotsByKey
+                where snap.scope == .global && key.workspaceRootPath == latestWorkspaceRootPath {
+                result[key.serverID] = snap
+            }
+            return result
+        }
+        let canonicalRoot = URL(fileURLWithPath: workspaceRootPath, isDirectory: true)
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+            .path
+        for (key, snap) in snapshotsByKey where snap.scope == .global {
+            result[key.serverID] = snap
+        }
+        for (key, snap) in snapshotsByKey where key.workspaceRootPath == canonicalRoot {
+            result[key.serverID] = snap
+        }
+        return result
     }
 
     static func withBoundedTimeout<T: Sendable>(

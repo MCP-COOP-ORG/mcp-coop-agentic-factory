@@ -170,6 +170,11 @@ package struct WorkspaceHarnessScanner: Sendable {
         )
         scanRootRuleFiles(in: rootURL, context: context, into: &assembler)
         scanHiddenFoldersAndPlugins(in: rootURL, context: context, into: &assembler)
+        scanPluginsDirectory(
+            at: rootURL.appendingPathComponent(SandboxTokens.pluginsFolderName, isDirectory: true),
+            context: context,
+            into: &assembler
+        )
         scanRootMCPFiles(in: rootURL, context: context, into: &assembler)
         scanClaudePluginBundleIfPresent(
             in: rootURL,
@@ -227,19 +232,27 @@ package struct WorkspaceHarnessScanner: Sendable {
             )
 
             let pluginsDirURL = containerURL.appendingPathComponent(SandboxTokens.pluginsFolderName, isDirectory: true)
-            for pluginDirURL in WorkspaceHarnessCatalogAssembler.listChildDirectories(
-                in: pluginsDirURL,
-                fileManager: context.fileManager
-            ) {
-                scanPluginDirectory(
-                    at: pluginDirURL,
-                    scope: context.scope,
-                    displayBaseURL: context.displayBaseURL,
-                    displayPrefix: context.displayPrefix,
-                    fileManager: context.fileManager,
-                    into: &assembler
-                )
-            }
+            scanPluginsDirectory(at: pluginsDirURL, context: context, into: &assembler)
+        }
+    }
+
+    private func scanPluginsDirectory(
+        at pluginsDirURL: URL,
+        context: HarnessScanContext,
+        into assembler: inout WorkspaceHarnessCatalogAssembler
+    ) {
+        for pluginDirURL in WorkspaceHarnessCatalogAssembler.listChildDirectories(
+            in: pluginsDirURL,
+            fileManager: context.fileManager
+        ) {
+            scanPluginDirectory(
+                at: pluginDirURL,
+                scope: context.scope,
+                displayBaseURL: context.displayBaseURL,
+                displayPrefix: context.displayPrefix,
+                fileManager: context.fileManager,
+                into: &assembler
+            )
         }
     }
 

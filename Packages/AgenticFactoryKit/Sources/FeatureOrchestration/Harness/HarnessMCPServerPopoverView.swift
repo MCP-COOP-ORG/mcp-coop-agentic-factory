@@ -12,6 +12,7 @@ import SwiftUI
 struct HarnessMCPServerPopoverView: View {
     @Environment(\.theme) private var theme
     @Environment(OrchestrationStore.self) private var orchestrationStore
+    @Environment(AppWorkspaceContext.self) private var workspaceContext: AppWorkspaceContext?
     @Environment(ModalRouter.self) private var modalRouter
     @Environment(LanguageManager.self) private var injectedLanguageManager: LanguageManager?
 
@@ -81,6 +82,12 @@ struct HarnessMCPServerPopoverView: View {
                         : AppStrings.HarnessDeck.popoverDisabledForAgent(manager: languageManager),
                     tone: isEnabledForAgent ? .success : .neutral
                 )
+                if snapshot.overridesGlobalServer {
+                    DSBadge(
+                        text: AppStrings.Settings.projectMCPOverridesGlobalBadge(manager: languageManager),
+                        tone: .info
+                    )
+                }
                 Spacer(minLength: DSSpacing.xs)
                 Button {
                     Task {
@@ -298,7 +305,13 @@ struct HarnessMCPServerPopoverView: View {
 
             Button {
                 onDismiss()
-                modalRouter.present(.settings(.connectors(editingServerKey: snapshot.serverID)))
+                if snapshot.scope == .local, let projectID = workspaceContext?.selectedProjectID {
+                    modalRouter.present(
+                        .settings(.project(id: projectID, editingServerKey: snapshot.serverTitle))
+                    )
+                } else {
+                    modalRouter.present(.settings(.connectors(editingServerKey: snapshot.serverID)))
+                }
             } label: {
                 DSButtonLabel(
                     AppStrings.HarnessDeck.mcpEdit(manager: languageManager),

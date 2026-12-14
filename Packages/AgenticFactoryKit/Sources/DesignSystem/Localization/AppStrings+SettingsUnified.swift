@@ -15,6 +15,7 @@ package extension AppStrings.Settings {
         static let connectorsConfiguredTitle = "settings.connectors.connected.title"
         static let connectorsEmptyPlaceholder = "settings.connectors.connected.empty"
         static let connectorsPopularTitle = "settings.connectors.presets.title"
+        static let connectorsAddButton = "settings.connectors.addButton"
         static let connectorsAddOrUpdateTitle = "settings.connectors.add.title"
         static let connectorsEditTitle = "settings.connectors.edit.title"
         static let connectorsReconnectTooltip = "settings.connectors.healthCheckTooltip"
@@ -39,6 +40,17 @@ package extension AppStrings.Settings {
         static let modelFieldPriceCacheRead = "settings.models.field.priceCacheRead"
         static let modelFieldPriceCacheWrite = "settings.models.field.priceCacheWrite"
         static let modelFieldPricePlaceholder = "settings.models.field.pricePlaceholder"
+        static let projectMCPSectionTitle = "settings.project.mcp.sectionTitle"
+        static let projectMCPSubtitle = "settings.project.mcp.subtitle"
+        static let projectMCPEmpty = "settings.project.mcp.empty"
+        static let projectMCPInheritedTitle = "settings.project.mcp.inheritedTitle"
+        static let projectMCPOverrideButton = "settings.project.mcp.overrideButton"
+        static let projectMCPOverriddenByProjectBadge = "settings.project.mcp.overriddenByProjectBadge"
+        static let projectMCPOverridesGlobalBadge = "settings.project.mcp.overridesGlobalBadge"
+        static let projectMCPUntrustedWarningTitle = "settings.project.mcp.untrustedWarningTitle"
+        static let projectMCPUntrustedWarningBody = "settings.project.mcp.untrustedWarningBody"
+        static let projectMCPAddTitle = "settings.project.mcp.addTitle"
+        static let projectMCPEditTitle = "settings.project.mcp.editTitle"
     }
 
     static func sidebarSettingsGroup(manager: LanguageManager? = nil) -> String {
@@ -79,6 +91,10 @@ package extension AppStrings.Settings {
 
     static func connectorsPopularTitle(manager: LanguageManager? = nil) -> String {
         AppStrings.tr(UnifiedKeys.connectorsPopularTitle, manager: manager)
+    }
+
+    static func connectorsAddButton(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.connectorsAddButton, manager: manager)
     }
 
     static func connectorsAddOrUpdateTitle(manager: LanguageManager? = nil) -> String {
@@ -175,5 +191,49 @@ package extension AppStrings.Settings {
 
     static func modelFieldPricePlaceholder(manager: LanguageManager? = nil) -> String {
         AppStrings.tr(UnifiedKeys.modelFieldPricePlaceholder, manager: manager)
+    }
+
+    static func projectMCPSectionTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPSectionTitle, manager: manager)
+    }
+
+    static func projectMCPSubtitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPSubtitle, manager: manager)
+    }
+
+    static func projectMCPEmpty(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPEmpty, manager: manager)
+    }
+
+    static func projectMCPInheritedTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPInheritedTitle, manager: manager)
+    }
+
+    static func projectMCPOverrideButton(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPOverrideButton, manager: manager)
+    }
+
+    static func projectMCPOverriddenByProjectBadge(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPOverriddenByProjectBadge, manager: manager)
+    }
+
+    static func projectMCPOverridesGlobalBadge(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPOverridesGlobalBadge, manager: manager)
+    }
+
+    static func projectMCPUntrustedWarningTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPUntrustedWarningTitle, manager: manager)
+    }
+
+    static func projectMCPUntrustedWarningBody(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPUntrustedWarningBody, manager: manager)
+    }
+
+    static func projectMCPAddTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPAddTitle, manager: manager)
+    }
+
+    static func projectMCPEditTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(UnifiedKeys.projectMCPEditTitle, manager: manager)
     }
 }

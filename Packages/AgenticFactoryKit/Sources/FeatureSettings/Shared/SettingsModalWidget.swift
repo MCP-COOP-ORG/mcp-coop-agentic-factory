@@ -107,8 +107,12 @@ package struct SettingsModalWidget: View {
             )
         case .evalCases:
             EvalCasesSectionView()
-        case let .project(projectID):
-            ProjectSettingsSectionView(projectID: projectID)
+        case let .project(projectID, editingServerKey):
+            ProjectSettingsSectionView(
+                projectID: projectID,
+                initialEditingServerKey: editingServerKey,
+                onScrollToAnchor: scrollTo
+            )
         case .conversations:
             ConversationsSettingsSectionView()
         }

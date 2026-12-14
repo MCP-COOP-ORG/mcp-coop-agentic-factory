@@ -74,7 +74,7 @@ package enum HarnessEffectiveStateResolver {
         let rules = catalog?.rules ?? []
         let skills = catalog?.skills ?? []
         let hooks = catalog?.hooks ?? []
-        let catalogMCPs = catalog?.mcpServers ?? []
+        let catalogMCPs = catalog?.effectiveMCPServers ?? []
 
         let enabledRules = rules.filter { !disabledIDs.contains($0.id) }
         let enabledSkills = skills.filter { !disabledIDs.contains($0.id) }

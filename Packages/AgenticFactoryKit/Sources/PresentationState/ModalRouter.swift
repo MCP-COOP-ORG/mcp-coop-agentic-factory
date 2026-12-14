@@ -27,7 +27,7 @@ package enum SettingsSection: Hashable, Sendable {
     case models(editingModelID: UUID? = nil)
     case connectors(editingServerKey: String? = nil)
     case evalCases
-    case project(id: UUID)
+    case project(id: UUID, editingServerKey: String? = nil)
     case conversations
 }
 

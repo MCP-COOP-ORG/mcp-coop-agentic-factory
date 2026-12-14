@@ -12,7 +12,6 @@ struct ConnectorsSectionView: View {
     private enum LayoutTokens {
         static let presetCardWidth: CGFloat = 176
         static let presetCardHeight: CGFloat = 104
-        static let statusDotSize: CGFloat = 8
         static let presetSummaryLineLimit: Int = 2
         static let presetIconSize: CGFloat = 13
     }
@@ -28,6 +27,7 @@ struct ConnectorsSectionView: View {
     let initialEditingServerKey: String?
     let onScrollToAnchor: (String) -> Void
 
+    @State private var isComposerPresented = false
     @State private var editingServer: HarnessMCPServerDescriptor?
     @State private var appliedPreset: MCPConnectorPresetDescriptor?
 
@@ -44,7 +44,11 @@ struct ConnectorsSectionView: View {
     }
 
     private var configuredSnapshots: [MCPServerSessionSnapshot] {
-        orchestrationStore.orderedMCPSnapshots(for: .defaultRoot)
+        orchestrationStore.globalMCPSnapshots
+    }
+
+    private var isAddingNew: Bool {
+        isComposerPresented && editingServer == nil && appliedPreset == nil
     }
 
     var body: some View {
@@ -60,10 +64,15 @@ struct ConnectorsSectionView: View {
                 popularPresetsSection
             }
 
-            inlineFormCard
+            if isComposerPresented {
+                inlineFormCard
+                    .clipped()
+                    .transition(.opacity)
+            }
         }
         .task {
-            await orchestrationStore.syncMCPServers()
+            await orchestrationStore.loadGlobalMCPSettings()
+            applyInitialEditingServer(initialEditingServerKey)
         }
         .onAppear {
             applyInitialEditingServer(initialEditingServerKey)
@@ -75,32 +84,7 @@ struct ConnectorsSectionView: View {
 
     private var configuredServersSection: some View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
-            HStack(alignment: .center, spacing: DSSpacing.sm) {
-                Text(AppStrings.Settings.connectorsConfiguredTitle(manager: languageManager))
-                    .font(DSTypography.cardTitle)
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-
-                Spacer(minLength: 0)
-
-                Button {
-                    Task { await orchestrationStore.syncMCPServers() }
-                } label: {
-                    DSButtonLabel(leadingSymbol: AppSymbols.refresh)
-                }
-                .buttonStyle(.ds(.bare(
-                    tone: .neutral,
-                    size: .m,
-                    behavior: DSButtonBehavior(
-                        isActive: orchestrationStore.isLoading,
-                        tooltip: AppStrings.HarnessDeck.mcpSyncTooltip(manager: languageManager)
-                    )
-                )))
-                .disabled(orchestrationStore.isLoading)
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityIdentifier(AppAccessibilityIDs.Settings.refreshConnectorsButton)
-            }
+            configuredServersHeaderRow
 
             if configuredSnapshots.isEmpty {
                 DSSurfaceCard(padding: DSSpacing.md) {
@@ -116,6 +100,51 @@ struct ConnectorsSectionView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var configuredServersHeaderRow: some View {
+        HStack(alignment: .center, spacing: DSSpacing.sm) {
+            Text(AppStrings.Settings.connectorsConfiguredTitle(manager: languageManager))
+                .font(DSTypography.cardTitle)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Spacer(minLength: 0)
+
+            Button {
+                toggleAddComposer()
+            } label: {
+                DSButtonLabel(
+                    AppStrings.Settings.connectorsAddButton(manager: languageManager),
+                    leadingSymbol: AppSymbols.plus
+                )
+            }
+            .buttonStyle(.ds(.pill(
+                tone: isAddingNew ? .accent : .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(isActive: isAddingNew)
+            )))
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.addConnectorButton)
+
+            Button {
+                Task { await orchestrationStore.loadGlobalMCPSettings() }
+            } label: {
+                DSButtonLabel(leadingSymbol: AppSymbols.refresh)
+            }
+            .buttonStyle(.ds(.bare(
+                tone: .neutral,
+                size: .m,
+                behavior: DSButtonBehavior(
+                    isActive: orchestrationStore.isLoading,
+                    tooltip: AppStrings.HarnessDeck.mcpSyncTooltip(manager: languageManager)
+                )
+            )))
+            .disabled(orchestrationStore.isLoading)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier(AppAccessibilityIDs.Settings.refreshConnectorsButton)
         }
     }
 
@@ -150,6 +179,10 @@ struct ConnectorsSectionView: View {
                 MCPConnectorFormView(
                     existingServer: editingServer,
                     appliedPreset: appliedPreset,
+                    fixedScope: .global,
+                    onSubmit: { draft in
+                        await orchestrationStore.saveGlobalMCPServer(draft)
+                    },
                     onCancel: clearFormSelection,
                     onSaved: clearFormSelection
                 )
@@ -161,45 +194,28 @@ struct ConnectorsSectionView: View {
 
     private func connectorRow(for snapshot: MCPServerSessionSnapshot) -> some View {
         let isEditing = editingServer?.serverKey == snapshot.serverTitle
-        let statusTone = theme.tone(for: snapshot.status)
 
-        return HStack(alignment: .center, spacing: DSSpacing.sm) {
-            Circle()
-                .fill(theme.toneColor(for: statusTone))
-                .frame(width: LayoutTokens.statusDotSize, height: LayoutTokens.statusDotSize)
-
-            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
-                HStack(spacing: DSSpacing.xs) {
-                    Text(snapshot.serverTitle)
-                        .font(DSTypography.callout.weight(.medium))
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-
-                    DSBadge(text: snapshot.scope.displayBadgeText, tone: .neutral)
-
-                    if !snapshot.discoveredTools.isEmpty {
-                        DSBadge(
-                            text: AppStrings.Settings.connectorsToolsCountBadge(
-                                snapshot.discoveredTools.count,
-                                manager: languageManager
-                            ),
-                            tone: .info,
-                            isMonospaced: true
-                        )
-                    }
+        return SettingsMCPServerRowView(
+            title: snapshot.serverTitle,
+            scope: snapshot.scope,
+            transport: snapshot.transport,
+            statusTone: theme.tone(for: snapshot.status),
+            badges: {
+                if !snapshot.discoveredTools.isEmpty {
+                    DSBadge(
+                        text: AppStrings.Settings.connectorsToolsCountBadge(
+                            snapshot.discoveredTools.count,
+                            manager: languageManager
+                        ),
+                        tone: .info,
+                        isMonospaced: true
+                    )
                 }
-
-                Text(transportSummary(snapshot.transport))
-                    .font(DSTypography.monoCaption)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            },
+            actions: {
+                connectorActionsRow(for: snapshot)
             }
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-
-            connectorActionsRow(for: snapshot)
-        }
+        )
         .padding(.horizontal, DSSpacing.md)
         .padding(.vertical, DSSpacing.sm)
         .settingsSelectableCard(isSelected: isEditing)
@@ -212,9 +228,7 @@ struct ConnectorsSectionView: View {
 
         return HStack(spacing: DSSpacing.xs) {
             Button {
-                appliedPreset = nil
-                editingServer = descriptor(from: snapshot)
-                onScrollToAnchor(AnchorTokens.connectorFormID)
+                openComposer(editing: HarnessMCPServerDescriptor(snapshot: snapshot))
             } label: {
                 DSButtonLabel(leadingSymbol: AppSymbols.pencil)
             }
@@ -246,7 +260,7 @@ struct ConnectorsSectionView: View {
                 if editingServer?.serverKey == snapshot.serverTitle {
                     clearFormSelection()
                 }
-                Task { await orchestrationStore.deleteMCPServer(serverID: snapshot.serverID) }
+                Task { await orchestrationStore.deleteGlobalMCPServer(serverID: snapshot.serverID) }
             } label: {
                 DSButtonLabel(leadingSymbol: AppSymbols.trash)
             }
@@ -266,9 +280,7 @@ struct ConnectorsSectionView: View {
         let isSelected = appliedPreset?.id == preset.id
 
         return Button {
-            editingServer = nil
-            appliedPreset = preset
-            onScrollToAnchor(AnchorTokens.connectorFormID)
+            openComposer(preset: preset)
         } label: {
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
                 HStack(spacing: DSSpacing.xs) {
@@ -315,31 +327,49 @@ struct ConnectorsSectionView: View {
               }) else {
             return
         }
-        appliedPreset = nil
-        editingServer = descriptor(from: matched)
-        onScrollToAnchor(AnchorTokens.connectorFormID)
+        openComposer(editing: HarnessMCPServerDescriptor(snapshot: matched))
     }
 
-    private func descriptor(from snapshot: MCPServerSessionSnapshot) -> HarnessMCPServerDescriptor {
-        HarnessMCPServerDescriptor(
-            serverKey: snapshot.serverTitle,
-            scope: snapshot.scope,
-            transport: snapshot.transport,
-            envKeyNames: snapshot.requiredEnvKeys
-        )
+    private func toggleAddComposer() {
+        let shouldOpen = !isAddingNew
+        withAnimation(DSAnimation.panelSpring) {
+            if shouldOpen {
+                editingServer = nil
+                appliedPreset = nil
+                isComposerPresented = true
+            } else {
+                isComposerPresented = false
+            }
+        }
+        if shouldOpen {
+            scheduleScrollToComposer()
+        }
     }
 
-    private func transportSummary(_ transport: HarnessMCPTransportKind) -> String {
-        switch transport {
-        case let .stdio(command, args):
-            ([command] + args).joined(separator: " ")
-        case let .streamableHTTP(url):
-            url
+    private func openComposer(
+        editing server: HarnessMCPServerDescriptor? = nil,
+        preset: MCPConnectorPresetDescriptor? = nil
+    ) {
+        withAnimation(DSAnimation.panelSpring) {
+            editingServer = server
+            appliedPreset = preset
+            isComposerPresented = true
+        }
+        scheduleScrollToComposer()
+    }
+
+    private func scheduleScrollToComposer() {
+        Task { @MainActor in
+            await Task.yield()
+            onScrollToAnchor(AnchorTokens.connectorFormID)
         }
     }
 
     private func clearFormSelection() {
-        editingServer = nil
-        appliedPreset = nil
+        withAnimation(DSAnimation.panelSpring) {
+            isComposerPresented = false
+            editingServer = nil
+            appliedPreset = nil
+        }
     }
 }

@@ -271,6 +271,7 @@ package struct MCPServerSessionSnapshot: Identifiable, Codable, Sendable, Equata
     package let discoveredTools: [MCPDiscoveredToolDescriptor]
     package let discoveredResources: [MCPDiscoveredResourceDescriptor]
     package let recentStderrLines: [String]
+    package let overridesGlobalServer: Bool
 
     package var id: String {
         serverID
@@ -285,7 +286,8 @@ package struct MCPServerSessionSnapshot: Identifiable, Codable, Sendable, Equata
         status: MCPServerRuntimeStatus = .disconnected,
         discoveredTools: [MCPDiscoveredToolDescriptor] = [],
         discoveredResources: [MCPDiscoveredResourceDescriptor] = [],
-        recentStderrLines: [String] = []
+        recentStderrLines: [String] = [],
+        overridesGlobalServer: Bool = false
     ) {
         self.serverID = serverID
         self.serverTitle = serverTitle
@@ -296,6 +298,80 @@ package struct MCPServerSessionSnapshot: Identifiable, Codable, Sendable, Equata
         self.discoveredTools = discoveredTools
         self.discoveredResources = discoveredResources
         self.recentStderrLines = recentStderrLines
+        self.overridesGlobalServer = overridesGlobalServer
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        serverID = try container.decode(String.self, forKey: .serverID)
+        serverTitle = try container.decode(String.self, forKey: .serverTitle)
+        scope = try container.decode(HarnessScope.self, forKey: .scope)
+        transport = try container.decode(HarnessMCPTransportKind.self, forKey: .transport)
+        requiredEnvKeys = try container.decodeIfPresent([String].self, forKey: .requiredEnvKeys) ?? []
+        status = try container.decodeIfPresent(MCPServerRuntimeStatus.self, forKey: .status) ?? .disconnected
+        discoveredTools = try container
+            .decodeIfPresent([MCPDiscoveredToolDescriptor].self, forKey: .discoveredTools) ?? []
+        discoveredResources = try container.decodeIfPresent(
+            [MCPDiscoveredResourceDescriptor].self,
+            forKey: .discoveredResources
+        ) ?? []
+        recentStderrLines = try container.decodeIfPresent([String].self, forKey: .recentStderrLines) ?? []
+        overridesGlobalServer = try container.decodeIfPresent(Bool.self, forKey: .overridesGlobalServer) ?? false
+    }
+
+    /// Возвращает копию снимка с обновлённым флагом перекрытия одноимённого глобального сервера.
+    package func withOverridesGlobalServer(_ value: Bool) -> MCPServerSessionSnapshot {
+        MCPServerSessionSnapshot(
+            serverID: serverID,
+            serverTitle: serverTitle,
+            scope: scope,
+            transport: transport,
+            requiredEnvKeys: requiredEnvKeys,
+            status: status,
+            discoveredTools: discoveredTools,
+            discoveredResources: discoveredResources,
+            recentStderrLines: recentStderrLines,
+            overridesGlobalServer: value
+        )
+    }
+}
+
+/// Слепок настроек MCP-серверов конкретного проекта (локальные `.mcp.json` и унаследованные глобальные).
+package struct ProjectMCPSettingsSnapshot: Sendable, Equatable {
+    package let projectID: UUID
+    package let localServers: [HarnessEntityDescriptor]
+    package let globalServers: [HarnessEntityDescriptor]
+    package let overriddenGlobalKeys: Set<String>
+    package let snapshotsByServerID: [String: MCPServerSessionSnapshot]
+
+    package init(
+        projectID: UUID,
+        localServers: [HarnessEntityDescriptor] = [],
+        globalServers: [HarnessEntityDescriptor] = [],
+        overriddenGlobalKeys: Set<String> = [],
+        snapshotsByServerID: [String: MCPServerSessionSnapshot] = [:]
+    ) {
+        self.projectID = projectID
+        self.localServers = localServers
+        self.globalServers = globalServers
+        self.overriddenGlobalKeys = overriddenGlobalKeys
+        self.snapshotsByServerID = snapshotsByServerID
+    }
+
+    /// Возвращает копию слепка с обновлённым живым снимком указанного сервера, если он присутствует в карте.
+    package func withUpdatedSnapshot(_ snapshot: MCPServerSessionSnapshot) -> ProjectMCPSettingsSnapshot {
+        guard snapshotsByServerID[snapshot.serverID] != nil else {
+            return self
+        }
+        var updatedSnapshots = snapshotsByServerID
+        updatedSnapshots[snapshot.serverID] = snapshot
+        return ProjectMCPSettingsSnapshot(
+            projectID: projectID,
+            localServers: localServers,
+            globalServers: globalServers,
+            overriddenGlobalKeys: overriddenGlobalKeys,
+            snapshotsByServerID: updatedSnapshots
+        )
     }
 }
 

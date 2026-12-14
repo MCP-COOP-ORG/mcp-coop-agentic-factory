@@ -103,9 +103,14 @@ package struct WorkspaceHarnessCatalogAssembler: Sendable {
         collectedItems.append(contentsOf: descriptors)
     }
 
-    /// Возвращает финальный детерминированно отсортированный снимок каталога харнеса (`Local` перед `Global`).
+    /// Возвращает финальный детерминированно отсортированный снимок каталога харнеса (`Local` перед `Global`),
+    /// предварительно объединяя дубликаты MCP-серверов внутри каждого `scope` по доменному приоритету источников.
     package func buildSnapshot() -> HarnessCatalogSnapshot {
-        HarnessCatalogSnapshot(items: Self.sortDescriptorsDeterministically(collectedItems))
+        let nonMCPItems = collectedItems.filter { $0.kind != .mcpServer }
+        let mergedMCPItems = HarnessCatalogSnapshot.mergeMCPServers(collectedItems)
+        return HarnessCatalogSnapshot(
+            items: Self.sortDescriptorsDeterministically(nonMCPItems + mergedMCPItems)
+        )
     }
 
     // MARK: - Детерминированная сортировка и метаданные плагинов

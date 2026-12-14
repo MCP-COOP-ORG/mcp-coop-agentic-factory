@@ -456,7 +456,7 @@ package final class OrchestrationStore: SessionScopedStore {
     }
 
     package func applyMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
-        harnessState.mcpSnapshotsByServerID[snapshot.serverID] = snapshot
+        harnessState.upsertMCPSnapshot(snapshot)
     }
 
     /// Удаляет per-session буфер живой активности удалённой сессии.

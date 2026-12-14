@@ -95,8 +95,7 @@ enum HarnessMCPParser: Sendable {
 
         let envDict = serverConfig[HarnessParserTokens.jsonKeyEnv] as? [String: Any]
         let envKeys = envDict?.keys.sorted() ?? []
-        let uniqueKey = "\(sourceDisplayPath)\(HarnessTokens.idComponentSeparator)\(serverKey)"
-        let id = HarnessEntityDescriptor.makeDeterministicID(scope: scope, kind: .mcpServer, uniqueKey: uniqueKey)
+        let id = HarnessEntityDescriptor.makeMCPServerID(scope: scope, serverKey: serverKey)
 
         return HarnessEntityDescriptor(
             id: id,

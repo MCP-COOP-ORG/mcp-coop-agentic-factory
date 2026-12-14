@@ -26,6 +26,7 @@ source_files:
 test_files:
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/MCPSchemaAndSessionPoolTests.swift"
   - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/MCPSessionPoolHardeningTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/EngineRuntimeTests/MCPSettingsSeparationAndOverrideTests.swift"
 relations:
   - type: "CONTAINS"
     target: "[[con-mcp-connectors-and-progressive-disclosure]]"
