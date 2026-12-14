@@ -27,12 +27,13 @@ package final class RuntimeEventStreamBinder {
             .backgroundManifestDebounceMilliseconds)
     }
 
-    private let services: RuntimeServiceGraph
-    private weak var workbench: WorkbenchStateContainer?
+    let services: RuntimeServiceGraph
+    weak var workbench: WorkbenchStateContainer?
     private var domainEventStreamTask: Task<Void, Never>?
     private var deltaBatcher: RuntimeDeltaBatcher?
-    private var sessionReloadTask: Task<Void, Never>?
-    private var contextGraphRefreshTask: Task<Void, Never>?
+    var sessionReloadTask: Task<Void, Never>?
+    var contextGraphRefreshTask: Task<Void, Never>?
+    var mcpSyncTask: Task<Void, Never>?
     private var telemetryRefreshTasksBySessionID: [UUID: Task<Void, Never>] = [:]
     private var backgroundManifestTasksBySessionID: [UUID: Task<Void, Never>] = [:]
     private var evalCaptureTasksByID: [UUID: Task<Void, Never>] = [:]
@@ -272,6 +273,8 @@ package final class RuntimeEventStreamBinder {
         sessionReloadTask = nil
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = nil
+        mcpSyncTask?.cancel()
+        mcpSyncTask = nil
         for task in telemetryRefreshTasksBySessionID.values {
             task.cancel()
         }
@@ -305,99 +308,6 @@ package final class RuntimeEventStreamBinder {
         services.escalationBridge.onShadowDeltaStaged = nil
     }
 
-    /// Запускает асинхронную перезагрузку контекста при переключении выбранной сессии в `ProjectsStore`.
-    package func handleSessionSelectionChanged(_ sessionID: UUID?) {
-        services.profileStore.lastActiveSessionID = sessionID
-        guard let workbench else { return }
-        workbench.context.selectSession(
-            sessionID,
-            projectID: workbench.projects.pendingNewChatProjectID ?? workbench.projects.activeProjectID
-        )
-        sessionReloadTask?.cancel()
-        contextGraphRefreshTask?.cancel()
-        contextGraphRefreshTask = nil
-
-        let previousSessionID = workbench.promptComposer.activeSessionID ?? workbench.chatSession.activeSessionID
-        let selectedSession = workbench.projects.sessions.first(where: { $0.sessionID == sessionID })
-        let defaultPermissionMode = selectedSession?.workspaceSnapshot?.localPermissionMode ?? .defaultValue
-        let isProjectWorkspace: Bool = if let selectedSession {
-            !selectedSession.authority.mode.isScratch
-        } else {
-            (workbench.projects.pendingNewChatProjectID ?? workbench.projects.activeProjectID) != nil
-        }
-        workbench.promptComposer.setProjectWorkspaceActive(isProjectWorkspace)
-        workbench.promptComposer.switchSession(
-            from: previousSessionID,
-            to: sessionID,
-            defaultPermissionMode: defaultPermissionMode
-        )
-
-        guard let sessionID else {
-            workbench.chatSession.clearActiveSession()
-            workbench.orchestration.clearActiveSession()
-            workbench.sourceControl.clearActiveSession()
-            workbench.diagnostics.clearActiveSession()
-            workbench.browserSession.clearActiveSession()
-            scheduleIdleCatalogHydration()
-            return
-        }
-
-        workbench.chatSession.prepareForSessionSwitch(sessionID)
-        workbench.orchestration.resetTelemetrySelections(resetSessionCounters: true)
-        sessionReloadTask = Task { [weak self] in
-            await self?.reloadSessionNow(sessionID)
-        }
-    }
-
-    /// Запускает фоновую предзагрузку глобальной оркестрации и автодополнения при отсутствии активных сессий.
-    package func scheduleIdleCatalogHydration() {
-        sessionReloadTask?.cancel()
-        sessionReloadTask = Task { [weak self] in
-            guard let workbench = self?.workbench else { return }
-            await workbench.orchestration.loadOrchestration(for: nil)
-            guard !Task.isCancelled else { return }
-            await workbench.orchestration.refreshProjectLessons()
-            guard !Task.isCancelled else { return }
-            await workbench.promptComposer.loadAutocompleteCatalogs(for: nil)
-        }
-    }
-
-    /// Дожидается завершения текущей фоновой задачи гидратации сессии.
-    package func waitForPendingSessionReload() async {
-        await sessionReloadTask?.value
-    }
-
-    /// Детерминированно загружает сторы рабочей среды без повторного сканирования графа и Харнесса.
-    package func reloadSessionNow(_ sessionID: UUID) async {
-        guard let workbench else { return }
-        if let manifest = await services.resolveManifest(
-            for: sessionID,
-            fallbackSessions: workbench.projects.sessions
-        ) {
-            workbench.promptComposer.setProjectWorkspaceActive(!manifest.authority.mode.isScratch)
-            if let cleanedPreviousSessionID = await services.ensureSessionBootstrapped(manifest) {
-                workbench.projects.removeCleanedEmptySession(id: cleanedPreviousSessionID)
-            }
-        }
-        guard !Task.isCancelled else { return }
-
-        async let timelineLoad: Void = workbench.chatSession.loadTimeline(sessionID: sessionID)
-        async let diagnosticsLoad: Void = workbench.diagnostics.loadDiagnostics(sessionID: sessionID)
-        async let sourceControlLoad: Void = workbench.sourceControl.scanChanges(sessionID: sessionID)
-        async let orchestrationLoad: Void = workbench.orchestration.loadOrchestration(for: sessionID)
-
-        _ = await (timelineLoad, diagnosticsLoad, sourceControlLoad, orchestrationLoad)
-        guard !Task.isCancelled else { return }
-        await workbench.orchestration.refreshProjectLessons()
-        guard !Task.isCancelled else { return }
-        workbench.browserSession.activateSession(
-            sessionID,
-            hostFacts: services.browserSessionRegistry.hostFacts(for: sessionID)
-        )
-
-        await workbench.promptComposer.loadAutocompleteCatalogs(for: sessionID)
-    }
-
     package func scheduleDebouncedContextGraphRefresh(for sessionID: UUID?) {
         contextGraphRefreshTask?.cancel()
         contextGraphRefreshTask = Task { [weak self] in
@@ -405,6 +315,9 @@ package final class RuntimeEventStreamBinder {
             guard !Task.isCancelled,
                   let workbench = self?.workbench,
                   workbench.projects.selectedSessionID == sessionID else { return }
+            let selectedSession = workbench.projects.sessions.first(where: { $0.sessionID == sessionID })
+            let workspaceRootPath = Self.canonicalWorkspaceRootPath(for: selectedSession?.authority)
+            workbench.orchestration.invalidateWorkspaceCache(for: workspaceRootPath)
             await workbench.orchestration.refreshContextGraph()
         }
     }

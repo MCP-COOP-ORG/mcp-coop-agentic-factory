@@ -4,7 +4,14 @@
 // CONTEXT: Связывает чистый движок ContextGraphProjectionEngine с реактивным UI-слоем FeatureOrchestration и биндером событий.
 
 package import Domain
-import Foundation
+package import Foundation
+
+/// Кэшируемый срез харнеса и графа контекста, принадлежащий рабочей области (папке проекта).
+struct WorkspaceHarnessGraphCacheEntry {
+    var harnessCatalog: HarnessCatalogSnapshot?
+    var contextGraph: ContextGraphSnapshot?
+    var projectedContextGraph: ContextGraphProjectedScene
+}
 
 package extension OrchestrationStore {
     // MARK: - Проксируемые токены состояния карты контекста
@@ -141,5 +148,128 @@ package extension OrchestrationStore {
     func clearActiveContextGraphPulse(nodeID: String) {
         contextGraphLiveActivity.clearActivePulse(nodeID: nodeID)
         recomputeProjectedContextGraph()
+    }
+
+    // MARK: - Двухуровневое LRU-кэширование и мгновенное переключение сессий (Frame 0)
+
+    /// Синхронно переключает оркестрацию, харнес и граф контекста на целевую сессию/проект на Frame 0:
+    /// сохраняет уходящую сессию в LRU, мгновенно восстанавливает кэш (Session/Workspace HIT) или очищает (MISS).
+    func prepareForSessionSwitch(_ sessionID: UUID?, workspaceRootPath: String?) {
+        saveCurrentStateToCaches()
+        guard let sessionID else {
+            harnessState.activeWorkspaceRootPath = nil
+            clearActiveSession()
+            return
+        }
+        guard activeSessionID != sessionID || harnessState.activeWorkspaceRootPath != workspaceRootPath else {
+            return
+        }
+        resetTransientSessionSelections()
+        resetTelemetrySelections(resetSessionCounters: true)
+        activeSessionID = sessionID
+        harnessState.activeWorkspaceRootPath = workspaceRootPath
+        lastErrorMessage = nil
+
+        if let cachedSession = harnessState.sessionSnapshotCache.get(sessionID) {
+            harnessState.hasHydratedSessionSnapshot = true
+            applyCachedOrchestration(cachedSession, workspaceRootPath: workspaceRootPath)
+        } else if let rootPath = workspaceRootPath,
+                  let cachedWorkspace = harnessState.workspaceCache.get(rootPath) {
+            harnessState.hasHydratedSessionSnapshot = false
+            applyOrchestrationSnapshot(.empty, cacheSnapshot: false)
+            harnessState.harnessCatalog = cachedWorkspace.harnessCatalog
+            contextGraphState.contextGraph = cachedWorkspace.contextGraph
+            contextGraphState.projectedContextGraph = cachedWorkspace.projectedContextGraph
+        } else {
+            harnessState.hasHydratedSessionSnapshot = false
+            applyOrchestrationSnapshot(.empty, cacheSnapshot: false)
+        }
+    }
+
+    /// Возвращает кэшированный `ContextGraphSnapshot` рабочей области, если он ещё не помечен `dirty`.
+    func cachedWorkspaceContextGraph(for workspaceRootPath: String?) -> ContextGraphSnapshot? {
+        guard let workspaceRootPath,
+              !harnessState.workspaceCache.isDirty(workspaceRootPath) else {
+            return nil
+        }
+        return harnessState.workspaceCache.peek(workspaceRootPath)?.contextGraph
+    }
+
+    /// Помечает кэш рабочей области устаревшим (при правках файлов, MCP или смене доверия проекта).
+    func invalidateWorkspaceCache(for workspaceRootPath: String?) {
+        if let workspaceRootPath {
+            harnessState.workspaceCache.markDirty(workspaceRootPath)
+        } else {
+            harnessState.workspaceCache.removeAll()
+        }
+    }
+
+    /// Сохраняет текущий снимок оркестрации и графа в Session LRU и Workspace LRU.
+    internal func cacheCurrentOrchestrationState() {
+        if activeSessionID != nil {
+            harnessState.hasHydratedSessionSnapshot = true
+        }
+        saveCurrentStateToCaches()
+    }
+
+    private func applyCachedOrchestration(
+        _ snapshot: OrchestrationSnapshot,
+        workspaceRootPath: String?
+    ) {
+        pipelineState.apply(snapshot: snapshot)
+        harnessState.apply(snapshot: snapshot)
+        contextGraphState.contextGraph = snapshot.contextGraph
+        telemetryState.apply(snapshot: snapshot, selectedAgentTag: pipelineState.selectedAgentTag)
+        if let rootPath = workspaceRootPath,
+           let cachedWorkspace = harnessState.workspaceCache.get(rootPath),
+           cachedWorkspace.contextGraph == snapshot.contextGraph {
+            contextGraphState.projectedContextGraph = cachedWorkspace.projectedContextGraph
+        } else {
+            recomputeProjectedContextGraph()
+        }
+    }
+
+    private func saveCurrentStateToCaches() {
+        if let currentSessionID = activeSessionID, harnessState.hasHydratedSessionSnapshot {
+            harnessState.sessionSnapshotCache.set(currentOrchestrationSnapshot(), for: currentSessionID)
+        }
+        if let rootPath = harnessState.activeWorkspaceRootPath,
+           harnessState.harnessCatalog != nil || contextGraphState.contextGraph != nil {
+            harnessState.workspaceCache.set(
+                WorkspaceHarnessGraphCacheEntry(
+                    harnessCatalog: harnessState.harnessCatalog,
+                    contextGraph: contextGraphState.contextGraph,
+                    projectedContextGraph: contextGraphState.projectedContextGraph
+                ),
+                for: rootPath
+            )
+        }
+    }
+
+    private func currentOrchestrationSnapshot() -> OrchestrationSnapshot {
+        OrchestrationSnapshot(
+            activeAgentManifest: pipelineState.activeAgentManifest,
+            agentCatalog: pipelineState.agentCatalog,
+            modelChainsByAgent: pipelineState.modelChainsByAgent,
+            subagentLifecycleStates: pipelineState.subagentLifecycleStates,
+            subagentWorkingContexts: pipelineState.subagentWorkingContexts,
+            harnessCatalog: harnessState.harnessCatalog,
+            disabledHarnessIDs: harnessState.disabledHarnessIDs,
+            disabledHarnessIDsByAgent: harnessState.disabledHarnessIDsByAgent,
+            roleDefaultDisabledHarnessIDsByAgent: harnessState.roleDefaultDisabledHarnessIDsByAgent,
+            contextGraph: contextGraphState.contextGraph,
+            mcpSnapshotsByServerID: harnessState.mcpSnapshotsByServerID,
+            harnessRibbonSnapshotsByKind: harnessState.harnessRibbonSnapshotsByKind,
+            mcpRibbonSnapshot: harnessState.mcpRibbonSnapshot,
+            mcpConnectorPresets: harnessState.mcpConnectorPresets,
+            configuredMCPSecretKeysByServerID: harnessState.configuredMCPSecretKeysByServerID,
+            sessionTelemetry: telemetryState.sessionTelemetry,
+            telemetryByAgent: telemetryState.telemetryByAgent,
+            rateLimitsByModelKey: telemetryState.modelRateLimitsByKey,
+            subagentGridSnapshot: pipelineState.subagentGridSnapshot,
+            sessionOverriddenSlots: pipelineState.sessionOverriddenSlots,
+            roleSpecsByTag: pipelineState.roleSpecsByTag,
+            hiredAgents: Array(pipelineState.hiredAgentsByID.values)
+        )
     }
 }

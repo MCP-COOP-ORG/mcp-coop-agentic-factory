@@ -136,6 +136,22 @@ package extension OrchestrationStore {
         telemetryState.ambientRoutineStatusByProjectID.removeValue(forKey: projectID)
     }
 
+    /// Теги агентов с телеметрией, отсортированные по коду актора (`[MA]`, `[SA-1]`, ...).
+    var sortedTelemetryAgents: [AgentActorTag] {
+        telemetryState.sortedTelemetryAgents
+    }
+
+    /// Применяет обновлённый снимок телеметрии, если он относится к активной сессии.
+    func applyTelemetry(
+        _ snapshot: AgentSessionTelemetrySnapshot,
+        for sessionID: UUID? = nil
+    ) {
+        if let sessionID, sessionID != activeSessionID {
+            return
+        }
+        telemetryState.apply(snapshot, selectedAgentTag: pipelineState.selectedAgentTag)
+    }
+
     /// Сбрасывает интерактивные выделения обсерватории (и опционально счётчики сессии при переключении чата).
     func resetTelemetrySelections(resetSessionCounters: Bool = false) {
         selectedTelemetryTurnID = nil

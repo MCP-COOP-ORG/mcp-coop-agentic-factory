@@ -16,7 +16,7 @@ package enum SourceControlSortOrder: String, CaseIterable, Sendable, Equatable {
 /// Реактивное хранилище Git-изменений, дерева директорий, открытого документа диффа и спекулятивного dry-run.
 @Observable
 package final class SourceControlStore: SessionScopedStore {
-    package private(set) var activeSessionID: UUID?
+    package internal(set) var activeSessionID: UUID?
     package private(set) var changedFiles: [AgentChangedFileItem] {
         didSet { rebuildFilteredChangedFiles() }
     }
@@ -30,19 +30,24 @@ package final class SourceControlStore: SessionScopedStore {
     package private(set) var isolationMode: WorkspaceIsolationMode
     package private(set) var isGitRepository: Bool
     package internal(set) var activeDiffDocument: AgentFileDiffDocument?
-    package private(set) var shadowDryRunOutcome: ShadowDryRunOutcome?
+    package internal(set) var shadowDryRunOutcome: ShadowDryRunOutcome?
     package internal(set) var activeRaceOutcome: SpeculativeRaceOutcome?
     package internal(set) var selectedRaceCandidateID: UUID?
-    package private(set) var diffIntentMetadata: DiffIntentMetadata = .empty
+    package internal(set) var diffIntentMetadata: DiffIntentMetadata = .empty
     package internal(set) var commitPopoverNonce: Int = 0
-    package private(set) var hasPendingCommitPopoverRequest: Bool = false
+    package internal(set) var hasPendingCommitPopoverRequest: Bool = false
     package private(set) var isBusy: Bool = false
     package internal(set) var lastErrorMessage: String?
 
     @ObservationIgnored let port: SourceControlActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
     @ObservationIgnored private var activeBusyCount: Int = 0
-    @ObservationIgnored private var diffIntentGeneration: UInt64 = 0
+    @ObservationIgnored var diffIntentGeneration: UInt64 = 0
+    @ObservationIgnored var hasHydratedCurrentSnapshot: Bool = false
+    @ObservationIgnored var snapshotCache = BoundedLRUCache<String, SourceControlSnapshot>(
+        capacity: SessionCacheTokens.maxCachedWorkspaces
+    )
+    @ObservationIgnored var activeWorkspaceCacheKey: String?
 
     package init(
         activeSessionID: UUID? = nil,
@@ -65,6 +70,7 @@ package final class SourceControlStore: SessionScopedStore {
         self.shadowDryRunOutcome = shadowDryRunOutcome
         self.port = port
         self.formatError = formatError
+        self.hasHydratedCurrentSnapshot = initialSnapshot != .empty
     }
 
     // MARK: - Намерения фильтрации и сортировки
@@ -164,7 +170,7 @@ package final class SourceControlStore: SessionScopedStore {
 
     // MARK: - Синхронные мутации и приёмники событий
 
-    package func applySnapshot(_ snapshot: SourceControlSnapshot) {
+    package func applySnapshot(_ snapshot: SourceControlSnapshot, updateCache: Bool = true) {
         let sortedFiles = AgentChangedFileItem.sortDeterministically(snapshot.changedFiles)
         if !Self.hasEquivalentChangedFiles(changedFiles, sortedFiles) {
             changedFiles = sortedFiles
@@ -184,12 +190,18 @@ package final class SourceControlStore: SessionScopedStore {
         if isGitRepository != snapshot.isGitRepository {
             isGitRepository = snapshot.isGitRepository
         }
+        if updateCache {
+            hasHydratedCurrentSnapshot = true
+            syncCurrentSnapshotToCache()
+        }
     }
 
     package func upsertChangedFile(_ candidate: AgentChangedFileItem) {
         var updated = changedFiles
         _ = updated.upsertRuntimeItem(candidate)
         changedFiles = AgentChangedFileItem.sortDeterministically(updated)
+        hasHydratedCurrentSnapshot = true
+        syncCurrentSnapshotToCache()
     }
 
     package func expandCollapsedDiffRange(id rangeID: UUID) {
@@ -220,15 +232,10 @@ package final class SourceControlStore: SessionScopedStore {
 
     package func clearActiveSession() {
         activeSessionID = nil
-        activeDiffDocument = nil
-        shadowDryRunOutcome = nil
-        activeRaceOutcome = nil
-        selectedRaceCandidateID = nil
-        diffIntentGeneration &+= 1
-        diffIntentMetadata = .empty
-        hasPendingCommitPopoverRequest = false
-        lastErrorMessage = nil
-        applySnapshot(.empty)
+        activeWorkspaceCacheKey = nil
+        hasHydratedCurrentSnapshot = false
+        resetTransientSessionState()
+        applySnapshot(.empty, updateCache: false)
     }
 
     package func dismissError() {
@@ -240,12 +247,7 @@ package final class SourceControlStore: SessionScopedStore {
     package func scanChanges(sessionID: UUID? = nil) async {
         guard let targetSessionID = sessionID ?? activeSessionID else { return }
         if activeSessionID != targetSessionID {
-            activeDiffDocument = nil
-            shadowDryRunOutcome = nil
-            activeRaceOutcome = nil
-            selectedRaceCandidateID = nil
-            diffIntentGeneration &+= 1
-            diffIntentMetadata = .empty
+            resetTransientSessionState(clearPopoverRequest: false)
         }
         activeSessionID = targetSessionID
         beginBusy()

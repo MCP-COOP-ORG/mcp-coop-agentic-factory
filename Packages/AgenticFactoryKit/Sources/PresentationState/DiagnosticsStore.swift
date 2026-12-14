@@ -176,7 +176,17 @@ package final class DiagnosticsStore: SessionScopedStore {
 
     @ObservationIgnored let port: DiagnosticsActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
+    private struct CachedDiagnosticsState {
+        let logs: [AgentLogEntry]
+        let artifacts: [AgentArtifactItem]
+        let securityAuditEvents: [SecurityAuditEvent]
+    }
+
     @ObservationIgnored private var activeLoadCount: Int = 0
+    @ObservationIgnored private var hasHydratedCurrentSnapshot: Bool = false
+    @ObservationIgnored private var snapshotCache = BoundedLRUCache<UUID, CachedDiagnosticsState>(
+        capacity: SessionCacheTokens.maxCachedSessions
+    )
     @ObservationIgnored var cachedFilteredLogFeedItems: [DiagnosticsLogFeedItem]?
     @ObservationIgnored var cachedAvailableLogActors: [AgentActorTag]?
     @ObservationIgnored var cachedArtifactCategoryGroups: [AgentArtifactCategoryGroup]?
@@ -208,7 +218,7 @@ package final class DiagnosticsStore: SessionScopedStore {
         )
         self.port = port
         self.formatError = formatError
-        applySnapshot(initialSnapshot)
+        applySnapshot(initialSnapshot, updateCache: initialSnapshot != .empty)
     }
 
     // MARK: - Намерения фильтрации и сортировки
@@ -278,7 +288,7 @@ package final class DiagnosticsStore: SessionScopedStore {
 
     // MARK: - Синхронные приёмники живых событий
 
-    package func applySnapshot(_ snapshot: DiagnosticsSnapshot) {
+    package func applySnapshot(_ snapshot: DiagnosticsSnapshot, updateCache: Bool = true) {
         let orderedRecords = snapshot.logs
             .enumerated()
             .sorted { lhs, rhs in
@@ -295,6 +305,10 @@ package final class DiagnosticsStore: SessionScopedStore {
         if !snapshot.securityAuditEvents.isEmpty {
             securityAuditEvents = sortAndLimitSecurityAuditEvents(snapshot.securityAuditEvents)
         }
+        if updateCache {
+            hasHydratedCurrentSnapshot = true
+            syncCurrentSnapshotToCache()
+        }
     }
 
     package func appendLog(_ record: AgentRuntimeLogRecord) {
@@ -307,11 +321,14 @@ package final class DiagnosticsStore: SessionScopedStore {
         if logs.count > maxRetainedLogEntries {
             logs.removeLast(logs.count - maxRetainedLogEntries)
         }
+        hasHydratedCurrentSnapshot = true
+        syncCurrentSnapshotToCache()
     }
 
     /// Очищает ленту логов в памяти и персистентно фиксирует отметку очистки в `manifest.json` активной сессии.
     package func clearLogsPersisting() async {
         logs.removeAll()
+        syncCurrentSnapshotToCache()
         guard let capturedSessionID = activeSessionID else { return }
         lastErrorMessage = nil
         await performIfSessionActive(
@@ -325,22 +342,75 @@ package final class DiagnosticsStore: SessionScopedStore {
         var updated = artifacts
         _ = updated.upsertRuntimeItem(candidate)
         artifacts = AgentArtifactItem.sortDeterministically(updated)
+        hasHydratedCurrentSnapshot = true
+        syncCurrentSnapshotToCache()
     }
 
     package func removeArtifact(fileName: String, kind: AgentArtifactKind) {
         let targetKey = AgentArtifactItem.runtimeIdentityKey(kind: kind, fileName: fileName)
         artifacts.removeAll { $0.runtimeIdentityKey == targetKey }
+        syncCurrentSnapshotToCache()
     }
 
     package func clearActiveSession() {
         activeSessionID = nil
+        hasHydratedCurrentSnapshot = false
+        resetTransientSessionState()
+        securityAuditEvents.removeAll()
+        applySnapshot(.empty, updateCache: false)
+    }
+
+    /// Удаляет кэшированное состояние диагностики закрытой или удалённой сессии.
+    package func evictSession(_ sessionID: UUID) {
+        snapshotCache.remove(sessionID)
+        if activeSessionID == sessionID {
+            hasHydratedCurrentSnapshot = false
+        }
+    }
+
+    /// Синхронно переключает диагностику на целевую сессию с LRU-кэшированием (0 ms при HIT, чистый сброс при MISS).
+    package func prepareForSessionSwitch(_ sessionID: UUID?) {
+        if let previousID = activeSessionID, hasHydratedCurrentSnapshot {
+            snapshotCache.set(currentCachedDiagnosticsState(), for: previousID)
+        }
+        guard let sessionID else {
+            clearActiveSession()
+            return
+        }
+        guard activeSessionID != sessionID else { return }
+        activeSessionID = sessionID
+        resetTransientSessionState()
+        if let cached = snapshotCache.get(sessionID) {
+            logs = cached.logs
+            artifacts = cached.artifacts
+            securityAuditEvents = cached.securityAuditEvents
+            hasHydratedCurrentSnapshot = true
+        } else {
+            hasHydratedCurrentSnapshot = false
+            securityAuditEvents.removeAll()
+            applySnapshot(.empty, updateCache: false)
+        }
+    }
+
+    private func resetTransientSessionState() {
         lastErrorMessage = nil
         flaggedEvalLogIDs.removeAll()
         flaggedEvalCaseIDByLogID.removeAll()
         loadedHandoffEnvelopesByID.removeAll()
         loadingHandoffIDs.removeAll()
-        securityAuditEvents.removeAll()
-        applySnapshot(.empty)
+    }
+
+    private func syncCurrentSnapshotToCache() {
+        guard let activeSessionID, hasHydratedCurrentSnapshot else { return }
+        snapshotCache.set(currentCachedDiagnosticsState(), for: activeSessionID)
+    }
+
+    private func currentCachedDiagnosticsState() -> CachedDiagnosticsState {
+        CachedDiagnosticsState(
+            logs: logs,
+            artifacts: artifacts,
+            securityAuditEvents: securityAuditEvents
+        )
     }
 
     package func dismissError() {
@@ -393,7 +463,10 @@ package final class DiagnosticsStore: SessionScopedStore {
         await performIfSessionActive(
             capturedSessionID,
             operation: { try await self.port.deleteArtifact(capturedSessionID, artifact) },
-            onSuccess: { _ in self.artifacts.removeAll { $0.runtimeIdentityKey == artifact.runtimeIdentityKey } },
+            onSuccess: { _ in
+                self.artifacts.removeAll { $0.runtimeIdentityKey == artifact.runtimeIdentityKey }
+                self.syncCurrentSnapshotToCache()
+            },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
     }

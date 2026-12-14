@@ -109,6 +109,25 @@ package enum LiveProjectsAndSettingsPorts {
         return port
     }
 
+    private static func makeSetProjectTrustedHandler(
+        services: RuntimeServiceGraph,
+        coordinator: WorkbenchCoordinatorBox
+    ) -> @MainActor (UUID, Bool) async throws -> ProjectResourceConfig {
+        { projectID, isTrusted in
+            let updated = try await updateProjectTrust(
+                services: services,
+                coordinator: coordinator,
+                projectID: projectID,
+                isTrusted: isTrusted
+            )
+            let projectPath = RuntimeEventStreamBinder.canonicalWorkspaceRootPath(
+                forDirectoryPath: updated.rootDirectoryPath
+            )
+            coordinator.workbench?.orchestration.invalidateWorkspaceCache(for: projectPath)
+            return updated
+        }
+    }
+
     private static func makeSaveModelCatalogHandler(
         services: RuntimeServiceGraph,
         coordinator: WorkbenchCoordinatorBox
@@ -184,9 +203,7 @@ package enum LiveProjectsAndSettingsPorts {
                 await services.ambientRoutineScheduler.cancel(projectID: projectID)
                 coordinator.workbench?.orchestration.removeAmbientRoutineStatus(for: projectID)
             },
-            setProjectTrusted: {
-                try await updateProjectTrust(services: services, coordinator: coordinator, projectID: $0, isTrusted: $1)
-            },
+            setProjectTrusted: makeSetProjectTrustedHandler(services: services, coordinator: coordinator),
             setProjectMaxDelegationDepth: {
                 try await updateProjectMaxDelegationDepth(
                     services: services, coordinator: coordinator, projectID: $0, maxDelegationDepth: $1
@@ -334,6 +351,8 @@ package enum LiveProjectsAndSettingsPorts {
             coordinator.workbench?.chatSession.evictSession(sessionID)
             coordinator.workbench?.promptComposer.evictSession(sessionID)
             coordinator.workbench?.orchestration.evictSession(sessionID)
+            coordinator.workbench?.diagnostics.evictSession(sessionID)
+            coordinator.workbench?.sourceControl.evictSession(sessionID)
         }
         let clearLastActiveOnMain: @MainActor @Sendable (UUID) -> Void = { sessionID in
             if services.profileStore.lastActiveSessionID == sessionID {

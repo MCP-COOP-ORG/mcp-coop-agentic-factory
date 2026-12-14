@@ -62,6 +62,7 @@ package extension ChatSessionStore {
     /// Удаляет накопленное живое состояние закрытой или удалённой сессии и отменяет её отложенные задачи.
     func evictSession(_ sessionID: UUID) {
         stickyDismissTaskBySessionID.removeValue(forKey: sessionID)?.task.cancel()
+        timelineCache.remove(sessionID)
         let wasRunning = liveModelsBySessionID[sessionID]?.isTurnInFlight == true
         liveModelsBySessionID.removeValue(forKey: sessionID)
         if wasRunning {
@@ -72,13 +73,21 @@ package extension ChatSessionStore {
         }
     }
 
-    /// Синхронно переводит стор на целевую сессию до старта асинхронной загрузки таймлайна.
+    /// Синхронно переводит стор на целевую сессию с сохранением уходящей сессии в LRU-кэш
+    /// и мгновенной подстановкой кэшированного таймлайна при повторном входе.
     func prepareForSessionSwitch(_ sessionID: UUID?) {
+        saveCurrentTimelineToCache()
         guard let sessionID else {
             clearActiveSession()
             return
         }
         guard activeManifest?.sessionID != sessionID || requestedSessionID != sessionID else {
+            return
+        }
+        pendingHydrationEvents.removeAll()
+        pendingHydrationEventIDs.removeAll()
+        if let cached = timelineCache.get(sessionID) {
+            applyTimelineSnapshot(cached, cacheSnapshot: false)
             return
         }
         activeManifest = nil
@@ -92,9 +101,23 @@ package extension ChatSessionStore {
         resetTimelineUIState()
         requestedSessionID = sessionID
         isHydratingTimeline = true
-        pendingHydrationEvents.removeAll()
-        pendingHydrationEventIDs.removeAll()
         syncActiveLiveState()
+    }
+
+    func currentTimelineSnapshot() -> ChatTimelineSnapshot {
+        ChatTimelineSnapshot(
+            manifest: activeManifest,
+            messages: messages,
+            events: events,
+            activeStickyMode: activeStickyMode
+        )
+    }
+
+    private func saveCurrentTimelineToCache() {
+        guard let currentID = activeManifest?.sessionID, !isHydratingTimeline else {
+            return
+        }
+        timelineCache.set(currentTimelineSnapshot(), for: currentID)
     }
 
     internal func replayPendingHydrationEvents(for sessionID: UUID?) {
@@ -118,6 +141,7 @@ package extension ChatSessionStore {
         }
         let currentTargetID = activeManifest?.sessionID ?? requestedSessionID
         if let currentTargetID, event.sessionID != currentTargetID {
+            timelineCache.markDirty(event.sessionID)
             return false
         }
         return !knownEventIDs.contains(event.id)

@@ -37,6 +37,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts+ZeroTrust.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/LiveProjectsAndSettingsPorts.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeDeltaBatcher.swift"
+  - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeEventStreamBinder+SessionSwitching.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeEventStreamBinder.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph+Bootstrap.swift"
   - "Packages/AgenticFactoryKit/Sources/AppComposition/RuntimeServiceGraph+EgressPolicy.swift"

@@ -372,6 +372,8 @@ extension LiveChatAndComposerPorts {
             workspaceAuthority: manifest?.authority,
             kernel: services.kernel
         )
+        let workspaceRootPath = RuntimeEventStreamBinder.canonicalWorkspaceRootPath(for: manifest?.authority)
+        coordinator.workbench?.orchestration.invalidateWorkspaceCache(for: workspaceRootPath)
         await coordinator.workbench?.orchestration.loadOrchestration(for: sessionID)
         return outcome.writeResult.writtenFileURL
     }

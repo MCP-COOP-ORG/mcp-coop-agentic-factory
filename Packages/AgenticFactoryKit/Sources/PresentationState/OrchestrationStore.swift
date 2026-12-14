@@ -10,7 +10,7 @@ import Observation
 /// Реактивное хранилище топологии агентов, когнитивных слотов `[THK]/[DEC]/[EXC]`, Harness, MCP и телеметрии.
 @Observable
 package final class OrchestrationStore: SessionScopedStore {
-    package private(set) var activeSessionID: UUID?
+    package internal(set) var activeSessionID: UUID?
     package private(set) var isLoading: Bool = false
     package internal(set) var lastErrorMessage: String?
 
@@ -240,15 +240,6 @@ package final class OrchestrationStore: SessionScopedStore {
 
     // MARK: - Вычисляемые проекции и синхронные селекторы
 
-    package var liveActivity: PipelineLiveActivityState {
-        liveActivity(for: activeSessionID)
-    }
-
-    package func liveActivity(for sessionID: UUID?) -> PipelineLiveActivityState {
-        guard let sessionID else { return .idle }
-        return pipelineState.liveActivityBySessionID[sessionID] ?? .idle
-    }
-
     package func modelChain(
         for actorTag: AgentActorTag = .defaultRoot,
         slot: AgentModelModuleKind
@@ -258,10 +249,6 @@ package final class OrchestrationStore: SessionScopedStore {
 
     package func isHarnessEntityEnabled(_ entityID: String) -> Bool {
         !harnessState.disabledHarnessIDs.contains(entityID)
-    }
-
-    package func lifecycleState(for actorTag: AgentActorTag) -> SubagentLifecycleState {
-        pipelineState.subagentLifecycleStates[actorTag] ?? .sleeping
     }
 
     package func selectAgent(_ actorTag: AgentActorTag) {
@@ -275,20 +262,29 @@ package final class OrchestrationStore: SessionScopedStore {
 
     package func clearActiveSession() {
         activeSessionID = nil
+        harnessState.activeWorkspaceRootPath = nil
+        harnessState.hasHydratedSessionSnapshot = false
         resetTransientSessionSelections()
         resetTelemetrySelections(resetSessionCounters: true)
-        applyOrchestrationSnapshot(.empty)
+        applyOrchestrationSnapshot(.empty, cacheSnapshot: false)
     }
 
-    package func applyOrchestrationSnapshot(_ snapshot: OrchestrationSnapshot) {
+    package func applyOrchestrationSnapshot(
+        _ snapshot: OrchestrationSnapshot,
+        cacheSnapshot: Bool = true
+    ) {
         pipelineState.apply(snapshot: snapshot)
         harnessState.apply(snapshot: snapshot)
         contextGraphState.contextGraph = snapshot.contextGraph
         telemetryState.apply(snapshot: snapshot, selectedAgentTag: pipelineState.selectedAgentTag)
         recomputeProjectedContextGraph()
+        if cacheSnapshot {
+            harnessState.hasHydratedSessionSnapshot = true
+            cacheCurrentOrchestrationState()
+        }
     }
 
-    private func resetTransientSessionSelections() {
+    func resetTransientSessionSelections() {
         pipelineState.selectedAgentTag = .defaultRoot
         harnessState.resetTransientSelections()
         contextGraphState.resetTransientFocus()
@@ -352,6 +348,7 @@ package final class OrchestrationStore: SessionScopedStore {
             onSuccess: { graph in
                 self.contextGraphState.contextGraph = graph
                 self.recomputeProjectedContextGraph()
+                self.cacheCurrentOrchestrationState()
             }
         )
     }
@@ -360,14 +357,20 @@ package final class OrchestrationStore: SessionScopedStore {
         await runSessionPortAction(
             trackLoading: true,
             operation: { try await self.port.syncMCPServers($0) },
-            onSuccess: { self.harnessState.mcpSnapshotsByServerID = $0 }
+            onSuccess: {
+                self.harnessState.mcpSnapshotsByServerID = $0
+                self.cacheCurrentOrchestrationState()
+            }
         )
     }
 
     package func saveMCPServer(_ draft: HarnessMCPServerDescriptor) async {
         await runSessionPortAction(
             operation: { try await self.port.saveMCPServer($0, draft) },
-            onSuccess: { self.harnessState.mcpSnapshotsByServerID[$0.serverID] = $0 }
+            onSuccess: {
+                self.harnessState.mcpSnapshotsByServerID[$0.serverID] = $0
+                self.cacheCurrentOrchestrationState()
+            }
         )
     }
 
@@ -379,6 +382,7 @@ package final class OrchestrationStore: SessionScopedStore {
                 if self.harnessState.removeDeletedMCPCatalogEntry(serverID: serverID) {
                     self.synchronizeHarnessBindingsIfAvailable()
                 }
+                self.cacheCurrentOrchestrationState()
             }
         )
     }
@@ -387,13 +391,6 @@ package final class OrchestrationStore: SessionScopedStore {
         await runSessionPortAction(
             operation: { _ in try await self.port.saveMCPSecret(serverID, envKey, secretValue) },
             onSuccess: { _ in self.harnessState.recordConfiguredSecret(serverID: serverID, envKey: envKey) }
-        )
-    }
-
-    package func setSubagentOverride(_ state: SubagentLifecycleState, for actorTag: AgentActorTag) async {
-        await runSessionPortAction(
-            operation: { try await self.port.setSubagentOverride($0, actorTag, state) },
-            onSuccess: { _ in self.applySubagentLifecycle(state, for: actorTag, resetMemory: state == .stopped) }
         )
     }
 
@@ -425,43 +422,18 @@ package final class OrchestrationStore: SessionScopedStore {
 
     // MARK: - Реактивные приёмники фоновых событий
 
-    package func applySubagentLifecycle(
-        _ state: SubagentLifecycleState,
-        for actorTag: AgentActorTag,
-        resetMemory: Bool = false
-    ) {
-        pipelineState.subagentLifecycleStates[actorTag] = state
-        if resetMemory {
-            pipelineState.subagentWorkingContexts.removeValue(forKey: actorTag)
-            recomputeProjectedContextGraph()
-        }
-    }
-
-    package func applySubagentContext(
-        _ context: SubagentWorkingContextSnapshot,
-        for actorTag: AgentActorTag
-    ) {
-        pipelineState.subagentWorkingContexts[actorTag] = context
-        recomputeProjectedContextGraph()
-    }
-
-    package func applyTelemetry(
-        _ snapshot: AgentSessionTelemetrySnapshot,
-        for sessionID: UUID? = nil
-    ) {
-        if let sessionID, sessionID != activeSessionID {
-            return
-        }
-        telemetryState.apply(snapshot, selectedAgentTag: pipelineState.selectedAgentTag)
-    }
-
     package func applyMCPSnapshot(_ snapshot: MCPServerSessionSnapshot) {
         harnessState.upsertMCPSnapshot(snapshot)
+        cacheCurrentOrchestrationState()
     }
 
-    /// Удаляет per-session буфер живой активности удалённой сессии.
+    /// Удаляет per-session буфер живой активности и кэш снимка удалённой сессии.
     package func evictSession(_ sessionID: UUID) {
         pipelineState.liveActivityBySessionID.removeValue(forKey: sessionID)
+        harnessState.sessionSnapshotCache.remove(sessionID)
+        if activeSessionID == sessionID {
+            harnessState.hasHydratedSessionSnapshot = false
+        }
     }
 
     // MARK: - Детерминированные проекции для UI-слоя
@@ -469,11 +441,6 @@ package final class OrchestrationStore: SessionScopedStore {
     /// Снимки подключённых MCP-серверов, отсортированные по отображаемому имени без учёта регистра.
     package var sortedMCPSnapshots: [MCPServerSessionSnapshot] {
         harnessState.sortedMCPSnapshots
-    }
-
-    /// Теги агентов с телеметрией, отсортированные по коду актора (`[MA]`, `[SA-1]`, ...).
-    package var sortedTelemetryAgents: [AgentActorTag] {
-        telemetryState.sortedTelemetryAgents
     }
 
     // MARK: - Фабрика превью

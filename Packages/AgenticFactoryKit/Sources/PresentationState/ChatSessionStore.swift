@@ -179,6 +179,9 @@ package final class ChatSessionStore {
     @ObservationIgnored var cachedAnchorRailPrompts: [ChatAnchorRailInput] = []
     @ObservationIgnored var activeTurnTokenBySessionID: [UUID: UUID] = [:]
     @ObservationIgnored var stickyDismissTaskBySessionID: [UUID: (id: UUID, task: Task<Void, Never>)] = [:]
+    @ObservationIgnored var timelineCache = BoundedLRUCache<UUID, ChatTimelineSnapshot>(
+        capacity: SessionCacheTokens.maxCachedSessions
+    )
     /// Хук уведомления каталога проектов об изменении множества сессий с активным ходом.
     @ObservationIgnored package var onRunningSessionsChanged: ((Set<UUID>) -> Void)?
 
@@ -258,7 +261,7 @@ package final class ChatSessionStore {
         scrollRequestTargetID = nil
     }
 
-    package func applyTimelineSnapshot(_ snapshot: ChatTimelineSnapshot) {
+    package func applyTimelineSnapshot(_ snapshot: ChatTimelineSnapshot, cacheSnapshot: Bool = true) {
         let previousSessionID = activeManifest?.sessionID
         if previousSessionID != snapshot.manifest?.sessionID {
             resetTimelineUIState()
@@ -282,6 +285,9 @@ package final class ChatSessionStore {
         isInteractiveOverlayMinimized = false
         syncActiveLiveState()
         replayPendingHydrationEvents(for: snapshot.manifest?.sessionID)
+        if cacheSnapshot, let sessionID = snapshot.manifest?.sessionID {
+            timelineCache.set(currentTimelineSnapshot(), for: sessionID)
+        }
     }
 
     /// Синхронизирует флаг готовности OCI Micro-VM для UI-блокировки режима `Турбо`.

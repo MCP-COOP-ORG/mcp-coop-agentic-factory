@@ -367,6 +367,46 @@ package extension OrchestrationStore {
         trimExcessLiveActivityIfNeeded(preserving: targetSessionID)
     }
 
+    var liveActivity: PipelineLiveActivityState {
+        liveActivity(for: activeSessionID)
+    }
+
+    func liveActivity(for sessionID: UUID?) -> PipelineLiveActivityState {
+        guard let sessionID else { return .idle }
+        return pipelineState.liveActivityBySessionID[sessionID] ?? .idle
+    }
+
+    func lifecycleState(for actorTag: AgentActorTag) -> SubagentLifecycleState {
+        pipelineState.subagentLifecycleStates[actorTag] ?? .sleeping
+    }
+
+    func setSubagentOverride(_ state: SubagentLifecycleState, for actorTag: AgentActorTag) async {
+        await runSessionPortAction(
+            operation: { try await self.port.setSubagentOverride($0, actorTag, state) },
+            onSuccess: { _ in self.applySubagentLifecycle(state, for: actorTag, resetMemory: state == .stopped) }
+        )
+    }
+
+    func applySubagentLifecycle(
+        _ state: SubagentLifecycleState,
+        for actorTag: AgentActorTag,
+        resetMemory: Bool = false
+    ) {
+        pipelineState.subagentLifecycleStates[actorTag] = state
+        if resetMemory {
+            pipelineState.subagentWorkingContexts.removeValue(forKey: actorTag)
+            recomputeProjectedContextGraph()
+        }
+    }
+
+    func applySubagentContext(
+        _ context: SubagentWorkingContextSnapshot,
+        for actorTag: AgentActorTag
+    ) {
+        pipelineState.subagentWorkingContexts[actorTag] = context
+        recomputeProjectedContextGraph()
+    }
+
     private func trimExcessLiveActivityIfNeeded(preserving pinnedSessionID: UUID) {
         let maxCachedLiveActivitySessions = PipelineLiveActivityTokens.maxCachedSessions
         guard liveActivityBySessionID.count > maxCachedLiveActivitySessions else { return }

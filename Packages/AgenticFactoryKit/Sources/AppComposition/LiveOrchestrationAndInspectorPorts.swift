@@ -361,6 +361,10 @@ enum LiveOrchestrationAndInspectorPorts {
     ) async -> OrchestrationSnapshot {
         let authority = await coordinator.resolveAuthority(using: services, sessionID: sessionID)
         let selectedAgent = coordinator.workbench?.orchestration.selectedAgentTag ?? .defaultRoot
+        let workspaceRootPath = RuntimeEventStreamBinder.canonicalWorkspaceRootPath(for: authority)
+        let cachedContextGraph = coordinator.workbench?.orchestration.cachedWorkspaceContextGraph(
+            for: workspaceRootPath
+        )
         async let payloadTask = loadOrchestrationPayloadOffMainActor(
             OrchestrationOffloadInput(
                 sessionID: sessionID,
@@ -377,7 +381,9 @@ enum LiveOrchestrationAndInspectorPorts {
                 mcpKeychainStore: services.mcpKeychainStore,
                 kernel: services.kernel,
                 rateLimitCoordinator: services.kernel.rateLimitCoordinator,
-                rateLimitMode: services.profileStore.apiRateLimitMode
+                rateLimitMode: services.profileStore.apiRateLimitMode,
+                workspaceRootPath: workspaceRootPath,
+                cachedContextGraph: cachedContextGraph
             )
         )
         async let squadTask = loadSquadAndHandoffsOffMainActor(
@@ -386,8 +392,19 @@ enum LiveOrchestrationAndInspectorPorts {
             kernel: services.kernel
         )
         let (payload, squadPayload) = await (payloadTask, squadTask)
+        return buildOrchestrationSnapshot(
+            payload: payload,
+            squadPayload: squadPayload,
+            selectedAgent: selectedAgent
+        )
+    }
 
-        return OrchestrationSnapshot(
+    private static func buildOrchestrationSnapshot(
+        payload: OrchestrationOffloadedPayload,
+        squadPayload: SquadAndHandoffsHydrationPayload,
+        selectedAgent: AgentActorTag
+    ) -> OrchestrationSnapshot {
+        OrchestrationSnapshot(
             activeAgentManifest: payload.activeManifest,
             agentCatalog: payload.agentCatalog,
             modelChainsByAgent: payload.modelChains,

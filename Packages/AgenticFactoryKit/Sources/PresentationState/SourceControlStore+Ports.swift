@@ -6,6 +6,74 @@
 package import Domain
 package import Foundation
 
+package extension SourceControlStore {
+    /// Удаляет сессионный снимок Git-состояния при удалении сессии (для scratch-сессий).
+    func evictSession(_ sessionID: UUID) {
+        snapshotCache.remove(sessionID.uuidString)
+        if activeSessionID == sessionID {
+            hasHydratedCurrentSnapshot = false
+        }
+    }
+
+    /// Синхронно переключает Git-стор на целевую сессию/проект с LRU-кэшированием снимков по корню проекта.
+    func prepareForSessionSwitch(_ sessionID: UUID?, workspaceRootPath: String?) {
+        if hasHydratedCurrentSnapshot,
+           let previousKey = activeWorkspaceCacheKey ?? activeSessionID?.uuidString {
+            snapshotCache.set(currentSourceControlSnapshot(), for: previousKey)
+        }
+        guard let sessionID else {
+            clearActiveSession()
+            return
+        }
+        let nextKey = workspaceRootPath ?? sessionID.uuidString
+        guard activeWorkspaceCacheKey != nextKey || activeSessionID != sessionID else { return }
+
+        activeSessionID = sessionID
+        activeWorkspaceCacheKey = nextKey
+        resetTransientSessionState()
+
+        if let cached = snapshotCache.get(nextKey) {
+            hasHydratedCurrentSnapshot = true
+            applySnapshot(cached, updateCache: false)
+        } else {
+            hasHydratedCurrentSnapshot = false
+            applySnapshot(.empty, updateCache: false)
+        }
+    }
+
+    internal func resetTransientSessionState(clearPopoverRequest: Bool = true) {
+        activeDiffDocument = nil
+        shadowDryRunOutcome = nil
+        activeRaceOutcome = nil
+        selectedRaceCandidateID = nil
+        diffIntentGeneration &+= 1
+        diffIntentMetadata = .empty
+        if clearPopoverRequest {
+            hasPendingCommitPopoverRequest = false
+        }
+        lastErrorMessage = nil
+    }
+
+    internal func syncCurrentSnapshotToCache() {
+        guard hasHydratedCurrentSnapshot,
+              let cacheKey = activeWorkspaceCacheKey ?? activeSessionID?.uuidString else {
+            return
+        }
+        snapshotCache.set(currentSourceControlSnapshot(), for: cacheKey)
+    }
+
+    private func currentSourceControlSnapshot() -> SourceControlSnapshot {
+        SourceControlSnapshot(
+            changedFiles: changedFiles,
+            unpushedCommits: unpushedCommits,
+            branchName: branchName,
+            availableBranches: availableBranches,
+            isolationMode: isolationMode,
+            isGitRepository: isGitRepository
+        )
+    }
+}
+
 /// Консистентный срез рабочего дерева Git, неподтверждённых коммитов и режима изоляции чекаута.
 package struct SourceControlSnapshot: Equatable {
     package var changedFiles: [AgentChangedFileItem]

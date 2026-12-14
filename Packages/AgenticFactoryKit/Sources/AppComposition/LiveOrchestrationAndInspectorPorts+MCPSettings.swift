@@ -280,15 +280,11 @@ extension LiveOrchestrationAndInspectorPorts {
             return (nil, false)
         }
         let authority = await coordinator.resolveAuthority(using: services, sessionID: context.sessionID)
-        let projectPath = URL(fileURLWithPath: project.rootDirectoryPath, isDirectory: true)
-            .resolvingSymlinksInPath()
-            .standardizedFileURL
-            .path
-        let activePath = authority?.projectRootDirectoryURL
-            .resolvingSymlinksInPath()
-            .standardizedFileURL
-            .path
-        let matchesActiveSession = authority?.mode.isScratch == false && activePath == projectPath
+        let projectPath = RuntimeEventStreamBinder.canonicalWorkspaceRootPath(
+            forDirectoryPath: project.rootDirectoryPath
+        )
+        let activePath = RuntimeEventStreamBinder.canonicalWorkspaceRootPath(for: authority)
+        let matchesActiveSession = activePath != nil && activePath == projectPath
         return (snapshot, matchesActiveSession)
     }
 

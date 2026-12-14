@@ -262,7 +262,10 @@ package extension OrchestrationStore {
         await performIfSessionActive(
             capturedSessionID,
             operation: { try await self.port.checkMCPServerHealth(capturedSessionID, serverID) },
-            onSuccess: { self.harnessState.upsertMCPSnapshot($0) },
+            onSuccess: {
+                self.harnessState.upsertMCPSnapshot($0)
+                self.cacheCurrentOrchestrationState()
+            },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
     }
@@ -277,7 +280,10 @@ package extension OrchestrationStore {
         await performIfSessionActive(
             capturedSessionID,
             operation: { try await self.port.authenticateMCPServerOAuth(capturedSessionID, serverID) },
-            onSuccess: { self.harnessState.upsertMCPSnapshot($0) },
+            onSuccess: {
+                self.harnessState.upsertMCPSnapshot($0)
+                self.cacheCurrentOrchestrationState()
+            },
             onError: { self.lastErrorMessage = self.formatError($0) }
         )
     }
@@ -475,6 +481,7 @@ package extension OrchestrationStore {
         }
         harnessState.mcpSnapshotsByServerID = snapshotsByServerID
         synchronizeHarnessBindingsIfAvailable()
+        cacheCurrentOrchestrationState()
     }
 
     private func runMCPSettingsOperation(_ operation: @MainActor () async throws -> Void) async {

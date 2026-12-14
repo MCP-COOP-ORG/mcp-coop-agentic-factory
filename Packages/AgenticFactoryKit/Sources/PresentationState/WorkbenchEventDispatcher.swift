@@ -487,6 +487,8 @@ package final class WorkbenchEventDispatcher {
         chatSession?.evictSession(sessionID)
         promptComposer?.evictSession(sessionID)
         orchestration?.evictSession(sessionID)
+        diagnostics?.evictSession(sessionID)
+        sourceControl?.evictSession(sessionID)
         if activeSessionID == sessionID {
             chatSession?.clearActiveSession()
             orchestration?.clearActiveSession()

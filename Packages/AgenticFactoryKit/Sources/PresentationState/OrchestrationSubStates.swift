@@ -134,6 +134,14 @@ package final class OrchestrationHarnessDeckState {
     package var projectLessons: [ProjectLessonRecord] = []
     package var isLearnedGuardrailsInjectionEnabled: Bool = true
     @ObservationIgnored var lessonsGeneration: UInt64 = 0
+    @ObservationIgnored var activeWorkspaceRootPath: String?
+    @ObservationIgnored var hasHydratedSessionSnapshot: Bool = false
+    @ObservationIgnored var sessionSnapshotCache = BoundedLRUCache<UUID, OrchestrationSnapshot>(
+        capacity: SessionCacheTokens.maxCachedSessions
+    )
+    @ObservationIgnored var workspaceCache = BoundedLRUCache<String, WorkspaceHarnessGraphCacheEntry>(
+        capacity: SessionCacheTokens.maxCachedWorkspaces
+    )
 
     package var pendingProjectLessons: [ProjectLessonRecord] {
         projectLessons.filter { $0.status == .pendingReview }

@@ -50,6 +50,8 @@ extension LiveOrchestrationAndInspectorPorts {
         let kernel: AgentKernel
         let rateLimitCoordinator: LLMRateLimitThrottleCoordinator
         let rateLimitMode: AgentAPIRateLimitMode
+        let workspaceRootPath: String?
+        let cachedContextGraph: ContextGraphSnapshot?
     }
 
     @concurrent
@@ -76,8 +78,9 @@ extension LiveOrchestrationAndInspectorPorts {
             ),
             agentCatalog: &agentCatalog
         )
-        let contextGraph = input.contextGraphScanner.scanContextGraph(workspaceAuthority: input.authority)
-        let mcpSnapshots = await input.mcpSessionPool.currentSnapshots()
+        let contextGraph = input.cachedContextGraph
+            ?? input.contextGraphScanner.scanContextGraph(workspaceAuthority: input.authority)
+        let mcpSnapshots = await input.mcpSessionPool.currentSnapshots(forWorkspaceRootPath: input.workspaceRootPath)
         let squad = await loadSquadTelemetry(
             sessionID: input.sessionID, authority: input.authority, contextGraph: contextGraph,
             turnOrchestrator: input.turnOrchestrator, kernel: input.kernel
