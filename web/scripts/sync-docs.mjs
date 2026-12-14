@@ -16,6 +16,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { syncChangelog } from "./changelog-parser.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(__dirname, "..");
@@ -692,6 +693,17 @@ async function main() {
     }
   }
 
+  // Sync SSOT root CHANGELOG.md (+ CHANGELOG.ru.md) -> changelog.json, Starlight MDX, llms.txt & search index
+  const { payload: changelogPayload, docEntries: changelogDocs } = await syncChangelog({
+    repoRoot: REPO_ROOT,
+    webRoot: WEB_ROOT,
+    starlightDocsRoot: STARLIGHT_DOCS_ROOT,
+    rawDocsRoot: RAW_DOCS_ROOT,
+    siteUrl: SITE_URL,
+  });
+  docsByLocale.en.push(changelogDocs.en);
+  docsByLocale.ru.push(changelogDocs.ru);
+
   // Write LLM / GEO artifacts, robots.txt, and instant section search indexes
   await fs.mkdir(path.join(PUBLIC_ROOT, "ru"), { recursive: true });
   await fs.writeFile(path.join(PUBLIC_ROOT, "llms.txt"), buildLlmsTxt(docsByLocale), "utf8");
@@ -718,7 +730,7 @@ async function main() {
   }
 
   console.log(
-    `[sync-docs] Synced ${docsByLocale.en.length} EN + ${docsByLocale.ru.length} RU docs, robots.txt, search indexes, and llms.txt`,
+    `[sync-docs] Synced ${docsByLocale.en.length} EN + ${docsByLocale.ru.length} RU docs (latest release: ${changelogPayload.latestRelease?.version ?? "none"}), robots.txt, search indexes, and llms.txt`,
   );
 }
 

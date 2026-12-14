@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>MCP COOP Updates</title>
+    <link>https://mcpcoop.org/docs/changelog/</link>
+    <description>Official macOS updates for MCP COOP (Agentic Factory).</description>
+    <language>en</language>
+
+    <item>
+      <title>Version 0.9.0-beta</title>
+      <pubDate>Sun, 13 Dec 2026 12:00:00 +0000</pubDate>
+      <sparkle:version>236</sparkle:version>
+      <sparkle:shortVersionString>0.9.0-beta</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://mcpcoop.org/docs/changelog/#090-beta</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <ul>
+          <li>Initial public beta of MCP COOP (Agentic Factory) native macOS 26.0+ Swift 6.4 workbench.</li>
+          <li>Multi-agent Thinking⇄Decision→Execution orchestration deck with Context Graph steering and Live Browser.</li>
+          <li>Own API Keys LLM + Local SLM, OAuth 2.1 + Stdio MCP, and Zero-Trust Seatbelt + Linux Micro-VM sandboxes.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.0-beta/MCP-COOP-0.9.0-beta.dmg"
+        length="0"
+        type="application/octet-stream"
+      />
+    </item>
+  </channel>
+</rss>

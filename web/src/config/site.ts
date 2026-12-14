@@ -5,6 +5,8 @@
  * JSON-LD `@graph`, `robots.txt`, and `llms.txt`.
  */
 
+import changelogData from "../generated/changelog.json";
+
 export type Locale = "en" | "ru";
 
 export interface SocialLinks {
@@ -65,8 +67,9 @@ export const SITE_CONFIG = {
   } satisfies SocialLinks,
 
   release: {
-    version: "0.9.0-beta",
+    version: changelogData.latestRelease?.version ?? "0.9.0-beta",
     dmgUrl:
+      changelogData.latestRelease?.dmgUrl ??
       "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.0-beta/MCP-COOP-0.9.0-beta.dmg",
     requirements: "macOS 26.0+ · Apple Silicon · Swift 6.4",
     quickBuildCommand:

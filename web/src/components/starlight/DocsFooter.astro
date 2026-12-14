@@ -5,6 +5,7 @@ import { SITE_CONFIG } from "../../config/site";
 const { entry, locale } = Astro.locals.starlightRoute;
 const isRu = locale === "ru";
 const pageTitle = entry.data.title;
+const changelogHref = isRu ? "/ru/docs/changelog/" : "/docs/changelog/";
 const issueUrl = `${SITE_CONFIG.socials.issues}/new?title=${encodeURIComponent(`[Docs] ${pageTitle}`)}`;
 ---
 
@@ -38,6 +39,10 @@ const issueUrl = `${SITE_CONFIG.socials.issues}/new?title=${encodeURIComponent(`
     </div>
 
     <div class="docs-feedback__links">
+      <a href={changelogHref}>
+        {isRu ? "История изменений" : "Changelog"}
+      </a>
+      <span aria-hidden="true">·</span>
       <a href={issueUrl} target="_blank" rel="noopener noreferrer">
         {isRu ? "Сообщить о неточности ↗" : "Report an Issue ↗"}
       </a>

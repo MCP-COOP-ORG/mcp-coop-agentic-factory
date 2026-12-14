@@ -4,6 +4,7 @@ import sitemap from "@astrojs/sitemap";
 import { SITE_CONFIG } from "./src/config/site";
 
 const EN_DOC_SLUGS = [
+  "changelog",
   "01-workspace/workbench-and-themes",
   "01-workspace/conveyor-chat",
   "01-workspace/slash-commands-and-mentions",
@@ -88,41 +89,51 @@ export default defineConfig({
         {
           label: "Overview",
           translations: { ru: "Обзор" },
-          items: [{ label: "Quick Start & Map", translations: { ru: "Быстрый старт и карта" }, slug: "docs" }],
+          items: [
+            { label: "Quick Start & Map", translations: { ru: "Быстрый старт и карта" }, slug: "docs" },
+            { label: "Changelog", translations: { ru: "История изменений" }, slug: "docs/changelog" },
+          ],
         },
         {
           label: "01 · Workspace & UI",
           translations: { ru: "01 · Рабочее пространство и UI" },
+          collapsed: true,
           autogenerate: { directory: "docs/01-workspace" },
         },
         {
           label: "02 · Agents & Orchestration",
           translations: { ru: "02 · Агенты и оркестрация" },
+          collapsed: true,
           autogenerate: { directory: "docs/02-agents-and-orchestration" },
         },
         {
           label: "03 · Harness & MCP",
           translations: { ru: "03 · Harness и MCP" },
+          collapsed: true,
           autogenerate: { directory: "docs/03-harness-and-mcp" },
         },
         {
           label: "04 · Context, Telemetry & Evals",
           translations: { ru: "04 · Контекст, телеметрия и Evals" },
+          collapsed: true,
           autogenerate: { directory: "docs/04-context-and-telemetry" },
         },
         {
           label: "05 · Security & Sandboxes",
           translations: { ru: "05 · Безопасность и песочницы" },
+          collapsed: true,
           autogenerate: { directory: "docs/05-security-and-sandboxes" },
         },
         {
           label: "06 · Settings & Reference",
           translations: { ru: "06 · Настройки и справочник" },
+          collapsed: true,
           autogenerate: { directory: "docs/06-settings-and-reference" },
         },
         {
           label: "07 · Developers & Architecture",
           translations: { ru: "07 · Разработчикам и архитектура" },
+          collapsed: true,
           autogenerate: { directory: "docs/07-developers" },
         },
       ],

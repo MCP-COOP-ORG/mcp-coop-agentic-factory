@@ -1026,3 +1026,32 @@ starlight-tabs [role="tab"][aria-selected="true"] {
 .pagination-links a:hover svg {
   color: var(--accent-primary);
 }
+
+/* Compact anchor heading directly above a Changelog timeline card (preserves Starlight TOC + #anchor jumps) */
+.sl-markdown-content .sl-heading-wrapper:has(+ .cl-card),
+.sl-markdown-content h2:has(+ .cl-card) {
+  margin-top: 1.5rem !important;
+  margin-bottom: 0.25rem !important;
+  padding-left: calc(20px + 0.9rem) !important;
+  padding-bottom: 0 !important;
+  border-bottom: 0 !important;
+}
+
+@media (max-width: 600px) {
+  .sl-markdown-content .sl-heading-wrapper:has(+ .cl-card),
+  .sl-markdown-content h2:has(+ .cl-card) {
+    padding-left: 0 !important;
+  }
+}
+
+.sl-markdown-content .sl-heading-wrapper:has(+ .cl-card) h2,
+.sl-markdown-content h2:has(+ .cl-card) {
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  color: var(--text-muted) !important;
+  margin: 0 !important;
+  scroll-margin-top: calc(var(--header-height) + 1.5rem);
+}

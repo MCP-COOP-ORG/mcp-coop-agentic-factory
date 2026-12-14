@@ -1,0 +1,247 @@
+---
+import changelogData from "../generated/changelog.json";
+import { SITE_CONFIG, type Locale } from "../config/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isRu = locale === "ru";
+const latest = changelogData.latestRelease;
+const releasesCount = changelogData[locale].releases.length;
+const releasesUrl = `${SITE_CONFIG.socials.github}/releases`;
+
+const formatDate = (iso: string | null) => {
+  if (!iso) return null;
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat(isRu ? "ru-RU" : "en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+};
+---
+
+<section class="cl-overview not-content" aria-label={isRu ? "Сводка релизов" : "Release summary"}>
+  <div class="cl-overview__top">
+    <div class="cl-overview__meta">
+      <span class="cl-overview__eyebrow">
+        {isRu ? "АКТУАЛЬНЫЙ РЕЛИЗ · SPARKLE 2 AUTO-UPDATE" : "LATEST RELEASE · SPARKLE 2 AUTO-UPDATE"}
+      </span>
+      {
+        latest && (
+          <div class="cl-overview__version-row">
+            <span class="cl-overview__version">v{latest.version}</span>
+            <span class:list={["cl-pill", `cl-pill--${latest.channel}`]}>
+              {latest.channel === "beta" ? (isRu ? "БЕТА" : "BETA") : isRu ? "СТАБИЛЬНЫЙ" : "STABLE"}
+            </span>
+            {latest.build && <span class="cl-overview__build">build {latest.build}</span>}
+            {latest.date && <span class="cl-overview__date">{formatDate(latest.date)}</span>}
+          </div>
+        )
+      }
+      <p class="cl-overview__hint">
+        {
+          isRu
+            ? "Приложение проверяет обновления в фоне каждые 4 часа с проверкой подписи EdDSA. Доступно в один клик из тулбара."
+            : "MCP COOP checks for updates silently every 4 hours with EdDSA signature verification and 1-click Restart & Update in the toolbar."
+        }
+      </p>
+    </div>
+
+    <div class="cl-overview__actions">
+      {
+        latest?.dmgUrl && (
+          <a
+            href={latest.dmgUrl}
+            class="cl-btn cl-btn--primary"
+            data-analytics="download-dmg"
+            data-release-version={latest.version}
+            download
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>{isRu ? `Скачать v${latest.version} (.dmg)` : `Download v${latest.version} (.dmg)`}</span>
+          </a>
+        )
+      }
+      <div class="cl-overview__sublinks">
+        <a href={releasesUrl} target="_blank" rel="noopener noreferrer" class="cl-sublink">
+          GitHub Releases ↗
+        </a>
+        <span aria-hidden="true">·</span>
+        <a href="/updates/appcast.xml" target="_blank" rel="noopener noreferrer" class="cl-sublink">
+          Sparkle Appcast XML ↗
+        </a>
+        <span aria-hidden="true">·</span>
+        <span class="cl-sublink-count">
+          {isRu ? `Релизов: ${releasesCount}` : `${releasesCount} ${releasesCount === 1 ? "release" : "releases"}`}
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .cl-overview {
+    margin: 0.5rem 0 2rem;
+    padding: 1.25rem 1.35rem;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--surface-elevated) 60%, var(--surface-content));
+    border: 1px solid var(--border-rail);
+    box-shadow: var(--shadow-card);
+  }
+
+  .cl-overview__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.15rem;
+  }
+
+  .cl-overview__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+
+  .cl-overview__eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+  }
+
+  .cl-overview__version-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .cl-overview__version {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  .cl-overview__build,
+  .cl-overview__date {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .cl-overview__hint {
+    margin: 0.15rem 0 0;
+    font-size: 0.85rem;
+    line-height: 1.48;
+    color: var(--text-secondary);
+  }
+
+  .cl-overview__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    flex-shrink: 0;
+  }
+
+  .cl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    height: 36px;
+    padding: 0 0.95rem;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 0.77rem;
+    font-weight: 660;
+    text-decoration: none;
+    transition:
+      background-color var(--duration-fast) var(--ease-apple),
+      border-color var(--duration-fast) var(--ease-apple),
+      transform var(--duration-fast) var(--ease-apple);
+  }
+
+  .cl-btn--primary,
+  .cl-btn--primary:visited {
+    background: var(--accent-primary);
+    color: var(--text-on-accent) !important;
+    text-decoration: none !important;
+    border: 1px solid color-mix(in srgb, var(--accent-primary) 80%, transparent);
+  }
+
+  .cl-btn--primary:hover {
+    background: var(--accent-primary-hover);
+    color: var(--text-on-accent) !important;
+    transform: translateY(-1px);
+  }
+
+  .cl-overview__sublinks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.71rem;
+    color: var(--text-muted);
+  }
+
+  .cl-sublink {
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-apple);
+  }
+
+  .cl-sublink:hover {
+    color: var(--accent-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .cl-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 21px;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .cl-pill--beta {
+    background: color-mix(in srgb, var(--status-warning) 14%, transparent);
+    color: var(--status-warning);
+    border: 1px solid color-mix(in srgb, var(--status-warning) 35%, transparent);
+  }
+
+  .cl-pill--stable {
+    background: color-mix(in srgb, var(--status-success) 14%, transparent);
+    color: var(--status-success);
+    border: 1px solid color-mix(in srgb, var(--status-success) 35%, transparent);
+  }
+
+  @media (max-width: 680px) {
+    .cl-overview__actions {
+      align-items: flex-start;
+      width: 100%;
+    }
+  }
+</style>

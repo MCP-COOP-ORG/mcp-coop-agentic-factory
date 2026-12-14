@@ -21,6 +21,7 @@ const copy = LANDING_COPY[locale];
 const enHref = getLocalizedPath("en", "/");
 const ruHref = getLocalizedPath("ru", "/");
 const docsHomeHref = getLocalizedPath(locale, "/docs/");
+const changelogHref = getLocalizedPath(locale, "/docs/changelog/");
 const hasDmg = Boolean(SITE_CONFIG.release.dmgUrl);
 const releaseVersion = SITE_CONFIG.release.version;
 
@@ -195,12 +196,19 @@ const faqSeoItems = getFaqSeoItems(locale);
                       <div class="hero__download-block">
                         <p class="hero__download-note">
                           <span class="hero__download-star" aria-hidden="true">*</span>
-                          {releaseVersion
-                            ? copy.hero.dmgFootnote.replace(
-                                locale === "ru" ? "Бета-версия" : "Beta release",
-                                locale === "ru" ? `Бета-версия v${releaseVersion}` : `Beta v${releaseVersion}`,
-                              )
-                            : copy.hero.dmgFootnote}
+                          <span>
+                            {releaseVersion
+                              ? copy.hero.dmgFootnote.replace(
+                                  locale === "ru" ? "Бета-версия" : "Beta release",
+                                  locale === "ru" ? `Бета-версия v${releaseVersion}` : `Beta v${releaseVersion}`,
+                                )
+                              : copy.hero.dmgFootnote}
+                          </span>
+                          <span class="hero__download-sep" aria-hidden="true">·</span>
+                          <a href={changelogHref} class="hero__changelog-link">
+                            <span>{locale === "ru" ? "История изменений" : "Changelog"}</span>
+                            <span aria-hidden="true">→</span>
+                          </a>
                         </p>
                         <a
                           href={SITE_CONFIG.release.dmgUrl}
