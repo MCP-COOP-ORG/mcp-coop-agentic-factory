@@ -15,6 +15,7 @@ private enum WorkbenchShellMetrics {
 /// нижним слотом диалога.
 package struct WorkbenchShell<
     HeaderCenter: View,
+    HeaderTrailingAccessory: View,
     LeadingSidebar: View,
     CenterMain: View,
     CenterBottom: View,
@@ -24,6 +25,7 @@ package struct WorkbenchShell<
     private let onSearch: () -> Void
     private let onSettings: () -> Void
     private let headerCenter: HeaderCenter
+    private let headerTrailingAccessory: HeaderTrailingAccessory
     private let leadingSidebar: LeadingSidebar
     private let centerMain: CenterMain
     private let centerBottom: CenterBottom
@@ -34,6 +36,7 @@ package struct WorkbenchShell<
         onSearch: @escaping () -> Void = {},
         onSettings: @escaping () -> Void = {},
         @ViewBuilder headerCenter: () -> HeaderCenter,
+        @ViewBuilder headerTrailingAccessory: () -> HeaderTrailingAccessory,
         @ViewBuilder leadingSidebar: () -> LeadingSidebar,
         @ViewBuilder centerMain: () -> CenterMain,
         @ViewBuilder centerBottom: () -> CenterBottom,
@@ -43,6 +46,7 @@ package struct WorkbenchShell<
         self.onSearch = onSearch
         self.onSettings = onSettings
         self.headerCenter = headerCenter()
+        self.headerTrailingAccessory = headerTrailingAccessory()
         self.leadingSidebar = leadingSidebar()
         self.centerMain = centerMain()
         self.centerBottom = centerBottom()
@@ -55,7 +59,8 @@ package struct WorkbenchShell<
                 layout: layout,
                 onSearch: onSearch,
                 onSettings: onSettings,
-                centerContent: { headerCenter }
+                centerContent: { headerCenter },
+                trailingAccessory: { headerTrailingAccessory }
             )
 
             HStack(spacing: WorkbenchShellMetrics.zeroSpacing) {
@@ -131,5 +136,30 @@ package struct WorkbenchShell<
         .frame(width: layout.effectiveRightSidebarWidth, alignment: .leading)
         .clipped()
         .allowsHitTesting(layout.isRightSidebarOpen)
+    }
+}
+
+package extension WorkbenchShell where HeaderTrailingAccessory == EmptyView {
+    init(
+        layout: WorkbenchLayoutState,
+        onSearch: @escaping () -> Void = {},
+        onSettings: @escaping () -> Void = {},
+        @ViewBuilder headerCenter: () -> HeaderCenter,
+        @ViewBuilder leadingSidebar: () -> LeadingSidebar,
+        @ViewBuilder centerMain: () -> CenterMain,
+        @ViewBuilder centerBottom: () -> CenterBottom,
+        @ViewBuilder trailingSidebar: () -> TrailingSidebar
+    ) {
+        self.init(
+            layout: layout,
+            onSearch: onSearch,
+            onSettings: onSettings,
+            headerCenter: headerCenter,
+            headerTrailingAccessory: { EmptyView() },
+            leadingSidebar: leadingSidebar,
+            centerMain: centerMain,
+            centerBottom: centerBottom,
+            trailingSidebar: trailingSidebar
+        )
     }
 }

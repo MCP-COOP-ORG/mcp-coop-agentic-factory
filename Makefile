@@ -48,9 +48,9 @@ ship: verify install
 ## Финальная сдача задачи с автозапуском: полный 6-контурный verify -> установка и старт /Applications/MCP COOP.app
 ship-open: verify run
 
-## Собрать подписанный и нотаризованный стилизованный .dmg (пример: make dmg VERSION=0.9.0-beta)
+## Собрать подписанный и нотаризованный стилизованный .dmg (пример: make dmg VERSION=0.9.1-beta)
 dmg:
-	@./scripts/release-dmg.sh $(if $(VERSION),--version $(VERSION),) $(if $(OPEN),--open,)
+	@./scripts/release-dmg.sh $(if $(VERSION),--version $(VERSION),) $(if $(BUILD),--build $(BUILD),) $(if $(OPEN),--open,)
 
 ## Запуск нативных macOS UI-тестов таргета UITests
 ui-test:

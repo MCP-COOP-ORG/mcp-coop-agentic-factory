@@ -257,3 +257,35 @@ package struct SettingsActionPort {
         }
     )
 }
+
+/// Гексагональный порт управления жизненным циклом обновлений приложения `MCP COOP`.
+package struct AppUpdateActionPort: Sendable {
+    package var checkForUpdates: @MainActor @Sendable () async -> Void
+    package var installReadyUpdate: @MainActor @Sendable () async -> Void
+    package var downloadAvailableUpdate: @MainActor @Sendable () async -> Void
+    package var dismissUpdate: @MainActor @Sendable () async -> Void
+    package var skipUpdate: @MainActor @Sendable () async -> Void
+    package var applyPreferences: @MainActor @Sendable (AppUpdatePreferences) async -> Void
+    package var openChangelog: @MainActor @Sendable (URL) async -> Void
+
+    package init(
+        checkForUpdates: @escaping @MainActor @Sendable () async -> Void = {},
+        installReadyUpdate: @escaping @MainActor @Sendable () async -> Void = {},
+        downloadAvailableUpdate: @escaping @MainActor @Sendable () async -> Void = {},
+        dismissUpdate: @escaping @MainActor @Sendable () async -> Void = {},
+        skipUpdate: @escaping @MainActor @Sendable () async -> Void = {},
+        applyPreferences: @escaping @MainActor @Sendable (AppUpdatePreferences) async -> Void = { _ in },
+        openChangelog: @escaping @MainActor @Sendable (URL) async -> Void = { _ in }
+    ) {
+        self.checkForUpdates = checkForUpdates
+        self.installReadyUpdate = installReadyUpdate
+        self.downloadAvailableUpdate = downloadAvailableUpdate
+        self.dismissUpdate = dismissUpdate
+        self.skipUpdate = skipUpdate
+        self.applyPreferences = applyPreferences
+        self.openChangelog = openChangelog
+    }
+
+    /// Безопасный заглушечный порт для превью и модульных тестов без Sparkle.
+    package static let noop = Self()
+}

@@ -111,6 +111,7 @@ test_files:
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/ProjectsStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/PromptComposerAttachmentsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SettingsStoreKeyboardShortcutsTests.swift"
+  - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SettingsStoreUpdatesTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SourceControlStoreTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SpeculativeRaceStateTests.swift"
   - "Packages/AgenticFactoryKit/Tests/PresentationStateTests/SquadTreeAndHandoffsStoreTests.swift"

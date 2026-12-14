@@ -2,21 +2,23 @@
 id: "mod:platform-services"
 entityType: "Module"
 title: "Platform Services"
-summary: "Thin OS adapter module wrapping Security Keychain storage, on-device SpeechAnalyzer dictation, and desktop workspace/IDE integration behind Domain contracts."
+summary: "Thin OS adapter module wrapping Security Keychain storage, on-device SpeechAnalyzer dictation, Sparkle 2 auto-updates, and desktop workspace/IDE integration behind Domain contracts."
 layer: "Infrastructure"
 status: "active"
-updated_at: "2026-11-30"
+updated_at: "2026-12-14"
 unit: "PlatformServices"
 execution: "nonisolated"
 visibility: "package"
 constraints: ["zero-swiftui-imports", "package-visibility-only"]
-allowed_deps: []
+allowed_deps: ["Sparkle"]
 tags: ["keychain-store", "speech-dictation", "desktop-integration"]
 source_files:
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/Keychain/KeychainSecItemBackend.swift"
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/Keychain/MacOSKeychainService+Async.swift"
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/Keychain/MacOSKeychainService.swift"
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/Speech/SpeechAnalyzerService.swift"
+  - "Packages/AgenticFactoryKit/Sources/PlatformServices/Updates/SparkleCustomUserDriver.swift"
+  - "Packages/AgenticFactoryKit/Sources/PlatformServices/Updates/SparkleUpdateEngine.swift"
   - "Packages/AgenticFactoryKit/Sources/PlatformServices/WorkspaceSystem/WorkspaceSystemService.swift"
 test_files:
   - "Packages/AgenticFactoryKit/Tests/PlatformServicesTests/DomainBridgeAndKeychainTests.swift"

@@ -145,10 +145,12 @@ package final class RuntimeServiceGraph {
     package let projectLessonStore: ProjectLessonMemoryStore
     package let ambientRoutineScheduler: AmbientRoutineScheduler
     package let speculativeRaceOrchestrator: SpeculativeRaceOrchestrator
+    package let updateEngine: SparkleUpdateEngine
 
     let escalationBridge = RuntimeEscalationBridge()
     package var stagedShadowDeltasByID: [UUID: ShadowExecutionDelta] = [:]
     var activeVoiceTranscriptionTask: Task<Void, Never>?
+    var updateStatusTask: Task<Void, Never>?
 
     package init(
         profileRootURL: URL? = nil,
@@ -212,6 +214,7 @@ package final class RuntimeServiceGraph {
         self.projectLessonStore = evalAndAmbient.projectLessonStore
         self.ambientRoutineScheduler = evalAndAmbient.ambientRoutineScheduler
         self.speculativeRaceOrchestrator = evalAndAmbient.speculativeRaceOrchestrator
+        self.updateEngine = SparkleUpdateEngine(userDefaults: userDefaults)
         self.bindEgressProxyDomainAuthorization()
     }
 

@@ -10,6 +10,7 @@ import FeatureChat
 import FeatureDiagnostics
 import FeatureOrchestration
 import FeatureProjects
+import FeatureSettings
 import FeatureSourceControl
 import FeatureTerminal
 import PresentationState
@@ -52,6 +53,9 @@ public struct WorkbenchRootView: View {
             },
             headerCenter: {
                 WorkbenchHeaderBreadcrumbsView()
+            },
+            headerTrailingAccessory: {
+                ToolbarUpdatePillView()
             },
             leadingSidebar: {
                 TabbedCardContainer(

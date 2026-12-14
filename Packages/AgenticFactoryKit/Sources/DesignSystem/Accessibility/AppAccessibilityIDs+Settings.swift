@@ -38,6 +38,11 @@ package extension AppAccessibilityIDs {
         package static let chooseCustomIDEButton = scopedID("settings", "chooseCustomIDEButton")
         package static let clearIDEButton = scopedID("settings", "clearIDEButton")
         package static let autoCleanScratchToggle = scopedID("settings", "autoCleanScratchToggle")
+        package static let updatesChannelControl = scopedID("settings", "updates.channelControl")
+        package static let updatesAutoCheckToggle = scopedID("settings", "updates.autoCheckToggle")
+        package static let updatesAutoDownloadToggle = scopedID("settings", "updates.autoDownloadToggle")
+        package static let updatesCheckNowButton = scopedID("settings", "updates.checkNowButton")
+        package static let updatesChangelogButton = scopedID("settings", "updates.changelogButton")
 
         package static let shortcutsSearchField = scopedID("settings", "shortcuts.searchField")
         package static let shortcutsResetAllButton = scopedID("settings", "shortcuts.resetAllButton")

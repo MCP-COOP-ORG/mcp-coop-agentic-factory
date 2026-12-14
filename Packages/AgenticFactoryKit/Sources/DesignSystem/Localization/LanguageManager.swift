@@ -48,24 +48,9 @@ package final class LanguageManager {
     /// Двухбуквенный код фактически активного языка (`"en"` или `"ru"`), вычисленный с учётом системных предпочтений
     /// BCP-47.
     package var resolvedLanguageCode: String {
-        switch currentLanguage {
-        case .english:
-            return AppLanguageCode.english.rawValue
-        case .russian:
-            return AppLanguageCode.russian.rawValue
-        case .system:
-            let candidates = preferredLanguagesOverride ?? Locale.preferredLanguages
-            for candidate in candidates {
-                let normalized = candidate.lowercased()
-                if normalized.hasPrefix(AppLanguageCode.russian.rawValue) {
-                    return AppLanguageCode.russian.rawValue
-                }
-                if normalized.hasPrefix(AppLanguageCode.english.rawValue) {
-                    return AppLanguageCode.english.rawValue
-                }
-            }
-            return AppLanguageCode.english.rawValue
-        }
+        currentLanguage
+            .resolved(preferredLanguages: preferredLanguagesOverride ?? Locale.preferredLanguages)
+            .rawValue
     }
 
     /// Актуальная локаль `Locale` для передачи в `.environment(\.locale, ...)` и строкового форматирования.

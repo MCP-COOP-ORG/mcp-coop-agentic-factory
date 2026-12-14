@@ -217,4 +217,46 @@ struct StringCatalogParityTests {
             #expect(ruTitle.range(of: Tokens.cyrillicPattern, options: .regularExpression) != nil)
         }
     }
+
+    @Test
+    func `App update strings expose localized EN and RU translations`() {
+        let en = LanguageManager(defaultLanguage: .english)
+        let ru = LanguageManager(defaultLanguage: .russian)
+
+        let updatePairs: [(String, String)] = [
+            (AppStrings.Updates.menuCheckForUpdates(manager: en), AppStrings.Updates.menuCheckForUpdates(manager: ru)),
+            (
+                AppStrings.Updates.pillReady(version: "0.9.2-beta", manager: en),
+                AppStrings.Updates.pillReady(version: "0.9.2-beta", manager: ru)
+            ),
+            (
+                AppStrings.Updates.popoverRestartAction(manager: en),
+                AppStrings.Updates.popoverRestartAction(manager: ru)
+            ),
+            (
+                AppStrings.Updates.popoverChangelogAction(manager: en),
+                AppStrings.Updates.popoverChangelogAction(manager: ru)
+            ),
+            (
+                AppStrings.Updates.settingsSectionTitle(manager: en),
+                AppStrings.Updates.settingsSectionTitle(manager: ru)
+            ),
+            (
+                AppStrings.Updates.settingsCheckNowAction(manager: en),
+                AppStrings.Updates.settingsCheckNowAction(manager: ru)
+            )
+        ]
+        for (enTitle, ruTitle) in updatePairs {
+            Self.assertLocalizedPair(en: enTitle, ru: ruTitle, forbiddenKeyPrefix: "updates.")
+        }
+    }
+
+    private static func assertLocalizedPair(en: String, ru: String, forbiddenKeyPrefix: String) {
+        #expect(!en.isEmpty)
+        #expect(!ru.isEmpty)
+        #expect(!en.hasPrefix(forbiddenKeyPrefix))
+        #expect(!ru.hasPrefix(forbiddenKeyPrefix))
+        #expect(en != ru)
+        #expect(ru.range(of: Tokens.cyrillicPattern, options: .regularExpression) != nil)
+    }
 }

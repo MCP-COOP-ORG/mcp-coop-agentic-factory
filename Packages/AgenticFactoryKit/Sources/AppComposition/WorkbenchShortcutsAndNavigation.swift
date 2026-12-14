@@ -257,6 +257,13 @@ public struct WorkbenchSidebarCommands: Commands {
         let manager = container.languageManager
         let shortcuts = container.workbench.settings.keyboardShortcuts
 
+        CommandGroup(after: .appInfo) {
+            Button(AppStrings.Updates.menuCheckForUpdates(manager: manager)) {
+                Task { await container.workbench.settings.checkForAppUpdates() }
+            }
+            .disabled(container.workbench.settings.appUpdateStatus.isBusy)
+        }
+
         CommandGroup(replacing: .appSettings) {
             commandButtons(Self.settingsCommands, manager: manager, shortcuts: shortcuts)
         }

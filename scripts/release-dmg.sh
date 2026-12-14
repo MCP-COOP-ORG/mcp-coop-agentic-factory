@@ -19,8 +19,12 @@ readonly VOLUME_NAME="MCP COOP"
 readonly TEAM_ID="${MCP_COOP_TEAM_ID:-JWFD5NR436}"
 readonly SIGN_IDENTITY="${MCP_COOP_SIGN_IDENTITY:-Developer ID Application: Aliaksandr Khramtsou (JWFD5NR436)}"
 readonly NOTARY_PROFILE="${MCP_COOP_NOTARY_PROFILE:-mcp-coop-notary}"
+readonly GITHUB_REPO="MCP-COOP-ORG/mcp-coop-agentic-factory"
+readonly CHANGELOG_URL="https://mcpcoop.org/docs/changelog/"
+readonly MIN_MACOS_VERSION="26.0"
 
-VERSION="0.9.0-beta"
+VERSION=""
+BUILD_NUMBER=""
 OUTPUT_DIR="${PROJECT_ROOT}/dist"
 APP_PATH_OVERRIDE=""
 SKIP_NOTARIZE=false
@@ -30,6 +34,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --version)
       VERSION="${2:?--version requires a value}"
+      shift 2
+      ;;
+    --build)
+      BUILD_NUMBER="${2:?--build requires a value}"
       shift 2
       ;;
     --output-dir)
@@ -49,7 +57,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: $0 [--version 0.9.0-beta] [--output-dir dist] [--app-path /path/to/MCP COOP.app] [--skip-notarize] [--open]"
+      echo "Usage: $0 [--version 0.9.1-beta] [--build 238] [--output-dir dist] [--app-path /path/to/MCP COOP.app] [--skip-notarize] [--open]"
       exit 0
       ;;
     *)
@@ -58,6 +66,15 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ -z "${VERSION}" ]]; then
+  VERSION="$(sed -n 's/.*MARKETING_VERSION = "\([^"]*\)".*/\1/p' "${PROJECT_PATH}/project.pbxproj" | head -n 1)"
+  VERSION="${VERSION:-0.0.0-dev}"
+fi
+
+if [[ -z "${BUILD_NUMBER}" ]]; then
+  BUILD_NUMBER="$(git -C "${PROJECT_ROOT}" rev-list --count HEAD 2>/dev/null || echo "1")"
+fi
 
 readonly WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mcp-coop-dmg.XXXXXX")"
 readonly DERIVED_DATA_PATH="${MCP_COOP_DMG_DERIVED_DATA:-${PROJECT_ROOT}/.build/dmg-derived-data}"
@@ -90,7 +107,7 @@ else
   readonly EXPORT_OPTIONS_PLIST="${WORK_DIR}/ExportOptions.plist"
   BUILT_APP_PATH="${EXPORT_DIR}/${APP_BUNDLE_NAME}"
 
-  echo "▸ [1/7] Архивация ${APP_BUNDLE_NAME} (v${VERSION}, arm64 Release, кэш DerivedData)..."
+  echo "▸ [1/7] Архивация ${APP_BUNDLE_NAME} (v${VERSION}, build ${BUILD_NUMBER}, arm64 Release, кэш DerivedData)..."
   xcodebuild \
     -project "${PROJECT_PATH}" \
     -scheme "${SCHEME_NAME}" \
@@ -99,8 +116,8 @@ else
     -derivedDataPath "${DERIVED_DATA_PATH}" \
     -archivePath "${ARCHIVE_PATH}" \
     -skipPackagePluginValidation \
-    -allowProvisioningUpdates \
     MARKETING_VERSION="${VERSION}" \
+    CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
     archive \
     -quiet
 
@@ -115,7 +132,14 @@ else
 	<key>teamID</key>
 	<string>${TEAM_ID}</string>
 	<key>signingStyle</key>
-	<string>automatic</string>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Developer ID Application</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>org.mcp-coop-af.mcp-coop</key>
+		<string>MCP COOP Developer ID</string>
+	</dict>
 </dict>
 </plist>
 PLIST
@@ -125,7 +149,6 @@ PLIST
     -archivePath "${ARCHIVE_PATH}" \
     -exportPath "${EXPORT_DIR}" \
     -exportOptionsPlist "${EXPORT_OPTIONS_PLIST}" \
-    -allowProvisioningUpdates \
     -quiet
 
   if [[ ! -d "${BUILT_APP_PATH}" ]]; then
@@ -254,12 +277,71 @@ else
 fi
 
 readonly DMG_SIZE="$(du -h "${FINAL_DMG_PATH}" | awk '{print $1}')"
+readonly DMG_BYTES="$(stat -f%z "${FINAL_DMG_PATH}")"
 readonly DMG_SHA256="$(shasum -a 256 "${FINAL_DMG_PATH}" | awk '{print $1}')"
+readonly PUB_DATE_RFC2822="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
+readonly DMG_DOWNLOAD_URL="https://github.com/${GITHUB_REPO}/releases/download/v${VERSION}/MCP-COOP-${VERSION}.dmg"
+readonly SPARKLE_SIGN_BIN="${MCP_COOP_SPARKLE_SIGN_UPDATE:-${PROJECT_ROOT}/Packages/AgenticFactoryKit/.build/artifacts/sparkle/Sparkle/bin/sign_update}"
+
+SPARKLE_ED_SIGNATURE=""
+if [[ -x "${SPARKLE_SIGN_BIN}" ]]; then
+  echo "▸ Подпись DMG ключом Sparkle EdDSA..."
+  SPARKLE_ED_SIGNATURE="$("${SPARKLE_SIGN_BIN}" -p "${FINAL_DMG_PATH}" 2>/dev/null | tr -d '[:space:]' || true)"
+fi
+
+if [[ "${VERSION}" == *beta* ]]; then
+  SPARKLE_CHANNEL="beta"
+  SPARKLE_CHANNEL_XML=$'\n      <sparkle:channel>beta</sparkle:channel>'
+else
+  SPARKLE_CHANNEL="stable"
+  SPARKLE_CHANNEL_XML=""
+fi
+
+readonly APPCAST_ITEM_PATH="${OUTPUT_DIR}/appcast-item-${VERSION}.xml"
+readonly RELEASE_META_PATH="${OUTPUT_DIR}/release-meta-${VERSION}.json"
+
+cat > "${APPCAST_ITEM_PATH}" <<XML
+    <item>
+      <title>Version ${VERSION}</title>
+      <pubDate>${PUB_DATE_RFC2822}</pubDate>
+      <sparkle:version>${BUILD_NUMBER}</sparkle:version>
+      <sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>${MIN_MACOS_VERSION}</sparkle:minimumSystemVersion>${SPARKLE_CHANNEL_XML}
+      <sparkle:releaseNotesLink>${CHANGELOG_URL}</sparkle:releaseNotesLink>
+      <enclosure
+        url="${DMG_DOWNLOAD_URL}"
+        sparkle:edSignature="${SPARKLE_ED_SIGNATURE}"
+        length="${DMG_BYTES}"
+        type="application/octet-stream"
+      />
+    </item>
+XML
+
+cat > "${RELEASE_META_PATH}" <<JSON
+{
+  "version": "${VERSION}",
+  "build": "${BUILD_NUMBER}",
+  "channel": "${SPARKLE_CHANNEL}",
+  "publishedAt": "${PUB_DATE_RFC2822}",
+  "dmgUrl": "${DMG_DOWNLOAD_URL}",
+  "byteLength": ${DMG_BYTES},
+  "sha256": "${DMG_SHA256}",
+  "edSignature": "${SPARKLE_ED_SIGNATURE}"
+}
+JSON
 
 echo ""
 echo "✓ Готово: ${FINAL_DMG_PATH}"
-echo "  Размер:  ${DMG_SIZE}"
+echo "  Версия:  ${VERSION} (build ${BUILD_NUMBER}, channel: ${SPARKLE_CHANNEL})"
+echo "  Размер:  ${DMG_SIZE} (${DMG_BYTES} bytes)"
 echo "  SHA-256: ${DMG_SHA256}"
+if [[ -n "${SPARKLE_ED_SIGNATURE}" ]]; then
+  echo "  EdDSA:   ${SPARKLE_ED_SIGNATURE}"
+else
+  echo "  EdDSA:   (не подписано — выполните swift package resolve или проверьте ключ Sparkle в Keychain)"
+fi
+echo "  Appcast: ${APPCAST_ITEM_PATH}"
+echo "  Meta:    ${RELEASE_META_PATH}"
 
 if [[ "${OPEN_DMG}" == "true" ]]; then
   open "${FINAL_DMG_PATH}"

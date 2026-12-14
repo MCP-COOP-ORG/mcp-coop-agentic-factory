@@ -67,6 +67,10 @@ package nonisolated enum AppSymbols {
     package static let undo = "arrow.uturn.backward"
     package static let openExternalApp = "arrow.up.forward.app"
 
+    // Автообновления приложения
+    package static let updateAvailable = "arrow.down.circle.fill"
+    package static let updateRestart = "arrow.triangle.2.circlepath.circle.fill"
+
     // Когнитивные роли моделей (Thinking / Decision / Execution)
     package static let cognitiveThinking = "brain.head.profile"
     package static let cognitiveDecision = "arrow.triangle.branch"

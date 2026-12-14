@@ -127,6 +127,8 @@ struct GeneralAppearanceSectionView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            AppUpdatesSettingsCardView()
         }
     }
 

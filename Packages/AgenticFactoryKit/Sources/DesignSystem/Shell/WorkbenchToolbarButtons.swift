@@ -56,22 +56,25 @@ struct WorkbenchToolbarIconButton: View {
 }
 
 /// Верхняя панель окна вровень со стандартными системными кнопками `🔴🟡🟢` (`hiddenTitleBar`) на Liquid Glass подложке.
-struct WorkbenchHeaderBar<CenterContent: View>: View {
+struct WorkbenchHeaderBar<CenterContent: View, TrailingAccessory: View>: View {
     private let layout: WorkbenchLayoutState
     private let onSearch: () -> Void
     private let onSettings: () -> Void
     private let centerContent: CenterContent
+    private let trailingAccessory: TrailingAccessory
 
     init(
         layout: WorkbenchLayoutState,
         onSearch: @escaping () -> Void = {},
         onSettings: @escaping () -> Void = {},
-        @ViewBuilder centerContent: () -> CenterContent
+        @ViewBuilder centerContent: () -> CenterContent,
+        @ViewBuilder trailingAccessory: () -> TrailingAccessory
     ) {
         self.layout = layout
         self.onSearch = onSearch
         self.onSettings = onSettings
         self.centerContent = centerContent()
+        self.trailingAccessory = trailingAccessory()
     }
 
     var body: some View {
@@ -121,6 +124,8 @@ struct WorkbenchHeaderBar<CenterContent: View>: View {
 
     private var trailingControls: some View {
         HStack(alignment: .center, spacing: WorkbenchToolbarMetrics.itemSpacing) {
+            trailingAccessory
+
             WorkbenchToolbarIconButton(
                 systemImage: layout.settingsSymbol,
                 accessibilityID: AppAccessibilityIDs.Shell.settings,

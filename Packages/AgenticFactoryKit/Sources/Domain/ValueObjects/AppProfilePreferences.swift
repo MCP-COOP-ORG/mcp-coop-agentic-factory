@@ -3,6 +3,8 @@
 // BOUNDARIES: Запрещены импорты SwiftUI/AppKit, локализованные заголовки AppStrings и обращения к UserDefaults.
 // CONTEXT: Пользовательские настройки темы оформления и языка интерфейса без зависимостей от платформенных фреймворков.
 
+import Foundation
+
 private enum AppProfilePreferenceTokens {
     static let canonicalDarkAlias = "dark"
     static let invalidThemePrefix = "Unsupported AppThemeMode raw value: "
@@ -91,6 +93,27 @@ package enum AppLanguageCode: String, Sendable, Equatable, Hashable, Codable, Ca
             nil
         case .english, .russian:
             rawValue
+        }
+    }
+
+    /// Вычисляет фактический язык интерфейса (`.english` или `.russian`) с учётом системных предпочтений BCP-47.
+    package func resolved(preferredLanguages: [String] = Locale.preferredLanguages) -> Self {
+        switch self {
+        case .english:
+            return .english
+        case .russian:
+            return .russian
+        case .system:
+            for candidate in preferredLanguages {
+                let normalized = candidate.lowercased()
+                if normalized.hasPrefix(Self.russian.rawValue) {
+                    return .russian
+                }
+                if normalized.hasPrefix(Self.english.rawValue) {
+                    return .english
+                }
+            }
+            return .english
         }
     }
 }

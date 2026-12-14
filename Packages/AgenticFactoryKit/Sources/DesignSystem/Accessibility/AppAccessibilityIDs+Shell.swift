@@ -30,6 +30,8 @@ package extension AppAccessibilityIDs {
             static let headerChatPopover = "header.chatPopover"
             static let headerProjectSearchField = "header.projectSearchField"
             static let headerNewProjectButton = "header.newProjectButton"
+            static let headerUpdatePillButton = "header.updatePillButton"
+            static let headerUpdatePopover = "header.updatePopover"
         }
 
         package static let workbenchRoot = scopedID(Tokens.scope, Tokens.workbenchRoot)
@@ -47,6 +49,8 @@ package extension AppAccessibilityIDs {
         package static let headerChatPopover = scopedID(Tokens.scope, Tokens.headerChatPopover)
         package static let headerProjectSearchField = scopedID(Tokens.scope, Tokens.headerProjectSearchField)
         package static let headerNewProjectButton = scopedID(Tokens.scope, Tokens.headerNewProjectButton)
+        package static let headerUpdatePillButton = scopedID(Tokens.scope, Tokens.headerUpdatePillButton)
+        package static let headerUpdatePopover = scopedID(Tokens.scope, Tokens.headerUpdatePopover)
 
         static func leadingSidebarTab(_ rawSlug: String) -> String {
             scopedID(Tokens.scope, Tokens.leadingSidebarTab, item: rawSlug)

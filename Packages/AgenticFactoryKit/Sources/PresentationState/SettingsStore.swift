@@ -37,8 +37,12 @@ package final class SettingsStore {
     package internal(set) var isRunningABGuard: Bool = false
     package internal(set) var baselinePromotedAt: Date?
     package internal(set) var keyboardShortcuts: KeyboardShortcutConfiguration
+    package internal(set) var appUpdateStatus: AppUpdateStatus
+    package internal(set) var appUpdatePreferences: AppUpdatePreferences
+    package let currentAppVersion: AppUpdateCurrentVersion
 
     @ObservationIgnored let port: SettingsActionPort
+    @ObservationIgnored let updatePort: AppUpdateActionPort
     @ObservationIgnored let formatError: PresentationErrorFormatter
 
     package var models: [LLMModelDescriptor] {
@@ -48,6 +52,9 @@ package final class SettingsStore {
     package init(
         initialSnapshot: SettingsSnapshot = .empty,
         port: SettingsActionPort = .noop,
+        updatePort: AppUpdateActionPort = .noop,
+        initialUpdatePreferences: AppUpdatePreferences = .defaultValue,
+        currentAppVersion: AppUpdateCurrentVersion = .current(),
         formatError: @escaping PresentationErrorFormatter = PresentationErrorFormatting.defaultFormatter
     ) {
         self.themeMode = initialSnapshot.themeMode
@@ -70,7 +77,11 @@ package final class SettingsStore {
         self.autoCaptureEvalCases = initialSnapshot.autoCaptureEvalCases
         self.evalGoldenCases = initialSnapshot.evalGoldenCases
         self.keyboardShortcuts = initialSnapshot.keyboardShortcuts
+        self.appUpdateStatus = .idle
+        self.appUpdatePreferences = initialUpdatePreferences
+        self.currentAppVersion = currentAppVersion
         self.port = port
+        self.updatePort = updatePort
         self.formatError = formatError
     }
 
@@ -329,5 +340,64 @@ package final class SettingsStore {
 
     package static func previewMock() -> SettingsStore {
         SettingsStore(initialSnapshot: .previewSample, port: .previewMock)
+    }
+
+    // MARK: - Автообновления приложения
+
+    /// Применяет новый статус движка обновлений из потока `SparkleUpdateEngine`.
+    package func applyAppUpdateStatus(_ status: AppUpdateStatus) {
+        appUpdateStatus = status
+    }
+
+    /// Инициирует ручную проверку обновлений из меню `MCP COOP` или карточки в Настройках.
+    package func checkForAppUpdates() async {
+        guard !appUpdateStatus.isBusy else { return }
+        appUpdateStatus = .checking
+        await updatePort.checkForUpdates()
+    }
+
+    /// Запускает установку и перезапуск приложения для уже загруженного в фоне обновления.
+    package func installReadyAppUpdate() async {
+        guard case let .readyToInstall(release) = appUpdateStatus else { return }
+        appUpdateStatus = .installing(release)
+        await updatePort.installReadyUpdate()
+    }
+
+    /// Запускает загрузку найденного обновления, когда фоновая автозагрузка выключена.
+    package func downloadAvailableAppUpdate() async {
+        guard case let .available(release) = appUpdateStatus else { return }
+        appUpdateStatus = .downloading(release, progress: nil)
+        await updatePort.downloadAvailableUpdate()
+    }
+
+    /// Откладывает установку текущего обновления до следующей сессии без пропуска версии.
+    package func dismissAppUpdate() async {
+        await updatePort.dismissUpdate()
+        if appUpdateStatus.showsToolbarPill {
+            appUpdateStatus = .idle
+        }
+    }
+
+    /// Пропускает текущую предложенную версию в Sparkle.
+    package func skipAppUpdate() async {
+        await updatePort.skipUpdate()
+        if appUpdateStatus.showsToolbarPill {
+            appUpdateStatus = .idle
+        }
+    }
+
+    /// Обновляет предпочтения автообновлений (автопроверка, фоновая загрузка, канал Beta/Stable).
+    package func setAppUpdatePreferences(_ preferences: AppUpdatePreferences) async {
+        guard appUpdatePreferences != preferences else { return }
+        appUpdatePreferences = preferences
+        await updatePort.applyPreferences(preferences)
+    }
+
+    /// Открывает локализованную страницу истории изменений на сайте `mcpcoop.org`.
+    package func openAppChangelog(preferredLanguages: [String] = Locale.preferredLanguages) async {
+        let targetURL = appUpdateStatus.activeRelease?.changelogURL
+            ?? AppUpdateConstants.changelogURL(for: languageCode, preferredLanguages: preferredLanguages)
+        guard let targetURL else { return }
+        await updatePort.openChangelog(targetURL)
     }
 }

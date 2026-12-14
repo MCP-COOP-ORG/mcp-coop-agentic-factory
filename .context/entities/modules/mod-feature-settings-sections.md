@@ -13,6 +13,7 @@ constraints: ["package-visibility-only"]
 allowed_deps: []
 tags: ["sections"]
 source_files:
+  - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/AppUpdatesSettingsCardView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/ConnectorsSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/EvalCasesSectionView.swift"
   - "Packages/AgenticFactoryKit/Sources/FeatureSettings/Sections/GeneralAppearanceSectionView.swift"

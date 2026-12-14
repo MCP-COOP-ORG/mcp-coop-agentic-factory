@@ -40,6 +40,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+SubagentsAndSandbox.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Telemetry.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Terminal.swift"
+  - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+Updates.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+WorkspaceAndSettingsDomain.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings+ZeroTrustSandbox.swift"
   - "Packages/AgenticFactoryKit/Sources/DesignSystem/Localization/AppStrings.swift"

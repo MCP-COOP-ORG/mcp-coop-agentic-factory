@@ -8,6 +8,7 @@ public import Observation
 package import DesignSystem
 package import Domain
 package import PresentationState
+internal import AppKit
 import FeatureTerminal
 
 /// Корневой контейнер окружения приложения, связывающий фоновые сервисы и реактивные сторы.
@@ -95,6 +96,7 @@ public final class AppEnvironmentContainer {
         languageManager.currentLanguage = workbench.settings.languageCode
 
         eventBinder.scheduleIdleCatalogHydration()
+        startUpdateEngineObserver()
 
         #if DEBUG
             if UIDemoSeedBootstrapper.isDemoSeedEnabled {
@@ -125,6 +127,8 @@ public final class AppEnvironmentContainer {
         workbench.modalRouter.cancelAllEscalations()
         services.activeVoiceTranscriptionTask?.cancel()
         services.activeVoiceTranscriptionTask = nil
+        services.updateStatusTask?.cancel()
+        services.updateStatusTask = nil
         await services.speechService.stopTranscribing()
         TerminalSessionPool.shared.evictAll()
         await services.sandboxPolicyService.cleanupAllBrowserSessions()
@@ -159,6 +163,8 @@ public final class AppEnvironmentContainer {
             settings: SettingsStore(
                 initialSnapshot: makeInitialSettingsSnapshot(from: services),
                 port: LiveProjectsAndSettingsPorts.makeSettingsPort(services: services, coordinator: coordinator),
+                updatePort: makeAppUpdatePort(services: services),
+                initialUpdatePreferences: services.updateEngine.currentPreferences,
                 formatError: errorFormatter
             ),
             projects: ProjectsStore(
@@ -216,6 +222,30 @@ public final class AppEnvironmentContainer {
             sandboxRoutingPolicy: profile.sandboxRoutingPolicy,
             autoCleanEmptyScratchSessions: profile.autoCleanEmptyScratchSessions,
             externalIDE: profile.externalIDE
+        )
+    }
+
+    private func startUpdateEngineObserver() {
+        services.updateStatusTask?.cancel()
+        let stream = services.updateEngine.statusStream
+        services.updateStatusTask = Task { @MainActor [weak workbench] in
+            for await status in stream {
+                workbench?.settings.applyAppUpdateStatus(status)
+            }
+        }
+        services.updateEngine.startIfConfigured()
+    }
+
+    private static func makeAppUpdatePort(services: RuntimeServiceGraph) -> AppUpdateActionPort {
+        let engine = services.updateEngine
+        return AppUpdateActionPort(
+            checkForUpdates: { engine.checkForUpdates() },
+            installReadyUpdate: { engine.confirmPendingUpdate() },
+            downloadAvailableUpdate: { engine.confirmPendingUpdate() },
+            dismissUpdate: { engine.dismissUpdate() },
+            skipUpdate: { engine.skipUpdate() },
+            applyPreferences: { engine.applyPreferences($0) },
+            openChangelog: { _ = NSWorkspace.shared.open($0) }
         )
     }
 }

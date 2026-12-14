@@ -26,6 +26,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AnchoredMyersDiff.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AppProfilePreferences.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AppShortcutCommandRegistry.swift"
+  - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/AppUpdateModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/BrowserHandoffModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/BrowserViewportAndTelemetryModels.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/ComposerTriggerScanner.swift"
@@ -61,6 +62,7 @@ source_files:
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceBottomInputMode.swift"
   - "Packages/AgenticFactoryKit/Sources/Domain/ValueObjects/WorkspaceCapability.swift"
 test_files:
+  - "Packages/AgenticFactoryKit/Tests/DomainTests/AppUpdateModelsTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/KeyboardShortcutConfigurationTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/ModelTelemetryAndQuotaTests.swift"
   - "Packages/AgenticFactoryKit/Tests/DomainTests/SystemHarnessTests.swift"

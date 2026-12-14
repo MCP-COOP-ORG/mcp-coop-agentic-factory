@@ -39,5 +39,17 @@
 	<string>MCP, COOP, AI, Agent, Agentic, Factory, Developer, IDE, Coding, Orchestrator</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>MCP COOP uses the microphone to transcribe your voice into agent prompts on-device.</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://mcpcoop.org/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>eYbKqbehS8bGXAxS8u4DaTBqEQfbmpZuRrCcTBhnJ40=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>14400</integer>
 </dict>
 </plist>

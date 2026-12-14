@@ -363,9 +363,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = App/Resources/AgenticFactoryApp.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_IDENTITY = "Apple Development: Aliaksandr Khramtsou (P34269LXJ3)";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 237;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = JWFD5NR436;
 				ENABLE_APP_SANDBOX = NO;
@@ -380,10 +380,11 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "0.9.1-beta";
 				OTHER_SWIFT_FLAGS = "$(inherited) -strict-memory-safety";
 				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-af.mcp-coop";
 				PRODUCT_NAME = "MCP COOP";
+				PROVISIONING_PROFILE_SPECIFIER = "Shpakich mac Ai agent";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -403,10 +404,12 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = App/Resources/AgenticFactoryApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 237;
 				DEAD_CODE_STRIPPING = YES;
-				DEVELOPMENT_TEAM = JWFD5NR436;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = JWFD5NR436;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -420,10 +423,12 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "0.9.1-beta";
 				OTHER_SWIFT_FLAGS = "$(inherited) -strict-memory-safety";
 				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-af.mcp-coop";
 				PRODUCT_NAME = "MCP COOP";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "MCP COOP Developer ID";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -514,9 +519,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = App/Resources/AgenticFactoryApp.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_IDENTITY = "Apple Development: Aliaksandr Khramtsou (P34269LXJ3)";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 237;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = JWFD5NR436;
 				ENABLE_APP_SANDBOX = NO;
@@ -532,10 +537,11 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "0.9.1-beta";
 				OTHER_SWIFT_FLAGS = "$(inherited) -strict-memory-safety";
 				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-af.mcp-coop";
 				PRODUCT_NAME = "MCP COOP";
+				PROVISIONING_PROFILE_SPECIFIER = "Shpakich mac Ai agent";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -558,7 +564,7 @@
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 237;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = JWFD5NR436;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -570,7 +576,7 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "0.9.1-beta";
 				OTHER_SWIFT_FLAGS = "$(inherited) -strict-memory-safety";
 				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -598,7 +604,7 @@
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 237;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = JWFD5NR436;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -610,7 +616,7 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "0.9.1-beta";
 				OTHER_SWIFT_FLAGS = "$(inherited) -strict-memory-safety";
 				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -638,7 +644,7 @@
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 237;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = JWFD5NR436;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -650,7 +656,7 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "0.9.1-beta";
 				OTHER_SWIFT_FLAGS = "$(inherited) -strict-memory-safety";
 				PRODUCT_BUNDLE_IDENTIFIER = "org.mcp-coop-1.UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
