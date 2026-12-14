@@ -54,6 +54,7 @@ xcodebuild \
   -destination "platform=macOS" \
   -derivedDataPath "${DERIVED_DATA_PATH}" \
   -skipPackagePluginValidation \
+  -allowProvisioningUpdates \
   build \
   -quiet
 

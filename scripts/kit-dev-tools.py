@@ -341,6 +341,7 @@ def _ensure_verify_build_artifacts():
             "-derivedDataPath",
             VERIFY_DERIVED_DATA,
             "-skipPackagePluginValidation",
+            "-allowProvisioningUpdates",
             "build-for-testing",
         ],
         extra_env={"MCP_COOP_SKIP_XCODE_SCRIPT": "1"},

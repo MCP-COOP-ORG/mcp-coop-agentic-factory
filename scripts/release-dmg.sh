@@ -85,43 +85,62 @@ if [[ -n "${APP_PATH_OVERRIDE}" ]]; then
   echo "▸ [2/7] Проверка подписи готового бандла..."
   codesign --verify --deep --strict --verbose=2 "${BUILT_APP_PATH}"
 else
-  BUILT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/${BUILD_CONFIGURATION}/${APP_BUNDLE_NAME}"
-  echo "▸ [1/7] Сборка ${APP_BUNDLE_NAME} (v${VERSION}, arm64 Release, кэш DerivedData)..."
+  readonly ARCHIVE_PATH="${WORK_DIR}/MCP-COOP.xcarchive"
+  readonly EXPORT_DIR="${WORK_DIR}/export"
+  readonly EXPORT_OPTIONS_PLIST="${WORK_DIR}/ExportOptions.plist"
+  BUILT_APP_PATH="${EXPORT_DIR}/${APP_BUNDLE_NAME}"
+
+  echo "▸ [1/7] Архивация ${APP_BUNDLE_NAME} (v${VERSION}, arm64 Release, кэш DerivedData)..."
   xcodebuild \
     -project "${PROJECT_PATH}" \
     -scheme "${SCHEME_NAME}" \
     -configuration "${BUILD_CONFIGURATION}" \
     -destination "platform=macOS,arch=arm64" \
     -derivedDataPath "${DERIVED_DATA_PATH}" \
+    -archivePath "${ARCHIVE_PATH}" \
     -skipPackagePluginValidation \
-    CODE_SIGNING_ALLOWED=NO \
+    -allowProvisioningUpdates \
     MARKETING_VERSION="${VERSION}" \
-    build \
+    archive \
+    -quiet
+
+  echo "▸ [2/7] Экспорт и подпись Developer ID (Hardened Runtime + Provisioning Profile для Data Protection Keychain)..."
+  cat > "${EXPORT_OPTIONS_PLIST}" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>developer-id</string>
+	<key>teamID</key>
+	<string>${TEAM_ID}</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+</dict>
+</plist>
+PLIST
+
+  xcodebuild \
+    -exportArchive \
+    -archivePath "${ARCHIVE_PATH}" \
+    -exportPath "${EXPORT_DIR}" \
+    -exportOptionsPlist "${EXPORT_OPTIONS_PLIST}" \
+    -allowProvisioningUpdates \
     -quiet
 
   if [[ ! -d "${BUILT_APP_PATH}" ]]; then
-    echo "✖ Собранный бандл не найден: ${BUILT_APP_PATH}" >&2
+    echo "✖ Экспортированный бандл не найден: ${BUILT_APP_PATH}" >&2
     exit 1
   fi
 
-  echo "▸ [2/7] Подпись бандла (Developer ID + Hardened Runtime + Timestamp)..."
-  readonly ENTITLEMENTS_PATH="${PROJECT_ROOT}/App/Resources/AgenticFactoryApp.entitlements"
-
-  # Подписываем вложенные бинарники/библиотеки, если они есть
-  find "${BUILT_APP_PATH}/Contents" -type f \( -name "*.dylib" -o -perm -111 \) ! -path "${BUILT_APP_PATH}/Contents/MacOS/*" | while read -r bin; do
-    if file "${bin}" | grep -q "Mach-O"; then
-      codesign --force --options runtime --timestamp --sign "${SIGN_IDENTITY}" "${bin}"
-    fi
-  done
-
-  # Подписываем сам .app с entitlements (Hardened Runtime + Virtualization + Audio Input)
-  codesign --force --options runtime --timestamp \
-    --entitlements "${ENTITLEMENTS_PATH}" \
-    --sign "${SIGN_IDENTITY}" \
-    "${BUILT_APP_PATH}"
+  if [[ ! -f "${BUILT_APP_PATH}/Contents/embedded.provisionprofile" ]]; then
+    echo "✖ В бандле отсутствует Contents/embedded.provisionprofile (необходим для Data Protection Keychain)" >&2
+    exit 1
+  fi
 
   codesign --verify --deep --strict --verbose=2 "${BUILT_APP_PATH}"
   codesign -dv --verbose=2 "${BUILT_APP_PATH}" 2>&1 | grep -E "Authority|TeamIdentifier|Timestamp|flags=" || true
+  codesign -d --entitlements - "${BUILT_APP_PATH}" 2>&1 | grep -E "keychain-access-groups|application-identifier" || true
 fi
 
 echo "▸ [3/7] Генерация Retina-фона Blueprint (${VERSION})..."
