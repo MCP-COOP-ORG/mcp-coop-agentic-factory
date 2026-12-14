@@ -205,6 +205,8 @@ const faqSeoItems = getFaqSeoItems(locale);
                         <a
                           href={SITE_CONFIG.release.dmgUrl}
                           class="btn btn--apple"
+                          data-analytics="download-dmg"
+                          data-release-version={releaseVersion ?? "latest"}
                           download
                         >
                           <Icon name="apple" size={19} class="btn--apple__icon" />
@@ -286,6 +288,8 @@ const faqSeoItems = getFaqSeoItems(locale);
     </div>
 
     <script>
+      import "../scripts/analytics";
+
       const toggleBtn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
       const themeMetaTags = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
       const syncPressed = () => {

@@ -1,0 +1,23 @@
+{
+  "name": "mcp-coop-analytics",
+  "account_id": "43a339ec2d7affe257d7c5fdab6683f0",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "analytics_engine_datasets": [
+    {
+      "binding": "ANALYTICS",
+      "dataset": "mcp_coop_events"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGIN": "https://mcpcoop.org",
+    "RELEASE_VERSION": "0.9.0-beta",
+    "RELEASE_DMG_URL": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.0-beta/MCP-COOP-0.9.0-beta.dmg"
+  }
+}

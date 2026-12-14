@@ -75,6 +75,20 @@ const noResultsText = isRu ? "Ничего не найдено по запрос
     let indexPromise = null;
     let activeIdx = 0;
     let searchRaf = 0;
+    let trackTimer = 0;
+    let lastTrackedQuery = "";
+
+    const scheduleSearchTrack = (rawQuery, resultCount) => {
+      const q = rawQuery.trim().toLowerCase();
+      if (trackTimer !== 0) window.clearTimeout(trackTimer);
+      if (q.length < 2) return;
+      trackTimer = window.setTimeout(() => {
+        trackTimer = 0;
+        if (q === lastTrackedQuery) return;
+        lastTrackedQuery = q;
+        window.__mcpTrack?.(resultCount > 0 ? "doc_search" : "doc_search_empty", q, resultCount);
+      }, 900);
+    };
 
     const escapeHtml = (str) =>
       String(str)
@@ -209,10 +223,12 @@ const noResultsText = isRu ? "Ничего не найдено по запрос
       const top = scored.slice(0, 12);
 
       if (!top.length) {
+        scheduleSearchTrack(query, 0);
         resultsEl.innerHTML = `<div class="cmd-modal__empty">${escapeHtml(noResultsText)} <strong>“${escapeHtml(query.trim())}”</strong></div>`;
         return;
       }
 
+      scheduleSearchTrack(query, top.length);
       activeIdx = 0;
       resultsEl.innerHTML = top
         .map(({ rec }, i) => {
