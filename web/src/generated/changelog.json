@@ -1,19 +1,52 @@
 {
-  "generatedAt": "2026-12-14T09:16:10.822Z",
+  "generatedAt": "2026-12-14T11:22:33.650Z",
   "appcastUrl": "https://mcpcoop.org/updates/appcast.xml",
   "latestRelease": {
-    "version": "0.9.0-beta",
-    "date": "2026-12-13",
+    "version": "0.9.1-beta",
+    "date": "2026-12-14",
     "channel": "beta",
-    "anchor": "090-beta",
-    "build": 236,
-    "dmgUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.0-beta/MCP-COOP-0.9.0-beta.dmg",
-    "tagUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.0-beta",
-    "sha256": null,
-    "byteLength": 0
+    "anchor": "091-beta",
+    "build": 240,
+    "dmgUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.1-beta/MCP-COOP-0.9.1-beta.dmg",
+    "tagUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.1-beta",
+    "sha256": "d1bbc3fea42216e341d7823f9404e4b4f99f7be77114ea8e4217ae835cc7b9cd",
+    "byteLength": 43293335
   },
   "en": {
     "releases": [
+      {
+        "version": "0.9.1-beta",
+        "isUnreleased": false,
+        "anchor": "091-beta",
+        "channel": "beta",
+        "date": "2026-12-14",
+        "compareUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.1-beta",
+        "sections": [
+          {
+            "kind": "added",
+            "title": "Improvements",
+            "items": [
+              "Background auto-updates powered by Sparkle 2 with EdDSA verification, silent background downloading, a toolbar update pill with 1-click **Restart & Update**, `MCP COOP → Check for Updates…`, and a Beta/Stable channel selector in Settings.",
+              "Native in-app **Feedback** form (`Feedback` pill in the toolbar and `Help → Send Feedback…`) with category selection, optional screenshot upload or clipboard paste, and opt-in diagnostics.",
+              "Consolidated the macOS top menu bar from 10 items down to 7 Apple HIG menus (`MCP COOP`, `File`, `Edit`, `View`, `Agent`, `Window`, `Help`) so menus never clip behind the MacBook notch while preserving all 40 customizable shortcuts."
+            ]
+          },
+          {
+            "kind": "fixed",
+            "title": "Fixes",
+            "items": [
+              "Migrated secret storage to Apple's modern **Data Protection Keychain** (`keychain-access-groups` + provisioning profile), eliminating legacy login-keychain password prompts on launch.",
+              "Added `LSApplicationCategoryType` (`Developer Tools`) and Spotlight keywords (`MDItemKeywords`) so `MCP COOP.app` appears immediately in macOS Spotlight and the Developer Tools category."
+            ]
+          }
+        ],
+        "build": 240,
+        "minOs": "26.0",
+        "dmgUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.1-beta/MCP-COOP-0.9.1-beta.dmg",
+        "tagUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.1-beta",
+        "sha256": "d1bbc3fea42216e341d7823f9404e4b4f99f7be77114ea8e4217ae835cc7b9cd",
+        "byteLength": 43293335
+      },
       {
         "version": "0.9.0-beta",
         "isUnreleased": false,
@@ -24,7 +57,7 @@
         "sections": [
           {
             "kind": "added",
-            "title": "Added",
+            "title": "Improvements",
             "items": [
               "Initial public beta of **MCP COOP (Agentic Factory)** native macOS 26.0+ Swift 6.4 workbench.",
               "Multi-agent Thinking⇄Decision→Execution orchestration deck with Context Graph steering and Live Browser.",
@@ -41,48 +74,43 @@
         "byteLength": 0
       }
     ],
-    "unreleased": {
-      "version": "Unreleased",
-      "isUnreleased": true,
-      "anchor": "unreleased",
-      "channel": "next",
-      "date": null,
-      "compareUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/compare/v0.9.0-beta...HEAD",
-      "sections": [
-        {
-          "kind": "added",
-          "title": "Added",
-          "items": [
-            "Background auto-updates powered by Sparkle 2 with EdDSA verification, silent background downloading, a toolbar update pill with 1-click **Restart & Update**, `MCP COOP → Check for Updates…`, and a Beta/Stable channel selector in Settings.",
-            "`LSApplicationCategoryType` (`Developer Tools`) and Spotlight keywords (`MDItemKeywords`) so `MCP COOP.app` appears immediately in macOS Spotlight and Developer Tools category."
-          ]
-        },
-        {
-          "kind": "changed",
-          "title": "Changed",
-          "items": [
-            "Consolidated the macOS top menu bar from 10 items down to 7 Apple HIG menus (`MCP COOP`, `File`, `Edit`, `View`, `Agent`, `Window`, `Help`) so menus never clip behind the MacBook notch while preserving all 40 customizable shortcuts."
-          ]
-        },
-        {
-          "kind": "security",
-          "title": "Security",
-          "items": [
-            "Migrated secret storage to Apple's modern **Data Protection Keychain** (`keychain-access-groups` + provisioning profile), eliminating legacy login-keychain password prompts."
-          ]
-        },
-        {
-          "kind": "known-issues",
-          "title": "Known Issues",
-          "items": [
-            "Beta builds require macOS 26.0+ on Apple Silicon."
-          ]
-        }
-      ]
-    }
+    "unreleased": null
   },
   "ru": {
     "releases": [
+      {
+        "version": "0.9.1-beta",
+        "isUnreleased": false,
+        "anchor": "091-beta",
+        "channel": "beta",
+        "date": "2026-12-14",
+        "compareUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.1-beta",
+        "sections": [
+          {
+            "kind": "added",
+            "title": "Улучшения",
+            "items": [
+              "Фоновые автообновления на базе Sparkle 2 с криптографической проверкой EdDSA, тихой загрузкой в фоне, индикатором в тулбаре с обновлением в один клик (**Перезапустить и обновить**), пунктом меню `MCP COOP → Проверить обновления…` и выбором канала (Бета / Стабильный) в настройках.",
+              "Встроенная форма обратной связи (акцентная кнопка **Отзыв** в тулбаре и пункт `Справка → Отправить отзыв…`) с выбором категории, прикреплением скриншота из файла или буфера обмена и опциональной диагностикой.",
+              "Верхнее меню macOS сокращено с 10 до 7 пунктов по стандартам Apple HIG (`MCP COOP`, `Файл`, `Правка`, `Вид`, `Агент`, `Окно`, `Справка`), чтобы пункты меню никогда не прятались за вырезом MacBook при сохранении всех 40 настраиваемых горячих клавиш."
+            ]
+          },
+          {
+            "kind": "fixed",
+            "title": "Исправления",
+            "items": [
+              "Хранилище секретов переведено на современный **Data Protection Keychain** Apple (`keychain-access-groups` + профиль обеспечения), что полностью убрало системные запросы пароля связки ключей при запуске.",
+              "Добавлены метаданные `LSApplicationCategoryType` (`Developer Tools`) и ключевые слова Spotlight (`MDItemKeywords`), чтобы `MCP COOP.app` мгновенно находился в Spotlight и категории «Инструменты разработчика»."
+            ]
+          }
+        ],
+        "build": 240,
+        "minOs": "26.0",
+        "dmgUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.1-beta/MCP-COOP-0.9.1-beta.dmg",
+        "tagUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.1-beta",
+        "sha256": "d1bbc3fea42216e341d7823f9404e4b4f99f7be77114ea8e4217ae835cc7b9cd",
+        "byteLength": 43293335
+      },
       {
         "version": "0.9.0-beta",
         "isUnreleased": false,
@@ -93,7 +121,7 @@
         "sections": [
           {
             "kind": "added",
-            "title": "Добавлено",
+            "title": "Улучшения",
             "items": [
               "Первая публичная бета-версия нативной среды **MCP COOP (Agentic Factory)** для macOS 26.0+ на Swift 6.4.",
               "Мультиагентный пульт оркестрации Thinking⇄Decision→Execution с управлением через Граф контекста и встроенным браузером Live Browser.",
@@ -110,44 +138,6 @@
         "byteLength": 0
       }
     ],
-    "unreleased": {
-      "version": "Unreleased",
-      "isUnreleased": true,
-      "anchor": "unreleased",
-      "channel": "next",
-      "date": null,
-      "compareUrl": "https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/compare/v0.9.0-beta...HEAD",
-      "sections": [
-        {
-          "kind": "added",
-          "title": "Добавлено",
-          "items": [
-            "Фоновые автообновления на базе Sparkle 2 с криптографической проверкой EdDSA, тихой загрузкой в фоне, индикатором в тулбаре с обновлением в один клик (**Перезапустить и обновить**), пунктом меню `MCP COOP → Проверить обновления…` и выбором канала (Бета / Стабильный) в настройках.",
-            "Метаданные `LSApplicationCategoryType` (`Developer Tools`) и ключевые слова Spotlight (`MDItemKeywords`), чтобы `MCP COOP.app` мгновенно находился в Spotlight и категории «Инструменты разработчика»."
-          ]
-        },
-        {
-          "kind": "changed",
-          "title": "Изменено",
-          "items": [
-            "Верхнее меню macOS сокращено с 10 до 7 пунктов по стандартам Apple HIG (`MCP COOP`, `Файл`, `Правка`, `Вид`, `Агент`, `Окно`, `Справка`), чтобы пункты меню никогда не прятались за вырезом MacBook при сохранении всех 40 настраиваемых горячих клавиш."
-          ]
-        },
-        {
-          "kind": "security",
-          "title": "Безопасность",
-          "items": [
-            "Хранилище секретов переведено на современный **Data Protection Keychain** Apple (`keychain-access-groups` + профиль обеспечения), что полностью убрало устаревшие системные запросы пароля от связки ключей «Вход»."
-          ]
-        },
-        {
-          "kind": "known-issues",
-          "title": "Известные ограничения",
-          "items": [
-            "Бета-сборки требуют macOS 26.0+ на Apple Silicon."
-          ]
-        }
-      ]
-    }
+    "unreleased": null
   }
 }

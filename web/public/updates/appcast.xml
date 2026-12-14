@@ -7,6 +7,35 @@
     <language>en</language>
 
     <item>
+      <title>Version 0.9.1-beta</title>
+      <pubDate>Mon, 14 Dec 2026 11:19:08 +0000</pubDate>
+      <sparkle:version>240</sparkle:version>
+      <sparkle:shortVersionString>0.9.1-beta</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://mcpcoop.org/docs/changelog/#091-beta</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <h4>Improvements</h4>
+        <ul>
+          <li>Background auto-updates powered by Sparkle 2 with EdDSA verification, silent background downloading, and a 1-click Restart &amp; Update toolbar pill.</li>
+          <li>Native in-app Feedback form (Feedback pill in the toolbar and Help → Send Feedback…) with optional screenshot and diagnostics.</li>
+          <li>Consolidated macOS top menu bar from 10 items down to 7 Apple HIG menus while preserving all 40 customizable shortcuts.</li>
+        </ul>
+        <h4>Fixes</h4>
+        <ul>
+          <li>Migrated secret storage to Apple Data Protection Keychain, eliminating legacy login-keychain password prompts on launch.</li>
+          <li>Added Developer Tools category and Spotlight keywords so MCP COOP appears immediately in macOS Spotlight.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.1-beta/MCP-COOP-0.9.1-beta.dmg"
+        sparkle:edSignature="8tCke+kOyvYKgii+NENoH+kRxeEaNqD8Wsxy7jNmkNps5X2n5gGFQvIGATTObiumTyK8xSP2+Srk2yt7JtDMCw=="
+        length="43293335"
+        type="application/octet-stream"
+      />
+    </item>
+
+    <item>
       <title>Version 0.9.0-beta</title>
       <pubDate>Sun, 13 Dec 2026 12:00:00 +0000</pubDate>
       <sparkle:version>236</sparkle:version>

@@ -14,6 +14,10 @@ import path from "node:path";
 const GITHUB_REPO = "MCP-COOP-ORG/mcp-coop-agentic-factory";
 
 const SECTION_KIND_MAP = {
+  improvements: "added",
+  улучшения: "added",
+  fixes: "fixed",
+  исправления: "fixed",
   added: "added",
   добавлено: "added",
   changed: "changed",
