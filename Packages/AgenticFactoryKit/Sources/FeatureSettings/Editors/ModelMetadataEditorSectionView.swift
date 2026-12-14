@@ -29,7 +29,8 @@ struct ModelMetadataEditorSectionView: View {
 
             if isExpanded {
                 expandedContent
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .clipped()
+                    .transition(.opacity)
             }
         }
         .padding(DSSpacing.md)
@@ -37,6 +38,7 @@ struct ModelMetadataEditorSectionView: View {
             RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                 .fill(theme.surfaceContent)
         )
+        .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                 .strokeBorder(

@@ -58,7 +58,8 @@ struct ModelsCatalogSectionView: View {
 
             if accordionState.isAddingNew {
                 addModelInlineCard
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .clipped()
+                    .transition(.opacity)
             }
 
             if settingsStore.models.isEmpty {
@@ -143,22 +144,25 @@ struct ModelsCatalogSectionView: View {
             .padding(.vertical, DSSpacing.sm)
 
             if isEditing {
-                DSDivider()
+                VStack(alignment: .leading, spacing: 0) {
+                    DSDivider()
 
-                ModelEditorFormView(
-                    existingModel: model,
-                    autoStartProbe: autoStartProbeModelID == model.id,
-                    onProbeAutoStarted: {
-                        if autoStartProbeModelID == model.id {
-                            autoStartProbeModelID = nil
-                        }
-                    },
-                    onCancel: collapseAccordion,
-                    onSaved: collapseAccordion
-                )
-                .id(model.id)
-                .padding(DSSpacing.md)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                    ModelEditorFormView(
+                        existingModel: model,
+                        autoStartProbe: autoStartProbeModelID == model.id,
+                        onProbeAutoStarted: {
+                            if autoStartProbeModelID == model.id {
+                                autoStartProbeModelID = nil
+                            }
+                        },
+                        onCancel: collapseAccordion,
+                        onSaved: collapseAccordion
+                    )
+                    .id(model.id)
+                    .padding(DSSpacing.md)
+                }
+                .clipped()
+                .transition(.opacity)
             }
         }
         .settingsSelectableCard(isSelected: isEditing)
