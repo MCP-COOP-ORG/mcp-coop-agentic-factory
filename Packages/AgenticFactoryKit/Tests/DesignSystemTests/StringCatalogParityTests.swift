@@ -195,5 +195,26 @@ struct StringCatalogParityTests {
             #expect(enTitle != ruTitle)
             #expect(ruTitle.range(of: Tokens.cyrillicPattern, options: .regularExpression) != nil)
         }
+
+        let menuPairs: [(String, String)] = [
+            (AppStrings.Settings.menuAgentTitle(manager: en), AppStrings.Settings.menuAgentTitle(manager: ru)),
+            (AppStrings.Settings.menuViewTabsTitle(manager: en), AppStrings.Settings.menuViewTabsTitle(manager: ru)),
+            (
+                AppStrings.Settings.menuViewContextGraphTitle(manager: en),
+                AppStrings.Settings.menuViewContextGraphTitle(manager: ru)
+            ),
+            (
+                AppStrings.Settings.menuAgentCodeAndTerminalTitle(manager: en),
+                AppStrings.Settings.menuAgentCodeAndTerminalTitle(manager: ru)
+            )
+        ]
+        for (enTitle, ruTitle) in menuPairs {
+            #expect(!enTitle.isEmpty)
+            #expect(!ruTitle.isEmpty)
+            #expect(!enTitle.hasPrefix("menu."))
+            #expect(!ruTitle.hasPrefix("menu."))
+            #expect(enTitle != ruTitle)
+            #expect(ruTitle.range(of: Tokens.cyrillicPattern, options: .regularExpression) != nil)
+        }
     }
 }

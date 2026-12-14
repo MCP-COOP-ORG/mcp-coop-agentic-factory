@@ -158,27 +158,93 @@ enum WorkbenchShortcutCommandAvailability {
     }
 }
 
-/// Системное меню приложения macOS с динамической привязкой всех 40 команд из `SettingsStore.keyboardShortcuts`.
+/// Системное меню приложения macOS (7 компактных пунктов по Apple HIG) с динамической привязкой всех 40 команд.
 public struct WorkbenchSidebarCommands: Commands {
     private static let settingsCommands: [AppShortcutCommandID] = [
         .openSettings,
         .openActiveProjectSettings
     ]
-    private static let newItemCommands: [AppShortcutCommandID] = [
+    private static let fileCreateCommands: [AppShortcutCommandID] = [
         .newConversation,
         .newProject
     ]
-    private static let sidebarNavigationCommands: [AppShortcutCommandID] = [
-        .selectPreviousConversation,
-        .selectNextConversation,
+    private static let fileExternalCommands: [AppShortcutCommandID] = [
+        .openInExternalIDE,
+        .openLiveBrowser
+    ]
+    private static let fileSessionCommands: [AppShortcutCommandID] = [
         .togglePinSession,
         .toggleArchiveSession,
-        .toggleShowArchived,
-        .toggleLeadingSidebarTab
+        .toggleShowArchived
     ]
-    private static let workspaceMenuCommands: [AppShortcutCommandID] = AppShortcutCommandID
-        .commands(in: .workspace)
-        .filter { $0 != .openSettings && $0 != .openActiveProjectSettings }
+    private static let editCommands: [AppShortcutCommandID] = [
+        .focusSearch
+    ]
+    private static let viewPanelCommands: [AppShortcutCommandID] = [
+        .toggleLeftSidebar,
+        .toggleRightSidebar,
+        .swapSidebars,
+        .toggleLeadingSidebarTab,
+        .toggleBottomTerminal
+    ]
+    private static let viewCenterTabCommands: [AppShortcutCommandID] = [
+        .selectCenterTabChat,
+        .selectCenterTabPipeline,
+        .selectCenterTabHarness,
+        .selectCenterTabContext,
+        .selectCenterTabTelemetry
+    ]
+    private static let viewInspectorTabCommands: [AppShortcutCommandID] = [
+        .selectInspectorTabChanges,
+        .selectInspectorTabArtifacts,
+        .selectInspectorTabLogs
+    ]
+    private static let viewContextGraphCommands: [AppShortcutCommandID] = [
+        .contextGraphZoomIn,
+        .contextGraphZoomOut,
+        .contextGraphFitToScreen
+    ]
+    private static let viewUtilityCommands: [AppShortcutCommandID] = [
+        .refreshActivePanel,
+        .toggleAppearanceTheme
+    ]
+    private static let agentComposerCommands: [AppShortcutCommandID] = [
+        .focusPromptComposer,
+        .attachComposerFiles,
+        .toggleVoiceInput,
+        .cyclePermissionMode,
+        .toggleRaceMode
+    ]
+    private static let agentExecutionCommands: [AppShortcutCommandID] = [
+        .cancelActiveTurn,
+        .cascadeStopAgents
+    ]
+    private static let agentNavigationCommands: [AppShortcutCommandID] = [
+        .selectPreviousConversation,
+        .selectNextConversation
+    ]
+    private static let agentCodeAndTerminalCommands: [AppShortcutCommandID] = [
+        .openDiffViewer,
+        .openCommitDialog,
+        .clearTerminalBuffer
+    ]
+
+    /// Полный плоский реестр всех команд, выведенных в системное меню (для проверки 100% покрытия в тестах).
+    static let registeredMenuCommands: [AppShortcutCommandID] =
+        settingsCommands
+            + fileCreateCommands
+            + fileExternalCommands
+            + fileSessionCommands
+            + editCommands
+            + viewPanelCommands
+            + viewCenterTabCommands
+            + viewInspectorTabCommands
+            + viewContextGraphCommands
+            + viewUtilityCommands
+            + agentComposerCommands
+            + agentExecutionCommands
+            + agentNavigationCommands
+            + agentCodeAndTerminalCommands
 
     @FocusedValue(\.navigationSearchHandler) private var searchHandler
     private let container: AppEnvironmentContainer
@@ -192,61 +258,80 @@ public struct WorkbenchSidebarCommands: Commands {
         let shortcuts = container.workbench.settings.keyboardShortcuts
 
         CommandGroup(replacing: .appSettings) {
-            ForEach(Self.settingsCommands) { command in
-                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
-            }
+            commandButtons(Self.settingsCommands, manager: manager, shortcuts: shortcuts)
         }
 
         CommandGroup(replacing: .newItem) {
-            ForEach(Self.newItemCommands) { command in
-                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
-            }
+            fileMenuItems(manager: manager, shortcuts: shortcuts)
         }
 
         CommandGroup(after: .textEditing) {
-            shortcutMenuButton(for: .focusSearch, manager: manager, shortcuts: shortcuts)
-            Divider()
-            ForEach(Self.sidebarNavigationCommands) { command in
-                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
-            }
+            commandButtons(Self.editCommands, manager: manager, shortcuts: shortcuts)
         }
 
-        categoryCommandMenu(
-            .workspace,
-            commands: Self.workspaceMenuCommands,
-            manager: manager,
-            shortcuts: shortcuts
-        )
-        categoryCommandMenu(
-            .agent,
-            commands: AppShortcutCommandID.commands(in: .agent),
-            manager: manager,
-            shortcuts: shortcuts
-        )
-        categoryCommandMenu(
-            .codeAndTerminal,
-            commands: AppShortcutCommandID.commands(in: .codeAndTerminal),
-            manager: manager,
-            shortcuts: shortcuts
-        )
-        categoryCommandMenu(
-            .tools,
-            commands: AppShortcutCommandID.commands(in: .tools),
-            manager: manager,
-            shortcuts: shortcuts
-        )
+        CommandGroup(after: .sidebar) {
+            viewMenuItems(manager: manager, shortcuts: shortcuts)
+        }
+
+        CommandMenu(AppStrings.Settings.menuAgentTitle(manager: manager)) {
+            agentMenuItems(manager: manager, shortcuts: shortcuts)
+        }
     }
 
-    private func categoryCommandMenu(
-        _ category: AppShortcutCategory,
-        commands: [AppShortcutCommandID],
+    @ViewBuilder
+    private func fileMenuItems(
         manager: LanguageManager,
         shortcuts: KeyboardShortcutConfiguration
-    ) -> some Commands {
-        CommandMenu(AppStrings.Settings.shortcutCategoryTitle(category, manager: manager)) {
-            ForEach(commands) { command in
-                shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
-            }
+    ) -> some View {
+        commandButtons(Self.fileCreateCommands, manager: manager, shortcuts: shortcuts)
+        Divider()
+        commandButtons(Self.fileExternalCommands, manager: manager, shortcuts: shortcuts)
+        Divider()
+        commandButtons(Self.fileSessionCommands, manager: manager, shortcuts: shortcuts)
+    }
+
+    @ViewBuilder
+    private func viewMenuItems(
+        manager: LanguageManager,
+        shortcuts: KeyboardShortcutConfiguration
+    ) -> some View {
+        commandButtons(Self.viewPanelCommands, manager: manager, shortcuts: shortcuts)
+        Divider()
+        Menu(AppStrings.Settings.menuViewTabsTitle(manager: manager)) {
+            commandButtons(Self.viewCenterTabCommands, manager: manager, shortcuts: shortcuts)
+            Divider()
+            commandButtons(Self.viewInspectorTabCommands, manager: manager, shortcuts: shortcuts)
+        }
+        Menu(AppStrings.Settings.menuViewContextGraphTitle(manager: manager)) {
+            commandButtons(Self.viewContextGraphCommands, manager: manager, shortcuts: shortcuts)
+        }
+        Divider()
+        commandButtons(Self.viewUtilityCommands, manager: manager, shortcuts: shortcuts)
+    }
+
+    @ViewBuilder
+    private func agentMenuItems(
+        manager: LanguageManager,
+        shortcuts: KeyboardShortcutConfiguration
+    ) -> some View {
+        commandButtons(Self.agentComposerCommands, manager: manager, shortcuts: shortcuts)
+        Divider()
+        commandButtons(Self.agentExecutionCommands, manager: manager, shortcuts: shortcuts)
+        Divider()
+        commandButtons(Self.agentNavigationCommands, manager: manager, shortcuts: shortcuts)
+        Divider()
+        Menu(AppStrings.Settings.menuAgentCodeAndTerminalTitle(manager: manager)) {
+            commandButtons(Self.agentCodeAndTerminalCommands, manager: manager, shortcuts: shortcuts)
+        }
+    }
+
+    private func commandButtons(
+        _ commands: [AppShortcutCommandID],
+        manager: LanguageManager,
+        shortcuts: KeyboardShortcutConfiguration
+    ) -> some View {
+        ForEach(commands) { command in
+            shortcutMenuButton(for: command, manager: manager, shortcuts: shortcuts)
         }
     }
 

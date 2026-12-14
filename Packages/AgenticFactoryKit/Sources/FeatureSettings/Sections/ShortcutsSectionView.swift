@@ -44,8 +44,7 @@ struct ShortcutsSectionView: View {
     private var filteredCategories: [(category: AppShortcutCategory, commands: [AppShortcutCommandID])] {
         let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return AppShortcutCategory.allCases.compactMap { category in
-            let commands = AppShortcutCommandID.allCases.filter { command in
-                guard command.category == category else { return false }
+            let commands = AppShortcutCommandID.commands(in: category).filter { command in
                 guard !query.isEmpty else { return true }
                 return matchesSearch(command, query: query)
             }

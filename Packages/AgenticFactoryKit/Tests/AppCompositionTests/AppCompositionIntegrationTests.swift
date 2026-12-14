@@ -470,6 +470,14 @@ struct AppCompositionIntegrationTests {
         await container.shutdown()
     }
 
+    @Test
+    @MainActor
+    func `HIG menu bar registers every shortcut command exactly once`() {
+        let registered = WorkbenchSidebarCommands.registeredMenuCommands
+        #expect(registered.count == AppShortcutCommandID.allCases.count)
+        #expect(Set(registered) == Set(AppShortcutCommandID.allCases))
+    }
+
     private func waitUntil(condition: () -> Bool) async -> Bool {
         for _ in 0 ..< TestTokens.maxPollAttempts {
             if condition() {

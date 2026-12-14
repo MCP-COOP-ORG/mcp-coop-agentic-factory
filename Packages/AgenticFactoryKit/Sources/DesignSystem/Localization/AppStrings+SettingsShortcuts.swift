@@ -25,6 +25,10 @@ package extension AppStrings.Settings {
         static let validationReservedSystem = "settings.shortcuts.validation.reservedSystem"
         static let categoryPrefix = "settings.shortcuts.category."
         static let commandPrefix = "settings.shortcuts.command."
+        static let menuAgent = "menu.agent"
+        static let menuViewTabs = "menu.view.tabs"
+        static let menuViewContextGraph = "menu.view.contextGraph"
+        static let menuAgentCodeAndTerminal = "menu.agent.codeAndTerminal"
     }
 
     static func shortcutsTabTitle(manager: LanguageManager? = nil) -> String {
@@ -106,5 +110,21 @@ package extension AppStrings.Settings {
         manager: LanguageManager? = nil
     ) -> String {
         AppStrings.tr("\(ShortcutKeys.commandPrefix)\(command.rawValue)", manager: manager)
+    }
+
+    static func menuAgentTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(ShortcutKeys.menuAgent, manager: manager)
+    }
+
+    static func menuViewTabsTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(ShortcutKeys.menuViewTabs, manager: manager)
+    }
+
+    static func menuViewContextGraphTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(ShortcutKeys.menuViewContextGraph, manager: manager)
+    }
+
+    static func menuAgentCodeAndTerminalTitle(manager: LanguageManager? = nil) -> String {
+        AppStrings.tr(ShortcutKeys.menuAgentCodeAndTerminal, manager: manager)
     }
 }
