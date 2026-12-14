@@ -7,6 +7,34 @@
     <language>en</language>
 
     <item>
+      <title>Version 0.9.2-beta</title>
+      <pubDate>Mon, 14 Dec 2026 21:58:43 +0000</pubDate>
+      <sparkle:version>244</sparkle:version>
+      <sparkle:shortVersionString>0.9.2-beta</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:releaseNotesLink>https://mcpcoop.org/docs/changelog/#092-beta</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <h4>Improvements</h4>
+        <ul>
+          <li>Separated Global and Project MCP settings with Local overrides Global precedence, per-row Health Check (respecting Workspace Trust), and collapsible + Add forms.</li>
+          <li>Instant session and project switching powered by a two-tier in-memory LRU cache (session + workspace) with Frame-0 switching and automatic background MCP synchronization.</li>
+        </ul>
+        <h4>Fixes</h4>
+        <ul>
+          <li>Unified MCP entity deduplication across plugin and config paths with deterministic source priority (.mcp.json &gt; root config &gt; hidden agent folders &gt; plugins).</li>
+          <li>Eliminated inline form overlap glitches when expanding or collapsing editors in Models, Connectors, and Project Settings.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/download/v0.9.2-beta/MCP-COOP-0.9.2-beta.dmg"
+        sparkle:edSignature="dCVAn+4AgME336DsaRhgJy85dxMog2udXQixXbyCx6iAM4LohpEUg3dylBoPxPlJqzC2tBkuAbxy0P3tZYUGAw=="
+        length="43541331"
+        type="application/octet-stream"
+      />
+    </item>
+
+    <item>
       <title>Version 0.9.1-beta</title>
       <pubDate>Mon, 14 Dec 2026 11:19:08 +0000</pubDate>
       <sparkle:version>240</sparkle:version>

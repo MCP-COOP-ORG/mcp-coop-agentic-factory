@@ -10,6 +10,18 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ---
 
+## [0.9.2-beta] - 2026-12-15
+
+### Improvements
+- Separated **Global** and **Project** MCP server management: global connectors live in **Settings → Connectors**, while project-scoped servers (`.mcp.json`, `mcp_config.json`, `plugins/*`) live in **Settings → `<Project>`** with `Local overrides Global` precedence, per-row **Health Check** (respecting Workspace Trust), and collapsible **+ Add** forms.
+- Instant session and project switching powered by a two-tier in-memory LRU cache (session + workspace) with Frame-0 switching: chat timelines, Harness Deck, Context Graph, Diagnostics, and Git status switch immediately with zero stale data and automatic background MCP synchronization.
+
+### Fixes
+- Unified MCP entity deduplication: identical MCP servers discovered across multiple plugin or config paths (such as `plugins/` and `.agents/plugins/`) now merge into a single logical entity with deterministic source priority (`.mcp.json` > root config > hidden agent folders > plugins).
+- Replaced vertical slide transitions with clipped opacity transitions across **Models**, **Connectors**, and **Project Settings** forms, eliminating overlap glitches when expanding or collapsing inline editors.
+
+---
+
 ## [0.9.1-beta] - 2026-12-14
 
 ### Improvements
@@ -31,6 +43,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Own API Keys LLM catalog + Local SLM support, OAuth 2.1 + Stdio MCP connectors, and Zero-Trust Seatbelt + Linux Micro-VM sandboxes.
 - Full English and Russian localization, custom themes (`Classic`, `Parchment`, `Warm Graphite`, `Blueprint`), and 40 customizable keyboard shortcuts.
 
-[Unreleased]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/compare/v0.9.1-beta...HEAD
+[Unreleased]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/compare/v0.9.2-beta...HEAD
+[0.9.2-beta]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.2-beta
 [0.9.1-beta]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.1-beta
 [0.9.0-beta]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.0-beta

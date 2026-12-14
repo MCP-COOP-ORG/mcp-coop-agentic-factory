@@ -10,6 +10,18 @@
 
 ---
 
+## [0.9.2-beta] - 2026-12-15
+
+### Улучшения
+- Разделено управление **глобальными** и **проектными** MCP-серверами: глобальные коннекторы вынесены в **Настройки → Коннекторы**, а локальные серверы проекта (`.mcp.json`, `mcp_config.json`, `plugins/*`) — в **Настройки → `<Проект>`** с приоритетом `Local overrides Global`, кнопкой **Health Check** (с учётом доверия проекту) и сворачиваемыми формами **+ Добавить**.
+- Мгновенное переключение сессий и проектов на базе двухуровневого LRU-кэша в памяти (сессия + рабочая область) с переключением на Frame 0: чат, Harness Deck, Граф контекста, диагностика и Git переключаются моментально без хвостов старой сессии и с автоматической фоновой синхронизацией MCP.
+
+### Исправления
+- Единое слияние дубликатов MCP-сущностей: одинаковые MCP-серверы, обнаруженные сканером в нескольких файлах или плагинах (`plugins/` и `.agents/plugins/`), объединяются в одну логическую сущность с детерминированным приоритетом источников (`.mcp.json` > корневой конфиг > скрытые папки агента > плагины).
+- Устранены визуальные наложения при раскрытии и сворачивании инлайн-форм в разделах **Модели**, **Коннекторы** и **Настройки проекта**.
+
+---
+
 ## [0.9.1-beta] - 2026-12-14
 
 ### Улучшения
@@ -31,6 +43,7 @@
 - Каталог LLM со своими API-ключами + поддержка локальных SLM, коннекторы OAuth 2.1 + Stdio MCP и песочницы Zero-Trust Seatbelt + Linux Micro-VM.
 - Полная английская и русская локализация, нативные темы (`Classic`, `Parchment`, `Warm Graphite`, `Blueprint`) и 40 настраиваемых горячих клавиш.
 
-[Unreleased]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/compare/v0.9.1-beta...HEAD
+[Unreleased]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/compare/v0.9.2-beta...HEAD
+[0.9.2-beta]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.2-beta
 [0.9.1-beta]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.1-beta
 [0.9.0-beta]: https://github.com/MCP-COOP-ORG/mcp-coop-agentic-factory/releases/tag/v0.9.0-beta
